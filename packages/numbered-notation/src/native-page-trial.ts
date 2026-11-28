@@ -21,7 +21,7 @@ export type NativePageTrialCache = {
 export type NativeGapTrial = {
   canFitPageCeiling?: (ceiling: number) => boolean
   readonly pageFloor: number
-  fixedPageFloor: () => number
+  fixedPageFloor: (pageCeiling?: number) => number
   pageFloorFor?: (ends: readonly number[], headers: readonly ScorePageBlock[]) => number
   readonly endingReference?: {
     required?: (at: number) => boolean

@@ -174,6 +174,17 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
     const ceiling = Number.isFinite(limit) ? limit : undefined
     if (ceiling === 0) continue
+    if (ceiling !== undefined && measurement && !(scoreWidthPolicyState()).__m3nExperimentalRowReuse) {
+      const started = timings ? performance.now() : 0
+      let impossible = false
+      try { impossible = trial.fixedPageFloor(ceiling) > ceiling }
+      catch { /* An unavailable proof must fall back to exact completion. */ }
+      if (timings) timings.fixedPlanPageBoundMs = (timings.fixedPlanPageBoundMs ?? 0) + performance.now() - started
+      if (impossible) {
+        if (timings) timings.fixedPlanPageBoundPrunes = (timings.fixedPlanPageBoundPrunes ?? 0) + 1
+        continue
+      }
+    }
     let candidate: NativeLayout
     try {
       if (timings) timings.completedLayoutTrials = (timings.completedLayoutTrials ?? 0) + 1
@@ -611,13 +622,13 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return layout
   }
   return { get pageFloor(){return options.numericLayout ? minimumPages() : 1},
-    fixedPageFloor: () => {
+    fixedPageFloor: (pageCeiling?: number) => {
       let start = 0
-      const blocks = linePlan.ends.map(end => { const block = fixedCoreLowerBound(start, end); start = end; return block })
+      const blocks = linePlan.ends.map(end => { const first = start; start = end; return () => fixedCoreLowerBound(first, end) })
       return scoreCorePageLowerBound([...header.blocks, ...blocks], {
         pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
         gap: options.coreGap ?? scoreVerticalSpacing().minimum,
-        vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap), headerGap: nativeHeaderGap(),
+        vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap), headerGap: nativeHeaderGap(), pageCeiling,
       })
     },
     canFitPageCeiling: options.numericLayout ? ceiling=>{

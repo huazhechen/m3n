@@ -12,7 +12,9 @@ import { layoutNativeScore } from './native-layout.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignGlyphPath, fontDesignPathInk } from './font-design-path.js'
 import { measureNativeControl } from './native-controls.js'
-import { NativeNumberedNotationScore } from './native-score.js'
+import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
+import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
+import { scorePageCost } from './layout/quality.js'
 
 const root = new URL('../../../tools/fonts/library/', import.meta.url)
 const resources = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8')).fonts.map((font: { file: string; characters: string }) => ({
@@ -180,4 +182,29 @@ it('constructs corrected TrueType outlines without decoding and discarding every
     expect(fontDesignPathInk(path)).toEqual({left:0,right:10,top:0,bottom:10})
   }
   expect(discarded).toBe(1)
+})
+
+it('rejects losing fixed plans before engraving while preserving exact width candidates', () => {
+  const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n', import.meta.url), 'utf8'))
+  const timings: Record<string, number> = {}
+  let pruned = 0
+  const incumbent = PreparedNumberedNotationScore.measure(document, { width: 606, pageMargin: 0, textMeasurer: fontDesignMeasurer() })
+  const bound = { width: 606, quality: 1 / (1 + incumbent.quality.totalCost + scorePageCost(incumbent.pageCount)) }
+  for (const width of [528, 624, 606, 702, 720]) {
+    const options = { width, pageMargin: 0, textMeasurer: fontDesignMeasurer() }
+    const exact = PreparedNumberedNotationScore.measure(document, options)
+    const quality = 1 / (1 + exact.quality.totalCost + scorePageCost(exact.pageCount))
+    try {
+      const measured = withScoreWidthCandidatePolicy({ widthBound: bound }, () => PreparedNumberedNotationScore.measure(document, options, timings))
+      expect(measured.quality).toEqual(exact.quality)
+      expect(measured.pageCount).toBe(exact.pageCount)
+      expect(measured.systemCount).toBe(exact.systemCount)
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'M3N_WIDTH_QUALITY_PRUNED' })
+      expect(quality).toBeLessThanOrEqual(bound.quality)
+      pruned++
+    }
+  }
+  expect(pruned).toBeGreaterThan(0)
+  expect(timings.fixedPlanPageBoundPrunes).toBeGreaterThan(0)
 })
