@@ -5,7 +5,7 @@ import { cacheNativeHorizontal, nativeCoreHorizontalCoordinates, nativeCoreHoriz
 import type { NativeSystem } from './native-layout-model.js'
 import type { TextMeasurer } from './native-measure.js'
 import { nativeLanePieces, placeNativeLanes } from './native-lanes.js'
-import { nativeCoreInkBox, nativeSystemCore, weightedNativeCore } from './native-core.js'
+import { nativeCoreInkBox, nativeSystemCore } from './native-core.js'
 import { nativeSvgPieces } from './native-ink.js'
 import { nativeVoiceConnectorSvg } from './native-voice-connector.js'
 import type { ScorePageBlock } from './layout/pagination.js'
@@ -31,39 +31,68 @@ export function nativeRowGeometry(system: NativeSystem, measurer: TextMeasurer, 
     coreGapScale: 1 }
 }
 
+type CoreStencil = {
+  columns: { measure: number; column: number; left: number; right: number; top: number; bottom: number }[]
+  top: number; bottom: number
+}
+const coreStencils = new WeakMap<NativeHorizontalTemplates, Map<string, CoreStencil | null>>()
+function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemplates): CoreStencil | undefined {
+  const cacheable = templates && measures.every(measure => !measure.continuation && measure.lastFragment)
+  const key = cacheable ? measures.map(measure => measure.id).join(':') : undefined
+  let cache = cacheable ? coreStencils.get(templates) : undefined
+  if (key !== undefined && cache?.has(key)) return cache.get(key) ?? undefined
+  const glyphs = measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs))
+  const lanes = [...new Set(glyphs.map(glyph => glyph.lane))].sort((a,b) => a === 'melody' ? -1 : b === 'melody' ? 1 : a === 'bass' ? 1 : b === 'bass' ? -1 : a.localeCompare(b))
+  const members = glyphs.filter(glyph => glyph.lane === lanes[0])
+  let stencil: CoreStencil | undefined
+  if (members.length && members.every(glyph => glyph.coreInk?.length && ![...glyph.lyrics.values()].some(data => data.annotation || data.texts.some(text => text.replaceAll('\u200B', '').trim())))) {
+    const ink = members.flatMap(glyph => glyph.musicInk ?? [])
+    stencil = { top: Math.min(Infinity, ...ink.map(piece => piece.top)), bottom: Math.max(-Infinity, ...ink.map(piece => piece.bottom)),
+      columns: measures.flatMap((measure, measureIndex) => measure.columns.flatMap((column, columnIndex) => {
+        const boxes = column.glyphs.filter(glyph => glyph.lane === lanes[0]).map(glyph => nativeCoreInkBox(glyph.coreInk!))
+        return boxes.length ? [{ measure: measureIndex, column: columnIndex, left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)),
+          top: Math.min(0, ...boxes.map(box => box.top)), bottom: Math.max(0, ...boxes.map(box => box.bottom)) }] : []
+      })) }
+  }
+  if (key !== undefined) {
+    if (!cache) { cache = new Map(); coreStencils.set(templates!, cache) }
+    cache.set(key, stencil ?? null)
+  }
+  return stencil
+}
+
 /** Optimistic page-feasibility bound. Retain first-lane lyric tiers, their shared music floor and the
  * shallowest sounding-body top; omit all other lanes/attachments. Their
  * real geometry can only require more space. This bound cannot reject a plan
  * made feasible by horizontal interleaving. */
 export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: TextMeasurer, horizontal?: { width: number; minimumNoteGap?: number; minimumNoteGapFloor?: number; equalMeasures?: boolean }, templates?: NativeHorizontalTemplates, fixedWidth = false): ScorePageBlock {
   if (fixedWidth && horizontal) {
-    const glyphs = measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs))
-    const lanes = [...new Set(glyphs.map(glyph => glyph.lane))].sort((a,b) => a === 'melody' ? -1 : b === 'melody' ? 1 : a === 'bass' ? 1 : b === 'bass' ? -1 : a.localeCompare(b))
-    const members = glyphs.filter(glyph => glyph.lane === lanes[0])
-    if (members.length && members.every(glyph => glyph.coreInk?.length && ![...glyph.lyrics.values()].some(data => data.annotation || data.texts.some(text => text.replaceAll('\u200B', '').trim())))) {
+    const stencil = coreStencil(measures, templates)
+    if (stencil) {
       cacheNativeHorizontal(horizontal, templates)
       const positions = nativeCoreHorizontalCoordinates(measures, horizontal, horizontal.width)
       if (positions) {
-        const columns = measures.flatMap(measure => measure.columns).flatMap(column => {
-          const selected = column.glyphs.filter(glyph => glyph.lane === lanes[0])
-          if (!selected.length) return []
-          const x = positions.get(column)!
-          const boxes = selected.map(glyph => nativeCoreInkBox(glyph.coreInk!))
-          return [{ x, left: x + Math.min(...boxes.map(box => box.left)), right: x + Math.max(...boxes.map(box => box.right)),
-            top: Math.min(...boxes.map(box => box.top)), bottom: Math.max(...boxes.map(box => box.bottom)) }]
-        })
-        if (columns.every(column => Number.isFinite(column.x))) {
-          const core = weightedNativeCore(columns.map((column, index) => ({ ...column,
-            left: index ? (columns[index - 1]!.x + column.x) / 2 : column.left,
-            right: index + 1 < columns.length ? (column.x + columns[index + 1]!.x) / 2 : column.right,
-          })))!
-          const ink = members.flatMap(glyph => glyph.musicInk ?? [])
-          const edge = { top: Math.min(core.top, ...ink.map(piece => piece.top)), bottom: Math.max(core.bottom, ...ink.map(piece => piece.bottom)) }
-          return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+        const xs = stencil.columns.map(column => positions.get(measures[column.measure]!.columns[column.column]!)!)
+        if (xs.every(Number.isFinite)) {
+          let width = 0, upper = 0, lower = 0
+          for (let index = 0; index < xs.length; index++) {
+            const column = stencil.columns[index]!, x = xs[index]!
+            const left = index ? (xs[index - 1]! + x) / 2 : x + column.left
+            const right = index + 1 < xs.length ? (x + xs[index + 1]!) / 2 : x + column.right
+            if (right <= left) continue
+            const span = right - left
+            upper += column.top * span; lower += column.bottom * span; width += span
+          }
+          if (width > 0) {
+            const core = { top: upper / width, bottom: lower / width }
+            const edge = { top: Math.min(core.top, stencil.top), bottom: Math.max(core.bottom, stencil.bottom) }
+            return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+          }
         }
       }
     }
   }
+
   const cloned = cloneNativeProjection({measures,glyphs:measures.flatMap(m=>m.columns.flatMap(c=>c.glyphs)),diagnostics:[],hasBass:false}).measures
   const glyphs = cloned.flatMap(measure => measure.columns.flatMap(column => column.glyphs))
   const ids = [...new Set(glyphs.map(glyph => glyph.lane))].sort((a,b) => a === 'melody' ? -1 : b === 'melody' ? 1 : a === 'bass' ? 1 : b === 'bass' ? -1 : a.localeCompare(b))

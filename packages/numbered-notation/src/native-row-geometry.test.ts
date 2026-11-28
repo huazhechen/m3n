@@ -117,13 +117,15 @@ it.each([false, true])('bounds the actual fixed width without mutating source ge
   for (const lyrics of ['', '\nL: (summer) (autumn) 春 天 | 山 川 天 地']) {
     const score = parseM3NDocument('{4/4}\nN: 1d# 2ee 3 4 | 5 6 7 1e |||' + lyrics)
     score.equalMeasures = equalMeasures
+    const templates = new Map()
     for (const width of [528, 606, 702, 720]) {
       const layout = layoutNativeScore(score, { numericLayout: true, width, minimumNoteGap: 8, paged: true, pageMargin: 0 })
       for (const [index, row] of layout.systems.entries()) {
         const before = row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs.map(g => [c.x, g.x, g.y])))
         expect(layout.systems).toHaveLength(1)
         const actualWidth = width - 2 * layout.margin
-        const lower = nativeRowCoreLowerBound(row.measures, layout.measurer, { width: actualWidth, minimumNoteGap: 8, equalMeasures }, undefined, true)
+        const lower = nativeRowCoreLowerBound(row.measures, layout.measurer, { width: actualWidth, minimumNoteGap: 8, equalMeasures }, templates, true)
+        expect(lower).toEqual(nativeRowCoreLowerBound(row.measures, layout.measurer, { width: actualWidth, minimumNoteGap: 8, equalMeasures }, undefined, true))
         const block = layout.verticalBlocks[layout.headerBlocks.length + index]!
         expect(lower.core!.top).toBeGreaterThanOrEqual(block.core!.top - block.baseline! - 1e-5)
         expect(lower.core!.bottom).toBeLessThanOrEqual(block.core!.bottom - block.baseline! + 1e-5)
