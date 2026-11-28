@@ -624,7 +624,16 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   return { get pageFloor(){return options.numericLayout ? minimumPages() : 1},
     fixedPageFloor: (pageCeiling?: number) => {
       let start = 0
-      const blocks = linePlan.ends.map(end => { const first = start; start = end; return () => fixedCoreLowerBound(first, end) })
+      const blocks = linePlan.ends.map((end, index) => {
+        const first = start; start = end
+        return () => {
+          const members = plannedFragments.slice(first, end)
+          if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size))))
+            return fixedCoreLowerBound(first, end)
+          const width = placementFrame(systems[index]!).width
+          return nativeRowCoreLowerBound(members, measurer, { ...options, width }, templates, true)
+        }
+      })
       return scoreCorePageLowerBound([...header.blocks, ...blocks], {
         pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
         gap: options.coreGap ?? scoreVerticalSpacing().minimum,

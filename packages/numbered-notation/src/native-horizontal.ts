@@ -516,6 +516,23 @@ export function nativeCoreHorizontalIsAffine(measures: NativeMeasure[], options:
   })
 }
 
+/** Read-only time-column coordinates for fixed-width geometry proofs. */
+export function nativeCoreHorizontalCoordinates(measures: NativeMeasure[], options: HorizontalOptions, width: number): Map<NativeColumn, number> | undefined {
+  if (measures.some(measure => measure.continuation || !measure.lastFragment)) return undefined
+  const items = itemsFor(measures, options, measures, true)
+  const positions = options.equalMeasures ? equalMeasurePositions(items, width) : solveScoreSpacing(items, width, true).positions
+  const targets = new Map(measures.map(measure => [measure.id, measure]))
+  const coordinates = new Map<NativeColumn, number>()
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]!
+    if (!item.column) continue
+    const target = targets.get(item.measure.id)!
+    const column = target === item.measure ? item.column : target.columns[item.measure.columns.indexOf(item.column)]!
+    coordinates.set(column, positions[index]!)
+  }
+  return coordinates
+}
+
 /** Bounds need music coordinates only. Reuse the immutable constraint chain
  * without rebinding controls, navigation or bar placement to a cloned row. */
 export function placeNativeCoreHorizontal(measures:NativeMeasure[],options:HorizontalOptions,width:number) {
