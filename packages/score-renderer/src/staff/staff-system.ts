@@ -336,8 +336,9 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       // Their models above therefore own their anchors until completion.
       const flexibleBeams = style.reuseBeamOuterSpace && models.some(model => model.prepared.beams.some(beam => beam.flexible))
       let optimistic: ReturnType<typeof staffSystemLowerBound> | undefined
+      let rowGeometry: SvgGeometry | undefined
       const lowerBound = () => optimistic ??= staffSystemLowerBound(node, measureText, width, headings, attachmentGap, flexibleBeams,
-        lowerOnly || flexibleBeams ? staffInvariantMusicInk(models) : undefined)
+        lowerOnly || flexibleBeams ? staffInvariantMusicInk(models) : undefined, rowGeometry ??= new SvgGeometry(node, measureText, true))
       let completed: StaffSystem | undefined
       const complete = (): StaffSystem => {
         if (completed) return completed
@@ -384,7 +385,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             ...nodes(text(first ? `${ending}.` : '', left + shared.voltaTextInset / scale, hookTop + (hookLength - labelInk.ascent - labelInk.descent) / 2 + labelInk.ascent, style.voltaLabel, 'ending')),
           ]))
         }
-        const tieGeometry = new SvgGeometry(node, measureText, true)
+        const tieGeometry = rowGeometry ??= new SvgGeometry(node, measureText, true)
         const localTies = ties.filter(tie => anchors.has(tie.start.id) || anchors.has(tie.end.id))
         const tieSignatures = localTies.length ? ['melody', 'bass'].map(lane => findAll(node, n => hasClass(n, 'staff') && n.attributes['data-staff'] === lane)
           .flatMap(staff => findAll(staff, n => hasClass(n, 'staff-signature') || hasClass(n, 'inline-signature'))

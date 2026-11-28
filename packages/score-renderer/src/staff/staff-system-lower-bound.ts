@@ -12,9 +12,8 @@ const indexedClassSet = new Set(indexedClasses)
  * up after anchoring to local music, a lower attachment only farther down.
  * Keep separate channels: its opposite edge is not a valid constraint.
  * This does not replace or approximate any geometry used by exact layout. */
-export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, width: number, sectionHeadings: Set<string>, attachmentGap: number, rulesOnly = false, fixedMusic?: Ink[]): ScorePageBlock & { invariantHeightLowerBound: number } {
+export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, width: number, sectionHeadings: Set<string>, attachmentGap: number, rulesOnly = false, fixedMusic?: Ink[], geometry = new SvgGeometry(node, measureText, true)): ScorePageBlock & { invariantHeightLowerBound: number } {
   const scale = STAFF_SCALE, style = scoreLayoutConfig.staff
-  const geometry = new SvgGeometry(node, measureText, true)
   // The proof needs a small subset of the row tree. Scan once, then filter
   // that subset; unadorned music no longer pays for separate full-tree walks.
   const indexed = findAll(node, child => {

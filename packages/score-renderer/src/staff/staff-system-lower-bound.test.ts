@@ -13,6 +13,32 @@ import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 
 const measure: MeasureText = (text, size) => ({ width: text.length * size / 2, left: 0, right: text.length * size / 2, ascent: size * .8, descent: size * .2 })
 
+it('reuses proof geometry for completion while observing added ink and edited local inputs', () => {
+  const make = () => element('g', { class: 'system' }, [element('g', { class: 'measure' }, [
+    element('g', { class: 'staff' }, [
+      element('rect', { class: 'staff-line', width: '1000', height: '30' }),
+      element('g', { class: 'verse', id: 'verse-v1' }, [element('text', { x: '10', y: '30' }, ['春'])]),
+    ]),
+    element('g', { class: 'dir' }, [element('text', { x: '10', y: '0' }, ['slow'])]),
+  ])])
+  const node = make(), fresh = make(), geometry = new SvgGeometry(node, measure, true)
+  expect(staffSystemLowerBound(node, measure, 600, new Set(), 12, false, undefined, geometry))
+    .toEqual(staffSystemLowerBound(fresh, measure, 600, new Set(), 12))
+  for (const root of [node, fresh]) {
+    const direction = findAll(root, n => hasClass(n, 'dir'))[0]!
+    const text = direction.children[0] as typeof node
+    text.children = ['slower']; text.attributes.x = '12'; text.attributes['text-anchor'] = 'middle'
+    direction.attributes.transform = 'translate(3.125 -2.25)'
+    root.children.push(element('path', { class: 'slur', d: 'M10 0 Q30 -10 50 0', stroke: '#000', 'stroke-width': '1', fill: 'none' }))
+  }
+  const actual = arrangeStaffSystem(node, geometry, 600, new Set())
+  const expected = arrangeStaffSystem(fresh, new SvgGeometry(fresh, measure, true), 600, new Set())
+  expect(xml(actual.node)).toEqual(xml(expected.node))
+  expect(actual.pieces).toEqual(expected.pieces)
+  expect(actual.spacingPieces).toEqual(expected.spacingPieces)
+  expect(actual.core).toEqual(expected.core)
+})
+
 it('uses the actual trimmed inline heading displacement for proof spans', () => {
   for (const title of ['ABC', '  ABC  ', '\tABC\n']) {
     const row = element('g', { class: 'system' }, [element('g', { class: 'measure', id: 'm1' }, [
