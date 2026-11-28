@@ -33,6 +33,8 @@ it.each([
   '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d |',
   '{2/4}\nN: 1ee ((3 2e 2e 2e)) |',
   '{2/4}\nN: 1d ((5 2e 5 5)) |',
+  '{4/4}\nN: ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) |',
+  '{4/4}\nN: {text=快速吹吸切换} ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) |',
   '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d |\nL: 啊 啊 啊 啊 啊 啊',
   '{7/4}\nN: 1ee ' + Array(5).fill('((6 7 6 7))').join(' ') + ' 1d |\nL: ' + '啊 '.repeat(22),
 ])('certified direction rejection has the same SVG and geometry as all trials: %s', source => {
@@ -56,6 +58,7 @@ it.each([
         expect(calls).toBeLessThanOrEqual(trials.mock.calls.length)
         if (source === '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d |') expect(calls).toBeLessThan(trials.mock.calls.length)
         if (source.startsWith('{7/4}')) expect(calls).toBeLessThan(trials.mock.calls.length)
+        if (source.startsWith('{4/4}')) expect(calls).toBeLessThan(trials.mock.calls.length)
       } finally { trials.mockRestore() }
     }
   } finally { scoreLayoutConfig.staff.reuseBeamOuterSpace = previous }
@@ -87,6 +90,8 @@ it('keeps lyric baseline bounds below every flexible beam direction combination'
       const actual = engraveStaffSystems(document, lines, 1200, measure, .8, false, 1,
         preparation.withBeamDirections(choices, document), undefined, undefined, true, false)[0]!
       expect(bound.bottom).toBeLessThanOrEqual(actual.ink.bottom + 1e-8)
+      expect((pending.lowerBound as typeof pending.lowerBound & { invariantHeightLowerBound: number }).invariantHeightLowerBound)
+        .toBeLessThanOrEqual(actual.ink.bottom - actual.ink.top + 1e-8)
       for (const piece of bound.bottomInk) expect(actual.spacingPieces.some(ink => ink.left <= piece.left + 1e-8
         && ink.right >= piece.right - 1e-8 && ink.bottom >= piece.bottom - 1e-8), `mask ${mask}`).toBe(true)
     }

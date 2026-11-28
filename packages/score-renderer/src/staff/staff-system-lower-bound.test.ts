@@ -13,6 +13,23 @@ import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 
 const measure: MeasureText = (text, size) => ({ width: text.length * size / 2, left: 0, right: text.length * size / 2, ascent: size * .8, descent: size * .2 })
 
+it.each([false, true])('uses fixed clefs only for scalar direction height, with attachments %s', attachment => {
+  const make = (clef: boolean) => element('g', { class: 'system' }, [element('g', { class: 'measure' }, [
+    element('g', { class: 'staff' }, [
+      element('rect', { class: 'staff-line', width: '1000', height: '30' }),
+      ...(clef ? [element('g', { class: 'staff-clef' }, [element('rect', { x: '10', y: '-40', width: '20', height: '100' })])] : []),
+    ]),
+    ...(attachment ? [element('g', { class: 'dir' }, [element('text', { x: '10', y: '0', 'font-size': '20' }, ['slow'])])] : []),
+  ])])
+  const row = make(true), lower = staffSystemLowerBound(row, measure, 600, new Set(), 12)
+  const original = staffSystemLowerBound(make(false), measure, 600, new Set(), 12)
+  expect(lower.lowerBoundGeometry).toEqual(original.lowerBoundGeometry)
+  expect(lower.core).toEqual(original.core)
+  expect(lower.invariantHeightLowerBound).toBeGreaterThan(original.invariantHeightLowerBound)
+  const exact = arrangeStaffSystem(row, new SvgGeometry(row, measure, true), 600, new Set(), false, false, 12)
+  expect(lower.invariantHeightLowerBound).toBeLessThanOrEqual(exact.ink.bottom - exact.ink.top + 1e-8)
+})
+
 it('reuses proof geometry for completion while observing added ink and edited local inputs', () => {
   const make = () => element('g', { class: 'system' }, [element('g', { class: 'measure' }, [
     element('g', { class: 'staff' }, [

@@ -5,7 +5,7 @@ import { SvgGeometry, findAll, hasClass, nodes, moveInk, overlapsX, union, textC
 
 const omitted = [...staffDecorationClasses, 'verse', 'slur', 'tie', 'staff-clef']
 const eligible = ['dir', 'harm', 'fing', 'dynam', 'tempo', 'repeatMark', 'octave']
-const indexedClasses = [...eligible, 'reh', 'staff-line', 'staff', 'verse']
+const indexedClasses = [...eligible, 'reh', 'staff-line', 'staff', 'verse', 'staff-clef']
 const indexedClassSet = new Set(indexedClasses)
 
 /** Single-staff optimistic geometry. An upper attachment can only move farther
@@ -43,6 +43,13 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
     rawTop = Math.min(rawTop, p.top * scale); rawBottom = Math.max(rawBottom, p.bottom * scale)
     return positioned(p)
   }).filter(p => p.right > p.left)
+  // Clefs do not constrain inter-row music collisions, but they are fixed
+  // painted ink in every direction trial of this same single-staff row.
+  // Strengthen only the scalar height proof, keeping the channels separate.
+  const clefs = byClass('staff-clef').flatMap(clef => geometry.pieces(clef))
+  for (const piece of clefs) {
+    rawTop = Math.min(rawTop, piece.top * scale); rawBottom = Math.max(rawBottom, piece.bottom * scale)
+  }
   const topInk = [...fixed], bottomInk = [...fixed]
   // Lyrics are packed below local music before attachments move. Their
   // horizontal spans and row heights do not depend on beam directions. An
@@ -81,6 +88,13 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
     if (ink.right + dx > width / scale) dx -= ink.right + dx - width / scale
     const below = hasClass(attachment, 'dynam') || attachment.attributes['data-m3n-below'] === 'true'
     const gap = staffAttachmentGap(attachment, attachmentGap)
+    // The exact attachment pass also clears clefs. Its one-sided anchored
+    // extent can strengthen height without adding clefs to page collisions.
+    for (const piece of clefs) if (overlapsX(moveInk(ink, dx, 0), piece, gap / 2)) {
+      const height = ink.bottom - ink.top
+      if (below) rawBottom = Math.max(rawBottom, (piece.bottom + gap + height) * scale)
+      else rawTop = Math.min(rawTop, (piece.top - gap - height) * scale)
+    }
     const local = (attachment.attributes['data-m3n-staff'] === undefined ? music : staffMusic)
       .filter(other => overlapsX(moveInk(ink, dx, 0), other, gap / 2))
     if (!local.length) continue
