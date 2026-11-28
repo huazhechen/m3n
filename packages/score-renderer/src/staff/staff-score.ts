@@ -144,6 +144,21 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const lowerCosts: (() => number)[] = []
     let lowerBound: number | undefined
+    const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
+      const blocks = lines.map(line => () => {
+        const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
+        const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
+        const envelope = { coreAbove, coreBelow,
+          extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
+          extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
+          hasLyrics: members.some(e => e.hasLyrics) }
+        return { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
+          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
+      })
+      return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
+        pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling,
+      })
+    }
     const completions = scoreLayoutConfig.staff.noteGapCandidates.map(spacing => {
       const graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum)
       const chosenEnds = planScoreTier(graph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
@@ -154,19 +169,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const horizontal = qualityFor(candidateWidth, preparedLines).totalCost
       horizontalLowerBound = Math.min(horizontalLowerBound, horizontal)
       lowerCosts.push(() => {
-      const envelopes = preparedLines.map(line => line.measures.map(member => lowerEnvelopeFor(member.measure)))
-      const blocks = envelopes.map(members => {
-        const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
-        const envelope = { coreAbove, coreBelow,
-          extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
-          extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
-          hasLyrics: members.some(e => e.hasLyrics) }
-        return { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
-          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
-      })
-      const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
-        pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-      })
+      const pages = coarsePageFloor(preparedLines)
       return horizontal + scorePageCost(pages)
       })
       }
@@ -257,6 +260,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         // to finish directly; bypassing this check never omits exact candidates.
         if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass) {
           try {
+            // Tier-specific ceilings can be stricter than the width's
+            // all-tier bound. Try cached semantic envelopes before drawing.
+            if (coarsePageFloor(lines, ceiling) > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end

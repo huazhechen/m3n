@@ -15,6 +15,31 @@ import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from
 import { engraveStaffSystems } from './staff-system.js'
 import { textMeasurer, xml } from './layout-svg.js'
 import * as staffBounds from './staff-system-lower-bound.js'
+import * as pageBounds from '@m3n/numbered-notation/layout'
+
+it('rejects impossible fixed plans before preparing exact row geometry', async () => {
+  const score = analyzeM3N('{4/4}\nN: ' + Array(32).fill('1 2 3 4 ||{br}').join(' ')).score
+  const baseline = await prepareStaffScore(score, { width: 564 })
+  const info = baseline.measurementInfo()
+  expect(info.pageCount).toBeGreaterThan(1)
+  const widthBound = { width: 570, quality: 1 / (1 + info.quality.totalCost + scorePageCost(1)) }
+  const geometry = vi.spyOn(staffBounds, 'staffSystemLowerBound')
+  const original = pageBounds.scoreCorePageLowerBound
+  const reject = async () => {
+    const candidate = await prepareStaffScore(score, { width: 564 })
+    expect(() => withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo()))
+      .toThrow(expect.objectContaining({ code: 'M3N_WIDTH_QUALITY_PRUNED' }))
+  }
+  try {
+    await reject()
+    const calls = geometry.mock.calls.length
+    geometry.mockClear()
+    const coarse = vi.spyOn(pageBounds, 'scoreCorePageLowerBound').mockImplementation((blocks, options) =>
+      options.directional ? original(blocks, options) : 1)
+    try { await reject() } finally { coarse.mockRestore() }
+    expect(calls).toBeLessThan(geometry.mock.calls.length)
+  } finally { geometry.mockRestore() }
+})
 
 it('completes the exact long plan when optional attachment bounds cannot be prepared', async () => {
   const source = '{4/4}\nN: ' + Array.from({ length: 18 }, () => '{text=direction} 1 2 3 4 ||{br}').join(' ')
