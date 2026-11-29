@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { widthSearchStrategy } from './scorebook-width.mjs'
 import { compareExactWidthSelection } from './compare-exact-width-selection.mjs'
 
 const quality = { meanRhythmicGap: 15, spacingUnevenCost: .1, spacingMeanUnevenCost: .1, verticalCost: 0,
@@ -58,7 +59,7 @@ test('exact comparison checks shared losing candidates and font/score identities
 
 
 test('exact comparison recognizes fixed-stem and numbered production and rejects estimated suffixes', () => {
-  for (const strategy of ['v106-normalized-rows', 'v106-normalized-rows-numeric', 'v107-fixed-stems', 'v107-fixed-stems-numeric', 'v108-music-core-n-cost', 'v108-music-core-n-cost-numeric']) {
+  for (const strategy of ['v106-normalized-rows', 'v106-normalized-rows-numeric', 'v107-fixed-stems', 'v107-fixed-stems-numeric', 'v108-music-core-n-cost', 'v108-music-core-n-cost-numeric', 'v109-exact-tier-priority', 'v109-exact-tier-priority-numeric']) {
     const before = report(), after = report()
     for (const value of [before, after]) {
       value.productionPolicy = true
@@ -67,5 +68,17 @@ test('exact comparison recognizes fixed-stem and numbered production and rejects
     assert.equal(compareExactWidthSelection(before, after).commonCandidates, 2)
     after.entries[0].renderCache.strategy += '-estimated-v1'
     assert.throws(() => compareExactWidthSelection(before, after), /Estimated reports/)
+  }
+})
+
+
+test('the current production strategy remains usable by exact comparison', () => {
+  for (const suffix of ['', '-numeric', '-page-bound-numeric']) {
+    const before = report(), after = report()
+    for (const value of [before, after]) {
+      value.productionPolicy = true
+      value.entries[0].renderCache = { strategy: widthSearchStrategy + suffix, estimatedSkippedWidths: [] }
+    }
+    assert.equal(compareExactWidthSelection(before, after).scores, 1)
   }
 })
