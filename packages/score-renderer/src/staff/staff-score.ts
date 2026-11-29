@@ -194,6 +194,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
   // Sparse instructions across a long instrumental score are not a dense verse.
   const denseAttachments = denseLyrics || proofTextCount >= Math.max(8, projected.measures.length / 2)
   const pendingLayouts = new Map<number, ReturnType<typeof prepareLayout>>()
+  // Event indices depend on the ordered split measures, not their widths or
+  // spacing tier. Keep the last parent occurrence for fragmented tuplets.
+  const graphEventMeasures = new Map<string, Map<string, number>>()
   const prepareLayout = (candidateWidth: number, preflight = false) => {
     validate(candidateWidth)
     signal?.throwIfAborted()
@@ -286,15 +289,6 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         return [{ ...saved, spacing }]
       }
       const widthBound = scoreWidthPolicyState().widthBound
-      // Preserve the last occurrence of a tuplet parent across fragments, just
-      // as the complete line scan does, without rescanning the score per row.
-      const eventMeasures = new Map<string, number>()
-      graph.measured.forEach((member, index) => {
-        for (const lane of [member.measure.melody, member.measure.bass]) for (const event of lane) {
-          eventMeasures.set(event.id, index)
-          for (const child of event.children ?? []) eventMeasures.set(child.id, index)
-        }
-      })
       const rowCache = new Map<string, StaffSystem>()
       const stagedRows = new Map<string, PreparedStaffSystem>()
       const sharedRows = new Map<string, { context: string; coordinates: number[] }>()
@@ -315,6 +309,17 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         return inputs
       }
       const endpointFor = (start: number, end: number) => (id: string) => {
+        let eventMeasures = graphEventMeasures.get(graphKey)
+        if (!eventMeasures) {
+          eventMeasures = new Map<string, number>()
+          graph.measured.forEach((member, index) => {
+            for (const lane of [member.measure.melody, member.measure.bass]) for (const event of lane) {
+              eventMeasures!.set(event.id, index)
+              for (const child of event.children ?? []) eventMeasures!.set(child.id, index)
+            }
+          })
+          graphEventMeasures.set(graphKey, eventMeasures)
+        }
         const index = eventMeasures.get(id)
         return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
       }
@@ -363,10 +368,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           // pagination. Keep numeric drawing, but collect its pieces now:
           // deferred collection would first traverse the same ink for bounds.
           system = engraveStaffSystems(projected, [line], musicWidth, measure, layoutSpacing,
-            Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, id => {
-              const index = eventMeasures.get(id)
-              return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
-            }, true, false)[0]!
+            Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, endpointFor(start, end), true, false)[0]!
           rowCache.set(key, system)
           if (proxyKey !== undefined) proxyRows!.set(proxyKey,{width:line.target*STAFF_SCALE,system})
         }

@@ -12,6 +12,29 @@ const rounded = (value: number, precision: number) => Math.round(value * precisi
 export function staffLinePath(x1: number, y1: number, x2: number, y2: number): StaffNumericPath {
   return new LinePath(x1, y1, x2, y2)
 }
+/** Exact four-corner beam geometry without a general command program. */
+export function staffBeamPath(x1: number, y1: number, x2: number, y2: number, thickness: number): StaffNumericPath {
+  return new BeamPath(x1, y1, x2, y2, y2 + thickness, y1 + thickness)
+}
+class BeamPath implements StaffNumericPath {
+  readonly boxes: readonly Ink[]
+  readonly end: { x: number; y: number }
+  private serialized?: string
+  constructor(private readonly x1: number, private readonly y1: number, private readonly x2: number, private readonly y2: number,
+    private readonly y3: number, private readonly y4: number, private readonly x = 0, private readonly y = 0) {
+    const a = rounded(x + x1, 1000), b = rounded(x + x2, 1000)
+    const c = rounded(y + y1, 1000), d = rounded(y + y2, 1000), e = rounded(y + y3, 1000), f = rounded(y + y4, 1000)
+    this.boxes = [{ left: Math.min(a, b), right: Math.max(a, b), top: Math.min(c, d, e, f), bottom: Math.max(c, d, e, f) }]
+    this.end = { x: a, y: c }
+  }
+  text(): string {
+    const a = rounded(this.x + this.x1, 1000), b = rounded(this.x + this.x2, 1000)
+    return this.serialized ??= `M${a} ${rounded(this.y + this.y1, 1000)}L${b} ${rounded(this.y + this.y2, 1000)}L${b} ${rounded(this.y + this.y3, 1000)}L${a} ${rounded(this.y + this.y4, 1000)}Z`
+  }
+  place(x: number, y: number): StaffNumericPath {
+    return new BeamPath(this.x1, this.y1, this.x2, this.y2, this.y3, this.y4, this.x + x, this.y + y)
+  }
+}
 /** Bounds-only consumers need neither a serializable path nor its end point.
  * Round absolute coordinates exactly as LinePath does, before adding stroke. */
 export function staffLineInk(x1: number, y1: number, x2: number, y2: number, half: number): Ink {

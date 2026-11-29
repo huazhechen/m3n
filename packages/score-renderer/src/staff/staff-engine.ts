@@ -3,7 +3,7 @@ import { SCORE_TEXT_FONT, lyricSpacing, lyricPairGap, hasLyricHyphen, lyricHyphe
 import type { StaffDocument, StaffEvent, StaffMeasure } from './staff-document.js'
 import { element, setNumericPath, type Ink, type MeasureText, type XmlNode, SvgGeometry } from './layout-svg.js'
 import type { StaffLyricText } from './staff-lyric-drawing.js'
-import { staffCommandPath, staffLinePath, staffLineInk, type StaffNumericPath } from './staff-glyph-primitive.js'
+import { staffCommandPath, staffBeamPath, staffLinePath, staffLineInk, type StaffNumericPath } from './staff-glyph-primitive.js'
 import { staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
 import { staffDuration } from './staff-duration.js'
 export { staffDuration } from './staff-duration.js'
@@ -611,6 +611,7 @@ export function drawStaffBar(type: string | undefined, x: number, y: number, lef
 type FixedNoteGeometry = {
   left: number; right: number; top: number; bottom: number
   glyph: ReturnType<typeof staffGlyphMetrics>; ledgers: Array<{ y: number; xs: number[] }>
+  vertical?: { y: number; compact: boolean; ys: number[]; stemEnd: number }
 }
 const fixedNoteGeometry = new WeakMap<PreparedNote, FixedNoteGeometry>()
 function noteGeometry(note: PreparedNote): FixedNoteGeometry {
@@ -635,11 +636,16 @@ function noteGeometry(note: PreparedNote): FixedNoteGeometry {
 function positionNote(note: StaffNoteAnchor, x: number, y: number, compact = true) {
   const p = note.prepared, fixed = noteGeometry(p)
   note.x = x; note.direction = p.direction
-  note.ys = p.heads.map(h => y + h.y)
   note.headLeft = x + fixed.left
   note.headRight = x + fixed.right + fixed.glyph.right
   const mainWidth = fixed.glyph.right
   note.stemX = x + (p.direction === 1 ? mainWidth - (p.size / 4 * 0.05) : (p.size / 4 * 0.05))
+  const saved = fixed.vertical
+  if (saved && saved.y === y && saved.compact === compact) {
+    note.ys = saved.ys; note.stemEnd = saved.stemEnd
+    return
+  }
+  note.ys = p.heads.map(h => y + h.y)
   const outer = p.direction === 1 ? Math.min(...note.ys) : Math.max(...note.ys)
   const space = p.size / 4
   const flagMinimum = space * (2.5 + Math.max(0, Math.log2(p.dur / 8)) * .5)
@@ -653,6 +659,9 @@ function positionNote(note: StaffNoteAnchor, x: number, y: number, compact = tru
     const minimum = Math.max(style.stemCompactMinimumSpaces * space, flagMinimum)
     note.stemEnd += p.direction * Math.min(normal - minimum, excess)
   }
+  // Beaming may change stemEnd later. Retain the original standalone value
+  // so every new horizontal placement starts from the same exact anchors.
+  fixed.vertical = { y, compact, ys: note.ys, stemEnd: note.stemEnd }
 }
 function supportsNumericNote(note: StaffNoteAnchor): boolean {
   const p = note.prepared
@@ -782,6 +791,24 @@ const minimumBeamStemLength = (size: number, duration: number) =>
 export const staffMinimumUnpositionedStem = (size: number, duration: number) =>
   Math.min(size / 4 * style.stemCompactMinimumSpaces, minimumBeamStemLength(size, duration))
 
+const beamStructures = new WeakMap<StaffBeam, { levels: number; segments: { level: number; start: number; end: number }[] }>()
+function beamStructure(beam: StaffBeam) {
+  let saved = beamStructures.get(beam)
+  if (saved) return saved
+  const levels = beam.notes.map(note => Math.log2(note.prepared.dur / 4))
+  const maximum = Math.max(...levels), segments: { level: number; start: number; end: number }[] = []
+  for (let level = 1; level <= maximum; level++) {
+    let index = 0
+    while (index < levels.length) {
+      if (levels[index]! < level) { index++; continue }
+      const start = index++
+      while (index < levels.length && levels[index]! >= level) index++
+      segments.push({ level, start, end: index - 1 })
+    }
+  }
+  saved = { levels: maximum, segments }; beamStructures.set(beam, saved)
+  return saved
+}
 function positionBeam(beam: StaffBeam) {
   const first = beam.notes[0]!, last = beam.notes.at(-1)!, direction = first.direction
   const dx = last.stemX - first.stemX
@@ -798,7 +825,7 @@ function positionBeam(beam: StaffBeam) {
   // Fixed note ink can project into a neighboring beam segment. Solve the
   // whole group's beam envelope against those glyphs, in either direction.
   const space = first.prepared.size / 4
-  const levels = Math.max(...beam.notes.map(note => Math.log2(note.prepared.dur / 4)))
+  const levels = beamStructure(beam).levels
   const inward = ((levels - 1) * .7 + .4) * space
   for (const note of beam.notes) for (const symbol of note.prepared.symbols) {
     if (!symbol.glyph.startsWith('accidental') && symbol.glyph !== 'augmentationDot') continue
@@ -817,26 +844,18 @@ function positionBeam(beam: StaffBeam) {
 }
 function drawBeam(beam: StaffBeam, numeric = false): XmlNode {
   const notes = beam.notes, direction = notes[0]!.direction, space = notes[0]!.prepared.size / 4
-  const max = Math.max(...notes.map(n => Math.log2(n.prepared.dur / 4)))
   const paths: StaffNumericPath[] = []
-  for (let level = 1; level <= max; level++) {
-    let index = 0
-    while (index < notes.length) {
-      if (Math.log2(notes[index]!.prepared.dur / 4) < level) { index++; continue }
-      const start = index++
-      while (index < notes.length && Math.log2(notes[index]!.prepared.dur / 4) >= level) index++
-      const a = notes[start]!, b = notes[index - 1]!
-      const x1 = a.stemX, offset = direction * (level - 1) * (space * .7)
-      const y1 = a.stemEnd + offset
-      let x2 = b.stemX, y2 = b.stemEnd + offset
-      if (a === b) {
-        const neighbor = notes[start + 1] ?? notes[start - 1]!
-        x2 = x1 + Math.sign(neighbor.stemX - x1) * Math.min(space, Math.abs(neighbor.stemX - x1) / 2)
-        y2 = y1 + (neighbor.stemEnd - a.stemEnd) * (x2 - x1) / (neighbor.stemX - x1)
-      }
-      paths.push(staffCommandPath([{ kind: 0, values: [x1, y1] }, { kind: 1, values: [x2, y2] },
-        { kind: 1, values: [x2, y2 + direction * (space * .4)] }, { kind: 1, values: [x1, y1 + direction * (space * .4)] }, { kind: 4, values: [] }]))
+  for (const { level, start, end } of beamStructure(beam).segments) {
+    const a = notes[start]!, b = notes[end]!
+    const x1 = a.stemX, offset = direction * (level - 1) * (space * .7)
+    const y1 = a.stemEnd + offset
+    let x2 = b.stemX, y2 = b.stemEnd + offset
+    if (a === b) {
+      const neighbor = notes[start + 1] ?? notes[start - 1]!
+      x2 = x1 + Math.sign(neighbor.stemX - x1) * Math.min(space, Math.abs(neighbor.stemX - x1) / 2)
+      y2 = y1 + (neighbor.stemEnd - a.stemEnd) * (x2 - x1) / (neighbor.stemX - x1)
     }
+    paths.push(staffBeamPath(x1, y1, x2, y2, direction * (space * .4)))
   }
   const attributes = { class: 'beam', 'data-m3n-join': notes.map(note => `${note.stemX},${note.stemEnd}`).join(' ') }
   const render = (attrs = attributes) => element('g', attrs, paths.map(primitive => {

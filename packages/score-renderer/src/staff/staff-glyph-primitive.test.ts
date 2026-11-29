@@ -1,9 +1,27 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { element, nodes, readXml, setNumericPath, SvgGeometry, xml } from './layout-svg.js'
-import { staffCommandPath, staffLinePath, staffLineInk } from './staff-glyph-primitive.js'
+import { staffCommandPath, staffBeamPath, staffLinePath, staffLineInk } from './staff-glyph-primitive.js'
 const measure = () => ({ width: 0, left: 0, right: 0, ascent: 0, descent: 0 })
 describe('numeric music primitives', () => {
+  it('preserves beam polygons through rounding, repeated translation and serialization', () => {
+    let seed = 1789
+    const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 2 ** 32
+    for (let i = 0; i < 400; i++) {
+      const x1 = random() * 1000 - 500, x2 = random() * 1000 - 500
+      const y1 = i < 100 ? (i - 50 + .5) / 1000 : random() * 200 - 100
+      const y2 = random() * 200 - 100, thickness = (i % 2 ? -1 : 1) * random() * 8
+      let actual = staffBeamPath(x1, y1, x2, y2, thickness)
+      let expected = staffCommandPath([{ kind: 0, values: [x1, y1] }, { kind: 1, values: [x2, y2] },
+        { kind: 1, values: [x2, y2 + thickness] }, { kind: 1, values: [x1, y1 + thickness] }, { kind: 4, values: [] }])
+      for (const [dx, dy] of [[0, 0], [17.0005, -130.123456], [-29.9995, 7.0005]]) {
+        actual = actual.place(dx!, dy!); expected = expected.place(dx!, dy!)
+        expect(actual.boxes).toEqual(expected.boxes)
+        expect(actual.end).toEqual(expected.end)
+        expect(actual.text()).toBe(expected.text())
+      }
+    }
+  })
   it('collects bounds directly with identical absolute rounding and stroke expansion', () => {
     let seed = 9347
     const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 2 ** 32
