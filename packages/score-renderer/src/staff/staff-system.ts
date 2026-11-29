@@ -371,7 +371,17 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           if (!ending) { index++; continue }
           const start = index
           while (index < line.measures.length && line.measures[index]!.measure.source.ending === ending) index++
-          const left = start === 0 ? models[start]!.staves[0]!.noteStartX : models[start]!.staves[0]!.x + engine.endingBarInset, right = models[index - 1]!.staves[0]!.x + models[index - 1]!.staves[0]!.width - engine.endingBarInset
+          const opening = models[start]!, stave = opening.staves[0]!
+          let left = start === 0 ? stave.noteStartX : stave.x + engine.endingBarInset
+          if (start === 0) {
+            // A system-opening ending includes its key/meter, while the clef
+            // remains outside the bracket. Continuations use the same edge.
+            for (const symbol of opening.prepared.signatures[0]!.symbols) {
+              if (symbol.glyph === 'gClef' || symbol.glyph === 'fClef') continue
+              left = Math.min(left, stave.x + symbol.x + staffGlyphMetrics(symbol.glyph, symbol.size).left)
+            }
+          }
+          const right = models[index - 1]!.staves[0]!.x + models[index - 1]!.staves[0]!.width - engine.endingBarInset
           const originalId = member.measure.id.replace(/-fragment-\d+$/, '')
           const range = endingRanges.get(originalId)!
           const first = range.start === originalId && (!member.measure.fragment || member.measure.id.endsWith('-fragment-1'))
