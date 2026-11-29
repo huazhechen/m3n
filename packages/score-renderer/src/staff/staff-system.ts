@@ -415,9 +415,23 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         }
         const slurMusic: Array<Ink[] | undefined> = []
         // Place inner bows first so enclosing bows clear existing relation ink.
-        const span = ({ start, end }: typeof intervals[number]) =>
-          (anchors.get(end.id)?.last.headRight ?? line.target - inset - engine.endingBarInset)
-          - (anchors.get(start.id)?.first.headLeft ?? models[0]!.start + staffMusicSize() / 4 * 0.2)
+        const intervalBounds = ({ interval, start, end }: typeof intervals[number]) => {
+          const a = anchors.get(start.id), b = anchors.get(end.id)
+          const lane = interval.staff === 'bass' ? 1 : 0
+          const incomingSlur = interval.kind === 'lg' && !a
+          // Use the existing clearance after the row signature to enter from
+          // the left; an incoming bow terminates over the ending note's center.
+          const left = a?.first.headLeft ?? (incomingSlur
+            ? models[0]!.staves[lane]!.noteStartX - staffMusicSize() / 4 * 1.2
+            : models[0]!.start + staffMusicSize() / 4 * .2)
+          const right = b ? incomingSlur ? (b.last.headLeft + b.last.headRight) / 2 : b.last.headRight
+            : line.target - inset - engine.endingBarInset
+          return { a, b, lane, left, right }
+        }
+        const span = (interval: typeof intervals[number]) => {
+          const { left, right } = intervalBounds(interval)
+          return right - left
+        }
         const orderedIntervals = intervals.filter(({ start, end }) => {
           const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
           return !(lineIndex < from || lineIndex > to)
@@ -429,10 +443,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         for (const { interval, start, end } of orderedIntervals) {
           const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
           if (lineIndex < from || lineIndex > to) continue
-          const a = anchors.get(start.id), b = anchors.get(end.id)
-          const lane = interval.staff === 'bass' ? 1 : 0
-          const left = a?.first.headLeft ?? models[0]!.start + (staffMusicSize() / 4 * 0.2)
-          const right = b?.last.headRight ?? (line.target - inset - engine.endingBarInset)
+          const { a, b, lane, left, right } = intervalBounds({ interval, start, end })
           const yTop = (models[0]!.staves[lane]?.y ?? 0) + staffMusicSize()
           const low = (models[0]!.staves[lane]?.y ?? 0) + (staffMusicSize() * 2)
           if (interval.kind === 'lg') {
