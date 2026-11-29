@@ -2,7 +2,7 @@
   "version": 1,
   "staffGeneration": "deferred",
   "rendererSha256": "fc693836c61920b64c4d2afd4480211de8b2cd76dd6a8d93956dac67ce458fa4",
-  "fontManifestSha256": "21fa71cc8c1ae5f07ed66f30134e269899974805709393c226a8914bfba07c4f",
+  "fontManifestSha256": "62f1e2fa8dd8693c109fe022373be7c528cd669b082c33d444fef4e4f83ba0ad",
   "entries": {
     "src/examples/huan_le_song.m3n": {
       "sourceSha256": "3270b44fd9299bc72f9eb58ab7261235ab6287e312b68047e905e3d6c470dc94",
@@ -505,9 +505,9 @@
       "fontSha256": "383564c26f9b169d5640d11d90c8e548c096cd9fdb01ea3e997813e1d946876a"
     },
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {
-      "sourceSha256": "f871c70db7a0e976f1f1f50ebf529c0b3f8edadd8336527fdb5393e2c96cc95a",
-      "font": "NotoSansSC-bed49f0b88e4b718.ttf",
-      "fontSha256": "bbebe76fe85d766a771461de172964d9296dc5f62e7ff025e82433bf5ac32a31"
+      "sourceSha256": "6222dedf4f4ec6549496bfa23d0782e3795d4f4ed0e56762e705c26221bed426",
+      "font": "NotoSansSC-2dee78019c75a4d9.ttf",
+      "fontSha256": "09682129a0e6bdec00e593e582afdb711e7bc5fea9f87a09ffa97854b6fdd6dd"
     },
     "src/scores/zhui_meng_ren_01.m3n": {
       "sourceSha256": "5867a580929d4470bdfc4884c636e4ef299df9aff3dbc3be4be53a23a3e8ec47",
@@ -540,9 +540,9 @@
       "fontSha256": "a4150e749f5dc82c8941f7ceeb0b0f3fb8d4d4b6d795a9a731a51e7927ece985"
     },
     "src/scores/ma_li_you_zhi_xiao_gao_yang_01.m3n": {
-      "sourceSha256": "20c4ee1e101db3e813a8552496467bd941de0a6d60303c04d256e215c9fa339a",
-      "font": "NotoSansSC-bc033a9a145018a4.ttf",
-      "fontSha256": "0566fc944a08d1a13ced6d189a8c961fdcce429de2c61aed6e62bdc848eed5c8"
+      "sourceSha256": "85714203ca902df062d610cb36d4d2ec3f84ae6af708478969d8dbfcb574548f",
+      "font": "NotoSansSC-7713c37f62b3ec8e.ttf",
+      "fontSha256": "bf0f469913cf9b50f3d4c1477f5bb3784a3b70f6bdf6d86c57e299183e1e1153"
     },
     "src/scores/xi_huan_ni_01.m3n": {
       "sourceSha256": "82c9b13972dcf0ce64eed4f57e0a2e40fcd5ba2beb53cb07748795def4120304",
