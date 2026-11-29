@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join, basename, dirname } from 'node:path'
+import { join, basename } from 'node:path'
 
 /** Serve shared TTFs and the synthetic fixture font without embedding bytes in JS. */
 export function browserTestFontAssets(root, fixtureFont, { origin = 'http://scorebook.local' } = {}) {
@@ -23,13 +23,6 @@ export function browserTestFontAssets(root, fixtureFont, { origin = 'http://scor
     },
     async fulfill(route) {
       const pathname = new URL(route.request().url()).pathname
-      if (pathname.startsWith('/assets/') && fixtureFont?.fontFile) {
-        const asset = join(dirname(fixtureFont.fontFile), pathname.slice(1))
-        if (!existsSync(asset)) throw new Error(`Missing browser fixture asset: ${asset}`)
-        await route.fulfill({ path: asset, contentType: asset.endsWith('.js') ? 'application/javascript; charset=utf-8'
-          : asset.endsWith('.woff2') ? 'font/woff2' : 'font/ttf' })
-        return true
-      }
       if (!pathname.startsWith('/font-assets/')) return false
       const file = basename(pathname) === 'fixture-font.ttf' ? fixtureFont.fontFile
         : join(directory, basename(pathname))

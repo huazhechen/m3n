@@ -25,7 +25,7 @@ await build({
       })
     },
   }] : [],
-  define: { 'import.meta.url': 'globalThis.location.href' },
+  define: { 'import.meta.url': JSON.stringify('http://numbered-audit.local/bundle.js') },
   build: {
     outDir: join(resolve(directory), 'bundle'), emptyOutDir: true, minify: process.argv.includes('--minify') ? 'esbuild' : false,
     lib: { entry: join(resolve(directory), 'entry.ts'), name: 'm3n', formats: ['iife'], fileName: () => 'bundle.js' },

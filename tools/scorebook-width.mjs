@@ -43,9 +43,7 @@ export function chooseBestWidth(candidates) {
 }
 
 /** Cover every 6px interval; explicit estimate policies also record lossy prunes. */
-export async function probeWidthCandidates(measure, { verify, signal, prune = false, candidatePolicy, prepareCandidate, concurrency = 1 } = {}) {
-  if (concurrency > 1 && !verify && !prepareCandidate && candidatePolicy === exactScoreWidthPolicy)
-    return probeConcurrentWidths(measure, { signal, prune, candidatePolicy, concurrency })
+export async function probeWidthCandidates(measure, { verify, signal, prune = false, candidatePolicy, prepareCandidate } = {}) {
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy })
   const candidates = []
@@ -124,43 +122,6 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
   return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
     uniqueWidths: requests-tierRechecks, tierRechecks, hits: 0, verifiedWidths, skippedWidths, estimatedSkippedWidths } }
   } finally { if(!candidatePolicy && singleTier)globalThis.__m3nExperimentalSingleTier=singleTier }
-}
-
-/** Independent measurement contexts may speculate in parallel. Only a safe
- * completed candidate strengthens the incumbent; every omission still uses
- * the same exact lower-bound policy. Commit results in grid order so ties and
- * diagnostics do not depend on completion order. Drain before releasing tasks. */
-async function probeConcurrentWidths(measure, { signal, prune, candidatePolicy, concurrency }) {
-  const order = prune
-    ? [...widthCandidates.filter((_, i) => i % 2 === 0), ...widthCandidates.filter((_, i) => i % 2 === 1)]
-    : [...widthCandidates]
-  for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4)
-    if (!order.includes(width)) order.push(width)
-  const results = new Map(), skipped = new Set()
-  let index = 0, requests = 0, best = null
-  const run = async () => {
-    while (index < order.length && !signal?.aborted) {
-      const width = order[index++]
-      if (prune && widthCannotWin(width, best)) { skipped.add(width); continue }
-      const policy = prune && best
-        ? { ...candidatePolicy, widthBound: { width: best.width, quality: numberedLayoutScore(best) } }
-        : candidatePolicy
-      requests++
-      let result
-      try { result = { width, ...await measure(width, null, policy) } }
-      catch (error) {
-        if (prune && error instanceof WidthSearchPruned) { skipped.add(width); continue }
-        result = { width, error: error.message }
-      }
-      results.set(width, result)
-      if (safe(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(4, Math.max(1, Math.floor(concurrency))) }, run))
-  signal?.throwIfAborted()
-  return { candidates: order.filter(width => results.has(width)).map(width => results.get(width)),
-    renderCache: { strategy: widthSearchStrategy, requests, uniqueWidths: requests,
-      tierRechecks: 0, hits: 0, verifiedWidths: 0, skippedWidths: order.filter(width => skipped.has(width)), estimatedSkippedWidths: [] } }
 }
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.

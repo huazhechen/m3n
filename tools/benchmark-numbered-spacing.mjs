@@ -123,10 +123,10 @@ const openBrowser=async()=>{
   await page.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><html style="font-synthesis:none"><body></body></html>' })
-    if (path.startsWith('/audit-assets/') || path.startsWith('/assets/')) {
+    if (path.startsWith('/audit-assets/')) {
       const asset = join(bundle, 'bundle', path.slice(1))
       if (!existsSync(asset)) return route.abort()
-      return route.fulfill({ path: asset, contentType: path.endsWith('.js') ? 'application/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'font/ttf' })
+      return route.fulfill({ path: asset, contentType: path.endsWith('.woff2') ? 'font/woff2' : 'font/ttf' })
     }
     if (path.startsWith('/fonts/')) {
       const font = fonts.find(font => path === '/fonts/' + font.file)
@@ -137,11 +137,11 @@ const openBrowser=async()=>{
   })
   await page.goto(origin)
   await page.addScriptTag({ url: `${origin}/bundle.js` })
-  await page.evaluate(enabled=>{globalThis.__m3nProductionWidthPolicy=enabled},productionPolicy)
   const fontStarted = performance.now()
   await page.evaluate(fonts => m3n.initialize(fonts), fonts.map(font => ({ ...font, url: origin + '/fonts/' + font.file })))
   latestFontPreparationMs = performance.now() - fontStarted
   report.fontPreparationMs=(report.fontPreparationMs ?? 0)+latestFontPreparationMs
+  await page.evaluate(enabled=>{globalThis.__m3nProductionWidthPolicy=enabled},productionPolicy)
   await page.evaluate(enabled=>{globalThis.__m3nPreparedWidthSearch=enabled},process.argv.includes('--prepared-search'))
   await page.evaluate(enabled => { globalThis.__m3nTraceWidths = enabled }, process.argv.includes('--trace-widths'))
   await page.evaluate(enabled => { globalThis.__m3nExperimentalRowReuse = enabled }, process.argv.includes('--row-reuse'))
