@@ -303,7 +303,8 @@ it.each(['numbered', 'staff'] as const)('scores actual core clearances after ink
     ink: [{left: 0, right: 20, top: 7, bottom: 7 + bottom}],
   })
   // First gap is enlarged by ink avoidance, second stays at N. The page
-  // fits exactly at the minimum N; score the two gaps separately (0 and 1).
+  // fits exactly at the minimum N; score expansion of the first gap and
+  // unit crowding of the second separately.
   const result = prepareScorePagination([row(40), row(10), row(10)])({
     pageHeight: 60 + 1.5 * n, margin: 0, gap: n, vertical,
   })
@@ -311,7 +312,9 @@ it.each(['numbered', 'staff'] as const)('scores actual core clearances after ink
   expect(result.coreGaps[0]).toBeCloseTo(n, 5)
   expect(result.positions[1]!.top - result.positions[0]!.top - 10).toBeGreaterThan(vertical.comfortable)
   expect(result.positions[2]!.top - result.positions[1]!.top - 10).toBeCloseTo(n, 5)
-  expect(result.verticalCost).toBeCloseTo(.5, 5)
+  const expandedGap = 30 + .5 * n
+  expect(result.positions[1]!.top - result.positions[0]!.top - 10).toBeCloseTo(expandedGap, 5)
+  expect(result.verticalCost).toBeCloseTo((1 + (expandedGap / vertical.maximum - 1) ** 2) / 2, 5)
 })
 
 it('excludes headers and cross-page gaps from actual core clearance scoring', () => {

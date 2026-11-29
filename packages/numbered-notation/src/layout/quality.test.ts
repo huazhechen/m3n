@@ -10,9 +10,24 @@ it('derives staff comfort from its highest minimum-gap tier', () => {
   for (const gap of [18, 22.5, 27]) {
     expect(scoreNumberedSpacing([gap], 18, 6, [gap], staff.horizontalComfort).spacingCost).toBe(0)
   }
-  expect(scoreNumberedSpacing([6], 18, 6, [6], staff.horizontalComfort).spacingCrampedCost).toBeCloseTo(4 / 9)
+  expect(scoreNumberedSpacing([6], 18, 6, [6], staff.horizontalComfort).spacingCrampedCost).toBe(1)
   expect(scoreNumberedSpacing([30], 18, 6, [30], staff.horizontalComfort).spacingExpandedCost).toBeCloseTo((30 / 27 - 1) ** 2)
   expect(scoreNumberedSpacing([12]).spacingCrampedCost).toBeGreaterThan(0)
+})
+
+it.each(['numbered', 'staff'] as const)('anchors quadratic discomfort for %s in both directions', notation => {
+  const config = scoreLayoutConfig[notation]
+  const scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
+  const tight = config.noteGapCandidates[0]! * scale
+  const lower = config.noteGapCandidates.at(-1)! * scale, upper = lower * 1.5
+  const horizontal = (gap: number) => scoreNumberedSpacing([gap], lower, tight, [gap])
+  for (const fraction of [0, .25, .5, .75, 1, 1.5]) {
+    expect(horizontal(lower - fraction * (lower - tight)).spacingCrampedCost).toBeCloseTo(fraction ** 2)
+    expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo(fraction ** 2)
+    const vertical = scoreVerticalSpacing(notation)
+    expect(scoreVerticalCost(vertical.comfortable - fraction * (vertical.comfortable - vertical.minimum), vertical)).toBeCloseTo(fraction ** 2)
+    expect(scoreVerticalCost(vertical.maximum * (1 + fraction), vertical)).toBeCloseTo(fraction ** 2)
+  }
 })
 
 it('uses staff S for vertical spacing while numbered retains M', () => {
