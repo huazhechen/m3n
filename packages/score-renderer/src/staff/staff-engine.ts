@@ -633,17 +633,17 @@ function repeatBarOffset(signatures: Signature[]): number {
 }
 export function drawStaffBar(type: string | undefined, x: number, y: number, left = false): XmlNode {
   const lines: XmlNode[] = [], bar = type ?? (left ? 'invis' : 'single')
-  const rule = (dx: number, width = (staffMusicSize() / 4 * 0.1)) => {
+  const rule = (dx: number, width = (staffMusicSize() / 4 * 0.16)) => {
     const line = staffLine(x + dx, y + staffMusicSize(), x + dx, y + staffMusicSize() * 2, width)
     line.attributes['data-m3n-join'] = `bar-${x + dx},${y}`
     lines.push(line)
   }
   if (bar !== 'invis') {
     if (bar === 'dbl') { rule(-(staffMusicSize() / 4 * 0.3)); rule(0) }
-    else if (bar === 'end') { rule(-(staffMusicSize() / 4 * 0.5)); rule(-(staffMusicSize() / 4 * 0.1), (staffMusicSize() / 4 * 0.5)) }
+    else if (bar === 'end') { rule(-(staffMusicSize() / 4 * 0.5)); rule(-(staffMusicSize() / 4 * 0.1), (staffMusicSize() / 4 * 0.48)) }
     else if (bar.startsWith('rpt')) {
-      if (bar === 'rptboth') { rule(0, staffMusicSize() / 4 * .5); rule(-staffMusicSize() / 4 * .6); rule(staffMusicSize() / 4 * .6) }
-      else { rule((left ? 1 : -1) * (staffMusicSize() / 4 * 0.1), (staffMusicSize() / 4 * 0.5)); rule((left ? 1 : -1) * (staffMusicSize() / 4 * 0.6)) }
+      if (bar === 'rptboth') { rule(0, staffMusicSize() / 4 * .48); rule(-staffMusicSize() / 4 * .6); rule(staffMusicSize() / 4 * .6) }
+      else { rule((left ? 1 : -1) * (staffMusicSize() / 4 * 0.1), (staffMusicSize() / 4 * 0.48)); rule((left ? 1 : -1) * (staffMusicSize() / 4 * 0.6)) }
       for (const sign of bar === 'rptboth' ? [-1, 1] : [left ? 1 : -1]) for (const dy of [(staffMusicSize() * 1.5) - (staffMusicSize() / 8), (staffMusicSize() * 1.5) + (staffMusicSize() / 8)])
         lines.push(staffGlyph('repeatDot', x + sign * (staffMusicSize() / 4 * 1.2) - (staffMusicSize() / 4 * 0.15), y + dy))
     } else rule(0)

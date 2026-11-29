@@ -313,7 +313,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             .map(rule => rule.attributes['data-m3n-join']!).join(' ')
           measureNode.children.push(element('g', { class: 'staff-bar' }, [element('path', {
             d: `M${x + target} ${connectorTop} V${connectorBottom}`, stroke: '#000',
-            'stroke-width': String((staffMusicSize() / 4 * 0.1)), fill: 'none',
+            'stroke-width': String((staffMusicSize() / 4 * 0.16)), fill: 'none',
             // A tie may cross this continuation just as it crosses the bar
             // inside either staff. Preserve that same explicit join contract.
             'data-m3n-join': `bar-${x + target},${connectorTop} ${endpointJoins}`,
