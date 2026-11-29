@@ -606,3 +606,20 @@ it.each(['([1 2 3:2]) 4 5', '([5 6 7:2]) 4 5', '[1 2 3:2] 4 5', '[0 2 3:2] 4 5']
       }
     }
   })
+
+it.each(['tr', 'prall', 'fermata', 'breath'])('keeps upper %s ornaments clear of high notehead ink', mark => {
+  const glyph = { tr: 'ornamentTrill', prall: 'ornamentShortTrill', fermata: 'fermataAbove', breath: 'breathMarkComma' }[mark]!
+  for (const music of [`1ee{${mark}} 2 3 4`, `(5e{${mark}} 4e) 2 3 4`, `[1ee3ee5ee:h]{${mark}} 2 3 4`]) {
+    const prepared = model(`{4/4}\nN: ${music} |||`)
+    for (const extra of [0, 120]) {
+      const drawing = drawStaffMeasure(prepared, prepared.minimum + extra, 0)
+      const geometry = new SvgGeometry(drawing, measureText)
+      const event = findAll(drawing, node => node.attributes.id === prepared.entries[0]![0]!.item.id)[0]!
+      const ornament = findAll(event, node => node.attributes.class === 'm3n-music-glyph' && xml(node).includes(`data-m3n-glyph="${glyph}"`))[0]!
+      expect(ornament).toBeDefined()
+      const ink = geometry.ink(ornament)
+      const heads = findAll(event, node => node.attributes.class === 'notehead').map(node => geometry.ink(node))
+      expect(Math.min(...heads.map(head => head.top)) - ink.bottom).toBeGreaterThanOrEqual(scoreLayoutConfig.staff.attachmentGap / STAFF_SCALE - .001)
+    }
+  }
+})

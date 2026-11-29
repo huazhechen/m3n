@@ -345,7 +345,7 @@ function prepareNote(item: StaffEvent, bass: boolean, accidentalState: Map<strin
     after = Math.max(after, headWidth + size / 4 * .35)
   }
   if (!grace) {
-    let markTop = Math.min(staffMusicSize(), ...ys) - attachmentGap
+    let markTop = Math.min(staffMusicSize(), Math.min(...ys) + staffGlyphMetrics(head, size).top) - attachmentGap
     for (const value of item.event.postfixes) if (marks[value]) {
       const glyph = marks[value]!, base = staffGlyphMetrics(glyph)
       const height = scoreAttachmentHeight(value)
@@ -744,7 +744,7 @@ function drawNote(note: StaffNoteAnchor, staveY: number, numericOnly = false, ou
     if (p.dur >= 8 && !note.beam) drawing.glyph(`flag${p.dur}${p.direction === 1 ? 'Up' : 'Down'}` as StaffGlyph, note.stemX, note.stemEnd, size)
   }
   const markShift = !p.rest && p.dur > 1 && p.direction === 1
-    ? Math.min(0, note.stemEnd - p.attachmentGap - (staveY + Math.min(staffMusicSize(), fixed.top) - p.attachmentGap)) : 0
+    ? Math.min(0, note.stemEnd - p.attachmentGap - (staveY + Math.min(staffMusicSize(), fixed.top + fixed.glyph.top) - p.attachmentGap)) : 0
   let articulationTop = fixed.top + fixed.glyph.top
   let articulationBottom = fixed.bottom + fixed.glyph.bottom
   for (const s of p.symbols) {
@@ -773,7 +773,8 @@ function drawNote(note: StaffNoteAnchor, staveY: number, numericOnly = false, ou
       articulationTop = Math.min(articulationTop, y + metrics.top)
       articulationBottom = Math.max(articulationBottom, y + metrics.bottom)
     } else drawing.glyph(s.glyph, note.x + s.x, staveY + s.y +
-      (s.glyph.startsWith('accidental') || s.glyph === 'augmentationDot' ? 0 : markShift), s.size ?? size)
+      (s.glyph.startsWith('accidental') || s.glyph === 'augmentationDot' ? 0 : markShift), s.size ?? size,
+      s.glyph.startsWith('accidental') || s.glyph === 'augmentationDot' ? undefined : 'staff-ornament')
   }
   if (numeric) {
     if (output) return result

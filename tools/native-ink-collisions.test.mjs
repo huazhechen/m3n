@@ -248,3 +248,20 @@ test('preserves exact fractional line endpoints at the canvas edge',async()=>{
 })
 
 })
+
+test('staff audit checks an upper ornament independently of its own note', async () => {
+  const result = await page.evaluate(() => {
+    document.querySelector('main').innerHTML = `<svg width="120" height="100"><g class="system">
+      <g class="note" id="host"><ellipse cx="45" cy="45" rx="6" ry="4"/>
+        <g class="staff-ornament"><rect x="40" y="40" width="10" height="4"/></g>
+      </g></g></svg>`
+    const system = document.querySelector('g.system')
+    const failed = auditStaffInkCollisions(system)
+    system.querySelector('.staff-ornament').setAttribute('transform', 'translate(0 -6)')
+    return { failed, clear: auditStaffInkCollisions(system), restored: !system.querySelector('[data-m3n-role]') }
+  })
+  assert.equal(result.failed.collisions.length, 1)
+  assert.ok(result.failed.collisions[0].opaquePixelsAt2x > 0)
+  assert.equal(result.clear.collisions.length, 0)
+  assert.equal(result.restored, true)
+})

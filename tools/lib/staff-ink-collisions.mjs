@@ -21,7 +21,7 @@ export function auditStaffInkCollisions(system) {
   mark('g.staff-bar', 'data-m3n-role', 'bar')
   mark('g.beam', 'data-m3n-role', 'beam')
   mark('g.rest,g.chord', 'data-m3n-role', 'control')
-  mark('g.fermata,g.breath,g.trill,g.mordent,g.tupletNum', 'data-m3n-role', 'annotation')
+  mark('g.staff-ornament,g.fermata,g.breath,g.trill,g.mordent,g.tupletNum', 'data-m3n-role', 'annotation')
   try {
     const result=auditNativeInkCollisions(system)
     for(const collision of result.collisions)for(const side of ['a','b'])collision[side].class=system.querySelector(`[id="${collision[side].id}"]`)?.getAttribute('class')
