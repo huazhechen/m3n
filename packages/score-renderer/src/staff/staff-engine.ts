@@ -41,7 +41,9 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     elements.push({ left: 0, right: 0, weight: neutral, boundary: true })
   }
   const head = staffGlyphMetrics('noteheadBlack'), increment = staffMusicSize() / 4 * style.spacingIncrementSpaces
-  for (const [index, column] of metrics.columns.entries()) {
+  const columnSequence = metrics.columns
+  for (let index = 0; index < columnSequence.length; index++) {
+    const column = columnSequence[index]!
     notes.push(columns.length)
     columns.push({ cells: [
       { lane: 'music', left: index === 0 ? Math.max(column.left, metrics.tieLeading ?? 0) : column.left,
@@ -443,7 +445,9 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
         const headWidth = staffGlyphMetrics(note.head, note.size).right
         const heads = [...note.heads].sort((a, b) => direction * (b.y - a.y))
         let displaced = false
-        for (const [i, head] of heads.entries()) {
+        const headSequence = heads
+        for (let i = 0; i < headSequence.length; i++) {
+          const head = headSequence[i]!
           displaced = i > 0 && Math.abs(head.y - heads[i - 1]!.y) <= (staffMusicSize() / 8) && !displaced
           head.x = displaced ? direction * (headWidth - (staffMusicSize() / 4 * 0.1)) : 0
         }
@@ -983,7 +987,7 @@ class StaffNumericMusicRun {
   private children(paint: boolean): XmlNode[] {
     return this.entries.map((entry, index) => {
       const event = element('g', staffEventAttributes(entry.item)), first = this.firstNotes[index]!
-      for (const [i] of entry.notes.entries()) {
+      for (let i = 0; i < entry.notes.length; i++) {
         const start = this.inkEnds[first + i - 1] ?? 0, end = this.inkEnds[first + i]!
         const music = paint ? this.music(entry, i, first) : [{ tagName: 'g', attributes: {}, children: [], numericInk: this.boxes.slice(start, end) } satisfies XmlNode]
         if (entry.item.children) {
@@ -1013,14 +1017,21 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
   if (!placement) {
     const positions = localPositions.map(position => x + model.start + position)
     const columns = noteColumns(prepared)
-    for (const [lane, stave] of model.staves.entries()) {
+    const staveSequence = model.staves
+    for (let lane = 0; lane < staveSequence.length; lane++) {
+      const stave = staveSequence[lane]!
       stave.x = x; stave.width = width; stave.noteStartX = x + model.start
-      for (const [entryIndex, entry] of model.entries[lane]!.entries()) for (const [i, note] of entry.notes.entries()) {
-        const { column, endColumn, before, fraction } = columns[lane]![entryIndex]![i]!
-        positionNote(note, positions[column]!, stave.y)
-        const end = endColumn < 0 ? x + width - model.endInset : positions[endColumn]!
-        const time = endColumn === 0 ? positions[0]! : positions[before]! + (end - positions[before]!) * fraction
-        note.durationEndX = Math.max(note.headRight, time - staffMusicSize() / 8)
+      const entries = model.entries[lane]!
+      for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+        const entry = entries[entryIndex]!
+        for (let i = 0; i < entry.notes.length; i++) {
+          const note = entry.notes[i]!
+          const { column, endColumn, before, fraction } = columns[lane]![entryIndex]![i]!
+          positionNote(note, positions[column]!, stave.y)
+          const end = endColumn < 0 ? x + width - model.endInset : positions[endColumn]!
+          const time = endColumn === 0 ? positions[0]! : positions[before]! + (end - positions[before]!) * fraction
+          note.durationEndX = Math.max(note.headRight, time - staffMusicSize() / 8)
+        }
       }
     }
     model.beams.forEach(positionBeam)
@@ -1042,7 +1053,9 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
     }
     return [element('g', measureNode.attributes, measureNode.children)]
   }
-  for (const [lane, stave] of model.staves.entries()) {
+  const staveSequence = model.staves
+  for (let lane = 0; lane < staveSequence.length; lane++) {
+    const stave = staveSequence[lane]!
     const staff = element('g', { class: 'staff', 'data-staff': lane ? 'bass' : 'melody' })
     if (numericOnly) staff.children.push(staffRules(x, stave.y, width))
     else for (let i = 0; i < 5; i++) staff.children.push(staffLine(x, stave.y + staffMusicSize() + (staffMusicSize() / 4) * i, x + width, stave.y + staffMusicSize() + (staffMusicSize() / 4) * i, (staffMusicSize() / 4 * 0.1), 'staff-line'))
@@ -1080,7 +1093,9 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
         flushMusic()
         const event = element('g', staffEventAttributes(entry.item))
         let preparedInk: Ink[] | undefined = numericOnly ? [] : undefined
-        for (const [i, note] of entry.notes.entries()) {
+        const noteSequence = entry.notes
+        for (let i = 0; i < noteSequence.length; i++) {
+          const note = noteSequence[i]!
           const music = drawNote(note, stave.y, numericOnly)
           if (preparedInk) {
             if (music.every(child => child.numericInk)) for (const child of music) preparedInk.push(...child.numericInk!)

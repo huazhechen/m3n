@@ -15,8 +15,12 @@ function stencilFor(prepared: PreparedMeasure): Stencil {
   if (saved) return saved
   const columns = staffPlacementColumns(prepared), music: Stencil['music'] = [], labels: Stencil['labels'] = [], lyrics: Stencil['lyrics'] = []
   const space = staffMusicSize() / 4
-  for (const [index, entry] of prepared.entries[0]!.entries()) {
-    for (const [at, note] of entry.notes.entries()) {
+  const entrySequence = prepared.entries[0]!
+  for (let index = 0; index < entrySequence.length; index++) {
+    const entry = entrySequence[index]!
+    const noteSequence = entry.notes
+    for (let at = 0; at < noteSequence.length; at++) {
+      const note = noteSequence[at]!
       const pieces: Ink[] = []
       for (const head of note.heads) appendStaffGlyphInk(pieces, note.head, note.size, head.x, head.y + (note.rest && note.dur === 1 ? -space : 0))
       for (const symbol of note.symbols) if (symbol.glyph.startsWith('accidental') || symbol.glyph === 'augmentationDot')
@@ -54,7 +58,9 @@ export function staffDirectionProof(line: StaffLine, width: number, spacing: num
   const epsilon = 1e-7 + 64 * Number.EPSILON * Math.max(1, Math.abs(width / STAFF_SCALE))
   const inset = line.measures[0]!.inset
   let x = 0
-  for (const [index, member] of line.measures.entries()) {
+  const memberSequence = line.measures
+  for (let index = 0; index < memberSequence.length; index++) {
+    const member = memberSequence[index]!
     const prepared = preparation.measure(member.measure, index === 0, false, measureText)
     const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
     const positions = staffSpacingPositions(prepared, spacing, Math.max(0, target - staffMinimumAtSpacing(prepared.metrics, spacing)))

@@ -74,7 +74,9 @@ function refineStaffBeamDirections(systems: StaffSystem[], document: StaffDocume
   spacing: number, measureNumbers: boolean, tempoScale: number, preparation: StaffPreparation, selectedLine: number|undefined,
   endpointLine: ((id: string) => number|undefined)|undefined, numericOnly: boolean, deferPieces: boolean, executionReuses?: Map<number, StaffMeasureExecutionReuse>): StaffSystem[] {
   if (!style.reuseBeamOuterSpace) return systems
-  for (const [resultIndex, initial] of systems.entries()) {
+  const initialSequence = systems
+  for (let resultIndex = 0; resultIndex < initialSequence.length; resultIndex++) {
+    const initial = initialSequence[resultIndex]!
     const index = selectedLine ?? resultIndex, line = lines[index]!
     let best = initial
     const originalHeight = initial.ink.bottom - initial.ink.top
@@ -83,7 +85,9 @@ function refineStaffBeamDirections(systems: StaffSystem[], document: StaffDocume
         .some(note => note.lyrics.some(lyric => lyric.kind !== 'placeholder')))))
     const minimumHeight = beamHeightBounds.get(initial) ?? -Infinity
     let choices = new Map<string, number>()
-    for (const [measureIndex, member] of line.measures.entries()) {
+    const memberSequence = line.measures
+    for (let measureIndex = 0; measureIndex < memberSequence.length; measureIndex++) {
+      const member = memberSequence[measureIndex]!
       const prepared = preparation.measure(member.measure, measureIndex === 0, document.hasBass, measureText)
       for (const beam of prepared.beams) {
         if (!beam.flexible) continue
@@ -195,7 +199,9 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       const inset = line.measures[0]!.inset
       const extras = staffLineExtras(line, Boolean(document.score.equalMeasures))
       let x = 0
-      for (const [index, member] of line.measures.entries()) {
+      const memberSequence = line.measures
+      for (let index = 0; index < memberSequence.length; index++) {
+        const member = memberSequence[index]!
         const model = numericOnly && (!lowerOnly || executionReuse)
           ? borrowStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation, executionReuse)
           : createStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
@@ -214,9 +220,13 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           && melodyEntries[firstSoundingIndex]!.item.event.expression
           && melodyEntries.slice(0, firstSoundingIndex + 1).every(entry => entry.item.event.tempo === melodyEntries[0]!.item.event.tempo)
           ? firstSoundingIndex : -1
-        for (const [lane, entries] of model.entries.entries()) {
+        const entriesSequence = model.entries
+        for (let lane = 0; lane < entriesSequence.length; lane++) {
+          const entries = entriesSequence[lane]!
           const staff = nodes(measureNode).filter(n => hasClass(n, 'staff'))[lane]!
-          for (const [entryIndex, entry] of entries.entries()) {
+          const entrySequence = entries
+          for (let entryIndex = 0; entryIndex < entrySequence.length; entryIndex++) {
+            const entry = entrySequence[entryIndex]!
             const item = entry.item
             if (endpoints.has(item.id)) anchors.set(item.id, { first: entry.notes[0]!, last: entry.notes.at(-1)!, item, measure: measureNode, staff })
             entry.notes.forEach((note, i) => {
@@ -229,7 +239,9 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
                 preparation.lyricAttributes.set(child, lyricAttributes)
               }
               let cx: number | undefined
-              for (const [lyricIndex, lyric] of child.lyrics.entries()) {
+              const lyricSequence = child.lyrics
+              for (let lyricIndex = 0; lyricIndex < lyricSequence.length; lyricIndex++) {
+                const lyric = lyricSequence[lyricIndex]!
                 const attrs = lyricAttributes ? { ...lyricAttributes[lyricIndex]! } : staffVerseAttributes(child, lyric, item.children ? i : undefined)
                 if (lyric.kind === 'placeholder') { staff.children.push(element('g', attrs)); continue }
                 cx ??= (note.headLeft + note.headRight) / 2
@@ -271,7 +283,9 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         }
         for (const nav of member.measure.source.navigation ?? []) addNavigation(nav, x + target - engine.navigationBarInset, engine.navigationY, measureNode)
         if (member.measure.showTempo) addTempo(member.measure.tempo, member.measure.meterCount, member.measure.meterUnit, x + model.start, measureNode, melodyEntries[openingDirectionIndex]?.item.event.expression)
-        for (const [i, entry] of model.entries[0]!.entries()) {
+        const entrySequence = model.entries[0]!
+        for (let i = 0; i < entrySequence.length; i++) {
+          const entry = entrySequence[i]!
           const previous = model.entries[0]![i - 1]?.item.event.tempo
           const event = entry.item.event
           if (i > 0 && event.tempo !== undefined && event.tempo !== previous)
@@ -329,7 +343,9 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         for (const paint of deferredMusic) paint()
         // Add word connectors before vertical verse packing, so the text and
         // its hyphen move together and share measurement/painting geometry.
-        for (const [index, anchor] of lyricAnchors.entries()) {
+        const anchorSequence = lyricAnchors
+        for (let index = 0; index < anchorSequence.length; index++) {
+          const anchor = anchorSequence[index]!
           if (!hasLyricHyphen(anchor.lyric)) continue
           const next = lyricAnchors.slice(index + 1).find(other => other.lane === anchor.lane && other.lyric.verseIndex === anchor.lyric.verseIndex)
           const edge = next && connectsLyricWord(anchor.lyric, next.lyric) ? next.left : undefined
