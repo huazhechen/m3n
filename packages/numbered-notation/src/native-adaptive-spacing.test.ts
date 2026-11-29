@@ -137,10 +137,12 @@ it('keeps detached measurements and repagination identical to independent full e
   try {
     const sources = [...rowReuseSources,
       '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12)]
-    for (const source of sources) for (const width of [528, 636]) for (const equalMeasures of [false, true]) {
+    for (const source of sources) for (const width of [252, 528, 636]) for (const equalMeasures of [false, true]) {
       const document = parseM3NDocument(source), before = structuredClone(document)
       const settings = { width, equalMeasures, pageMargin: 0, paged: true }
-      const expected = layoutNativeScore(document, {...settings, cachePageLineGeometry: false})
+      const get = vi.spyOn(ScoreRowGeometryCache.prototype, 'get').mockReturnValue(undefined)
+      let expected: ReturnType<typeof layoutNativeScore>
+      try { expected = layoutNativeScore(document, settings) } finally { get.mockRestore() }
       const timings: Record<string, number> = {}
       const actual = measureNativeLayout(document, settings, timings)
       reused += timings.numericRowCacheHits ?? 0
