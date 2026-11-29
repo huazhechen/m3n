@@ -88,9 +88,10 @@ function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): 
   }
 }
 /** Candidate-only graphs supply densities and measure identities to tier
- * selection. Drawing and rhythm metrics use a separate full graph. */
+ * selection. Row-only consumers keep exact drawing/rhythm metrics without
+ * rebuilding the already selected plan's unused candidate table. */
 export function prepareStaffLineGraph(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,
-  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean } = {}) {
+  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean; rowsOnly?: boolean } = {}) {
   const minimum = suppliedMinimum ?? createStaffMeasureMinimum(document.hasBass, measureText, createStaffPreparation(document))
   const available = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
   const measured: MeasuredStaffMeasure[] = []
@@ -134,7 +135,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
   const minimumFor = (members: MeasuredStaffMeasure[]) => equal
     ? Math.max(...members.map(m => m.body)) * members.length + members[0]!.head
     : members.reduce((sum, m) => sum + m.body, 0) + members[0]!.head
-  const candidates: ScoreLineCandidate[][] = measured.map((_, start) => {
+  const candidates: ScoreLineCandidate[][] = options.rowsOnly ? [] : measured.map((_, start) => {
     const rows: ScoreLineCandidate[] = []
     let bodyWidth = equal ? -Infinity : 0
     for (let end = start + 1; end <= measured.length; end++) {

@@ -264,7 +264,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const graphKey = members.map(member => measurements.proxyIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
-        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members)
+        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true })
         canonicalGraphs.set(graphKey, graph)
       }
       const layoutSpacing = tightTier

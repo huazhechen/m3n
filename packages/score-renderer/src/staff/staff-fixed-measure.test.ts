@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
 import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph, STAFF_SCALE, type StaffMeasureMinimum } from './line-layout.js'
-import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
+import { planScoreLinesGlobally, scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { projectStaffDocument, splitStaffMeasure } from './staff-document.js'
 import { textMeasurer, xml } from './layout-svg.js'
 import { createStaffPreparation, createStaffMeasure, drawStaffMeasure, staffReadingSpacing } from './staff-engine.js'
@@ -10,6 +10,20 @@ import { createStaffPreparation, createStaffMeasure, drawStaffMeasure, staffRead
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
 describe('fixed staff measure preparation', () => {
+  it.each([false, true])('keeps selected row geometry exact without a redundant candidate table (equal=%s)', equal => {
+    const source = '{key=F}{4/4}\nN: ' + '([1 2# 3:2]) 4 5 6 | 1^ 2^ | '.repeat(5) + '{br} 3 4 5 6 |||\nL: ' + '春 天 花 开 山 川 '.repeat(10)
+    const document = projectStaffDocument(analyzeM3N(source).score), measure = textMeasurer()
+    const minimum = createStaffMeasureMinimum(false, measure, createStaffPreparation(document))
+    for (const width of [180, 360, 600]) {
+      const full = prepareStaffLineGraph(document, width, equal, measure, .25, minimum)
+      const rows = prepareStaffLineGraph(document, width, equal, measure, .25, minimum,
+        full.measured.map(member => member.measure), { rowsOnly: true })
+      const ends = planScoreLinesGlobally(full.candidates)
+      expect(rows.candidates).toEqual([])
+      expect(rows.measured).toEqual(full.measured)
+      expect(rows.makeLines(ends)).toEqual(full.makeLines(ends))
+    }
+  })
   it('isolates prepared descriptor variants at the exact inline-heading threshold', () => {
     const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1^ 2^ |||').score)
     const event = document.measures[0]!.melody[0]!.event

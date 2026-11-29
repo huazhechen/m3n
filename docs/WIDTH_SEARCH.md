@@ -432,3 +432,11 @@
 120份单worker首轮五线谱整批18.286→18.023秒，最慢641.1→624.5ms；复测整批18.402秒、最慢607.8ms。整批耗时有波动，不宣称稳定减少1.4%，600ms目标仍未达到。全部选宽、页数、行数及347个共同候选评分一致（容差1e-8）。报告为`.tmp/goal-measured-staff-{descriptors,repeat}/report.json`，首轮对照为`.tmp/goal-measured-staff-parity.json`。新增合成回归检查标题阈值、间距档、曲线准备、任务隔离和动态自定义测宽。
 
 2187项单元测试、离线工具／字体测试、24项浏览器回归、类型、lint、模块边界、5份双谱式合成密度及生成物校验通过。重检查串行执行，Node堆限768MiB，聚合RSS峰值1388MiB；日志为`.tmp/goal-measured-staff-final-*`和`.tmp/goal-measured-staff-verification.log`。
+
+### 完整排版图省去未使用的候选表
+
+五线谱的档位规划图继续生成全部原始换行候选；其后用于精确音乐行几何的规范图只准备小节描述、伸展曲线和实际行度量，不再生成一份没有后续读取的候选表。候选范围、档位选择和完整搜索均不变。合成回归对等宽／比例小节、分片、变音、连音、歌词及强制换行逐项比较完整图与此行度量模式。
+
+120份五线谱单worker首轮全部低于600ms，最慢594.4ms，整批18.291秒；复测最慢619.2ms、整批18.086秒，仍不能判定600ms目标稳定达成。全部选宽、页数、行数及347个共同候选评分一致（容差1e-8）。报告为`.tmp/goal-staff-rows-only/report.json`和`.tmp/goal-staff-rows-only-repeat-one/report.json`，首轮对照为`.tmp/goal-staff-rows-only-parity.json`。
+
+2189项单元测试、离线工具／字体测试、24项浏览器回归、类型、lint、模块边界、5份双谱式合成密度及生成物校验通过。重检查串行执行，Node堆限768MiB，聚合RSS峰值1264MiB；日志为`.tmp/goal-staff-rows-only-final-*`和`.tmp/goal-staff-rows-only-verification.log`。
