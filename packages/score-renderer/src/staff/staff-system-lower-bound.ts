@@ -14,14 +14,24 @@ const indexedClassSet = new Set(indexedClasses)
  * This does not replace or approximate any geometry used by exact layout. */
 export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, width: number, sectionHeadings: Set<string>, attachmentGap: number, rulesOnly = false, fixedMusic?: Ink[], geometry = new SvgGeometry(node, measureText, true)): ScorePageBlock & { invariantHeightLowerBound: number } {
   const scale = STAFF_SCALE, style = scoreLayoutConfig.staff
-  // The proof needs a small subset of the row tree. Scan once, then filter
-  // that subset; unadorned music no longer pays for separate full-tree walks.
-  const indexed = findAll(node, child => {
+  // Index the small proof subset once. Keep each category and the combined
+  // attachment list in tree order, including nodes with multiple classes.
+  const classes = new Map<string, XmlNode[]>(), attachments: XmlNode[] = []
+  findAll(node, child => {
     const raw = child.attributes.class
-    return Boolean(raw && (indexedClassSet.has(raw)
-      || /\s/.test(raw) && indexedClasses.some(name => hasClass(child, name))))
+    if (!raw) return false
+    const names = indexedClassSet.has(raw) ? [raw] : /\s/.test(raw) ? indexedClasses.filter(name => hasClass(child, name)) : []
+    let attachment = false
+    for (const name of names) {
+      let members = classes.get(name)
+      if (!members) { members = []; classes.set(name, members) }
+      members.push(child)
+      if (eligible.includes(name)) attachment = true
+    }
+    if (attachment) attachments.push(child)
+    return false
   })
-  const byClass = (name: string) => indexed.filter(child => hasClass(child, name))
+  const byClass = (name: string) => classes.get(name) ?? []
   const staves = byClass('staff')
   const firstMeasure = nodes(node).find(n => hasClass(n, 'measure'))
   const inlineHeading = sectionHeadings.has(firstMeasure?.attributes.id ?? '') ? undefined : byClass('reh')[0]
@@ -81,7 +91,7 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
       }
     }
   }
-  for (const attachment of indexed.filter(n => eligible.some(kind => hasClass(n, kind)))) {
+  for (const attachment of attachments) {
     const ink = geometry.ink(attachment)
     if (ink.right <= ink.left || ink.bottom <= ink.top || ink.right - ink.left > (width - style.attachmentWrapInset) / scale) continue
     let dx = Math.max(0, -ink.left)

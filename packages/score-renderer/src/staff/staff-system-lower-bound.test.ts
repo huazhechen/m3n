@@ -291,3 +291,27 @@ it.each([
   expect(actual.map(row => xml(row!.node))).toEqual(markup)
   pending.forEach((row, index) => expect(row.complete()).toBe(actual[index]))
 })
+
+it('indexes each attachment once while preserving mixed-class traversal order', () => {
+  const make = (mixed: boolean) => {
+    const className = (name: string) => mixed ? `fixture\t${name} ${name}\nextra` : name
+    return element('g', { class: 'system' }, [element('g', { class: 'measure', id: 'm1' }, [
+      element('g', { class: className('staff') }, [
+        element('rect', { class: className('staff-line'), width: '1000', height: '30' }),
+        element('g', { class: className('staff-clef') }, [element('rect', { x: '10', y: '-20', width: '20', height: '60' })]),
+      ]),
+      ...['dir', 'dynam', 'harm', 'tempo'].map((name, index) => element('g', {
+        class: mixed && name === 'dir' ? `${className(name)} harm` : className(name),
+      }, [element('text', { x: String(20 + index * 100), y: '0', 'font-size': String(12 + index) }, [`mark${index}`])])),
+    ])])
+  }
+  const expected = staffSystemLowerBound(make(false), measure, 600, new Set(), 12)
+  const row = make(true)
+  expect(staffSystemLowerBound(row, measure, 600, new Set(), 12)).toEqual(expected)
+  const direction = findAll(row, child => hasClass(child, 'dir'))[0]!
+  direction.attributes.class = 'fixture dynam dynam'
+  const fresh = make(false)
+  findAll(fresh, child => hasClass(child, 'dir'))[0]!.attributes.class = 'dynam'
+  expect(staffSystemLowerBound(row, measure, 600, new Set(), 12))
+    .toEqual(staffSystemLowerBound(fresh, measure, 600, new Set(), 12))
+})
