@@ -12,6 +12,7 @@ export type NativePageTrialCache = {
   headers?: ScorePageBlock[]
   /** Cross-tier matches require complete horizontal geometry and context. */
   equivalentRows?: ScoreRowGeometryCache<string>
+  nextEquivalentRowId?: number
   unifiedSpacing?: boolean
 }
 

@@ -783,28 +783,43 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
   }
   const cacheSafe = rowCache
+  const relationContexts = new Map<number, Array<[string, string, string]>>()
+  if (rowCache?.equivalentRows) for (const relation of relations) {
+    const first = systemOf.get(relation.first), last = systemOf.get(relation.last)
+    if (first === undefined || last === undefined || first === last) continue
+    const context: [string, string, string] = [relation.kind, nativeRowIdentity(systems[first]!.measures), nativeRowIdentity(systems[last]!.measures)]
+    for (let index = first; index <= last; index++) {
+      let contexts = relationContexts.get(index)
+      if (!contexts) { contexts = []; relationContexts.set(index, contexts) }
+      contexts.push(context)
+    }
+  }
+  let endingPartition: string[] | undefined
   const rowKeys = cacheSafe ? systems.map(system => {
     const identity = nativeRowIdentity(system.measures)
     if (!rowCache.equivalentRows) return proxyPlacements.get(system)?.key ?? JSON.stringify([
       identity, system.arcContinuationLeft, dependencies.get(system),
       system.measures.map(measure => [measure.start, measure.end, measure.columns.map(column => column.x)]),
     ])
-    const coordinates = [system.arcContinuationLeft ?? 0, ...(dependencies.get(system)?.flat() ?? []),
-      ...system.measures.flatMap(measure => [measure.start, measure.end, measure.barX ?? Infinity, measure.openingBarX ?? Infinity,
-        ...measure.columns.flatMap(column => [column.x, ...column.glyphs.flatMap(glyph => [
-          glyph.x, glyph.left, glyph.right, glyph.top, glyph.bottom, glyph.parenthesisGap ?? 0,
-          ...glyph.controls.map(control => control.x ?? Infinity),
-        ])])])]
-    // Cross-row relations and ending layers can depend on neighbouring rows.
-    // Their semantic partition must also match, even when this row is unchanged.
-    const context = JSON.stringify([identity, system.volta ? systems.map(row => nativeRowIdentity(row.measures)) : undefined,
-      relations.filter(relation => systemOf.get(relation.first) !== systemOf.get(relation.last)
-        && system.index >= systemOf.get(relation.first)! && system.index <= systemOf.get(relation.last)!)
-        .map(relation => [relation.kind, nativeRowIdentity(systems[systemOf.get(relation.first)!]!.measures),
-          nativeRowIdentity(systems[systemOf.get(relation.last)!]!.measures)])])
+    const coordinates = [system.arcContinuationLeft ?? 0]
+    for (const dependency of dependencies.get(system) ?? []) coordinates.push(...dependency)
+    for (const measure of system.measures) {
+      coordinates.push(measure.start, measure.end, measure.barX ?? Infinity, measure.openingBarX ?? Infinity)
+      for (const column of measure.columns) {
+        coordinates.push(column.x)
+        for (const glyph of column.glyphs) {
+          coordinates.push(glyph.x, glyph.left, glyph.right, glyph.top, glyph.bottom, glyph.parenthesisGap ?? 0)
+          for (const control of glyph.controls) coordinates.push(control.x ?? Infinity)
+        }
+      }
+    }
+    // Retain cross-row relation order and the complete ending partition.
+    if (system.volta) endingPartition ??= systems.map(row => nativeRowIdentity(row.measures))
+    const context = JSON.stringify([identity, system.volta ? endingPartition : undefined, relationContexts.get(system.index) ?? []])
     const saved = rowCache.equivalentRows.get(context, coordinates)
     if (saved !== undefined) return saved
-    const key = JSON.stringify([context, coordinates])
+    const key = `exact-row:${rowCache.nextEquivalentRowId ?? 0}`
+    rowCache.nextEquivalentRowId = (rowCache.nextEquivalentRowId ?? 0) + 1
     rowCache.equivalentRows.set(context, coordinates, key)
     return key
   }) : undefined

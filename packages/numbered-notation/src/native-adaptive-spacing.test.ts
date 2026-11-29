@@ -14,6 +14,8 @@ it.each([
   '{4/4}\nN: {lg}1 2 3 4 | 5 6 7 1e |{br} 2e 3e 4e 5e | 6e 7e 1ee 2ee{/} |||\nL: 春夏秋冬山川天地春夏秋冬山川天地',
   '{4/4}\nN: {cresc}1 2 3 4 |{br} 5 6 7 1e{/} |{br} 1 2 3 4 |||\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ |',
   '{4/4}\nN: {inst}1 2 3 4 | 5 6 7 1e{/} |{br} 1 2 3 4 |||',
+  '{4/4}\nN: {lg}1~1 2 3 |{br} {cresc}4 5 6 7 |{br} 1e 2e 3e 4e{/}{/} |||',
+  '{2/4}\nN: ||: 1 2 |{br} 3 4 |\n---V1\nN: {lg}5 6 |{br} 7 1e{/} :||\n---V2\nN: 2e 3e |{br} 4e 5e |||',
 ])('preserves full numbered engraving when cross-tier row reuse is disabled (%#)', source => {
   const document = parseM3NDocument(source), options = { width: 528, pageMargin: 0, paged: true }
   const timings: Record<string, number> = {}
