@@ -294,3 +294,14 @@
 合成谱在不同宽度、等宽设置、页面高度与行距下，对照独立完整雕版的质量、页数、行数和再次分页结果，并强制遍历间距档以覆盖真实行复用。
 
 242个文件的2155项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。验证聚合RSS峰值1028MiB，日志为`.tmp/goal-measurement-snapshots-{offline,verification,browser,density,artifacts}.log`。
+
+
+### 反复边界两侧的候选占宽复用
+
+段落内的前反复线会改变前一小节的共享边界，过去因此放弃整段的候选约束复用。现在在前反复起点分段，各段独立执行已有的精确单声部候选准备；跨越边界或不满足复用条件的区间，仍调用原有独立完整占宽计算。未减少候选区间、改变边界占位或引入新的断行算法。
+
+120份同源单worker对照由19.797秒降至19.400秒，减少2.0%；《Valsentino》653→540ms。相同预热诊断中，该曲候选准备158→48ms、选宽588→493ms。全部最优宽度、页数、行数及377个共同候选评分一致（容差1e-8）。简谱仍有1份超过600ms，目标尚未完成；报告为`.tmp/goal-annotation-measures-before/report.json`、`.tmp/goal-repeat-runs-all-after/report.json`和`.tmp/goal-{valsentino-current,repeat-runs-after}/report.json`。
+
+合成谱逐区间对照独立求解的最小占宽，覆盖三档间距、间距下限、普通及等宽小节、任务内投影重绑、段内反复起点和前后反复相接；另在窄版宽分片及正常版宽下比较所有候选、最终断点和行密度。
+
+242个文件的2155项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。验证聚合RSS峰值1128MiB，日志为`.tmp/goal-repeat-runs-{offline,verification,browser,density,artifacts}.log`。

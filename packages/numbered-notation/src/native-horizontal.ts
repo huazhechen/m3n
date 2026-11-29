@@ -482,9 +482,24 @@ export function nativeHorizontalSpacing(measures: NativeMeasure[], options: Hori
  * exterior music reservations; the shared solver still measures every span. */
 export function nativeCandidateMinimumWidths(measures: NativeMeasure[], options: HorizontalOptions): ((first: number, last: number) => number) | undefined {
   if (!horizontalContexts.has(options) || !measures.length) return undefined
+  // An interior repeat opening changes the shared preceding boundary. Cache
+  // each independent side, and keep the ordinary solver for crossing spans.
+  const cuts = measures.flatMap((measure, index) => index && measure.source.left === 'rptstart' ? [index] : [])
+  if (cuts.length) {
+    const starts = [0, ...cuts], ends = [...cuts, measures.length]
+    const runs = starts.map((start, index) => ({start, end: ends[index]!,
+      minimum: nativeCandidateMinimumWidths(measures.slice(start, ends[index]!), options)}))
+    if (!runs.some(run => run.minimum)) return undefined
+    const owners = runs.flatMap(run => Array.from({length: run.end - run.start}, () => run))
+    return (first, last) => {
+      const run = owners[first]!
+      return run.minimum && last < run.end ? run.minimum(first - run.start, last - run.start)
+        : nativeHorizontalSpacing(measures.slice(first, last + 1), options).minimumWidth
+    }
+  }
   const lane = measures[0]!.columns[0]?.glyphs[0]?.lane
-  if (!lane || lane === 'bass' || measures.some((measure, index) => measure.continuation || !measure.lastFragment
-    || measure.navigation?.length || measure.source.right === 'rptboth' || index > 0 && measure.source.left === 'rptstart'
+  if (!lane || lane === 'bass' || measures.some(measure => measure.continuation || !measure.lastFragment
+    || measure.navigation?.length || measure.source.right === 'rptboth'
     || !measure.columns.length || measure.columns.some(column => column.glyphs.length !== 1 || column.glyphs.some(glyph =>
       glyph.lane !== lane || glyph.lyrics.size || glyph.multiRest)))) return undefined
   const items = itemsFor(measures, options, measures, true)

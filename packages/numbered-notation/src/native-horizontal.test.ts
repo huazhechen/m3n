@@ -235,8 +235,12 @@ it('leaves a row without internal springs compact and without rhythm samples', (
 
 it.each([false, true])('reuses plain passage cells with exact independent row-width parity at every endpoint, equal=%s', equalMeasures => {
   for (const source of [
+    '{4/4}\nN: 1 2 3 4 :||: 5 6 7 1e |||',
     '{4/4}\nN: (1d# 2ee) 3 4 | ([765:2]) 4 3 2 | {lg}5 6 7 1e{/} | 2 3# 4 5 |||',
     '{3/4}\nN: ||: 1 2 3 | 4 5 6 | 7 1e 2e :|||',
+    '{3/4}\nN: 1 2 3 ||: 4 5 6 | 7 1e 2e :|||',
+    '{3/4}\nN: 1 2 3 | 4 5 6 |\n---\nN: ||: 7 1e 2e | 3 2 1 :|||',
+    '{3/4}\nN: ||: 1 2 3 :|| ||: 4 5 6 | 7 1e 2e :|||',
     '{4/4}\nN: 1^~ 1 2 | {text=轻柔}3 4 5 6 | 7d 1 2 3 |||',
     '{4/4}\nN: 1 2 3 4 | {key=G}{120qpm}5 6 7 1e | {3/4}1 2 3 |||',
   ]) for (const minimumNoteGap of [8, 12, 16]) for (const minimumNoteGapFloor of [0, 5]) {
@@ -266,7 +270,6 @@ it.each([false, true])('retains independent candidate preparation for context-se
   for (const source of [
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |||',
-    '{4/4}\nN: 1 2 3 4 :||: 5 6 7 1e |||',
     '{4/4}\nN: {rest=2} | 1 2 3 4 |||',
   ]) {
     const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true })
@@ -282,6 +285,8 @@ it('retains every line candidate and selected partition when passage reuse is en
   const sources = [
     '{4/4}\nN: ' + '(1d# 2ee) 3 4 | ([765:2]) 4 3 2 | '.repeat(5) + '{br}{key=G}5 6 7 1e | 2 3# 4 5 |||',
     '{3/4}\nN: ||: 1 2 3 | 4 5 6 :||: 7 1e 2e | 3 2 1 :|||',
+    '{3/4}\nN: 1 2 3 ||: 4 5 6 | 7 1e 2e :|||',
+    '{3/4}\nN: 1 2 3 |\n---\nN: ||: 4 5 6 | 7 1e 2e :|||',
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
   ]
   for (const source of sources) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
