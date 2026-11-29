@@ -440,3 +440,13 @@
 120份五线谱单worker首轮全部低于600ms，最慢594.4ms，整批18.291秒；复测最慢619.2ms、整批18.086秒，仍不能判定600ms目标稳定达成。全部选宽、页数、行数及347个共同候选评分一致（容差1e-8）。报告为`.tmp/goal-staff-rows-only/report.json`和`.tmp/goal-staff-rows-only-repeat-one/report.json`，首轮对照为`.tmp/goal-staff-rows-only-parity.json`。
 
 2189项单元测试、离线工具／字体测试、24项浏览器回归、类型、lint、模块边界、5份双谱式合成密度及生成物校验通过。重检查串行执行，Node堆限768MiB，聚合RSS峰值1264MiB；日志为`.tmp/goal-staff-rows-only-final-*`和`.tmp/goal-staff-rows-only-verification.log`。
+
+### 固定定位绑定与共用小节审计方法
+
+五线谱按候选模型缓存音符、谱表引用和原始列索引的扁平绑定表。每次仍按当前版宽、间距与谱表纵坐标重新计算全部锚点，音符顺序、坐标公式、时值终点及符杠求解保持不变。小节节点共用审计输出方法，继续使用该候选的原始局部坐标延迟生成阅读比例属性，避免为每个失败小节分配独立闭包。
+
+120份单worker生产全量中，五线谱连续三轮最慢581.0／592.9／595.8ms，全部低于600ms；整批分别18.085／18.045／17.983秒，整体与原版18.086秒基本持平，收益集中在最慢项（原版619.2ms）。简谱最终全量17.805秒、最慢591.8ms，全部120份低于600ms。两种谱式全部最优宽度、页数、行数及共同候选评分一致（容差1e-8）。五线谱报告为`.tmp/goal-flat-staff-placement/report.json`和`.tmp/goal-flat-staff-repeat-{one,two}/report.json`，简谱为`.tmp/goal-flat-staff-numbered/report.json`；同前缀的`*-parity.json`保留对照。这些是本机完整生产搜索的实测，不使用单曲预热诊断作为达标依据。
+
+候选隔离、符杠、分页证明与延迟审计的60项针对性回归通过，覆盖交错版宽、间距与谱表原点，以及候选模型复用后的完整SVG和精确墨迹。
+
+最终通过2189项单元测试、离线工具／字体测试、24项浏览器回归、包与应用类型检查、lint、模块边界、5份双谱式合成密度及生成物校验。重检查串行执行，Node堆限768MiB，聚合RSS峰值1261MiB；日志为`.tmp/goal-flat-staff-final-*`和`.tmp/goal-flat-staff-verification.log`。

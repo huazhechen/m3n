@@ -989,6 +989,20 @@ class StaffNumericMusicRun {
     return node
   }
 }
+// Column identities and anchor objects are fixed for a placement workspace;
+// widths, spacing and the referenced stave's vertical origin stay live.
+const placementPrograms = new WeakMap<StaffMeasureLayout, Array<NoteColumns & { note: StaffNoteAnchor; stave: StaffStave }>>()
+function staffPlacementProgram(model: StaffMeasureLayout) {
+  let program = placementPrograms.get(model)
+  if (program) return program
+  program = []
+  const columns = noteColumns(model.prepared)
+  model.entries.forEach((entries, lane) => entries.forEach((entry, index) => entry.notes.forEach((note, slot) => {
+    program!.push({ ...columns[lane]![index]![slot]!, note, stave: model.staves[lane]! })
+  })))
+  placementPrograms.set(model, program)
+  return program
+}
 /** Position the original exact anchors without painting their SVG tree. */
 export function positionStaffMeasure(model: StaffMeasureLayout, width: number, x: number): number[] {
   model.placementRevision++
@@ -997,46 +1011,47 @@ export function positionStaffMeasure(model: StaffMeasureLayout, width: number, x
   const localPositions = staffSpacingPositions(prepared, model.spacing, extra)
   {
     const positions = localPositions.map(position => x + model.start + position)
-    const columns = noteColumns(prepared)
     const staveSequence = model.staves
     for (let lane = 0; lane < staveSequence.length; lane++) {
       const stave = staveSequence[lane]!
       stave.x = x; stave.width = width; stave.noteStartX = x + model.start
-      const entries = model.entries[lane]!
-      for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-        const entry = entries[entryIndex]!
-        for (let i = 0; i < entry.notes.length; i++) {
-          const note = entry.notes[i]!
-          const { column, endColumn, before, fraction } = columns[lane]![entryIndex]![i]!
-          positionNote(note, positions[column]!, stave.y)
-          const end = endColumn < 0 ? x + width - model.endInset : positions[endColumn]!
-          const time = endColumn === 0 ? positions[0]! : positions[before]! + (end - positions[before]!) * fraction
-          note.durationEndX = Math.max(note.headRight, time - staffMusicSize() / 8)
-        }
-      }
+    }
+    for (const { note, stave, column, endColumn, before, fraction } of staffPlacementProgram(model)) {
+      positionNote(note, positions[column]!, stave.y)
+      const end = endColumn < 0 ? x + width - model.endInset : positions[endColumn]!
+      const time = endColumn === 0 ? positions[0]! : positions[before]! + (end - positions[before]!) * fraction
+      note.durationEndX = Math.max(note.headRight, time - staffMusicSize() / 8)
     }
     model.beams.forEach(positionBeam)
   }
 
   return localPositions
 }
+/** Audit data stays lazy; candidate nodes share their serializer instead of
+ * retaining a fresh drawing-function closure for every rejected measure. */
+class StaffMeasureNode implements XmlNode {
+  readonly tagName = 'g'
+  readonly attributes: Record<string, string>
+  readonly children: Array<XmlNode | string> = []
+  constructor(id: string, private readonly positions: readonly number[], private readonly prepared: PreparedMeasure) {
+    this.attributes = { id, class: 'measure' }
+  }
+  renderNodes(): XmlNode[] {
+    if (this.attributes['data-m3n-reading-ratio'] === undefined) {
+      const reading = scoreReadingWindows(this.positions.map((x, index) => ({
+        beat: this.prepared.onsets[index]!, x, preferredNext: this.prepared.metrics.columns[index]!.naturalAdvance,
+      })))
+      this.attributes['data-m3n-reading-ratio'] = String(reading.worstRatio)
+      this.attributes['data-m3n-reading-penalty'] = String(reading.penalty)
+    }
+    return [element('g', this.attributes, this.children)]
+  }
+}
 export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false, deferMusic?: (paint: () => void) => void): XmlNode {
   const { prepared } = model
   const localPositions = positionStaffMeasure(model, width, x)
 
-  const measureNode = element('g', { id: model.measure.id, class: 'measure' })
-  // Audit-only attributes are materialized together with the SVG element.
-  // Candidate geometry only needs the captured local positions and children.
-  measureNode.renderNodes = () => {
-    if (measureNode.attributes['data-m3n-reading-ratio'] === undefined) {
-      const reading = scoreReadingWindows(localPositions.map((x, index) => ({
-        beat: prepared.onsets[index]!, x, preferredNext: prepared.metrics.columns[index]!.naturalAdvance,
-      })))
-      measureNode.attributes['data-m3n-reading-ratio'] = String(reading.worstRatio)
-      measureNode.attributes['data-m3n-reading-penalty'] = String(reading.penalty)
-    }
-    return [element('g', measureNode.attributes, measureNode.children)]
-  }
+  const measureNode = new StaffMeasureNode(model.measure.id, localPositions, prepared)
   const staveSequence = model.staves
   for (let lane = 0; lane < staveSequence.length; lane++) {
     const stave = staveSequence[lane]!
