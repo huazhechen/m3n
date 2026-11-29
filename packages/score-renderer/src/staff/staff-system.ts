@@ -1,3 +1,4 @@
+import { scoreVoltaLabelGeometry } from '@m3n/numbered-notation/layout'
 import { staffSystemText, staffSystemWrappedText } from './staff-system-text.js'
 import type { StaffSystem } from './system-layout.js'
 import { staffInvariantMusicInk } from './staff-invariant-music.js'
@@ -270,7 +271,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             if (event.sectionLabel) measureNode.children.push(wrap(event.sectionLabel, attachmentGap / scale, top, 'reh', true))
             if (event.dynamic || event.prefix) {
               const value = event.dynamic ?? event.prefix!
-              const shape = scoreDynamicGlyph(value)
+              const shape = scoreDynamicGlyph(value, style.dynamic)
               const y = Math.max(...entry.notes.flatMap(n => n.ys)) + engine.dynamicBottomGap
               if (shape) measureNode.children.push(element('g', { class: 'dynam', 'data-m3n-staff': String(lane), transform: `translate(${cx} ${y}) scale(${1 / scale})` }, [{
                 tagName: 'g', attributes: {}, children: [], numericInk: [shape.ink], renderNodes: () => [readXml(shape.svg)],
@@ -328,7 +329,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       }
       const headings = new Set(line.measures.filter(m => {
         const e = m.measure.melody[0]?.event
-        return e?.sectionLabelBreakAfter || (e?.sectionLabel && measureText(e.sectionLabel, style.annotation, true).width + style.sectionLabelInset > width / 2)
+        return e?.sectionLabelBreakAfter || (e?.sectionLabel && measureText(e.sectionLabel, style.sectionLabel, true).width + style.sectionLabelInset > width / 2)
       }).map(m => m.id))
       // Suspended rows outlive the engine's borrowed placement workspace.
       // Their models above therefore own their anchors until completion.
@@ -377,12 +378,13 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           const cls = `ending voltaBracket id-m3n-ending-${range.index}`
           const hookTop = staffMusicSize() / 4 * .5
           const labelInk = measureText(`${ending}.`, style.voltaLabel / scale)
-          const hookLength = (labelInk.ascent + labelInk.descent) * shared.voltaHookRatio
+          const { hook: hookSize, inset: labelInset } = scoreVoltaLabelGeometry((labelInk.ascent + labelInk.descent) * scale, 'staff')
+          const hookLength = hookSize / scale
           node.children.push(element('g', { class: cls }, [
-            ...(first ? [element('path', { class: 'm3n-ending-start-hook', d: `M${left} ${(hookTop + hookLength)} V${hookTop}`, stroke: '#000', 'stroke-width': String(shared.voltaStroke / scale), fill: 'none' })] : []),
-            element('path', { d: `M${left} ${hookTop} H${right}`, stroke: '#000', 'stroke-width': String(shared.voltaStroke / scale), fill: 'none' }),
-            element('path', { d: `M${right} ${hookTop} V${(hookTop + hookLength)}`, stroke: '#000', 'stroke-width': String(shared.voltaStroke / scale), fill: 'none' }),
-            ...nodes(text(first ? `${ending}.` : '', left + shared.voltaTextInset / scale, hookTop + (hookLength - labelInk.ascent - labelInk.descent) / 2 + labelInk.ascent, style.voltaLabel, 'ending')),
+            ...(first ? [element('path', { class: 'm3n-ending-start-hook', d: `M${left} ${(hookTop + hookLength)} V${hookTop}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' })] : []),
+            element('path', { d: `M${left} ${hookTop} H${right}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' }),
+            element('path', { d: `M${right} ${hookTop} V${(hookTop + hookLength)}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' }),
+            ...nodes(text(first ? `${ending}.` : '', left + style.voltaTextInset / scale, hookTop + labelInset / scale + labelInk.ascent, style.voltaLabel, 'ending')),
           ]))
         }
         const tieGeometry = rowGeometry ??= new SvgGeometry(node, measureText, true)

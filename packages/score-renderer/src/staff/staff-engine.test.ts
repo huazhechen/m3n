@@ -309,7 +309,7 @@ it.each(['tip', 'brk', 'hold', 'str'])('puts %s opposite final stems, including 
   }
 })
 
-it.each([28, 35])('keeps shared tuplet text and bracket clearance fixed at staff music size %s', size => {
+it.each([28, 35])('scales tuplet text while retaining attachment clearance at staff music size %s', size => {
   const previous = scoreLayoutConfig.staff.music;
   scoreLayoutConfig.staff.music = size;
   try {
@@ -583,3 +583,26 @@ it('retracts only staff-exterior ordinary stem ends, preserving flag length and 
     }
   }
 })
+
+it.each(['([1 2 3:2]) 4 5', '([5 6 7:2]) 4 5', '[1 2 3:2] 4 5', '[0 2 3:2] 4 5'])(
+  'centers visible tuplet ink on its beam or bracket across widths: %s', music => {
+    const measure = projectStaffDocument(analyzeM3N(`{4/4}\nN: ${music} |`).score).measures[0]!
+    // Asymmetric side bearings make advance-centering visibly incorrect.
+    const measured = (_text: string, size: number) => ({ width: size * .6, left: size * .08,
+      right: size * .48, ascent: size * .7, descent: 0 })
+    const prepared = createStaffMeasure(measure, true, false, measured, .25)
+    for (const extra of [0, 91]) {
+      const drawing = drawStaffMeasure(prepared, prepared.minimum + extra, 0)
+      const group = findAll(drawing, node => node.attributes.class === 'tupletNum')[0]!
+      const label = findAll(group, node => node.tagName === 'text')[0]!
+      const notes = prepared.entries[0]![0]!.notes, first = notes[0]!, last = notes.at(-1)!
+      const bracketed = findAll(group, node => node.tagName === 'path').length > 0
+      const center = bracketed ? (first.headLeft + last.headRight) / 2 : (first.stemX + last.stemX) / 2
+      const ink = new SvgGeometry(group, measured).ink(label)
+      expect((ink.left + ink.right) / 2).toBeCloseTo(center, 4)
+      if (!bracketed) {
+        expect(first.beam).toBeDefined()
+        expect(Math.abs(center - (first.headLeft + last.headRight) / 2)).toBeGreaterThan(1)
+      }
+    }
+  })

@@ -41,7 +41,7 @@ it('keeps shared gaps and type fixed when S changes, while staff geometry scales
   const staff = scoreLayoutConfig.staff, previous = staff.space
   const shared = () => ({ vertical: scoreVerticalSpacing('numbered'), attachment: staff.attachmentGap,
     lyric: staff.lyricGap, annotation: staff.annotationGap, chord: staff.chordGap,
-    title: staff.title, text: staff.text, tuplet: staff.tupletFontSize })
+    title: staff.title, text: staff.text })
   try {
     const before = shared(), bass = staff.engine.bassY, vertical = scoreVerticalSpacing('staff')
     staff.space *= 1.5
@@ -66,4 +66,18 @@ it('uses linear short staff durations and square-root long durations with direct
   expect(scoreRhythmicGapWeight(2, .5, 1, .75, weight)).toBeCloseTo(Math.sqrt(2) ** .75 * .5 ** .25)
   expect(scoreRhythmicGapWeight(undefined, undefined, 1, .75, weight)).toBe(1)
   expect(scoreRhythmicGapWeight(.5, .5, .75, .5)).toBeCloseTo(Math.sqrt(.5) * .75)
+})
+
+it('scales in-score staff text and brackets with S while keeping shared headings fixed', () => {
+  const staff = scoreLayoutConfig.staff, previous = staff.space
+  const keys = ['tupletFontSize', 'voltaLabel', 'repeatCount', 'fingering', 'measureNumber', 'octave',
+    'expression', 'chord', 'annotation', 'sectionLabel', 'tempo', 'navigation', 'fine', 'restCount',
+    'dynamic', 'navigationGlyphHeight', 'tupletHookLength', 'tupletStroke', 'voltaStroke', 'voltaTextInset'] as const
+  try {
+    const before = keys.map(key => staff[key])
+    const numbered = keys.filter(key => key in scoreLayoutConfig.numbered).map(key => Reflect.get(scoreLayoutConfig.numbered, key))
+    staff.space *= 1.5
+    keys.forEach((key, i) => expect(staff[key], key).toBeCloseTo(before[i]! * 1.5))
+    expect(keys.filter(key => key in scoreLayoutConfig.numbered).map(key => Reflect.get(scoreLayoutConfig.numbered, key))).toEqual(numbered)
+  } finally { staff.space = previous }
 })

@@ -12,7 +12,7 @@ export const staffSystemText = (value: string, x: number, y: number, size: numbe
   ])
 }
 export const staffSystemWrappedText = (value: string, x: number, y: number, cls: string, rawWidth: number, measureText: MeasureText, bold = false) => {
-  const size = cls === 'tempo-direction' ? style.tempo : style.annotation
+  const size = cls === 'tempo-direction' ? style.tempo : cls === 'reh' ? style.sectionLabel : style.annotation
   const rows = numberedHeadingLines(value, rawWidth - style.attachmentWrapInset / scale, size / scale, { measureText: (s: string, style: { fontSize: number }) => ({ w: measureText(s, style.fontSize, bold).width }) }, bold ? scoreLayoutConfig.fonts.boldWeight : scoreLayoutConfig.fonts.regularWeight)
   return element('g', { class: cls }, rows.map((s, i) => nodes(staffSystemText(s, x, y + i * size / scale, size, cls, bold ? { 'font-weight': String(scoreLayoutConfig.fonts.boldWeight) } : {}))[0]!))
 }

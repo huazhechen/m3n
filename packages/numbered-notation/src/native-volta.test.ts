@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { placedNativeControlInk } from './native-controls.js'
 import { nativeBarInk, nativeBarSvg, nativeMeasureBarPositions } from './native-bars.js'
+import { scoreLayoutConfig } from './score-layout-config.js'
 import { nativeVoltaSvg } from './native-volta.js'
 import { nativeSvgInk, nativeSvgPieces } from './native-ink.js'
 import { layoutNativeScore } from './native-layout.js'
@@ -22,7 +23,8 @@ describe('measured native volta fragments', () => {
     const hook = pieces[1]!, label = pieces[2]!
     expect((label.top + label.bottom) / 2).toBeCloseTo((hook.top + hook.bottom) / 2, 4)
     // The label's measured ink, rather than its nominal box, sets both hooks.
-    expect(hook.bottom - hook.top - 24 * .055).toBeCloseTo((label.bottom - label.top) * 1.2, 4)
+    expect(label.top - pieces[0]!.bottom).toBeGreaterThanOrEqual(scoreLayoutConfig.page.symbolInnerGap - .001)
+    expect(hook.bottom).toBeGreaterThan(label.bottom)
   })
 
   it.each([[true, true, 4], [true, false, 3], [false, true, 2], [false, false, 1]])(

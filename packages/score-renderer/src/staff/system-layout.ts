@@ -34,7 +34,7 @@ export function staffAttachmentGap(attachment: XmlNode, attachmentGap: number): 
 }
 export function staffInlineHeadingInset(label: XmlNode, geometry: SvgGeometry): number {
   const content = textContent(label).replace(/[\t\r\n]/g, '').trim()
-  return (geometry.measure(content, scoreLayoutConfig.staff.annotation, true).width + style.sectionLabelInset) / STAFF_SCALE
+  return (geometry.measure(content, style.sectionLabel, true).width + style.sectionLabelInset) / STAFF_SCALE
 }
 /** Resolve rhythm labels before enclosing slurs consume their geometry.
  * Re-running during attachment layout is idempotent: outer slurs never push
@@ -117,14 +117,14 @@ export function arrangeStaffSystem(
     gap = attachmentGap / scale
   for (const label of byClass('reh'))
     for (const text of findAll(label, (n) => n.tagName === 'text' || n.tagName === 'tspan'))
-      text.attributes['font-size'] = String(scoreLayoutConfig.staff.annotation / scale)
+      text.attributes['font-size'] = String(style.sectionLabel / scale)
   for (const attachment of [...new Set(['reh', 'dir', 'harm'].flatMap(byClass))]) {
     const ink = geometry.ink(attachment)
     if (ink.right - ink.left <= (width - style.attachmentWrapInset) / scale) continue
     const text = findAll(attachment, (n) => n.tagName === 'text')[0]
     if (!text) continue
     const size = Math.max(
-      scoreLayoutConfig.staff.text / scale,
+      (hasClass(attachment, 'reh') ? style.sectionLabel : hasClass(attachment, 'harm') ? style.chord : style.annotation) / scale,
       ...findAll(text, (n) => Boolean(n.attributes['font-size'])).map((n) => parseFloat(n.attributes['font-size']!)),
     )
     const bold = hasClass(attachment, 'reh')

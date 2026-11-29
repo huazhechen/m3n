@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, scoreNavigationGlyphHeight } from '@m3n/numbered-notation/layout'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import glyphs from './staff-glyphs.json' with { type: 'json' }
 import { element, type Ink, type XmlNode, type XmlRenderOptions } from './layout-svg.js'
 
@@ -75,9 +75,9 @@ class MusicCharacter implements XmlNode {
   }
 }
 
-/** Normalize navigation ink, rather than inheriting the SMuFL staff em. */
+/** Normalize navigation ink, using the staff-specific target height. */
 export function staffNavigationGlyph(name: 'segno' | 'coda', x: number, y: number): XmlNode {
   const g = glyphs[name]
-  const size = scoreNavigationGlyphHeight() / scoreLayoutConfig.staff.engine.scale / (g.bottom - g.top)
+  const size = scoreLayoutConfig.staff.navigationGlyphHeight / scoreLayoutConfig.staff.engine.scale / (g.bottom - g.top)
   return staffGlyph(name, x, y, size)
 }

@@ -900,9 +900,13 @@ function drawTuplet(notes: StaffNoteAnchor[], item: StaffEvent, staveY: number, 
     : Math.min(staveY + (staffMusicSize() / 4 * 2.5), ...notes.map(n => Math.min(...n.ys, n.stemEnd) - (staffMusicSize() / 4 * 1.2)))
   const tuplet = item.event.tuplet!, ratio = tuplet.numbase !== 2 ** Math.floor(Math.log2(tuplet.num))
   const label = ratio ? `${tuplet.num}:${tuplet.numbase}` : String(tuplet.num)
-  const cx = (first.headLeft + last.headRight) / 2, labelWidth = measureText(label, style.tupletFontSize / STAFF_SCALE).width
-  const children: XmlNode[] = [element('text', { x: String(cx), y: String(y), 'font-size': String(style.tupletFontSize / STAFF_SCALE), 'text-anchor': 'middle', 'font-family': SCORE_TEXT_FONT }, [label])]
-  if (!first.beam || notes.some(note => !note.beam || note.beam !== first.beam)) {
+  const bracketed = !first.beam || notes.some(note => !note.beam || note.beam !== first.beam)
+  const cx = bracketed ? (first.headLeft + last.headRight) / 2 : (first.stemX + last.stemX) / 2
+  const labelInk = measureText(label, style.tupletFontSize / STAFF_SCALE), labelWidth = labelInk.right - labelInk.left
+  // SVG anchors center the advance; compensate side bearings to center visible ink.
+  const textX = cx + labelInk.width / 2 - (labelInk.left + labelInk.right) / 2
+  const children: XmlNode[] = [element('text', { x: String(textX), y: String(y), 'font-size': String(style.tupletFontSize / STAFF_SCALE), 'text-anchor': 'middle', 'font-family': SCORE_TEXT_FONT }, [label])]
+  if (bracketed) {
     const lineY = y - (staffMusicSize() / 4 * 0.5), hook = (below ? -1 : 1) * style.tupletHookLength / STAFF_SCALE
     const stroke = style.tupletStroke / STAFF_SCALE, gap = style.attachmentGap / STAFF_SCALE
     children.push(staffLine(first.headLeft, lineY + hook, first.headLeft, lineY, stroke),

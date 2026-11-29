@@ -19,7 +19,7 @@ const fonts = {
   measurementSize: 1000,
 } as const
 
-// All numbered typography is derived from its music em. Staff shares text sizes.
+// Numbered typography derives from its music em; staff shares headings and lyrics.
 const sharedScoreGapRowRatio = 1.2
 const sharedScoreGap = numberedMusic * .75 * sharedScoreGapRowRatio
 const typography = { title: numberedMusic * 4 / 3, subtitle: numberedMusic * 2 / 3,
@@ -28,8 +28,8 @@ const typography = { title: numberedMusic * 4 / 3, subtitle: numberedMusic * 2 /
   measureNumber: numberedMusic / 2, fingering: numberedMusic / 2, expression: numberedMusic / 2,
   voltaLabel: numberedMusic * .6, repeatCount: numberedMusic * .6 }
 
-// 行内净空按各谱式音乐字号除以下列系数，不随档位或行距变化。
-const page = { collisionGapRatio: 0.5, attachmentGapDivisor: 12, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
+// 共用净空不随档位或行距变化；内部净空独立于线宽。
+const page = { symbolInnerGap: numberedMusic / 24, collisionGapRatio: 0.5, attachmentGapDivisor: 12, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
 
 const numbered = {
   ...typography,
@@ -87,10 +87,24 @@ const numbered = {
 const staffScale = 0.7
 const staff = {
   ...typography,
-  annotationLineHeight: typography.annotation,
-  tempo: typography.text, chord: typography.annotation, dynamic: typography.expression,
-  restCount: typography.text, octave: typography.expression,
   space: 7.5,
+  // In-score typography follows staff spacing; headings and lyrics stay shared.
+  get annotation(): number { return 1.8 * this.space },
+  get annotationLineHeight(): number { return this.annotation },
+  get sectionLabel(): number { return 2 * this.space },
+  get tempo(): number { return 2 * this.space },
+  get chord(): number { return 1.8 * this.space },
+  get dynamic(): number { return 1.6 * this.space },
+  get expression(): number { return 1.6 * this.space },
+  get restCount(): number { return 2 * this.space },
+  get octave(): number { return 1.6 * this.space },
+  get navigation(): number { return 1.8 * this.space },
+  get fine(): number { return this.navigation },
+  get measureNumber(): number { return 1.2 * this.space },
+  get fingering(): number { return 1.4 * this.space },
+  get voltaLabel(): number { return 1.6 * this.space },
+  get repeatCount(): number { return 1.6 * this.space },
+  get navigationGlyphHeight(): number { return 2 * this.space },
   get music(): number { return 4 * this.space },
   // Compatibility for consumers adjusting the music em: S remains the source.
   set music(value: number) { this.space = value / 4 },
@@ -135,9 +149,12 @@ const staff = {
   noteGapCandidates: [.8, 1.6, 2.4] as readonly number[],
   get horizontalComfort(): { minimum: number; maximum: number } { const minimum = this.noteGapCandidates.at(-1)! * this.space; return { minimum, maximum: 1.5 * minimum } },
   get verticalSpacing(): { minimum: number; comfortable: number; maximum: number } { return { minimum: 2 * this.space, comfortable: 3 * this.space, maximum: 4 * this.space } },
-  get tupletFontSize(): number { return numbered.tupletFontSize },
-  get tupletHookLength(): number { return numbered.tupletHookLength },
-  get tupletStroke(): number { return numbered.tupletStroke },
+  get tupletFontSize(): number { return 1.6 * this.space },
+  get tupletHookLength(): number { return .48 * this.space },
+  get tupletStroke(): number { return .12 * this.space },
+  get voltaStroke(): number { return .12 * this.space },
+  get voltaTextInset(): number { return .4 * this.space },
+  voltaHookRatio: numbered.voltaHookRatio,
   engine: {
     scale: staffScale,
     // Four spaces of staff height + 3S clear ink + one rule thickness.
