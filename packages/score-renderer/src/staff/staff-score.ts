@@ -133,13 +133,15 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     }
     return false
   }
-  let proofAttachmentCount = 0
-  const denseAttachments = projected.measures.some(member => member.melody.some(entry => {
-    if (entry.event.text) proofAttachmentCount++
+  let proofLyricCount = 0, proofTextCount = 0
+  const denseLyrics = projected.measures.some(member => member.melody.some(entry => {
+    if (entry.event.text) proofTextCount++
     for (const child of entry.children ?? [entry]) for (const lyric of child.lyrics)
-      if (lyric.kind !== 'placeholder') proofAttachmentCount++
-    return proofAttachmentCount >= 8
+      if (lyric.kind !== 'placeholder') proofLyricCount++
+    return proofLyricCount >= 8
   }))
+  // Sparse instructions across a long instrumental score are not a dense verse.
+  const denseAttachments = denseLyrics || proofTextCount >= Math.max(8, projected.measures.length / 2)
   const pendingLayouts = new Map<number, ReturnType<typeof prepareLayout>>()
   const prepareLayout = (candidateWidth: number, preflight = false) => {
     validate(candidateWidth)

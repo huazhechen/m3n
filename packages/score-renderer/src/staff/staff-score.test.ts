@@ -84,9 +84,12 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
   } finally { geometry.mockRestore() }
 })
 
-it.each([false, true])('completes the exact long plan when optional attachment bounds cannot be prepared (dense=%s)', async dense => {
-  const source = '{4/4}\nN: ' + Array.from({ length: 18 }, (_, index) =>
-    `${dense || index === 0 ? '{text=direction} ' : ''}1 2 3 4 ||{br}`).join(' ')
+it.each(['sparse', 'dense', 'scattered-text'])('completes the exact long plan when optional attachment bounds cannot be prepared (%s)', async mode => {
+  const dense = mode === 'dense', scattered = mode === 'scattered-text'
+  // Repeated instructions across a long score are sparse on each row, even
+  // though their total exceeds the lyric-density threshold.
+  const source = '{4/4}\nN: ' + Array.from({ length: scattered ? 36 : 18 }, (_, index) =>
+    `${dense || index === 0 || scattered && index % 4 === 0 ? '{text=direction} ' : ''}1 2 3 4 ||{br}`).join(' ')
   const score = analyzeM3N(source).score
   const baseline = await prepareStaffScore(score, { width: 564 })
   const expected = baseline.measurementInfo()
