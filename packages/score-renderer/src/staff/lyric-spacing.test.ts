@@ -2,7 +2,6 @@
 import { expect, it } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
 import { lyricSpacing } from '@m3n/numbered-notation'
-import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { projectStaffDocument } from './staff-document.js'
 import { createStaffMeasure, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
 import { createStaffMeasureMinimum } from './line-layout.js'
@@ -31,7 +30,7 @@ it.each([[0.8, 0], [1.6, 2], [2.4, 4]])('reserves a pair gap for music spacing %
   }
 })
 
-it('uses the shared lyric font and M/8 clearance for both vertical gaps', () => {
+it('keeps 4px between music and lyrics and 3px between lyric rows', () => {
   const document = projectStaffDocument(analyzeM3N(source).score)
   const lines = planStaffLines(document, 720, false, measureText, 0.25)
   const system = engraveStaffSystems(document, lines, 720, measureText, 0.25, false)[0]!
@@ -44,8 +43,8 @@ it('uses the shared lyric font and M/8 clearance for both vertical gaps', () => 
   const music = findAll(system.node, node => hasClass(node, 'staff')).flatMap(staff => geometry.withoutClasses(staff, ['verse']))
   const lyricPieces = first.flatMap(verse => geometry.pieces(verse))
   const clearances = lyricPieces.flatMap(lyric => music.filter(piece => overlapsX(piece, lyric)).map(piece => (lyric.top - piece.bottom) * STAFF_SCALE))
-  expect(Math.min(...clearances)).toBeCloseTo(scoreLayoutConfig.numbered.music / scoreLayoutConfig.page.lyricGapDivisor)
-  expect((secondTop - firstBottom) * STAFF_SCALE).toBeCloseTo(scoreLayoutConfig.numbered.music / scoreLayoutConfig.page.lyricGapDivisor)
+  expect(Math.min(...clearances)).toBeCloseTo(4)
+  expect((secondTop - firstBottom) * STAFF_SCALE).toBeCloseTo(3)
 })
 
 it('includes lyric underline stroke caps in the zero-gap minimum clearance', () => {

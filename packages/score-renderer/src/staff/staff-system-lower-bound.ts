@@ -69,9 +69,9 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
       const lyrics = [...rows.values()].flat()
       const bottom = inkBottomAlongX(music, lyrics, attachmentGap / scale / 2, Math.max(...rules.map(piece => piece.bottom)))
       let baseline = Number.isFinite(bottom) ? bottom : union(music).bottom
-      for (const row of [...rows.keys()].sort((a, b) => a - b)) {
+      for (const [index, row] of [...rows.keys()].sort((a, b) => a - b).entries()) {
         const pieces = rows.get(row)!, bounds = union(pieces)
-        const dy = baseline + style.lyricGap / scale - bounds.top
+        const dy = baseline + (index === 0 ? style.musicLyricGap : style.lyricGap) / scale - bounds.top
         for (const piece of pieces) {
           const moved = moveInk(piece, 0, dy), bound = positioned(moved)
           rawBottom = Math.max(rawBottom, moved.bottom * scale)

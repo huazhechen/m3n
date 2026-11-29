@@ -181,7 +181,8 @@ export function placeNativeLyrics(system: NativeSystem, lane: NativeLane, measur
     const fallback = boxes.length ? undefined : measurer.measureText('M',{fontSize:nativeStyle.lyric,fontFamily:SCORE_TEXT_FONT})
     const top = fallback ? -fallback.baseline : Math.min(...boxes.map(b => b.top))
     const lower = fallback ? fallback.h-fallback.baseline : Math.max(...boxes.map(b => b.bottom))
-    const y = bottom + nativeStyle.music / scoreLayoutConfig.page.lyricGapDivisor - top
+    const gapDivisor = baselines.length ? scoreLayoutConfig.page.lyricGapDivisor : scoreLayoutConfig.page.musicLyricGapDivisor
+    const y = bottom + nativeStyle.music / gapDivisor - top
     baselines.push(y); bottom = y+lower
   }
   // Empty slots retain their rendition metadata even when the whole system

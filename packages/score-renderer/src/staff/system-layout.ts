@@ -208,10 +208,10 @@ export function arrangeStaffSystem(
     const rules = staffs.flatMap(staff => findAll(staff, child => hasClass(child, 'staff-line')).flatMap(rule => geometry.pieces(rule)))
     const musicBottom = inkBottomAlongX(music, lyricPieces, gap / 2, Math.max(...rules.map(piece => piece.bottom)))
     let bottom = Number.isFinite(musicBottom) ? musicBottom : union(music).bottom
-    for (const row of [...rows.keys()].sort((a, b) => a - b)) {
+    for (const [index, row] of [...rows.keys()].sort((a, b) => a - b).entries()) {
       const members = rows.get(row)!,
         bounds = union(members.flatMap((v) => geometry.pieces(v)))
-      const dy = bottom + style.lyricGap / scale - bounds.top
+      const dy = bottom + (index === 0 ? style.musicLyricGap : style.lyricGap) / scale - bounds.top
       members.forEach((v) => translate(v, 0, dy))
       bottom = bounds.bottom + dy
     }
