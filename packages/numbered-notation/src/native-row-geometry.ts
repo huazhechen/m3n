@@ -60,9 +60,9 @@ function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemp
   return stencil
 }
 
-/** Optimistic page-feasibility bound. Retain first-lane lyric tiers, their shared music floor and the
- * shallowest sounding-body top; omit all other lanes/attachments. Their
- * real geometry can only require more space. This bound cannot reject a plan
+/** Optimistic page-feasibility bound. Keep first-lane lyric ink separate
+ * from the musical core; retain the shallowest sounding-body top and omit
+ * other lanes/attachments. Their real geometry can only require more space. This bound cannot reject a plan
  * made feasible by horizontal interleaving. */
 export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: TextMeasurer, horizontal?: { pageWidth?: number; margin?: number; x?: number; tupletsByFirst?: ReadonlyMap<string, readonly NativeRelation[]>; width: number; minimumNoteGap?: number; minimumNoteGapFloor?: number; equalMeasures?: boolean }, templates?: NativeHorizontalTemplates, fixedWidth = false): ScorePageBlock {
   if (fixedWidth && horizontal) {
@@ -115,10 +115,11 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
   const lane = { id: ids[0] ?? 'melody', y: 0, top: 0, bottom: 0, lyricBottom: members.length ? Math.max(...members.map(glyph => glyph.musicBottom ?? glyph.bottom)) : 0, rows }
   const system = { measures: cloned, lanes: [lane], numericGeometry: true, relations: [] } as unknown as NativeSystem
   placeNativeLyrics(system, lane, measurer)
-  const bottom = Math.max(0, ...members.flatMap(glyph => [...(glyph.lyricBaselines ?? [])].flatMap(([row,baseline]) =>
+  const lyricBottom = Math.max(0, ...members.flatMap(glyph => [...(glyph.lyricBaselines ?? [])].flatMap(([row,baseline]) =>
     nativeLyricPieces(glyph.lyrics.get(row)!,glyph.x,baseline,measurer).map(piece=>piece.bottom))))
   const top = members.length ? Math.max(...members.map(glyph => Math.min(0, glyph.coreInk ? nativeCoreInkBox(glyph.coreInk).top : 0))) : 0
-  let core = { top, bottom }
+  const coreBottom = members.length ? Math.min(...members.map(glyph => Math.max(0, glyph.coreInk ? nativeCoreInkBox(glyph.coreInk).bottom : 0))) : 0
+  let core = { top, bottom: coreBottom }
   if (horizontal) {
     // Both endpoint probes consume the same immutable constraint chain.
     cacheNativeHorizontal(horizontal, templates)
@@ -143,7 +144,7 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
   // Sounding ink has width-independent vertical extents. Keep these page
   // edges even when a shortened ending's dynamic profiles are unresolved.
   const music=members.flatMap(glyph=>glyph.musicInk ?? [])
-  const edge={top:Math.min(core.top,...music.map(piece=>piece.top)),bottom:Math.max(core.bottom,...music.map(piece=>piece.bottom))}
+  const edge={top:Math.min(core.top,...music.map(piece=>piece.top)),bottom:Math.max(core.bottom,lyricBottom,...music.map(piece=>piece.bottom))}
   return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore,
     coreGapScale: 1 }
 }

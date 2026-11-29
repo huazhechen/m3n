@@ -169,22 +169,17 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         else high = middle
       }
       const fitted = low === vertical.minimum ? minimum : arrange(low)!
-      // Score the final core-to-core clearances, including space introduced
-      // by ink avoidance. N remains the shared placement parameter only.
-      let previous: { page: number; bottom: number } | undefined
-      let verticalCost = 0, samples = 0
+      // Score the chosen shared parameter, independently of mandatory lyric
+      // or attachment clearance. A single musical row has no row spacing.
+      let previousPage: number | undefined, hasAdjacentRows = false
       for (const item of atGap(low)) {
         if (!item.block.core) continue
-        const position = fitted.positions[item.index]!
-        const baseline = position.top + item.axis
-        if (previous?.page === position.page) {
-          verticalCost += scoreVerticalCost(baseline + item.core.top - previous.bottom, vertical)
-          samples++
-        }
-        previous = { page: position.page, bottom: baseline + item.core.bottom }
+        const page = fitted.positions[item.index]!.page
+        if (previousPage === page) { hasAdjacentRows = true; break }
+        previousPage = page
       }
       return {...fitted, coreGaps: Array<number>(pages).fill(low),
-        verticalCost: samples ? verticalCost / samples : 0}
+        verticalCost: hasAdjacentRows ? scoreVerticalCost(low, vertical) : 0}
     }
     // Determine membership once using the minimum; fitting never moves a block
     // to another page or changes a line's horizontal layout.

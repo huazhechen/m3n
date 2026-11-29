@@ -58,10 +58,19 @@ describe('width-weighted system core', () => {
     expect(step(dense.score)).toBeGreaterThan(step(sparse.score))
   })
 
-  it('keeps complete lyric rows in the lower core envelope', () => {
+  it('excludes all lyric rows from the core while retaining their full painted envelope', () => {
+    const plain = layout('1 2 3 4')
     const score = layout('1 2 3 4', '\nL: 春风花开山间流水\nL2: _ _ _ _ 故乡明月')
-    const system = score.systems[1]!, lane = system.lanes[0]!
-    expect(nativeSystemCore(system, score.measurer)!.bottom).toBeCloseTo(lane.y + lane.bottom)
+    for (const [index, system] of score.systems.entries()) {
+      const reference = plain.systems[index]!, lane = system.lanes[0]!
+      const core = nativeSystemCore(system, score.measurer)!
+      const expected = nativeSystemCore(reference, plain.measurer)!
+      expect(core.top - lane.y).toBeCloseTo(expected.top - reference.lanes[0]!.y)
+      expect(core.bottom - lane.y).toBeCloseTo(expected.bottom - reference.lanes[0]!.y)
+      expect(lane.bottom).toBeGreaterThan(core.bottom - lane.y)
+    }
+    expect(score.systems[1]!.lanes[0]!.y - score.systems[0]!.lanes[0]!.y)
+      .toBeGreaterThan(plain.systems[1]!.lanes[0]!.y - plain.systems[0]!.lanes[0]!.y)
   })
 
   it('counts the visible part of a slur on both sides of a line break', () => {

@@ -85,15 +85,16 @@ it('uses the same row parameter after lyric and non-lyric rows, including repagi
     const gaps = () => layout.systems.slice(1).map((system, index) =>
         nativeSystemCore(system, layout.measurer)!.top - nativeSystemCore(layout.systems[index]!, layout.measurer)!.bottom);
     expect(layout.systems).toHaveLength(3);
-    expect(gaps()[0]).toBeCloseTo(18);
-    expect(gaps()[1]).toBeCloseTo(19.8);
+    const continuousGaps = gaps();
+    expect(layout.pages[0]!.coreGap).toBe(18);
+    expect(continuousGaps[0]).toBeGreaterThan(18);
+    expect(continuousGaps[1]).toBeGreaterThanOrEqual(18);
     repaginateNativeLayout(layout, true);
     // A roomy page can still stretch both gaps to the configured ceiling.
-    expect(gaps()[0]).toBeCloseTo(36);
-    expect(gaps()[1]).toBeCloseTo(36);
+    expect(layout.pages[0]!.coreGap).toBe(36);
+    gaps().forEach(gap => expect(gap).toBeGreaterThanOrEqual(36 - 1e-6));
     repaginateNativeLayout(layout, false);
-    expect(gaps()[0]).toBeCloseTo(18);
-    expect(gaps()[1]).toBeCloseTo(19.8);
+    gaps().forEach((gap, index) => expect(gap).toBeCloseTo(continuousGaps[index]!));
 });
 
 
@@ -296,15 +297,15 @@ it('keeps dynamic headers and exact coordinates identical with lazy musical rows
   }
 })
 
-it.each(['numbered', 'staff'] as const)('scores actual core clearances after ink avoidance for %s', notation => {
+it.each(['numbered', 'staff'] as const)('scores shared N independently of required ink clearance for %s', notation => {
   const vertical = scoreVerticalSpacing(notation), n = vertical.minimum
   const row = (bottom: number): ScorePageBlock => ({
     height: bottom, baseline: 7, core: {top: 7, bottom: 17},
     ink: [{left: 0, right: 20, top: 7, bottom: 7 + bottom}],
   })
   // First gap is enlarged by ink avoidance, second stays at N. The page
-  // fits exactly at the minimum N; score expansion of the first gap and
-  // unit crowding of the second separately.
+  // fits exactly at minimum N. Both pairs share its unit crowding cost,
+  // even though mandatory ink avoidance enlarges the first actual gap.
   const result = prepareScorePagination([row(40), row(10), row(10)])({
     pageHeight: 60 + 1.5 * n, margin: 0, gap: n, vertical,
   })
@@ -314,10 +315,10 @@ it.each(['numbered', 'staff'] as const)('scores actual core clearances after ink
   expect(result.positions[2]!.top - result.positions[1]!.top - 10).toBeCloseTo(n, 5)
   const expandedGap = 30 + .5 * n
   expect(result.positions[1]!.top - result.positions[0]!.top - 10).toBeCloseTo(expandedGap, 5)
-  expect(result.verticalCost).toBeCloseTo((1 + (expandedGap / vertical.maximum - 1) ** 2) / 2, 5)
+  expect(result.verticalCost).toBeCloseTo(1, 5)
 })
 
-it('excludes headers and cross-page gaps from actual core clearance scoring', () => {
+it('does not score N when headers and page breaks leave no adjacent musical rows', () => {
   const vertical = scoreVerticalSpacing('staff')
   const row: ScorePageBlock = {height: 40, core: {top: 0, bottom: 10}, ink: [{left: 0, right: 20, top: 0, bottom: 40}]}
   const header: ScorePageBlock = {height: 5, ink: [{left: 0, right: 20, top: 0, bottom: 5}]}

@@ -58,10 +58,10 @@ export function scoreVerticalSpacing(notation: 'numbered' | 'staff' = 'numbered'
   const minimum = scoreLayoutConfig.numbered.music * scoreLayoutConfig.numbered.minimumRowGapEm
   return { minimum, comfortable: minimum * 1.5, maximum: minimum * 2 }
 }
+/** Crowding of the fitted shared row parameter; spacing above comfort is free. */
 export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {
   if (spacing.maximum <= spacing.minimum) return 0
   return Math.max(0, (spacing.comfortable - gap) / (spacing.comfortable - spacing.minimum)) ** 2
-    + Math.max(0, gap / spacing.maximum - 1) ** 2
 }
 
 /** Explicit pixel overrides still use the same row and collision policy. */

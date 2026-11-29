@@ -437,10 +437,10 @@ it('respects named sections and explicit breaks while reflowing with width', () 
   })
 
 it('paginates complete systems and keeps every final lyric inside the page', () => {
-    const source = '{4/4}\nN: ' + Array(60).fill('1 2 3 4 |').join(' ') + '\nL: ' + '春天花开'.repeat(60) + '\nL2: ' + '满园花香'.repeat(60)
+    const source = '{4/4}\nN: ' + Array(80).fill('1 2 3 4 |').join(' ') + '\nL: ' + '春天花开'.repeat(80) + '\nL2: ' + '满园花香'.repeat(80)
     const { pages, root } = render(source, { width: 600, paged: true })
     expect(pages.length).toBeGreaterThan(1)
-    expect(root.querySelectorAll('g.note')).toHaveLength(240)
+    expect(root.querySelectorAll('g.note')).toHaveLength(320)
     for (const svg of root.querySelectorAll('svg')) {
       const [x, y, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number)
       expect(x).toBe(0); expect(width).toBe(600)

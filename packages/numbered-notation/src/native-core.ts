@@ -1,10 +1,8 @@
 import type { NativeSystem } from './native-layout-model.js'
 import type { TextMeasurer } from './native-measure.js'
-import type { NativeGlyph } from './native-model.js'
 import { nativeSvgPieces, unionNativeInk, type NativeInk } from './native-ink.js'
 import { NativeMusicPainter } from './native-music.js'
 import { nativeRibbonRange } from './native-curve.js'
-import { placedNativeLyricPieces } from './native-lyrics.js'
 
 type Extent = { top: number; bottom: number }
 export type NativeCoreProfile = NativeInk & { range?: (left: number, right: number) => Extent | undefined }
@@ -48,24 +46,24 @@ export function weightedNativeCore(cells: readonly NativeInk[], profiles: readon
 }
 
 /** Average each lane independently, then translate into system coordinates.
- * Lyrics keep their complete local envelope; other annotations still enter
- * the separate painted-ink collision constraints. */
+ * Lyrics and annotations belong to the separate painted-ink collision
+ * constraints and never enlarge the musical core. */
 export function nativeSystemCore(system: NativeSystem, measurer: TextMeasurer): Extent | undefined {
   const painter = new NativeMusicPainter(measurer), cores: Extent[] = []
   for (const lane of system.lanes) {
-    const columns:{x:number;ink:NativeInk;glyphs:NativeGlyph[]}[]=[]
+    const columns:{x:number;ink:NativeInk}[]=[]
     for(const measure of system.measures)for(const column of measure.columns) {
-      const glyphs:NativeGlyph[]=[]
+      let found = false
       let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
       for(const g of column.glyphs)if(g.lane===lane.id) {
-        glyphs.push(g)
+        found = true
         const numeric=system.numericGeometry && g.coreInk
         const box=numeric ? nativeCoreInkBox(g.coreInk!) : unionNativeInk(painter.musicPieces({...g,y:0},undefined,true))
         const offset=numeric && g.coreInk!.length ? g.x : 0
         left=Math.min(left,box.left+offset);right=Math.max(right,box.right+offset)
         top=Math.min(top,box.top);bottom=Math.max(bottom,box.bottom)
       }
-      if(glyphs.length)columns.push({x:column.x,ink:{left,right,top,bottom},glyphs})
+      if(found)columns.push({x:column.x,ink:{left,right,top,bottom}})
     }
     const cells = columns.map((column, index) => ({ ...column.ink,
       left: index ? (columns[index - 1]!.x + column.x) / 2 : column.ink.left,
@@ -81,12 +79,6 @@ export function nativeSystemCore(system: NativeSystem, measurer: TextMeasurer): 
     }
     const core = weightedNativeCore(cells, profiles)
     if (!core) continue
-    for (const column of columns) for (const glyph of column.glyphs) for (const [row, baseline] of glyph.lyricBaselines ?? []) {
-      const data = glyph.lyrics.get(row)
-      if (!data || !(data.texts.some(text => text.replaceAll('\u200B', '').trim()) || data.annotation)) continue
-      const ink = unionNativeInk(placedNativeLyricPieces(glyph,row,baseline,measurer))
-      core.top = Math.min(core.top, ink.top); core.bottom = Math.max(core.bottom, ink.bottom)
-    }
     cores.push({ top: core.top + lane.y, bottom: core.bottom + lane.y })
   }
   return cores.length ? { top: Math.min(...cores.map(c => c.top)), bottom: Math.max(...cores.map(c => c.bottom)) } : undefined

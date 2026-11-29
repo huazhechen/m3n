@@ -161,3 +161,15 @@ it('keeps tuplet core witnesses conservative across widths and gap tiers', async
   }
   expect(strengthened).toBeGreaterThan(0)
 })
+
+it('keeps lyric ink out of the optimistic musical core without dropping its page occupancy', async () => {
+  const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
+  const music = '{4/4}\nN: 1 2 3 4 |||'
+  const bounds = ['', '\nL: 春夏秋冬\nL2: 山川天地'].map(lyrics => {
+    const layout = layoutNativeScore(parseM3NDocument(music + lyrics), { width: 600, minimumNoteGap: 8, paged: true })
+    return nativeRowCoreLowerBound(layout.systems[0]!.measures, layout.measurer)
+  })
+  expect(bounds[1]!.core).toEqual(bounds[0]!.core)
+  expect(bounds[1]!.height).toBeGreaterThan(bounds[0]!.height)
+  expect(Math.max(...bounds[1]!.ink!.map(ink => ink.bottom))).toBeGreaterThan(bounds[1]!.core!.bottom)
+})

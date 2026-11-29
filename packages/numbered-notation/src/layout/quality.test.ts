@@ -15,7 +15,7 @@ it('derives staff comfort from its highest minimum-gap tier', () => {
   expect(scoreNumberedSpacing([12]).spacingCrampedCost).toBeGreaterThan(0)
 })
 
-it.each(['numbered', 'staff'] as const)('anchors quadratic discomfort for %s in both directions', notation => {
+it.each(['numbered', 'staff'] as const)('scores horizontal discomfort in both directions and vertical crowding only for %s', notation => {
   const config = scoreLayoutConfig[notation]
   const scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
   const tight = config.noteGapCandidates[0]! * scale
@@ -26,7 +26,7 @@ it.each(['numbered', 'staff'] as const)('anchors quadratic discomfort for %s in 
     expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo(fraction ** 2)
     const vertical = scoreVerticalSpacing(notation)
     expect(scoreVerticalCost(vertical.comfortable - fraction * (vertical.comfortable - vertical.minimum), vertical)).toBeCloseTo(fraction ** 2)
-    expect(scoreVerticalCost(vertical.maximum * (1 + fraction), vertical)).toBeCloseTo(fraction ** 2)
+    expect(scoreVerticalCost(vertical.maximum * (1 + fraction), vertical)).toBe(0)
   }
 })
 

@@ -53,11 +53,13 @@ describe('native lyric and music lower envelopes', () => {
     expect(Number(lyric.getAttribute('y')) - first.y).toBeCloseTo(bodyBottom + 4 + lyricMetrics.baseline, 4)
     const firstCore = nativeSystemCore(score.systems[0]!, score.measurer)!
     const secondCore = nativeSystemCore(score.systems[1]!, score.measurer)!
-    expect(firstCore.bottom).toBeCloseTo(first.y + first.bottom)
-    // The lyric gap starts at 0.75em; the high note's full ink can still
-    // require slightly more space than its weighted core boundary.
+    expect(firstCore.bottom).toBeCloseTo(first.y + bodyBottom)
+    expect(firstCore.bottom).toBeLessThan(first.y + first.bottom)
+    // Lyrics remain outside the musical core and their actual ink still
+    // enlarges the music-to-music clearance when necessary.
     expect(secondCore.top - firstCore.bottom).toBeGreaterThanOrEqual(18 - 1e-6)
-    expect(secondCore.top - firstCore.bottom).toBeLessThan(28.8)
+    const next = score.systems[1]!.lanes[0]!
+    expect(next.y - next.top - (first.y + first.bottom)).toBeGreaterThanOrEqual(9 - 1e-6)
   })
 
   it('uses beam and low-octave geometry when that body extends farther', () => {
