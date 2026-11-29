@@ -55,7 +55,7 @@ describe('native spacing and measured note envelopes', () => {
     it('matches all four note centres and the flush final bar of an unadorned system', () => {
         const result = layout('{4/4}\nN: 1 2 3 4 |||', 800, narrowSpacing);
         const first = 38.084020441228695;
-        const final = 762.7 - nativeBarMetrics('end').anchor - 6.6 - result.projection.glyphs.at(-1)!.musicRight!;
+        const final = 762.7 - nativeBarMetrics('end').anchor - 12 - result.projection.glyphs.at(-1)!.musicRight!;
         const expected = Array.from({ length: 4 }, (_, i) => first + (final - first) * i / 3);
         result.projection.glyphs.forEach((glyph, index) => expect(glyph.x).toBeCloseTo(expected[index]!, 6));
         expect(result.projection.measures[0]!.barX).toBeCloseTo(762.7, 6);
@@ -84,13 +84,13 @@ describe('native spacing and measured note envelopes', () => {
         const result = layout(readFileSync(new URL('../../../src/scores/chong_er_fei_01.m3n', import.meta.url), 'utf8'), 600);
         const axes = result.systems.map(system => system.lanes[0]!.y);
         expect(axes).toHaveLength(4);
-        for (const [index, gap] of [44.5072061128, 39, 39].entries())
+        for (const [index, gap] of [43.6714968286, 39, 39].entries())
             expect(axes[index + 1]! - axes[index]!).toBeCloseTo(gap, 1);
-        expect(result.pages[0]!.height).toBeCloseTo(301.2920744893, 1);
+        expect(result.pages[0]!.height).toBeCloseTo(300.4127501559, 1);
     });
     it('counts the shared voice connector once when breaking 欢乐颂 at 600px', () => {
         const result = layout(readFileSync(new URL('../../../src/examples/huan_le_song.m3n', import.meta.url), 'utf8'), 600);
-        expect(result.systems.map(system => system.measures.length)).toEqual([4, 4, 4, 5]);
+        expect(result.systems.map(system => system.measures.length)).toEqual([3, 4, 3, 3, 4]);
     });
     it('counts the repeat opening once across a section boundary', () => {
         // Keep this regression independent of song edits that remove local repeats.
@@ -99,17 +99,17 @@ describe('native spacing and measured note envelopes', () => {
         const result = layout(source, 800, narrowSpacing);
         // The repeat opening is included once; sustain widths include both round caps.
         const boundary = result.projection.measures[8]!;
-        expect(boundary.minimumEnd! - boundary.minimumStart!).toBeCloseTo(83.3368333772994, 5);
+        expect(boundary.minimumEnd! - boundary.minimumStart!).toBeCloseTo(88.73683337729949, 5);
         const opening = result.projection.measures[9]!;
-        expect(opening.minimumEnd! - opening.minimumStart!).toBeCloseTo(136.02542352499677, 5);
+        expect(opening.minimumEnd! - opening.minimumStart!).toBeCloseTo(152.22542352499693, 5);
         expect(result.systems.map(system => system.measures.length)).toEqual([6, 5]);
     });
     it('balances dense bars and keeps equally scored short rows last in narrow 卡农', () => {
         const result = layout(readFileSync(new URL('../../../src/scores/canon_01.m3n', import.meta.url), 'utf8'), 320, narrowSpacing);
         // Full-width ending costs rebalance the earlier rows as well.
-        expect(result.systems).toHaveLength(44);
+        expect(result.systems).toHaveLength(52);
         expect(result.systems.slice(-5).map(system => system.measures.map(measure => measure.index + 1)))
-            .toEqual([[51], [52], [53, 54, 55], [56, 57, 58], [59, 60, 61]]);
+            .toEqual([[52], [53, 54, 55], [56, 57], [58, 59], [60, 61]]);
     });
     it.each([[8, 0], [12, 2], [16, 4]])('uses lyric pair gaps instead of accumulating music clearance at tier %s', (minimumNoteGap, pairGap) => {
         const textMeasurer: TextMeasurer = { measureText(text, style) {
@@ -176,20 +176,18 @@ describe('native spacing and measured note envelopes', () => {
     });
 });
 
-it('measures physical clearance after reserving the fixed tier-specific bar gap, without changing placement', () => {
+it('measures physical clearance independently of tiers with a constant bar gap, without changing placement', () => {
   const source = '{4/4}\nN: 1 2 3 4 |||'
   const tight = layout(source, 600, { minimumNoteGap: 8 })
   const loose = layout(source, 600, { minimumNoteGap: 16 })
   const a = tight.systems[0]!, b = loose.systems[0]!
   const snapshot = tight.projection.glyphs.map(g => g.x)
   const gap = nativeUnitRhythmicGap(a.measures, tight.options, 500)!
-  // The loose tier reserves eight more pixels before the bar. The three
-  // remaining quarter-note intervals share eight fewer pixels.
-  expect(gap - nativeUnitRhythmicGap(b.measures, loose.options, 500)!).toBeCloseTo(8 / 3, 8)
+  expect(gap).toBeCloseTo(nativeUnitRhythmicGap(b.measures, loose.options, 500)!, 8)
   expect(nativeUnitRhythmicGap(a.measures, tight.options, 600)!).toBeGreaterThan(gap)
   const samples = nativeRhythmicSpacing(a.measures, tight.options, 500).gaps
   expect(samples.length).toBeGreaterThan(1)
-  expect(samples).toEqual(nativeRhythmicSpacing(b.measures, loose.options, 500).gaps.map(value => expect.closeTo(value + 8 / 3, 8)))
+  expect(samples).toEqual(nativeRhythmicSpacing(b.measures, loose.options, 500).gaps.map(value => expect.closeTo(value, 8)))
   expect(tight.projection.glyphs.map(g => g.x)).toEqual(snapshot)
 })
 

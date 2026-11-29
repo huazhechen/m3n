@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, prepareScoreStretch, scoreStretchForce, type ScoreStretch, scoreAttachmentGap, scoreAttachmentHeight, solveScoreSpacing, scoreRhythmicGapWeight, scoreReadingWindows, measureScoreRhythmicIntervals, type ScoreRhythmicInterval, type SpacingColumn } from '@m3n/numbered-notation/layout'
+import { scoreLayoutConfig, applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, prepareScoreStretch, scoreStretchForce, type ScoreStretch, scoreAttachmentGap, scoreAttachmentHeight, scoreBarlineGap, solveScoreSpacing, scoreRhythmicGapWeight, scoreReadingWindows, measureScoreRhythmicIntervals, type ScoreRhythmicInterval, type SpacingColumn } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, lyricSpacing, lyricPairGap, hasLyricHyphen, lyricHyphenAdvance } from '@m3n/numbered-notation'
 import type { StaffDocument, StaffEvent, StaffMeasure } from './staff-document.js'
 import { element, setNumericPath, type Ink, type MeasureText, type XmlNode, SvgGeometry } from './layout-svg.js'
@@ -66,7 +66,7 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     // A bar's right gap is structural; its left gap carries the final time span.
     const weight = left.boundary ? 0 : right.boundary ? left.weight : right.structural ? neutral : left.weight
     const space = staffMusicSize() / 4
-    const gap = left.boundary ? space * spacing * neutral
+    const gap = left.boundary ? scoreBarlineGap('staff') / STAFF_SCALE
       : right.boundary ? space * Math.max(style.barlineMinimumGapSpaces, spacing * weight)
         : space * spacing * weight
     const half = gap / 2

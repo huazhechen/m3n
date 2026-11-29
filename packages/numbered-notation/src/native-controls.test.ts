@@ -32,7 +32,7 @@ describe('native inline control occupancy', () => {
     }
   })
 
-  it.each(['dc', 'ds'])('uses the same zero-duration clearance before and after %s', name => {
+  it.each(['dc', 'ds'])('keeps control clearance before %s and fixed clearance at the bar', name => {
     for (const minimumNoteGap of [8, 12, 16]) {
       const projection = projectNativeScore(parseM3NDocument(`{4/4}\nN: 1^^ {${name}} |||`), { textMeasurer: new DefaultTextMeasurer() })
       const options = { minimumNoteGap }
@@ -40,7 +40,7 @@ describe('native inline control occupancy', () => {
       placeNativeHorizontal(projection.measures, options, 0, minimum)
       const measure = projection.measures[0]!, note = measure.columns.at(-1)!.glyphs[0]!, mark = measure.navigation![0]!
       expect(mark.x! - note.x - note.musicRight!).toBeCloseTo(minimumNoteGap, 8)
-      expect(measure.barX! - nativeBarMetrics('end').anchor - mark.x! - mark.width).toBeCloseTo(minimumNoteGap, 8)
+      expect(measure.barX! - nativeBarMetrics('end').anchor - mark.x! - mark.width).toBeCloseTo(12, 8)
     }
   })
   it.each([320, 800])('reserves separate control columns before their note at %spx', width => {

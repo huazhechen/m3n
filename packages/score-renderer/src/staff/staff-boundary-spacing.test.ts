@@ -22,7 +22,7 @@ it.each([
     const first = xs[0]! - m.metrics.columns[0]!.left
     const last = m.minimum - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
     const final = m.minimum + 80 - m.start - m.endInset - stretched.at(-1)! - m.metrics.columns.at(-1)!.after
-    expect(first * STAFF_SCALE).toBeCloseTo(space * tier, 8)
+    expect(first * STAFF_SCALE).toBeCloseTo(12, 8)
     expect(stretched[0]).toBeCloseTo(xs[0]!, 8)
     expect(last * STAFF_SCALE).toBeCloseTo(Math.max(6, space * tier * weight), 8)
     const data = staffRhythmicSpacing(m.prepared, tier, 0)

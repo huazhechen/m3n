@@ -22,14 +22,14 @@ const resources = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8'
 }))
 beforeAll(() => prepareFontDesigns(resources))
 
-it('keeps the eight tremolo training bars together at 720px with tight spacing', () => {
+it('preserves tremolo group ends when fixed bar clearance splits dense rows at 720px', () => {
   const source = readFileSync(new URL('../../../src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n', import.meta.url), 'utf8')
   const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, pageMargin: 0, paged: true,
     minimumNoteGap: 8, lineDensityTarget: 2 / 3, textMeasurer: fontDesignMeasurer()! })
-  expect(layout.systems.find(row => row.measures.some(measure => measure.number === 19))?.measures.map(measure => measure.number))
-    .toEqual([19, 20, 21, 22, 23, 24, 25, 26])
-  expect(layout.systems.length).toBeLessThanOrEqual(37)
-  expect(layout.pages).toHaveLength(2)
+  expect(layout.systems.filter(row => row.measures.some(measure => measure.number >= 19 && measure.number <= 26)).map(row => row.measures.map(measure => measure.number)))
+    .toEqual([[19, 20, 21, 22], [23, 24, 25, 26]])
+  expect(layout.systems).toHaveLength(40)
+  expect(layout.pages).toHaveLength(3)
   for (const first of [59, 63, 67, 83]) {
     const rows = layout.systems.filter(row => row.measures.some(measure => measure.number >= first && measure.number < first + 4))
     expect(rows.map(row => row.measures.map(measure => measure.number))).toEqual([[first, first + 1], [first + 2, first + 3]])
@@ -160,7 +160,9 @@ it('completes credited rows when the conservative page proof is inconclusive',()
   const options={width:696,paged:true,pageMargin:0,numericLayout:true,textMeasurer:fontDesignMeasurer()}
   const expected=layoutNativeScore(score,options)
   const timings:Record<string,number>={}
-  const actual=layoutNativeScore(score,options,timings,.7,2)
+  // Keep the exact candidate eligible even if the new hard bar gap changes
+  // its page count; a font-cost bound must not turn this into a losing trial.
+  const actual=layoutNativeScore(score,options,timings,0,expected.pages.length)
   expect(actual.pages.length).toBe(expected.pages.length)
   expect(nativeLayoutQuality(actual)).toEqual(nativeLayoutQuality(expected))
   expect(timings.pageFeasibilityPrunes ?? 0).toBe(0)

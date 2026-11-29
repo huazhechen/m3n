@@ -1,6 +1,6 @@
 import { lyricPairGap } from './lyric-spacing.js'
 import { measureScoreRhythmicIntervals } from './layout/rhythmic-spacing.js'
-import { scoreRhythmicWeight, scoreRhythmicGapWeight } from './layout/policy.js'
+import { scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
 import { nativeStyle } from './native-style.js'
 import { prepareScoreStretch, inheritScoreStretchWidth } from './layout/stretch-spacing.js'
 import { lastLineWidth } from './layout/last-line-width.js'
@@ -139,7 +139,9 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
     const navigationMeasure = opening
       ? previous && nativeMeasureBars(surrounding, index - 1).closing === undefined ? previous : undefined
       : measure
-    const prefix = navigationMeasure?.navigation?.reduce((sum, mark) => sum + mark.width + zeroDurationGap(options), 0) ?? 0
+    const marks = navigationMeasure?.navigation ?? []
+    const prefix = marks.reduce((sum, mark, index) => sum + mark.width
+      + (index + 1 === marks.length ? scoreBarlineGap() : zeroDurationGap(options)), 0)
     const laneSet = new Set<string>()
     for (const column of measure.columns) for (const glyph of column.glyphs) laneSet.add(glyph.lane)
     const lanes = [...laneSet]
@@ -194,9 +196,14 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       const weight = previous.item.boundary || item.boundary || previous.item.controls || item.controls ? nativeStyle.zeroDurationGapRatio
         : scoreRhythmicGapWeight(spacingDuration(left), spacingDuration(right),
           grouped ? nativeStyle.groupSpacingRatio : 1, .5)
-      const halfGap = (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight / 2
+      const boundary = previous.item.boundary || item.boundary
+      // Navigation text is inside the closing boundary's reserved prefix.
+      // Its note-facing clearance retains the control rule; only the actual
+      // final text-to-bar clearance uses the constant structural gap.
+      const barFacing = previous.item.boundary || item.boundary && !item.navigationMeasure?.navigation?.length
+      const halfGap = (barFacing ? scoreBarlineGap() : (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight) / 2
       previous.cell.after = halfGap; cell.before = halfGap
-      const stretch = previous.item.boundary || item.boundary ? 0 : weight
+      const stretch = boundary ? 0 : weight
       previous.cell.afterStretch = stretch; cell.beforeStretch = stretch
     }
     previousByLane.set(cell.lane, { item, cell })
