@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 117,
+  "sourceCount": 118,
   "sections": [
     {
       "id": "basics",
@@ -976,6 +976,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "升F调、附点与十六分节奏、分遍结尾及D.S.返回副歌接尾声"
+    },
+    {
+      "id": "ge_qian",
+      "file": "ge_qian_01.m3n",
+      "title": "搁浅",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "密集十六分与附点、跨拍同音延音、两遍反复及F至升F调末段"
     }
   ],
   "edition": "第七十五版",
