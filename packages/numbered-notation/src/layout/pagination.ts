@@ -78,8 +78,6 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
   }
   const atGap = (gap: number) => Array.from({ length: sources.length }, (_, index) => atIndex(gap, index))
   type Placed = typeof normalized[number] & { baseline: number }
-  const atBaseline=(item:typeof normalized[number],baseline:number):Placed=>({block:item.block,axis:item.axis,ink:item.ink,top:item.top,
-    lower:item.lower,core:item.core,boundaryInk:item.boundaryInk,edgeInk:item.edgeInk,edgeGap:item.edgeGap,sortState:item.sortState,index:item.index,dynamic:item.dynamic,baseline})
   // Cache actual ink overlap constraints while trying different core values.
   // Each pair is measured once; fitting then evaluates scalar maxima only.
   const collisions = new Map<number, Map<number, ScoreCollision>>()
@@ -108,6 +106,18 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     return distance
   }
   return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number} => {
+    // Each probe visits a source once and publishes only detached positions.
+    // Reuse static placement records between gap probes within this call;
+    // dynamic geometry and reentrant pagination retain independent records.
+    const placements: Placed[] = []
+    const atBaseline = (item: typeof normalized[number], baseline: number): Placed => {
+      const saved = !item.dynamic && placements[item.index]
+      if (saved) { saved.baseline = baseline; return saved }
+      const placed = { block:item.block,axis:item.axis,ink:item.ink,top:item.top,
+        lower:item.lower,core:item.core,boundaryInk:item.boundaryInk,edgeInk:item.edgeInk,edgeGap:item.edgeGap,sortState:item.sortState,index:item.index,dynamic:item.dynamic,baseline }
+      if (!item.dynamic) placements[item.index] = placed
+      return placed
+    }
     for (const item of normalized)
       if (item && item.lower - item.top > pageHeight - margin * 2 + 1e-6) throw new Error('单个谱行高于页面，请增加版宽或使用连续布局。')
     const nextBaseline = (item: typeof normalized[number], placed: Placed[], coreGap: number) => {

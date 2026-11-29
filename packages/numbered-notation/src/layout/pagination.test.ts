@@ -375,6 +375,33 @@ it('retains the original fitting grid for immutable rows with changing page memb
   expect(optimizedProbes).toBeLessThan(originalProbes)
 })
 
+it('matches fresh single-gap solves after reusing static records with dynamic headers', () => {
+  const sources: ScorePageBlock[] = [{ height: 8, atRowGap: n => ({ height: n / 2,
+    ink: [{ left: -Infinity, right: Infinity, top: -3, bottom: n / 2 }] }) },
+  ...Array.from({ length: 17 }, (_, index) => ({ height: 27, baseline: index % 3,
+    core: { top: -2, bottom: 9 }, gapBefore: index % 5 === 0 ? 3 : 0,
+    ink: [{ left: index % 2 * 25, right: 90, top: -7, bottom: 20 + index % 4 }] }))]
+  const vertical = { minimum: 5, comfortable: 12.5, maximum: 20 }
+  for (const pageHeight of [130, 210, 130]) {
+    const options = { pageHeight, margin: 4.123, gap: 5, headerGapRatio: 2 / 3 }
+    const atGap = (n: number) => prepareScorePagination(sources)({ ...options,
+      vertical: { minimum: n, comfortable: n, maximum: n } })
+    const pages = atGap(vertical.minimum).heights.length
+    let low = vertical.minimum, high = vertical.maximum
+    if (atGap(high).heights.length === pages) low = high
+    else for (let iteration = 0; iteration < 24; iteration++) {
+      const middle = (low + high) / 2
+      if (atGap(middle).heights.length <= pages) low = middle
+      else high = middle
+    }
+    const expected = atGap(low)
+    const actual = prepareScorePagination(sources, { immutableBlocks: true })({ ...options, vertical })
+    expect(actual.positions).toEqual(expected.positions)
+    expect(actual.heights).toEqual(expected.heights)
+    expect(actual.coreGaps).toEqual(Array(pages).fill(low))
+  }
+})
+
 it('falls back to the original fitting grid when an additional probe is unavailable', () => {
   const originalGaps = new Set<number>()
   const headerAt = (n: number): ScorePageBlock => ({height: n, ink: [{left: 0, right: 100, top: 0, bottom: n}]})
