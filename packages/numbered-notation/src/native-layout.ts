@@ -40,7 +40,7 @@ import { placeNativeLanes, nativeLanePieces } from './native-lanes.js'
 import { nativeVoiceConnectorSvg } from './native-voice-connector.js'
 import { placedNativeControlInk } from './native-controls.js'
 import { nativeCoreInkBox, nativeSystemCore } from './native-core.js'
-import { scoreCorePageLowerBound, scorePageFeasibility } from './layout/height-feasibility.js'
+import { scoreCorePageCostCanWin, scoreCorePageLowerBound, scorePageFeasibility } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 import { proxyScoreWidthInk, scoreWidthProxyKey } from './layout/width-geometry-proxy.js'
 import type { NativeInk } from './native-ink.js'
@@ -188,7 +188,10 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     if (ceiling !== undefined && measurement && !(scoreWidthPolicyState()).__m3nExperimentalRowReuse) {
       const started = timings ? performance.now() : 0
       let impossible = false
-      try { impossible = trial.fixedPageFloor(ceiling) > ceiling }
+      const maximumCost = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
+        selected ? selectedCost + scorePageCost(selected.pages.length) + scoreNumberedFontCost(supplied.width) : Infinity)
+      const costMargin = 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(maximumCost))
+      try { impossible = trial.fixedPageFloor(ceiling, Number.isFinite(maximumCost) ? maximumCost + costMargin : undefined) > ceiling }
       catch { /* An unavailable proof must fall back to exact completion. */ }
       if (timings) timings.fixedPlanPageBoundMs = (timings.fixedPlanPageBoundMs ?? 0) + performance.now() - started
       if (impossible) {
@@ -489,7 +492,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       }
       return canonical
     }
-    return { partition, get pageFloor() { return resolve().pageFloor }, fixedPageFloor: ceiling => resolve().fixedPageFloor(ceiling),
+    return { partition, get pageFloor() { return resolve().pageFloor }, fixedPageFloor: (ceiling, cost) => resolve().fixedPageFloor(ceiling, cost),
       get score() { return resolve().score }, get tierTotalCost() { return resolve().tierTotalCost }, get tierCost() { return resolve().tierCost },
       systemCount: lines.length, complete: (cache, ceiling) => resolve().complete(cache, ceiling),
       canFitPageCeiling: ceiling => resolve().canFitPageCeiling?.(ceiling) ?? true }
@@ -639,7 +642,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   // Equivalent spacing tiers resolve to this same immutable fixed plan.
   // An early-stopped proof belongs only to its original page ceiling.
-  const fixedPageFloors = new Map<number | undefined, number>()
+  const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
   const finishLayout = (blocks:ScorePageBlock[], measuredSystems:NativeSystem[], pageCeiling?:number,
     sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[]):NativeLayout => {
     const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
@@ -660,13 +663,24 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return layout
   }
   return { partition: lines.map(line => line.measures), get pageFloor(){return options.numericLayout ? minimumPages() : 1},
-    fixedPageFloor: (pageCeiling?: number) => {
+    fixedPageFloor: (pageCeiling?: number, maximumCost?: number) => {
       const cached = fixedPageFloors.get(pageCeiling)
       if (cached !== undefined) {
         if (timings) timings.fixedPlanPageBoundCacheHits = (timings.fixedPlanPageBoundCacheHits ?? 0) + 1
-        return cached
+        return maximumCost === undefined || cached.canWin(maximumCost) ? cached.pages : Infinity
       }
-      const remember = (pages: number) => { fixedPageFloors.set(pageCeiling, pages); return pages }
+      const remember = (pages: number) => {
+        const canWin = (maximumCost: number) => {
+          if (pageCeiling !== undefined && pages > pageCeiling) return false
+          const possible = scoreCorePageCostCanWin(sources, {...context, directional,
+            minimumPages: pages, maximumPages: pageCeiling ?? systems.length + 1, musicRows: systems.length,
+            horizontalCost: quality.totalCost, maximumCost})
+          if (!possible && timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
+          return possible
+        }
+        fixedPageFloors.set(pageCeiling, {pages, canWin})
+        return maximumCost === undefined || canWin(maximumCost) ? pages : Infinity
+      }
       // Strong one-sided proofs are optional. Sparse descriptions rarely
       // strengthen enough row adjacencies to repay their preparation cost.
       let descriptions = 0

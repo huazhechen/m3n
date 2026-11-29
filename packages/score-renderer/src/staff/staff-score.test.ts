@@ -122,10 +122,10 @@ it('preserves measured and painted dense lyric plans when the lightweight proof 
   } finally { spy.mockRestore() }
 })
 
-it.each(['short', 'wrapped'])('retains exact long instruction plans under a vertical-cost bound (%s)', async mode => {
-  const text = mode === 'short' ? '  slow  ' : 'a longer performance instruction '.repeat(8)
+it.each(['short', 'wrapped', 'dense'])('retains exact long instruction plans under a vertical-cost bound (%s)', async mode => {
+  const text = mode === 'wrapped' ? 'a longer performance instruction '.repeat(8) : '  slow  '
   const score = analyzeM3N('{4/4}\nN: ' + Array.from({ length: 18 }, (_, i) =>
-    `${i % 4 === 0 ? `{text=${text}}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
+    `${mode === 'dense' || i % 4 === 0 ? `{text=${text}}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
   for (const width of [534, 648]) {
     const reference = await prepareStaffScore(score, { width })
     const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)

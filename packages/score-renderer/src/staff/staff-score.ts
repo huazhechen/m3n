@@ -385,8 +385,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
               pageCeiling: ceiling, directional: true,
             })
             if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-            const maximumCost = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
+            const costLimit = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
               incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + horizontal.fontSizeCost : Infinity)
+            const maximumCost = costLimit + 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(costLimit))
             if (!scoreCorePageCostCanWin(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
@@ -401,7 +402,11 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, pageCeiling: ceiling,
             })
-            if (pages > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+            if (pages > ceiling || !scoreCorePageCostCanWin(lowerBlocks, {
+              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+              directional: true, minimumPages: pages, maximumPages: ceiling, musicRows: lines.length,
+              horizontalCost: horizontal.totalCost, maximumCost,
+            })) return { ends, pages: Infinity, verticalCost: Infinity }
           } catch {
             // Failure to establish a bound is not a certificate of rejection.
             // Complete exact rows, retaining any successfully prepared prefix.
