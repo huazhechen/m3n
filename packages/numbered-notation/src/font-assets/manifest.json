@@ -1,7 +1,7 @@
 {
   "version": 2,
   "inputs": {
-    "config/scorebook/editorial-plan.json": "3a8a81a885222722aa2fae5ff9449c35c6c2557649c9fac1f565197090f41577",
+    "config/scorebook/editorial-plan.json": "0714d2bd883e45b1baca3b3db2a8a8b330f40798f5d723d50c7d364c8a53f75b",
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
     "src/examples/huan_le_song.m3n": "3270b44fd9299bc72f9eb58ab7261235ab6287e312b68047e905e3d6c470dc94",
@@ -76,7 +76,7 @@
     "src/scores/scarborough_fair_01.m3n": "1844ef88bc5ec5ebdf516c968f60841b7a0e3af7f4d168d700815c48d9191260",
     "src/scores/sea_horses_01.m3n": "0db62cad2e312433f7a3a1d27c6474b65aac1396379dbd09ae5a29a434bd43cf",
     "src/scores/second_waltz_01.m3n": "656add15db75f29e2d559ace8ad9e7736ef55ccd192ab9f43aed2ee7676d2568",
-    "src/scores/shi_fei_ti_01.m3n": "975f14f8e1ddb7edb857cc9c39c78843ddfa18dcb82f2510c342335023867333",
+    "src/scores/shi_fei_ti_01.m3n": "32f81fa0bfb0859456c6596591518906aa1ada47987c269868d197e318421c8e",
     "src/scores/shi_jie_zeng_yu_wo_de_01.m3n": "818a268b880fff46b166be61e652a394fe70f6cb3bf1eaee0f3278d86999a0bb",
     "src/scores/si_le_dou_yao_ai_01.m3n": "a43a1645fc0235126aba82607505aecde62f68053251d15fc704662f72360b6a",
     "src/scores/song_bie_01.m3n": "7d49734b6eb93e17a7c0de95a91235c7597a9362b4481df99a8fb58e3495fd26",
