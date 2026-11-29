@@ -7,7 +7,7 @@ import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
 import { engraveStaffSystems } from './staff-system.js'
 import { findAll, hasClass, SvgGeometry, textMeasurer, xml, readXml } from './layout-svg.js'
 
-function draw(source: string, enabled: boolean, numeric = false) {
+function draw(source: string, enabled: boolean, numeric = false, deferPieces = false) {
   const previous = scoreLayoutConfig.staff.reuseBeamOuterSpace
   scoreLayoutConfig.staff.reuseBeamOuterSpace = enabled
   try {
@@ -15,7 +15,7 @@ function draw(source: string, enabled: boolean, numeric = false) {
     const measure = textMeasurer(), preparation = createStaffPreparation(document)
     const minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
     const lines = planStaffLines(document, 640, false, measure, .8, minimum)
-    return engraveStaffSystems(document, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, numeric, false)[0]!
+    return engraveStaffSystems(document, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, numeric, deferPieces)[0]!
   } finally { scoreLayoutConfig.staff.reuseBeamOuterSpace = previous }
 }
 function directions(system: ReturnType<typeof draw>) {
@@ -53,4 +53,30 @@ it('keeps optimized numeric and painted geometry identical and leaves prepared d
   expect(new SvgGeometry(numeric.node, measure).ink(numeric.node)).toEqual(new SvgGeometry(painted.node, measure).ink(painted.node))
   expect(directions(numeric)).toEqual(directions(painted))
   expect(directions(draw(source, false))).toEqual(Array(4).fill(-1))
+  const unrefined = draw(source, false, true)
+  expect(unrefined.pieces.length).toBeGreaterThan(0)
+  expect(unrefined.materializeInk).toBeUndefined()
+  expect(directions(unrefined)).toEqual(Array(4).fill(-1))
+})
+
+// Multiple flexible groups exercise rejected trials and borrowed measure
+// workspaces before a previously selected row materializes its final pieces.
+it.each([
+  '{2/4}\nN: 1ee ((3 2e 2e 2e)) | 1d ((5 2e 5 5)) |',
+  '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d | 1ee ((7 1e 7 1e)) 1d |\nL: 啊 啊 啊 啊 啊 啊 啊 啊 啊 啊 啊 啊',
+])('materializes only the selected numeric beam geometry without changing painted ink: %s', source => {
+  const painted = draw(source, true), numeric = draw(source, true, true)
+  const deferred = draw(source, true, true, true)
+  const height = { ...deferred.ink }
+  expect(deferred.pieces).toEqual([])
+  deferred.materializeInk?.()
+  expect(deferred.ink).toEqual(height)
+  expect(deferred.pieces).toEqual(numeric.pieces)
+  expect(deferred.spacingPieces).toEqual(numeric.spacingPieces)
+  expect(deferred.boundaryPieces).toEqual(numeric.boundaryPieces)
+  expect(deferred.edgePieces).toEqual(numeric.edgePieces)
+  expect(deferred.materializeInk).toBeUndefined()
+  const geometry = new SvgGeometry(painted.node, textMeasurer())
+  expect(new SvgGeometry(numeric.node, textMeasurer()).ink(numeric.node)).toEqual(geometry.ink(painted.node))
+  expect(directions(numeric)).toEqual(directions(painted))
 })

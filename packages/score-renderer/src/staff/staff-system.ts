@@ -67,14 +67,19 @@ function prepareSystemRelations(document: StaffDocument) {
 
 export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale = 1,
   preparation: StaffPreparation = createStaffPreparation(document), selectedLine?: number, endpointLine?: (id: string) => number | undefined, numericOnly = false, deferPieces = numericOnly): StaffSystem[] {
+  // Direction trials compare complete arranged bounds. Only the winning row
+  // needs the per-element pagination partition.
   const executionReuses = numericOnly ? new Map<number, StaffMeasureExecutionReuse>() : undefined
-  const systems = buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,deferPieces,false,executionReuses) as StaffSystem[]
+  const systems = buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,numericOnly || deferPieces,false,executionReuses) as StaffSystem[]
   return refineStaffBeamDirections(systems,document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,deferPieces,executionReuses)
 }
 function refineStaffBeamDirections(systems: StaffSystem[], document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText,
   spacing: number, measureNumbers: boolean, tempoScale: number, preparation: StaffPreparation, selectedLine: number|undefined,
   endpointLine: ((id: string) => number|undefined)|undefined, numericOnly: boolean, deferPieces: boolean, executionReuses?: Map<number, StaffMeasureExecutionReuse>): StaffSystem[] {
-  if (!style.reuseBeamOuterSpace) return systems
+  if (!style.reuseBeamOuterSpace) {
+    if (!deferPieces) for (const system of systems) system.materializeInk?.()
+    return systems
+  }
   const initialSequence = systems
   for (let resultIndex = 0; resultIndex < initialSequence.length; resultIndex++) {
     const initial = initialSequence[resultIndex]!
@@ -105,7 +110,7 @@ function refineStaffBeamDirections(systems: StaffSystem[], document: StaffDocume
         const plans = relationPlans.get(preparation)
         if (plans) relationPlans.set(trialPreparation, plans)
         const trial = (buildStaffSystems(document, lines, width, measureText, spacing, measureNumbers,
-          tempoScale, trialPreparation, index, endpointLine, numericOnly, deferPieces, false, executionReuses) as StaffSystem[])[0]!
+          tempoScale, trialPreparation, index, endpointLine, numericOnly, numericOnly || deferPieces, false, executionReuses) as StaffSystem[])[0]!
         // Compare complete, fully arranged ink, including lyrics and slurs.
         // Near ties prefer upward stems beside lyrics, within the original
         // row height ceiling. Musical size and attachment gaps never shrink.
@@ -117,6 +122,7 @@ function refineStaffBeamDirections(systems: StaffSystem[], document: StaffDocume
         }
       }
     }
+    if (!deferPieces) best.materializeInk?.()
     best.node.attributes['data-m3n-beam-flips'] = String(choices.size)
     systems[resultIndex] = best
     executionReuses?.delete(index)

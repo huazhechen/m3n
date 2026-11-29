@@ -102,3 +102,12 @@
 | 合计 | 128.74秒 | 117.92秒 | 8.4% |
 
 包含打包和字体准备的整批耗时合计由154.39秒降至141.03秒。以上为一次前后测量，不代表多次运行的统计均值。简谱117份选宽及页数全部不变；五线谱17份选宽变化、全部页数不变，来自最终行内间距约束统一后的重新评分。完整原始报告位于本地`.tmp/tier-reuse-baseline-{numbered,staff}/report.json`和`.tmp/tier-normalized-after-{numbered,staff}/report.json`，差异摘要为`.tmp/tier-normalized-summary.json`。
+
+
+### 符干方向试排的精确墨迹延迟生成
+
+五线谱数值排版仍为每个合法符干方向完成曲线、歌词和附件避让，按完整精确包络比较高度；只为最终选中的方向生成逐元素分页墨迹数组。调用方要求立即读取数组时仍在返回前生成。静态音乐块的包络在轴对齐仿射变换下复用精确并集；旋转、剪切及完整墨迹查询仍逐元素处理，不以包络替代碰撞几何。
+
+2026-11-29，以`0594b43c`为基线，117份曲库、作品及首页谱例串行运行`benchmark-numbered-spacing.mjs --staff --production-policy --prune`，选宽合计由90.94秒降至86.54秒（4.8%）。《星星点灯》2794→2696ms，《黑色幽默》2828→2665ms，《烟花易冷》2547→2413ms。单次前后测量，仅表示本机该批结果；仍有60份超过600ms，目标尚未达到。
+
+117份最优宽度、页数、行数及所有307个共有候选的精确评分通过`compare-exact-width-selection.mjs`核对（容差1e-8），所有跳过宽度列表也相同。报告为`.tmp/goal-staff-current-baseline/report.json`、`.tmp/goal-staff-lazy-bounds/report.json`及后者目录的`comparison.json`。合成谱例另检查延迟生成前后的逐元素数组、符干方向、实际绘制包络及移动／反射／旋转后的静态包络。

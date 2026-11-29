@@ -276,7 +276,7 @@ export class SvgGeometry {
   get definitions(): Map<string, XmlNode> {
     return this.glyphDefinitions ??= new Map(findAll(this.root, n => Boolean(n.attributes.id)).map(n => [n.attributes.id!, n]))
   }
-  private readonly staticPieces = new WeakMap<XmlNode, { transform: string; boxes: Ink[]; positioned?: { matrix: Matrix; boxes: Ink[] }; block: XmlNode; descendants?: XmlNode[]; classes?: Set<string> }>()
+  private readonly staticPieces = new WeakMap<XmlNode, { transform: string; boxes: Ink[]; bounds?: Ink; positioned?: { matrix: Matrix; boxes: Ink[] }; block: XmlNode; descendants?: XmlNode[]; classes?: Set<string> }>()
   private staticExcluded?: ReadonlySet<string>
   private safeFilters = new WeakMap<OmitNode, boolean>()
   private readonly transforms = new Map<string, Matrix>()
@@ -452,6 +452,13 @@ export class SvgGeometry {
     }
     const compiled = this.staticPieces.get(node)
     if (compiled && compiled.transform === (node.attributes.transform ?? '') && this.unaffected(compiled, omit) && this.unaffected(compiled, secondary?.omit) && this.unaffected(compiled, selection?.match)) {
+      // Axis-aligned affine transforms commute with the union of boxes. Keep
+      // arbitrary rotations on the original per-piece path: transforming a
+      // union there would invent corners that the actual music never paints.
+      if (result instanceof InkBounds && !secondary && !selection && parent[1] === 0 && parent[2] === 0) {
+        if (compiled.boxes.length) result.push(transform(compiled.bounds ??= union(compiled.boxes), parent, true))
+        return
+      }
       if (borrow && parent !== identity) {
         // Engraving readers treat compiled ink as immutable. Repeated filtered
         // queries can share the same transformed pieces until an ancestor moves.

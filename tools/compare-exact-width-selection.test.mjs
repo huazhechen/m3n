@@ -55,3 +55,15 @@ test('exact comparison checks shared losing candidates and font/score identities
     assert.throws(() => compareExactWidthSelection(report(), after), reason)
   }
 })
+
+
+test('exact comparison recognizes the normalized-row production strategy and rejects estimated suffixes', () => {
+  const before = report(), after = report()
+  for (const value of [before, after]) {
+    value.productionPolicy = true
+    value.entries[0].renderCache = { strategy: 'levels-1-9-quality-528-720-refine-6-v106-normalized-rows', estimatedSkippedWidths: [] }
+  }
+  assert.equal(compareExactWidthSelection(before, after).commonCandidates, 2)
+  after.entries[0].renderCache.strategy += '-estimated-v1'
+  assert.throws(() => compareExactWidthSelection(before, after), /Estimated reports/)
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { element, hasClass, SvgGeometry, InkRangeIndex, inkBottomAlongX, textMeasurer, translate, xml, type XmlNode } from './layout-svg.js'
+import { element, hasClass, SvgGeometry, InkRangeIndex, inkBottomAlongX, union, textMeasurer, translate, xml, type XmlNode } from './layout-svg.js'
 
 describe('staff geometry traversal', () => {
   it('keeps cached leaf text exact through edits, inherited styles, transforms and nested spans', () => {
@@ -308,4 +308,24 @@ it('existence queries preserve strict touching edges and empty horizontal gaps',
   const index = new InkRangeIndex(pieces)
   for (let left = -1; left <= 11; left += .25) for (const width of [0, .25, 1, 10]) for (const gap of [-.25, 0, .25, 1])
     expect(index.overlaps(left, left + width, gap)).toBe(pieces.some(piece => piece.right + gap > left && piece.left < left + width + gap))
+})
+
+it('keeps compiled bounds exact through reflections, rotations, movement and empty blocks', () => {
+  const music = element('g', {}, [
+    element('rect', { x: '-7', y: '3', width: '2', height: '5' }),
+    element('rect', { x: '4', y: '-9', width: '3', height: '2' }),
+  ])
+  const empty = element('g')
+  const verse = element('g', { class: 'verse' }, [element('rect', { width: '1', height: '1' })])
+  const ancestor = element('g', {}, [music, empty, verse])
+  const root = element('g', {}, [ancestor]), geometry = new SvgGeometry(root, textMeasurer(), true)
+  geometry.compileStatic(root, n => hasClass(n, 'verse'), ['verse'])
+  for (const transform of ['', 'translate(7 -11) scale(-2 3)', 'rotate(37)', 'matrix(1 .3 -.7 2 4 8)']) {
+    ancestor.attributes.transform = transform
+    for (let repeat = 0; repeat < 2; repeat++) expect(geometry.ink(root)).toEqual(union(geometry.pieces(root)))
+  }
+  translate(music, 5, -3)
+  translate(verse, -8, 13)
+  expect(geometry.ink(root)).toEqual(union(geometry.pieces(root)))
+  expect(geometry.ink(empty)).toEqual({ left: 0, right: 0, top: 0, bottom: 0 })
 })
