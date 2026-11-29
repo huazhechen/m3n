@@ -305,3 +305,14 @@
 合成谱逐区间对照独立求解的最小占宽，覆盖三档间距、间距下限、普通及等宽小节、任务内投影重绑、段内反复起点和前后反复相接；另在窄版宽分片及正常版宽下比较所有候选、最终断点和行密度。
 
 242个文件的2155项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。验证聚合RSS峰值1128MiB，日志为`.tmp/goal-repeat-runs-{offline,verification,browser,density,artifacts}.log`。
+
+
+### 统一行距试探只计算可行性
+
+共享分页器拟合统一行距时，试探阶段省略最终坐标和页面高度数组的逐行写入；一旦当前前缀已超过最小行距下的基准页数，便结束该次不可行试探。最终选中的行距仍完整放置所有谱行。两种谱式共用同一实现，原有24轮二分判定、自然分页、图元避让及评分保持一致。
+
+120份同源单worker简谱两轮对照分别为19.400→19.215秒、19.367→19.255秒，减少约0.6%～1.0%；五线谱20.137→20.184秒，基本持平。两轮简谱全部最优宽度、页数、行数及377个共同候选评分一致，五线谱120份和351个共同候选也一致（容差1e-8）。简谱最慢仍约656ms，五线谱约719ms，600ms目标尚未完成。报告为`.tmp/goal-repeat-runs-all-after/report.json`、`.tmp/goal-page-probe-all-after/report.json`、`.tmp/goal-page-probe-repeat-{before,after}/report.json`、`.tmp/goal-b205-current-staff/report.json`及`.tmp/goal-page-probe-all-after-staff/report.json`。
+
+合成单页及多页谱行验证最小行距即临界值、需要二分拟合和试探途中增页的情况，检查最终完整坐标、页面高度和统一行距；现有动态谱头和行间避让回归继续覆盖实际几何。
+
+242个文件的2159项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。验证聚合RSS峰值1039MiB，日志为`.tmp/goal-page-probe-{offline,verification,browser,density,artifacts}.log`。

@@ -326,3 +326,18 @@ it('does not score N when headers and page breaks leave no adjacent musical rows
   expect(result.heights).toHaveLength(2)
   expect(result.verticalCost).toBe(0)
 })
+
+
+it.each([5, 7, 9, 13])('publishes complete coordinates after page-count-only probes for %s synthetic rows', count => {
+  const row = () => ({height:10,core:{top:0,bottom:10},ink:[{left:0,right:100,top:0,bottom:10}]})
+  const expectedGap = count === 5 || count === 9 ? 12.5 : 5
+  const perPage = expectedGap === 5 ? 7 : 5
+  const result = prepareScorePagination(Array.from({length:count}, row))({
+    pageHeight:100,margin:0,gap:5,vertical:{minimum:5,comfortable:12.5,maximum:20},
+  })
+  expect(result.heights).toEqual(Array(Math.ceil(count / perPage)).fill(100))
+  expect(result.coreGaps).toEqual(Array(result.heights.length).fill(expectedGap))
+  expect(result.positions).toEqual(Array.from({length:count}, (_, index) => ({
+    page:Math.floor(index / perPage),top:(index % perPage) * (10 + expectedGap),
+  })))
+})

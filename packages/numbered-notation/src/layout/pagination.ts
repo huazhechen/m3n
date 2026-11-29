@@ -137,7 +137,9 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     if (vertical && Number.isFinite(pageHeight)) {
       // One immutable break plan, one shared N. Natural pagination is
       // monotone in N; refit page membership on every feasibility probe.
-      const arrange = (n: number) => {
+      // A fitting probe needs only feasibility. Once a prefix exceeds the
+      // minimum page count, no suffix can repair it; publish only final rows.
+      const arrange = (n: number, maximumPages?: number, publish = true) => {
         const positions: ScoreBlockPosition[] = [], heights: number[] = []
         let page = 0, current: Placed[] = []
         for (let index = 0; index < sources.length; index++) {
@@ -146,13 +148,13 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           if (current.length && baseline + item.lower > pageHeight - margin + 1e-6) {
             page++; current = []; baseline = nextBaseline(item, current, n)
           }
-          if (baseline + item.lower > pageHeight - margin + 1e-6) return undefined
+          if (baseline + item.lower > pageHeight - margin + 1e-6 || maximumPages !== undefined && page + 1 > maximumPages) return undefined
           // Prefix page counts can only increase as rows are appended. Reject
           // during the minimum probe before constructing any remaining rows.
           if (n === vertical.minimum && pageCeiling !== undefined && page + 1 > pageCeiling)
             throw Object.assign(new Error('谱行超过当前候选页数上限。'), { code: 'M3N_PAGE_BOUND_REJECTED', pageCount: page + 1 })
-          positions.push({page, top: baseline - item.axis})
-          current.push(atBaseline(item, baseline)); heights[page] = pageHeight
+          if (publish) { positions.push({page, top: baseline - item.axis}); heights[page] = pageHeight }
+          current.push(atBaseline(item, baseline))
         }
         return {positions, heights}
       }
@@ -162,10 +164,10 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       if (pageCeiling !== undefined && pages > pageCeiling)
         throw Object.assign(new Error('谱行超过当前候选页数上限。'), {code:'M3N_PAGE_BOUND_REJECTED',pageCount:pages})
       let low = vertical.minimum, high = vertical.maximum
-      if ((arrange(high)?.heights.length ?? Infinity) <= pages) low = high
+      if (arrange(high, pages, false)) low = high
       else for (let iteration = 0; iteration < 24; iteration++) {
         const middle = (low + high) / 2
-        if ((arrange(middle)?.heights.length ?? Infinity) <= pages) low = middle
+        if (arrange(middle, pages, false)) low = middle
         else high = middle
       }
       const fitted = low === vertical.minimum ? minimum : arrange(low)!
