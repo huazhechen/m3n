@@ -12,7 +12,7 @@ import { StaffMeasureExecutionReuse, createStaffPreparation, createStaffMeasure,
 import { staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
 import type { StaffDocument, StaffEvent } from './staff-document.js'
 import { staffLineExtras, type StaffLine } from './line-layout.js'
-import { staffLyricDrawing } from './staff-lyric-drawing.js'
+import { staffLyricDrawing, staffVerseAttributes } from './staff-lyric-drawing.js'
 import { arrangeStaffSystem, placeStaffTuplets } from './system-layout.js'
 import { element, nodes, findAll, readXml, hasClass, SvgGeometry, translate, type XmlNode, type Ink, type MeasureText } from './layout-svg.js'
 
@@ -63,16 +63,6 @@ function prepareSystemRelations(document: StaffDocument) {
   return { intervals, ties, endpoints, intervalEndpoints, endingRanges }
 }
 
-function verseAttributes(child: StaffEvent, lyric: StaffEvent['lyrics'][number], slot?: number): Record<string, string> {
-  const attrs: Record<string, string> = { id: `${child.id}-v${lyric.verseIndex}`, class: `verse${lyric.passes && lyric.passes.size > 1 ? ` m3n-passes-${[...lyric.passes].join('-')}` : ''}` }
-  attrs['data-m3n-id'] = child.id.replace(/-n\d+$/, '').replace(/-rend\d+$/, '')
-  if (slot !== undefined) attrs['data-m3n-tuplet-slot'] = String(slot)
-  attrs['data-m3n-rendition'] = String(lyric.verseIndex)
-  const performedPass = /-rend(\d+)/.exec(child.id)?.[1]
-  if (performedPass) attrs['data-m3n-passes'] = performedPass
-  else if (lyric.passes) attrs['data-m3n-passes'] = [...lyric.passes].join('-')
-  return attrs
-}
 
 export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale = 1,
   preparation: StaffPreparation = createStaffPreparation(document), selectedLine?: number, endpointLine?: (id: string) => number | undefined, numericOnly = false, deferPieces = numericOnly): StaffSystem[] {
@@ -235,12 +225,12 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
               if (!child.lyrics.length) return
               let lyricAttributes = preparation?.lyricAttributes.get(child)
               if (preparation && !lyricAttributes) {
-                lyricAttributes = child.lyrics.map(lyric => verseAttributes(child, lyric, item.children ? i : undefined))
+                lyricAttributes = child.lyrics.map(lyric => staffVerseAttributes(child, lyric, item.children ? i : undefined))
                 preparation.lyricAttributes.set(child, lyricAttributes)
               }
               let cx: number | undefined
               for (const [lyricIndex, lyric] of child.lyrics.entries()) {
-                const attrs = lyricAttributes ? { ...lyricAttributes[lyricIndex]! } : verseAttributes(child, lyric, item.children ? i : undefined)
+                const attrs = lyricAttributes ? { ...lyricAttributes[lyricIndex]! } : staffVerseAttributes(child, lyric, item.children ? i : undefined)
                 if (lyric.kind === 'placeholder') { staff.children.push(element('g', attrs)); continue }
                 cx ??= (note.headLeft + note.headRight) / 2
                 const value = lyric.kind === 'extender' ? '_' : lyric.text.replaceAll('~', ' ')

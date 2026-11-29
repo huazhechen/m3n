@@ -72,7 +72,7 @@ it('uses the actual trimmed inline heading displacement for proof spans', () => 
   }
 })
 
-it.each(['ban_yin_jie_kou_qin_ji_ben_gong_01', 'meng_huan_qu_01', 'flower_dance_01', 'hei_se_you_mo_01', 'ai_ru_chao_shui_01', 'hei_se_you_mo_01', 'ai_ru_chao_shui_01'])('each directional constraint belongs to exact row ink: %s', name => {
+it.each(['ban_yin_jie_kou_qin_ji_ben_gong_01', 'meng_huan_qu_01', 'flower_dance_01', 'hei_se_you_mo_01', 'ai_ru_chao_shui_01', 'ta_shuo_01', 'hou_lai_01'])('each directional constraint belongs to exact row ink: %s', name => {
   const source = readFileSync(new URL(`../../../../src/scores/${name}.m3n`, import.meta.url), 'utf8')
   const doc = projectStaffDocument(analyzeM3N(source).score)
   expect(doc.hasBass).toBe(false)

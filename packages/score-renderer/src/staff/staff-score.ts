@@ -131,7 +131,13 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     }
     return false
   }
-  const useDirectionProof = projected.measures.reduce((sum, member) => sum + member.melody.filter(entry => entry.event.text).length, 0) >= 8
+  let proofAttachmentCount = 0
+  const useDirectionProof = projected.measures.some(member => member.melody.some(entry => {
+    if (entry.event.text) proofAttachmentCount++
+    for (const child of entry.children ?? [entry]) for (const lyric of child.lyrics)
+      if (lyric.kind !== 'placeholder') proofAttachmentCount++
+    return proofAttachmentCount >= 8
+  }))
   const pendingLayouts = new Map<number, ReturnType<typeof prepareLayout>>()
   const prepareLayout = (candidateWidth: number, preflight = false) => {
     validate(candidateWidth)

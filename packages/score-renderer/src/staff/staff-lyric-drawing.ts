@@ -1,5 +1,6 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { lyricSpacing, SCORE_TEXT_FONT } from '@m3n/numbered-notation'
+import type { StaffEvent } from './staff-document.js'
 import { STAFF_SCALE } from './staff-engine.js'
 import { element, type Ink, type FontInk, type MeasureText, type XmlNode } from './layout-svg.js'
 
@@ -41,4 +42,15 @@ class LyricDrawing implements XmlNode {
     if (this.underlineWidth !== undefined) children.push(element('path', { d: `M${this.x - this.underlineWidth / 2} ${this.y + scoreLayoutConfig.staff.engine.lyricUnderlineOffset} h${this.underlineWidth}`, stroke: '#000', 'stroke-width': String(scoreLayoutConfig.staff.lyricUnderlineHalfWidth * 2 / STAFF_SCALE), fill: 'none' }))
     return [element('g', { class: 'syl' }, children)]
   }
+}
+
+export function staffVerseAttributes(child: StaffEvent, lyric: StaffEvent['lyrics'][number], slot?: number): Record<string, string> {
+  const attrs: Record<string, string> = { id: `${child.id}-v${lyric.verseIndex}`, class: `verse${lyric.passes && lyric.passes.size > 1 ? ` m3n-passes-${[...lyric.passes].join('-')}` : ''}` }
+  attrs['data-m3n-id'] = child.id.replace(/-n\d+$/, '').replace(/-rend\d+$/, '')
+  if (slot !== undefined) attrs['data-m3n-tuplet-slot'] = String(slot)
+  attrs['data-m3n-rendition'] = String(lyric.verseIndex)
+  const performedPass = /-rend(\d+)/.exec(child.id)?.[1]
+  if (performedPass) attrs['data-m3n-passes'] = performedPass
+  else if (lyric.passes) attrs['data-m3n-passes'] = [...lyric.passes].join('-')
+  return attrs
 }

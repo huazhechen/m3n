@@ -5,14 +5,15 @@ import { appendStaffGlyphInk, staffMusicSize } from './staff-music-font.js'
 import { staffLineInk } from './staff-glyph-primitive.js'
 import { element, SvgGeometry, type Ink, type MeasureText, type XmlNode } from './layout-svg.js'
 import { staffSystemWrappedText } from './staff-system-text.js'
+import { staffLyricDrawing, staffVerseAttributes } from './staff-lyric-drawing.js'
 import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 
-type Stencil = { music: {column: number; pieces: Ink[]}[]; labels: {column: number; left: number; top: number; text: string}[] }
+type Stencil = { music: {column: number; pieces: Ink[]}[]; labels: {column: number; left: number; top: number; text: string}[]; lyrics: {column: number; left: number; right: number; glyphRight: number; attrs: Record<string,string>; value: string; underlined: boolean}[] }
 const stencils = new WeakMap<PreparedMeasure, Stencil>()
 function stencilFor(prepared: PreparedMeasure): Stencil {
   const saved = stencils.get(prepared)
   if (saved) return saved
-  const columns = staffPlacementColumns(prepared), music: Stencil['music'] = [], labels: Stencil['labels'] = []
+  const columns = staffPlacementColumns(prepared), music: Stencil['music'] = [], labels: Stencil['labels'] = [], lyrics: Stencil['lyrics'] = []
   const space = staffMusicSize() / 4
   for (const [index, entry] of prepared.entries[0]!.entries()) {
     for (const [at, note] of entry.notes.entries()) {
@@ -20,13 +21,21 @@ function stencilFor(prepared: PreparedMeasure): Stencil {
       for (const head of note.heads) appendStaffGlyphInk(pieces, note.head, note.size, head.x, head.y + (note.rest && note.dur === 1 ? -space : 0))
       for (const symbol of note.symbols) if (symbol.glyph.startsWith('accidental') || symbol.glyph === 'augmentationDot')
         appendStaffGlyphInk(pieces, symbol.glyph, symbol.size ?? note.size, symbol.x, symbol.y)
-      music.push({column: columns[0]![index]![at]!.column, pieces})
+      const column = columns[0]![index]![at]!.column
+      music.push({column, pieces})
+      const child = entry.item.children?.[at] ?? entry.item
+      const fixed = staffFixedNoteGeometry(note)
+      for (const lyric of child.lyrics) if (lyric.kind !== 'placeholder') lyrics.push({column,
+        left:fixed.left,right:fixed.right,glyphRight:fixed.glyph.right,
+        attrs:staffVerseAttributes(child,lyric,entry.item.children ? at : undefined),
+        value:lyric.kind === 'extender' ? '_' : lyric.text.replaceAll('~',' '),
+        underlined:Boolean(lyric.underlined && lyric.kind === 'text')})
     }
     const text = entry.item.event.text
     if (text) labels.push({column: columns[0]![index]![0]!.column, left: staffFixedNoteGeometry(entry.notes[0]!).left,
       top: Math.min(...entry.notes.flatMap(note => note.heads.map(head => 0 + head.y))) - scoreLayoutConfig.staff.engine.attachmentTopGap, text})
   }
-  const stencil = {music, labels}
+  const stencil = {music, labels, lyrics}
   stencils.set(prepared, stencil)
   return stencil
 }
@@ -38,7 +47,7 @@ function stencilFor(prepared: PreparedMeasure): Stencil {
 export function staffDirectionProof(line: StaffLine, width: number, spacing: number, equalMeasures: boolean,
   preparation: StaffPreparation, measureText: MeasureText) {
   if (line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) return undefined
-  const rules: Ink[] = [], music: Ink[] = [], labels: XmlNode[] = []
+  const rules: Ink[] = [], music: Ink[] = [], labels: XmlNode[] = [], verses: XmlNode[] = []
   const size = staffMusicSize(), space = size / 4, extras = staffLineExtras(line, equalMeasures)
   // Compiling local glyph offsets regroups additions. Relax before text
   // anchoring too, so roundoff cannot invent a music/description collision.
@@ -62,8 +71,15 @@ export function staffDirectionProof(line: StaffLine, width: number, spacing: num
       const noteX = x + prepared.metrics.start + positions[label.column]!
       labels.push(staffSystemWrappedText(label.text, noteX + label.left, label.top, 'dir', width / STAFF_SCALE, measureText))
     }
+    for (const lyric of stencil.lyrics) {
+      const noteX = x + prepared.metrics.start + positions[lyric.column]!
+      // Match positionNote and the formal lyric anchor's operation order.
+      const cx = ((noteX + lyric.left) + (noteX + lyric.right + lyric.glyphRight)) / 2
+      verses.push(element('g',lyric.attrs,[staffLyricDrawing(lyric.value,cx,size * 2 + scoreLayoutConfig.staff.engine.lyricInitialOffset,
+        lyric.underlined,measureText,preparation.lyricTexts)]))
+    }
     x += target
   }
-  const node = element('g', {class: 'system'}, [{tagName:'g',attributes:{class:'staff-line'},children:[],numericInk:rules}, ...labels])
+  const node = element('g', {class: 'system'}, [{tagName:'g',attributes:{class:'staff-line'},children:[],numericInk:rules}, element('g',{class:'staff'},verses), ...labels])
   return staffSystemLowerBound(node, measureText, width, new Set(), preparation.attachmentGap, true, [...rules, ...music], new SvgGeometry(node, measureText, true))
 }
