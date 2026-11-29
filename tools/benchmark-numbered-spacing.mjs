@@ -56,7 +56,11 @@ const coldEachScore=process.argv.includes('--cold-each-score')
 const warmupIterations = Number(argument('warmup') ?? 0)
 assert(Number.isInteger(warmupIterations) && warmupIterations >= 0 && warmupIterations <= 10, 'Invalid warmup count')
 assert(!coldEachScore || !warmupIterations,'Cold-per-score audit cannot warm up scores')
-const numericLayout = process.argv.includes('--numeric-layout')
+// Match the reader's default numeric measurement. Placed geometry is an
+// explicit diagnostic, never the production performance baseline.
+assert(!process.argv.includes('--placed-layout') || !productionPolicy, '--production-policy requires the reader numeric geometry path')
+assert(!process.argv.includes('--placed-layout') || !process.argv.includes('--numeric-layout'), 'Conflicting geometry engines')
+const numericLayout = !process.argv.includes('--placed-layout')
 const pageConstrainedBreaks = process.argv.includes('--page-bound')
 const diagnosticProfiles = ['cpu', 'heap'].filter(kind => argument(`${kind}-profile`))
 const checkpoint = process.argv.includes('--resume') && existsSync(output) ? JSON.parse(readFileSync(output, 'utf8')) : undefined

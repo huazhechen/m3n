@@ -14,7 +14,7 @@ export async function initialize(fonts) {
   textMeasurementCache.synchronizeFonts()
 }
 
-export async function search(source, auditLayout = false, prune = false, pageConstrainedBreaks = false, numericLayout = false) {
+export async function search(source, auditLayout = false, prune = false, pageConstrainedBreaks = false, numericLayout = true) {
   const started = performance.now()
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')

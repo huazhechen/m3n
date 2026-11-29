@@ -27,6 +27,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
       export {parseM3NDocument} from ${JSON.stringify(join(root, 'packages/notation/dist/index.js'))};
       export {measureNumberedWidth} from ${JSON.stringify(join(root, 'tools/lib/numbered-width-measurement.mjs'))};
       export {NumberedLayoutTask, NumberedTextMeasurementCache} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))};
+      export {search as benchmarkNumberedSearch} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};
       export {search as staffSearch} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};
       export {optimizeScorebook, refineSharedWidths} from ${JSON.stringify(join(root, 'tools/scorebook-packing.mjs'))};`)
     await buildBrowserTestBundle({ root, entry, outDir: join(temp, 'bundle'), fixtures: { plan, sources, files } })
@@ -78,17 +79,21 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         links: staffScores.map(svg => svg.querySelector('a')?.getAttribute('href')),
         measureNumbers: staffScores.map(svg => svg.querySelectorAll('g.mNum').length),
         fits: staffMusic.every(svg => [...svg.querySelectorAll(':scope > svg')].every(score => Number(score.getAttribute('y')) + Number(score.getAttribute('height')) <= 1123)) }
-      const readerWidths = [], staffWidths = []
+      const readerWidths = [], benchmarkWidths = [], staffWidths = []
       for (const source of sources) {
         const document = api.parseM3NDocument(source)
         readerWidths.push(await api.chooseNumberedScoreWidth(document, { paged: true }))
+        const benchmark = await api.benchmarkNumberedSearch(source, false, true)
+        benchmarkWidths.push(benchmark.width)
+        if (!benchmark.renderCache.strategy.endsWith('-numeric')) throw new Error('Benchmark must use reader numeric geometry by default')
+
         // Compare the pruned reader with a reference that measures every grid candidate.
         const full = await api.staffSearch(source, { prune: false })
         const best = api.chooseBestWidth(full.candidates)
         staffWidths.push({ full: best?.width, reader: await api.chooseStaffScoreWidth(document, { paged: true }),
           candidates: full.candidates.map(candidate => candidate.width) })
       }
-      return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
+      return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
     }, { sources, plan })
     assert.equal(comparison.staffExport.sharedPages, 1)
     assert.equal(comparison.staffExport.count, 2)
@@ -104,6 +109,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
     assert.equal(comparison.sharedPages, 1)
     assert.deepEqual(comparison.sharedOnline, comparison.sharedLocal.map(group => Array(group.end - group.start).fill(group.width)))
     assert.deepEqual(comparison.readerWidths, comparison.soloLocal.map(group => group.width))
+    assert.deepEqual(comparison.benchmarkWidths, comparison.readerWidths)
     for (const staff of comparison.staffWidths) {
       assert.equal(staff.reader, staff.full)
       assert.deepEqual(staff.candidates.filter(width => width % 24 === 0), Array.from({ length: 9 }, (_, i) => 528 + i * 24))
