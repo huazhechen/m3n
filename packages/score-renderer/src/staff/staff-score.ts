@@ -1,5 +1,5 @@
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -224,6 +224,8 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
       })
     }
+    const completionCosts: number[] = []
+    let reorderedTrials = 1
     const completions = scoreLayoutConfig.staff.noteGapCandidates.map(spacing => {
       const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, undefined, { candidatesOnly: true })
       const chosenEnds = planScoreTier(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
@@ -238,9 +240,11 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const layoutSpacing = tightTier
       const preparedLines = graph.makeLines(chosenEnds)
       const partition = preparedLines.map(line => line.measures.map(member => measurements.proxyIdentityFor(member.measure)).join(':'))
+      const planHorizontal = qualityFor(candidateWidth, preparedLines, 0)
+      completionCosts.push(planHorizontal.totalCost)
       rowCount = Math.min(rowCount, preparedLines.length)
       if (preflight) {
-      const horizontal = qualityFor(candidateWidth, preparedLines).totalCost
+      const horizontal = planHorizontal.totalCost
       horizontalLowerBound = Math.min(horizontalLowerBound, horizontal)
       lowerCosts.push(() => {
       const pages = coarsePageFloor(preparedLines)
@@ -352,8 +356,8 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const evaluate = (ends: number[]) => {
         signal?.throwIfAborted()
         const lines = linesFor(ends)
-        const horizontal = qualityFor(candidateWidth, lines, 0)
-        const localCeiling = scoreSpacingTrialPageCeiling(horizontal.spacingCost + horizontal.overflowCost, spacing, incumbent, ends.length + 1)
+        const horizontal = lines === preparedLines ? planHorizontal : qualityFor(candidateWidth, lines, 0)
+        const localCeiling = scoreSpacingTrialPageCeiling(horizontal.spacingCost + horizontal.overflowCost, spacing, incumbent, ends.length + 1, reorderedTrials)
         const globalCeiling = scoreWidthCandidatePageCeiling(candidateWidth, horizontal.totalCost, ends.length + 1, widthBound)
         const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
         const ceiling = Number.isFinite(limit) ? limit : undefined
@@ -440,7 +444,11 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     return { get lowerBound() { return lowerBound ??= Math.min(...lowerCosts.map(lower => lower())) }, horizontalLowerBound, rowCount,
       complete: (): Layout => {
       const widthBound = scoreWidthPolicyState().widthBound
-      const trials = completions.flatMap(complete => complete())
+      // Finish promising plans first, then restore the original reduction order.
+      const ordered = orderScoreSpacingTrials(completions, (_, index) => completionCosts[index]!)
+      reorderedTrials = ordered.some((trial, index) => trial.index !== index) ? completions.length : 1
+      const trials = ordered.flatMap(({ trial: complete, index }) => complete().map(trial => ({ trial, index })))
+        .sort((a, b) => a.index - b.index).map(({ trial }) => trial)
     if (!trials.length && widthBound)
       throw Object.assign(new Error('Exact total-cost bound cannot improve the incumbent'), { code: 'M3N_WIDTH_QUALITY_PRUNED' })
     if (!trials.length) throw new Error('五线谱间距候选为空。')

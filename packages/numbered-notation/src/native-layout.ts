@@ -2,7 +2,7 @@ import { scoreTierDensityTarget } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
 import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
-import { compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling } from './layout/spacing-trials.js'
+import { orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling } from './layout/spacing-trials.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
 import { repaginateNativeLayout, positionNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
@@ -173,10 +173,13 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   }
   const widthBound = scoreWidthPolicyState().widthBound
   let selected: NativeLayout | undefined, selectedCost = Infinity, selectedTotalCost = Infinity, selectedSpacing = 0
-  let oversized: { error: Error; minimumNoteGap: number; partition: NativeGapTrial['partition'] } | undefined
-  for (const { minimumNoteGap, trial } of trials) {
+  const completed: ({ candidate: NativeLayout; quality: ReturnType<typeof nativeLayoutQuality> } | undefined)[] = []
+  let oversized: { index: number; error: Error; minimumNoteGap: number; partition: NativeGapTrial['partition'] } | undefined
+  const trialOrder = orderScoreSpacingTrials(trials, item => item.trial.tierCost)
+  const reorderedTrials = trialOrder.some((trial, index) => trial.index !== index) ? trials.length : 1
+  for (const { trial: { minimumNoteGap, trial }, index } of trialOrder) {
     const localCeiling = scoreSpacingTrialPageCeiling(trial.tierCost, minimumNoteGap, selected
-      ? { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing } : undefined, trial.systemCount + 1)
+      ? { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing } : undefined, trial.systemCount + 1, reorderedTrials)
     const globalCeiling = scoreWidthCandidatePageCeiling(supplied.width, trial.tierTotalCost, trial.systemCount + 1, widthBound)
     const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
     const ceiling = Number.isFinite(limit) ? limit : undefined
@@ -209,13 +212,15 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
         continue
       }
       if (error instanceof Error && error.message.includes('单个谱行')) {
-        oversized ??= { error, minimumNoteGap, partition: trial.partition }; continue
+        if (!oversized || index < oversized.index) oversized = { index, error, minimumNoteGap, partition: trial.partition }
+        continue
       }
       throw error
     }
     // Stretch magnitude shapes each tier's DP partition, but final ranking
     // combines paper use with common physical spacing cost.
     const candidateQuality = nativeLayoutQuality(candidate)
+    completed[index] = { candidate, quality: candidateQuality }
     const candidateCost = candidateQuality.spacingCost + candidateQuality.overflowCost + candidateQuality.verticalCost
     if (!selected || compareScoreSpacingTrials(
       { pages: candidate.pages.length, cost: candidateCost, spacing: minimumNoteGap },
@@ -223,6 +228,17 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       selected = candidate; selectedCost = candidateCost; selectedTotalCost = candidateQuality.totalCost; selectedSpacing = minimumNoteGap
     }
 
+  }
+  // Replay the original tier order, including its roundoff tie semantics.
+  selected = undefined
+  for (const [index, result] of completed.entries()) {
+    if (!result) continue
+    const { candidate, quality } = result, spacing = trials[index]!.minimumNoteGap
+    const cost = quality.spacingCost + quality.overflowCost + quality.verticalCost
+    if (!selected || compareScoreSpacingTrials({ pages: candidate.pages.length, cost, spacing },
+      { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing }) < 0) {
+      selected = candidate; selectedCost = cost; selectedTotalCost = quality.totalCost; selectedSpacing = spacing
+    }
   }
   if (widthBound && (!selected || !scoreWidthCandidateCanWin(supplied.width, selectedTotalCost, selected.pages.length, widthBound)))
     throw Object.assign(new Error('Exact total-cost bound cannot improve the incumbent'), { code: 'M3N_WIDTH_QUALITY_PRUNED' })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { compareScoreSpacingTrials as compare } from './spacing-trials.js'
+import { orderScoreSpacingTrials, scoreSpacingTrialPageCeiling, compareScoreSpacingTrials as compare, type ScoreSpacingTrial } from './spacing-trials.js'
 import { scorePageCost } from './quality.js'
 
 it('combines paper and spacing cost before the looser spacing tie breaker', () => {
@@ -61,4 +61,39 @@ it('keeps affordable extra pages and narrower score ties under exact global boun
       if (ceiling !== undefined) for (let page = ceiling + 1; page <= 12; page++)
         for (const vertical of [0, .1, 1]) expect(scoreWidthCandidateCanWin(width, cost + vertical, page, incumbent)).toBe(false)
     }
+})
+
+
+it('preserves the original three-tier reduction when priority reverses a chain of roundoff ties', () => {
+  const trials = [
+    { pages: 1, cost: 1.2, spacing: 8 },
+    { pages: 2, cost: .2 + 48 * Number.EPSILON, spacing: 12 },
+    { pages: 1, cost: 1.2 + 96 * Number.EPSILON, spacing: 16 },
+  ]
+  expect(compare(trials[1]!, trials[0]!)).toBeLessThan(0)
+  expect(compare(trials[2]!, trials[1]!)).toBeLessThan(0)
+  expect(compare(trials[2]!, trials[0]!)).toBeGreaterThan(0)
+  const replay = (items: ScoreSpacingTrial[]) => items.reduce((best, item) => compare(item, best) < 0 ? item : best)
+  const run = (items: ScoreSpacingTrial[], lower: number[], reorderedTrials = items.length) => {
+    const completed: ScoreSpacingTrial[] = []
+    let incumbent: ScoreSpacingTrial | undefined
+    for (const { trial, index } of orderScoreSpacingTrials(items, (_, index) => lower[index]!)) {
+      const ceiling = scoreSpacingTrialPageCeiling(lower[index]!, trial.spacing, incumbent, 6, reorderedTrials)
+      if (ceiling !== undefined && trial.pages > ceiling) continue
+      completed[index] = trial
+      if (!incumbent || compare(trial, incumbent) < 0) incumbent = trial
+    }
+    return replay(completed.filter(Boolean))
+  }
+  expect(run(trials, [1.2, trials[1]!.cost, .1], 1)).not.toEqual(replay(trials))
+  expect(run(trials, [1.2, trials[1]!.cost, .1])).toEqual(replay(trials))
+  let seed = 123456
+  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32 }
+  for (let repeat = 0; repeat < 5000; repeat++) {
+    const near = repeat % 2 === 0
+    const items = [8, 12, 16].map(spacing => ({ pages: near ? 1 : 1 + Math.floor(random() * 4),
+      cost: near ? 1 + Math.floor(random() * 512) * Number.EPSILON : random() * 4, spacing }))
+    const lower = items.map(item => Math.max(0, item.cost - random()))
+    expect(run(items, lower)).toEqual(replay(items))
+  }
 })

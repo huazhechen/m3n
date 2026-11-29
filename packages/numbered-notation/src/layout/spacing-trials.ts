@@ -14,12 +14,24 @@ export function compareScoreSpacingTrials(a: ScoreSpacingTrial, b: ScoreSpacingT
 }
 
 
+/** Priority affects work only. Adapters retain the original index for their
+ * final reduction, whose roundoff-aware comparison is order-sensitive. */
+export function orderScoreSpacingTrials<T>(trials: readonly T[], lowerCost: (trial: T, index: number) => number): { trial: T; index: number }[] {
+  return trials.map((trial, index) => ({ trial, index, lower: lowerCost(trial, index) }))
+    .sort((a, b) => a.lower - b.lower || a.index - b.index)
+}
+
 /** Vertical cost is nonnegative. The first prefix whose paper plus horizontal
  * cost loses cannot become a winning complete trial by adding more rows. */
-export function scoreSpacingTrialPageCeiling(cost: number, spacing: number, incumbent: ScoreSpacingTrial | undefined, maximum: number): number | undefined {
+export function scoreSpacingTrialPageCeiling(cost: number, spacing: number, incumbent: ScoreSpacingTrial | undefined, maximum: number, reorderedTrials = 1): number | undefined {
   if (!incumbent || !Number.isFinite(incumbent.pages) || !Number.isFinite(incumbent.cost)) return undefined
+  // Near-equality is not transitive. A reordered incumbent may differ from
+  // the original reduction by a chain of ties; leave more than that chain's
+  // roundoff budget before rejecting a plan. Final ranking stays unchanged.
+  const margin = reorderedTrials > 1 ? 256 * Number.EPSILON * reorderedTrials
+    * Math.max(1, Math.abs(cost), Math.abs(incumbent.cost), scorePageCost(incumbent.pages), scorePageCost(maximum)) : 0
   for (let pages = 1; pages <= maximum; pages++)
-    if (compareScoreSpacingTrials({ pages, cost, spacing }, incumbent) >= 0) return pages - 1
+    if (compareScoreSpacingTrials({ pages, cost: cost - margin, spacing }, incumbent) >= 0) return pages - 1
   return undefined
 }
 

@@ -1,5 +1,6 @@
 import { parseM3NDocument } from '@m3n/notation'
 import { describe, expect, it, vi } from 'vitest'
+import * as spacingTrials from './layout/spacing-trials.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreVerticalSpacing } from './layout/policy.js'
 import { layoutNativeScore, repaginateNativeLayout } from './native-layout.js'
@@ -107,4 +108,20 @@ it('engraves identical forced partitions independently of their proposing tier',
   expect(timings.lineBreakTrials).toBe(3)
   expect(timings.completedLayoutTrials).toBe(1)
   expect(selected.breakSpacing).toBe(16)
+})
+
+
+it.each([
+  '{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12) + '\nL: ' + '春夏秋冬山川天地'.repeat(12),
+  '{4/4}\nN: {lg}1 2 3 4 |{br} {cresc}5 6 7 1e |{br} 2e 3e 4e 5e{/}{/} |||\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ |',
+])('preserves complete numbered SVG with the original tier completion order (%#)', source => {
+  const document = parseM3NDocument(source), options = { width: 528, pageMargin: 0, paged: true }
+  const prioritized = layoutNativeScore(document, options)
+  const order = vi.spyOn(spacingTrials, 'orderScoreSpacingTrials')
+    .mockImplementation(trials => trials.map((trial, index) => ({ trial, index })))
+  try {
+    const original = layoutNativeScore(document, options)
+    expect(prioritized.breakSpacing).toBe(original.breakSpacing)
+    expect(normalizedSvg(renderNativePages(prioritized))).toEqual(normalizedSvg(renderNativePages(original)))
+  } finally { order.mockRestore() }
 })

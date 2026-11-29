@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
+import * as spacingTrials from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig, exactScoreWidthPolicy,withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { PreparedNumberedNotationScore } from '@m3n/numbered-notation'
 import { prepareStaffScore, prepareStaffMeasurementTask } from './staff-score.js'
@@ -149,3 +150,21 @@ it('isolates explicit numeric estimate contexts from final staff geometry',async
   expect(withScoreWidthCandidatePolicy(exactScoreWidthPolicy,()=>final.layoutInfo())).toEqual(fresh.layoutInfo())
   expect(final.continuousHeight()).toBe(fresh.continuousHeight())
 })
+
+
+it.each([source, '{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12) + '\nL: ' + '春夏秋冬山川天地'.repeat(12)])(
+  'preserves exact staff measurement and pagination with the original tier completion order (%#)', async source => {
+    const score = analyzeM3N(source).score, settings = { width: 528 }
+    const prioritized = await prepareStaffScore(score, settings)
+    prioritized.prepareMeasurement()
+    const measurement = prioritized.measurementInfo(), info = prioritized.layoutInfo()
+    const order = vi.spyOn(spacingTrials, 'orderScoreSpacingTrials')
+      .mockImplementation(trials => trials.map((trial, index) => ({ trial, index })))
+    try {
+      const original = await prepareStaffScore(score, settings)
+      original.prepareMeasurement()
+      expect(measurement).toEqual(original.measurementInfo())
+      expect(info).toEqual(original.layoutInfo())
+      expect(prioritized.continuousHeight()).toBe(original.continuousHeight())
+    } finally { order.mockRestore() }
+  })
