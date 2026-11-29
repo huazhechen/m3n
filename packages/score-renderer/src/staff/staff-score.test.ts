@@ -37,6 +37,9 @@ it('retains each written source identity when a displayed note covers tied conti
 it.each([
   '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} 3 4 5 6 | 7 1e 2e 3e |||',
   '{4/4}\nN: {lg}1 2 3 4 | 5 6 7 1e |{br} 2e 3e 4e 5e | 6e 7e 1ee 2ee{/} |||\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ | 5d^ 1^ |\nL: 春夏秋冬山川天地春夏秋冬山川天地',
+  '{equal-measures=true}{key=F#}{4/4}\nN: {lg}1# (2 3) 4 5 | 6 7 1e 2e |{br} 3e 4e 5e 6e | 7e 1ee 2ee 3ee{/} |||\nL1: A-long-word in the wind over the hill\nL2: 春夏秋冬山川天地风云日月星河',
+  '{4/4}\nN: {lg}' + '((1 2 3 4)) ((5 6 7 1e)) ((2e 3e 4e 5e)) ((6e 7e 1ee 2ee)) | '.repeat(3)
+    + '1^^{/} |||\nL: ' + 'springtime '.repeat(48),
 ])('preserves full staff engraving when cross-tier row reuse is disabled (%#)', async source => {
   const score = analyzeM3N(source).score
   const hit = vi.spyOn(pageBounds.ScoreRowGeometryCache.prototype, 'get')

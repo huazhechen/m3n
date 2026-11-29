@@ -16,8 +16,6 @@ import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks,
 import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
 import { proxyScoreWidthInk, proxyScoreWidthPartition, proxyScoreWidthBounds, scoreWidthProxyKey } from '@m3n/numbered-notation/layout'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
-import { staffSpacingPositions, staffMinimumAtSpacing } from './staff-engine.js'
-import { staffLineExtras } from './line-layout.js'
 
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
@@ -155,7 +153,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     let incumbent: { pages: number; cost: number; spacing: number } | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const lowerCosts: (() => number)[] = []
-    const equivalentRows = new ScoreRowGeometryCache<StaffSystem>()
+    const equivalentRows = new ScoreRowGeometryCache<StaffSystem>(Object.is)
     const partitions = new ScoreBreakPlanCache<FixedTrial>()
     const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
@@ -222,15 +220,14 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const rowInputs = (key: string, line: StaffLine) => {
         let inputs = sharedRows.get(key)
         if (!inputs) {
-          const extras = staffLineExtras(line, Boolean(score.equalMeasures))
           const inset = line.measures[0]!.inset
+          // Measure identity fixes prepared note geometry and both pressure
+          // curves. Compare the original allocation inputs exactly: accepting
+          // near-equal inputs before solving could amplify their roundoff.
+          // Matching inputs need no second spacing solve just to query reuse.
           inputs = { context: line.measures.map(member => measurements.proxyIdentityFor(member.measure)).join(':'),
-            coordinates: [line.target, inset, ...line.measures.flatMap((member, index) => {
-              const prepared = measurements.preparation.measure(member.measure, index === 0, projected.hasBass, measure)
-              const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
-              const positions = staffSpacingPositions(prepared, layoutSpacing, Math.max(0, target - staffMinimumAtSpacing(prepared.metrics, layoutSpacing)))
-              return [target, positions.length, ...positions]
-            })] }
+            coordinates: [line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
+              ...line.measures.flatMap(member => [member.body, member.head, member.weight])] }
           sharedRows.set(key, inputs)
         }
         return inputs

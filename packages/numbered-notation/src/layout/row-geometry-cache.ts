@@ -18,13 +18,15 @@ export class ScoreBreakPlanCache<T> {
 
 /** One width's spacing trials. Adapters supply semantic/context identity and
  * every coordinate-producing input; matching break endpoints alone is unsafe.
- * Values retain their original geometry, with no binning or affine warping. */
+ * Values retain their original geometry, with no binning or affine warping.
+ * Inputs expanded by a later solve can opt into exact comparison. */
 export class ScoreRowGeometryCache<T> {
   private readonly rows = new Map<string, { coordinates: readonly number[]; value: T }[]>()
+  constructor(private readonly equal = scoreNumbersEqual) {}
   hits = 0
   get(context: string, coordinates: readonly number[]): T | undefined {
     const match = this.rows.get(context)?.find(row => row.coordinates.length === coordinates.length
-      && row.coordinates.every((value, index) => scoreNumbersEqual(value, coordinates[index]!)))
+      && row.coordinates.every((value, index) => this.equal(value, coordinates[index]!)))
     if (match) this.hits++
     return match?.value
   }

@@ -23,3 +23,11 @@ it('deduplicates complete partitions without aliasing reordered or split rows', 
   expect(cache.get(['c', 'a,b'])).toBeUndefined()
   expect(cache.get(['a,b:fragment', 'c'])).toBeUndefined()
 })
+
+it('requires exact producing inputs when a later solve could amplify their differences', () => {
+  const cache = new ScoreRowGeometryCache<object>(Object.is), value = {}
+  cache.set('prepared-measures', [1, 100, -0], value)
+  expect(cache.get('prepared-measures', [1, 100, -0])).toBe(value)
+  expect(cache.get('prepared-measures', [1 + Number.EPSILON, 100, -0])).toBeUndefined()
+  expect(cache.get('prepared-measures', [1, 100, 0])).toBeUndefined()
+})
