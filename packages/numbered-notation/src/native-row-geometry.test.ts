@@ -208,3 +208,91 @@ it.each([false, true])('strengthens lyric row cores at the actual width while pr
   }
   expect(strengthened).toBeGreaterThan(0)
 })
+
+
+it.each([false, true])('uses contained physical lyric witnesses for conservative multirow pagination, equal=%s', async equalMeasures => {
+  const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
+  const { scorePageCollision, scorePageDistance } = await import('./layout/page-collision.js')
+  const { scoreCorePageLowerBound } = await import('./layout/height-feasibility.js')
+  const { prepareScorePagination } = await import('./layout/pagination.js')
+  const sources = [
+    '{4/4}\nN: (1d# 2ee) 3 4 | {br}5 6 7 1e | {br}([765:2]) 4 3 2 |||\nL: (春夏) 秋 冬 山 川 天 地 风 雨 日 月 星\nL2: _ _ 花 开 _ _ 明 月 _ _ _ 光',
+    '{4/4}\nN: 1 2 3 4 | {br}5 6 7 1e | {br}4 3 2 1 |||\nL: Blue twin-kle sky bright morn-ing sun spring sum-mer wind\nL2: _ _ _ _ _ _ _ _ 晨 光 山 川\nB: 1d 3d 5d 1 | 5d 7d 2 5 | 1d 3d 5d 1 |||',
+  ]
+  sources.push('{4/4}\nN: ||: 1 2 3 4 | 5 6 7 1e | {br}1 2 3 4 | 5 6 7 1e | {br}1h :|||{x2}\nL1: 春 夏 秋 冬 山 川 天 地 春 夏 秋 冬 山 川 天 地 光\nL2: 风 雨 日 月 星 花 草 木 风 雨 日 月 星 花 草 木 明')
+  let witnesses = 0, improved = 0, shortened = 0
+  for (const source of sources) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 16]) for (const pageMargin of [0, 24]) {
+    const document = parseM3NDocument(source)
+    document.equalMeasures = equalMeasures
+    const layout = layoutNativeScore(document, { numericLayout: true, width, minimumNoteGap, paged: true, pageMargin })
+    expect(layout.systems.length).toBeGreaterThanOrEqual(3)
+    const actual = layout.verticalBlocks.slice(layout.headerBlocks.length)
+    const sorted = (ink: readonly import('./native-ink.js').NativeInk[]) => [...ink].sort((a,b) => a.left - b.left)
+    const normalized = actual.map(block => sorted(block.ink!.map(piece => ({ ...piece, top: piece.top - block.baseline!, bottom: piece.bottom - block.baseline! }))))
+    const bounds = layout.systems.map((row, index) => {
+      const x = layout.margin, rowWidth = row.measures.at(-1)!.end - x
+      if (rowWidth < width - 2 * layout.margin - 1e-6) shortened++
+      const horizontal = { x, width: rowWidth, minimumNoteGap, equalMeasures }
+      const floor = nativeRowCoreLowerBound(row.measures, layout.measurer, { ...horizontal, width: 720 })
+      const bound = nativeRowCoreLowerBound(row.measures, layout.measurer, horizontal, new Map(), true, floor)
+      const proof = bound.lowerBoundGeometry!
+      expect(proof).toBeDefined()
+      expect(bound.lowerBoundGeometry).toBe(proof)
+      expect(proof.coordinateSpace).toBeUndefined()
+      for (const witness of [...proof.topInk, ...proof.bottomInk]) {
+        witnesses++
+        expect(normalized[index]!.some(piece => piece.left <= witness.left + 1e-8 && piece.right >= witness.right - 1e-8
+          && piece.top <= witness.top && piece.bottom >= witness.bottom), JSON.stringify({width,minimumNoteGap,pageMargin,index,witness})).toBe(true)
+      }
+      return bound
+    })
+    for (let index = 1; index < bounds.length; index++) {
+      const upper = bounds[index - 1]!, lower = bounds[index]!
+      const pair = scorePageCollision({ ink: sorted(upper.lowerBoundGeometry!.bottomInk) }, { ink: sorted(lower.lowerBoundGeometry!.topInk) })
+      const exact = scorePageCollision({ ink: normalized[index - 1]! }, { ink: normalized[index]! })
+      expect(pair.collision).toBeLessThanOrEqual(exact.collision + 1e-8)
+      for (const gap of [12, 24, 48]) {
+        const core = upper.core!.bottom - lower.core!.top + gap
+        const distance = scorePageDistance(pair, gap, core)
+        expect(distance).toBeLessThanOrEqual(scorePageDistance(exact, gap,
+          actual[index - 1]!.core!.bottom - actual[index - 1]!.baseline! - actual[index]!.core!.top + actual[index]!.baseline! + gap) + 1e-7)
+        if (distance > core + 1e-6) improved++
+      }
+    }
+    const paginate = prepareScorePagination(actual)
+    for (const pageHeight of [200, 300, 450, 700]) for (const gap of [12, 24, 48]) {
+      const options = { pageHeight, margin: pageMargin, gap, headerGap: 16 }
+      // These capacities all accommodate an individual synthetic row.
+      if (actual.some(block => Math.max(...block.ink!.map(p => p.bottom)) - Math.min(...block.ink!.map(p => p.top)) > pageHeight - 2 * pageMargin)) continue
+      const exactPages = paginate(options).heights.length
+      expect(scoreCorePageLowerBound(bounds, { ...options, directional: true })).toBeLessThanOrEqual(exactPages)
+    }
+  }
+  expect(witnesses).toBeGreaterThan(100)
+  expect(improved).toBeGreaterThan(0)
+  expect(shortened).toBeGreaterThan(0)
+})
+
+
+it('keeps annotation-only and placeholder lyric witnesses inside their real ink', async () => {
+  const { nativeRowCoreLowerBound, nativeRowGeometry } = await import('./native-row-geometry.js')
+  const { placeNativeLyrics } = await import('./native-lyrics.js')
+  const layout = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||\nL: 春 夏 秋 冬\nL2: 山 川 天 地'),
+    { numericLayout: true, width: 624, minimumNoteGap: 8, paged: true, pageMargin: 24 })
+  const row = layout.systems[0]!, glyphs = row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs))
+  glyphs[0]!.lyrics.set(0, { texts: [''], annotation: '1.2.' })
+  glyphs[1]!.lyrics.set(0, { texts: ['\u200B'] })
+  glyphs[2]!.lyrics.delete(0)
+  glyphs[3]!.lyrics.get(0)!.underlined = true
+  placeNativeLyrics(row, row.lanes[0]!, layout.measurer)
+  const actual = nativeRowGeometry(row, layout.measurer, layout.margin)
+  const floor = nativeRowCoreLowerBound(row.measures, layout.measurer)
+  const lower = nativeRowCoreLowerBound(row.measures, layout.measurer,
+    { x: layout.margin, width: 624 - 2 * layout.margin, minimumNoteGap: 8 }, new Map(), true, floor)
+  const proof = lower.lowerBoundGeometry!
+  expect(proof.bottomInk).toHaveLength(6)
+  for (const witness of [...proof.topInk, ...proof.bottomInk]) {
+    expect(actual.ink!.some(piece => piece.left <= witness.left + 1e-8 && piece.right >= witness.right - 1e-8
+      && piece.top - actual.baseline! <= witness.top && piece.bottom - actual.baseline! >= witness.bottom)).toBe(true)
+  }
+})

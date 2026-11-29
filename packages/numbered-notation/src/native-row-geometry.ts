@@ -4,6 +4,8 @@ import { cloneNativeProjection, type NativeMeasure } from './native-model.js'
 import { placeNativeLyrics, nativeLyricPieces } from './native-lyrics.js'
 import { cacheNativeHorizontal, nativeCoreHorizontalCoordinates, nativeCoreHorizontalIsAffine, nativeHorizontalSpacing, placeNativeCoreHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js'
 import type { NativeSystem, NativeRelation } from './native-layout-model.js'
+import type { LyricRowData } from './lyrics.js'
+import type { NativeInk } from './native-ink.js'
 import type { TextMeasurer } from './native-measure.js'
 import { nativeLanePieces, placeNativeLanes } from './native-lanes.js'
 import { nativeCoreInkBox, nativeSystemCore } from './native-core.js'
@@ -60,6 +62,36 @@ function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemp
   return stencil
 }
 
+type LyricBaselines = Map<string, {data: LyricRowData; baseline: number}[]>
+const lyricProofBaselines = new WeakMap<ScorePageBlock, LyricBaselines>()
+
+/** Both sides are real painted primitives at this row's exact coordinates.
+ * Lyric baselines depend on the immutable music bottom and visual verse tiers;
+ * preceding curves and annotations do not change them. Omit connecting hyphens
+ * and underlines: the first text piece alone is a sufficient bottom witness.
+ * Inset by 1e-7 to absorb horizontal addition and lane normalization roundoff. */
+function lyricCoreProof(measures: NativeMeasure[], stencil: CoreStencil, xs: number[], origin: number,
+  baselines: LyricBaselines, edge: {top: number; bottom: number}, measurer: TextMeasurer) {
+  const topInk: NativeInk[] = [], bottomInk: NativeInk[] = [], epsilon = 1e-7
+  for (const [index, column] of stencil.columns.entries()) {
+    const x = origin + xs[index]!
+    let highest: NativeInk | undefined
+    for (const glyph of measures[column.measure]!.columns[column.column]!.glyphs) {
+      if (glyph.lane !== stencil.lane) continue
+      for (const piece of glyph.musicInk ?? []) if (piece.right - piece.left > 2 * epsilon && piece.bottom - piece.top > 2 * epsilon
+        && (!highest || piece.top < highest.top)) highest = piece
+      for (const entry of baselines.get(glyph.id) ?? []) {
+        const piece = nativeLyricPieces(entry.data, x, entry.baseline, measurer)[0]
+        if (piece && piece.right - piece.left > 2 * epsilon && piece.bottom - piece.top > 2 * epsilon)
+          bottomInk.push({left: piece.left + epsilon, right: piece.right - epsilon, top: piece.bottom - epsilon, bottom: piece.bottom - epsilon})
+      }
+    }
+    if (highest) topInk.push({left: highest.left + x + epsilon, right: highest.right + x - epsilon,
+      top: highest.top + epsilon, bottom: highest.top + epsilon})
+  }
+  return {...edge, topInk, bottomInk}
+}
+
 /** Optimistic page-feasibility bound. Keep first-lane lyric ink separate
  * from the musical core; retain the shallowest sounding-body top and omit
  * other lanes/attachments. Their real geometry can only require more space. This bound cannot reject a plan
@@ -88,8 +120,17 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
           if (width > 0) {
             const core = { top: upper / width, bottom: lower / width }
             const edge = { top: Math.min(core.top, stencil.top, lyricEdge?.top ?? Infinity), bottom: Math.max(core.bottom, stencil.bottom, lyricEdge?.bottom ?? -Infinity) }
-            if (horizontal.pageWidth === undefined && !horizontal.tupletsByFirst)
-              return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+            if (horizontal.pageWidth === undefined && !horizontal.tupletsByFirst) {
+              const lyrics = lyricFloor && lyricProofBaselines.get(lyricFloor)
+              const block = { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }],
+                coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+              if (!lyrics) return block
+              let geometry: ScorePageBlock['lowerBoundGeometry']
+              return { ...block,
+                get lowerBoundGeometry() {
+                  return geometry ??= lyricCoreProof(measures, stencil, xs, horizontal.x ?? 0, lyrics, edge, measurer)
+                } }
+            }
             const proofFrame = {...frame, pageWidth: horizontal.pageWidth, margin: horizontal.margin ?? 0}
             const tupletsByFirst = horizontal.tupletsByFirst
             let directional: ScorePageBlock['lowerBoundGeometry']
@@ -147,6 +188,9 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
   // edges even when a shortened ending's dynamic profiles are unresolved.
   const music=members.flatMap(glyph=>glyph.musicInk ?? [])
   const edge={top:Math.min(core.top,...music.map(piece=>piece.top)),bottom:Math.max(core.bottom,lyricBottom,...music.map(piece=>piece.bottom))}
-  return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore,
+  const block = { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore,
     coreGapScale: 1 }
+  if (members.some(glyph => glyph.lyrics.size)) lyricProofBaselines.set(block, new Map(members.map(glyph => [glyph.id,
+    [...(glyph.lyricBaselines ?? [])].map(([row, baseline]) => ({data: glyph.lyrics.get(row)!, baseline}))])))
+  return block
 }

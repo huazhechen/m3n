@@ -661,8 +661,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       // strengthen enough row adjacencies to repay their preparation cost.
       let descriptions = 0
       if (systems.length >= 8) for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
-      const directional = descriptions >= 8
-      const tupletsByFirst = directional ? new Map<string, NativeRelation[]>() : undefined
+      const descriptionsProof = descriptions >= 8
+      const directional = descriptionsProof || projection.glyphs.some(glyph => glyph.lyrics.size > 0)
+      const tupletsByFirst = descriptionsProof ? new Map<string, NativeRelation[]>() : undefined
       if (tupletsByFirst) for (const relation of relations) if (relation.kind === 'tuplet') {
         const peers = tupletsByFirst.get(relation.first.id)
         if (peers) peers.push(relation); else tupletsByFirst.set(relation.first.id, [relation])
@@ -679,7 +680,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
             const floor = fixedCoreLowerBound(first, end)
             return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
           }
-          return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: directional ? options.width : undefined, margin }, templates, true)
+          return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
         }
       })
       const sources = [...header.blocks, ...blocks]
