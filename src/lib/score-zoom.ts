@@ -23,7 +23,7 @@ export function attachScoreZoom(paper: HTMLElement, onScaleChange: (scale: numbe
     onScaleChange(scale)
   }
   const wheel = (event: WheelEvent) => {
-    if (!event.deltaY || !paper.firstElementChild) return
+    if (!event.ctrlKey || !event.deltaY || !paper.firstElementChild) return
     event.preventDefault()
     const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? paper.clientHeight : 1)
     zoom(scale * Math.exp(-Math.max(-200, Math.min(200, pixels)) * 0.002), event.clientX, event.clientY)
