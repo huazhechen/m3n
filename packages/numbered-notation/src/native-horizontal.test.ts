@@ -233,7 +233,7 @@ it('leaves a row without internal springs compact and without rhythm samples', (
 })
 
 
-it('reuses plain passage cells with exact independent row-width parity at every endpoint', () => {
+it.each([false, true])('reuses plain passage cells with exact independent row-width parity at every endpoint, equal=%s', equalMeasures => {
   for (const source of [
     '{4/4}\nN: (1d# 2ee) 3 4 | ([765:2]) 4 3 2 | {lg}5 6 7 1e{/} | 2 3# 4 5 |||',
     '{3/4}\nN: ||: 1 2 3 | 4 5 6 | 7 1e 2e :|||',
@@ -242,7 +242,7 @@ it('reuses plain passage cells with exact independent row-width parity at every 
   ]) for (const minimumNoteGap of [8, 12, 16]) for (const minimumNoteGapFloor of [0, 5]) {
     const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true, minimumNoteGap, minimumNoteGapFloor })
     const measures = layout.projection.measures
-    const options = { minimumNoteGap, minimumNoteGapFloor }
+    const options = { minimumNoteGap, minimumNoteGapFloor, equalMeasures }
     expect(nativeCandidateMinimumWidths(measures, options)).toBeUndefined()
     const templates = new Map()
     cacheNativeHorizontal(options, templates)
@@ -250,11 +250,11 @@ it('reuses plain passage cells with exact independent row-width parity at every 
     expect(minimum).toBeDefined()
     const before = measures.flatMap(m => m.columns.map(c => c.x))
     for (let first = 0; first < measures.length; first++) for (let last = first; last < measures.length; last++) {
-      expect(minimum(first, last)).toBe(nativeHorizontalSpacing(measures.slice(first, last + 1), { minimumNoteGap, minimumNoteGapFloor }).minimumWidth)
+      expect(minimum(first, last)).toBe(nativeHorizontalSpacing(measures.slice(first, last + 1), { minimumNoteGap, minimumNoteGapFloor, equalMeasures }).minimumWidth)
     }
     // A read-only template can be rebound to another private projection.
     const cloned = cloneNativeProjection(layout.projection).measures
-    const other = { minimumNoteGap, minimumNoteGapFloor }
+    const other = { minimumNoteGap, minimumNoteGapFloor, equalMeasures }
     cacheNativeHorizontal(other, templates)
     const rebound = nativeCandidateMinimumWidths(cloned, other)!
     expect(rebound(0, measures.length - 1)).toBe(minimum(0, measures.length - 1))
@@ -262,7 +262,7 @@ it('reuses plain passage cells with exact independent row-width parity at every 
   }
 })
 
-it('retains independent candidate preparation for context-sensitive passages', () => {
+it.each([false, true])('retains independent candidate preparation for context-sensitive passages, equal=%s', equalMeasures => {
   for (const source of [
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |||',
@@ -270,7 +270,7 @@ it('retains independent candidate preparation for context-sensitive passages', (
     '{4/4}\nN: {rest=2} | 1 2 3 4 |||',
   ]) {
     const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true })
-    const options = { minimumNoteGap: 8 }
+    const options = { minimumNoteGap: 8, equalMeasures }
     cacheNativeHorizontal(options, new Map())
     expect(nativeCandidateMinimumWidths(layout.projection.measures, options)).toBeUndefined()
   }
@@ -284,11 +284,11 @@ it('retains every line candidate and selected partition when passage reuse is en
     '{3/4}\nN: ||: 1 2 3 | 4 5 6 :||: 7 1e 2e | 3 2 1 :|||',
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
   ]
-  for (const source of sources) for (const minimumNoteGap of [8, 12, 16]) {
+  for (const source of sources) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
     const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true, minimumNoteGap })
     for (const width of [120, 220, 528, 720]) {
-      const reference = breakMeasures(layout.projection.measures, width, { minimumNoteGap })
-      const options = { minimumNoteGap }
+      const reference = breakMeasures(layout.projection.measures, width, { minimumNoteGap, equalMeasures })
+      const options = { minimumNoteGap, equalMeasures }
       cacheNativeHorizontal(options, new Map())
       const reused = breakMeasures(layout.projection.measures, width, options, undefined, undefined, new Map())
       expect(reused.candidates).toEqual(reference.candidates)

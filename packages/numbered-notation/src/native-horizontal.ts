@@ -481,7 +481,7 @@ export function nativeHorizontalSpacing(measures: NativeMeasure[], options: Hori
  * chosen row endpoints. Reuse those immutable cells and rebuild only the
  * exterior music reservations; the shared solver still measures every span. */
 export function nativeCandidateMinimumWidths(measures: NativeMeasure[], options: HorizontalOptions): ((first: number, last: number) => number) | undefined {
-  if (!horizontalContexts.has(options) || options.equalMeasures || !measures.length) return undefined
+  if (!horizontalContexts.has(options) || !measures.length) return undefined
   const lane = measures[0]!.columns[0]?.glyphs[0]?.lane
   if (!lane || lane === 'bass' || measures.some((measure, index) => measure.continuation || !measure.lastFragment
     || measure.navigation?.length || measure.source.right === 'rptboth' || index > 0 && measure.source.left === 'rptstart'
@@ -510,6 +510,29 @@ export function nativeCandidateMinimumWidths(measures: NativeMeasure[], options:
     const item = items[range.last]!
     return { ...item, cells: [{ ...item.cells[0]!, right: item.right + 0 }] }
   })
+  if (options.equalMeasures) {
+    // Equal-cell minima depend only on each interior and its two real bar
+    // insets. A row start removes the preceding inset and restores flush ink;
+    // its last bar contributes only the separate tail width. Measure both
+    // start variants with the exact shared solver, retaining its sum order.
+    const cells = equalMeasureRanges(items)
+    if (cells.length !== measures.length || cells.some((cell, index) =>
+      cell.start !== ranges[index]!.first || cell.bar !== ranges[index]!.last)) return undefined
+    const widths = cells.map((cell, index) => {
+      const slice = items.slice(cell.start, cell.end)
+      const barLeft = items[cell.bar!]!.cells[0]!.left
+      const previousRight = index ? items[cells[index - 1]!.bar!]!.cells[0]!.right : 0
+      const interior = (previousRight + barLeft) + solveScoreSpacing(slice).minimumWidth
+      slice[0] = firstItems[index]!
+      const first = (0 + barLeft) + solveScoreSpacing(slice).minimumWidth
+      return { interior, first }
+    })
+    return (first, last) => {
+      let maximum = widths[first]!.first
+      for (let index = first + 1; index <= last; index++) maximum = Math.max(maximum, widths[index]!.interior)
+      return maximum * (last - first + 1) + lastItems[last]!.cells[0]!.right
+    }
+  }
   return (first, last) => {
     const columns = items.slice(ranges[first]!.first, ranges[last]!.last + 1)
     columns[0] = firstItems[first]!
