@@ -1,6 +1,6 @@
 # 当前双谱式无损选宽与分页对比
 
-> 小节线分配调整后`1d3b6308`的最新全库对比见[专项统计](BARLINE_SPACING_COMPARISON.md)。下文保留v101的历史基准。
+> 当前 `6e0f5ec5` 相对小节线边界仍参与节奏伸展的 `17ca1fba` 的累计全库影响见[最新专项统计](BARLINE_TOTAL_IMPACT.md)。更早的小节线分配调整见[历史专项统计](BARLINE_SPACING_COMPARISON.md)。下文保留v101的历史基准。
 
 2026-11-29，v101-exact。保留主线的歌词0／2／4px、拉伸抵扣与增页权重2，恢复两种谱式的完整528～720px、6px网格精确搜索。只允许安全证明剪枝。此前v100的结果已归档到[历史对比](NOTATION_PAGE_COMPARISON_V100.md)。
 
