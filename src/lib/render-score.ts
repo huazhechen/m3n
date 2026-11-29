@@ -1,3 +1,4 @@
+import { cachedScoreWidth } from './score-width-cache'
 import type { ScoreDocument } from '@m3n/notation'
 import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
@@ -41,7 +42,11 @@ const yieldToPaint = () => new Promise<void>(resolve => {
 
 type WidthSettings = Omit<ScoreRenderInput, 'scoreDocument' | 'width' | 'autoWidth' | 'signal' | 'onPhase'>
 
-export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
+export function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
+  return cachedScoreWidth(scoreDocument, settings, 'numbered', () => searchNumberedScoreWidth(scoreDocument, settings, signal), signal)
+}
+
+async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
   const { measureNumberedWidth } = await import('../../tools/lib/numbered-width-measurement.mjs')
   await prepareNumberedNotationFonts(scoreDocument, settings)
@@ -54,7 +59,11 @@ export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, set
   return best.width
 }
 
-export async function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
+export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
+  return cachedScoreWidth(scoreDocument, settings, 'staff', () => searchStaffScoreWidth(scoreDocument, settings, signal), signal)
+}
+
+async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
   const { measureStaffWidth } = await import('../../tools/lib/staff-width-measurement.mjs')
