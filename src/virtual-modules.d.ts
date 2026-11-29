@@ -1,5 +1,5 @@
 declare module 'virtual:m3n-works-catalog' {
-  type Work = import('@m3n/notation').PresetScoreMetadata & { sourceUrl: string; sourcePath: string; modifiedAt: number; fontPreloads: Array<{ url: string; as: 'font' | 'fetch' }> }
+  type Work = import('@m3n/notation').PresetScoreMetadata & { sourceUrl: string; sourcePath: string; modifiedAt: number }
   export function getWorks(): Promise<Work[]>
   export function loadWorkSource(work: Work): Promise<string>
 }

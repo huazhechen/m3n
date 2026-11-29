@@ -23,7 +23,7 @@ if (regression && (['scores', 'widths', 'staff-sizes', 'core-gap'].some(name => 
 const origin = 'http://notation-density.local'
 // Keep the same font bytes and fallback behavior, but serve them as binary
 // assets instead of parsing the full CJK font as JavaScript in every page.
-const fonts = browserTestFontAssets(root, undefined, { origin, allowFullCjk: true })
+const fonts = browserTestFontAssets(root, undefined, { origin })
 if (process.argv.includes('--bundle-only')) {
   const { build } = await import('vite')
   await build({ plugins: [fonts.plugin], configFile: false, logLevel: 'error', base: '/',

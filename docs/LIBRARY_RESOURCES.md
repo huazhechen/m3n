@@ -2,11 +2,11 @@
 
 进入 `/scores` 后并行下载全量谱源包和三字体 TTF 包；直接打开 `/scores/<slug>` 时也使用相同入口。乐谱列表不等待下载，右上角导出谱集按钮在下载和字体安装期间显示旋转加载图标并禁用，全部完成后恢复打印图标。加载失败时按钮允许重试，仅重新请求失败的包，成功的包保留；打开曲目也可重试。阅读器在字体安装完毕后排版。开发服务器使用同样的包；功能单元测试使用人工短谱；曲库资源集成检查读取本地谱源并核对目录一致性。
 
-谱源包为 gzip JSON，保存文件名到原始 `.m3n` 文本的映射。仅解析当前阅读的曲目，导出整册时才解析全部谱源。字体包为 gzip 二进制：前4字节为小端 JSON 索引字节数，随后为 UTF-8 索引和连续 TTF 字节；索引记录文件名、字符覆盖、字重、字形样式、偏移和长度。它包含思源黑体全库子集、Barlow Semi Condensed Medium、Bravura。中文覆盖曲库、独立作品、首页谱例以及封面、目录、页码和网站地址；沿用原始 TrueType 轮廓和度量，音乐字体保留偶数字节字形边界。
+谱源包为 gzip JSON，保存文件名到原始 `.m3n` 文本的映射。仅解析当前阅读的曲目，导出整册时才解析全部谱源。字体包为 gzip 二进制：前4字节为小端 JSON 索引字节数，随后为 UTF-8 索引和连续 TTF 字节；索引记录文件名、字符覆盖、字重、字形样式、偏移和长度。它包含思源黑体全库子集、Barlow Semi Condensed Medium、Bravura。该包中文仅覆盖曲库以及封面、目录、页码和网站地址；沿用原始 TrueType 轮廓和度量，音乐字体保留偶数字节字形边界。
 
 两个包由 Vite 构建时分别压缩，名称包含内容 SHA-256 摘要，地址和压缩字节数写入 `score-catalog.json`，不写进应用 JS。目录按 `no-cache` 重新验证，包沿用 `assets/` 的一年 immutable HTTP 缓存及72小时旧资源保留。新增谱源或字体变化无需修改应用代码 hash。
 
-包以原始 gzip 文件提供，**不设置 `Content-Encoding: gzip`**；浏览器优先通过 `DecompressionStream('gzip')` 解压；运行时检测到该 API 不可用时，按需加载 `fflate`，使用 JavaScript 解压 gzip，兼容缺少原生解压 API 的浏览器。两条路径读取相同的资源包，避免静态托管配置差异。页面内去重并缓存下载、谱源文本、TTF 字节和 FontFace 安装；PDF 和 PNG 复用同一份字节，不再请求单曲字体。刷新页面后重新解包、安装字体，但可复用浏览器 HTTP 缓存。浏览器清理缓存后会重新下载。首页文档谱例与独立作品继续使用原有按需字体策略。编辑器读取内置曲目时只下载谱源包，不等待或下载共享字体包；本地及分享谱源也不触发曲库资源下载。编辑预览的简谱与五线谱中文统一采用系统字体（包括在阅读页已安装中文字体后进入编辑器的情况），仅按需安装 Barlow 西文字体和 Bravura 音乐字体，不因输入新中文字下载完整中文字体。阅读及 PNG／PDF 导出继续使用思源黑体。独立作品在编辑入口跳过中文字体预加载。
+包以原始 gzip 文件提供，**不设置 `Content-Encoding: gzip`**；浏览器优先通过 `DecompressionStream('gzip')` 解压；运行时检测到该 API 不可用时，按需加载 `fflate`，使用 JavaScript 解压 gzip，兼容缺少原生解压 API 的浏览器。两条路径读取相同的资源包，避免静态托管配置差异。页面内去重并缓存下载、谱源文本、TTF 字节和 FontFace 安装；PDF 和 PNG 复用同一份字节，不再请求单曲字体。刷新页面后重新解包、安装字体，但可复用浏览器 HTTP 缓存。浏览器清理缓存后会重新下载。首页谱例按需加载 `NotoSansSC-examples.ttf`，独立作品按需加载 `NotoSansSC-works.ttf`；各页面的显示、度量和导出共用对应 TTF 字节。编辑器读取内置曲目时只下载谱源包，不等待或下载共享字体包；本地及分享谱源也不触发曲库资源下载。编辑预览的简谱与五线谱中文统一采用系统字体（包括在阅读页已安装中文字体后进入编辑器的情况），仅按需安装 Barlow 西文字体和 Bravura 音乐字体，不因输入新中文字下载完整中文字体。阅读及 PNG／PDF 导出继续使用思源黑体。独立作品编辑入口只读取谱源，不加载中文字体。
 
 PDF 导出分为三个阶段，单根进度条在阶段切换时重置：下载乐谱与字体按两个包的已收字节计量，字体安装显示等待状态；排版按解析曲目、逐曲选宽候选及最终绘制工作量推进，章节合页搜索显示等待状态；PDF 按已生成页数推进，字体嵌入及最终打包显示等待状态，文件实际生成后才可下载。取消导出只取消该任务的等待和进度订阅，不中断阅读器共用的下载。
 
@@ -14,10 +14,19 @@ PDF 导出分为三个阶段，单根进度条在阶段切换时重置：下载�
 
 ## 生成与归档
 
-运行 `npm run prepare:library-fonts` 重建三份 TTF 和 `tools/fonts/library/manifest.json`。使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python，需要 `tools/requirements-fonts.txt` 中锁定的工具版本。生成器从仓库已有的完整中文 TrueType 源、Barlow 内嵌源和 Bravura WOFF2 生成，不下载字体。清单记录谱源、装订配置、生成器和上游字体输入摘要，以及输出字符覆盖、长度和 SHA-256。
+运行 `npm run prepare:scores`，统一生成 `packages/numbered-notation/src/font-assets/` 中的五份 TTF 和 `manifest.json`：
 
+- `NotoSansSC-library.ttf`：曲库与封面目录。
+- `NotoSansSC-works.ttf`：独立作品。
+- `NotoSansSC-examples.ttf`：首页谱例。
+- `BarlowSemiCondensed-Medium.ttf`：共用西文与数字。
+- `Bravura.ttf`：共用音乐字形。
 
-三份 TTF 和清单提交 Git，普通网页构建只验证输入／输出摘要并压缩打包，不要求部署环境安装 Python/fonttools。`npm run prepare:scores` 和提交钩子会自动刷新共享字体；`npm run check:score-artifacts` 和生产构建拒绝过期结果。已有单曲子集继续用于离线工具及未进入曲库的页面，不进入曲库的下载流程。
+中文仅发布这三份 TTF，不生成逐曲字体、中文 WOFF／WOFF2 或完整中文回退字体。页面显式指定类别，PNG／PDF 沿用 SVG 上记录的类别。缺字报错。编辑器中文仍使用系统字体。西文及音乐字体保留同源 WOFF2。
+
+生成器使用仓库中的 `tools/fonts/NotoSansCJKsc-Regular.otf` 离线源；TrueType 转换中间文件仅缓存在 `.tmp/`。使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python，需要 `tools/requirements-fonts.txt` 中锁定的版本，不下载字体。清单记录谱源、装订配置、生成器和上游字体输入摘要，以及输出字符覆盖、长度和 SHA-256。
+
+五份 TTF 和清单提交 Git。曲库包只归档其中的 library、西文和音乐 TTF，不复制另一套文件；独立作品和首页直接引用各自 TTF。离线谱集工具也读取同一目录。普通网页构建只验证输入／输出摘要并压缩打包，不要求 Python/fonttools。提交钩子自动刷新字体，`npm run check:score-artifacts` 和生产构建拒绝过期结果。
 
 ## 导出与验证
 

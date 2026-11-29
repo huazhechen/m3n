@@ -4,7 +4,7 @@ import { registerScoreFontBundle, prepareNumberedNotationFonts, fontDesignMeasur
 import { textMeasurer } from './layout-svg.js'
 
 beforeAll(async () => {
-  const root = new URL('../../../../tools/fonts/library/', import.meta.url)
+  const root = new URL('../../../../packages/numbered-notation/src/font-assets/', import.meta.url)
   const fonts = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8')).fonts
   registerScoreFontBundle(fonts.map((font: { file: string }) => ({ ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))) })))
   vi.stubGlobal('FontFace', class { async load() { return this } })

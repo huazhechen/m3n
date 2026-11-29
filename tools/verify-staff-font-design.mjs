@@ -33,7 +33,7 @@ export async function parity(source) {
 }
 `)
 execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', output, '--external-fonts', '--minify'], { stdio: 'inherit' })
-const fonts = JSON.parse(readFileSync('tools/fonts/library/manifest.json', 'utf8')).fonts
+const fonts = JSON.parse(readFileSync('packages/numbered-notation/src/font-assets/manifest.json', 'utf8')).fonts
 const fixtures = ['src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n', 'src/scores/turkish_march_01.m3n', 'tools/fixtures/grand-staff-density.m3n', 'src/scores/hong_he_gu_01.m3n', 'src/scores/tu_ran_hao_xiang_ni_01.m3n']
 const report = { complete: false, entries: [] }
 const save = () => writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n')
@@ -51,7 +51,7 @@ for (const engine of ['chromium', 'webkit']) {
           if (path.startsWith('/audit-assets/')) return route.fulfill({ path: join(output, 'bundle', path), contentType: 'font/ttf' })
           const font = fonts.find(font => path === '/fonts/' + font.file)
           assert(font, `Unexpected request: ${path}`)
-          return route.fulfill({ path: join('tools/fonts/library', font.file), contentType: 'font/ttf' })
+          return route.fulfill({ path: join('packages/numbered-notation/src/font-assets', font.file), contentType: 'font/ttf' })
         })
         await page.goto(origin)
         await page.addScriptTag({ content: readFileSync(join(output, 'bundle/bundle.js'), 'utf8') })

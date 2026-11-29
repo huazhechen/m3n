@@ -9,21 +9,14 @@ import { describeAccessibleScore } from '../src/lib/score-accessibility'
 import { inspectScorePages } from './lib/score-geometry.mjs'
 import { measureNumberedWidth } from './lib/numbered-width-measurement.mjs'
 
-export async function prepare(fontBase64) {
+export async function prepare() {
   textMeasurementCache = new NumberedTextMeasurementCache()
   layoutTask = new NumberedLayoutTask()
   measurementSource = measurementDocument = measurementDescription = undefined
-  // Publishing supplies a freshly generated subset for the actual book text.
-  if (fontBase64) {
-    const font = new FontFace('Noto Sans SC', `url(data:font/ttf;base64,${fontBase64})`)
-    await font.load()
-    document.fonts.add(font)
-  }
   await prepareNumberedNotationFonts()
 }
 
-/** Finish the book's font installation before any width is measured. Later
- * overlapping CJK subsets must not change canvas metrics between songs. */
+/** Finish font installation before any width is measured. */
 export async function prepareSources(sources) {
   for (const source of sources) await prepareNumberedNotationFonts(parseM3NDocument(source))
   textMeasurementCache = new NumberedTextMeasurementCache()

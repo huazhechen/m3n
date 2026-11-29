@@ -4,26 +4,18 @@ import { readFileSync } from 'node:fs'
 import fontkit from '@pdf-lib/fontkit'
 import { scoreCjkFont } from '../packages/numbered-notation/dist/fonts.js'
 
-const scoreText = '{title=春天}{4/4}\nN: 1 2 3 4 |||'
-const scoreFont = scoreCjkFont(scoreText)
-assert.notEqual(scoreFont.file, 'NotoSansSC-full.ttf', 'The routine PDF test must use an actual score subset')
-test('editor text outside score subsets selects the full font without loading its bytes', () => {
-  assert.equal(scoreCjkFont('龘').file, 'NotoSansSC-full.ttf')
+test('uncovered text fails without a full-font fallback', () => {
+  assert.throws(() => scoreCjkFont('龘'), /未覆盖/)
 })
-
-const assetUrl = file => new URL(`../packages/numbered-notation/src/font-assets/${file}`, import.meta.url)
-const files = new Map([[scoreFont.file, assetUrl(scoreFont.file)],
-  ['NotoSansSC-library.ttf', new URL('./fonts/library/NotoSansSC-library.ttf', import.meta.url)]])
-files.set('NotoSansSC-full.ttf', assetUrl('NotoSansSC-full.ttf'))
+const files = ['library', 'works', 'examples'].map(scope => {
+  const file = `NotoSansSC-${scope}.ttf`
+  return [file, new URL(`../packages/numbered-notation/src/font-assets/${file}`, import.meta.url)]
+})
 for (const [file, url] of files) {
   test(`PDF TrueType subsetting preserves outlines (${file})`, async () => {
     const bytes = readFileSync(url)
     const allCodes = fontkit.create(bytes).characterSet
-    // Actual score/library subsets are exhaustive. Sample the third-party full
-    // CJK font across its cmap, including the editor fallback character.
-    const codes = file === 'NotoSansSC-full.ttf'
-      ? [...new Set([...'龘中文Aa09'.split('').map(c => c.codePointAt(0)), ...Array.from({ length: 32 }, (_, i) => allCodes[Math.floor(i * (allCodes.length - 1) / 31)])])]
-      : allCodes
+    const codes = allCodes
     // Audit every glyph without retaining the complete font's decoded outlines.
     // A new source font per batch also releases fontkit's glyph caches.
     const batchSize = 256

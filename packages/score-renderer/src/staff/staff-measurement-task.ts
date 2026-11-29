@@ -1,5 +1,5 @@
 import { type ScoreHeightEnvelope } from '@m3n/numbered-notation/layout'
-import { prepareNumberedNotationFonts } from '@m3n/numbered-notation'
+import { prepareNumberedNotationFonts, type ScoreFontScope } from '@m3n/numbered-notation'
 import type { ScoreDocument } from '@m3n/notation'
 import { projectStaffDocument } from './staff-document.js'
 import type { StaffMeasure } from './staff-document.js'
@@ -8,7 +8,7 @@ import { textMeasurer } from './layout-svg.js'
 import { createStaffPreparation } from './staff-engine.js'
 import type { StaffSystem } from './system-layout.js'
 
-type ProjectionSettings = { transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
+type ProjectionSettings = { fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
 /** Created after font preparation for one immutable score and one selection task. */
 export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: AbortSignal) {
   await prepareNumberedNotationFonts(score, settings)

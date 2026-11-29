@@ -12,7 +12,7 @@ type ScoreSourceState = {
 }
 
 export async function loadScoreSource(id: string, collection: 'scores' | 'works' = 'scores', options: LibraryResourceOptions = {}): Promise<string | null> {
-  if (collection === 'works') return (await import('../lib/works')).loadWorkScore(id, options.sourcesOnly)
+  if (collection === 'works') return (await import('../lib/works')).loadWorkScore(id)
   if (!isLocalScoreId(id) && presetScores.some(score => score.slug === id)) await preparePresetScores(options)
   if (isLocalScoreId(id)) return loadLocalScore(id)?.source ?? null
   if (presetScores.some(score => score.slug === id)) return loadPresetScore(id)

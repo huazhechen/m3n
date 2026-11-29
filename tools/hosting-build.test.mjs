@@ -39,7 +39,6 @@ test('unlisted works stay outside the public catalog and book and preserve code 
     await writeFile(join(root, 'main.js'), `import scores, { initializeCatalog } from 'virtual:m3n-score-catalog'; import { getWorks, loadWorkSource } from 'virtual:m3n-works-catalog'; initializeCatalog().then(() => console.log(scores, getWorks(), loadWorkSource));`)
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[]')
     await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"entries":[]}')
-    await writeFile(join(root, 'src/assets/builtin-pdf-text.ttf'), 'font')
     const compile = async () => {
       await build({ root, configFile: false, base: '/score/', plugins: [scoreCatalogPlugin(), worksCatalogPlugin()], logLevel: 'silent', build: { assetsDir: 'assets' } })
       const output = join(root, 'dist')
@@ -75,7 +74,6 @@ test('score edits, additions, book metadata and font updates preserve every Java
     await writeFile(join(root, 'main.js'), `import scores, { initializeCatalog, loadScoreSource } from 'virtual:m3n-score-catalog'; initializeCatalog().then(() => console.log(scores, loadScoreSource));`)
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[]')
     await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book"}')
-    await writeFile(join(root, 'src/assets/builtin-pdf-text.ttf'), 'font one')
     await writeFile(join(root, 'src/scores/one.m3n'), '{title=One}\n{1=C}\n{4/4}\n1 2 3 4 |||\n')
     const compile = async () => {
       await build({ root, configFile: false, base: '/score/', plugins: [scoreCatalogPlugin()], logLevel: 'silent', build: { assetsDir: 'assets' } })
@@ -93,7 +91,7 @@ test('score edits, additions, book metadata and font updates preserve every Java
       assert.equal(packedFonts.length, catalog.bundles.fonts.bytes)
       const fonts = gunzipSync(packedFonts), indexLength = fonts.readUInt32LE(0)
       const index = JSON.parse(fonts.subarray(4, 4 + indexLength))
-      assert.deepEqual(index.map(font => font.file), ['NotoSansSC-library.ttf', 'BarlowSemiCondensed-Medium.ttf', 'Bravura.ttf'])
+      assert.deepEqual(index.map(font => font.file), ['BarlowSemiCondensed-Medium.ttf', 'NotoSansSC-library.ttf', 'Bravura.ttf'])
       assert.ok(index.every(font => fonts.readUInt32BE(4 + indexLength + font.offset) === 0x00010000))
       return { js, catalog }
     }
@@ -105,7 +103,6 @@ test('score edits, additions, book metadata and font updates preserve every Java
     assert.equal(edited.catalog.bundles.fonts.url, before.catalog.bundles.fonts.url)
     await writeFile(join(root, 'src/scores/two.m3n'), '{title=Two}\n{1=C}\n{4/4}\n1 1 1 1 |||\n')
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[{"id":"new","title":"New category","files":["two.m3n"]}]')
-    await writeFile(join(root, 'src/assets/builtin-pdf-text.ttf'), 'font two')
     await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book revised"}')
     const added = await compile()
     assert.deepEqual(added.js, before.js)

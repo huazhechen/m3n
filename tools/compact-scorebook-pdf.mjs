@@ -15,7 +15,7 @@ const temp = join(root, '.tmp', plan.outputKey)
 const pagesFile = join(temp, 'unoutlined-pages.json')
 assert(existsSync(pagesFile), 'Run npm run build:scorebook first')
 assert.equal(record.edition, plan.edition)
-const rendererHash = createHash('sha256').update(readFileSync(join(temp, 'bundle/bundle.js'))).update(readFileSync(join(root, '.tmp/scorebook-font/text.ttf'))).digest('hex')
+const rendererHash = createHash('sha256').update(readFileSync(join(temp, 'bundle/bundle.js'))).update(readFileSync(join(root, 'packages/numbered-notation/src/font-assets/NotoSansSC-library.ttf'))).digest('hex')
 assert.equal(rendererHash, record.rendererSha256, 'The saved layouts must match the renderer')
 for (const entry of record.entries) assert.equal(createHash('sha256').update(readFileSync(join(root,'src/scores',entry.file))).digest('hex'), entry.sourceSha256, `Rebuild after editing ${entry.file}`)
 const pages = read(pagesFile)
@@ -33,7 +33,7 @@ try {
   await page.goto('http://scorebook.local/')
   await page.setContent('<style>body{margin:0}</style><div id="scratch"></div>')
   await page.addScriptTag({path:join(folder,'bundle/bundle.js')})
-  await page.evaluate(font=>window.compactScorebook.prepare(font),readFileSync(join(root,'.tmp/scorebook-font/text.ttf')).toString('base64'))
+  await page.evaluate(()=>window.compactScorebook.prepare())
   for (const [i,p] of pages.entries()) {
     const urls = p.kind === 'music' ? (p.ids ?? [p.id]).map(id => {
       assert(scoreUrls.has(id), `Missing online score path: ${id}`)

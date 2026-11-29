@@ -1,7 +1,7 @@
 import { staffDirectionProof } from './staff-direction-proof.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
-import { SCORE_TEXT_FONT, scoreSvgFontFamilies } from '@m3n/numbered-notation'
+import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
 import { prepareStaffLineGraph, STAFF_SCALE, type StaffLine } from './line-layout.js'
@@ -19,6 +19,7 @@ import { proxyScoreWidthInk, proxyScoreWidthPartition, proxyScoreWidthBounds, sc
 
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
+  fontScope?: ScoreFontScope
   systemCjk?: boolean
   width?: number; transpose?: number; tempoScale?: number; measureNumbers?: boolean
   includeBass?: boolean; pageMargin?: number; coreGap?: number

@@ -13,8 +13,8 @@ const origin = 'http://numbered-font-design.local'
 mkdirSync(output, { recursive: true })
 writeFileSync(join(output, 'entry.ts'), `export * from ${JSON.stringify(resolve('tools/numbered-font-design-layout.mjs'))}\n`)
 execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', output], { stdio: 'inherit' })
-const fonts = JSON.parse(readFileSync('tools/fonts/library/manifest.json', 'utf8')).fonts
-for (const font of fonts) assert.equal(createHash('sha256').update(readFileSync(join('tools/fonts/library', font.file))).digest('hex'), font.sha256)
+const fonts = JSON.parse(readFileSync('packages/numbered-notation/src/font-assets/manifest.json', 'utf8')).fonts
+for (const font of fonts) assert.equal(createHash('sha256').update(readFileSync(join('packages/numbered-notation/src/font-assets', font.file))).digest('hex'), font.sha256)
 const fixtures = argument('score') ? [argument('score')] : ['ban_yin_jie_kou_qin_ji_ben_gong_01', 'meng_huan_qu_01', 'ai_de_li_zan_01']
 const report = { complete: false, fontHashes: fonts.map(({ file, sha256 }) => ({ file, sha256 })), entries: [] }
 const save = () => writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n')
@@ -30,7 +30,7 @@ for (const engine of argument('engine') ? [argument('engine')] : ['chromium', 'w
         if (path === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><html style="font-synthesis:none"><body></body></html>' })
         const font = fonts.find(font => path === '/fonts/' + font.file)
         assert(font, `Unexpected request: ${path}`)
-        return route.fulfill({ path: join('tools/fonts/library', font.file), contentType: 'font/ttf' })
+        return route.fulfill({ path: join('packages/numbered-notation/src/font-assets', font.file), contentType: 'font/ttf' })
       })
       await page.goto(origin)
       await page.addScriptTag({ content: readFileSync(join(output, 'bundle/bundle.js'), 'utf8') })

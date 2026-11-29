@@ -76,6 +76,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
       </div>} />
       <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
         <ScoreRenderer
+          fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           onImmersiveChange={() => {
             const paper = readerRef.current?.querySelector('.score-paper')

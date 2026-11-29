@@ -1,6 +1,5 @@
 import { chromiumLaunchOptions } from './lib/chromium-options.mjs'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
-import { prepareBuiltinPdfFont } from './prepare-builtin-pdf-font.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -35,9 +34,7 @@ await build({ configFile: false, logLevel: 'error', define: { 'import.meta.url':
   lib: { entry: join(root, 'tools/scorebook-layout.mjs'), name: 'scorebook', formats: ['iife'], fileName: () => 'bundle.js' },
 } })
 endPhase('bundleMs')
-prepareBuiltinPdfFont()
-endPhase('pdfFontMs')
-const font = readFileSync(join(root, '.tmp/scorebook-font/text.ttf'))
+const font = readFileSync(join(root, 'packages/numbered-notation/src/font-assets/NotoSansSC-library.ttf'))
 const rendererSha256 = createHash('sha256').update(readFileSync(join(temp, 'bundle/bundle.js'))).update(font).digest('hex')
 // Reorder or regroup a validated edition without repeating identical width probes.
 const reuseFile = process.argv.find(arg => arg.startsWith('--reuse-widths='))?.slice(15)
@@ -61,7 +58,7 @@ try {
   await page.goto('http://scorebook.local/')
   await page.setContent(`<style>body{margin:0}#scratch{position:absolute;left:${scoreLayoutConfig.rendering.offscreenPosition}px;top:0}</style><div id="scratch"></div>`)
   await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
-  await page.evaluate(font => window.scorebook.prepare(font), font.toString('base64'))
+  await page.evaluate(() => window.scorebook.prepare())
   endPhase('browserSetupMs')
   for (const entry of plan.entries) sources.set(entry.id, readFileSync(join(root, 'src/scores', entry.file), 'utf8'))
   await page.evaluate(sources => window.scorebook.prepareSources(sources), [...sources.values()])

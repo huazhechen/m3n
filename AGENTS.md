@@ -29,7 +29,7 @@
 
 ## Score Artifacts
 
-- After editing a score or engraving dependencies, run `npm run prepare:scores` before committing. It updates score digests, per-score font subsets, shared library fonts and staff glyph metrics; see `docs/SCORE_ARTIFACTS.md`.
+- After editing a score or engraving dependencies, run `npm run prepare:scores` before committing. It updates score digests, three scoped shared Chinese TTFs and common Latin/music fonts and staff glyph metrics; see `docs/SCORE_ARTIFACTS.md`.
 - Keep `.githooks/pre-commit` enabled (`npm run prepare` installs it). Stage complete score and engraving inputs before committing; do not bypass a failed generation hook.
 - CI uses `npm run check:score-artifacts` to reject stale generated results.
 

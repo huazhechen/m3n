@@ -6,7 +6,7 @@
 
 独立作品使用独立的 `works-catalog.json`，只在进入作品页面时读取；不加入 `presetScores`、公共曲库搜索、曲库上一曲／下一曲或任何整册谱集构建。列表有搜索和标题／编辑时间排序。独立作品阅读页只在作品集合中切换，列表和阅读页均不混入浏览器本地作品。
 
-阅读、播放和单曲 PNG／PDF 导出复用现有组件。`/works/<slug>/edit` 可编辑副本；浏览保存仍遵循现有编辑器规则，保存到浏览器本地作品，不覆盖仓库中的定稿。正式更新须修改源文件并提交 Git。新增字符后，运行 `node tools/prepare-builtin-pdf-font.mjs` 更新 PDF 字体子集。
+阅读、播放和单曲 PNG／PDF 导出复用现有组件。`/works/<slug>/edit` 可编辑副本；浏览保存仍遵循现有编辑器规则，保存到浏览器本地作品，不覆盖仓库中的定稿。正式更新须修改源文件并提交 Git。新增字符后，运行 `npm run prepare:scores` 更新共享的 `NotoSansSC-works.ttf`。
 
 页面声明 `noindex, nofollow`，部署响应同样设置 `X-Robots-Tag`。这些措施用于减少被搜索引擎收录，不提供身份认证；知道链接的人可以访问和转发。
 

@@ -38,3 +38,42 @@ test('library, reader and cancelled export share two packages and three TTFs', a
   expect(requests.filter(url => /\.(ttf|woff2)$/.test(url))).toEqual([])
   expect(errors).toEqual([])
 })
+
+test('home examples use only their shared Chinese TTF', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => { if (/NotoSansSC/.test(request.url())) requests.push(request.url()) })
+  await page.goto('/')
+  await expect(page.locator('svg[data-m3n-font-scope="examples"]').first()).toBeVisible()
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatch(/NotoSansSC-examples-[\w-]+\.ttf$/)
+})
+
+test('work display and PNG/PDF exports reuse the works TTF in both notations', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => { if (/NotoSansSC/.test(request.url())) requests.push(request.url()) })
+  await page.route('**/works-catalog.json', route => route.fulfill({ json: [{
+    slug: 'font-scope', title: '演唱', sourcePath: 'font-scope.m3n', sourceUrl: 'assets/font-scope-work.m3n', modifiedAt: 0,
+  }] }))
+  await page.route('**/assets/font-scope-work.m3n', route => route.fulfill({
+    contentType: 'text/plain', body: '{title=演唱}{key=C}{4/4}\nN: 1 2 3 4 |||',
+  }))
+  await page.goto('/works/font-scope')
+  const { selectNotationMode } = await import('./score-settings')
+  for (const mode of ['首调', '五线谱'] as const) {
+    await selectNotationMode(page, mode)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
+    await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
+    for (const format of ['PNG', 'PDF']) {
+      await page.getByRole('button', { name: '打印', exact: true }).click()
+      const dialog = page.locator('.export-dialog')
+      await expect(dialog.locator('.export-preview')).toHaveAttribute('aria-busy', 'false')
+      const downloading = page.waitForEvent('download')
+      await dialog.getByRole('button', { name: format, exact: true }).click()
+      expect(await (await downloading).failure()).toBeNull()
+      await expect(dialog).not.toBeVisible()
+    }
+  }
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatch(/NotoSansSC-works-[\w-]+\.ttf$/)
+})

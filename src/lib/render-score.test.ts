@@ -272,12 +272,14 @@ describe('first render at the selected width', () => {
     })
 
     const result = await renderScoreInto(host, {
-      scoreDocument: {} as ScoreDocument, width: 720, autoWidth: true, paged: true, notationMode,
+      scoreDocument: {} as ScoreDocument, fontScope: 'works', width: 720, autoWidth: true, paged: true, notationMode,
     })
 
     expect(result.width).toBe(600)
     expect(host.dataset.selectedWidth).toBe('600')
     expect(host.querySelectorAll('svg')).toHaveLength(1)
+    expect(host.querySelector('svg')?.dataset.m3nFontScope).toBe('works')
+    expect(prepareFonts).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fontScope: 'works' }))
     expect(paints.length).toBeGreaterThan(0)
     expect(paints.every(markup => markup === '')).toBe(true)
     expect(render).toHaveBeenCalledOnce()

@@ -1,12 +1,16 @@
 import { scoreLayoutConfig, fontDesignGlyphPath } from '@m3n/numbered-notation'
 import fontkit from '@pdf-lib/fontkit'
-import { loadScoreFont, prepareNumberedNotationFonts, scoreCjkFont, scoreFontForCharacter, type ScoreFontResource } from '@m3n/numbered-notation'
+import { loadScoreFont, prepareNumberedNotationFonts, scoreCjkFont, scoreFontForCharacter, type ScoreFontResource, type ScoreFontScope } from '@m3n/numbered-notation'
 
 /** One font policy for screen measurement, vector PDF and standalone PNG paths. */
 export async function prepareScoreTextFonts(pages: readonly SVGSVGElement[], suppliedTextFont?: Uint8Array) {
   const text = pages.map(page => [...page.querySelectorAll('text')].map(node => node.textContent).join('')).join('') + 'https://score.cheesefans.com/'
-  await prepareNumberedNotationFonts(text)
-  const cjk = scoreCjkFont(text)
+  const scopes = new Set(pages.flatMap(page => [page, ...page.querySelectorAll<SVGSVGElement>('svg[data-m3n-font-scope]')])
+    .map(page => page.dataset.m3nFontScope).filter(Boolean))
+  if (scopes.size > 1) throw new Error('一次导出中的乐谱必须使用同一类中文字体。')
+  const scope = [...scopes][0] as ScoreFontScope | undefined
+  await prepareNumberedNotationFonts(text, { fontScope: scope })
+  const cjk = scoreCjkFont(text, scope)
   const parsed = new Map<string, ReturnType<typeof fontkit.create>>()
   const bytes = new Map<string, Uint8Array>()
   const resources = new Map<string, ScoreFontResource>()

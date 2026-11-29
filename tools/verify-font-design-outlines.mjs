@@ -9,8 +9,8 @@ import { designTextStyle } from '../packages/numbered-notation/dist/font-design.
 
 // Independent parsers must agree on every published glyph, including empty
 // whitespace. This detects the historical fontkit short-loca outline loss.
-const manifest = JSON.parse(readFileSync('tools/fonts/library/manifest.json', 'utf8'))
-const files = manifest.fonts.map(font => resolve('tools/fonts/library', font.file))
+const manifest = JSON.parse(readFileSync('packages/numbered-notation/src/font-assets/manifest.json', 'utf8'))
+const files = manifest.fonts.map(font => resolve('packages/numbered-notation/src/font-assets', font.file))
 const python = process.env.M3N_FONT_PYTHON ?? '.tmp/font-subset-env/bin/python'
 const reference = JSON.parse(execFileSync(python, ['-c', `
 import json, sys

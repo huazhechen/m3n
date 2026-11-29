@@ -5,5 +5,5 @@ The extracted original OpenType face is tools/fonts/NotoSansCJKsc-Regular.otf.
 SHA-256: fb3b8d574150df2fb21d13554d20aae3dc316062e24d34fe3d1ae136d7b4f71f
 
 tools/prepare-score-fonts.py converts CFF outlines to quadratic outlines and
-creates content-specific TrueType subsets with fontTools 4.68.0.
+creates three shared TrueType subsets: library, works and examples with fontTools 4.68.0.
 Generated fonts use the family name Noto Sans SC.

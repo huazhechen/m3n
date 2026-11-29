@@ -16,7 +16,7 @@ import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './na
 import { NativeSymbols } from './native-symbols.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
-const root = new URL('../../../tools/fonts/library/', import.meta.url)
+const root = new URL('../../../packages/numbered-notation/src/font-assets/', import.meta.url)
 const resources = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8')).fonts.map((font: { file: string; characters: string }) => ({
   ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))),
 }))

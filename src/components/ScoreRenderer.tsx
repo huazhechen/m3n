@@ -40,6 +40,7 @@ import {
 type ScoreRendererProps = {
   sourceMap: ScoreSourceRange[]
   scoreDocument: ScoreDocument
+  fontScope?: import('@m3n/numbered-notation').ScoreFontScope
   systemCjk?: boolean
   scoreId?: string
   compact?: boolean
@@ -123,6 +124,7 @@ function addInvalidMeasureHighlights(paper: HTMLElement, invalidMeasureIds: read
 
 export function ScoreRenderer({
   sourceMap,
+  fontScope = 'library',
   systemCjk = false,
   scoreDocument,
   scoreId,
@@ -219,7 +221,7 @@ export function ScoreRenderer({
   const [fitWidth, setFitWidth] = useState(compact && !playbackOnly)
   const fixedDo = notationMode === 'fixed'
   const [measureNumbers, setMeasureNumbers] = useState(() => !playbackOnly && readRendererSetting('m3n:measure-numbers', 0, 0, 1) === 1)
-  const autoWidthSettings = JSON.stringify([systemCjk, notationMode, fixedDo, playbackTranspose, tempoScale])
+  const autoWidthSettings = JSON.stringify([fontScope, systemCjk, notationMode, fixedDo, playbackTranspose, tempoScale])
   const [contentWidth, setContentWidth] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
@@ -246,8 +248,8 @@ export function ScoreRenderer({
     setFitWidth(compact && !playbackOnly)
   }, [scoreId, compact, playbackOnly])
   useEffect(() => {
-    onDisplaySettingsChange?.({ width: renderWidth, paged: renderMode === 'paged', notationMode, fixedDo, measureNumbers, transpose: playbackTranspose, tempoScale })
-  }, [renderWidth, renderMode, notationMode, fixedDo, measureNumbers, playbackTranspose, tempoScale, onDisplaySettingsChange])
+    onDisplaySettingsChange?.({ fontScope, width: renderWidth, paged: renderMode === 'paged', notationMode, fixedDo, measureNumbers, transpose: playbackTranspose, tempoScale })
+  }, [fontScope, renderWidth, renderMode, notationMode, fixedDo, measureNumbers, playbackTranspose, tempoScale, onDisplaySettingsChange])
   useEffect(() => { if (isSourceUpdating) stopPlaybackRef.current() }, [isSourceUpdating])
 
   useEffect(() => {
@@ -305,7 +307,7 @@ export function ScoreRenderer({
         const selectedWidth = autoWidthSelectionRef.current
         const autoWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth && (selectedWidth?.scoreDocument !== scoreDocument || selectedWidth.settings !== autoWidthSettings)
         const { message, width } = await renderScoreInto(paper, {
-          scoreDocument, systemCjk, width: requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, fixedDo, transpose: playbackTranspose, tempoScale,
+          scoreDocument, fontScope, systemCjk, width: requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, fixedDo, transpose: playbackTranspose, tempoScale,
           sheetClass: 'score-page-sheet', signal: controller.signal,
           onPhase: phase => { if (!cancelled) setRenderPhase(phase) },
         })
@@ -351,7 +353,7 @@ export function ScoreRenderer({
       controller.abort()
 
     }
-  }, [systemCjk, autoSearchWidth, autoWidthSettings, compact, invalidMeasureIds, previewWidth, renderMode, requestedWidth, scoreDocument, measureNumbers, notationMode, fixedDo, playbackTranspose, tempoScale])
+  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, invalidMeasureIds, previewWidth, renderMode, requestedWidth, scoreDocument, measureNumbers, notationMode, fixedDo, playbackTranspose, tempoScale])
 
   useEffect(() => {
     const paper = paperRef.current

@@ -4,10 +4,11 @@ import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
 import { numberedLayoutScore, selectBestWidth, exactScoreWidthPolicy } from '../../tools/scorebook-width.mjs'
-import type { NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
 export type ScoreRenderInput = {
+  fontScope?: ScoreFontScope
   systemCjk?: boolean
   scoreDocument: ScoreDocument
   width?: number
@@ -66,7 +67,7 @@ export async function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settin
 }
 
 /** Screen, print preview and downloads share the selected notation and settings. */
-export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'fixedDo' | 'measureNumbers' | 'transpose' | 'tempoScale'> & { width: number }
+export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'fixedDo' | 'measureNumbers' | 'transpose' | 'tempoScale'> & { width: number }
 
 let staffResourcesReady = false
 let staffResourcesRequest: Promise<typeof import('@m3n/score-renderer/staff')> | undefined
@@ -83,19 +84,25 @@ function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
 
 /** One measurement per open export dialog; changing pagination reuses the rows. */
 export async function prepareScoreExport(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
+  const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
+  await prepareNumberedNotationFonts(scoreDocument, settings)
+  const stamp = (pages: SVGSVGElement[]) => {
+    for (const page of pages) if (settings.fontScope) page.dataset.m3nFontScope = settings.fontScope
+    return pages
+  }
   if (settings.notationMode === 'staff') {
     const { prepareStaffScore } = await loadStaffResources()
-    return prepareStaffScore(scoreDocument, settings, signal)
+    const render = await prepareStaffScore(scoreDocument, settings, signal)
+    return (paged: boolean) => stamp(render(paged))
   }
-  const { PreparedNumberedNotationScore, prepareNumberedNotationFonts } = await import('@m3n/numbered-notation')
-  await prepareNumberedNotationFonts(scoreDocument)
+  const { PreparedNumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
   const score = new PreparedNumberedNotationScore(scoreDocument, { ...settings, pageMargin: 0 })
   return (paged: boolean) => {
     signal.throwIfAborted()
     const host = document.createElement('div')
     host.innerHTML = (paged ? score.renderPaged() : score.renderContinuous()).join('')
-    return [...host.querySelectorAll<SVGSVGElement>(':scope > svg')]
+    return stamp([...host.querySelectorAll<SVGSVGElement>(':scope > svg')])
   }
 }
 
@@ -116,6 +123,7 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
     check()
     const render = await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal)
     const pages = render(input.paged)
+    for (const page of pages) if (input.fontScope) page.dataset.m3nFontScope = input.fontScope
     check()
     const restoreReading = preserveScoreReading(target, input.scoreDocument)
     target.replaceChildren(...pages)
@@ -142,6 +150,7 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
   check()
   const restoreReading = preserveScoreReading(target, input.scoreDocument)
   target.innerHTML = markup
+  for (const page of target.querySelectorAll<SVGSVGElement>('svg')) if (input.fontScope) page.dataset.m3nFontScope = input.fontScope
   if (input.paged && input.sheetClass) wrapScorePagesIntoSheets(target, input.sheetClass)
   attachScoreReading(target, describeAccessibleScore(input.scoreDocument, { ...input, forDisplay: true }))
   restoreReading()

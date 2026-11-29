@@ -20,11 +20,10 @@ export function sourceFiles() {
 
 function rendererInputs() {
   const inputs = ['packages/notation/src', 'packages/numbered-notation/src', 'packages/score-renderer/src/staff'].flatMap(filesBelow)
-    .filter(file => /\.(ts|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts'))
+    .filter(file => /\.(ts|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
   inputs.push('src/lib/scorebook-front.ts', 'tools/lib/numbered-width-measurement.mjs', 'tools/scorebook-layout.mjs', 'tools/scorebook-width.mjs', 'tools/lib/score-geometry.mjs', 'tools/lib/ink-overlap-pairs.mjs', 'tools/lib/svg-ink-bounds.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py', 'tools/subset-builtin-pdf-font.py', 'tools/fonts/NotoSansCJKsc-Regular.otf')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
   inputs.push('config/scorebook/editorial-plan.json')
-  inputs.push('tools/prepare-library-fonts.py')
   return [...new Set(inputs)].sort()
 }
 
@@ -63,42 +62,42 @@ export function assertFullyStaged(files, cwd = root) {
   if (partial.length) throw new Error(`这些排版输入含未暂存改动，请先完整暂存再提交：\n${partial.join('\n')}`)
 }
 
-export async function prepareScoreArtifacts({ check = false, staged = false } = {}) {
+export async function prepareScoreArtifacts({ check = false, staged = false, force = false } = {}) {
   if (staged) assertFullyStaged([...sourceFiles(), ...rendererInputs()])
-  const { previous, stale, deleted } = staleScores()
+  const { previous, stale: outdated, deleted } = staleScores()
+  const stale = force ? sourceFiles() : outdated
   if (check) {
     assert(!stale.length && !deleted.length, `乐谱生成结果过期，请运行 npm run prepare:scores：\n${[...stale, ...deleted].join('\n')}`)
     await libraryFontBundle()
-    console.log('Font subsets and shared library TTFs match every score; width selection runs in the browser.')
+    console.log('Scoped shared TTFs match every score; width selection runs in the browser.')
     return
   }
   if (!stale.length && !deleted.length) {
     try { await libraryFontBundle() }
-    catch { execFileSync(python(), ['tools/prepare-library-fonts.py'], { cwd: root, stdio: 'inherit' }) }
-    if (staged) execFileSync('git', ['add', '--', 'tools/fonts/library'], { cwd: root })
+    catch {
+      // Regenerate the record too, even when only an auxiliary asset is stale.
+      return prepareScoreArtifacts({ staged, force: true })
+    }
+    if (staged) execFileSync('git', ['add', '--', 'packages/numbered-notation/src/font-assets'], { cwd: root })
     console.log('Score artifacts are current.'); return
   }
   if (staged) assertFullyStaged(stale)
   const interpreter = python()
-  console.log(`Preparing font subsets for ${stale.length} changed scores.`)
+  console.log(`Preparing shared fonts for ${stale.length} changed scores.`)
   const snapshots = new Map(stale.map(file => [file, read(file).toString()]))
-  if (stale.length) {
-    execFileSync('npm', ['run', 'build:packages'], { cwd: root, stdio: 'inherit' })
-  }
-  // Reject edits made while font subsets were generated.
-  for (const [file, source] of snapshots) assert.equal(read(file).toString(), source, `乐谱在生成期间发生变化：${file}`)
   execFileSync(interpreter, ['tools/prepare-score-fonts.py'], { cwd: root, stdio: 'inherit' })
   execFileSync(interpreter, ['tools/prepare-staff-glyphs.py'], { cwd: root, stdio: 'inherit' })
-  execFileSync(interpreter, ['tools/prepare-library-fonts.py'], { cwd: root, stdio: 'inherit' })
+  // Reject score edits made while shared fonts were generated.
+  for (const [file, source] of snapshots) assert.equal(read(file).toString(), source, `乐谱在生成期间发生变化：${file}`)
   const preparedFingerprint = rendererFingerprint()
-  const { CJK_FONTS, LATIN_FONTS, BRAVURA_FONTS } = await import('../packages/numbered-notation/src/font-resources.ts?prepared=' + Date.now())
+  const { CJK_FONTS } = await import('../packages/numbered-notation/src/font-resources.ts?prepared=' + Date.now())
   const entries = { ...previous.entries }
   for (const file of deleted) delete entries[file]
   for (const file of sourceFiles()) {
     const { numberedWidth: _numberedWidth, numberedPages: _numberedPages, ...previousResult } = previous.entries[file] ?? {}
     const source = read(file).toString()
-    const chars = [...new Set(source + '演唱作词作曲编音域：→演奏顺序：')].filter(c => !/\s|[\u200B\u2800]/u.test(c) && !LATIN_FONTS[0].characters.includes(c) && !BRAVURA_FONTS[0].characters.includes(c))
-    const font = CJK_FONTS.filter(font => chars.every(c => font.characters.includes(c))).sort((a, b) => a.bytes - b.bytes)[0]
+    const scope = file.startsWith('src/scores/') ? 'library' : file.startsWith('src/works/') ? 'works' : 'examples'
+    const font = CJK_FONTS.find(font => font.scope === scope)
     assert(font, `Missing font subset: ${file}`)
     entries[file] = { ...previousResult, sourceSha256: hash(source), font: font.file, fontSha256: hash(readFileSync(fileURLToPath(font.url))) }
   }
@@ -106,7 +105,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false } = 
   const output = JSON.stringify({ version: 1, staffGeneration: 'deferred', rendererSha256: preparedFingerprint, fontManifestSha256: hash(read(fontManifestFile)), entries }, null, 2) + '\n'
   writeFileSync(recordPath + '.tmp', output); renameSync(recordPath + '.tmp', recordPath)
   assert.equal(preparedFingerprint, rendererFingerprint(), 'Renderer changed while preparing score artifacts; rerun the command.')
-  if (staged) execFileSync('git', ['add', '--', ...stale, 'config/score-artifacts.json', 'packages/numbered-notation/src/font-assets', 'packages/numbered-notation/src/font-resources.ts', 'packages/score-renderer/src/staff/staff-glyphs.json', 'tools/fonts/library'], { cwd: root, stdio: 'inherit' })
+  if (staged) execFileSync('git', ['add', '--', ...stale, 'config/score-artifacts.json', 'packages/numbered-notation/src/font-assets', 'packages/numbered-notation/src/font-resources.ts', 'packages/score-renderer/src/staff/staff-glyphs.json'], { cwd: root, stdio: 'inherit' })
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

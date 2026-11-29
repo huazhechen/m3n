@@ -78,7 +78,7 @@ export function createLibraryResources(bundles: LibraryBundles) {
       try {
         const { registerScoreFontBundle, prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
         registerScoreFontBundle(fonts)
-        await prepareNumberedNotationFonts(fonts.find(font => font.file === 'NotoSansSC-library.ttf')!.characters)
+        await prepareNumberedNotationFonts(fonts.find(font => font.file === 'NotoSansSC-library.ttf')!.characters, { fontScope: 'library' })
       } finally { installing = false; notify() }
     })().catch(error => { fontRequest = undefined; fontBytes = 0; notify(); throw error })
     return Promise.all([sourceRequest, fontRequest]).then(() => {})

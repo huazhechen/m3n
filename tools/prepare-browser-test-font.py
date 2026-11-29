@@ -1,17 +1,12 @@
-"""Subset the existing TrueType font for synthetic browser fixture text only."""
+"""Convert only synthetic fixture text from the offline source to TrueType."""
 import json
+import subprocess
 import sys
-from fontTools import subset
+from pathlib import Path
 from fontTools.ttLib import TTFont
 
 source, characters_file, output = sys.argv[1:]
-font = TTFont(source, recalcTimestamp=False)
-options = subset.Options()
-options.layout_features = []
-options.recalc_timestamp = False
-subsetter = subset.Subsetter(options=options)
-with open(characters_file, encoding='utf-8') as text:
-    subsetter.populate(text=text.read())
-subsetter.subset(font)
-font.save(output)
-print(json.dumps({'characters': ''.join(chr(code) for code in sorted(font.getBestCmap()))}))
+subprocess.run([sys.executable, str(Path(__file__).with_name('subset-builtin-pdf-font.py')),
+                source, characters_file, output], check=True)
+with TTFont(output) as font:
+    print(json.dumps({'characters': ''.join(chr(code) for code in sorted(font.getBestCmap()))}))

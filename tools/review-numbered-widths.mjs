@@ -19,9 +19,9 @@ writeFileSync(join(output, 'entry.ts'), `export * from ${JSON.stringify(resolve(
 execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', output], { stdio: 'inherit' })
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const bundleHash = digest(readFileSync(join(output, 'bundle/bundle.js')))
-const fonts = JSON.parse(readFileSync('tools/fonts/library/manifest.json', 'utf8')).fonts
+const fonts = JSON.parse(readFileSync('packages/numbered-notation/src/font-assets/manifest.json', 'utf8')).fonts
 if (baseline) assert.deepEqual(baseline.fontHashes, fonts.map(({ file, sha256 }) => ({ file, sha256 })), 'Enumeration fonts changed')
-for (const font of fonts) assert.equal(digest(readFileSync(join('tools/fonts/library', font.file))), font.sha256)
+for (const font of fonts) assert.equal(digest(readFileSync(join('packages/numbered-notation/src/font-assets', font.file))), font.sha256)
 const reportPath = join(output, 'report.json')
 const previous = process.argv.includes('--resume') && existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : undefined
 if (previous) {
@@ -102,7 +102,7 @@ for (const file of inputs) {
     browser = await launch()
     page = await browser.newPage()
     page.on('pageerror', error => errors.push(error.message))
-    await page.route('**/__review-fonts/*', route => route.fulfill({ path: join('tools/fonts/library', new URL(route.request().url()).pathname.split('/').at(-1)), contentType: 'font/ttf', headers: { 'Access-Control-Allow-Origin': '*' } }))
+    await page.route('**/__review-fonts/*', route => route.fulfill({ path: join('packages/numbered-notation/src/font-assets', new URL(route.request().url()).pathname.split('/').at(-1)), contentType: 'font/ttf', headers: { 'Access-Control-Allow-Origin': '*' } }))
     const bundleUrl = new URL('__review-bundle.js', base).href
     await page.route(bundleUrl, route => route.fulfill({ path: join(output, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' }))
     await page.addScriptTag({ url: bundleUrl })

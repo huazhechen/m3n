@@ -71,7 +71,7 @@ test('multipage PDF downloads with the same pages in continuous and paged modes'
   await page.addInitScript(() => localStorage.setItem('m3n:render-mode', 'continuous'))
   await page.goto('/editor')
   await waitForEditor(page)
-  await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title=中文矢量验证}{4/4}\nN: ${Array.from({ length: 16 }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(16)}`)
+  await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title=中文验证}{4/4}\nN: ${Array.from({ length: 16 }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(16)}`)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
   await expect(page.locator('.score-paper [data-m3n-id="m3n-e-64"]').first()).toBeAttached()
@@ -122,7 +122,7 @@ test('mobile PNG and PDF reuse the same score fonts', async ({ page }, info) => 
   })
   await page.goto('/editor')
   await waitForEditor(page)
-  await page.getByRole('textbox', { name: 'M3N source' }).fill('{title=手机保存导出}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
+  await page.getByRole('textbox', { name: 'M3N source' }).fill('{title=手机保存}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
   for (const format of ['PNG', 'PDF']) {

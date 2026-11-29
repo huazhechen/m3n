@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { build } from 'vite'
-import { prepareBuiltinPdfFont } from './prepare-builtin-pdf-font.mjs'
 import { chromium } from '@playwright/test'
 import { chooseBestWidth, probeWidthCandidates, widthSearchStrategy } from './scorebook-width.mjs'
 
@@ -22,8 +21,7 @@ await build({ configFile: false, logLevel: 'error', define: { 'import.meta.url':
   outDir: join(output, 'bundle'), emptyOutDir: true, minify: false,
   lib: { entry: join(root, 'tools/scorebook-layout.mjs'), name: 'scorebook', formats: ['iife'], fileName: () => 'bundle.js' },
 } })
-prepareBuiltinPdfFont()
-const font = readFileSync(join(root, '.tmp/scorebook-font/text.ttf'))
+const font = readFileSync(join(root, 'packages/numbered-notation/src/font-assets/NotoSansSC-works.ttf'))
 const rendererSha256 = hash(Buffer.concat([readFileSync(join(output, 'bundle/bundle.js')), font]))
 const browser = await chromium.launch(chromiumLaunchOptions())
 const entries = []
@@ -35,7 +33,7 @@ try {
   await page.goto('http://work-widths.local/')
   await page.setContent(`<style>body{margin:0}#scratch{position:absolute;left:${scoreLayoutConfig.rendering.offscreenPosition}px;top:0}</style><div id="scratch"></div>`)
   await page.addScriptTag({ url: 'http://work-widths.local/bundle.js' })
-  await page.evaluate(font => window.scorebook.prepare(font), font.toString('base64'))
+  await page.evaluate(() => window.scorebook.prepare())
   for (const { file, source } of inputs) {
     const result = await probeWidthCandidates(width => page.evaluate(({ source, width }) => window.scorebook.auditWidth(source, width), { source, width }))
     const best = chooseBestWidth(result.candidates)

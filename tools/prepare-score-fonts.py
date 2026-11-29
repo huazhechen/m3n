@@ -1,8 +1,5 @@
-"""Generate per-score browser fonts from the offline Source Han Sans font.
-
-Requires fonttools 4.68.0. No network access. The source font is SIL OFL.
-The full TrueType font is only a fallback for user text outside preset subsets.
-"""
+"""Generate shared TTF resources for the library, works and homepage examples."""
+import base64
 import hashlib
 import json
 import re
@@ -16,63 +13,46 @@ root = Path(__file__).resolve().parent.parent
 assets = root / 'packages/numbered-notation/src/font-assets'
 assets.mkdir(exist_ok=True)
 source = root / 'tools/fonts/NotoSansCJKsc-Regular.otf'
-font = TTFont(source, recalcTimestamp=False)
-charset = ''.join(chr(c) for c in font.getBestCmap())
-all_chars = root / '.tmp/score-fonts/all-characters.txt'
-all_chars.parent.mkdir(parents=True, exist_ok=True)
-all_chars.write_text(charset)
-full = assets / 'NotoSansSC-full.ttf'
-fingerprint_file = root / '.tmp/score-fonts/full-source.sha256'
-source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+cache = root / '.tmp/score-fonts'
+cache.mkdir(parents=True, exist_ok=True)
+# This offline conversion is an intermediate, never a browser fallback asset.
+full = cache / 'source.ttf'
+fingerprint_file = cache / 'source.sha256'
+source_hash = hashlib.sha256(source.read_bytes() + (root / 'tools/subset-builtin-pdf-font.py').read_bytes()).hexdigest()
 if not full.exists() or not fingerprint_file.exists() or fingerprint_file.read_text() != source_hash:
-    subprocess.run([sys.executable, str(root / 'tools/subset-builtin-pdf-font.py'), str(source), str(all_chars), str(full)], check=True)
+    with TTFont(source, recalcTimestamp=False) as font:
+        characters = ''.join(chr(c) for c in font.getBestCmap())
+    text_file = cache / 'source-characters.txt'
+    text_file.write_text(characters, encoding='utf-8')
+    subprocess.run([sys.executable, str(root / 'tools/subset-builtin-pdf-font.py'), str(source), str(text_file), str(full)], check=True)
     fingerprint_file.write_text(source_hash)
 
-full_bytes = full.read_bytes()
+labels = '演唱作词作曲编音域：→演奏顺序：目录–https://score.cheesefans.com/' + ''.join(chr(c) for c in range(32, 127))
+paths = {scope: sorted((root / 'src' / folder).rglob('*.m3n'))
+         for scope, folder in [('library', 'scores'), ('works', 'works'), ('examples', 'examples')]}
+plan_path = root / 'config/scorebook/editorial-plan.json'
+plan = json.loads(plan_path.read_text())
 manifest = []
-base = TTFont(full, recalcTimestamp=False)
-cmap = base.getBestCmap()
-
-def save_subset(name, text):
-    codes = sorted({ord(c) for c in text if ord(c) in cmap})
-    target = assets / name
-    f = TTFont(full, recalcTimestamp=False)
-    options = subset.Options()
-    options.layout_features = []
-    options.recalc_timestamp = False
-    sub = subset.Subsetter(options=options)
-    sub.populate(unicodes=codes)
-    sub.subset(f)
-    f['glyf'].padding = 4
-    f.save(target)
-    web_target = target.with_suffix('.woff2')
-    web_font = TTFont(target, recalcTimestamp=False)
-    web_font.flavor = 'woff2'
-    web_font.save(web_target)
-    manifest.append(dict(file=name, web_file=web_target.name, characters=''.join(chr(c) for c in codes), bytes=target.stat().st_size, web_bytes=web_target.stat().st_size))
-
-# Source text is a conservative superset of displayed metadata and lyrics.
-labels = '演唱作词作曲编音域：→演奏顺序：'
-for path in sorted([*root.glob('src/scores/*.m3n'), *root.glob('src/works/*.m3n'), *root.glob('src/examples/*.m3n')]):
-    source = path.read_text()
-    text = labels + ''.join(chr(c) for c in range(32, 127)) + source
-    digest = hashlib.sha256(''.join(sorted(set(text))).encode()).hexdigest()[:16]
-    name = f'NotoSansSC-{digest}.ttf'
-    if not any(item['file'] == name for item in manifest):
-        save_subset(name, text)
-# The book's combined titles cannot be covered by any one per-score subset.
-# Include all front-page text so export never needs the full CJK fallback.
-plan = json.loads((root / 'config/scorebook/editorial-plan.json').read_text())
-front_text = labels + ''.join(chr(c) for c in range(32, 127)) + '目录–' + plan['title']
-front_text += ''.join(section['title'] for section in plan['sections'])
-front_text += ''.join(entry['title'] for entry in plan['entries'])
-front_digest = hashlib.sha256(''.join(sorted(set(front_text))).encode()).hexdigest()[:16]
-save_subset(f'NotoSansSC-scorebook-front-{front_digest}.ttf', front_text)
-manifest.append(dict(file=full.name, characters=charset, bytes=len(full_bytes)))
+for scope, sources in paths.items():
+    text = labels + ''.join(path.read_text() for path in sources)
+    if scope == 'library':
+        text += plan['title'] + ''.join(section['title'] for section in plan['sections'])
+        text += ''.join(entry['title'] for entry in plan['entries'])
+    with TTFont(full, recalcTimestamp=False) as font:
+        codes = sorted({ord(c) for c in text if ord(c) in font.getBestCmap()})
+        options = subset.Options()
+        options.layout_features = []
+        options.recalc_timestamp = False
+        sub = subset.Subsetter(options=options)
+        sub.populate(unicodes=codes)
+        sub.subset(font)
+        font['glyf'].padding = 4
+        target = assets / f'NotoSansSC-{scope}.ttf'
+        font.save(target)
+    manifest.append(dict(file=target.name, scope=scope, characters=''.join(chr(c) for c in codes), bytes=target.stat().st_size))
 
 # Extract the existing unmodified Medium face used by music numerals.
 data = (root / 'packages/numbered-notation/src/font-data.ts').read_text()
-import base64
 (assets / 'BarlowSemiCondensed-Medium.ttf').write_bytes(base64.b64decode(re.search(r'base64,([A-Za-z0-9+/=]+)', data)[1]))
 latin = []
 file = 'BarlowSemiCondensed-Medium.ttf'
@@ -118,24 +98,36 @@ for name, code in symbol_codes.items():
 
 resources = root / 'packages/numbered-notation/src/font-resources.ts'
 lines = ['// Generated by tools/prepare-score-fonts.py. Do not edit.']
-for name, entries in [('LATIN_FONTS', latin), ('CJK_FONTS', manifest), ('BRAVURA_FONTS', [dict(file='Bravura.ttf', web_file='Bravura.woff2', characters=''.join(chr(c) for c in bravura.getBestCmap()))])]:
+font_groups = [('LATIN_FONTS', latin), ('CJK_FONTS', manifest), ('BRAVURA_FONTS', [dict(file='Bravura.ttf', web_file='Bravura.woff2', characters=''.join(chr(c) for c in bravura.getBestCmap()))])]
+for name, entries in font_groups:
     lines.append(f'export const {name} = [')
     for entry in entries:
         item = json.dumps({key: value for key, value in entry.items() if key != 'web_file'}, ensure_ascii=True)
         urls = ', url: new URL(' + json.dumps('./font-assets/' + entry['file']) + ', import.meta.url).href'
         if entry.get('web_file'):
             urls += ', webUrl: new URL(' + json.dumps('./font-assets/' + entry['web_file']) + ', import.meta.url).href'
-        lines.append('  { ...' + item + urls + ' },')
+        lines.append('  { ' + item[1:-1] + urls + ' },')
     lines.append('] as const')
 resources.write_text('\n'.join(lines) + '\n')
 active = {item['file'] for item in manifest}
-for path in assets.glob('NotoSansSC-*.ttf'):
-    if path.name not in active: path.unlink()
-active_web = {item['web_file'] for item in manifest if item.get('web_file')}
-for path in assets.glob('NotoSansSC-*.woff2'):
-    if path.name not in active_web: path.unlink()
+for path in assets.glob('NotoSansSC-*'):
+    if path.suffix in ['.ttf', '.woff2', '.woff'] and path.name not in active:
+        path.unlink()
 for path in assets.glob('BarlowSemiCondensed-*.ttf'):
     if path.name != file: path.unlink()
 for path in assets.glob('BarlowSemiCondensed-*.woff2'):
     if path.name != web_file: path.unlink()
-print(json.dumps({'singleScoreFonts': len(manifest) - 1, 'singleScoreMinBytes': min(x['bytes'] for x in manifest[:-1]), 'singleScoreMaxBytes': max(x['bytes'] for x in manifest[:-1]), 'singleScoreMinWebBytes': min(x['web_bytes'] for x in manifest[:-1]), 'singleScoreMaxWebBytes': max(x['web_bytes'] for x in manifest[:-1]), 'fallbackBytes': len(full_bytes)}, indent=2))
+
+input_paths = [path for group in paths.values() for path in group]
+input_paths += [plan_path, Path(__file__), source, root / 'tools/subset-builtin-pdf-font.py',
+                assets / 'Bravura.woff2', root / 'packages/numbered-notation/src/font-data.ts']
+inputs = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(input_paths)}
+fonts = []
+for _, entries in font_groups:
+    for entry in entries:
+        path = assets / entry['file']
+        fonts.append(dict(file=entry['file'], characters=entry['characters'], weight=entry.get('weight', 400),
+                          style='normal', **({'scope': entry['scope']} if 'scope' in entry else {}),
+                          bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+(assets / 'manifest.json').write_text(json.dumps(dict(version=2, inputs=inputs, fonts=fonts), ensure_ascii=True, indent=2) + '\n')
+print(json.dumps({'fonts': {font['file']: font['bytes'] for font in fonts}}, indent=2))

@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '..')
 const staffMode = process.argv.includes('--staff')
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3)
 const sourceRoot = resolve(argument('source-root') ?? join(root, 'src'))
-const fontRoot = resolve(argument('font-root') ?? join(root, 'tools/fonts/library'))
+const fontRoot = resolve(argument('font-root') ?? join(root, 'packages/numbered-notation/src/font-assets'))
 const output = resolve(argument('output') ?? '.tmp/numbered-spacing/report.json')
 const baselinePath = argument('baseline') ?? (process.argv.includes('--check') ? join(root, staffMode ? 'config/staff-spacing-baseline.json' : 'config/numbered-spacing-baseline.json') : undefined)
 const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, 'utf8')) : undefined

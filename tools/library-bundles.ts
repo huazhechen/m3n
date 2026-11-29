@@ -8,10 +8,19 @@ const hash = (data: Uint8Array | string) => createHash('sha256').update(data).di
 
 /** Validate committed font outputs without requiring Python during web builds. */
 export async function libraryFontBundle() {
-  const directory = resolve(root, 'tools/fonts/library')
+  const directory = resolve(root, 'packages/numbered-notation/src/font-assets')
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8')) as {
     inputs: Record<string, string>
-    fonts: Array<{ file: string; characters: string; weight: number; style: string; bytes: number; sha256: string }>
+    fonts: Array<{ file: string; characters: string; weight: number; style: string; scope?: string; bytes: number; sha256: string }>
+  }
+  const scopes = ['library', 'works', 'examples']
+  const expected = ['BarlowSemiCondensed-Medium.ttf', 'Bravura.ttf', ...scopes.map(scope => `NotoSansSC-${scope}.ttf`)].sort()
+  const actual = manifest.fonts.map(font => font.file).sort()
+  const chineseAssets = (await readdir(directory)).filter(file => file.startsWith('NotoSansSC-')).sort()
+  if (JSON.stringify(actual) !== JSON.stringify(expected)
+    || JSON.stringify(chineseAssets) !== JSON.stringify(scopes.map(scope => `NotoSansSC-${scope}.ttf`).sort())
+    || scopes.some(scope => !manifest.fonts.some(font => font.scope === scope && font.file === `NotoSansSC-${scope}.ttf`))) {
+    throw new Error('共享字体必须只包含三类中文 TTF 及公共西文、音乐字体，请运行 npm run prepare:scores。')
   }
   const sources = []
   for (const directory of ['scores', 'works', 'examples']) {
@@ -20,16 +29,17 @@ export async function libraryFontBundle() {
     }
   }
   if (sources.some(file => !manifest.inputs[file]) || Object.keys(manifest.inputs).filter(file => file.endsWith('.m3n')).length !== sources.length) {
-    throw new Error('全库字体输入已变化，请运行 npm run prepare:library-fonts。')
+    throw new Error('全库字体输入已变化，请运行 npm run prepare:scores。')
   }
   for (const [file, digest] of Object.entries(manifest.inputs)) {
-    if (hash(await readFile(resolve(root, file))) !== digest) throw new Error(`全库字体已过期：${file}。请运行 npm run prepare:library-fonts。`)
+    if (hash(await readFile(resolve(root, file))) !== digest) throw new Error(`全库字体已过期：${file}。请运行 npm run prepare:scores。`)
   }
   const payload: Buffer[] = [], entries = []
   let offset = 0
   for (const font of manifest.fonts) {
     const data = await readFile(resolve(directory, font.file))
     if (data.length !== font.bytes || hash(data) !== font.sha256) throw new Error(`全库字体校验失败：${font.file}`)
+    if (font.scope && font.scope !== 'library') continue
     entries.push({ ...font, offset, length: data.length })
     payload.push(data); offset += data.length
   }

@@ -92,7 +92,7 @@ export function HomePage() {
             <h2 id="home-sample-title">用一首《欢乐颂》，开始今天的练习</h2>
             <p>点 <ControlHint icon="play" label="播放" />，听一遍这段熟悉的旋律。用下方的播放控件试听，打开设置，就能试试移调、速度和谱面调整。</p>
           </div>
-          <ScoreRenderer scoreId="home-huan-le-song" containedControls scoreDocument={analysis.score} sourceMap={analysis.interaction.sourceMap} />
+          <ScoreRenderer fontScope="examples" scoreId="home-huan-le-song" containedControls scoreDocument={analysis.score} sourceMap={analysis.interaction.sourceMap} />
         </section>
       </>}
     </main>

@@ -22,8 +22,8 @@ it('does not download catalog resources for local and shared editor sources', as
   expect(await loadScoreSource('shared', 'scores', { sourcesOnly: true })).toBe('shared')
   expect(mocks.prepare).not.toHaveBeenCalled()
 })
-it('skips work font preloads for editor sources', async () => {
+it('loads work sources independently of font preparation', async () => {
   mocks.work.mockResolvedValue('work')
   expect(await loadScoreSource('work', 'works', { sourcesOnly: true })).toBe('work')
-  expect(mocks.work).toHaveBeenCalledWith('work', true)
+  expect(mocks.work).toHaveBeenCalledWith('work')
 })
