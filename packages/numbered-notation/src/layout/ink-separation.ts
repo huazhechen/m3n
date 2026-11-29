@@ -191,3 +191,38 @@ function contourSeparation(upper: readonly Run[], lower: readonly Run[]): number
   }
   return distance
 }
+
+/** Remove only primitives whose selected edge is already bounded by the union
+ * of real equal-height anchors. The resulting collision channel is exact;
+ * disjoint anchor spans never cover a gap or a protruding primitive. Anchors
+ * use output coordinates; an optional projection transforms only input ink. */
+export function scoreInkChannel(ink: readonly ScoreInk[], anchors: readonly ScoreInk[], edge: 'top' | 'bottom', projection?: { scale: number; xOffset: number; epsilon: number }): ScoreInk[] {
+  const level = anchors[0]?.[edge]
+  if (anchors.some(anchor => anchor[edge] !== level)) throw new Error('Channel anchors must share one vertical edge')
+  const intervals: { left: number; right: number }[] = []
+  for (const anchor of [...anchors].sort((a, b) => a.left - b.left)) {
+    if (anchor.right <= anchor.left) continue
+    const prior = intervals.at(-1)
+    if (prior && anchor.left < prior.right) prior.right = Math.max(prior.right, anchor.right)
+    else intervals.push({ left: anchor.left, right: anchor.right })
+  }
+  const covers = (left: number, right: number) => {
+    let low = 0, high = intervals.length
+    while (low < high) { const mid = (low + high) >>> 1; if (intervals[mid]!.right < right) low = mid + 1; else high = mid }
+    return low < intervals.length && intervals[low]!.left <= left
+  }
+  const result = [...anchors]
+  for (const piece of ink) {
+    if (!projection) {
+      if (level === undefined || piece.right <= piece.left || (edge === 'top' ? piece.top < level : piece.bottom > level) || !covers(piece.left, piece.right)) result.push(piece)
+      continue
+    }
+    const { scale, xOffset, epsilon } = projection
+    const left = (piece.left + xOffset) * scale + epsilon, right = (piece.right + xOffset) * scale - epsilon
+    if (right <= left) continue
+    const value = edge === 'top' ? piece.top * scale + epsilon : piece.bottom * scale - epsilon
+    if (level !== undefined && (edge === 'top' ? value >= level : value <= level) && covers(left, right)) continue
+    result.push({ left, right, top: piece.top * scale + epsilon, bottom: piece.bottom * scale - epsilon })
+  }
+  return result
+}

@@ -19,19 +19,32 @@ export function staffSignatureAdvance(name: StaffGlyph, dy: number): number {
 }
 // Bounded to a handful of sizes per glyph: interactive custom sizes must not
 // retain an unbounded global history. Cached boxes never escape this module.
-const scaledGlyphInk = new Map<StaffGlyph, Map<number, readonly Ink[]>>()
-export function appendStaffGlyphInk(target: Ink[], name: StaffGlyph, size: number, x: number, y: number): void {
+const scaledGlyphInk = new Map<StaffGlyph, Map<number, { boxes: readonly Ink[]; bounds: Ink }>>()
+/** A proof core certifies real continuous outer rules. Bound-only callers
+ * may omit interior boxes; ordinary drawing always emits every glyph box. */
+export function appendStaffGlyphInk(target: Ink[], name: StaffGlyph, size: number, x: number, y: number, core?: Ink): void {
   let sizes = scaledGlyphInk.get(name)
   if (!sizes) { sizes = new Map(); scaledGlyphInk.set(name, sizes) }
-  let boxes = sizes.get(size)
-  if (!boxes) {
-    boxes = glyphs[name].boxes.map(([left, top, right, bottom]) => ({
+  let cached = sizes.get(size)
+  if (!cached) {
+    const boxes = glyphs[name].boxes.map(([left, top, right, bottom]) => ({
       left: left! * size, right: right! * size, top: top! * size, bottom: bottom! * size,
     }))
     if (sizes.size >= 8) sizes.clear()
-    sizes.set(size, boxes)
+    cached = { boxes, bounds: { left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)),
+      top: Math.min(...boxes.map(box => box.top)), bottom: Math.max(...boxes.map(box => box.bottom)) } }
+    sizes.set(size, cached)
   }
-  for (const box of boxes) target.push({
+  const { boxes, bounds } = cached
+  if (core && x + bounds.left >= core.left && x + bounds.right <= core.right
+    && y + bounds.top >= core.top && y + bounds.bottom <= core.bottom) return
+  if (core) {
+    for (const box of boxes) {
+      const left = x + box.left, right = x + box.right, top = y + box.top, bottom = y + box.bottom
+      if (left >= core.left && right <= core.right && top >= core.top && bottom <= core.bottom) continue
+      target.push({ left, right, top, bottom })
+    }
+  } else for (const box of boxes) target.push({
     left: x + box.left, right: x + box.right, top: y + box.top, bottom: y + box.bottom,
   })
 }

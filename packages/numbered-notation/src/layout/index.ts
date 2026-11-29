@@ -31,3 +31,5 @@ export { ScoreBreakPlanCache, ScoreRowGeometryCache, scoreNumbersEqual } from '.
 export { measureScoreRhythmicIntervals, type ScoreRhythmicInterval } from './rhythmic-spacing.js'
 
 export { prepareScoreStretch, scoreStretchForce, scoreStretchAtForce, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from './stretch-spacing.js'
+
+export { scoreInkChannel } from './ink-separation.js'

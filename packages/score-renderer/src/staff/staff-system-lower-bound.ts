@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, type ScorePageBlock } from '@m3n/numbered-notation/layout'
+import { scoreInkChannel, scoreLayoutConfig, type ScorePageBlock } from '@m3n/numbered-notation/layout'
 import { staffDecorationClasses, staffAttachmentGap, staffInlineHeadingInset } from './system-layout.js'
 import { STAFF_SCALE } from './line-layout.js'
 import { SvgGeometry, findAll, hasClass, nodes, moveInk, overlapsX, union, textContent, inkBottomAlongX, type Ink, type MeasureText, type XmlNode } from './layout-svg.js'
@@ -49,10 +49,9 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   const positioned = (p: Ink): Ink => ({ left: (p.left + inset) * scale + epsilon, right: (p.right + inset) * scale - epsilon,
     top: p.top * scale + epsilon, bottom: p.bottom * scale - epsilon })
   let rawTop = core.top, rawBottom = core.bottom
-  const fixed = music.map(p => {
+  for (const p of music) {
     rawTop = Math.min(rawTop, p.top * scale); rawBottom = Math.max(rawBottom, p.bottom * scale)
-    return positioned(p)
-  }).filter(p => p.right > p.left)
+  }
   // Clefs do not constrain inter-row music collisions, but they are fixed
   // painted ink in the completed single-staff row.
   // Strengthen only the scalar height proof, keeping the channels separate.
@@ -60,7 +59,10 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   for (const piece of clefs) {
     rawTop = Math.min(rawTop, piece.top * scale); rawBottom = Math.max(rawBottom, piece.bottom * scale)
   }
-  const topInk = [...fixed], bottomInk = [...fixed]
+  const topRules = rules.filter(piece => piece.top * scale === core.top).map(positioned).filter(piece => piece.right > piece.left)
+  const bottomRules = rules.filter(piece => piece.bottom * scale === core.bottom).map(positioned).filter(piece => piece.right > piece.left)
+  const projection = { scale, xOffset: inset, epsilon }
+  const topInk = scoreInkChannel(music, topRules, 'top', projection), bottomInk = scoreInkChannel(music, bottomRules, 'bottom', projection)
   // Lyrics are packed below local music before attachments move. Their
   // horizontal spans and row heights do not depend on beam directions. An
   // invariant music subset therefore gives a lower baseline for every row.

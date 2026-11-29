@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { sortedScoreInkSeparation, cacheScoreInkSeparation } from './ink-separation.js'
+import { sortedScoreInkSeparation, cacheScoreInkSeparation, scoreInkChannel } from './ink-separation.js'
+import { scorePageCollision } from './page-collision.js'
 import type { NativeInk } from '../native-ink.js'
 
 const exhaustive = (upper: NativeInk[], lower: NativeInk[]) => {
@@ -105,4 +106,38 @@ it('reuses immutable row extrema for changing full-span headers with exact singl
     const header = [{ left: -Infinity, right: Infinity, top: 0, bottom: 12 }]
     expect(sortedScoreInkSeparation(header, unusual)).toBe(exhaustive(header, unusual))
   }
+})
+
+it('preserves exact collision constraints when real rules dominate interior ink', () => {
+  let seed = 43
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  const sort = (ink: NativeInk[]) => ink.sort((a, b) => a.left - b.left)
+  for (let trial = 0; trial < 120; trial++) {
+    const upperRules = [0, 25, 60].map(left => ({ left, right: left + 30, top: -2, bottom: 2 }))
+    const lowerRules = upperRules.map(piece => ({ ...piece, top: -3, bottom: 3 }))
+    const music = () => Array.from({ length: 60 }, (_, index) => {
+      const left = random() * 100, top = random() * 24 - 12
+      return { left, right: left + (index % 11 ? random() * 20 : 0), top, bottom: top + random() * 16 }
+    })
+    const upper = [...upperRules, ...music()], lower = [...lowerRules, ...music()]
+    const expected = scorePageCollision({ ink: sort([...upper]) }, { ink: sort([...lower]) })
+    const reducedUpper = sort(scoreInkChannel(upper, upperRules, 'bottom'))
+    const reducedLower = sort(scoreInkChannel(lower, lowerRules, 'top'))
+    expect(scorePageCollision({ ink: reducedUpper }, { ink: reducedLower })).toEqual(expected)
+    for (const projection of [{ scale: .5, xOffset: -3, epsilon: 1e-7 }, { scale: 2, xOffset: 7, epsilon: 0 }]) {
+      const project = (p: NativeInk) => ({ left: (p.left + projection.xOffset) * projection.scale + projection.epsilon,
+        right: (p.right + projection.xOffset) * projection.scale - projection.epsilon,
+        top: p.top * projection.scale + projection.epsilon, bottom: p.bottom * projection.scale - projection.epsilon })
+      const projected = upper.map(project).filter(piece => piece.right > piece.left)
+      expect(scoreInkChannel(upper, upperRules.map(project), 'bottom', projection))
+        .toEqual(scoreInkChannel(projected, upperRules.map(project), 'bottom'))
+    }
+  }
+  const rules = [{ left: 0, right: 5, top: 0, bottom: 10 }, { left: 5, right: 10, top: 0, bottom: 10 }]
+  const bridge = { left: 1, right: 9, top: 2, bottom: 8 }
+  const point = { left: 5, right: 5, top: 0, bottom: 1 }
+  expect(scorePageCollision({ ink: sort(scoreInkChannel([...rules, bridge], rules, 'bottom')) }, { ink: [point] }).collision).toBe(8)
+  const fullRule = [{ left: 0, right: 100, top: 0, bottom: 10 }]
+  const interior = Array.from({ length: 40 }, (_, index) => ({ left: index, right: index + 1, top: 2, bottom: 8 }))
+  expect(scoreInkChannel([...fullRule, ...interior], fullRule, 'bottom')).toEqual(fullRule)
 })
