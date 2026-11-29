@@ -138,7 +138,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       const memberSequence = line.measures
       for (let index = 0; index < memberSequence.length; index++) {
         const member = memberSequence[index]!
-        const model = numericOnly && !lowerOnly
+        const model = numericOnly
           ? borrowStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
           : createStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
         const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
@@ -270,8 +270,10 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         const e = m.measure.melody[0]?.event
         return e?.sectionLabelBreakAfter || (e?.sectionLabel && measureText(e.sectionLabel, style.sectionLabel, true).width + style.sectionLabelInset > width / 2)
       }).map(m => m.id))
-      // Suspended rows outlive the engine's borrowed placement workspace.
-      // Their models above therefore own their anchors until completion.
+      // A fixed plan normally consumes these borrowed anchors before their
+      // next placement. Standalone callers may interleave other plans; a
+      // revision check below then rebuilds this row from its original inputs.
+      const revisions = lowerOnly ? models.map(model => model.placementRevision) : []
       let optimistic: ReturnType<typeof staffSystemLowerBound> | undefined
       let rowGeometry: SvgGeometry | undefined
       const lowerBound = () => optimistic ??= staffSystemLowerBound(node, measureText, width, headings, attachmentGap, false,
@@ -279,6 +281,11 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       let completed: StaffSystem | undefined
       const complete = (): StaffSystem => {
         if (completed) return completed
+        if (lowerOnly && models.some((model,index) => model.placementRevision !== revisions[index])) {
+          completed = (buildStaffSystems(document, lines, width, measureText, spacing, measureNumbers, tempoScale,
+            preparation, lineIndex, endpointLine, numericOnly, deferPieces, false) as StaffSystem[])[0]!
+          return completed
+        }
         for (const paint of deferredMusic) paint()
         // Add word connectors before vertical verse packing, so the text and
         // its hyphen move together and share measurement/painting geometry.

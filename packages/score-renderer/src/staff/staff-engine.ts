@@ -539,7 +539,7 @@ export type StaffBeam = { notes: StaffNoteAnchor[]; lane: number }
 export type StaffStave = { x: number; y: number; width: number; noteStartX: number }
 export type StaffMeasureLayout = {
   prepared: PreparedMeasure; staves: StaffStave[]; entries: Array<Array<{ item: StaffEvent; notes: StaffNoteAnchor[] }>>
-  measureText: MeasureText; beams: StaffBeam[]; minimum: number; metrics: StaffMeasureMetrics; start: number; endInset: number; measure: StaffMeasure; spacing: number; joinedRepeat: boolean
+  measureText: MeasureText; beams: StaffBeam[]; placementRevision: number; minimum: number; metrics: StaffMeasureMetrics; start: number; endInset: number; measure: StaffMeasure; spacing: number; joinedRepeat: boolean
 }
 export function createStaffMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText, spacing: number, bassY = engine.bassY,
   preparation: StaffPreparation = createStaffPreparation()): StaffMeasureLayout {
@@ -550,7 +550,7 @@ export function createStaffMeasure(measure: StaffMeasure, first: boolean, hasBas
   const flatNotes = prepared.beams.length ? entries.map(lane => lane.flatMap(entry => entry.notes)) : []
   const beams = prepared.beams.map(beam => ({ lane: beam.lane, notes: beam.indices.map(i => flatNotes[beam.lane]![i]!) }))
   for (const beam of beams) for (const note of beam.notes) note.beam = beam
-  return { prepared, entries, beams, measureText, staves: [0, ...(hasBass ? [bassY] : [])].map(y => ({ x: 0, y, width: 0, noteStartX: 0 })),
+  return { prepared, entries, beams, measureText, placementRevision: 0, staves: [0, ...(hasBass ? [bassY] : [])].map(y => ({ x: 0, y, width: 0, noteStartX: 0 })),
     metrics: prepared.metrics, minimum: staffMinimumAtSpacing(prepared.metrics, spacing), start: prepared.metrics.start, endInset: prepared.metrics.endInset, measure, spacing, joinedRepeat: Boolean(measure.joinsPreviousRepeat && !first) }
 }
 const placementWorkspaces = new WeakMap<StaffPreparation, WeakMap<PreparedMeasure, StaffMeasureLayout>>()
@@ -967,6 +967,7 @@ class StaffNumericMusicRun {
 }
 /** Position the original exact anchors without painting their SVG tree. */
 export function positionStaffMeasure(model: StaffMeasureLayout, width: number, x: number): number[] {
+  model.placementRevision++
   const { prepared } = model
   const extra = Math.max(0, width - model.minimum)
   const localPositions = staffSpacingPositions(prepared, model.spacing, extra)

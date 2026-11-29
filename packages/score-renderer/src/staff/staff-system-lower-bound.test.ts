@@ -266,3 +266,28 @@ it('indexes multi-class proof nodes once and preserves depth-first attachment or
   findAll(plain, n => hasClass(n, 'dynam'))[0]!.attributes.class = 'ignored'
   expect(staffSystemLowerBound(node, measure, 600, new Set(), 12)).toEqual(staffSystemLowerBound(plain, measure, 600, new Set(), 12))
 })
+
+it.each([
+  '{4/4}\nN: {lg}1d ([2# 3e 4:2]) 5 6 | {br}7 1e 2e 3e{/} |||\nL: 春 天 花 开 山 川 天 地 风 云',
+  '{4/4}\n===练习{br}\nN: {text=慢}1{tip} 2{hold} {lg}3 4 | {br}5 6{/} {cresc}7 1e{/} |||',
+])('rebuilds overwritten staged anchors and keeps completed output stable: %s', source => {
+  const doc = projectStaffDocument(analyzeM3N(source).score), preparation = createStaffPreparation(doc)
+  const minimum = createStaffMeasureMinimum(false, measure, preparation)
+  const lines = planStaffLines(doc, 360, false, measure, .8, minimum)
+  const pending = prepareStaffSystems(doc, lines, 360, measure, .8, true, 1, preparation)
+  const bounds = structuredClone(pending.map(row => row.lowerBound))
+  const otherLines = planStaffLines(doc, 620, false, measure, 1.6, minimum)
+  const other = prepareStaffSystems(doc, otherLines, 620, measure, 1.6, false, 1, preparation)
+  const expected = engraveStaffSystems(doc, lines, 360, measure, .8, true, 1, createStaffPreparation(doc), undefined, undefined, true, false)
+  const actual = Array<ReturnType<typeof engraveStaffSystems>[number]>(pending.length)
+  // Resume in reverse order after another width has overwritten the shared
+  // workspace, including cross-row and child-note relation anchors.
+  for (let index = pending.length - 1; index >= 0; index--) actual[index] = pending[index]!.complete()
+  const markup = actual.map(row => xml(row!.node))
+  expect(markup).toEqual(expected.map(row => xml(row.node)))
+  expect(actual.map(row => row!.pieces)).toEqual(expected.map(row => row.pieces))
+  other.forEach(row => row.complete())
+  expect(pending.map(row => row.lowerBound)).toEqual(bounds)
+  expect(actual.map(row => xml(row!.node))).toEqual(markup)
+  pending.forEach((row, index) => expect(row.complete()).toBe(actual[index]))
+})
