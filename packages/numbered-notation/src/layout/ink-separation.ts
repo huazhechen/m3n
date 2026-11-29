@@ -39,9 +39,9 @@ export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: read
   const a = contours.get(upper), b = contours.get(lower)
   if (a && b) {
     a.bottomUses++; b.topUses++
-    // One-off pairs are cheaper as a direct sweep. Compile a direction's
-    // exact contour only when it is reused against another neighbour.
-    if (a.bottomUses > 1 && b.topUses > 1) return contourSeparation(contour(upper, false), contour(lower, true))
+    // A second neighbour can still be the final use. Compile a direction's
+    // exact contour only after repeated reuse amortizes that preparation.
+    if (a.bottomUses > 2 && b.topUses > 2) return contourSeparation(contour(upper, false), contour(lower, true))
   }
   // A header or a single fixed rule needs no active heap at all. Keep the
   // same strict overlap test, including infinite spans and zero-width ink.

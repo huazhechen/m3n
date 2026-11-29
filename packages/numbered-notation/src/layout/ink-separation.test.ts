@@ -12,9 +12,11 @@ const compare = (upper: NativeInk[], lower: NativeInk[]) => {
   const expected=exhaustive(upper,lower)
   expect(sortedScoreInkSeparation(a,b)).toBe(expected)
   cacheScoreInkSeparation(a);cacheScoreInkSeparation(b)
-  expect(sortedScoreInkSeparation(a,b)).toBe(expected)
-  expect(sortedScoreInkSeparation(a,b)).toBe(expected)
-  expect(sortedScoreInkSeparation(b,a)).toBe(exhaustive(lower,upper))
+  const reverse = exhaustive(lower, upper)
+  for (let repeat = 0; repeat < 4; repeat++) {
+    expect(sortedScoreInkSeparation(a,b)).toBe(expected)
+    expect(sortedScoreInkSeparation(b,a)).toBe(reverse)
+  }
 }
 
 describe('horizontal ink sweep for vertical pagination', () => {
