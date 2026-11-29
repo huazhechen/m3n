@@ -1,5 +1,5 @@
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -16,6 +16,7 @@ import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks,
 import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
 import { proxyScoreWidthInk, proxyScoreWidthPartition, proxyScoreWidthBounds, scoreWidthProxyKey } from '@m3n/numbered-notation/layout'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
+import { staffMinimumUnpositionedStem } from './staff-engine.js'
 import { staffLyricPageBound } from './staff-lyric-page-bound.js'
 
 const ns = 'http://www.w3.org/2000/svg'
@@ -81,6 +82,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     const core = { top: scoreLayoutConfig.staff.music - space * .05,
       bottom: scoreLayoutConfig.staff.music * 2 + space * .05 + (projected.hasBass ? scoreLayoutConfig.staff.engine.initialBassY * STAFF_SCALE : 0) }
     let top = core.top, bottom = core.bottom
+    let musicTop = core.top, musicBottom = core.bottom
     const prepared = measurements.preparation.measure(item, true, projected.hasBass, measure)
     prepared.entries.forEach((entries, lane) => {
       // Interstaff avoidance can only move the bass down. Its initial bottom
@@ -93,19 +95,40 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           if (!lane) top = Math.min(top, (dy + head.y + restShift + glyph.top) * STAFF_SCALE)
           bottom = Math.max(bottom, (dy + head.y + restShift + glyph.bottom) * STAFF_SCALE)
         }
+        if (!lane) {
+          for (const head of note.heads) {
+            musicTop = Math.min(musicTop, (head.y + restShift + glyph.top) * STAFF_SCALE)
+            musicBottom = Math.max(musicBottom, (head.y + restShift + glyph.bottom) * STAFF_SCALE)
+          }
+          if (!note.rest && note.dur > 1) {
+            const outer = note.direction === 1 ? Math.min(...note.heads.map(head => head.y)) : Math.max(...note.heads.map(head => head.y))
+            const minimum = staffMinimumUnpositionedStem(note.size, note.dur)
+            const endpoint = (outer - note.direction * minimum) * STAFF_SCALE
+            if (note.direction === 1) musicTop = Math.min(musicTop, endpoint)
+            else musicBottom = Math.max(musicBottom, endpoint)
+          }
+        }
         for (const symbol of note.symbols) {
+          if (!symbol.glyph.startsWith('artic') && !lane) {
+            const shape = staffGlyphMetrics(symbol.glyph, symbol.size ?? note.size)
+            musicTop = Math.min(musicTop, (symbol.y + shape.top) * STAFF_SCALE)
+            if (note.rest || note.dur <= 1 || note.direction !== 1 || symbol.glyph.startsWith('accidental') || symbol.glyph === 'augmentationDot')
+              musicBottom = Math.max(musicBottom, (symbol.y + shape.bottom) * STAFF_SCALE)
+          }
           if (!symbol.glyph.startsWith('accidental') && symbol.glyph !== 'augmentationDot') continue
           const ink = staffGlyphMetrics(symbol.glyph, symbol.size ?? note.size)
           if (!lane) top = Math.min(top, (dy + symbol.y + ink.top) * STAFF_SCALE)
           bottom = Math.max(bottom, (dy + symbol.y + ink.bottom) * STAFF_SCALE)
         }
-        // Stem lengths compact at staff boundaries and beams depend on
-        // horizontal placement. Keep immutable heads, accidentals and dots
-        // as the coarse feasibility proof before row positions are known.
+        // Page-edge envelopes retain the original fixed glyph subset. The
+        // separate music extrema also bound every permitted stem and fixed
+        // ornament before horizontal placement; an upward-shifted ornament
+        // contributes only its top.
       }
     })
     saved = scoreHeightEnvelope({ height: bottom, core, ink: [{ left: 0, right: 1, top, bottom }] }, staffMusicCentre,
       [item.melody, item.bass].some(lane => lane.some(event => [event, ...(event.children ?? [])].some(child => child.lyrics.some(lyric => lyric.text.trim())))))
+    measurements.fixedMusicExtents.set(item, { top: musicTop, bottom: musicBottom })
     lowerEnvelopes.set(item, saved)
     return saved
   }
@@ -167,13 +190,24 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
         extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
         hasLyrics: members.some(e => e.hasLyrics) }
-      return { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
+      const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
         coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
+      // Equal full-width staves share a common horizontal domain. Contained
+      // music must meet the adjacent row's full-width staff rules. Shortened
+      // endings and inline headings do not certify that common domain.
+      if (!projected.hasBass && line.target === availableAt(candidateWidth) / STAFF_SCALE
+        && !line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) {
+        const extents = line.measures.map(member => measurements.fixedMusicExtents.get(member.measure)!)
+        const top = Math.min(...extents.map(item => item.top)) + 1e-7
+        const bottom = Math.max(...extents.map(item => item.bottom)) - 1e-7
+        return { ...block, lowerBoundGeometry: scoreUnpositionedCoreBound(block.core!, { top, bottom }, block.ink![0]!) }
+      }
+      return block
     }
     const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
       const blocks = lines.map(line => () => coarseBlock(line))
       return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
-        pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling,
+        pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
       })
     }
     const completions = scoreLayoutConfig.staff.noteGapCandidates.map(spacing => {

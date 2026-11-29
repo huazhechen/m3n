@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { scoreCorePageLowerBound, scorePageFeasibility } from './height-feasibility.js'
+import { scoreCorePageLowerBound, scorePageFeasibility, scoreUnpositionedCoreBound } from './height-feasibility.js'
 import { scoreEnvelopeBlock } from './height-envelope.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -145,4 +145,54 @@ it('explores alternatives when the optimistic greedy witness does not fit',()=>{
   return {height,core:{top:0,bottom:height},ink:[{left:0,right:100,top:0,bottom:height}]}
  },[],{pageHeight:100,margin:0,gap:5,headerGap:0})
  expect(feasible(graph,1)).toBe(true)
+})
+
+
+it('unpositioned peaks constrain full-width rules without inventing a peak-to-peak collision', () => {
+  const core = { top: 0, bottom: 10 }
+  const upper = scoreUnpositionedCoreBound(core, { top: 0, bottom: 100 })
+  const lower = scoreUnpositionedCoreBound(core, { top: -100, bottom: 10 })
+  const blocks = [upper, lower].map(lowerBoundGeometry => ({ height: 110, core, lowerBoundGeometry }))
+  expect(scoreCorePageLowerBound(blocks, { pageHeight: 150, margin: 0, gap: 10, headerGap: 5, directional: true })).toBe(1)
+})
+
+it.each(['numbered', 'staff'] as const)('keeps full-width unpositioned music optimistic for %s at every tested core gap', notation => {
+  let seed = 547
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  for (let trial = 0; trial < 60; trial++) {
+    const actual: ScorePageBlock[] = [], bounds: ScorePageBlock[] = []
+    const width = 200, unit = notation === 'staff' ? 10 : 12
+    for (let row = 0; row < 12; row++) {
+      const core = { top: unit, bottom: unit * 5 }
+      const ink = [
+        { left: 0, right: width, top: core.top, bottom: core.top + .5 },
+        { left: 0, right: width, top: core.bottom - .5, bottom: core.bottom },
+      ]
+      for (let item = 0; item < 4; item++) {
+        const left = random() * (width - 30), top = core.top - random() * unit * 4
+        ink.push({ left, right: left + 5 + random() * 25, top, bottom: core.bottom + random() * unit * 4 })
+      }
+      const top = Math.min(...ink.map(piece => piece.top)), bottom = Math.max(...ink.map(piece => piece.bottom))
+      actual.push({ height: bottom - top, core, ink, resolvedInk: true })
+      bounds.push({ height: bottom - top, core, lowerBoundGeometry: scoreUnpositionedCoreBound(core, { top, bottom }) })
+    }
+    for (const gap of [unit, unit * 1.5, unit * 2]) {
+      const options = { pageHeight: 260 + trial * 3, margin: 5, gap, headerGap: gap * 2 / 3 }
+      const exact = prepareScorePagination(actual, {})(options).heights.length
+      expect(scoreCorePageLowerBound(bounds, { ...options, directional: true })).toBeLessThanOrEqual(exact)
+    }
+  }
+})
+
+
+it('does not compare an abstract unpositioned peak with a physically placed peak', () => {
+  const core = { top: 0, bottom: 10 }
+  const upper = { height: 100, core, lowerBoundGeometry: scoreUnpositionedCoreBound(core, { top: 0, bottom: 100 }) }
+  const actual = { height: 110, core, ink: [
+    { left: 0, right: 200, top: 0, bottom: 10 },
+    { left: 1, right: 2, top: -100, bottom: -90 },
+  ], resolvedInk: true }
+  // The lower physical peak can be disjoint from the unknown upper one.
+  expect(scoreCorePageLowerBound([upper, actual], { pageHeight: 150, margin: 0, gap: 10,
+    headerGap: 5, directional: true })).toBe(1)
 })

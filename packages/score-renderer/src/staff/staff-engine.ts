@@ -776,6 +776,12 @@ function drawNote(note: StaffNoteAnchor, staveY: number, numericOnly = false, ou
   }
   return result
 }
+const minimumBeamStemLength = (size: number, duration: number) =>
+  (size / 4) * Math.max(2.5, (Math.log2(duration / 4) - 1) * .7 + .4 + 1)
+/** Both compact standalone stems and every beam retain at least this extent. */
+export const staffMinimumUnpositionedStem = (size: number, duration: number) =>
+  Math.min(size / 4 * style.stemCompactMinimumSpaces, minimumBeamStemLength(size, duration))
+
 function positionBeam(beam: StaffBeam) {
   const first = beam.notes[0]!, last = beam.notes.at(-1)!, direction = first.direction
   const dx = last.stemX - first.stemX
@@ -784,8 +790,7 @@ function positionBeam(beam: StaffBeam) {
   // at every extreme of a leap makes all the other stems needlessly long.
   let origin = beam.notes.reduce((sum, note) => sum + note.stemEnd - slope * (note.stemX - first.stemX), 0) / beam.notes.length
   for (const note of beam.notes) {
-    const levels = Math.log2(note.prepared.dur / 4)
-    const minimum = (note.prepared.size / 4) * Math.max(2.5, (levels - 1) * .7 + .4 + 1)
+    const minimum = minimumBeamStemLength(note.prepared.size, note.prepared.dur)
     const outer = direction === 1 ? Math.min(...note.ys) : Math.max(...note.ys)
     const required = outer - direction * minimum - slope * (note.stemX - first.stemX)
     origin = direction === 1 ? Math.min(origin, required) : Math.max(origin, required)

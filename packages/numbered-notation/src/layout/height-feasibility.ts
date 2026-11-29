@@ -13,7 +13,7 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
   directional?: boolean; pageCeiling?: number
 }): number {
   const {pageHeight,margin,gap,headerGap}=options
-  type Prior = { bottom: number; music: boolean; scale: number; bottomInk?: ScorePageGeometry['ink'] }
+  type Prior = { coordinateSpace?: 'unpositioned-core'; bottom: number; music: boolean; scale: number; bottomInk?: ScorePageGeometry['ink'] }
   let page=1,baseline=0,previous:Prior|undefined
   for(const source of sources) {
     const block=typeof source==='function' ? source() : source
@@ -32,16 +32,28 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
       const normalize=(ink:readonly ScorePageGeometry['ink'][number][])=>ink.map(piece=>axis===0 ? piece : ({...piece,top:piece.top-axis,bottom:piece.bottom-axis})).sort((a,b)=>a.left-b.left)
       const topInk=normalize(directional?.topInk ?? block.ink ?? [])
       bottomInk=directional?.bottomInk===directional?.topInk ? topInk : normalize(directional?.bottomInk ?? block.ink ?? [])
-      if(previous?.bottomInk) {
+      if(previous?.bottomInk && previous.coordinateSpace === directional?.coordinateSpace) {
         const pair=scorePageCollision({ink:previous.bottomInk},{ink:topInk})
         next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
       }
     }
     if(previous && next+bottom>pageHeight-margin+1e-6){page++;baseline=first}else baseline=next
     if(options.pageCeiling!==undefined && page>options.pageCeiling)return page
-    previous={bottom:coreBottom,music,scale:block.coreGapScale ?? 1,bottomInk}
+    previous={bottom:coreBottom,music,scale:block.coreGapScale ?? 1,bottomInk,coordinateSpace:directional?.coordinateSpace}
   }
   return sources.length ? page : 0
+}
+
+/** A full-width core rule meets any contained musical primitive, even before
+ * its horizontal anchor is solved. Separate abstract channels prevent an
+ * unpositioned upper peak from falsely colliding with another lower peak.
+ * Adapters must certify a common full-width span and contained music ink.
+ * The tagged channels never collide with physically positioned ink. */
+export function scoreUnpositionedCoreBound(core: { top: number; bottom: number }, music: { top: number; bottom: number }, edges = music): NonNullable<ScorePageBlock['lowerBoundGeometry']> {
+  const rule = { left: 0, right: 2, top: core.top, bottom: core.bottom }
+  return { coordinateSpace: 'unpositioned-core', top: Math.min(edges.top, music.top), bottom: Math.max(edges.bottom, music.bottom),
+    topInk: [rule, { left: 0, right: 1, top: music.top, bottom: music.top }],
+    bottomInk: [rule, { left: 1, right: 2, top: music.bottom, bottom: music.bottom }] }
 }
 
 type Box = ScorePageGeometry

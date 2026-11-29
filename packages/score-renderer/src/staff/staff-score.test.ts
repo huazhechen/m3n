@@ -9,6 +9,7 @@ import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from
 import { projectStaffDocument } from './staff-document.js'
 import { prepareStaffScore } from './staff-score.js'
 import * as staffBounds from './staff-system-lower-bound.js'
+import * as staffSystems from './staff-system.js'
 import * as lyricBounds from './staff-lyric-page-bound.js'
 import { engraveStaffSystems } from './staff-system.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -67,8 +68,7 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
   const info = baseline.measurementInfo()
   expect(info.pageCount).toBeGreaterThan(1)
   const widthBound = { width: 570, quality: 1 / (1 + info.quality.totalCost + scorePageCost(1)) }
-  const geometry = vi.spyOn(staffBounds, 'staffSystemLowerBound')
-  const original = pageBounds.scoreCorePageLowerBound
+  const geometry = vi.spyOn(staffSystems, 'engraveStaffSystems')
   const reject = async () => {
     const candidate = await prepareStaffScore(score, { width: 564 })
     expect(() => withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo()))
@@ -78,8 +78,7 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
     await reject()
     const calls = geometry.mock.calls.length
     geometry.mockClear()
-    const coarse = vi.spyOn(pageBounds, 'scoreCorePageLowerBound').mockImplementation((blocks, options) =>
-      options.directional ? original(blocks, options) : 1)
+    const coarse = vi.spyOn(pageBounds, 'scoreCorePageLowerBound').mockReturnValue(1)
     try { await reject() } finally { coarse.mockRestore() }
     expect(calls).toBeLessThan(geometry.mock.calls.length)
   } finally { geometry.mockRestore() }
@@ -328,5 +327,20 @@ it('publishes a complete staff candidate or rejects its entire width under exact
     throw new Error('Expected certified rejection')
   } catch (error) {
     expect(error).toHaveProperty('code', 'M3N_WIDTH_QUALITY_PRUNED')
+  }
+})
+
+
+it.each([false, true])('preserves long exact plans across unpositioned core proofs, headings and shortened rows (equal %s)', async equal => {
+  const source = `{equal-measures=${equal}}{key=C}{4/4}\nN: ` + Array.from({ length: 20 }, (_, index) =>
+    `${index === 8 ? '\n===Bridge{br}\nN: ' : ''}${index === 0 ? '{text=steady} ' : ''}${index === 19 ? '0^^' : index % 2 ? '(1ee 3e 5e 7e) 2e 4e' : '(1dd# 3d 5d 7d) 2d 4d'}${index % 5 === 0 ? '{tr}' : ''} ||{br}`).join(' ')
+  const score = analyzeM3N(source).score
+  for (const width of [528, 600, 720]) {
+    const baseline = await prepareStaffScore(score, { width })
+    const expected = baseline.measurementInfo()
+    const widthBound = { width: width + 6, quality: 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount)) }
+    const candidate = await prepareStaffScore(score, { width })
+    expect(withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo())).toEqual(expected)
+    expect(candidate(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
   }
 })
