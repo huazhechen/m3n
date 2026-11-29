@@ -1,0 +1,18 @@
+// 按上传的 Cecilia McDowall《Circus Rag》单旋律谱录入，共24小节。
+// 第1—8小节反复；原谱标注第二遍 p，以文字保留分遍力度提示。
+// 原谱速度为四分音符约132；第21小节 cresc. 未给出结束点，使用原样文字保留。
+{title=马戏团拉格}
+{subtitle=Circus Rag}
+{composer=Cecilia McDowall}
+{key=C} {4/4} {132qpm}
+N: {expression=Giocoso}{f}{text=2nd time: p}{lg}(3e) 2#e{/} (3e) 5 0 | {lg}(4e) 3e{/} (4e) 5 0 | {lg}(5e) 4#e{/} (5e) 1ee{tip} 7e{tip} | 6e^. 0 |
+---
+N: {lg}(6e) 5#e{/} (6e) 1ee{tip} 7e{tip} | ({lg}5e 4#e{/} 5e 3e~) 3e 0 | ({lg}4=e 3e{/} 4e 2e) ({lg}4e 3e{/} 4e 2e) | 0 {lg}5e 4e{tip}{/} 2e :||
+---
+N: {mf}({lg}3e 4e{/} 3e 2#e) ({lg}3e 4e{/} 3e 2#e) | 3e{tip} 7e^ 3e | ({lg}1ee 2ee{/} 1ee 7e) 6e{tip} 5#e{tip} | 6e^. 0 |
+---
+N: ({lg}4e 3e{/} 2e 6~) 6 (1e 2e) | ({lg}3e 2e{/} 1e 5~) 5 {lg}{cresc}3e | 2e{tip}{/}{/} {lg}6e 5e 4e{/} | {f}3e^. 0 |
+---
+N: {mf}{lg}(3e) 2#e{/} (3e) 5{tip} 3e{tip} | {lg}(4e) 3e{/} (4e) 5{tip} 4#e{tip} | {lg}(5e) 4#e{/} (5e) 6e{tip} 7be{tip} | 6e^. 0 |
+---
+N: {text=cresc.}{lg}(6e) 7=e{/} (1ee) 7e{tip} 6e{tip} | ({lg}5e 4#e{/} 5e 3e~) 3e 6e{tip} | {lg}(4=e) 3e{/} (2e) 1e{tip} 7{tip} | {lg}1e^ {f}1ee{tip}{/} 0 |||

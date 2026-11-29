@@ -1,8 +1,8 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "3a36a1174c67fc64177fdadedb3fbc0901b247fa2d820d1143c69ff1e20ab8db",
-  "fontManifestSha256": "4a7e3d783b768065f603df8202268972ddc798ad46efce019a7b5ca23641b6c8",
+  "rendererSha256": "ae4f1ec61b848a01867255dc0da4b87dcc024fcf97ba8fbd177f94148b72c662",
+  "fontManifestSha256": "776e99743985b4a4fa83a00ca8d6240482c66e0ad972c23161a5506e5d1ec494",
   "entries": {
     "src/examples/huan_le_song.m3n": {
       "sourceSha256": "3270b44fd9299bc72f9eb58ab7261235ab6287e312b68047e905e3d6c470dc94",
@@ -12,512 +12,512 @@
     "src/scores/ai_de_li_zan_01.m3n": {
       "sourceSha256": "ed52d30f12eaa9f37f0ad707f86945b4896d204fe9c5c6c2e26fe9dc03fc26de",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ai_er_lan_hua_mei_01.m3n": {
       "sourceSha256": "89fbf23d13776cfc46d518defe84cb33ce6407b6a8d113b03ae60d433de04251",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ai_ru_chao_shui_01.m3n": {
       "sourceSha256": "228df4e4ac82cf0c8ee9f4876bbe271c9adc24b4cf2926845d236f421e809bd8",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/an_xiang_01.m3n": {
       "sourceSha256": "533db364bf4aee46c413a5eb338174431fa397f3fc7661825e10a249a8ba3479",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/annie_01.m3n": {
       "sourceSha256": "7bf3af121ee30b2f72c793d33a33320e8959b22b187a75dc1dd83e87fa4f830f",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/auld_lang_syne_01.m3n": {
       "sourceSha256": "7e78bf442828d47e2c9725af99a0d7ead64191153e99e4b6bf49da5014802a4d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/autumn_leaves_01.m3n": {
       "sourceSha256": "07e7b7e72f44fcec4f36e98c55596be4b134c9ee74c395031ba7ce9983d2bfd2",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/bai_hua_lin_01.m3n": {
       "sourceSha256": "31ae4ede4b59bda76314156715b604af823e45b0bcf91220a22c3c6abb353d5c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n": {
       "sourceSha256": "067cc256012e7042df501d9d7ed1ebaeea94fa36842fefe6a2d68c6648791e1c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/beer_barrel_polka_01.m3n": {
       "sourceSha256": "0c701d40c6e07d08b46b5a443fa6178da549a6c6ebeb5e919f7d44e39e6a1862",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/bei_jia_er_hu_pan_01.m3n": {
       "sourceSha256": "9eb7dfcbf1e964d3ccfdb13dcf063ec807015f55468df4b518811cb1d779dafe",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/besame_mucho_01.m3n": {
       "sourceSha256": "826f714cfe6d6705e9f3caa35f2024a748e37edd59e5384787b11b399a7a41df",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/cai_yun_zhui_yue_01.m3n": {
       "sourceSha256": "49c92e85cc61a0f0cf5caa458965d758b0409682823feec2a6b1cdb39bf11f65",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/canon_01.m3n": {
       "sourceSha256": "44ac1d774c3c9ce951cc5f40496143edab956bf511694199f9016f947385d454",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/castle_in_the_sky_01.m3n": {
       "sourceSha256": "c00e3f65ee74de9eb9a33c2f147de2b240b3d1e2128628ef40bdb0bff986b873",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/chong_er_fei_01.m3n": {
       "sourceSha256": "b51aeee1ce2b6f16397ec1b07c610fca6818534a014337b42b1200d9845cb8d3",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/dan_huang_guan_bo_er_ka_01.m3n": {
       "sourceSha256": "6248ad0436897c0947c099761e9a9b528e16dd8e3562a6617f88d5974b12b7c2",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/dang_nian_qing_01.m3n": {
       "sourceSha256": "ec91c50c0920332de3883f4d1c4092ab0153cd77a84b8eda142e0a32ec9d043c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/duo_lai_mi_01.m3n": {
       "sourceSha256": "d486bf345e0260f1a5c0d106352ec860d33dd2b48f8b5280656a55fdbb78e991",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/feng_01.m3n": {
       "sourceSha256": "e6e8061ce8e174d352316a9317ef0da25201205e267f030989d3572b0c520f8a",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/flower_dance_01.m3n": {
       "sourceSha256": "a2f0fdb3d4d611ea3ed4318a2aba1fd5650959b9ddb1a525b229e62528dd2b57",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/fly_me_to_the_moon_01.m3n": {
       "sourceSha256": "56a9674ef4171d3c14081a86f95fb646172b841b99183659c209f6fd9478b36c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/guang_yin_de_gu_shi_01.m3n": {
       "sourceSha256": "b967a70281643e36295af72dcd85f92e2003a361060554a4ba0eda0b2757e97c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/guo_huo_01.m3n": {
       "sourceSha256": "2c621894842c0319a16cead414a0bbd2037065fc1dbb183533c3466d26335a01",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/haydn_surprise_minuet_01.m3n": {
       "sourceSha256": "cf8d8de90014a64d9afc2ebbc855fbad14ebcb49b334479527b2624b2f794d3a",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/hei_se_you_mo_01.m3n": {
       "sourceSha256": "94e2a13531eaaf1506a5b4bfcc3e8e92e70c21adb0c736afa282fef3f5542a0e",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/hong_he_gu_01.m3n": {
       "sourceSha256": "b3284876129808280db036cb3ea0f9707dd6b14072abd40af91ec4fb4a3401a0",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/hong_mei_hua_er_kai_01.m3n": {
       "sourceSha256": "9070158237bbb60de16dac5479e22bdf2b4b7879bc877b393a23b9dba987982a",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/hou_lai_01.m3n": {
       "sourceSha256": "285986dc9be4ca87121a9394fdaf9b8f43d573d990299be77253b0af1f6528e8",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/huan_le_song_01.m3n": {
       "sourceSha256": "4429c7b30d14a858bdd585c244a2a49e302bd847df9ba98fa2ee77369b777fef",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/huang_hun_01.m3n": {
       "sourceSha256": "3d41f0f7e2746b312962c0140738f4e6ca8d70556d56d6a8679080bc17fc017f",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/jiu_er_01.m3n": {
       "sourceSha256": "1b5332a8ebb62e919dc2af4647b1807991d19491abd071a2c8108b2db34918f7",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/katyusha_01.m3n": {
       "sourceSha256": "dc7db813a61f6ee350f5294e59c5c232f7e18b73e59d38c3f0dc184c386a424c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/lao_nan_hai_01.m3n": {
       "sourceSha256": "f657668e87910de663f527f58ee29fc951eb115b066a8daa733ad6ddd03a5b5b",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/li_hua_you_kai_fang_01.m3n": {
       "sourceSha256": "d1eb956a84d688a0d1447b6125e890a03ebe33a3f002749aa6d288bdd04293fe",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/liang_liang_01.m3n": {
       "sourceSha256": "c93ba1e43fe6f18163a772ff69d4ef0a8ee02035c7a866fcc5f08756d5138fa7",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/liang_zhu_01.m3n": {
       "sourceSha256": "fe556833608e1ecadd766fcd18d1ee279df7055d1c94343815f322fa3c082b6c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/long_long_ago_01.m3n": {
       "sourceSha256": "daaff824c8d0fc1d1a3cb88b4fa7b2f98c7c1fe029ea550315a587e2e24767de",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/man_bu_ren_sheng_lu_01.m3n": {
       "sourceSha256": "9749038c067c9fb34bbcee1cb21d37f72827058ad0ecd3d1d49091caca0f08b5",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/man_man_xi_huan_ni_01.m3n": {
       "sourceSha256": "dd1883093d259037f544ee966da6fd5bc94de019f509cb0027354d21b6f70295",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/mei_li_de_shen_hua_01.m3n": {
       "sourceSha256": "57cbee344afe5f7c7c3dce47533d629e0cc59dbee78e0f320bd9445515f886b0",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/meng_huan_qu_01.m3n": {
       "sourceSha256": "da3ff14faa70378b38b3640630bbf46229855b887d05fecda82131d6a709aedc",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ming_tian_hui_geng_hao_01.m3n": {
       "sourceSha256": "f236b15fbe9d762f83f320d8d93a867b4b217d1fed3f418e238c44419d85c35a",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/mo_li_hua_01.m3n": {
       "sourceSha256": "71a43a863938783620c8866c46b3ca15e3e36d1b2c5739810da6d91c124fc58c",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/mo_si_ke_jiao_wai_de_wan_shang_01.m3n": {
       "sourceSha256": "a91f51c4081f4a5cf25b84fc566ecd071f5217e4801e77cc7e31838d9e1ef0af",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/moon_river_01.m3n": {
       "sourceSha256": "8dc759dcd1d90b136394e590094fef6828526ea2ca6f97a3f5837c1d99609620",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/mozart_k545_01.m3n": {
       "sourceSha256": "d35d7c2d8f0dd54542312f22cb70915a3845e09333b16187be874b2fb699b946",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/na_xie_nian_01.m3n": {
       "sourceSha256": "df9fbdb297a42b6217978748e525d726de6d2918aa56458086c8fa62317970ae",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/over_the_rainbow_01.m3n": {
       "sourceSha256": "0c4b5cc0dfd981f9daa447cf21e795c8b083887e4882e68a4d7c26c9cadbe96e",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/por_una_cabeza_01.m3n": {
       "sourceSha256": "cca9707b8c2188c7fabdecfdea3d3628759e735d9af32136d1b2f895a202a3b8",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/qian_nv_you_hun_01.m3n": {
       "sourceSha256": "fc7bdc0a8f5a871f84d330e46f9415c6508339b98fd66890b0dab09eddf19736",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/qian_si_xi_01.m3n": {
       "sourceSha256": "8dc0e71ffd8133022f33e9eaa63baea39cfaea11472beccbc20dfbc2b82be674",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/qing_niao_01.m3n": {
       "sourceSha256": "775aed4b1a0cf20cbc01053780ab1135d284809a1ea2e96b0f31a75cc4e22bb4",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/qiu_ying_01.m3n": {
       "sourceSha256": "6cda086641fd2545c45bdcc8eb4c60c9c7959c0764519a21be8e76baab46cfb5",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/rang_wo_men_dang_qi_shuang_jiang_01.m3n": {
       "sourceSha256": "6b0b591ebea9fa8c8954c6e7e15a37308a54fe312d39fe597a6d6248fd5b777d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ren_shi_jian_01.m3n": {
       "sourceSha256": "3a99cb213c35459b94dbc6dacf263d978e4c23ba904feab32afbfd21557a0881",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ru_guo_you_ni_zai_01.m3n": {
       "sourceSha256": "f231b357a30b31d2260fb584e453efdca8cec88ba5b6e53481fa42e6521638f4",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ru_yuan_01.m3n": {
       "sourceSha256": "367cae007a2428a18365422756ff15a50e2557ac6233de15b24b8dcc4eabeafe",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/san_bu_01.m3n": {
       "sourceSha256": "fad3bae07c732dbc0c0cb91a1572c9b14d0077cd2217a656e7ec11d49d5c7946",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/san_tao_che_01.m3n": {
       "sourceSha256": "da4071d5479c4f193b13374461f9e5050a36342327c0498225f5897dc4b048b8",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/scarborough_fair_01.m3n": {
       "sourceSha256": "1844ef88bc5ec5ebdf516c968f60841b7a0e3af7f4d168d700815c48d9191260",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/sea_horses_01.m3n": {
       "sourceSha256": "0db62cad2e312433f7a3a1d27c6474b65aac1396379dbd09ae5a29a434bd43cf",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/second_waltz_01.m3n": {
       "sourceSha256": "656add15db75f29e2d559ace8ad9e7736ef55ccd192ab9f43aed2ee7676d2568",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/shi_jie_zeng_yu_wo_de_01.m3n": {
       "sourceSha256": "818a268b880fff46b166be61e652a394fe70f6cb3bf1eaee0f3278d86999a0bb",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/song_bie_01.m3n": {
       "sourceSha256": "7d49734b6eb93e17a7c0de95a91235c7597a9362b4481df99a8fb58e3495fd26",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/sound_of_silence_01.m3n": {
       "sourceSha256": "64152825d3f594d36499b823428a639ccd2d55891f90258165a79a53037ca827",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/su_shan_na_01.m3n": {
       "sourceSha256": "9f1b55f42a9d734b3923b46aed298f769346f5283fc7b2f0d6d54edb50ce23bb",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/tai_yang_zhao_chang_sheng_qi_01.m3n": {
       "sourceSha256": "ba68eef17fdbd66b4b1c8de59095ecedf59f2ac9e33b04047cadf537a2698a45",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/the_internationale_01.m3n": {
       "sourceSha256": "51bbc17ff332966534fbc5053e2ab880a82bc72dc9c274396cbe7e188a01452a",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/tie_xue_dan_xin_01.m3n": {
       "sourceSha256": "532c6ec85e3192fc9af12723ad182f66d2b3151f92c1d0d72e46f5aeb811b53d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ting_hai_01.m3n": {
       "sourceSha256": "9baa442a4d0ebd5ec9ada6b760a7fa6ae93db295dd504e35457c2f80158c59cd",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/tong_hua_zhen_01.m3n": {
       "sourceSha256": "15dd4055d862e1288ca59d04601e4306de899b7f94e46ed98e41e6ea5e70b992",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/tong_zhuo_de_ni_01.m3n": {
       "sourceSha256": "0effa3f48becdbcbb6124b84f164fa3868003eba7de4aff189b92b47fe51b18f",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/turkish_march_01.m3n": {
       "sourceSha256": "c7eb931f549fb457ae6f69f5aadcfd9fd00d5cb87a6881c477084e841a7e2dd7",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/valsentino_01.m3n": {
       "sourceSha256": "92d179ec2f6a8e0231e71071b757e42f6b874f3299bfb3008626947429302262",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wen_rou_de_qing_su_01.m3n": {
       "sourceSha256": "a48225f5a195b08b8c533e4a893a7ed7e2a0d90a0bb42a6cd8831e7df5c73c78",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/what_a_wonderful_world_01.m3n": {
       "sourceSha256": "03383b78cf630032874c83e0a150c80823c3aa95f38a9629baf78583e8cea628",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wo_de_zu_guo_01.m3n": {
       "sourceSha256": "5dc36c94a61c1fd85a0f32eaea27da8244fe8836b8b2c3d2ba5e3742ef3d2e94",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wo_he_ni_01.m3n": {
       "sourceSha256": "944cf8c3ba6e623bb81aaa6c3de198989ef73caec2039019ab0a37c312e933b2",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wo_he_wo_de_zu_guo_01.m3n": {
       "sourceSha256": "9c375b701c2df99a6204ce1cc169348ccaa8296a0bd04091d4b9d762a6b27d5d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wo_niu_yu_huang_li_niao_01.m3n": {
       "sourceSha256": "72c4d8eeb3b9d963681e08d785c39f00c73580d4d13819435256fe5aab60bd01",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wo_yao_ni_01.m3n": {
       "sourceSha256": "cddb903dca5569a6ba6ba3106bd73b6c8195779b04d0a903178a109eb7781c01",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/wo_zhi_zai_hu_ni_01.m3n": {
       "sourceSha256": "d5bfc1f993756d10bcaf9303573f1c478c1cdd4e8a88d6b57f77aed1878d561b",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xia_yu_de_shi_hou_01.m3n": {
       "sourceSha256": "dc601aa2f9c6cbffef8449311eeb64227e27f6caf7e5b178b6b5620a44fcc3bf",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xiang_si_01.m3n": {
       "sourceSha256": "029b39a29806783d201fe9e4975d2a420771bb3ee9897a90bf762c0abe752655",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xiao_hong_mao_01.m3n": {
       "sourceSha256": "ff72215c9d4a872b431236c9520361d263813becb4897fafb8a84877a1a07c00",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xiao_xing_xing_01.m3n": {
       "sourceSha256": "ffe475f215ca7ffc72349a72db22a7828ef9f2f07cc68c31f45c0edfff0af754",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xiao_ye_qu_01.m3n": {
       "sourceSha256": "bae1e33b95d6534f1b28ad5f215e7f9b67ce80eeb98e26ee752d0e4aea1f6a12",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xin_bu_liao_qing_01.m3n": {
       "sourceSha256": "88e151c624fb63672a85e43c54635c7bf3382d5c07e334843e8b4341f930e23e",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xing_xing_dian_deng_01.m3n": {
       "sourceSha256": "c805a5a524b3ca07b97f4a803b0338d065b96f308274e2684ffbe3503c337786",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yan_hua_yi_leng_01.m3n": {
       "sourceSha256": "093450e7562bece849056d47335189f426ba077d0baa9f6d59215be46aa0fc63",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yi_qian_ge_shang_xin_de_li_you_01.m3n": {
       "sourceSha256": "f9153332b8391634f12be51a448e3c4742bee6f44f9a301b3c237a03bfa5c75d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yong_yuan_tong_zai_01.m3n": {
       "sourceSha256": "f541b6dd020fa0afae53390448c3686fe504ab56b92e7feb830c0db64f410448",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/you_raise_me_up_01.m3n": {
       "sourceSha256": "dd30de6f3020310badbb060eb661549140d9acfe3a88b8102f0d2144f4875113",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yu_jian_01.m3n": {
       "sourceSha256": "84096477404296165e6d848a50946fccf8f6d7aee3c8150ba651dc659a3f10f7",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yue_ban_xiao_ye_qu_01.m3n": {
       "sourceSha256": "0a4a4bfbe7ce992d9f54f254671ce19c13d0f87251297f0bc6a2551eb41cc551",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yue_ding_01.m3n": {
       "sourceSha256": "390438ba00f01603b125d4cedba49430fe499b9ef1ef973eb587b4bc8a77e651",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yue_liang_dai_biao_wo_de_xin_01.m3n": {
       "sourceSha256": "09b9b879ce8bbbb548adcd01f88086877952e8ceaee3e67288cd8e17bae10001",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/zhi_ai_li_si_01.m3n": {
       "sourceSha256": "096bee0dbc3346fea86cd26c6a94a2c4fbbf116277010e11be39c51caca78732",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {
       "sourceSha256": "6222dedf4f4ec6549496bfa23d0782e3795d4f4ed0e56762e705c26221bed426",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/zhui_meng_ren_01.m3n": {
       "sourceSha256": "5867a580929d4470bdfc4884c636e4ef299df9aff3dbc3be4be53a23a3e8ec47",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/zui_chang_de_dian_ying_01.m3n": {
       "sourceSha256": "6d019fd28ab5554fca8fbaf7966c80bf658be74b53b191b3e6581773b3d509f5",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/works/snail-mushroom-waves.m3n": {
       "sourceSha256": "eb788b366042f8cac75aa168b10b92dffdb30ab358107ac344d38ef3c4dfb682",
@@ -527,67 +527,72 @@
     "src/scores/si_le_dou_yao_ai_01.m3n": {
       "sourceSha256": "a43a1645fc0235126aba82607505aecde62f68053251d15fc704662f72360b6a",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ni_shi_wo_xin_ai_de_gu_niang_01.m3n": {
       "sourceSha256": "d903dcd670dd8aafb182a5769a66aa2749cfa79e676592f7dffd7d7d8db9d09b",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/tian_hei_hei_01.m3n": {
       "sourceSha256": "df4eb0c8942c312dd4a5b29c9f209ce846a80d043bcc10c82ab4339f3025282d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ma_li_you_zhi_xiao_gao_yang_01.m3n": {
       "sourceSha256": "85714203ca902df062d610cb36d4d2ec3f84ae6af708478969d8dbfcb574548f",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/xi_huan_ni_01.m3n": {
       "sourceSha256": "82c9b13972dcf0ce64eed4f57e0a2e40fcd5ba2beb53cb07748795def4120304",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/butter_fly_01.m3n": {
       "sourceSha256": "c90a931db054459308dd90015e10c08c4b27b5f96628db1be311166feef24472",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/g_xian_shang_de_yong_tan_diao_01.m3n": {
       "sourceSha256": "9616f292ba1871c132708778c031497e82a9e5a78083a005c9d14509aede6e4d",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/badinerie_bwv1067_01.m3n": {
       "sourceSha256": "222aad56b2b0ff0a9dd5a634f01af69f11a901a56d3b17d840f7e26ee5be335f",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/tu_ran_hao_xiang_ni_01.m3n": {
       "sourceSha256": "077b8cc7da9627b05793c472d31daeec6eb68fec9d08c113d3aebb7769cb524e",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/yang_cong_01.m3n": {
       "sourceSha256": "c3a4cce8163a92e4a56235db0cfe26d715e6a91ef380b7789069051d90a5bbc2",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/hou_hui_wu_qi_01.m3n": {
       "sourceSha256": "8e5ff3368d64db474abc9a17f0599f9d0e7f0eae12eb8b7a5724cc19be719cda",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/ta_shuo_01.m3n": {
       "sourceSha256": "fe75c93c94ba9e9424aa135ebeadf7336cd6eeace399399e4fa9e3d2f9d71eef",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     },
     "src/scores/cha_er_da_shi_01.m3n": {
       "sourceSha256": "e8a5edb2224a8c496af2f2b9f71533185f2d9f4a971426421582121e31a8de19",
       "font": "NotoSansSC-library.ttf",
-      "fontSha256": "a4010d5736f1375bebc91878c27bcb78f41c67be4d00a0203481843c46daac0f"
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
+    },
+    "src/scores/circus_rag_01.m3n": {
+      "sourceSha256": "ba7532120930fea7f566c0b838f053a83a842eb9ef95cebbe9666decf6f89480",
+      "font": "NotoSansSC-library.ttf",
+      "fontSha256": "d4040da8e4c3f51b4798ca62de804f424bf9a9aa738b319228c22d6b4d6597dc"
     }
   }
 }

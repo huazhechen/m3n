@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 115,
+  "sourceCount": 116,
   "sections": [
     {
       "id": "basics",
@@ -312,6 +312,14 @@
       "section": "instrumental",
       "group": "短主题与歌唱性旋律",
       "reason": "长线条与高音区"
+    },
+    {
+      "id": "circus_rag",
+      "file": "circus_rag_01.m3n",
+      "title": "马戏团拉格",
+      "section": "instrumental",
+      "group": "拉格节奏与诙谐表达",
+      "reason": "切分节奏、临时升降音、连奏与跳音对比、反复及力度层次"
     },
     {
       "id": "cai_yun_zhui_yue",
