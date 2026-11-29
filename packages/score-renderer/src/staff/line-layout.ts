@@ -206,5 +206,6 @@ export function staffLineStretch(line: StaffLine): ScoreStretch { return staffLi
 /** The same allocation drives rhythmic scoring and final measure drawing. */
 export function staffLineExtras(line: StaffLine, equal: boolean): number[] {
   if (equal) return line.measures.map(member => (line.target - line.measures[0]!.head) / line.measures.length - member.body)
-  return distributeScoreStretchGroups(staffLinePlans(line).groups, Math.max(0, line.target - line.minimum))
+  const { groups, merged } = staffLinePlans(line)
+  return distributeScoreStretchGroups(groups, Math.max(0, line.target - line.minimum), merged)
 }

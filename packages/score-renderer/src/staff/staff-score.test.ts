@@ -81,8 +81,9 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
   } finally { geometry.mockRestore() }
 })
 
-it('completes the exact long plan when optional attachment bounds cannot be prepared', async () => {
-  const source = '{4/4}\nN: ' + Array.from({ length: 18 }, () => '{text=direction} 1 2 3 4 ||{br}').join(' ')
+it.each([false, true])('completes the exact long plan when optional attachment bounds cannot be prepared (dense=%s)', async dense => {
+  const source = '{4/4}\nN: ' + Array.from({ length: 18 }, (_, index) =>
+    `${dense || index === 0 ? '{text=direction} ' : ''}1 2 3 4 ||{br}`).join(' ')
   const score = analyzeM3N(source).score
   const baseline = await prepareStaffScore(score, { width: 564 })
   const expected = baseline.measurementInfo()
@@ -92,7 +93,8 @@ it('completes the exact long plan when optional attachment bounds cannot be prep
   try {
     const actual = await prepareStaffScore(score, { width: 564 })
     expect(withScoreWidthCandidatePolicy({ widthBound: { width: 570, quality } }, () => actual.measurementInfo())).toEqual(expected)
-    expect(spy).toHaveBeenCalled()
+    if (dense) expect(spy).not.toHaveBeenCalled()
+    else expect(spy).toHaveBeenCalled()
     expect(actual(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
   } finally { spy.mockRestore() }
 })

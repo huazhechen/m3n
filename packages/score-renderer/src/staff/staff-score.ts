@@ -1,4 +1,3 @@
-import { staffDirectionProof } from './staff-direction-proof.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
@@ -137,7 +136,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     return false
   }
   let proofAttachmentCount = 0
-  const useDirectionProof = projected.measures.some(member => member.melody.some(entry => {
+  const denseAttachments = projected.measures.some(member => member.melody.some(entry => {
     if (entry.event.text) proofAttachmentCount++
     for (const child of entry.children ?? [entry]) for (const lyric of child.lyrics)
       if (lyric.kind !== 'placeholder') proofAttachmentCount++
@@ -313,22 +312,14 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
         const ceiling = Number.isFinite(limit) ? limit : undefined
         if (ceiling === 0) return { ends, pages: Infinity, verticalCost: Infinity }
-        // Optional proof work pays off for long plans. Short plans are cheaper
-        // to finish directly; bypassing this check never omits exact candidates.
-        if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass) {
+        // Sparse long plans benefit from staged page bounds. Dense lyrics and
+        // text make those intermediate proofs cost more than exact completion
+        // with fixed stems. Bypassing a proof never omits exact candidates.
+        if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass && !denseAttachments) {
           try {
             // Tier-specific ceilings can be stricter than the width's
             // all-tier bound. Try cached semantic envelopes before drawing.
             if (coarsePageFloor(lines, ceiling) > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-            if (useDirectionProof) {
-              const cheapBlocks = [staffHeaderBlock(header), ...lines.map(line => () =>
-                staffDirectionProof(line,musicWidth,layoutSpacing,Boolean(score.equalMeasures),measurements.preparation,measure)
-                  ?? coarseBlock(line))]
-              const cheapPages = scoreCorePageLowerBound(cheapBlocks, {
-                pageHeight:height,margin:scoreLayoutConfig.staff.pageInset,gap:minimumGap,vertical,headerGap,directional:true,pageCeiling:ceiling,
-              })
-              if (cheapPages > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-            }
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end

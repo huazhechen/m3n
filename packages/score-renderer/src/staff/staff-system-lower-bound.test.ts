@@ -3,7 +3,6 @@ import { scoreCorePageLowerBound } from '@m3n/numbered-notation/layout'
 import { expect, it } from 'vitest'
 import { element, findAll, hasClass, SvgGeometry, xml, type MeasureText } from './layout-svg.js'
 import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
-import { staffDirectionProof } from './staff-direction-proof.js'
 import { projectStaffDocument } from './staff-document.js'
 import { createStaffPreparation } from './staff-engine.js'
 import { paginateStaffBlocks, staffRowBlock } from './staff-row-pagination.js'
@@ -103,14 +102,6 @@ it('keeps directional constraints within exact row ink across widths and spacing
       ] as const) for (const piece of channel) {
         expect(exact.spacingPieces.some(actual => actual.left <= piece.left + 1e-8 && actual.right >= piece.right - 1e-8
           && compare(actual[field], piece[field])), `${field} row ${row}: ${JSON.stringify(piece)}`).toBe(true)
-      }
-      const lightweight = staffDirectionProof(lines[row]!, width, spacing, Boolean(doc.score.equalMeasures), preparation, measure)?.lowerBoundGeometry
-      if (lightweight) {
-        expect(lightweight.top).toBeGreaterThanOrEqual(exact.ink.top - 1e-8)
-        expect(lightweight.bottom).toBeLessThanOrEqual(exact.ink.bottom + 1e-8)
-        for (const [pieces, edge] of [[lightweight.topInk, 'top'], [lightweight.bottomInk, 'bottom']] as const)
-          for (const piece of pieces) expect(exact.spacingPieces.some(actual => actual.left <= piece.left + 1e-8 && actual.right >= piece.right - 1e-8
-            && (edge === 'top' ? actual.top <= piece.top + 1e-8 : actual.bottom >= piece.bottom - 1e-8)), `compiled ${edge} row ${row}: ${JSON.stringify(piece)}`).toBe(true)
       }
     })
   }

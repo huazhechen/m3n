@@ -38,9 +38,10 @@ export function mergeScoreStretch(plans: readonly ScoreStretch[]): ScoreStretch 
   return prepareScoreStretch(plans.flatMap(plan => [...plan.weights]), plans.flatMap(plan => [...plan.credits]))
 }
 
-/** Measures and their interiors use the same force, retaining every breakpoint. */
-export function distributeScoreStretchGroups(plans: readonly ScoreStretch[], extra: number): number[] {
-  const force = scoreStretchForce(mergeScoreStretch(plans), extra)
+/** Measures and their interiors use the same force, retaining every breakpoint.
+ * Immutable row plans may reuse their already merged curve. */
+export function distributeScoreStretchGroups(plans: readonly ScoreStretch[], extra: number, merged = mergeScoreStretch(plans)): number[] {
+  const force = scoreStretchForce(merged, extra)
   return plans.map(plan => scoreStretchAtForce(plan, force))
 }
 

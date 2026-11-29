@@ -25,9 +25,11 @@ it('preserves units, fixed springs and the exact available width', () => {
 it('keeps all pressure breakpoints when grouping intervals into measures', () => {
   const groups = [prepareScoreStretch([1, 1], [0, 20]), prepareScoreStretch([1, 1], [10, 10])]
   expect(distributeScoreStretchGroups(groups, 4)).toEqual([4, 0])
+  const merged = mergeScoreStretch(groups)
   for (const extra of [0, 4, 25, 100]) {
     const force = scoreStretchForce(mergeScoreStretch(groups), extra)
     const parts = distributeScoreStretchGroups(groups, extra)
+    expect(distributeScoreStretchGroups(groups, extra, merged)).toEqual(parts)
     expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(extra)
     groups.forEach((plan, index) => {
       expect(scoreStretchAtForce(plan, force)).toBeCloseTo(parts[index]!)
