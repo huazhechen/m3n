@@ -169,13 +169,13 @@ describe('numbered automatic width margins', () => {
     expect(selected).toBe(528)
   })
 
-  it('chooses the minimum page count before comparing layout quality', async () => {
+  it.each([[.8, 528], [.2, 570]])('balances spacing and page cost with single-page variation %s', async (variation, expectedWidth) => {
     numberedQuality.mockReset()
-    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 570 ? 2 : 1, lineDensityVariation: width < 570 ? 0 : 0.8, lastLineSlack: 0 }))
+    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 570 ? 2 : 1, lineDensityVariation: width < 570 ? 0 : variation, lastLineSlack: 0 }))
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
 
-    expect(selected).toBe(570)
+    expect(selected).toBe(expectedWidth)
   })
 })
 
