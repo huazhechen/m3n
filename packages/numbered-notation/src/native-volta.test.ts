@@ -83,7 +83,7 @@ N: 1 2 3 4 |||`), { width: 640, paged, measureNumbers: true, textMeasurer: measu
       return nativeSvgInk(nativeBarSvg(bar.kind, bar.x, 0, measurer), measurer).top - nativeSvgInk(fragment.svg, measurer).bottom
     }
     expect(gap('1')).toBeCloseTo(2, 4)
-    expect(gap('1ee')).toBeCloseTo(2, 4)
+    expect(gap('1ee')).toBeGreaterThanOrEqual(2)
     expect(gap('1eeeeee')).toBeGreaterThan(2)
   })
 

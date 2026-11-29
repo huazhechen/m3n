@@ -10,16 +10,25 @@ const model = (music: string, first = false, spacing = .8) => {
   return createStaffMeasure(doc.measures[1]!, first, false, measure, spacing)
 }
 
-it('normalizes both real bar gaps by one quarter regardless of the final note duration', () => {
-  for (const music of ['1 2 3 4 |', '1^ 2^ |', '1^^ |']) for (const extra of [0, 80]) {
-    const m = model(music), xs = staffSpacingPositions(m.prepared, .8, extra)
-    const result = staffRhythmicSpacing(m.prepared, .8, extra)
-    expect(result.gaps).toHaveLength(xs.length + 1)
+it.each([
+  ['1 2 3 ((4 5 6 7)) |', .25], ['1 2 3 (4 5) |', .5],
+  ['1 2 3 4 |', 1], ['1^ 2^ |', Math.SQRT2], ['1^^ |', 2],
+] as const)('keeps the right bar gap fixed and stretches the final duration: %s', (music, weight) => {
+  for (const tier of scoreLayoutConfig.staff.noteGapCandidates) {
+    const m = model(music, false, tier)
+    const xs = staffSpacingPositions(m.prepared, tier, 0)
+    const stretched = staffSpacingPositions(m.prepared, tier, 80)
+    const space = scoreLayoutConfig.staff.space
     const first = xs[0]! - m.metrics.columns[0]!.left
-    const last = m.minimum + extra - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
-    expect(result.gaps[0]).toBeCloseTo(first * STAFF_SCALE, 8)
-    expect(result.gaps.at(-1)).toBeCloseTo(last * STAFF_SCALE, 8)
-    for (const gap of result.gaps) expect(gap).toBeCloseTo(result.gaps[0]!, 8)
+    const last = m.minimum - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
+    const final = m.minimum + 80 - m.start - m.endInset - stretched.at(-1)! - m.metrics.columns.at(-1)!.after
+    expect(first * STAFF_SCALE).toBeCloseTo(space * tier, 8)
+    expect(stretched[0]).toBeCloseTo(xs[0]!, 8)
+    expect(last * STAFF_SCALE).toBeCloseTo(Math.max(6, space * tier * weight), 8)
+    const data = staffRhythmicSpacing(m.prepared, tier, 0)
+    expect(data.gaps).toHaveLength(xs.length)
+    expect(data.gaps.at(-1)).toBeCloseTo(last * STAFF_SCALE / weight, 8)
+    expect(final - last).toBeCloseTo(80 * weight / data.weight, 8)
   }
 })
 
@@ -59,4 +68,14 @@ it('reuses one immutable interval chain without retaining width-specific positio
         expect(staffRhythmicSpacing(shared.prepared, tier, extra)).toEqual(staffRhythmicSpacing(fresh.prepared, tier, extra))
       }
     }
+})
+
+it('uses the last shared time span in a grand staff, rather than an earlier long note', () => {
+  const doc = projectStaffDocument(analyzeM3N('{4/4}\nN: 1^^ |\nB: (1d 2d 3d 4d 5d 6d 7d 1) |').score)
+  const m = createStaffMeasure(doc.measures[0]!, true, true, measure, .8)
+  const xs = staffSpacingPositions(m.prepared, .8, 0)
+  const data = staffRhythmicSpacing(m.prepared, .8, 0)
+  const last = m.minimum - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
+  expect(last * STAFF_SCALE).toBeCloseTo(6, 8)
+  expect(data.gaps.at(-1)).toBeCloseTo(12, 8) // final eighth: weight .5
 })

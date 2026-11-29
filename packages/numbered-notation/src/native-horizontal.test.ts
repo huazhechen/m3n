@@ -16,11 +16,11 @@ const measurer: TextMeasurer = { measureText(text, style) { return { w: style.fo
 const narrowSpacing = { minimumNoteGap: 6.6, minimumNoteGapFloor: 2.2 };
 const layout = (source: string, width = 800, spacing = {}) => layoutNativeScore(parseM3NDocument(source), { width, paged: false, textMeasurer: measurer, minimumNoteGap: 9, ...spacing });
 describe('native spacing and measured note envelopes', () => {
-    it.each(['1 2 | 3 4 |||', '||: 1 2 | 3 4 :||'])('uses barline weights for both clearance and stretch: %s', notes => {
+    it.each(['1 2 | 3 4 |||', '||: 1 2 | 3 4 :||'])('keeps both bar clearances fixed and scores only note intervals: %s', notes => {
         const projection = projectNativeScore(parseM3NDocument(`{4/4}\nN: ${notes}`), { textMeasurer: measurer });
         const options = { minimumNoteGap: 12 };
         const minimum = nativeHorizontalSpacing(projection.measures, options).minimumWidth;
-        const expected = notes.startsWith('||:') ? [12, 12, 12, 12, 12, 12] : [12, 12, 12, 12, 12];
+        const expected = [12, 12];
         placeNativeHorizontal(projection.measures, options, 0, minimum);
         const [left, right] = projection.measures;
         const beforeBar = left!.barX! - nativeBarMetrics('single').anchor - left!.columns[1]!.glyphs[0]!.x - left!.columns[1]!.glyphs[0]!.musicRight!;
@@ -32,6 +32,9 @@ describe('native spacing and measured note envelopes', () => {
         const weight = expected.reduce((sum, gap) => sum + gap / 12, 0);
         expect(nativeRhythmicSpacing(projection.measures, options, minimum + weight * 20).gaps)
             .toEqual(expected.map(() => expect.closeTo(32, 8)));
+        placeNativeHorizontal(projection.measures, options, 0, minimum + 240);
+        expect(left!.barX! - nativeBarMetrics('single').anchor - left!.columns[1]!.glyphs[0]!.x - left!.columns[1]!.glyphs[0]!.musicRight!).toBeCloseTo(12, 8);
+        expect(right!.columns[0]!.glyphs[0]!.x - right!.columns[0]!.glyphs[0]!.musicLeft! - left!.barX! - (nativeBarMetrics('single').width - nativeBarMetrics('single').anchor)).toBeCloseTo(12, 8);
     });
     it('reuses equal-cell solutions across widths without sharing placement targets', () => {
         const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 | (5 6) 7 1 2 | 3 4 5 6 |||\nB: 1 - - - | 2 - - - | 3 - - - |||');
@@ -51,7 +54,9 @@ describe('native spacing and measured note envelopes', () => {
     });
     it('matches all four note centres and the flush final bar of an unadorned system', () => {
         const result = layout('{4/4}\nN: 1 2 3 4 |||', 800, narrowSpacing);
-        const expected = [38.084020441228695, 219.4340204412287, 400.78402044122873, 582.1340204412287];
+        const first = 38.084020441228695;
+        const final = 762.7 - nativeBarMetrics('end').anchor - 6.6 - result.projection.glyphs.at(-1)!.musicRight!;
+        const expected = Array.from({ length: 4 }, (_, i) => first + (final - first) * i / 3);
         result.projection.glyphs.forEach((glyph, index) => expect(glyph.x).toBeCloseTo(expected[index]!, 6));
         expect(result.projection.measures[0]!.barX).toBeCloseTo(762.7, 6);
         expect(result.projection.glyphs[0]!.y).toBeCloseTo(95.96, 6);
@@ -79,9 +84,9 @@ describe('native spacing and measured note envelopes', () => {
         const result = layout(readFileSync(new URL('../../../src/scores/chong_er_fei_01.m3n', import.meta.url), 'utf8'), 600);
         const axes = result.systems.map(system => system.lanes[0]!.y);
         expect(axes).toHaveLength(4);
-        for (const [index, gap] of [43.4694545953, 39, 39].entries())
+        for (const [index, gap] of [44.5072061128, 39, 39].entries())
             expect(axes[index + 1]! - axes[index]!).toBeCloseTo(gap, 1);
-        expect(result.pages[0]!.height).toBeCloseTo(300.1475533297, 1);
+        expect(result.pages[0]!.height).toBeCloseTo(301.2920744893, 1);
     });
     it('counts the shared voice connector once when breaking 欢乐颂 at 600px', () => {
         const result = layout(readFileSync(new URL('../../../src/examples/huan_le_song.m3n', import.meta.url), 'utf8'), 600);
@@ -171,18 +176,20 @@ describe('native spacing and measured note envelopes', () => {
     });
 });
 
-it('measures physical full-width clearance independently of the tier baseline and placement', () => {
+it('measures physical clearance after reserving the fixed tier-specific bar gap, without changing placement', () => {
   const source = '{4/4}\nN: 1 2 3 4 |||'
   const tight = layout(source, 600, { minimumNoteGap: 8 })
   const loose = layout(source, 600, { minimumNoteGap: 16 })
   const a = tight.systems[0]!, b = loose.systems[0]!
   const snapshot = tight.projection.glyphs.map(g => g.x)
   const gap = nativeUnitRhythmicGap(a.measures, tight.options, 500)!
-  expect(gap).toBeCloseTo(nativeUnitRhythmicGap(b.measures, loose.options, 500)!, 8)
+  // The loose tier reserves eight more pixels before the bar. The three
+  // remaining quarter-note intervals share eight fewer pixels.
+  expect(gap - nativeUnitRhythmicGap(b.measures, loose.options, 500)!).toBeCloseTo(8 / 3, 8)
   expect(nativeUnitRhythmicGap(a.measures, tight.options, 600)!).toBeGreaterThan(gap)
   const samples = nativeRhythmicSpacing(a.measures, tight.options, 500).gaps
   expect(samples.length).toBeGreaterThan(1)
-  expect(samples).toEqual(nativeRhythmicSpacing(b.measures, loose.options, 500).gaps.map(value => expect.closeTo(value, 8)))
+  expect(samples).toEqual(nativeRhythmicSpacing(b.measures, loose.options, 500).gaps.map(value => expect.closeTo(value + 8 / 3, 8)))
   expect(tight.projection.glyphs.map(g => g.x)).toEqual(snapshot)
 })
 
@@ -232,4 +239,16 @@ it.each([false,true])('core-bound placement matches full music coordinates witho
       expect(base).toEqual(unplaced)
     }
   }
+})
+
+it('leaves a row without internal springs compact and without rhythm samples', () => {
+  const projection = projectNativeScore(parseM3NDocument('{1/4}\nN: 1 | 2 |||'), { textMeasurer: measurer })
+  const options = { minimumNoteGap: 8 }
+  const spacing = nativeHorizontalSpacing(projection.measures, options)
+  expect(spacing.stretchWeight).toBe(0)
+  placeNativeHorizontal(projection.measures, options, 0, spacing.minimumWidth)
+  const compact = projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])
+  placeNativeHorizontal(projection.measures, options, 0, spacing.minimumWidth + 200)
+  expect(projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])).toEqual(compact)
+  expect(nativeRhythmicSpacing(projection.measures, options, spacing.minimumWidth + 200)).toEqual({ gap: undefined, gaps: [] })
 })

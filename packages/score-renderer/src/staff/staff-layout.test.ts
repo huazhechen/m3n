@@ -72,7 +72,7 @@ describe('staff layout contract', () => {
     else expect(geometry.ink(signature).right).toBeLessThan(geometry.ink(bars[0]!).left)
   })
 
-  it.each(['1 1 1 1', '1^^'].flatMap(music => [0, 180].map(extra => ({ music, extra }))))('balances music clearance for $music at surplus $extra', ({ music, extra }) => {
+  it.each(['1 1 1 1', '1^^'].flatMap(music => [0, 180].map(extra => ({ music, extra }))))('keeps right-of-bar clearance fixed while final-duration space stretches for $music at surplus $extra', ({ music, extra }) => {
     const document = projectStaffDocument(analyzeM3N(`{4/4}\nN: ${music} | ${music} |`).score)
     const model = createStaffMeasure(document.measures[1]!, false, false, textMeasurer(), .25)
     const width = model.minimum + extra, node = drawStaffMeasure(model, width, 0)
@@ -81,8 +81,15 @@ describe('staff layout contract', () => {
     const closingBar = geometry.ink(findAll(node, n => hasClass(n, 'staff-bar'))[1]!)
     const left = heads[0]!.left - staffMusicSize() / 4 * .05
     const right = closingBar.left - heads.at(-1)!.right
-    expect(left).toBeCloseTo(right, 3)
+    const baseModel = createStaffMeasure(document.measures[1]!, false, false, textMeasurer(), .25)
+    const baseNode = drawStaffMeasure(baseModel, baseModel.minimum, 0)
+    const baseGeometry = new SvgGeometry(baseNode, textMeasurer())
+    const baseHeads = findAll(baseNode, n => hasClass(n, 'notehead')).map(n => baseGeometry.ink(n))
+    const baseBar = baseGeometry.ink(findAll(baseNode, n => hasClass(n, 'staff-bar'))[1]!)
+    expect(heads[0]!.left).toBeCloseTo(baseHeads[0]!.left, 8)
+    expect(right - (baseBar.left - baseHeads.at(-1)!.right)).toBeCloseTo(extra / heads.length, 8)
     expect(left).toBeGreaterThanOrEqual(.25 * staffMusicSize() / 4 - 1e-7)
+    expect(right).toBeGreaterThanOrEqual(.8 * staffMusicSize() / 4 - 1e-7)
   })
 
   it('keeps text and numeric tempo in one movable group on the same line', () => {

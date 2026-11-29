@@ -49,7 +49,7 @@ describe('balanced group boundary clearance', () => {
       }
       const compact = gaps(minimum), expanded = gaps(minimum + 240)
       compact.forEach(gap => expect(gap).toBeCloseTo(minimumNoteGap, 8))
-      expect(expanded[0]).toBeGreaterThan(compact[0]!)
+      expect(expanded[0]).toBeCloseTo(compact[0]!, 8)
       expect(expanded[0]! - compact[0]!).toBeCloseTo(expanded[1]! - compact[1]!, 8)
     }
   })
@@ -106,7 +106,7 @@ describe('balanced group boundary clearance', () => {
     decorated.forEach((gap, index) => expect(gap).toBeCloseTo(plain[index]!, 8))
   })
 
-  it('gives zero-time bars quarter-note clearance and stretch', () => {
+  it('gives zero-time bars fixed quarter-note minimum clearance', () => {
     const { measures } = projectNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||'), { textMeasurer: new DefaultTextMeasurer() })
     measureNativeHorizontal(measures, options)
     const gaps = (width: number) => {
@@ -118,7 +118,8 @@ describe('balanced group boundary clearance', () => {
     expect(minimum[0]).toBeCloseTo(9, 8)
     expect(minimum[1]).toBeCloseTo(9, 8)
     const small = gaps(700), large = gaps(900)
-    expect(large[1]! - small[1]!).toBeCloseTo((large[0]! - small[0]!), 8)
+    expect(large[1]! - small[1]!).toBeCloseTo(0, 8)
+    expect(large[0]! - small[0]!).toBeGreaterThan(0)
     expect(measures[0]!.beats).toBe(4)
   })
 })

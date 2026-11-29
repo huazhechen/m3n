@@ -101,6 +101,7 @@ const staff = {
   stemCompactMinimumSpaces: 3,
   slurMaximumEndpointSlope: .25,
   get minimumRowGapEm(): number { return 2 * this.space / numbered.music },
+  barlineMinimumGapSpaces: .8,
   spacingIncrementSpaces: 1.2,
   get interStaffGap(): number { return 3 * this.space },
   headerWrapInset: numbered.headerWrapInset,
