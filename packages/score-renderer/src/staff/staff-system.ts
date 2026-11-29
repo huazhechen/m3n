@@ -184,6 +184,10 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
                 const value = lyric.kind === 'extender' ? '_' : lyric.text.replaceAll('~', ' ')
                 const syl = staffLyricDrawing(value, cx, (model.staves[lane]!.y + (staffMusicSize() * 2)) + engine.lyricInitialOffset, Boolean(lyric.underlined && lyric.kind === 'text'), measureText, preparation?.lyricTexts)
                 const verse = element('g', attrs, [syl])
+                // Word connectors append to this container during completion.
+                // Only immutable, visible syllables may summarize their ink.
+                if (!hasLyricHyphen(lyric) && value.replace(/[\s\u200B\u2800]/g, '') && syl.numericInk)
+                  verse.preparedMusicInk = { boxes: syl.numericInk, classes: ['syl'] }
                 staff.children.push(verse)
                 if (lyric.kind === 'text' && lyric.wordpos && value.trim()) {
                   const metrics = measureText(value, lyricSpacing.fontSize / scale)

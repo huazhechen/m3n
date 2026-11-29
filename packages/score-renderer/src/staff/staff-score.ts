@@ -236,12 +236,12 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         const index = eventMeasures.get(id)
         return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
       }
-      const prepareRow = (start: number, end: number, target?: number) => {
-        const key = rowKey(start, end, target)
+      // Keep the exact planned row, including its ending target and cached
+      // merged stretch curve, through proof preparation and final engraving.
+      const prepareRow = (start: number, end: number, line: StaffLine) => {
+        const key = rowKey(start, end, line.target)
         let staged = stagedRows.get(key)
         if (!staged) {
-          const line = graph.makeLines([end], false, start, false)[0]!
-          if (target !== undefined) line.target = target
           const inputs = rowInputs(key, line)
           const saved = equivalentRows.get(inputs.context, inputs.coordinates)
           staged = saved ? { lowerBound: staffRowBlock(saved, 0, minimumGap), complete: () => saved }
@@ -251,12 +251,10 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         }
         return staged
       }
-      const rowFor = (start: number, end: number, target?: number) => {
-        const key = rowKey(start,end,target)
+      const rowFor = (start: number, end: number, line: StaffLine) => {
+        const key = rowKey(start,end,line.target)
         let system = rowCache.get(key)
         if (system) return system
-        const line = graph.makeLines([end], false, start, false)[0]!
-        if (target !== undefined) line.target = target
         const inputs = rowInputs(key, line)
         system = equivalentRows.get(inputs.context, inputs.coordinates)
         if (system) { rowCache.set(key, system); return system }
@@ -320,7 +318,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end
-              return () => prepareRow(first, end, lines[index]!.target).lowerBound
+              return () => prepareRow(first, end, lines[index]!).lowerBound
             })]
             const pages = scoreCorePageLowerBound(lowerBlocks, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
@@ -336,7 +334,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         let start = 0
         const blocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
           const first = start; start = end
-          return () => staffRowBlock(rowFor(first, end, lines[index]!.target), index, minimumGap)
+          return () => staffRowBlock(rowFor(first, end, lines[index]!), index, minimumGap)
         })]
         try {
           const result = paginateStaffBlocks(blocks, height, minimumGap, true, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
@@ -358,7 +356,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const lines = linesFor(plan.ends)
       let rowStart = 0
       const finalSystems = lines.map((line, index) => {
-        const end = plan.ends[index]!, system = rowFor(rowStart, end, line.target)
+        const end = plan.ends[index]!, system = rowFor(rowStart, end, line)
         rowStart = end; return system
       })
       const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
