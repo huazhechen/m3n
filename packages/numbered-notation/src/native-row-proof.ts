@@ -12,6 +12,11 @@ export type NativeCoreStencil = {
   top: number; bottom: number
 }
 
+type ProofColumn = NativeCoreStencil['columns'][number] & {glyphs: readonly NativeGlyph[]; ink: readonly NativeInk[]; lowest?: NativeInk}
+// Stencils belong to one immutable projection and gap tier. Retain local ink
+// and musical metadata only; every query still supplies its own coordinates.
+const proofColumns = new WeakMap<NativeCoreStencil, ProofColumn[]>()
+
 /** One-sided row proof. Actual brackets and descriptions can move farther up;
  * previous-row lower witnesses remain actual static music primitives. */
 export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: NativeCoreStencil, xs: number[],
@@ -20,10 +25,19 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
   tupletsByFirst?: ReadonlyMap<string, readonly NativeRelation[]>) {
   const core = {...originalCore}, edge = {...originalEdge}
   const {origin, pageWidth, margin} = frame
-  const columns = stencil.columns.map(column => {
-    const glyphs = measures[column.measure]!.columns[column.column]!.glyphs.filter(glyph => glyph.lane === stencil.lane)
-    return {...column, glyphs, ink: glyphs.flatMap(glyph => glyph.musicInk ?? [])}
-  })
+  let cached = proofColumns.get(stencil)
+  if (!cached) {
+    cached = stencil.columns.map(column => {
+      const glyphs = measures[column.measure]!.columns[column.column]!.glyphs.filter(glyph => glyph.lane === stencil.lane)
+      const ink = glyphs.flatMap(glyph => glyph.musicInk ?? [])
+      let lowest: NativeInk | undefined
+      for (const piece of ink) if (piece.right > piece.left && piece.bottom > piece.top
+        && (!lowest || piece.bottom > lowest.bottom || piece.bottom === lowest.bottom && piece.right - piece.left > lowest.right - lowest.left)) lowest = piece
+      return {...column, glyphs, ink, lowest}
+    })
+    proofColumns.set(stencil, cached)
+  }
+  const columns = cached
   let proofProfiles: NativeInk[] | undefined
   if (tupletsByFirst && columns.some(column => column.glyphs.some(glyph => tupletsByFirst.has(glyph.id)))) {
     const coordinates = new Map<string, number>(), obstacles: NativeInk[] = []
@@ -60,15 +74,14 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
   const glyphs: {glyph: NativeGlyph; x: number}[] = []
   for (const [index, column] of columns.entries()) {
     const x = origin + xs[index]!
-    let lowest: NativeInk | undefined
-    for (const piece of column.ink) if (piece.right + x > piece.left + x && piece.bottom > piece.top
-      && (!lowest || piece.bottom > lowest.bottom || piece.bottom === lowest.bottom && piece.right - piece.left > lowest.right - lowest.left)) lowest = piece
-    if (lowest) ink.push({left: lowest.left + x, right: lowest.right + x, top: lowest.top, bottom: lowest.bottom})
+    const lowest = column.lowest
+    if (lowest && lowest.right + x > lowest.left + x) ink.push({left: lowest.left + x, right: lowest.right + x, top: lowest.top, bottom: lowest.bottom})
     for (const glyph of column.glyphs) if (glyph.annotations.length) glyphs.push({glyph, x})
   }
   const musicTop = (left: number, right: number) => {
     let top = 0
-    for (const [index, column] of columns.entries()) {
+    for (let index = 0; index < columns.length; index++) {
+      const column = columns[index]!
       const x = origin + xs[index]!
       for (const piece of column.ink) if (piece.right + x >= left && piece.left + x <= right
         && piece.right + x > piece.left + x && piece.bottom > piece.top) top = Math.max(top, -piece.top)

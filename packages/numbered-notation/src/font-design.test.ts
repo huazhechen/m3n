@@ -214,27 +214,31 @@ it('keeps deferred annotation and tuplet proofs conservative with archived desig
   for (const source of [
     '{4/4}\nN: {text=轻柔}{lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
     '{4/4}\n===A{br}\nN: {chord=C}{expression=Andante}{text=继续}([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',
-  ]) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { numericLayout: true, width, minimumNoteGap, paged: true, textMeasurer: fontDesignMeasurer()! })
-    expect(layout.systems).toHaveLength(1)
-    const row = layout.systems[0]!, tupletsByFirst = new Map<string, typeof layout.relations>()
-    for (const relation of layout.relations) if (relation.kind === 'tuplet') {
-      const peers = tupletsByFirst.get(relation.first.id) ?? []
-      peers.push(relation); tupletsByFirst.set(relation.first.id, peers)
+  ]) for (const minimumNoteGap of [8, 12, 16]) {
+    // The same immutable row template serves later widths and projections.
+    const templates = new Map()
+    for (const width of [528, 624, 720]) {
+      const layout = layoutNativeScore(parseM3NDocument(source), { numericLayout: true, width, minimumNoteGap, paged: true, textMeasurer: fontDesignMeasurer()! })
+      expect(layout.systems).toHaveLength(1)
+      const row = layout.systems[0]!, tupletsByFirst = new Map<string, typeof layout.relations>()
+      for (const relation of layout.relations) if (relation.kind === 'tuplet') {
+        const peers = tupletsByFirst.get(relation.first.id) ?? []
+        peers.push(relation); tupletsByFirst.set(relation.first.id, peers)
+      }
+      const options = {width: width - 2 * layout.margin, pageWidth: width, x: layout.margin, margin: layout.margin, minimumNoteGap, tupletsByFirst}
+      const lower = nativeRowCoreLowerBound(row.measures, layout.measurer, options, templates, true)
+      const actual = layout.verticalBlocks[layout.headerBlocks.length]!, axis = actual.baseline!
+      // A later placement must not change the old proof's horizontal anchors.
+      for (const measure of row.measures) for (const column of measure.columns) for (const glyph of column.glyphs) glyph.x += 73
+      options.x += 100; options.width -= 100
+      const geometry = lower.lowerBoundGeometry!
+      const pieces = actual.ink!.map(piece => ({...piece, top: piece.top - axis, bottom: piece.bottom - axis}))
+      expect(geometry.top).toBeGreaterThanOrEqual(Math.min(...pieces.map(piece => piece.top)) - 1e-7)
+      expect(lower.core!.top).toBeGreaterThanOrEqual(actual.core!.top - axis - 1e-7)
+      for (const witness of geometry.topInk!) expect(pieces.some(piece => piece.left <= witness.left + 1e-7 && piece.right >= witness.right - 1e-7 && piece.top <= witness.top + 1e-7)).toBe(true)
+      for (const witness of geometry.bottomInk!) expect(pieces.some(piece => Math.abs(piece.left - witness.left) < 1e-7 && Math.abs(piece.right - witness.right) < 1e-7
+        && Math.abs(piece.top - witness.top) < 1e-7 && Math.abs(piece.bottom - witness.bottom) < 1e-7)).toBe(true)
     }
-    const options = {width: width - 2 * layout.margin, pageWidth: width, x: layout.margin, margin: layout.margin, minimumNoteGap, tupletsByFirst}
-    const lower = nativeRowCoreLowerBound(row.measures, layout.measurer, options, new Map(), true)
-    const actual = layout.verticalBlocks[layout.headerBlocks.length]!, axis = actual.baseline!
-    // A later placement must not change the old proof's horizontal anchors.
-    for (const measure of row.measures) for (const column of measure.columns) for (const glyph of column.glyphs) glyph.x += 73
-    options.x += 100; options.width -= 100
-    const geometry = lower.lowerBoundGeometry!
-    const pieces = actual.ink!.map(piece => ({...piece, top: piece.top - axis, bottom: piece.bottom - axis}))
-    expect(geometry.top).toBeGreaterThanOrEqual(Math.min(...pieces.map(piece => piece.top)) - 1e-7)
-    expect(lower.core!.top).toBeGreaterThanOrEqual(actual.core!.top - axis - 1e-7)
-    for (const witness of geometry.topInk!) expect(pieces.some(piece => piece.left <= witness.left + 1e-7 && piece.right >= witness.right - 1e-7 && piece.top <= witness.top + 1e-7)).toBe(true)
-    for (const witness of geometry.bottomInk!) expect(pieces.some(piece => Math.abs(piece.left - witness.left) < 1e-7 && Math.abs(piece.right - witness.right) < 1e-7
-      && Math.abs(piece.top - witness.top) < 1e-7 && Math.abs(piece.bottom - witness.bottom) < 1e-7)).toBe(true)
   }
 })
 
