@@ -281,7 +281,10 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             for (const nav of event.navigation) addNavigation(nav, cx, top, measureNode)
           }
         }
-        for (const nav of member.measure.source.navigation ?? []) addNavigation(nav, x + target - engine.navigationBarInset, engine.navigationY, measureNode)
+        for (const nav of member.measure.source.navigation ?? []) {
+          const opening = nav === 'segno' || nav === 'coda'
+          addNavigation(nav, opening ? x + model.start : x + target - engine.navigationBarInset, engine.navigationY, measureNode)
+        }
         if (member.measure.showTempo) addTempo(member.measure.tempo, member.measure.meterCount, member.measure.meterUnit, x + model.start, measureNode, melodyEntries[openingDirectionIndex]?.item.event.expression)
         const entrySequence = model.entries[0]!
         for (let i = 0; i < entrySequence.length; i++) {
