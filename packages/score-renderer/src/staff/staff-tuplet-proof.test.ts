@@ -55,3 +55,25 @@ it('aligns semantic envelopes with the positioned staff origin when combining pr
     }
   } finally { spy.mockRestore(); ceiling.mockRestore() }
 })
+
+it.each([false, true])('retains complete engraving with section, direction and outer tempo proofs (standalone=%s)', async standalone => {
+  const source = '{4/4} {60qpm}\n' + Array.from({ length: 12 }, (_, index) =>
+    (index % 4 === 0 ? `===Section ${index / 4}${standalone ? '{br}' : ''}\n` : '')
+    + `N: ${index % 5 === 0 ? '{text=Calm} ' : ''}${index === 5 ? '{90qpm} ' : ''}`
+    + (index % 2 ? '1d (3 5) 7ee 0' : '([123:2]) 4 5 6') + ' ||{br}\n---\n').join('')
+  const score = analyzeM3N(source).score
+  for (const width of [534, 648]) {
+    const reference = await prepareStaffScore(score, { width })
+    const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
+    const ceiling = vi.spyOn(bounds, 'scoreWidthCandidatePageCeiling').mockReturnValue(12)
+    expect(expected.rows).toBeGreaterThanOrEqual(8)
+    const proof = vi.spyOn(bounds, 'scoreCorePagePlanCanWin')
+    try {
+      const actual = await prepareStaffScore(score, { width })
+      const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
+      expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
+      expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
+      expect(proof).toHaveBeenCalled()
+    } finally { proof.mockRestore(); ceiling.mockRestore() }
+  }
+})

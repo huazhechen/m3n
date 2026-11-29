@@ -1,5 +1,5 @@
 import { scoreInkChannel, scoreLayoutConfig, type ScorePageBlock } from '@m3n/numbered-notation/layout'
-import { staffDecorationClasses, staffAttachmentGap, staffInlineHeadingInset } from './system-layout.js'
+import { staffDecorationClasses, staffAttachmentGap, staffHeadingFrame, staffInlineHeadingInset } from './system-layout.js'
 import { STAFF_SCALE } from './line-layout.js'
 import { SvgGeometry, findAll, hasClass, nodes, moveInk, overlapsX, union, textContent, inkBottomAlongX, type Ink, type MeasureText, type XmlNode } from './layout-svg.js'
 
@@ -59,6 +59,9 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   for (const piece of clefs) {
     rawTop = Math.min(rawTop, piece.top * scale); rawBottom = Math.max(rawBottom, piece.bottom * scale)
   }
+  // Ordinary directions precede a standalone heading; its tempo follows it.
+  // Track only the former when composing these one-sided anchors.
+  let headingTop = rawTop / scale
   const topRules = rules.filter(piece => piece.top * scale === core.top).map(positioned).filter(piece => piece.right > piece.left)
   const bottomRules = rules.filter(piece => piece.bottom * scale === core.bottom).map(positioned).filter(piece => piece.right > piece.left)
   const projection = { scale, xOffset: inset, epsilon }
@@ -105,7 +108,11 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
     for (const piece of clefs) if (overlapsX(moveInk(ink, dx, 0), piece, gap / 2)) {
       const height = ink.bottom - ink.top
       if (below) rawBottom = Math.max(rawBottom, (piece.bottom + gap + height) * scale)
-      else rawTop = Math.min(rawTop, (piece.top - gap - height) * scale)
+      else {
+        const top = piece.top - gap - height
+        rawTop = Math.min(rawTop, top * scale)
+        if (!hasClass(attachment, 'tempo')) headingTop = Math.min(headingTop, top)
+      }
     }
     const local = (attachment.attributes['data-m3n-staff'] === undefined ? music : staffMusic)
       .filter(other => overlapsX(moveInk(ink, dx, 0), other, gap / 2))
@@ -114,8 +121,32 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
     for (const piece of geometry.pieces(attachment)) {
       const moved = moveInk(piece, dx, dy), bound = positioned(moved)
       if (below) rawBottom = Math.max(rawBottom, moved.bottom * scale)
-      else rawTop = Math.min(rawTop, moved.top * scale)
+      else {
+        rawTop = Math.min(rawTop, moved.top * scale)
+        if (!hasClass(attachment, 'tempo')) headingTop = Math.min(headingTop, moved.top)
+      }
       if (bound.right > bound.left) (below ? bottomInk : topInk).push(bound)
+    }
+  }
+  // Standalone section frames clear all music before they clear previously
+  // placed directions. The fixed music subset therefore anchors an exact
+  // one-sided proof without completing curves or the attachment pipeline.
+  if (sectionHeadings.has(firstMeasure?.attributes.id ?? '')) for (const heading of byClass('reh')) {
+    const ink = geometry.ink(heading)
+    if (ink.right - ink.left > (width - style.attachmentWrapInset) / scale
+      || findAll(heading, child => child.tagName === 'rect').length
+      || findAll(heading, child => child.tagName === 'text' || child.tagName === 'tspan')
+        .some(child => Number(child.attributes['font-size']) !== style.sectionLabel / scale)) continue
+    const frame = staffHeadingFrame(ink)
+    const pieces = new SvgGeometry(frame, measureText).pieces(frame), bounds = union(pieces)
+    let dx = Math.max(0, -bounds.left)
+    if (bounds.right + dx > width / scale) dx -= bounds.right + dx - width / scale
+    const dy = headingTop - staffAttachmentGap(heading, attachmentGap) - bounds.bottom
+    for (const piece of pieces) {
+      const moved = moveInk(piece, dx, dy), bound = positioned(moved)
+      rawTop = Math.min(rawTop, moved.top * scale)
+      headingTop = Math.min(headingTop, moved.top)
+      if (bound.right > bound.left) topInk.push(bound)
     }
   }
   const top = Math.min(core.top, ...topInk.map(p => p.top)), bottom = Math.max(core.bottom, ...bottomInk.map(p => p.bottom))

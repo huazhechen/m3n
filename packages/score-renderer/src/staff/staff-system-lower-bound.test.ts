@@ -1,5 +1,5 @@
 import { analyzeM3N } from '@m3n/notation'
-import { scoreCorePageLowerBound } from '@m3n/numbered-notation/layout'
+import { scoreCorePageLowerBound, scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { expect, it } from 'vitest'
 import { element, findAll, hasClass, SvgGeometry, xml, type MeasureText } from './layout-svg.js'
 import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
@@ -10,8 +10,36 @@ import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 import { engraveStaffSystems, prepareStaffSystems } from './staff-system.js'
 import { arrangeStaffSystem } from './system-layout.js'
 import { staffLyricPageBound } from './staff-lyric-page-bound.js'
+import { STAFF_SCALE } from './line-layout.js'
+import { staffSystemWrappedText } from './staff-system-text.js'
 
 const measure: MeasureText = (text, size) => ({ width: text.length * size / 2, left: 0, right: text.length * size / 2, ascent: size * .8, descent: size * .2 })
+
+it.each(['Section', '  Section  ', 'Section\nSecond line'])('bounds a standalone frame before music and direction placement (%s)', title => {
+  const width = 534, style = scoreLayoutConfig.staff
+  const make = () => element('g', { class: 'system' }, [element('g', { class: 'measure', id: 'm1' }, [
+    element('g', { class: 'staff' }, [
+      element('rect', { class: 'staff-line', x: '0', y: '40', width: '700', height: '40' }),
+      element('rect', { class: 'note', x: '80', y: '-30', width: '20', height: '120' }),
+    ]),
+    staffSystemWrappedText(title, 10, -50, 'reh', width / STAFF_SCALE, measure, true),
+    staffSystemWrappedText('above', 80, -50, 'dir', width / STAFF_SCALE, measure),
+    // Tempo belongs outside the heading. Its preliminary music anchor must
+    // never be used to push the heading above its eventual position.
+    element('g', { class: 'tempo' }, [element('text', { x: '80', y: '-50', 'font-size': '120' }, ['T'])]),
+  ])])
+  const node = make(), headings = new Set(['m1'])
+  const bound = staffSystemLowerBound(node, measure, width, headings, style.attachmentGap)
+  const plain = staffSystemLowerBound(make(), measure, width, new Set(), style.attachmentGap)
+  expect(bound.lowerBoundGeometry!.topInk.length).toBeGreaterThan(plain.lowerBoundGeometry!.topInk.length)
+  const actual = arrangeStaffSystem(node, new SvgGeometry(node, measure, true), width, headings, false, false, style.attachmentGap)
+  for (const piece of bound.lowerBoundGeometry!.topInk)
+    expect(actual.spacingPieces.some(ink => ink.left <= piece.left + 1e-8 && ink.right >= piece.right - 1e-8 && ink.top <= piece.top + 1e-8)).toBe(true)
+  expect(bound.lowerBoundGeometry!.top).toBeGreaterThanOrEqual(actual.ink.top - 1e-8)
+  // A completed frame must not be framed a second time by a later proof.
+  const repeated = staffSystemLowerBound(node, measure, width, headings, style.attachmentGap)
+  expect(repeated.lowerBoundGeometry!.top).toBeGreaterThanOrEqual(actual.ink.top - 1e-8)
+})
 
 it.each([false, true])('bounds lyric rows without engraving attachments (equal=%s)', equal => {
   const source = '{4/4}\nN: ' + '1d/ 3/ ((5 6 7)) 1e 2ee | 0 2 3 4 | '.repeat(8)

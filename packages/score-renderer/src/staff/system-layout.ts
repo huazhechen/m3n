@@ -32,6 +32,13 @@ export function staffAttachmentGap(attachment: XmlNode, attachmentGap: number): 
   return (hasClass(attachment, 'harm') ? style.chordGap
     : ['reh', 'dir'].some(kind => hasClass(attachment, kind)) ? style.annotationGap : attachmentGap) / STAFF_SCALE
 }
+/** The same painted frame is used by placement and its one-sided proof. */
+export function staffHeadingFrame(ink: Ink): XmlNode {
+  const padding = style.attachmentFramePadding / STAFF_SCALE
+  return element('rect', { x: String(ink.left - padding), y: String(ink.top - padding),
+    width: String(ink.right - ink.left + padding * 2), height: String(ink.bottom - ink.top + padding * 2),
+    fill: 'none', stroke: '#000', 'stroke-width': String(style.frameStroke / STAFF_SCALE) })
+}
 export function staffInlineHeadingInset(label: XmlNode, geometry: SvgGeometry): number {
   const content = textContent(label).replace(/[\t\r\n]/g, '').trim()
   return (geometry.measure(content, style.sectionLabel, true).width + style.sectionLabelInset) / STAFF_SCALE
@@ -323,13 +330,7 @@ export function arrangeStaffSystem(
     // Rehearsal frames are painted ink: include their padding and stroke in
     // placement before solving clearance against music and other text.
     if (hasClass(attachment, 'reh')) {
-      const padding = style.attachmentFramePadding / scale
-      attachment.children.unshift(element('rect', {
-        x: String(ink.left - padding), y: String(ink.top - padding),
-        width: String(ink.right - ink.left + padding * 2),
-        height: String(ink.bottom - ink.top + padding * 2),
-        fill: 'none', stroke: '#000', 'stroke-width': String(style.frameStroke / scale),
-      }))
+      attachment.children.unshift(staffHeadingFrame(ink))
       ink = geometry.ink(attachment)
     }
     // This framed label is moved beside the stave after attachment placement.
