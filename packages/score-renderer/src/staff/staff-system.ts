@@ -9,7 +9,7 @@ import { staffSlur } from './staff-slur.js'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { scoreDynamicGlyph, lyricSpacing, hasLyricHyphen, connectsLyricWord, lyricHyphenGeometry } from '@m3n/numbered-notation'
 import { displayedTempo } from '@m3n/notation'
-import { StaffMeasureExecutionReuse, createStaffPreparation, createStaffMeasure, borrowStaffMeasure, drawStaffMeasure, drawStaffTie, STAFF_SCALE, type StaffMeasureLayout, type StaffPreparation, type StaffNoteAnchor } from './staff-engine.js'
+import { createStaffPreparation, createStaffMeasure, borrowStaffMeasure, drawStaffMeasure, drawStaffTie, STAFF_SCALE, type StaffMeasureLayout, type StaffPreparation, type StaffNoteAnchor } from './staff-engine.js'
 import { staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
 import type { StaffDocument, StaffEvent } from './staff-document.js'
 import { staffLineExtras, type StaffLine } from './line-layout.js'
@@ -20,7 +20,6 @@ import { element, nodes, findAll, readXml, hasClass, SvgGeometry, translate, typ
 const style = scoreLayoutConfig.staff
 const engine = style.engine
 const shared = scoreLayoutConfig.numbered
-const beamHeightBounds = new WeakMap<StaffSystem, number>()
 
 // Projection identity and this map both belong to one measurement task.
 const relationPlans = new WeakMap<StaffPreparation, WeakMap<StaffDocument, ReturnType<typeof prepareSystemRelations>>>()
@@ -67,67 +66,7 @@ function prepareSystemRelations(document: StaffDocument) {
 
 export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale = 1,
   preparation: StaffPreparation = createStaffPreparation(document), selectedLine?: number, endpointLine?: (id: string) => number | undefined, numericOnly = false, deferPieces = numericOnly): StaffSystem[] {
-  // Direction trials compare complete arranged bounds. Only the winning row
-  // needs the per-element pagination partition.
-  const executionReuses = numericOnly ? new Map<number, StaffMeasureExecutionReuse>() : undefined
-  const systems = buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,numericOnly || deferPieces,false,executionReuses) as StaffSystem[]
-  return refineStaffBeamDirections(systems,document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,deferPieces,executionReuses)
-}
-function refineStaffBeamDirections(systems: StaffSystem[], document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText,
-  spacing: number, measureNumbers: boolean, tempoScale: number, preparation: StaffPreparation, selectedLine: number|undefined,
-  endpointLine: ((id: string) => number|undefined)|undefined, numericOnly: boolean, deferPieces: boolean, executionReuses?: Map<number, StaffMeasureExecutionReuse>): StaffSystem[] {
-  if (!style.reuseBeamOuterSpace) {
-    if (!deferPieces) for (const system of systems) system.materializeInk?.()
-    return systems
-  }
-  const initialSequence = systems
-  for (let resultIndex = 0; resultIndex < initialSequence.length; resultIndex++) {
-    const initial = initialSequence[resultIndex]!
-    const index = selectedLine ?? resultIndex, line = lines[index]!
-    let best = initial
-    const originalHeight = initial.ink.bottom - initial.ink.top
-    const lyricsByLane = ['melody', 'bass'].map(lane => line.measures.some(member =>
-      member.measure[lane as 'melody' | 'bass'].some(entry => (entry.children ?? [entry])
-        .some(note => note.lyrics.some(lyric => lyric.kind !== 'placeholder')))))
-    const minimumHeight = beamHeightBounds.get(initial) ?? -Infinity
-    let choices = new Map<string, number>()
-    const memberSequence = line.measures
-    for (let measureIndex = 0; measureIndex < memberSequence.length; measureIndex++) {
-      const member = memberSequence[measureIndex]!
-      const prepared = preparation.measure(member.measure, measureIndex === 0, document.hasBass, measureText)
-      for (const beam of prepared.beams) {
-        if (!beam.flexible) continue
-        // Without lyric-side preference, only a strict height improvement can
-        // win. An invariant music subset can prove that improvement impossible.
-        if (!lyricsByLane[beam.lane] && minimumHeight >= best.ink.bottom - best.ink.top - 1e-7) continue
-        const note = prepared.entries[beam.lane]!.flatMap(entry => entry.notes)[beam.indices[0]!]!
-        // Beside lyrics, a downward trial cannot win a near tie. It must
-        // improve by more than both the near-tie window and strict epsilon.
-        if (lyricsByLane[beam.lane] && note.direction === 1
-          && minimumHeight >= best.ink.bottom - best.ink.top - Math.max(1e-7, style.beamDirectionNearHeight / STAFF_SCALE)) continue
-        const trialChoices = new Map(choices).set(note.item.id, -note.direction)
-        const trialPreparation = preparation.withBeamDirections(trialChoices, document)
-        const plans = relationPlans.get(preparation)
-        if (plans) relationPlans.set(trialPreparation, plans)
-        const trial = (buildStaffSystems(document, lines, width, measureText, spacing, measureNumbers,
-          tempoScale, trialPreparation, index, endpointLine, numericOnly, numericOnly || deferPieces, false, executionReuses) as StaffSystem[])[0]!
-        // Compare complete, fully arranged ink, including lyrics and slurs.
-        // Near ties prefer upward stems beside lyrics, within the original
-        // row height ceiling. Musical size and attachment gaps never shrink.
-        const height = trial.ink.bottom - trial.ink.top
-        const difference = height - (best.ink.bottom - best.ink.top)
-        const near = lyricsByLane[beam.lane] && Math.abs(difference) <= style.beamDirectionNearHeight / STAFF_SCALE
-        if (near ? -note.direction === 1 && height <= originalHeight + 1e-7 : difference < -1e-7) {
-          best = trial; choices = trialChoices
-        }
-      }
-    }
-    if (!deferPieces) best.materializeInk?.()
-    best.node.attributes['data-m3n-beam-flips'] = String(choices.size)
-    systems[resultIndex] = best
-    executionReuses?.delete(index)
-  }
-  return systems
+  return buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,deferPieces,false) as StaffSystem[]
 }
 
 export type PreparedStaffSystem = { lowerBound: ScorePageBlock; complete: () => StaffSystem }
@@ -136,16 +75,11 @@ export type PreparedStaffSystem = { lowerBound: ScorePageBlock; complete: () => 
 export function prepareStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number,
   measureNumbers: boolean, tempoScale: number, preparation: StaffPreparation, endpointLine?: (id: string) => number | undefined): PreparedStaffSystem[] {
   if(document.hasBass)throw new Error('Directional staff bounds currently require a single staff')
-  const executionReuses = new Map<number, StaffMeasureExecutionReuse>()
-  const rows = buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,undefined,endpointLine,true,false,true,executionReuses) as PreparedStaffSystem[]
-  return rows.map((row,index) => {
-    let completed: StaffSystem | undefined
-    return {lowerBound:row.lowerBound,complete:() => completed ??= refineStaffBeamDirections([row.complete()],document,lines,width,measureText,spacing,
-      measureNumbers,tempoScale,preparation,index,endpointLine,true,false,executionReuses)[0]!}
-  })
+  return buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,undefined,endpointLine,true,false,true) as PreparedStaffSystem[]
 }
+
 function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale: number,
-  preparation: StaffPreparation, selectedLine: number|undefined, endpointLine: ((id: string) => number | undefined)|undefined, numericOnly: boolean, deferPieces: boolean, lowerOnly: boolean, executionReuses?: Map<number, StaffMeasureExecutionReuse>) {
+  preparation: StaffPreparation, selectedLine: number|undefined, endpointLine: ((id: string) => number | undefined)|undefined, numericOnly: boolean, deferPieces: boolean, lowerOnly: boolean) {
   const scale = STAFF_SCALE, rawWidth = width / scale, attachmentGap = preparation.attachmentGap
   const text = staffSystemText
   const wrap = (value: string, x: number, y: number, cls: string, bold = false) => staffSystemWrappedText(value,x,y,cls,rawWidth,measureText,bold)
@@ -169,11 +103,6 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
   return lines.map((line, lineIndex) => ({ line, lineIndex }))
     .filter(({ lineIndex }) => selectedLine === undefined || lineIndex === selectedLine)
     .map(({ line, lineIndex }) => {
-    let executionReuse = executionReuses?.get(lineIndex)
-    if (executionReuses && !executionReuse) {
-      executionReuse = new StaffMeasureExecutionReuse()
-      executionReuses.set(lineIndex, executionReuse)
-    }
     let bassY = engine.initialBassY
     for (let pass = 0; pass < 8; pass++) {
       const addTempo = (qpm: number, meterCount: number, meterUnit: number, tempoX: number, parent: XmlNode, direction?: string) => {
@@ -209,14 +138,14 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       const memberSequence = line.measures
       for (let index = 0; index < memberSequence.length; index++) {
         const member = memberSequence[index]!
-        const model = numericOnly && (!lowerOnly || executionReuse)
-          ? borrowStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation, executionReuse)
+        const model = numericOnly && !lowerOnly
+          ? borrowStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
           : createStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
         const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
         const next = line.measures[index + 1]?.measure
         const suppressEndRepeat = Boolean(next?.joinsPreviousRepeat ||
           next?.source.left?.startsWith('rpt'))
-        const measureNode = drawStaffMeasure(model, target, x, suppressEndRepeat, numericOnly, lowerOnly ? paint => deferredMusic.push(paint) : undefined, executionReuse)
+        const measureNode = drawStaffMeasure(model, target, x, suppressEndRepeat, numericOnly, lowerOnly ? paint => deferredMusic.push(paint) : undefined)
         models.push(model)
         node.children.push(measureNode)
         const melodyEntries = model.entries[0] ?? []
@@ -339,17 +268,13 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       }).map(m => m.id))
       // Suspended rows outlive the engine's borrowed placement workspace.
       // Their models above therefore own their anchors until completion.
-      const flexibleBeams = style.reuseBeamOuterSpace && models.some(model => model.prepared.beams.some(beam => beam.flexible))
       let optimistic: ReturnType<typeof staffSystemLowerBound> | undefined
       let rowGeometry: SvgGeometry | undefined
-      const lowerBound = () => optimistic ??= staffSystemLowerBound(node, measureText, width, headings, attachmentGap, flexibleBeams,
-        lowerOnly || flexibleBeams ? staffInvariantMusicInk(models) : undefined, rowGeometry ??= new SvgGeometry(node, measureText, true))
+      const lowerBound = () => optimistic ??= staffSystemLowerBound(node, measureText, width, headings, attachmentGap, false,
+        lowerOnly ? staffInvariantMusicInk(models) : undefined, rowGeometry ??= new SvgGeometry(node, measureText, true))
       let completed: StaffSystem | undefined
       const complete = (): StaffSystem => {
         if (completed) return completed
-        // A staged row already owns a safe height proof. Ordinary complete
-        // rows retain exhaustive trials without paying for another proof.
-        const beamBound = optimistic?.invariantHeightLowerBound
         for (const paint of deferredMusic) paint()
         // Add word connectors before vertical verse packing, so the text and
         // its hyphen move together and share measurement/painting geometry.
@@ -477,7 +402,6 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         const geometry = tieGeometry
         const system = arrangeStaffSystem(node, geometry, width, headings, deferPieces, tupletsPlaced, attachmentGap)
         system.coreGapBefore = models[0]?.measure.coreGapBefore
-        if (beamBound !== undefined) beamHeightBounds.set(system, beamBound)
         completed = system
         return system
       }

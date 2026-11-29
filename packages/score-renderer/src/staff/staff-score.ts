@@ -101,10 +101,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           if (!lane) top = Math.min(top, (dy + symbol.y + ink.top) * STAFF_SCALE)
           bottom = Math.max(bottom, (dy + symbol.y + ink.bottom) * STAFF_SCALE)
         }
-        // Stem lengths now compact at staff boundaries and flexible beam
-        // directions are chosen after exact attachment placement. Their
-        // initial tips are not invariant lower bounds; keep the immutable
-        // heads, accidentals and dots above as the coarse feasibility proof.
+        // Stem lengths compact at staff boundaries and beams depend on
+        // horizontal placement. Keep immutable heads, accidentals and dots
+        // as the coarse feasibility proof before row positions are known.
       }
     })
     saved = scoreHeightEnvelope({ height: bottom, core, ink: [{ left: 0, right: 1, top, bottom }] }, staffMusicCentre,

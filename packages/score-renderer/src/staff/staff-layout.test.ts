@@ -543,7 +543,7 @@ it('centers inline section labels on the five staff rules, excluding clef and ke
 })
 
 it('keeps downward tuplet numbers between their music and the first lyric row', () => {
-  const score = analyzeM3N('{key=Bb}{4/4}\nN: ([2 2 1:2]) ([2 2 1:2]) ([2 2 2:2]) ([2 1 6d:2]) |\nL1: 春夏秋冬天地山川日月星辰\nL2: 春夏秋冬天地山川日月星辰').score
+  const score = analyzeM3N('{key=Bb}{4/4}\nN: ([2e 2e 1e:2]) ([2e 2e 1e:2]) ([2e 2e 2e:2]) ([2e 1e 6:2]) |\nL1: 春夏秋冬天地山川日月星辰\nL2: 春夏秋冬天地山川日月星辰').score
   const document = projectStaffDocument(score), measure = textMeasurer()
   const lines = planStaffLines(document, 640, false, measure, 0.25)
   const system = engraveStaffSystems(document, lines, 640, measure, 0.25, false)[0]!

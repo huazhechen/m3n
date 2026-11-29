@@ -212,16 +212,15 @@ export type PreparedNote = {
   graces: Array<{ note: PreparedNote; x: number; slash: boolean; group: number }>; graceWidth: number
 }
 type PreparedEntry = { item: StaffEvent; notes: PreparedNote[] }
-export type PreparedMeasure = { entries: PreparedEntry[][]; metrics: StaffMeasureMetrics; signatures: Signature[]; onsets: number[]; weights: number[]; beams: Array<{ lane: number; indices: number[]; flexible?: boolean }> }
+export type PreparedMeasure = { entries: PreparedEntry[][]; metrics: StaffMeasureMetrics; signatures: Signature[]; onsets: number[]; weights: number[]; beams: Array<{ lane: number; indices: number[] }> }
 export type StaffPreparation = {
   attachmentGap: number
   lyricAttributes: WeakMap<StaffEvent, Array<Record<string, string>>>
   lyricTexts: Map<string, StaffLyricText>
   measure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText): PreparedMeasure
-  withBeamDirections(directions: ReadonlyMap<string, number>, source: StaffDocument): StaffPreparation
 }
 /** Only immutable local descriptors belong to a task; candidate anchors are fresh. */
-export function createStaffPreparation(document?: StaffDocument, beamDirections: ReadonlyMap<string, number> = new Map()): StaffPreparation {
+export function createStaffPreparation(document?: StaffDocument): StaffPreparation {
   const attachmentGap = scoreAttachmentGap('staff')
   const incomingTies = new Set<string>()
   for (const lane of ['melody', 'bass'] as const) {
@@ -231,72 +230,42 @@ export function createStaffPreparation(document?: StaffDocument, beamDirections:
       previous = entry
     }
   }
-  type Family = { base: PreparedMeasure; beams?: Array<{ id: string; direction: number; notes: PreparedNote[] }>; variants: Map<string, PreparedMeasure> }
-  const measures = new WeakMap<StaffMeasure, Map<string, Family>>()
-  const defaults = new Map<string, number>()
-  const lyricAttributes = new WeakMap<StaffEvent, Array<Record<string, string>>>(), lyricTexts = new Map<string, StaffLyricText>()
-  const view = (directions: ReadonlyMap<string, number>, reuseBase = false): StaffPreparation => ({
-    attachmentGap, lyricAttributes, lyricTexts,
-    // A legacy caller may supply an unbound preparation, or one made for
-    // another document. Preserve fresh-trial incoming-tie semantics there.
-    withBeamDirections: (next, source) => source === document ? view(next, true) : createStaffPreparation(source, next),
+  const measures = new WeakMap<StaffMeasure, Map<string, PreparedMeasure>>()
+  return {
+    attachmentGap, lyricAttributes: new WeakMap(), lyricTexts: new Map(),
     measure(measure, first, hasBass, measureText) {
-      let families = measures.get(measure)
-      if (!families) { families = new Map(); measures.set(measure, families) }
+      let variants = measures.get(measure)
+      if (!variants) { variants = new Map(); measures.set(measure, variants) }
       const key = `${first}:${hasBass}`
-      let family = families.get(key)
-      if (!family) {
-        family = { base: prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE, defaults), variants: new Map() }
-        families.set(key, family)
-      }
-      if (!directions.size) return family.base
-      // Only flexible beam IDs of this measure affect preparation. Changes
-      // elsewhere in the row can share this exact immutable descriptor.
-      family.beams ??= family.base.beams.filter(beam => beam.flexible).map(beam => {
-        const lane = family!.base.entries[beam.lane]!.flatMap(entry => entry.notes)
-        const notes = beam.indices.map(index => lane[index]!), note = notes[0]!
-        return { id: note.item.id, direction: note.direction, notes }
-      })
-      let changed = false
-      const choices = family.beams.map(beam => {
-        const direction = directions.get(beam.id) ?? beam.direction
-        changed ||= direction !== beam.direction
-        return direction
-      })
-      if (!changed) return family.base
-      const variant = choices.join(':')
-      let prepared = family.variants.get(variant)
+      let prepared = variants.get(key)
       if (!prepared) {
-        if (reuseBase && choices.every(direction => direction === 1 || direction === -1)) {
-          // Flexible groups contain one head per note and no grace, marks or
-          // tie ports. Flipping changes only direction: column extents,
-          // signatures, lyrics and rhythm stay exactly the same. Share those
-          // immutable inputs and the shared solver's prepared spacing chain.
-          const replacements = new Map<PreparedNote, PreparedNote>()
-          family.beams.forEach((beam, index) => {
-            const direction = choices[index]!
-            if (direction !== beam.direction) for (const note of beam.notes)
-              replacements.set(note, { ...note, direction })
-          })
-          prepared = { ...family.base, entries: family.base.entries.map(lane => lane.map(entry =>
-            entry.notes.some(note => replacements.has(note))
-              ? { ...entry, notes: entry.notes.map(note => replacements.get(note) ?? note) } : entry)) }
-        } else prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE, directions)
-        // Bound task retention even for a measure with many flexible groups.
-        // Eviction only recomputes a descriptor; it never removes a trial.
-        if (family.variants.size >= 16) family.variants.delete(family.variants.keys().next().value!)
-        family.variants.set(variant, prepared)
+        prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE)
+        variants.set(key, prepared)
       }
       return prepared
     },
-  })
-  return view(beamDirections)
+  }
 }
+/** A pitch-only decision made before spacing and engraving. Close groups on
+ * a lane with visible lyrics prefer upward stems; layout never retries them. */
+function stemDirection(ys: readonly number[], hasLyrics: boolean): number {
+  const space = staffMusicSize() / 4, middle = 6 * space
+  const mean = ys.reduce((sum, y) => sum + y, 0) / ys.length
+  const top = Math.min(...ys), bottom = Math.max(...ys)
+  const near = top >= 4 * space && bottom <= 8 * space
+    && Math.abs(mean - middle) <= space && Math.abs((top + bottom) / 2 - middle) <= space
+  return hasLyrics && near || mean > middle ? 1 : -1
+}
+function hasVisibleLyrics(items: readonly StaffEvent[]): boolean {
+  return items.some(item => (item.children ?? [item]).some(note => note.lyrics.some(lyric =>
+    lyric.kind === 'extender' || lyric.kind !== 'placeholder' && Boolean(lyric.text.replace(/[\s\u200B\u2800]/g, '')))))
+}
+
 const marks: Record<string, StaffGlyph> = { str: 'articAccentAbove', tip: 'articStaccatoAbove', brk: 'articStaccatissimoAbove', hold: 'articTenutoAbove', fermata: 'fermataAbove', breath: 'breathMarkComma', tr: 'ornamentTrill', prall: 'ornamentShortTrill' }
-function prepareNote(item: StaffEvent, bass: boolean, accidentalState: Map<string, string>, key: string, grace = false, beamedGrace = false, attachmentGap = style.attachmentGap / STAFF_SCALE): PreparedNote {
+function prepareNote(item: StaffEvent, bass: boolean, accidentalState: Map<string, string>, key: string, grace = false, beamedGrace = false, attachmentGap = style.attachmentGap / STAFF_SCALE, hasLyrics = false): PreparedNote {
   const { dur, dots } = staffDuration(item.beats), rest = item.event.kind === 'rest'
   const ys = rest ? [(staffMusicSize() * 1.5)] : item.pitches.map(p => staffPitchY(p.key, bass))
-  const direction = grace || rest || ys.reduce((sum, y) => sum + y, 0) / ys.length > (staffMusicSize() * 1.5) ? 1 : -1
+  const direction = grace || rest ? 1 : stemDirection(ys, hasLyrics)
   const head: StaffGlyph = rest ? `rest${dur}` as StaffGlyph : dur === 1 ? 'noteheadWhole' : dur === 2 ? 'noteheadHalf' : 'noteheadBlack'
   const size = (grace ? (style.music * style.graceRatio) : style.music) / STAFF_SCALE, headWidth = staffGlyphMetrics(head, size).right - staffGlyphMetrics(head, size).left
   const ordered = ys.map((y, index) => ({ y, index })).sort((a, b) => direction * (b.y - a.y))
@@ -365,9 +334,10 @@ function beamGroups(count: number, unit: number) {
   if (count > 3 && count % 3 === 0) return Array.from({ length: count / 3 }, () => 12 / unit)
   return Array.from({ length: Math.ceil(count * 4 / unit) }, () => 1)
 }
-function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText, incomingTies: ReadonlySet<string>, attachmentGap: number, beamDirections: ReadonlyMap<string, number>): PreparedMeasure {
+function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText, incomingTies: ReadonlySet<string>, attachmentGap: number): PreparedMeasure {
   const signatures: Signature[] = [], beams: PreparedMeasure['beams'] = []
   const entries = [measure.melody, ...(hasBass ? [measure.bass] : [])].map((items, lane) => {
+    const hasLyrics = hasVisibleLyrics(items)
     const bass = lane === 1, signature: Signature = { symbols: [], width: 0 }
     if (first) {
       signature.width = style.rowClefInset / STAFF_SCALE
@@ -396,7 +366,7 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
       if (item.onset > 0 && item.key !== key) appendSignature(inline, keySignature(item.key, key, bass))
       if (item.onset > 0 && nextMeter !== meter) appendSignature(inline, meterSignature(item.event.meterCount!, item.event.meterUnit!))
       key = item.key; meter = nextMeter
-      const notes = (item.children ?? [item]).map(child => prepareNote(child, bass, accidentals, key, false, false, attachmentGap))
+      const notes = (item.children ?? [item]).map(child => prepareNote(child, bass, accidentals, key, false, false, attachmentGap, hasLyrics))
       if (inline.width) { notes[0]!.signature = inline; notes[0]!.left += inline.width + (staffMusicSize() / 4 * 0.6) }
       return { item, notes }
     })
@@ -423,21 +393,9 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
       bucket = next; previousKey = entry.item.key
     }
     flush()
-    const tupletNotes = new Set(laneEntries.filter(entry => entry.item.children).flatMap(entry => entry.notes))
-    // Fixed preparation keeps conventional directions; eligible plain groups
-    // can be tried at their actual row width without changing horizontal inputs.
     for (const beam of beams.filter(beam => beam.lane === lane)) {
       const notes = beam.indices.map(i => flat[i]!), ys = notes.flatMap(note => note.heads.map(head => head.y))
-      const space = staffMusicSize() / 4, middle = 6 * space
-      const mean = ys.reduce((sum, y) => sum + y, 0) / ys.length
-      // Alternate directions must preserve all horizontal inputs. Chords,
-      // grace groups, articulation marks and tie ports keep their fixed choice.
-      beam.flexible = notes.every(note => !tupletNotes.has(note) && note.heads.length === 1 && !note.graces.length && !note.item.event.tie
-        && !incomingTies.has(note.item.id) && !note.item.event.postfixes.length)
-        && Math.min(...ys) >= 4 * space && Math.max(...ys) <= 8 * space
-        && Math.abs(mean - middle) <= space
-        && Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - middle) <= space
-      const direction = (beam.flexible ? beamDirections.get(notes[0]!.item.id) : undefined) ?? (mean > middle ? 1 : -1)
+      const direction = stemDirection(ys, hasLyrics)
       for (const note of notes) {
         if (note.direction === direction) continue
         const oldLeft = Math.max(0, -Math.min(...note.heads.map(h => h.x)))
@@ -599,8 +557,8 @@ const placementWorkspaces = new WeakMap<StaffPreparation, WeakMap<PreparedMeasur
 /** Candidate drawing captures its own coordinates. Anchors are private scratch
  * state used only until a row's relations and attachments have been placed. */
 export function borrowStaffMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText, spacing: number, bassY: number,
-  preparation: StaffPreparation, reuse?: StaffMeasureExecutionReuse): StaffMeasureLayout {
-  let workspaces = reuse?.models ?? placementWorkspaces.get(preparation)
+  preparation: StaffPreparation): StaffMeasureLayout {
+  let workspaces = placementWorkspaces.get(preparation)
   if (!workspaces) { workspaces = new WeakMap(); placementWorkspaces.set(preparation, workspaces) }
   const prepared = preparation.measure(measure, first, hasBass, measureText)
   let model = workspaces.get(prepared)
@@ -852,9 +810,7 @@ function positionBeam(beam: StaffBeam) {
   }
   for (const note of beam.notes) note.stemEnd = origin + slope * (note.stemX - first.stemX)
 }
-function drawBeam(beam: StaffBeam, numeric = false, reuse?: Map<StaffBeam, () => XmlNode>): XmlNode {
-  const saved = numeric && reuse?.get(beam)
-  if (saved) return saved()
+function drawBeam(beam: StaffBeam, numeric = false): XmlNode {
   const notes = beam.notes, direction = notes[0]!.direction, space = notes[0]!.prepared.size / 4
   const max = Math.max(...notes.map(n => Math.log2(n.prepared.dur / 4)))
   const paths: StaffNumericPath[] = []
@@ -891,7 +847,6 @@ function drawBeam(beam: StaffBeam, numeric = false, reuse?: Map<StaffBeam, () =>
     const attrs = { ...attributes }
     return { tagName: 'g', attributes: attrs, children: [], numericInk: ink, renderNodes: () => [render(attrs)] }
   }
-  reuse?.set(beam, create)
   return create()
 }
 function drawTuplet(notes: StaffNoteAnchor[], item: StaffEvent, staveY: number, measureText: MeasureText): XmlNode {
@@ -961,17 +916,6 @@ function retainStaffSourceIds(node: XmlNode, item: StaffEvent) {
     node = element('g', staffEventAttributes(source), [node])
   return node
 }
-/** Owned by one row's synchronous beam trials, never by a rendering task.
- * Prepared identity fixes direction and all music inputs; placement remains
- * valid only while every coordinate-producing input is exactly unchanged. */
-export class StaffMeasureExecutionReuse {
-  readonly models = new WeakMap<PreparedMeasure, StaffMeasureLayout>()
-  readonly placements = new WeakMap<StaffMeasureLayout, {
-    spacing: number; width: number; x: number; ys: number[]; localPositions: number[]
-    runs: Map<StaffMeasureLayout['entries'][number][number], StaffNumericMusicRun>
-    beams: Map<StaffBeam, () => XmlNode>
-  }>()
-}
 /** A numeric music run is an execution record, not a tree of note nodes.
  * Semantic wrappers and painted primitives are created only for output or an
  * explicit geometry filter that actually needs to inspect individual notes. */
@@ -1021,14 +965,11 @@ class StaffNumericMusicRun {
     return node
   }
 }
-export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false, deferMusic?: (paint: () => void) => void, reuse?: StaffMeasureExecutionReuse): XmlNode {
+export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false, deferMusic?: (paint: () => void) => void): XmlNode {
   const { prepared } = model
-  let placement = numericOnly ? reuse?.placements.get(model) : undefined
-  if (placement && (!Object.is(placement.spacing, model.spacing) || !Object.is(placement.width, width)
-    || !Object.is(placement.x, x) || model.staves.some((stave, lane) => !Object.is(stave.y, placement!.ys[lane])))) placement = undefined
   const extra = Math.max(0, width - model.minimum)
-  const localPositions = placement?.localPositions ?? staffSpacingPositions(prepared, model.spacing, extra)
-  if (!placement) {
+  const localPositions = staffSpacingPositions(prepared, model.spacing, extra)
+  {
     const positions = localPositions.map(position => x + model.start + position)
     const columns = noteColumns(prepared)
     const staveSequence = model.staves
@@ -1049,11 +990,8 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
       }
     }
     model.beams.forEach(positionBeam)
-    if (numericOnly && reuse) {
-      placement = { spacing: model.spacing, width, x, ys: model.staves.map(stave => stave.y), localPositions, runs: new Map(), beams: new Map() }
-      reuse.placements.set(model, placement)
-    }
   }
+
   const measureNode = element('g', { id: model.measure.id, class: 'measure' })
   // Audit-only attributes are materialized together with the SVG element.
   // Candidate geometry only needs the captured local positions and children.
@@ -1082,22 +1020,17 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
       // Original music precedes those mutable children in the final SVG.
       const tail = staff.children.splice(musicIndex)
       let musicRun: StaffNumericMusicRun | undefined
-      let runStart: StaffMeasureLayout['entries'][number][number] | undefined, reusedRun = false
       const flushMusic = () => {
         if (musicRun) {
-          if (placement && !reusedRun) placement.runs.set(runStart!, musicRun)
           staff.children.push(musicRun.node()); musicRun = undefined
         }
       }
       for (const entry of model.entries[lane]!) {
         if (numericOnly && entry.notes.every(supportsNumericNote)) {
           if (!musicRun) {
-            runStart = entry
-            musicRun = placement?.runs.get(entry)
-            reusedRun = Boolean(musicRun)
-            musicRun ??= new StaffNumericMusicRun(stave.y)
+            musicRun = new StaffNumericMusicRun(stave.y)
           }
-          if (!reusedRun) musicRun.append(entry)
+          musicRun.append(entry)
           if (entry.item.children && entry.item.event.tuplet) {
             flushMusic()
             staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
@@ -1124,7 +1057,7 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
         if (entry.item.children && entry.item.event.tuplet) staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
       }
       flushMusic()
-      for (const beam of model.beams.filter(beam => beam.lane === lane)) staff.children.push(drawBeam(beam, numericOnly, placement?.beams))
+      for (const beam of model.beams.filter(beam => beam.lane === lane)) staff.children.push(drawBeam(beam, numericOnly))
       staff.children.push(...tail)
     }
     if (deferMusic) deferMusic(paintMusic)

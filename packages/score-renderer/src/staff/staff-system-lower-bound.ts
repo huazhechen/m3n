@@ -27,8 +27,8 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   const inlineHeading = sectionHeadings.has(firstMeasure?.attributes.id ?? '') ? undefined : byClass('reh')[0]
   const inset = inlineHeading ? staffInlineHeadingInset(inlineHeading, geometry) : 0
   const rules = byClass('staff-line').flatMap(rule => geometry.pieces(rule))
-  // A supplied invariant subset can retain heads and fixed stems even when
-  // legal direction trials move flexible stems and their dependent ink.
+  // Deferred music painting can supply its exact prepared heads and stems
+  // before the remaining beam and relation primitives are available.
   const music = fixedMusic ?? (rulesOnly ? rules : geometry.withoutClasses(node, omitted))
   const staffMusic = fixedMusic ?? (rulesOnly ? rules : staves.flatMap(staff => geometry.withoutClasses(staff, omitted)))
   const core = union(rules.map(p => ({ left: p.left * scale, right: p.right * scale, top: p.top * scale, bottom: p.bottom * scale })))
@@ -44,7 +44,7 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
     return positioned(p)
   }).filter(p => p.right > p.left)
   // Clefs do not constrain inter-row music collisions, but they are fixed
-  // painted ink in every direction trial of this same single-staff row.
+  // painted ink in the completed single-staff row.
   // Strengthen only the scalar height proof, keeping the channels separate.
   const clefs = byClass('staff-clef').flatMap(clef => geometry.pieces(clef))
   for (const piece of clefs) {
