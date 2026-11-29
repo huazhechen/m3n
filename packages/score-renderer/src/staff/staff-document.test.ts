@@ -1,7 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import { analyzeM3N, deriveScoreInteraction } from '@m3n/notation'
-import { readFileSync, readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
 import { projectStaffDocument, staffKey } from './staff-document.js'
 
 describe('direct staff display projection', () => {
@@ -45,16 +43,18 @@ describe('direct staff display projection', () => {
     expect(staffKey('Am')).toBe('C')
     expect(staffKey('Ddor')).toBe('C')
   })
-  it('projects the whole library and independent works without losing events', () => {
-    for (const scope of ['scores', 'works', 'examples']) for (const file of readdirSync(resolve(import.meta.dirname, `../../../../src/${scope}`)).filter(f => f.endsWith('.m3n'))) {
-      const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, `../../../../src/${scope}/${file}`), 'utf8')).score
-      const before = structuredClone(score)
-      const document = projectStaffDocument(score)
-      expect(document.measures.length, file).toBeGreaterThan(0)
-      const ids = document.measures.flatMap(m => [...m.melody, ...m.bass]).map(e => e.id)
-      expect(new Set(ids).size, file).toBe(ids.length)
-      expect(score, file).toEqual(before)
-    }
+  it.each([
+    '{4/4}\nN: {rest=2} | 1~ 1 2 3 |||',
+    '{2/4}\nN: ||: [123:2] :|||\nL1: 春天好\nL2: 秋天好',
+    '{2/4}\nN: 1 2 | {key=G}3 4 |||\nB: 1d^ | 5d^ |',
+  ])('projects rests, tuplets and parallel voices with unique IDs and no mutation: %s', source => {
+    const score = analyzeM3N(source).score
+    const before = structuredClone(score)
+    const document = projectStaffDocument(score)
+    expect(document.measures.length).toBeGreaterThan(0)
+    const ids = document.measures.flatMap(m => [...m.melody, ...m.bass]).map(e => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(score).toEqual(before)
   })
 })
 

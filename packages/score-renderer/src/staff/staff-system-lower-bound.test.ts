@@ -1,16 +1,15 @@
-import { expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
 import { analyzeM3N } from '@m3n/notation'
-import { scoreLayoutConfig, scoreCorePageLowerBound } from '@m3n/numbered-notation/layout'
+import { scoreCorePageLowerBound, scoreLayoutConfig } from '@m3n/numbered-notation/layout'
+import { expect, it } from 'vitest'
+import { element, findAll, hasClass, SvgGeometry, xml, type MeasureText } from './layout-svg.js'
+import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
+import { staffDirectionProof } from './staff-direction-proof.js'
 import { projectStaffDocument } from './staff-document.js'
 import { createStaffPreparation } from './staff-engine.js'
-import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
-import { engraveStaffSystems, prepareStaffSystems } from './staff-system.js'
 import { paginateStaffBlocks, staffRowBlock } from './staff-row-pagination.js'
-import { findAll, hasClass, SvgGeometry, element, xml, type MeasureText } from './layout-svg.js'
-import { arrangeStaffSystem } from './system-layout.js'
 import { staffSystemLowerBound } from './staff-system-lower-bound.js'
-import { staffDirectionProof } from './staff-direction-proof.js'
+import { engraveStaffSystems, prepareStaffSystems } from './staff-system.js'
+import { arrangeStaffSystem } from './system-layout.js'
 
 const measure: MeasureText = (text, size) => ({ width: text.length * size / 2, left: 0, right: text.length * size / 2, ascent: size * .8, descent: size * .2 })
 
@@ -72,8 +71,8 @@ it('uses the actual trimmed inline heading displacement for proof spans', () => 
   }
 })
 
-it.each(['ban_yin_jie_kou_qin_ji_ben_gong_01', 'meng_huan_qu_01', 'flower_dance_01', 'hei_se_you_mo_01', 'ai_ru_chao_shui_01', 'ta_shuo_01', 'hou_lai_01'])('each directional constraint belongs to exact row ink: %s', name => {
-  const source = readFileSync(new URL(`../../../../src/scores/${name}.m3n`, import.meta.url), 'utf8')
+it('keeps directional constraints within exact row ink across widths and spacing', () => {
+  const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(8) + '\nL: ' + '春 天 花 开 '.repeat(8)
   const doc = projectStaffDocument(analyzeM3N(source).score)
   expect(doc.hasBass).toBe(false)
   const preparation = createStaffPreparation(doc)

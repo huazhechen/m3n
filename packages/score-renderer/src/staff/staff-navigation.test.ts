@@ -1,15 +1,14 @@
-import { expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { scoreLayoutConfig, scoreNavigationGlyphHeight } from '@m3n/numbered-notation/layout'
-import { staffNavigationGlyph } from './staff-music-font.js'
 import { analyzeM3N } from '@m3n/notation'
-import { projectStaffDocument } from './staff-document.js'
-import { planStaffLines } from './line-layout.js'
-import { engraveStaffSystems } from './staff-system.js'
+import { scoreLayoutConfig, scoreNavigationGlyphHeight } from '@m3n/numbered-notation/layout'
+import { expect, it } from 'vitest'
 import { findAll, SvgGeometry, textMeasurer, xml } from './layout-svg.js'
+import { planStaffLines } from './line-layout.js'
+import { projectStaffDocument } from './staff-document.js'
+import { staffNavigationGlyph } from './staff-music-font.js'
+import { engraveStaffSystems } from './staff-system.js'
 
-it.each([528, 640, 720])('anchors the WANDS navigation to the correct end of its measure at %spx', width => {
-  const source = readFileSync(new URL('../../../../src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n', import.meta.url), 'utf8')
+it.each([528, 640, 720])('anchors navigation to the correct end of its measure at %spx', width => {
+  const source = '{4/4}\nN: 1 2 3 4 | {segno}0 2 3 4 | 1 2 3 4 {tocoda} |\n---\nN: 1 2 3 4 {ds} ||\n---\nN: {coda}0 2 3 4 |||'
   const document = projectStaffDocument(analyzeM3N(source).score)
   const measure = textMeasurer()
   const lines = planStaffLines(document, width, false, measure, .25)

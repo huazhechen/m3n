@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-import { staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
-import { describe, expect, it } from 'vitest'
-import { resolve } from 'node:path'
-import { readFileSync } from 'node:fs'
-import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { analyzeM3N } from '@m3n/notation'
-import { findAll, SvgGeometry, xml, readXml } from './layout-svg.js'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
+import { describe, expect, it } from 'vitest'
+import { findAll, readXml, SvgGeometry, xml } from './layout-svg.js'
 import { projectStaffDocument } from './staff-document.js'
-import { createStaffMeasure, drawStaffMeasure, drawStaffBar, STAFF_SCALE } from './staff-engine.js'
+import { createStaffMeasure, drawStaffBar, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
+import { staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
 
 const measureText = () => ({ width: 0, left: 0, right: 0, ascent: 0, descent: 0 })
 function model(source: string, spacing = .25) {
@@ -40,7 +38,7 @@ describe('staff rhythm engraving', () => {
     }
   })
   it('keeps a start repeat clear of the first note, including after a row signature', () => {
-    const score = projectStaffDocument(analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/butter_fly_01.m3n'), 'utf8')).score)
+    const score = projectStaffDocument(analyzeM3N("{4/4}\nN: 1 2 3 4 | ||: 1 2 3 4 :|||").score)
     for (const first of [false, true]) {
       const result = createStaffMeasure(score.measures[1]!, first, false, measureText, .25)
       const drawing = drawStaffMeasure(result, result.minimum, 0), geometry = new SvgGeometry(drawing, measureText)
@@ -244,9 +242,9 @@ it('aligns pickup beaming with the end of the bar while the complementary final 
   expect(final.entries[0]!.at(-1)!.notes[0]!.beam).toBeUndefined()
 })
 
-it('keeps measure 32 of Do-Re-Mi clear of its ending repeat at compact and stretched widths', () => {
-  const source = readFileSync(resolve(import.meta.dirname, '../../../../src/scores/duo_lai_mi_01.m3n'), 'utf8')
-  const measure = projectStaffDocument(analyzeM3N(source).score).measures[31]!
+it('keeps a beamed final note clear of its ending repeat at compact and stretched widths', () => {
+  const source = "{4/4}\nN: ||: 1 2 (3 4 5 6) :|||"
+  const measure = projectStaffDocument(analyzeM3N(source).score).measures[0]!
   expect(measure.source.right).toBe('rptend')
   for (const first of [false, true]) for (const extra of [0, 80]) {
     const result = createStaffMeasure(measure, first, false, measureText, .8)

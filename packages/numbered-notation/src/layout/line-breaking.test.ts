@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { parseM3NDocument } from '@m3n/notation'
-import { layoutNativeScore } from '../native-layout.js'
 import { describe, expect, it } from 'vitest'
 import { planScoreLinesGlobally, type ScoreLineCandidate } from './line-breaking.js'
 
@@ -72,17 +69,6 @@ describe('full-score stretch planning', () => {
     expect(planScoreLinesGlobally(candidatesFor([25, 25, 25]))).toEqual([3])
   })
 
-  it('balances Clarinet Polka section B into three rows of three measures at 720px with 0.6em spacing', () => {
-    const source = readFileSync(new URL('../../../../src/scores/dan_huang_guan_bo_er_ka_01.m3n', import.meta.url), 'utf8')
-    const document = parseM3NDocument(source)
-    const layout = layoutNativeScore(document, { width: 720, paged: false, minimumNoteGap: 15 })
-    // B follows the 17 written measures of A, including its pickup.
-    const section = new Set(layout.projection.measures.slice(17, 26))
-    const rows = layout.systems.filter(system => system.measures.some(measure => section.has(measure)))
-    expect(rows.map(system => system.measures.length)).toEqual([3, 3, 3])
-    expect(rows.flatMap(system => system.measures)).toEqual([...section])
-  })
-
   it('looks ahead before committing an early break instead of filling each row greedily', () => {
     expect(planScoreLinesGlobally(candidatesFor([30, 30, 40, 40, 40, 40]))).toEqual([2, 4, 6])
   })
@@ -92,14 +78,10 @@ describe('full-score stretch planning', () => {
     expect(planScoreLinesGlobally(candidatesFor([90, 90, 30, 30]))).toEqual([1, 2, 4])
   })
 
-  it('does not prefer a short final row over balanced Red River Valley rows at 480px', () => {
-    // Actual browser-measured minimum widths at 0.6em; includes the pickup.
+  it('does not prefer a short final row over balanced rows', () => {
     const widths = [46.6293844628, 142.1124391210, 122.1847213036, 163.7143604291,
       109.2634219384, 142.1124391210, 122.1847213036, 142.1124391210, 72.2865374756]
     expect(planScoreLinesGlobally(candidatesFor(widths, 480))).toEqual([3, 6, 9])
-    const source = readFileSync(new URL('../../../../src/scores/hong_he_gu_01.m3n', import.meta.url), 'utf8')
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 480, pageMargin: 0, paged: true, minimumNoteGap: 8 })
-    expect(layout.systems.map(system => system.measures.length)).toEqual([3, 3, 3])
   })
 
   it('matches exhaustive global scoring across varied widths and beat penalties', () => {

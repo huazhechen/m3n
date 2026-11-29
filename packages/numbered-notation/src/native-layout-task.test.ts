@@ -1,16 +1,15 @@
-import { optimizedScoreWidthPolicy,exactScoreWidthPolicy,withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
-import { readFileSync } from 'node:fs'
-import { afterEach, expect, it, vi } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
+import { afterEach, expect, it, vi } from 'vitest'
+import { exactScoreWidthPolicy, optimizedScoreWidthPolicy, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
-import { NumberedTextMeasurementCache, DefaultTextMeasurer } from './native-measure.js'
-import { renderNativePages } from './native-svg.js'
+import { DefaultTextMeasurer, NumberedTextMeasurementCache } from './native-measure.js'
 import { PreparedNumberedNotationScore } from './native-score.js'
+import { renderNativePages } from './native-svg.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it.each(['flower_dance_01.m3n'])('measurement arenas preserve retained candidates and final drawings: %s', file => {
-  const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/' + file, import.meta.url), 'utf8'))
+it('measurement arenas preserve retained candidates and final drawings', () => {
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const retained: Array<{ measured: PreparedNumberedNotationScore; reference: PreparedNumberedNotationScore }> = []
   for (const width of [528, 720, 528]) {
@@ -100,8 +99,8 @@ it('rebuilds preparation for new tasks, changed fonts, changed measurers and cha
   expect(run().projectionBuilds).toBe(1)
 })
 
-it.each(['flower_dance_01.m3n'])('horizontal screening preserves complete engraving and rejects only certified scores: %s', file => {
-  const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/' + file, import.meta.url), 'utf8'))
+it('horizontal screening preserves complete engraving and rejects only certified scores', () => {
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   for (const width of [528, 624, 768]) {
     const options = { width, paged: true, pageMargin: 0, layoutTask, textMeasurementCache }
@@ -208,6 +207,6 @@ it('keeps explicit estimate contexts out of retained tasks and final drawings',(
 })
 
 it('retains a width with sparse rows through soft occupancy costs', () => {
-  const score = parseM3NDocument(readFileSync(new URL('../../../src/scores/flower_dance_01.m3n', import.meta.url), 'utf8'))
+  const score = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||')
   expect(layoutNativeScore(score, {width:528,paged:true,pageMargin:0}).systems.length).toBeGreaterThan(0)
 })

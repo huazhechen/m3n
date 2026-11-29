@@ -1,5 +1,4 @@
 import { compileScorePerformance, parseM3NDocument } from '@m3n/notation'
-import { readFileSync, readdirSync } from 'node:fs'
 import { BasicMIDI } from 'spessasynth_core'
 import { describe, expect, it } from 'vitest'
 import { buildMetronomeBeats } from './metronome.js'
@@ -42,7 +41,7 @@ describe('native MIDI and playback index', () => {
     expect(buildMetronomeBeats(midi).filter(beat => beat.accent).map(beat => beat.time)).toEqual([0, 1, 2, 3, 4, 5])
   })
   it('starts the metronome grid at the first full bar after an opening pickup', async () => {
-    const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/auld_lang_syne_01.m3n', import.meta.url), 'utf8'))
+    const document = parseM3NDocument('{4/4}{92qpm}\nN: (1) | 2 3 4 5 | 6^ 7 (1e) |||')
     const score = await NativePlaybackScore.create(document)
     const beats = buildMetronomeBeats(BasicMIDI.fromArrayBuffer(score.midi()))
     expect(beats.slice(0, 4).map(beat => beat.time)).toEqual([
@@ -121,35 +120,24 @@ describe('native MIDI and playback index', () => {
     expect(() => score.midi()).toThrow('释放')
     expect(() => score.elementsAtTime(0)).toThrow('释放')
   })
-  const folder = new URL('../../../src/scores/', import.meta.url)
-  it.each([
-    ['huang_hun_01.m3n', 65, 187.5, 188.5, 188],
-    ['qing_niao_01.m3n', 78, 359.5, 362, 360],
-    ['san_bu_01.m3n', 67, 331.75, 334, 332],
-  ] as const)('keeps the written third-pass tie in %s instead of reattacking its continuation', (file, pitch, start, end, continuation) => {
-    const document = parseM3NDocument(readFileSync(new URL(file, folder), 'utf8'))
+  it('keeps ties through a third repeat pass without reattacking continuations', () => {
+    const document = parseM3NDocument('{2/4}\nN: ||: 1~ 1 :|||{x3}')
     const performance = compileScorePerformance(document)
-    expect(performance.notes).toContainEqual({ pitch, start, end, channel: 0, velocity: 64 })
-    expect(performance.notes.some(note => note.pitch === pitch && note.start === continuation)).toBe(false)
-    expect(performance.elements.some(element => element.start === continuation && element.rendition === 3)).toBe(true)
+    expect(performance.notes.map(note => [note.start, note.end])).toEqual([[0, 2], [2, 4], [4, 6]])
+    expect(performance.elements.some(element => element.start === 5 && element.rendition === 3)).toBe(true)
   })
-  it('sustains Annie’s closing 2 and cross-bar 7 without reattacking their continuations', () => {
-    const performance = compileScorePerformance(parseM3NDocument(readFileSync(new URL('annie_01.m3n', folder), 'utf8')))
-    for (const [pitch, start, end, continuation] of [[74, 137.75, 139, 138], [71, 139.75, 144, 140]]) {
-      expect(performance.notes).toContainEqual({ pitch, start, end, channel: 0, velocity: 64 })
-      expect(performance.notes.some(note => note.pitch === pitch && note.start === continuation)).toBe(false)
-      expect(performance.elements.some(element => element.start === continuation)).toBe(true)
-    }
+  it('sustains a twelve-beat tied chain while retaining each source highlight', () => {
+    const performance = compileScorePerformance(parseM3NDocument('{4/4}\nN: 1^^~ | 1^^~ | 1^^ |||'))
+    expect(performance.notes).toHaveLength(1)
+    expect(performance.notes[0]).toMatchObject({ start: 0, end: 12 })
+    expect(performance.elements.map(element => [element.start, element.end])).toEqual([[0, 4], [4, 8], [8, 12]])
   })
-  it('plays all twelve written beats of the final Besame Mucho tied chain', () => {
-    const performance = compileScorePerformance(parseM3NDocument(readFileSync(new URL('besame_mucho_01.m3n', folder), 'utf8')))
-    expect(performance.beats).toBe(320)
-    expect(performance.notes.at(-1)!.pitch).toBe(72)
-    expect(performance.notes.at(-1)!.end).toBe(320)
-    expect(performance.elements.slice(-3).map(element => [element.start, element.end])).toEqual([[308, 312], [312, 316], [316, 320]])
-  })
-  it.each(readdirSync(folder).filter(file => file.endsWith('.m3n')))('compiles every source event and independently decodes valid MIDI for %s', async file => {
-    const document = parseM3NDocument(readFileSync(new URL(file, folder), 'utf8'))
+  it.each([
+    '{2/4}\nN: ||: [123:2] :|||',
+    '{2/4}\nN: 1~ 1 | {60qpm}2 3 |||\nB: 1d^ | 5d^ |',
+    '{2/4}\nN: {segno}1 2{tocoda} |\n---\nN: 3 4{ds} ||\n---\nN: {coda}5 6 |||',
+  ])('independently decodes generated MIDI for every performed event: %s', async source => {
+    const document = parseM3NDocument(source)
     const performance = compileScorePerformance(document)
     const score = await NativePlaybackScore.create(document)
     const midi = BasicMIDI.fromArrayBuffer(score.midi())

@@ -178,7 +178,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     assert.equal(geometry.vertical.outside.length, 1)
     assert.equal(geometry.collision.overlaps.length, 1)
     for (const key of ['strokeEdge', 'above', 'below', 'tiny']) assert.equal(geometry[key].outside.length, 1, key)
-    const basics = readFileSync(join(root, 'src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n'), 'utf8')
+    const basics = '{title=Test}{4/4}\nN: ' + '{text=Test}1 2 3 4 |{br} '.repeat(36)
     const longSource = '{title=多页测试}{4/4}\nN: ' + Array.from({ length: 30 }, () => '1 2 3 4 |{br}').join(' ')
     const long = await page.evaluate(async source => {
       const summary = await window.scorebook.auditWidth(source, 640)
@@ -195,15 +195,18 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     await page.requestGC()
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
     await fontAssets.prepareBookFont(page)
-    const bookSources = ['annie_01.m3n', 'valsentino_01.m3n', 'ban_yin_jie_kou_qin_ji_ben_gong_01.m3n']
-      .map(file => readFileSync(join(root, 'src/scores', file), 'utf8'))
-    for (const [file, width] of [['annie_01.m3n', 620], ['valsentino_01.m3n', 480]]) {
+    const bookSources = [
+      '{title=春天}{4/4}\nN: {inst}' + '1 2 3 4 | '.repeat(8) + '{/}1^^ |||',
+      '{title=秋天}{4/4}\nN: 1 2 3 4 | ||: 5 6 7 1e :|| 1^^ |||',
+      basics,
+    ]
+    for (const [source, width] of [[bookSources[0], 620], [bookSources[1], 480]]) {
       const layout = await page.evaluate(async ({ sources, source, width }) => {
         await window.scorebook.prepareSources(sources)
         return window.scorebook.auditWidth(source, width)
-      }, { sources: bookSources, source: readFileSync(join(root, 'src/scores', file), 'utf8'), width })
-      assert.deepEqual(layout.outside, [], `${file}: wrapped parentheses and repeat boundaries must fit`)
-      assert.deepEqual(layout.overlaps, [], file)
+      }, { sources: bookSources, source, width })
+      assert.deepEqual(layout.outside, [], 'Wrapped parentheses and repeat boundaries must fit')
+      assert.deepEqual(layout.overlaps, [])
     }
     const accidentals = await page.evaluate(async () => {
       const results = []

@@ -1,14 +1,13 @@
-import { readFileSync } from 'node:fs'
 import { parseM3NDocument } from '@m3n/notation'
 import { expect, it } from 'vitest'
-import { layoutNativeScore } from './native-layout.js'
 import { nativeRibbonRange } from './native-curve.js'
 import { nativeSvgPieces } from './native-ink.js'
+import { layoutNativeScore } from './native-layout.js'
 import { nativeAttachmentGap } from './native-style.js'
 
 it.each([528,600,768].flatMap(width => [false,true].map(numericLayout => ({width,numericLayout}))))(
-  'packs 小夜曲 slurs around individual tuplet pieces at $width, numeric=$numericLayout', ({width,numericLayout}) => {
-    const source = readFileSync(new URL('../../../src/scores/xiao_ye_qu_01.m3n',import.meta.url),'utf8')
+  'packs slurs around individual tuplet pieces at $width, numeric=$numericLayout', ({width,numericLayout}) => {
+    const source = "{4/4}\nN: " + '{lg}[123:2]{/} {lg}[345:2]{/} | '.repeat(4)
     const layout = layoutNativeScore(parseM3NDocument(source),{width,numericLayout,paged:true})
     let checked=0
     for (const system of layout.systems) for (const [relation, placed] of system.relationLayout ?? []) {

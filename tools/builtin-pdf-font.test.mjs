@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import fontkit from '@pdf-lib/fontkit'
 import { scoreCjkFont } from '../packages/numbered-notation/dist/fonts.js'
 
-const scoreText = readFileSync(new URL('../src/scores/yue_ding_01.m3n', import.meta.url), 'utf8')
+const scoreText = '{title=春天}{4/4}\nN: 1 2 3 4 |||'
 const scoreFont = scoreCjkFont(scoreText)
 assert.notEqual(scoreFont.file, 'NotoSansSC-full.ttf', 'The routine PDF test must use an actual score subset')
 test('editor text outside score subsets selects the full font without loading its bytes', () => {

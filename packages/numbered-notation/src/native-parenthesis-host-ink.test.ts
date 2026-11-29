@@ -1,9 +1,8 @@
 import { parseM3NDocument } from '@m3n/notation'
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { nativeSvgInk } from './native-ink.js'
 import { layoutNativeScore } from './native-layout.js'
 import { NativeMusicPainter } from './native-music.js'
-import { nativeSvgInk } from './native-ink.js'
 import { nativeStyle } from './native-style.js'
 
 const examples = [
@@ -18,8 +17,8 @@ const examples = [
 ]
 
 describe('instrumental parentheses clear painted host edges', () => {
-  it.each([480, 540, 600, 720])('keeps wrapped Katyusha parentheses inside the music margins at %ipx', width => {
-    const source = readFileSync(new URL('../../../src/scores/katyusha_01.m3n', import.meta.url), 'utf8')
+  it.each([480, 540, 600, 720])('keeps wrapped instrumental parentheses inside the music margins at %ipx', width => {
+    const source = "{4/4}\nN: {inst}" + '1 2 3 4 | '.repeat(12) + '{/}1^^ |||'
     const layout = layoutNativeScore(parseM3NDocument(source), { width, paged: true, pageMargin: 11 })
     let fragments = 0
     for (const system of layout.systems) for (const relation of system.relations) {

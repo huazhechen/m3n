@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { parseM3NDocument } from '@m3n/notation';
 import { expect, it } from 'vitest';
 import { NumberedNotationScore } from './index.js';
 const sources = [
     '{equal-measures=true}\n{4/4}\nN: 1 2 3 4 | (5 6 7 1e 2e 3e 4e 5e) | 1^^ |||\nB: 1d^^ | 5d^^ | 1d^^ |',
-    ...['guo_huo_01.m3n']
-        .map(file => readFileSync(resolve(import.meta.dirname, '../../../src/scores', file), 'utf8')),
+    '{4/4}\nN: ' + '1 2 3 4 | '.repeat(12) + '\nL: ' + '春 天 花 开 '.repeat(12),
 ];
 // Isolate horizontal label placement from adaptive page-capacity selection.
 it.each(sources.map((source, index) => ({ source, index })))('keeps fixed-spacing automatic rows when numbering case $index', ({ source }) => {

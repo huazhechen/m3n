@@ -1,8 +1,8 @@
-import { expect, it } from 'vitest'
-import { scoreEnvelopeBlock, scoreHeightEnvelope, mergeScoreHeightEnvelopes } from './height-envelope.js'
-import { prepareScorePagination } from './pagination.js'
 import { parseM3NDocument } from '@m3n/notation'
+import { expect, it } from 'vitest'
 import { layoutNativeScore } from '../native-layout.js'
+import { mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreHeightEnvelope } from './height-envelope.js'
+import { prepareScorePagination } from './pagination.js'
 
 it('merges asymmetric cores about their shared music centre, preserving total ink bounds', () => {
   const merged = mergeScoreHeightEnvelopes([
@@ -14,10 +14,9 @@ it('merges asymmetric cores about their shared music centre, preserving total in
 })
 
 it('keeps the opening expression below the actual header after precise element placement', async () => {
-  const { readFileSync } = await import('node:fs')
   const { nativeSvgPieces } = await import('../native-ink.js')
   const { nativeHeaderGap } = await import('../native-style.js')
-  const document = parseM3NDocument(readFileSync(new URL('../../../../src/scores/ai_de_li_zan_01.m3n', import.meta.url), 'utf8'))
+  const document = parseM3NDocument("{title=Test}{4/4}\nN: {expression=Andante}1 2 3 4 |||")
   for (const width of [528, 552, 648]) {
     const layout = layoutNativeScore(document, { width, paged: true, pageMargin: 0 })
     const system = layout.systems[0]!

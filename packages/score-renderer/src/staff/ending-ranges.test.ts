@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { analyzeM3N } from '@m3n/notation'
-import { projectStaffDocument } from './staff-document.js'
+import { expect, it, vi } from 'vitest'
 import { findAll, hasClass, textMeasurer } from './layout-svg.js'
 import { planStaffLines } from './line-layout.js'
+import { projectStaffDocument } from './staff-document.js'
 import { engraveStaffSystems } from './staff-system.js'
 
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
-it('starts each repeated ending number anew in The Second Waltz', () => {
-  const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/second_waltz_01.m3n'), 'utf8')).score
+it('starts each repeated ending number anew in independent repeat groups', () => {
+  const score = analyzeM3N("{2/4}\nN: ||: 1 2 |\n---V1\nN: 3 4 :||\n---V2\nN: 5 6 |\n---\nN: ||: 2 3 |\n---V1\nN: 4 5 :||\n---V2\nN: 6 7 |||").score
   const document = projectStaffDocument(score), measure = textMeasurer()
   for (const width of [480, 640, 720]) {
     const lines = planStaffLines(document, width, false, measure, 0.25)

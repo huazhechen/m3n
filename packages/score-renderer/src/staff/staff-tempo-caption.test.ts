@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
-import { projectStaffDocument } from './staff-document.js'
-import { planStaffLines } from './line-layout.js'
-import { engraveStaffSystems } from './staff-system.js'
-import { STAFF_SCALE } from './staff-engine.js'
+import { describe, expect, it, vi } from 'vitest'
 import { findAll, hasClass, SvgGeometry, textContent, textMeasurer } from './layout-svg.js'
+import { planStaffLines } from './line-layout.js'
+import { projectStaffDocument } from './staff-document.js'
+import { STAFF_SCALE } from './staff-engine.js'
+import { engraveStaffSystems } from './staff-system.js'
 
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
@@ -22,18 +20,18 @@ function engrave(source: string, tempoScale = 1) {
 }
 
 describe('staff tempo captions', () => {
-  it('keeps the basic exercises instruction below its section heading and above its own music', () => {
-    const source = readFileSync(resolve(import.meta.dirname, '../../../../src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n'), 'utf8')
+  it('keeps an instruction below its section heading and above its own music', () => {
+    const source = "{4/4}{60qpm}\n===Practice{br}\nN: {text=Switch breath}1 2 3 4 |\n===Other\nN: 5 6 7 1e |||"
     const { document, systems, measure } = engrave(source)
     const node = systems[0]!.node, geometry = new SvgGeometry(node, measure)
-    const instruction = findAll(node, n => hasClass(n, 'dir') && textContent(n) === '快速吹吸切换')
+    const instruction = findAll(node, n => hasClass(n, 'dir') && textContent(n) === 'Switch breath')
     expect(instruction).toHaveLength(1)
     const heading = findAll(node, n => hasClass(n, 'reh'))[0]!
     const tempo = findAll(node, n => hasClass(n, 'tempo'))[0]!
     const first = document.measures[0]!.melody[0]!
     const note = findAll(node, n => n.attributes.id === first.id)[0]!
-    expect(textContent(heading)).toBe('机能训练')
-    expect(textContent(tempo)).not.toContain('快速吹吸切换')
+    expect(textContent(heading)).toBe('Practice')
+    expect(textContent(tempo)).not.toContain('Switch breath')
     expect(geometry.ink(tempo).bottom).toBeLessThan(geometry.ink(heading).top)
     expect(geometry.ink(heading).bottom).toBeLessThan(geometry.ink(instruction[0]!).top)
     expect(geometry.ink(instruction[0]!).bottom).toBeLessThan(geometry.ink(note).top)

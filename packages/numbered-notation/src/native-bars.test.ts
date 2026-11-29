@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { nativeBarMetrics } from './native-horizontal.js'
 import { parseM3NDocument } from '@m3n/notation'
-import { layoutNativeScore } from './native-layout.js'
-import { nativeBarSvg, nativeBarPieces, nativeBarInk, nativeMeasureBarPositions, nativeLaneBarPositions } from './native-bars.js'
+import { describe, expect, it } from 'vitest'
+import { nativeBarInk, nativeBarPieces, nativeBarSvg, nativeLaneBarPositions, nativeMeasureBarPositions } from './native-bars.js'
+import { nativeBarMetrics } from './native-horizontal.js'
 import { nativeSvgInk, nativeSvgPieces } from './native-ink.js'
+import { layoutNativeScore } from './native-layout.js'
 import { DefaultTextMeasurer, type TextMeasurer } from './native-measure.js'
 import { nativeStyle } from './native-style.js'
 
@@ -135,12 +134,12 @@ it('draws a combined repeat with thin bars on both sides of the thick bar', () =
   bars.forEach((bar, index) => expect(Number(bar[1])).toBeCloseTo(geometry.bars[index]!.width, 4))
 })
 
-it.each([480, 720])('merges the two adjacent Turkish March repeats at %ipx', width => {
-  const source = readFileSync(new URL('../../../src/scores/turkish_march_01.m3n', import.meta.url), 'utf8')
+it.each([480, 720])('merges adjacent repeats at %ipx', width => {
+  const source = "{4/4}\nN: ||: 1 2 3 4 :|| ||: 5 6 7 1e :||"
   const score = layoutNativeScore(parseM3NDocument(source), { width, paged: false, textMeasurer: measurer, minimumNoteGap: 9 })
   const merged = score.systems.flatMap(system => system.measures.flatMap((measure, index) =>
     nativeMeasureBarPositions(system.measures, index).filter(bar => bar.kind === 'rptboth').map(() => measure.index + 1)))
-  expect(merged).toEqual([9, 44])
+  expect(merged).toEqual([1])
 })
 
 it('splits adjacent repeats into closing and opening marks across a forced line break', () => {

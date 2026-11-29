@@ -1,10 +1,9 @@
-import { renderNativePages } from './native-svg.js'
-import { scoreVerticalSpacing } from './layout/policy.js'
-import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
+import { describe, expect, it } from 'vitest'
+import { scoreVerticalSpacing } from './layout/policy.js'
 import { layoutNativeScore, repaginateNativeLayout } from './native-layout.js'
 import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
+import { renderNativePages } from './native-svg.js'
 
 describe('tight 8px and loose 16px note spacing', () => {
   const options = { width: 320, pageMargin: 0, paged: true }
@@ -12,7 +11,7 @@ describe('tight 8px and loose 16px note spacing', () => {
     system.measures.map(measure => measure.columns.map(column => column.glyphs.map(glyph => [glyph.id, glyph.x]))))
 
   it('engraves both spacing tiers before selecting a complete layout', () => {
-    const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/por_una_cabeza_01.m3n', import.meta.url), 'utf8'))
+    const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16))
     const before = structuredClone(document), timings: Record<string, number> = {}
     const automatic = layoutNativeScore(document, { ...options, width: 540 }, timings)
     expect([8, 12, 16]).toContain(automatic.options.minimumNoteGap)
@@ -41,8 +40,8 @@ describe('tight 8px and loose 16px note spacing', () => {
   })
 })
 
-it.each([{fixedDo:false,width:480,file:'valsentino_01.m3n'}, {fixedDo:true,width:640,file:'katyusha_01.m3n'}, {fixedDo:false,width:720,file:'flower_dance_01.m3n'}])('isolates projection state between independent layouts ($file, $width, fixedDo=$fixedDo)', ({width,fixedDo,file}) => {
-  const source = readFileSync(new URL('../../../src/scores/'+file,import.meta.url),'utf8')
+it.each([{fixedDo:false,width:480}, {fixedDo:true,width:640}, {fixedDo:false,width:720}])('isolates projection state between independent layouts ($width, fixedDo=$fixedDo)', ({width,fixedDo}) => {
+  const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16)
   const document = parseM3NDocument(source), before = structuredClone(document)
   const settings = {width,pageMargin:0,paged:true,fixedDo}, timings: Record<string,number> = {}
   const automatic = layoutNativeScore(document,settings,timings)

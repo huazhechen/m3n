@@ -12,6 +12,11 @@
 - When a task is complete and verification is finished, create a Git commit immediately. Do not wait for a separate request to commit.
 - Do not start a development server for the user unless the user explicitly asks for one.
 
+## Functional Tests
+
+- Use small, synthetic scores to test notation, playback, formatting, layout, and rendering behavior. Do not import actual songs or freeze their pitches, lyrics, measure counts, or content hashes in functional tests.
+- Keep musical content edits independent of feature regression tests. Catalog/resource integration checks may inspect shipped files for consistency; manual score review and visual audits remain separate from functional tests.
+
 ## Shared Layout Architecture
 
 - Numbered and staff notation must share width selection, line breaking, page-constrained cost solving, refinement/fallback orchestration, and scoring algorithms. Implement algorithmic optimizations once in the shared layer and verify both notations.

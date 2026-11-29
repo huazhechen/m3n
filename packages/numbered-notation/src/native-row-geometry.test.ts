@@ -1,12 +1,11 @@
-import { expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
 import { parseM3NDocument } from '@m3n/notation'
+import { expect, it } from 'vitest'
+import { nativeAnnotationPieces, nativeAnnotationSvg } from './native-annotations.js'
+import { nativeSvgInk } from './native-ink.js'
 import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
 import { NumberedTextMeasurementCache } from './native-measure.js'
-import { nativeSvgInk } from './native-ink.js'
-import { nativeAnnotationPieces, nativeAnnotationSvg } from './native-annotations.js'
-import { NativeSymbols } from './native-symbols.js'
 import { nativeLayoutQuality } from './native-quality.js'
+import { NativeSymbols } from './native-symbols.js'
 
 it('publishes continuous coordinates when one numeric row exceeds a paged canvas', () => {
   const chord=Array.from({length:40},(_,index)=>String(index%7+1)).join(' ')
@@ -19,7 +18,7 @@ it('publishes continuous coordinates when one numeric row exceeds a paged canvas
 })
 
 it('shares resolved lyric geometry with precise pagination', () => {
-  const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/xing_xing_dian_deng_01.m3n', import.meta.url), 'utf8'))
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '\nL: ' + '春 天 花 开 '.repeat(12))
   const timings: Record<string, number> = {}
   const layout = layoutNativeScore(document, { numericLayout: true, width: 558, minimumNoteGap: 8, paged: true, pageMargin: 0 }, timings)
   expect(timings.measureHeightBuilds ?? 0).toBe(0)
@@ -65,7 +64,7 @@ it('keeps row-cache output identical to uncached geometry evaluation', async () 
   const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
   const { cacheNativeHorizontal, nativeHorizontalSpacing } = await import('./native-horizontal.js')
   const templates = new Map()
-  const source = readFileSync(new URL('../../../src/works/snail-mushroom-waves.m3n', import.meta.url), 'utf8')
+  const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '\nL: ' + '春 天 花 开 '.repeat(12)
   const document = parseM3NDocument(source)
   const options = {numericLayout:true,width:624,paged:true,pageMargin:0,minimumNoteGap:8}
   const cached=layoutNativeScore(document,options)

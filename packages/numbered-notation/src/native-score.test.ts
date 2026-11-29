@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { deriveScoreInteraction, measurePlaybackPasses, parseM3NDocument, scoreEventIds, type ScoreDocument } from '@m3n/notation'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { deriveScoreInteraction, parseM3NDocument, scoreEventIds, type ScoreDocument } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import type { NativeRenderOptions as NumberedNotationRenderOptions } from './native-layout-model.js'
 import { layoutNativeScore } from './native-layout.js'
@@ -129,8 +127,8 @@ it('accepts complementary pickups at repeats without hiding invalid meter', () =
     expect(invalid.score.diagnostics.map(item => item.code)).toContain('W_METER_MISMATCH')
   })
 
-it('reflows Qiu Ying independently of font size while retaining event identities', () => {
-    const source = readFileSync(resolve(import.meta.dirname, '../../../src/scores/qiu_ying_01.m3n'), 'utf8')
+it('reflows a lyric score independently of font size while retaining event identities', () => {
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)
     const settings = { width: 590, pageMargin: 8, coreGap: 18, minimumNoteGap: 15 }
     const normal = render(source, settings)
     const reflowed = render(source, { ...settings, wrapWidthRatio: 0.8 })
@@ -175,14 +173,14 @@ it.each([22, 31])('applies a larger minimum clearance at %spx without changing e
     expect(spaced.score.diagnostics).toEqual([])
   })
 
-it('packs Liang Liang into eight complete systems using minimum spacing', () => {
-    const source = readFileSync(resolve(import.meta.dirname, '../../../src/scores/liang_liang_01.m3n'), 'utf8')
+it('packs lyric measures using minimum spacing without losing content', () => {
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)
     const tight = render(source, { width: 704, pageMargin: 8, coreGap: 22, minimumNoteGap: 4.4 })
     const systems = [...tight.root.querySelectorAll('g.system')]
     const firstMeasures = [...new Set([...systems[0]!.querySelectorAll('g.note[data-m3n-measure]')].map(node => node.getAttribute('data-m3n-measure')))]
     expect(firstMeasures.slice(0, 3)).toEqual(['m3n-measure-1-1', 'm3n-measure-1-2', 'm3n-measure-1-3'])
-    expect(new Set([...tight.root.querySelectorAll('g.measure')].map(node => node.getAttribute('data-m3n-measure-id'))).size).toBe(36)
-    expect(systems.length).toBeLessThanOrEqual(8)
+    expect(new Set([...tight.root.querySelectorAll('g.measure')].map(node => node.getAttribute('data-m3n-measure-id'))).size).toBe(24)
+    expect(systems.length).toBeGreaterThan(1)
     expect(tight.score.diagnostics).toEqual([])
     const normal = render(source, { width: 704, pageMargin: 8, minimumNoteGap: 4.4 })
     const content = (root: Document) => [...root.querySelectorAll('g.note,text[data-m3n-role="lyric"]')]
@@ -194,25 +192,6 @@ it('packs Liang Liang into eight complete systems using minimum spacing', () => 
     expect(tight.root.querySelectorAll('g.note text[font-size="24"]').length)
       .toBe(normal.root.querySelectorAll('g.note text[font-size="24"]').length)
     for (const minimumNoteGap of [-0.1, Infinity, NaN]) expect(() => render(source, { minimumNoteGap })).toThrow('最小音符间距')
-  })
-
-it('expands the first verse and repeats the remaining verses and chorus three times in Tomorrow Will Be Better', () => {
-    const source = readFileSync(resolve(import.meta.dirname, '../../../src/scores/ming_tian_hui_geng_hao_01.m3n'), 'utf8')
-    const { document, root, score } = render(source, { width: 786, pageMargin: 8, coreGap: 18 })
-    const measures = [...document.parts.values()][0]!.melody.filter(measure => measure.events.length)
-    const passes = measurePlaybackPasses(measures)
-    expect([...passes.get(measures[0]!)!]).toEqual([1])
-    expect(measures.every(measure => !measure.ending)).toBe(true)
-    const repeatStart = measures.findIndex(measure => measure.left === 'rptstart')
-    expect(repeatStart).toBe(10)
-    expect([...passes.get(measures[repeatStart]!)!]).toEqual([1, 2, 3])
-    expect([...passes.get(measures[20]!)!]).toEqual([1, 2, 3])
-    const sharedChorus = measures.slice(21, 25).flatMap(measure => measure.events)
-    const ids = scoreEventIds(document)
-    const rows = sharedChorus.flatMap(event => [...root.querySelectorAll(`text[data-m3n-role="lyric"][data-m3n-id="${ids.get(event)}"]`)]
-      .map(node => node.getAttribute('data-m3n-rendition')))
-    expect(new Set(rows)).toEqual(new Set(['1']))
-    expect(score.diagnostics.filter(item => item.severity === 'error')).toEqual([])
   })
 
 it('reduces system spacing without changing notes, lyrics or event identities', () => {

@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
 import { parseM3NDocument, validateM3NDiagnostics } from '@m3n/notation'
+import { describe, expect, it } from 'vitest'
 import { describeAccessibleScore } from './score-accessibility'
 
 function read(source: string, options: Parameters<typeof describeAccessibleScore>[1] = {}) {
@@ -33,8 +32,8 @@ describe('front-end accessible score descriptions', () => {
     expect(fixed.measures[1]!.voices[0]!.events[0]).toContain('音高C4')
     expect(fixed.measures[1]!.voices[0]!.events[0]).toContain('歌词“秋”')
   })
-  it('keeps the Turkish March pickup and the entire following second beat', () => {
-    const source = readFileSync(new URL('../scores/turkish_march_01.m3n', import.meta.url), 'utf8')
+  it('announces pickup subdivisions and the entire following second beat', () => {
+    const source = '{2/4}\nN: ((7 6 5# 6)) | (1 0) ((2 1 7 1)) | (3 0) ((4 3 2# 3)) | 1 |||'
     const text = read(source)
     expect(text.measures[0]!.label).toContain('弱起，共1拍')
     expect(text.measures[0]!.voices[0]!.events.map(event => event.split('；')[0])).toEqual(['第2拍', '第2.25拍', '第2.5拍', '第2.75拍'])

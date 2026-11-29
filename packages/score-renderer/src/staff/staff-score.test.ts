@@ -1,21 +1,19 @@
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 // @vitest-environment jsdom
+import { analyzeM3N } from '@m3n/notation'
+import * as pageBounds from '@m3n/numbered-notation/layout'
+import { planScoreTier, scoreLayoutConfig, scorePhysicalSpacing, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { describe, expect, it, vi } from 'vitest'
+import { textMeasurer, xml } from './layout-svg.js'
+import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from './line-layout.js'
+import { projectStaffDocument } from './staff-document.js'
+import { prepareStaffScore } from './staff-score.js'
+import * as staffBounds from './staff-system-lower-bound.js'
+import { engraveStaffSystems } from './staff-system.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // jsdom has no SVG character-position API; compare engraving before browser
 // text resolution here. Full PDF parity covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: vi.fn() }))
-import { planScoreTier, scorePhysicalSpacing, scoreLayoutConfig, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
-import { analyzeM3N } from '@m3n/notation'
-import { prepareStaffScore } from './staff-score.js'
-import { projectStaffDocument } from './staff-document.js'
-import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from './line-layout.js'
-import { engraveStaffSystems } from './staff-system.js'
-import { textMeasurer, xml } from './layout-svg.js'
-import * as staffBounds from './staff-system-lower-bound.js'
-import * as pageBounds from '@m3n/numbered-notation/layout'
 
 it('retains each written source identity when a displayed note covers tied continuations', async () => {
   for (const order of ['', '{order=A,A@D5}\n===A\n']) {
@@ -77,7 +75,7 @@ it('completes the exact long plan when optional attachment bounds cannot be prep
 })
 
 it('prepares exact staff plans before engraving and preserves full geometry under delayed completion', async () => {
-  const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/bai_hua_lin_01.m3n'), 'utf8')).score
+  const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
   const render = await prepareStaffScore(score, { width: 606 })
   const lower = render.prepareMeasurement().lowerBound
   const expected = await prepareStaffScore(score, { width: 606 })
@@ -138,7 +136,7 @@ describe('staff page packing', () => {
   })
 
   it('compares all minimum tiers using the same physical spacing objective', async () => {
-    const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/mo_li_hua_01.m3n'), 'utf8')).score
+    const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
     const info = (await prepareStaffScore(score, { width: 768 })).layoutInfo()
     expect(info.pageCount).toBe(1)
     for (const spacing of scoreLayoutConfig.staff.noteGapCandidates) {
@@ -201,7 +199,7 @@ describe('staff page packing', () => {
   })
 
   it('caches candidate layouts without mutating input or changing pagination geometry', async () => {
-    const source = readFileSync(resolve(import.meta.dirname, `../../../../src/scores/turkish_march_01.m3n`), 'utf8')
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||'
     const score = analyzeM3N(source).score
     const before = structuredClone(score)
     const prepared = await prepareStaffScore(score, { width: 550 })
@@ -222,7 +220,7 @@ describe('staff page packing', () => {
 })
 
 it('screens horizontal quality without changing a completed staff layout', async () => {
-  const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/mo_li_hua_01.m3n'), 'utf8')).score
+  const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
   for (const width of [528, 624, 768]) {
     const render = await prepareStaffScore(score, { width })
     expect(render.canExceedQuality(0)).toBe(true)
@@ -234,8 +232,8 @@ it('screens horizontal quality without changing a completed staff layout', async
     expect(render.canExceedQuality(1 / (1 + actual.quality.totalCost))).toBe(true)
   }
 })
-it.each(['yan_hua_yi_leng_01', 'qing_niao_01'])('avoids an isolated final system in %s at fixed width', async name => {
-  const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, `../../../../src/scores/${name}.m3n`), 'utf8')).score
+it('avoids an isolated final system at fixed width', async () => {
+  const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
   const before = structuredClone(score)
   const prepared = await prepareStaffScore(score, { width: 640 })
   const info = prepared.layoutInfo()

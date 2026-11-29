@@ -1,15 +1,14 @@
 import { parseM3NDocument } from '@m3n/notation';
-import { readFileSync } from 'node:fs';
-import { describe,expect,it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { measureNativeControl } from './native-controls.js';
+import { nativeBarMetrics, nativeHorizontalSpacing, nativeMeasureBars, placeNativeHorizontal } from './native-horizontal.js';
 import { nativeSvgInk } from './native-ink.js';
 import { layoutNativeScore } from './native-layout.js';
 import { DefaultTextMeasurer, type TextMeasurer } from './native-measure.js';
+import { projectNativeScore } from './native-model.js';
 import { nativeNavigationGlyph } from './native-navigation-glyphs.js';
 import { measureNativeNavigation } from './native-navigation.js';
 import { NativeSymbols } from './native-symbols.js';
-import { nativeBarMetrics, nativeHorizontalSpacing, nativeMeasureBars, placeNativeHorizontal } from './native-horizontal.js';
-import { projectNativeScore } from './native-model.js';
 // The music's measured axis is -8px. Navigation has a different ascent/descent
 // ratio, a left overhang and ink extending beyond its advance width.
 const measurer: TextMeasurer = { measureText(text, style) {
@@ -19,10 +18,10 @@ const measurer: TextMeasurer = { measureText(text, style) {
         return { w: text.length * style.fontSize * 0.6, advance: 26, inkLeft: -2, inkRight: 30, h: 9, baseline: 6 };
     } };
 describe('measured navigation geometry', () => {
-    it.each([false, true])('shares Flower Dance bars 26–27 while preserving D.S. clearance (equalMeasures=%s)', equalMeasures => {
-        const source = readFileSync(new URL('../../../src/scores/flower_dance_01.m3n', import.meta.url), 'utf8');
+    it.each([false, true])('shares adjacent closing and opening repeat bars while preserving D.S. clearance (equalMeasures=%s)', equalMeasures => {
+        const source = '{4/4}\nN: {segno}1 2 3 4 | 1 2 3 4{tocoda} | 1 2 3 4{ds} ||\n---\nN: ||: {coda}((1 2 3 4)) 2 3 4 :|| 1^^ |||';
         const projection = projectNativeScore(parseM3NDocument(source), {textMeasurer:measurer});
-        const measures = projection.measures.slice(25, 27), exit = measures[0]!, entry = measures[1]!;
+        const measures = projection.measures.slice(2, 4), exit = measures[0]!, entry = measures[1]!;
         const options = {equalMeasures, minimumNoteGap:9};
         for (const width of [0, 400]) {
             const minimum = nativeHorizontalSpacing(measures, options).minimumWidth;
@@ -43,8 +42,8 @@ describe('measured navigation geometry', () => {
         expect(nativeMeasureBars([entry], 0).opening).toBe(true);
         expect(projection.measures.at(-1)!.source.right).toBe('end');
     });
-    it.each([320,600,800])('keeps Flower Dance Coda clear of its first sixteenth at %spx', width => {
-        const source = readFileSync(new URL('../../../src/scores/flower_dance_01.m3n', import.meta.url), 'utf8');
+    it.each([320,600,800])('keeps Coda clear of its first sixteenth at %spx', width => {
+        const source = '{4/4}\nN: {segno}1 2 3 4 | 1 2 3 4{tocoda} | 1 2 3 4{ds} ||\n---\nN: ||: {coda}((1 2 3 4)) 2 3 4 :|| 1^^ |||';
         for (const equalMeasures of [false, true]) {
             const layout = layoutNativeScore(parseM3NDocument(source), {width,paged:false,equalMeasures,minimumNoteGap:9,textMeasurer:measurer});
             const note = layout.projection.glyphs.find(glyph => glyph.controls.some(control => control.kind === 'coda'))!;

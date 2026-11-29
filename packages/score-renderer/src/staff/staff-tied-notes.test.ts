@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { analyzeM3N, compileScorePerformance, scoreEventIds } from '@m3n/notation'
+import { describe, expect, it } from 'vitest'
+import { SvgGeometry, xml } from './layout-svg.js'
 import { projectStaffDocument } from './staff-document.js'
 import { createStaffMeasure, drawStaffMeasure } from './staff-engine.js'
-import { SvgGeometry, xml } from './layout-svg.js'
 
 const measureText = () => ({ width: 0, left: 0, right: 0, ascent: 0, descent: 0 })
 describe('display-only tied note reduction', () => {
@@ -65,10 +63,10 @@ describe('display-only tied note reduction', () => {
     expect(make(true)).toEqual(make(false))
   })
 
-  it('combines only the first two beats of the real training measures 19 and 20', () => {
-    const source = readFileSync(resolve(import.meta.dirname, '../../../../src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n'), 'utf8')
+  it('combines tied beats while keeping a following trill independent', () => {
+    const source = "{4/4}\nN: 1~ 1~ 1^{tr} | 2~ 2~ 2^{tr} |||"
     const projected = projectStaffDocument(analyzeM3N(source).score)
-    for (const index of [18, 19]) {
+    for (const index of [0, 1]) {
       const notes = projected.measures[index]!.melody
       expect(notes.map(note => [note.onset, note.beats])).toEqual([[0, 2], [2, 2]])
       expect(notes[0]!.sources).toHaveLength(2)

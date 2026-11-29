@@ -1,19 +1,17 @@
 import { scoreLayoutConfig, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { staffMusicSize } from './staff-music-font.js'
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
-import { prepareStaffScore } from './staff-score.js'
-import { projectStaffDocument, splitStaffMeasure } from './staff-document.js'
-import { readXml, findAll, nodes, hasClass, SvgGeometry, textMeasurer, element, overlapsX } from './layout-svg.js'
-import { arrangeStaffSystem, systemDistance, type StaffSystem } from './system-layout.js'
-import { createStaffMeasure, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
+import { describe, expect, it, vi } from 'vitest'
+import { element, findAll, hasClass, nodes, overlapsX, readXml, SvgGeometry, textMeasurer } from './layout-svg.js'
 import { planStaffLines, prepareStaffLineGraph, type StaffMeasureMinimum } from './line-layout.js'
-import { engraveStaffSystems } from './staff-system.js'
+import { projectStaffDocument, splitStaffMeasure } from './staff-document.js'
+import { createStaffMeasure, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
 import { staffHeader } from './staff-header.js'
+import { prepareStaffScore } from './staff-score.js'
+import { engraveStaffSystems } from './staff-system.js'
+import { arrangeStaffSystem, systemDistance, type StaffSystem } from './system-layout.js'
+vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
 
 async function prepare(source: string, width = 720) {
@@ -267,7 +265,7 @@ describe('staff layout contract', () => {
       expect(overlapsX(a, b) && a.top < b.bottom && b.top < a.bottom).toBe(false)
   })
   it('keeps transformed ending strokes in ordinary collision ink', () => {
-    const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/zhi_ai_li_si_01.m3n'), 'utf8')).score
+    const score = analyzeM3N("{2/4}\nN: ||: 1 2 |\n---V1\nN: 3 4 :||\n---V2\nN: 5 6 |\n---\nN: ||: 2 3 |\n---V1\nN: 4 5 :||\n---V2\nN: 6 7 |||").score
     const document = projectStaffDocument(score), measure = textMeasurer()
     const lines = planStaffLines(document, 640, false, measure, 0.25)
     const systems = engraveStaffSystems(document, lines, 640, measure, 0.25, false)
@@ -282,8 +280,8 @@ describe('staff layout contract', () => {
     })
     expect(system.edgePieces.every(piece => piece.gap === scoreLayoutConfig.staff.attachmentGap)).toBe(true)
   })
-  it('keeps half the local lyric core gap between Ai Ru Chao Shui lyrics and the next row ending strokes', async () => {
-    const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/ai_ru_chao_shui_01.m3n'), 'utf8')).score
+  it('keeps half the local lyric core gap between lyrics and the next row ending strokes', async () => {
+    const score = analyzeM3N("{2/4}\nN: ||: 1 2 | {br}3 4 |\nL1: 春天花开\nL2: 秋天叶落\n---V1\nN: 5 6 :||\nL: 天空\n---V2\nN: 6 7 |||\nL: 大地").score
     const info = (await prepareStaffScore(score, { width: 720 })).layoutInfo()
     const document = projectStaffDocument(score), measure = textMeasurer()
     const musicWidth = info.availableWidth + scoreLayoutConfig.staff.contentEdgeInset
@@ -345,8 +343,8 @@ describe('staff layout contract', () => {
     const document = projectStaffDocument(analyzeM3N('{4/4}\nN: {rest=4} | 1 2 3 4 |||').score)
     expect(document.measures.map(m => m.number)).toEqual([1, 5])
   })
-  it('reserves the multi-rest bar after the opening signatures in Second Waltz', () => {
-    const score = analyzeM3N(readFileSync(resolve(import.meta.dirname, '../../../../src/scores/second_waltz_01.m3n'), 'utf8')).score
+  it('reserves the multi-rest bar after the opening signatures', () => {
+    const score = analyzeM3N("{key=G}{3/4}\nN: {rest=4} | 1 2 3 |||").score
     const document = projectStaffDocument(score), measure = textMeasurer()
     for (const width of [320, 545, 550, 555, 720]) {
       const lines = planStaffLines(document, width, false, measure, 0.25)
@@ -371,7 +369,7 @@ describe('staff layout contract', () => {
           expect(bar.right + 7).toBeLessThanOrEqual(geometry.ink(barline).left)
         }
       }
-      expect(count).toBe(3)
+      expect(count).toBe(1)
     }
   })
   it('splits a dense measure at shared beats without losing original events', async () => {
@@ -438,8 +436,8 @@ describe('staff layout contract', () => {
     expect(() => render.pageCount(true)).toThrow('单个五线谱谱行')
     expect(() => render(true)).toThrow('单个五线谱谱行')
   })
-  it('replans final line-context widths instead of overflowing Flower Dance', async () => {
-    const source = readFileSync(resolve(import.meta.dirname, `../../../../src/scores/flower_dance_01.m3n`), 'utf8')
+  it('replans final line-context widths without overflowing the row', async () => {
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||'
     const render = await prepare(source, 700)
     for (const page of render.layoutInfo().pages)
       for (const system of page.systems) expect(system.ink.right).toBeLessThanOrEqual(701)

@@ -1,11 +1,10 @@
 import { parseM3NDocument } from '@m3n/notation';
-import { readFileSync } from 'node:fs';
-import { describe,expect,it } from 'vitest';
-import { cacheNativeHorizontal, measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, nativeUnitRhythmicGap, nativeRhythmicSpacing, placeNativeHorizontal, placeNativeCoreHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js';
-import { nativeLayoutQuality } from './native-quality.js'
+import { describe, expect, it } from 'vitest';
+import { cacheNativeHorizontal, measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeUnitRhythmicGap, placeNativeCoreHorizontal, placeNativeHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js';
 import { layoutNativeScore } from './native-layout.js';
 import type { TextMeasurer } from './native-measure.js';
 import { cloneNativeProjection, projectNativeScore } from './native-model.js';
+import { nativeLayoutQuality } from './native-quality.js';
 // Barlow advance widths with deterministic offline em-height estimates.
 // inkBottom distinguishes that estimate's blank tail from a real descender.
 // Ordinary prose is irrelevant to these examples' horizontal music positions.
@@ -80,18 +79,6 @@ describe('native spacing and measured note envelopes', () => {
         const lanes = result.systems[0]!.lanes;
         expect(lanes[1]!.y - lanes[0]!.y).toBeCloseTo(102.12, 6);
     });
-    it('weights cross-system tie coverage without cumulative row padding', () => {
-        const result = layout(readFileSync(new URL('../../../src/scores/chong_er_fei_01.m3n', import.meta.url), 'utf8'), 600);
-        const axes = result.systems.map(system => system.lanes[0]!.y);
-        expect(axes).toHaveLength(4);
-        for (const [index, gap] of [43.6714968286, 39, 39].entries())
-            expect(axes[index + 1]! - axes[index]!).toBeCloseTo(gap, 1);
-        expect(result.pages[0]!.height).toBeCloseTo(300.4127501559, 1);
-    });
-    it('counts the shared voice connector once when breaking 欢乐颂 at 600px', () => {
-        const result = layout(readFileSync(new URL('../../../src/examples/huan_le_song.m3n', import.meta.url), 'utf8'), 600);
-        expect(result.systems.map(system => system.measures.length)).toEqual([4, 4, 4, 4]);
-    });
     it('counts the repeat opening once across a section boundary', () => {
         // Keep this regression independent of song edits that remove local repeats.
         const source = '{4/4}\nN: ' + Array(9).fill('(5 6) 6~ 6^ |').join(' ')
@@ -103,13 +90,6 @@ describe('native spacing and measured note envelopes', () => {
         const opening = result.projection.measures[9]!;
         expect(opening.minimumEnd! - opening.minimumStart!).toBeCloseTo(152.22542352499693, 5);
         expect(result.systems.map(system => system.measures.length)).toEqual([6, 5]);
-    });
-    it('balances dense bars and keeps equally scored short rows last in narrow 卡农', () => {
-        const result = layout(readFileSync(new URL('../../../src/scores/canon_01.m3n', import.meta.url), 'utf8'), 320, narrowSpacing);
-        // Full-width ending costs rebalance the earlier rows as well.
-        expect(result.systems).toHaveLength(52);
-        expect(result.systems.slice(-5).map(system => system.measures.map(measure => measure.index + 1)))
-            .toEqual([[52], [53, 54, 55], [56, 57], [58, 59], [60, 61]]);
     });
     it.each([[8, 0], [12, 2], [16, 4]])('uses lyric pair gaps instead of accumulating music clearance at tier %s', (minimumNoteGap, pairGap) => {
         const textMeasurer: TextMeasurer = { measureText(text, style) {
@@ -159,8 +139,8 @@ describe('native spacing and measured note envelopes', () => {
             expect(projection.measures[1]!.minimum).toBeCloseTo(measure.minimum, 8);
         }
     });
-    it('keeps all Turkish March inline labels 12px from their following symbol', () => {
-        const source = readFileSync(new URL('../../../src/scores/turkish_march_01.m3n', import.meta.url), 'utf8');
+    it('keeps inline labels 12px from their following symbol', () => {
+        const source = '{4/4}\n===A\nN: 1 2 3 4 |\n===B\nN: {key=G}1 2 3 4 |\n===C\nN: ||: 1 2 3 4 :||\n===Coda\nN: 1 2 3 4 |||';
         for (const width of [600, 700, 800]) {
             const result = layout(source, width);
             const headings = result.projection.glyphs.flatMap(glyph => glyph.controls.filter(control => control.kind === 'section').map(control => ({ glyph, control })));

@@ -1,18 +1,17 @@
-import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
-import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
-import { layoutNativeScore, measureNativeLayout, prepareNativeMeasurement, NativeLayoutTask } from './native-layout.js'
+import { expect, it } from 'vitest'
+import { scorePageCost } from './layout/quality.js'
+import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
+import { layoutNativeScore, measureNativeLayout, NativeLayoutTask, prepareNativeMeasurement } from './native-layout.js'
 import { NumberedTextMeasurementCache } from './native-measure.js'
 import { nativeLayoutQuality } from './native-quality.js'
-import { scorePageCost } from './layout/quality.js'
 import { renderNativePages } from './native-svg.js'
 
-const source = readFileSync(new URL('../../../src/scores/bai_hua_lin_01.m3n', import.meta.url), 'utf8')
+const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)
 const options = { width: 564, paged: true, pageMargin: 0 }
 
-it.each(['bai_hua_lin_01', 'ai_ru_chao_shui_01', 'yue_ding_01'])('completes interleaved exact width plans for %s with independent geometry and safe lower costs', file => {
-  const document = parseM3NDocument(readFileSync(new URL(`../../../src/scores/${file}.m3n`, import.meta.url), 'utf8')), layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
+it('completes interleaved exact width plans with independent geometry and safe lower costs', () => {
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)), layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const plans = [528, 606, 624, 720].map(width => ({ width,
     plan: prepareNativeMeasurement(document, { ...options, width, layoutTask, textMeasurementCache }) }))
   try {
@@ -30,7 +29,7 @@ it.each(['bai_hua_lin_01', 'ai_ru_chao_shui_01', 'yue_ding_01'])('completes inte
   } finally { for (const { plan } of plans) plan.dispose() }
 })
 
-it('compares complete White Birch paper and spacing costs and preserves the selected geometry', () => {
+it('compares complete paper and spacing costs and preserves the selected geometry', () => {
   const document = parseM3NDocument(source), before = structuredClone(document)
   const fixed = [8, 12, 16].map(minimumNoteGap => layoutNativeScore(document,
     {...options, minimumNoteGap, lineDensityTarget: minimumNoteGap === 16 ? .5 : 2/3}))
@@ -49,7 +48,7 @@ it('compares complete White Birch paper and spacing costs and preserves the sele
   expect(document).toEqual(before)
 })
 
-it('keeps White Birch horizontal geometry identical in paged and continuous display', () => {
+it('keeps horizontal geometry identical in paged and continuous display', () => {
   const document = parseM3NDocument(source)
   const paged = layoutNativeScore(document, options)
   const continuous = layoutNativeScore(document, { ...options, paged: false })
@@ -67,7 +66,7 @@ it('keeps White Birch horizontal geometry identical in paged and continuous disp
 })
 
 it('keeps the tight tier when the loose spacing benefit cannot offset an extra page', () => {
-  const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/li_hua_you_kai_fang_01.m3n', import.meta.url), 'utf8'))
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(64) + '\nL: ' + '春 天 花 开 '.repeat(64))
   const settings = { ...options, width: 528 }
   const tight = layoutNativeScore(document, { ...settings, minimumNoteGap: 8, lineDensityTarget: 2/3 })
   const loose = layoutNativeScore(document, { ...settings, minimumNoteGap: 16, lineDensityTarget: .5 })
@@ -110,8 +109,7 @@ it('returns complete exact geometry or rejects the entire width under a combined
 })
 
 it('preserves exact quality and SVG when fixed plans omit their unused row snapshots', () => {
-  for (const score of [source, ...['ban_yin_jie_kou_qin_ji_ben_gong_01', 'meng_huan_qu_01'].map(file =>
-    readFileSync(new URL(`../../../src/scores/${file}.m3n`, import.meta.url), 'utf8'))]) {
+  for (const score of [source, '{4/4}\nN: ' + '[123:2] 4 5 | '.repeat(8)]) {
     const document = parseM3NDocument(score), settings = { ...options, width: 606 }
     const direct = layoutNativeScore(document, settings)
     // Full rendering always uses exact geometry. This scope retains the old

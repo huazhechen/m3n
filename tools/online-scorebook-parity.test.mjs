@@ -10,11 +10,11 @@ import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 
 test('reader, online and local PDF paths share safe width selection; staff reader matches local measurement', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-pdf-parity-'))
-  const files = ['xiao_xing_xing_01.m3n', 'hong_he_gu_01.m3n']
-  const sources = ['{title=小星星}{key=C}{4/4}\nN: 1 1 5 5 | 6 6 5^ |||', '{title=红河谷}{key=C}{4/4}\nN: 5d 1 3 3 | 2 1 2^ |||']
+  const files = ['first.m3n', 'second.m3n']
+  const sources = ['{title=测试一}{key=C}{4/4}\nN: 1 2 3 4 | 5 6 7^ |||', '{title=测试二}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
   const plan = { title: '测试谱集', page: { width: 794, height: 1123 }, contents: { rowHeightEm: 1.25 },
     sections: [{ id: 'basics', title: '基础练习曲', reorderForSharing: false }],
-    entries: files.map((file, index) => ({ id: String(index), file, title: ['小星星', '红河谷'][index], section: 'basics' })) }
+    entries: files.map((file, index) => ({ id: String(index), file, title: ['测试一', '测试二'][index], section: 'basics' })) }
   const fontAssets = browserTestFontAssets(root, { fontFile: join(temp, 'bundle/fixture-font.ttf') })
   let browser
   try {
@@ -123,11 +123,11 @@ test('reader, online and local PDF paths share safe width selection; staff reade
 
 test('both notations reorder a chapter around a solo-only work with identical bounded and exhaustive PDFs', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-reordered-book-'))
-  const files = ['xiao_xing_xing_01.m3n', 'solo-fixture.m3n', 'hong_he_gu_01.m3n']
-  const sources = ['{title=小星星}{key=C}{4/4}\nN: 1 1 5 5 | 6 6 5^ |||', '{title=独占曲目}{key=C}{4/4}\nN: 1 2 3 4 |||', '{title=红河谷}{key=C}{4/4}\nN: 5d 1 3 3 | 2 1 2^ |||']
+  const files = ['first.m3n', 'solo-fixture.m3n', 'second.m3n']
+  const sources = ['{title=测试一}{key=C}{4/4}\nN: 1 2 3 4 | 5 6 7^ |||', '{title=独占曲目}{key=C}{4/4}\nN: 1 2 3 4 |||', '{title=测试二}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
   const plan = { title: '测试谱集', page: { width: 794, height: 1123 }, contents: { rowHeightEm: 1.25 },
     sections: [{ id: 'basics', title: '基础练习曲', reorderForSharing: true }],
-    entries: files.map((file, index) => ({ id: String(index), file, title: ['小星星', '独占曲目', '红河谷'][index],
+    entries: files.map((file, index) => ({ id: String(index), file, title: ['测试一', '独占曲目', '测试二'][index],
       section: 'basics', sharePage: index !== 1 })) }
   const fontAssets = browserTestFontAssets(root, { fontFile: join(temp, 'bundle/fixture-font.ttf') })
   let browser

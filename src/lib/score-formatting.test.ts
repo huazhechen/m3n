@@ -1,25 +1,16 @@
-import { readFileSync } from 'node:fs'
 import type { ScoreMeasure } from '@m3n/notation'
 import { formatM3N, normalizeSectionBarlines, parseM3NDocument, resolveScorePitches, validateM3NDiagnostics } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 
-// Syntax edge cases live in notation/m3n-format and formatting/stages.
-// Keep distinct real arrangements here; corpus validity/content and both
-// notation projections have their own complete-library contracts.
-const cases = ([
-  ['ban_yin_jie_kou_qin_ji_ben_gong_01.m3n', 'long exercises and explicit breaks'],
-  ['badinerie_bwv1067_01.m3n', 'dense rhythms'],
-  ['dan_huang_guan_bo_er_ka_01.m3n', 'tuplet expressions'],
-  ['flower_dance_01.m3n', 'instrumental navigation'],
-  ['mozart_k545_01.m3n', 'long classical arrangement'],
-  ['turkish_march_01.m3n', 'repeats and inline controls'],
-  ['ming_tian_hui_geng_hao_01.m3n', 'repeated verses'],
-  ['liang_liang_01.m3n', 'lyrics and tied events'],
-  ['guo_huo_01.m3n', 'lyric alignment'],
-  ['qiu_ying_01.m3n', 'lyric phrasing'],
-  ['you_raise_me_up_01.m3n', 'English lyrics and repeated transposed visits'],
-  ['valsentino_01.m3n', 'chromatic instrumental music'],
-] as const).map(([file, feature]) => ({ file, feature, source: readFileSync(new URL(`../scores/${file}`, import.meta.url), 'utf8') }))
+// Keep integration checks independent of the editable song library.
+const cases = [
+  { feature: 'explicit breaks', source: '{4/4}\nN: 1 2 3 4 | {br}5 6 7 1e |||' },
+  { feature: 'tuplet expressions', source: '{4/4}\nN: {mf}[123:2] 4 5 |||' },
+  { feature: 'navigation', source: '{2/4}\nN: {segno}1 2 | 3 4{tocoda} |\n---\nN: 5 6{ds} ||\n---\nN: {coda}7 1e |||' },
+  { feature: 'repeated verses and endings', source: '{2/4}\nN: ||: 1 2 |\nL1: 春天\nL2: 秋天\n---V1\nN: 3 4 :||\n---V2\nN: 5 6 |||' },
+  { feature: 'ties and lyrics', source: '{2/4}\nN: 1~ 1 | 2 3 |||\nL: 春天好' },
+  { feature: 'transposed visits', source: '{key=C}{2/4}{order=A,A@Db5}\n===A\nN: 1 2 |||\nL1: One two\nL2: Three four' },
+]
 
 /** Preserve every engraved event, including separate tied notes and rests. */
 function musicalMeaning(source: string) {
@@ -50,15 +41,15 @@ function musicalMeaning(source: string) {
 }
 
 describe('representative score formatting integration', () => {
-  it.each(['turkish_march_01.m3n', 'second_waltz_01.m3n'])('retains the required opening repeat in %s', file => {
-    const source = readFileSync(new URL(`../scores/${file}`, import.meta.url), 'utf8')
+  it('retains a repeat after preceding music', () => {
+    const source = '{2/4}\nN: 1 2 | ||: 3 4 :|||'
     const repeatStarts = (text: string) => [...parseM3NDocument(text).parts.values()]
       .flatMap(part => part.melody).flatMap((bar, index) => bar.left === 'rptstart' ? [index] : [])
     const before = repeatStarts(source)
     expect(before.length).toBeGreaterThan(0)
     expect(repeatStarts(formatM3N(source))).toEqual(before)
   })
-  it.each(cases)('preserves music, lyrics, validity and stability: $file ($feature)', ({ source }) => {
+  it.each(cases)('preserves music, lyrics, validity and stability: $feature', ({ source }) => {
     const formatted = formatM3N(source)
     expect(validateM3NDiagnostics(formatted).map(({ code, message }) => ({ code, message })))
       .toEqual(validateM3NDiagnostics(source).map(({ code, message }) => ({ code, message })))

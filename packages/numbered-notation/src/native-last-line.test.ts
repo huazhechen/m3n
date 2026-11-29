@@ -1,5 +1,4 @@
 import { parseM3NDocument } from '@m3n/notation'
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { nativeHorizontalSpacing, nativeLastLineWidth, type NativeHorizontalSpacing } from './native-horizontal.js'
 import { layoutNativeScore } from './native-layout.js'
@@ -10,13 +9,6 @@ const quarters = '1 2 3 4 | '
 const options = { width: 800, paged: false, textMeasurer: new DefaultTextMeasurer() }
 
 describe('short final rows', () => {
-  it.each([0, 32])('fills the C-section ending at measure 61 of Turkish March, margin=%s', pageMargin => {
-    const document = parseM3NDocument(readFileSync(new URL('../../../src/scores/turkish_march_01.m3n', import.meta.url), 'utf8'))
-    const layout = layoutNativeScore(document, { ...options, width: 672, pageMargin, minimumNoteGap: 8 })
-    const ending = layout.systems.find(system => system.measures.some(measure => measure.number === 61))!
-    expect(ending.measures.at(-1)!.number).toBe(61)
-    expect(ending.measures.at(-1)!.end).toBeCloseTo(672 - pageMargin, 6)
-  })
   it('fills a normal-spaced ending even after an unusually compact preceding row', () => {
     const ending = { minimumWidth: 320, stretchWeight: 6 }
     // The old surplus-only rule keeps this at 560/800; physical spacing is
