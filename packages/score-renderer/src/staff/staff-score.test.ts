@@ -9,6 +9,7 @@ import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from
 import { projectStaffDocument } from './staff-document.js'
 import { prepareStaffScore } from './staff-score.js'
 import * as staffBounds from './staff-system-lower-bound.js'
+import * as lyricBounds from './staff-lyric-page-bound.js'
 import { engraveStaffSystems } from './staff-system.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // jsdom has no SVG character-position API; compare engraving before browser
@@ -84,12 +85,13 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
   } finally { geometry.mockRestore() }
 })
 
-it.each(['sparse', 'dense', 'scattered-text'])('completes the exact long plan when optional attachment bounds cannot be prepared (%s)', async mode => {
+it.each(['sparse', 'dense', 'scattered-text', 'lyrics'])('completes the exact long plan when optional attachment bounds cannot be prepared (%s)', async mode => {
   const dense = mode === 'dense', scattered = mode === 'scattered-text'
   // Repeated instructions across a long score are sparse on each row, even
   // though their total exceeds the lyric-density threshold.
   const source = '{4/4}\nN: ' + Array.from({ length: scattered ? 36 : 18 }, (_, index) =>
     `${dense || index === 0 || scattered && index % 4 === 0 ? '{text=direction} ' : ''}1 2 3 4 ||{br}`).join(' ')
+    + (mode === 'lyrics' ? '\nL: ' + '春 天 花 开 '.repeat(18) : '')
   const score = analyzeM3N(source).score
   const baseline = await prepareStaffScore(score, { width: 564 })
   const expected = baseline.measurementInfo()
@@ -102,6 +104,21 @@ it.each(['sparse', 'dense', 'scattered-text'])('completes the exact long plan wh
     if (dense) expect(spy).not.toHaveBeenCalled()
     else expect(spy).toHaveBeenCalled()
     expect(actual(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
+  } finally { spy.mockRestore() }
+})
+
+it('preserves measured and painted dense lyric plans when the lightweight proof is bypassed', async () => {
+  const score = analyzeM3N('{4/4}\nN: ' + '{lg}1d/ 3/ ((5 6 7)) 1e 2ee{/} | 0 2 3 4 | '.repeat(18)
+    + '\nL1: ' + '(春夏) 天 地 风 云 星 月 山 川 花 开 '.repeat(18)
+    + '\nL2: ' + 'Blue twin-kle bright sun % _ morn-ing light sky '.repeat(18)).score
+  const baseline = await prepareStaffScore(score, { width: 564 })
+  const expected = baseline.measurementInfo(), painted = baseline(true).map(svg => svg.outerHTML)
+  const spy = vi.spyOn(lyricBounds, 'staffLyricPageBound').mockReturnValue(undefined)
+  try {
+    const actual = await prepareStaffScore(score, { width: 564 })
+    expect(actual.measurementInfo()).toEqual(expected)
+    expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
+    expect(spy).toHaveBeenCalled()
   } finally { spy.mockRestore() }
 })
 

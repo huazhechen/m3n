@@ -965,7 +965,8 @@ class StaffNumericMusicRun {
     return node
   }
 }
-export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false, deferMusic?: (paint: () => void) => void): XmlNode {
+/** Position the original exact anchors without painting their SVG tree. */
+export function positionStaffMeasure(model: StaffMeasureLayout, width: number, x: number): number[] {
   const { prepared } = model
   const extra = Math.max(0, width - model.minimum)
   const localPositions = staffSpacingPositions(prepared, model.spacing, extra)
@@ -991,6 +992,12 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
     }
     model.beams.forEach(positionBeam)
   }
+
+  return localPositions
+}
+export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false, deferMusic?: (paint: () => void) => void): XmlNode {
+  const { prepared } = model
+  const localPositions = positionStaffMeasure(model, width, x)
 
   const measureNode = element('g', { id: model.measure.id, class: 'measure' })
   // Audit-only attributes are materialized together with the SVG element.

@@ -16,6 +16,7 @@ import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks,
 import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
 import { proxyScoreWidthInk, proxyScoreWidthPartition, proxyScoreWidthBounds, scoreWidthProxyKey } from '@m3n/numbered-notation/layout'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
+import { staffLyricPageBound } from './staff-lyric-page-bound.js'
 
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
@@ -309,9 +310,19 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
         const ceiling = Number.isFinite(limit) ? limit : undefined
         if (ceiling === 0) return { ends, pages: Infinity, verticalCost: Infinity }
-        // Sparse long plans benefit from staged page bounds. Dense lyrics and
-        // text make those intermediate proofs cost more than exact completion
-        // with fixed stems. Bypassing a proof never omits exact candidates.
+        if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass && denseLyrics) {
+          try {
+            const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...lines.map(line => () =>
+              staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation) ?? coarseBlock(line))], {
+              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+              directional: true, pageCeiling: ceiling,
+            })
+            if (pages > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+          } catch { signal?.throwIfAborted() }
+        }
+        // Sparse long plans benefit from suspended full-model bounds. Dense
+        // verses use the lighter subset above; their full-model proofs would
+        // duplicate attachment work. Bypassing a proof never omits candidates.
         if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass && !denseAttachments) {
           try {
             // Tier-specific ceilings can be stricter than the width's

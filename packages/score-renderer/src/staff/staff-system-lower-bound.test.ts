@@ -9,8 +9,37 @@ import { paginateStaffBlocks, staffRowBlock } from './staff-row-pagination.js'
 import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 import { engraveStaffSystems, prepareStaffSystems } from './staff-system.js'
 import { arrangeStaffSystem } from './system-layout.js'
+import { staffLyricPageBound } from './staff-lyric-page-bound.js'
 
 const measure: MeasureText = (text, size) => ({ width: text.length * size / 2, left: 0, right: text.length * size / 2, ascent: size * .8, descent: size * .2 })
+
+it.each([false, true])('bounds lyric rows without engraving attachments (equal=%s)', equal => {
+  const source = '{4/4}\nN: ' + '1d/ 3/ ((5 6 7)) 1e 2ee | 0 2 3 4 | '.repeat(8)
+    + '\nL1: ' + '(春夏) 天 地 风 云 星 月 山 川 花 开 '.repeat(8)
+    + '\nL2: ' + 'Blue twin-kle bright sun % _ morn-ing light sky '.repeat(8)
+  const document = projectStaffDocument(analyzeM3N(source).score)
+  document.score.equalMeasures = equal
+  const preparation = createStaffPreparation(document), minimum = createStaffMeasureMinimum(false, measure, preparation)
+  for (const width of [528, 618, 720]) for (const spacing of [.8, 1.6, 2.4]) {
+    const lines = planStaffLines(document, width, equal, measure, spacing, minimum)
+    const bounds = lines.map(line => staffLyricPageBound(line, width, measure, spacing, equal, preparation)!)
+    const systems = engraveStaffSystems(document, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true, false)
+    bounds.forEach((bound, index) => {
+      const actual = systems[index]!, lower = bound.lowerBoundGeometry!
+      expect(lower.top).toBeGreaterThanOrEqual(actual.ink.top - 1e-8)
+      expect(lower.bottom).toBeLessThanOrEqual(actual.ink.bottom + 1e-8)
+      expect(bound.core).toEqual(actual.core)
+      for (const [pieces, field] of [[lower.topInk, 'top'], [lower.bottomInk, 'bottom']] as const)
+        for (const piece of pieces) expect(actual.spacingPieces.some(ink => ink.left <= piece.left + 1e-8 && ink.right >= piece.right - 1e-8
+          && (field === 'top' ? ink.top <= piece.top + 1e-8 : ink.bottom >= piece.bottom - 1e-8))).toBe(true)
+    })
+    for (const pageHeight of [300, 500, 800]) {
+      const options = { pageHeight, margin: 10, gap: 15, headerGap: 12, directional: true }
+      const exact = paginateStaffBlocks(systems.map((system, index) => staffRowBlock(system, index, 15)), pageHeight, 15, true)
+      expect(scoreCorePageLowerBound(bounds, options)).toBeLessThanOrEqual(exact.heights.length)
+    }
+  }
+})
 
 it.each([false, true])('uses fixed clefs only for scalar direction height, with attachments %s', attachment => {
   const make = (clef: boolean) => element('g', { class: 'system' }, [element('g', { class: 'measure' }, [
