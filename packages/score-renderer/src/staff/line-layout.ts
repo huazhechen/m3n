@@ -116,9 +116,12 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     : members.reduce((sum, m) => sum + m.body, 0) + members[0]!.head
   const candidates: ScoreLineCandidate[][] = measured.map((_, start) => {
     const rows: ScoreLineCandidate[] = []
+    let bodyWidth = equal ? -Infinity : 0
     for (let end = start + 1; end <= measured.length; end++) {
       if (end > start + 1 && measured[end - 1]!.measure.force) break
-      const occupied = minimumFor(measured.slice(start, end))
+      const body = measured[end - 1]!.body
+      bodyWidth = equal ? Math.max(bodyWidth, body) : bodyWidth + body
+      const occupied = (equal ? bodyWidth * (end - start) : bodyWidth) + measured[start]!.head
       if (occupied > available && end > start + 1) break
       rows.push({ end, density: occupied / available })
     }

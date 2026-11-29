@@ -501,6 +501,11 @@ export class SvgGeometry {
       const italic = a['font-style'] === 'italic' || inherited.italic || hasClass(node, 'dynam')
       if (size !== inherited.size || bold !== inherited.bold || italic !== inherited.italic) style = { size, bold, italic }
     }
+    if (node.tagName === 'g') {
+      for (const child of node.geometryChildren?.() ?? node.children)
+        if (typeof child !== 'string' && !omit?.(child)) this.collect(child, m, style, omit, result, secondary && !secondary.omit(child) ? secondary : undefined, borrow, selection)
+      return
+    }
     if (node.tagName === 'use') {
       const ref = this.definitions.get((a['xlink:href'] ?? a.href ?? '').replace(/^#/, ''))
       if (!ref) throw new Error('五线谱字形引用缺失。')

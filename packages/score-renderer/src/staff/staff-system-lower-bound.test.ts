@@ -1,6 +1,6 @@
 import { analyzeM3N } from '@m3n/notation'
 import { scoreCorePageLowerBound, scoreLayoutConfig } from '@m3n/numbered-notation/layout'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { element, findAll, hasClass, SvgGeometry, xml, type MeasureText } from './layout-svg.js'
 import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
 import { projectStaffDocument } from './staff-document.js'
@@ -14,6 +14,25 @@ import { STAFF_SCALE } from './line-layout.js'
 import { staffSystemWrappedText } from './staff-system-text.js'
 
 const measure: MeasureText = (text, size) => ({ width: text.length * size / 2, left: 0, right: text.length * size / 2, ascent: size * .8, descent: size * .2 })
+
+it('defers cross-row relation lookup until a prepared row completes', () => {
+  const doc = projectStaffDocument(analyzeM3N('{4/4}\nN: {lg}1 2 3 4 |{br} 5 6 7 1e{/} |||').score)
+  const preparation = createStaffPreparation(doc), minimum = createStaffMeasureMinimum(false, measure, preparation)
+  const lines = planStaffLines(doc, 360, false, measure, .8, minimum)
+  const location = new Map<string, number>()
+  lines.forEach((line, row) => line.measures.forEach(member => member.measure.melody.forEach(event => location.set(event.id, row))))
+  const lookup = vi.fn((id: string) => location.get(id))
+  const pending = prepareStaffSystems(doc, lines, 360, measure, .8, false, 1, preparation, lookup)
+  expect(lookup).not.toHaveBeenCalled()
+  const first = pending[0]!.complete()
+  expect(lookup).toHaveBeenCalled()
+  const calls = lookup.mock.calls.length
+  pending.forEach(row => row.complete())
+  expect(lookup).toHaveBeenCalledTimes(calls)
+  expect(pending[0]!.complete()).toBe(first)
+  const eager = engraveStaffSystems(doc, lines, 360, measure, .8, false, 1, createStaffPreparation(doc), undefined, undefined, true, false)
+  expect(pending.map(row => xml(row.complete().node))).toEqual(eager.map(row => xml(row.node)))
+})
 
 it.each(['Section', '  Section  ', 'Section\nSecond line'])('bounds a standalone frame before music and direction placement (%s)', title => {
   const width = 534, style = scoreLayoutConfig.staff

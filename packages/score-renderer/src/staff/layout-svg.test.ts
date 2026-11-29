@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { element, hasClass, SvgGeometry, InkRangeIndex, inkBottomAlongX, union, textMeasurer, translate, xml, type XmlNode } from './layout-svg.js'
+import { element, findAll, hasClass, SvgGeometry, InkRangeIndex, inkBottomAlongX, union, textMeasurer, translate, xml, type XmlNode } from './layout-svg.js'
 
 describe('staff geometry traversal', () => {
+  it('matches generic containers for transformed groups with inherited styles and filtered children', () => {
+    const root = element('g', { transform: 'translate(7 -11)', 'font-size': '17', class: 'reh' }, [
+      element('g', { transform: 'scale(-2 1.5)', class: 'dynam' }, [
+        element('text', { x: '3', y: '9' }, ['Text']),
+        element('g', { class: 'verse', 'font-size': '23' }, [element('text', { x: '1', y: '2' }, ['Lyric'])]),
+      ]),
+      element('rect', { x: '1', y: '2', width: '5', height: '8', 'stroke-width': '2' }),
+    ])
+    const reference = structuredClone(root)
+    // Unknown containers follow the original general traversal branch.
+    for (const node of [reference, ...findAll(reference, node => node.tagName === 'g')]) node.tagName = 'container'
+    const measure = (text: string, size: number, bold = false, italic = false) => ({
+      width: text.length * size, left: italic ? -3 : 0, right: text.length * size + (bold ? 2 : 0), ascent: size * .8, descent: size * .2,
+    })
+    for (const borrow of [false, true]) {
+      const actual = new SvgGeometry(root, measure, borrow), expected = new SvgGeometry(reference, measure, borrow)
+      expect(actual.pieces(root)).toEqual(expected.pieces(reference))
+      expect(actual.ink(root)).toEqual(expected.ink(reference))
+      expect(actual.partitionWithoutClasses(root, ['verse'])).toEqual(expected.partitionWithoutClasses(reference, ['verse']))
+    }
+  })
   it('keeps cached leaf text exact through edits, inherited styles, transforms and nested spans', () => {
     const measure = (text: string, size: number, bold = false, italic = false) => ({
       width: text.length * size, left: italic ? -2 : 0, right: text.length * size + (bold ? 3 : 0), ascent: size * .8, descent: size * .2,

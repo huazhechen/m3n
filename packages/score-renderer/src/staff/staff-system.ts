@@ -88,18 +88,23 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
   let relations = plans?.get(document)
   if (!relations) { relations = prepareSystemRelations(document); plans?.set(document, relations) }
   const { intervals, ties, endpoints, intervalEndpoints, endingRanges } = relations
-  const lineOf = new Map<string, number>()
-  if (endpointLine) {
-    for (const id of intervalEndpoints) {
-      const index = endpointLine(id)
-      if (index !== undefined) lineOf.set(id, index)
-    }
-  } else lines.forEach((line, i) => line.measures.forEach(m => {
-    for (const lane of [m.measure.melody, m.measure.bass]) for (const e of lane) {
-      if (intervalEndpoints.has(e.id)) lineOf.set(e.id, i)
-      for (const child of e.children ?? []) if (intervalEndpoints.has(child.id)) lineOf.set(child.id, i)
-    }
-  }))
+  let eventLines: Map<string, number> | undefined
+  const relationLines = () => {
+    if (eventLines) return eventLines
+    const lineOf = new Map<string, number>()
+    if (endpointLine) {
+      for (const id of intervalEndpoints) {
+        const index = endpointLine(id)
+        if (index !== undefined) lineOf.set(id, index)
+      }
+    } else lines.forEach((line, i) => line.measures.forEach(m => {
+      for (const lane of [m.measure.melody, m.measure.bass]) for (const e of lane) {
+        if (intervalEndpoints.has(e.id)) lineOf.set(e.id, i)
+        for (const child of e.children ?? []) if (intervalEndpoints.has(child.id)) lineOf.set(child.id, i)
+      }
+    }))
+    return eventLines = lineOf
+  }
   return lines.map((line, lineIndex) => ({ line, lineIndex }))
     .filter(({ lineIndex }) => selectedLine === undefined || lineIndex === selectedLine)
     .map(({ line, lineIndex }) => {
@@ -286,6 +291,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             preparation, lineIndex, endpointLine, numericOnly, deferPieces, false) as StaffSystem[])[0]!
           return completed
         }
+        const lineOf = relationLines()
         for (const paint of deferredMusic) paint()
         // Add word connectors before vertical verse packing, so the text and
         // its hyphen move together and share measurement/painting geometry.

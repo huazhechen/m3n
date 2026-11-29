@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
-import { createStaffMeasureMinimum, planStaffLines, type StaffMeasureMinimum } from './line-layout.js'
+import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph, STAFF_SCALE, type StaffMeasureMinimum } from './line-layout.js'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { projectStaffDocument, splitStaffMeasure } from './staff-document.js'
 import { textMeasurer, xml } from './layout-svg.js'
 import { createStaffPreparation, createStaffMeasure, drawStaffMeasure, staffReadingSpacing } from './staff-engine.js'
@@ -75,4 +76,27 @@ it('counts the opening signature once when planning equal musical measure widths
   expect(lines).toHaveLength(1)
   expect(lines[0]!.measures).toHaveLength(8)
   expect(lines[0]!.minimum).toBe(8 * 50 + 40)
+})
+
+it.each([false, true])('retains every exact interval density with incremental musical minima (equal=%s)', equal => {
+  const source = '{4/4}\nN: ' + Array.from({ length: 25 }, (_, index) => `1^ 2^ |${index % 7 === 6 ? '{br}' : ''}`).join(' ')
+  const document = projectStaffDocument(analyzeM3N(source).score)
+  const minimum: StaffMeasureMinimum = (measure, first) => 5 + (measure.number * 17 % 83) / 7 + (first ? 6 + measure.number % 5 / 10 : 0)
+  for (const width of [60, 120, 350]) {
+    const graph = prepareStaffLineGraph(document, width, equal, textMeasurer(), .25, minimum)
+    const capacity = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
+    const expected = graph.measured.map((_, start) => {
+      const intervals = []
+      for (let end = start + 1; end <= graph.measured.length; end++) {
+        if (end > start + 1 && graph.measured[end - 1]!.measure.force) break
+        const members = graph.measured.slice(start, end)
+        const bodies = members.map(member => member.body)
+        const occupied = (equal ? Math.max(...bodies) * bodies.length : bodies.reduce((a, b) => a + b, 0)) + members[0]!.head
+        if (occupied > capacity && end > start + 1) break
+        intervals.push({ end, density: occupied / capacity })
+      }
+      return intervals
+    })
+    expect(graph.candidates).toEqual(expected)
+  }
 })
