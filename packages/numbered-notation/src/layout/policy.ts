@@ -31,6 +31,10 @@ export function scoreAttachmentHeight(name: string): number | undefined {
   return ratio === undefined ? undefined : scoreLayoutConfig.numbered.music * ratio
 }
 
+/** Structural bar clearance is independent of the selected rhythm tier. */
+export const scoreBarlineGap = (notation: 'numbered' | 'staff' = 'numbered'): number => notation === 'staff'
+  ? scoreLayoutConfig.staff.space * 1.6 : scoreLayoutConfig.numbered.music / 2
+
 /** Duration springs use quarter-note units in both notation engines. */
 export function scoreRhythmicWeight(duration: number): number {
   return Math.sqrt(Math.max(.01, duration))

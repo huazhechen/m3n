@@ -64,7 +64,7 @@ describe('measured navigation geometry', () => {
             const control = note.controls.find(control => control.kind === name)!;
             const bar = nativeBarMetrics('rptstart');
             const barRight = measure.openingBarX! + bar.width - bar.anchor;
-            expect(control.x! - barRight).toBeCloseTo(minimumNoteGap, 8);
+            expect(control.x! - barRight).toBeCloseTo(12, 8);
             // Zero-time symbols ignore the following sixteenth's duration.
             expect(note.x - note.musicLeft! - control.x! - control.width).toBeCloseTo(minimumNoteGap, 8);
         }
@@ -81,7 +81,7 @@ describe('measured navigation geometry', () => {
                 const control = note.controls.find(control => control.kind === 'segno')!;
                 const bar = nativeBarMetrics(opening ? 'rptstart' : 'single');
                 const anchor = opening ? projection.measures[0]!.openingBarX! : projection.measures[0]!.barX!;
-                expect(control.x! - (anchor + bar.width - bar.anchor)).toBeCloseTo(minimumNoteGap, 8);
+                expect(control.x! - (anchor + bar.width - bar.anchor)).toBeCloseTo(12, 8);
                 expect(note.x - note.musicLeft! - control.x! - control.width).toBeGreaterThanOrEqual(minimumNoteGap - 1e-6);
             }
         }

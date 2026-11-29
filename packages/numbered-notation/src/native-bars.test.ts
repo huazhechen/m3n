@@ -140,7 +140,7 @@ it.each([480, 720])('merges the two adjacent Turkish March repeats at %ipx', wid
   const score = layoutNativeScore(parseM3NDocument(source), { width, paged: false, textMeasurer: measurer, minimumNoteGap: 9 })
   const merged = score.systems.flatMap(system => system.measures.flatMap((measure, index) =>
     nativeMeasureBarPositions(system.measures, index).filter(bar => bar.kind === 'rptboth').map(() => measure.index + 1)))
-  expect(merged).toEqual(width === 480 ? [9] : [9, 44])
+  expect(merged).toEqual([9, 44])
 })
 
 it('splits adjacent repeats into closing and opening marks across a forced line break', () => {
