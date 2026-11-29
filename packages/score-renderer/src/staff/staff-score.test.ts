@@ -80,7 +80,8 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
     geometry.mockClear()
     const coarse = vi.spyOn(pageBounds, 'scoreCorePageLowerBound').mockReturnValue(1)
     const cost = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
-    try { await reject() } finally { coarse.mockRestore(); cost.mockRestore() }
+    const plan = vi.spyOn(pageBounds, 'scoreCorePagePlanCanWin').mockReturnValue(true)
+    try { await reject() } finally { coarse.mockRestore(); cost.mockRestore(); plan.mockRestore() }
     expect(calls).toBeLessThan(geometry.mock.calls.length)
   } finally { geometry.mockRestore() }
 })

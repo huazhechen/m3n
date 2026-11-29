@@ -1,5 +1,5 @@
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -398,13 +398,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
               const first = start; start = end
               return () => prepareRow(first, end, lines[index]!).lowerBound
             })]
-            const pages = scoreCorePageLowerBound(lowerBlocks, {
+            if (!scoreCorePagePlanCanWin(lowerBlocks, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              directional: true, pageCeiling: ceiling,
-            })
-            if (pages > ceiling || !scoreCorePageCostCanWin(lowerBlocks, {
-              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              directional: true, minimumPages: pages, maximumPages: ceiling, musicRows: lines.length,
+              directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
               horizontalCost: horizontal.totalCost, maximumCost,
             })) return { ends, pages: Infinity, verticalCost: Infinity }
           } catch {

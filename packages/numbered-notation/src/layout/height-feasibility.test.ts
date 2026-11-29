@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { scoreCorePageCostCanWin, scoreCorePageLowerBound, scorePageFeasibility, scoreUnpositionedCoreBound } from './height-feasibility.js'
+import { scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBound, scorePageFeasibility, scoreUnpositionedCoreBound } from './height-feasibility.js'
 import { scorePageCost } from './quality.js'
 import { scoreEnvelopeBlock } from './height-envelope.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
@@ -221,6 +221,12 @@ it.each(['numbered', 'staff'] as const)('never rejects a winning %s plan when in
     for (const maximumCost of [exactCost, exactCost + .01, exactCost - .1, 0, Infinity]) {
       const accepted = scoreCorePageCostCanWin(bounds, { ...options, directional: true, minimumPages,
         maximumPages: exact.heights.length + 1, musicRows: actual.length, horizontalCost, maximumCost })
+      for (const maximumPages of [exact.heights.length, exact.heights.length + 1]) {
+        const planned = scoreCorePagePlanCanWin(bounds, { ...options, directional: true, minimumPages,
+          maximumPages, musicRows: actual.length, horizontalCost, maximumCost })
+        if (maximumCost >= exactCost) expect(planned).toBe(true)
+        if (!planned) expect(exactCost).toBeGreaterThan(maximumCost)
+      }
       if (maximumCost >= exactCost) expect(accepted).toBe(true)
       if (!accepted) { expect(exactCost).toBeGreaterThan(maximumCost); rejected++ }
     }
@@ -235,4 +241,21 @@ it('retains page-per-row plans without a vertical penalty and floating-point tie
     musicRows: 2, horizontalCost: .3, maximumCost: .3 + scorePageCost(2) - Number.EPSILON }
   expect(scoreCorePageCostCanWin(blocks, options)).toBe(true)
   expect(scoreCorePageCostCanWin(blocks, { ...options, vertical: { minimum: 10, comfortable: 10, maximum: 10 } })).toBe(true)
+})
+
+
+it('rejects a sole-page-count plan at its required gap before preparing the suffix', () => {
+  let prepared = 0
+  const blocks = Array.from({ length: 40 }, () => () => {
+    prepared++
+    return { height: 10, core: { top: 0, bottom: 10 } }
+  })
+  const options = { pageHeight: 600, margin: 0, gap: 1, headerGap: 1,
+    vertical: { minimum: 1, comfortable: 20, maximum: 30 }, minimumPages: 1, maximumPages: 1,
+    musicRows: 40, horizontalCost: 0, maximumCost: 0 }
+  expect(scoreCorePageLowerBound(blocks, options)).toBe(1)
+  expect(prepared).toBe(40)
+  prepared = 0
+  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
+  expect(prepared).toBeLessThan(40)
 })

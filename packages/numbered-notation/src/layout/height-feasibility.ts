@@ -80,6 +80,17 @@ export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() 
   return false
 }
 
+/** A sole allowed page count needs only its required-gap cost proof. Testing
+ * the minimum gap first would prepare more of a losing plan's lazy rows.
+ * With a loose cost budget, retain the ordinary minimum-gap page preflight. */
+export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[],
+  options: Parameters<typeof scoreCorePageCostCanWin>[1]): boolean {
+  const budget = options.maximumCost - options.horizontalCost - scorePageCost(options.minimumPages)
+  const direct = options.minimumPages === options.maximumPages && budget >= 0 && budget < 1 - 1e-10
+  const pages = direct ? options.minimumPages : scoreCorePageLowerBound(sources, { ...options, pageCeiling: options.maximumPages })
+  return pages <= options.maximumPages && scoreCorePageCostCanWin(sources, { ...options, minimumPages: pages })
+}
+
 type Box = ScorePageGeometry
 type State = { box: Box; page: number; baseline: number; previous?: State; end?: number }
 const box = (block: ScorePageBlock): Box => {
