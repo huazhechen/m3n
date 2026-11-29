@@ -12,7 +12,7 @@ import { usePlaybackTone } from '../hooks/usePlaybackTone'
 import { usePagedReaderLayout } from '../hooks/usePagedReaderLayout'
 import { attachScoreZoom } from '../lib/score-zoom'
 import { measureClickTarget, measureSeekProgress } from '../lib/score-measure-click'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ScoreSourceRange, ScoreDocument } from '@m3n/notation'
 import {
   DEFAULT_PLAYBACK_TRANSPOSE,
@@ -233,6 +233,12 @@ export function ScoreRenderer({
   const renderWidth = previewWidth ?? (fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
   // Updating the displayed automatic width must not start another layout.
   const requestedWidth = automaticWidth ? undefined : renderWidth
+  useLayoutEffect(() => {
+    // A different notation needs its own width search. Remove the previous
+    // drawing before paint, including while resources and width are pending.
+    paperRef.current?.replaceChildren()
+    if (paperRef.current) delete paperRef.current.dataset.selectedWidth
+  }, [notationMode])
   useEffect(() => {
     transposeRef.current = DEFAULT_PLAYBACK_TRANSPOSE
     setPlaybackTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
@@ -307,7 +313,7 @@ export function ScoreRenderer({
         const selectedWidth = autoWidthSelectionRef.current
         const autoWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth && (selectedWidth?.scoreDocument !== scoreDocument || selectedWidth.settings !== autoWidthSettings)
         const { message, width } = await renderScoreInto(paper, {
-          scoreDocument, fontScope, systemCjk, width: requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, fixedDo, transpose: playbackTranspose, tempoScale,
+          scoreDocument, fontScope, systemCjk, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, fixedDo, transpose: playbackTranspose, tempoScale,
           sheetClass: 'score-page-sheet', signal: controller.signal,
           onPhase: phase => { if (!cancelled) setRenderPhase(phase) },
         })

@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { act, createElement, type ComponentProps } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { analyzeM3N } from '@m3n/notation'
+import type { ScoreRenderInput } from '../lib/render-score'
+import type { ScoreControls } from './ScoreControls'
+import { ScoreRenderer } from './ScoreRenderer'
+
+const mocks = vi.hoisted(() => ({ render: vi.fn(), controls: vi.fn() }))
+vi.mock('../lib/render-score', () => ({ renderScoreInto: mocks.render }))
+vi.mock('./ScoreControls', () => ({ ScoreControls: (props: unknown) => { mocks.controls(props); return null } }))
+vi.mock('../lib/score-zoom', () => ({ attachScoreZoom: () => ({ destroy() {}, reset() {} }) }))
+vi.mock('../hooks/usePagedReaderLayout', () => ({ usePagedReaderLayout() {} }))
+
+let host: HTMLDivElement, root: Root
+let pending: { input: ScoreRenderInput; finish: (width: number) => void; markupAtStart: string }[]
+const controls = () => mocks.controls.mock.lastCall![0] as ComponentProps<typeof ScoreControls>
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const storage = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  })
+  mocks.controls.mockClear()
+  mocks.render.mockReset()
+  pending = []
+  mocks.render.mockImplementation((paper: HTMLElement, input: ScoreRenderInput) => new Promise(resolve => {
+    pending.push({
+      input,
+      markupAtStart: paper.innerHTML,
+      finish: width => {
+        if (!input.signal?.aborted) {
+          paper.innerHTML = `<svg data-width="${width}"></svg>`
+          paper.dataset.selectedWidth = String(width)
+        }
+        resolve({ width, message: '' })
+      },
+    })
+  }))
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  vi.unstubAllGlobals()
+})
+
+async function openScore() {
+  const { score, interaction } = analyzeM3N('1=C\n4/4\n1 2 3 4 |')
+  await act(async () => root.render(createElement(ScoreRenderer, { scoreDocument: score, sourceMap: interaction.sourceMap })))
+  await act(async () => pending[0].finish(600))
+}
+
+it('clears each previous notation before starting width selection and draws once at the selected width', async () => {
+  await openScore()
+  const paper = host.querySelector<HTMLElement>('.score-paper')!
+  for (const [index, mode, width] of [[1, 'staff', 648], [2, 'fixed', 576], [3, 'movable', 612]] as const) {
+    expect(paper.querySelector('svg')).not.toBeNull()
+    await act(async () => controls().onNotationModeChange(mode))
+    expect(paper.innerHTML).toBe('')
+    expect(paper.dataset.selectedWidth).toBeUndefined()
+    expect(pending[index].markupAtStart).toBe('')
+    expect(pending[index].input).toMatchObject({ autoWidth: true, width: undefined, notationMode: mode })
+    await act(async () => pending[index].finish(width))
+    expect(paper.querySelector('svg')?.getAttribute('data-width')).toBe(String(width))
+    expect(controls().width).toBe(width)
+    expect(mocks.render).toHaveBeenCalledTimes(index + 1)
+  }
+})
+
+it('cancels a pending notation switch so its result cannot restore the discarded drawing or width', async () => {
+  await openScore()
+  await act(async () => controls().onNotationModeChange('staff'))
+  await act(async () => controls().onNotationModeChange('fixed'))
+  expect(pending[1].input.signal?.aborted).toBe(true)
+  await act(async () => pending[1].finish(720))
+  const paper = host.querySelector<HTMLElement>('.score-paper')!
+  expect(paper.innerHTML).toBe('')
+  expect(controls().width).toBe(600)
+  await act(async () => pending[2].finish(576))
+  expect(controls().width).toBe(576)
+  expect(paper.querySelectorAll('svg')).toHaveLength(1)
+  expect(mocks.render).toHaveBeenCalledTimes(3)
+})

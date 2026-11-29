@@ -266,6 +266,7 @@ describe('first render at the selected width', () => {
     staffLayoutInfo.mockImplementation(width => ({ availableWidth: width, lines: [{ minimum: width * 0.6, target: width }] }))
     const paints: string[] = []
     vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
+      expect(render).not.toHaveBeenCalled()
       paints.push(host.innerHTML)
       callback()
       return 1
