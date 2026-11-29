@@ -119,14 +119,13 @@ describe('short final rows', () => {
     expect(layout.systems[1]!.measures.at(-1)!.end).toBeCloseTo(768, 8)
   })
 
-  it('does not overflow when a densely populated final bar inherits a sparse preceding bar', () => {
+  it('does not invent stretch pressure from a preceding row with only one event', () => {
     const layout = layoutNativeScore(parseM3NDocument('{1/4}\nN: 1 | {br} ((1 2 3 4)) |||'), options)
     expect(layout.systems).toHaveLength(2)
-    const current = nativeHorizontalSpacing(layout.systems[1]!.measures, {})
-    const preceding = nativeHorizontalSpacing(layout.systems[0]!.measures, {})
-    const inherited = current.minimumWidth + (736 - preceding.minimumWidth) / preceding.stretchWeight * current.stretchWeight
-    expect(inherited).toBeGreaterThan(736)
-    expect(layout.systems[1]!.measures.at(-1)!.end).toBeCloseTo(768, 8)
+    const current = nativeHorizontalSpacing(layout.systems[1]!.measures, layout.options)
+    const preceding = nativeHorizontalSpacing(layout.systems[0]!.measures, layout.options)
+    expect(preceding.stretchWeight).toBe(0)
+    expect(layout.systems[1]!.measures.at(-1)!.end).toBeCloseTo(32 + current.minimumWidth, 8)
     for (const glyph of layout.projection.glyphs) expect(glyph.x + glyph.musicRight!).toBeLessThan(768)
   })
 

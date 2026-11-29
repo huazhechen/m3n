@@ -63,14 +63,19 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
   }
   for (let i = 1; i < elements.length; i++) {
     const left = elements[i - 1]!, right = elements[i]!
-    const weight = left.boundary || right.boundary || right.structural ? neutral : left.weight
-    const half = staffMusicSize() / 4 * spacing * weight / 2
+    // A bar's right gap is structural; its left gap carries the final time span.
+    const weight = left.boundary ? 0 : right.boundary ? left.weight : right.structural ? neutral : left.weight
+    const space = staffMusicSize() / 4
+    const gap = left.boundary ? space * spacing * neutral
+      : right.boundary ? space * Math.max(style.barlineMinimumGapSpaces, spacing * weight)
+        : space * spacing * weight
+    const half = gap / 2
     const before = columns[i - 1]!.cells[0]!, after = columns[i]!.cells[0]!
     before.right += half; after.left += half
     before.stretchRight = (before.stretchRight ?? before.right - half) + half
     after.stretchLeft = (after.stretchLeft ?? after.left - half) + half
     before.afterStretch = weight; after.beforeStretch = weight
-    intervals.push({ start: i - 1, end: i, left: right.left, right: left.right, weight })
+    if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right, weight })
   }
   applyScorePairGap(columns, lyricPairGap(spacing, style.noteGapCandidates) / STAFF_SCALE, lane => lane.startsWith('lyrics-'))
   // This chain belongs to immutable prepared metrics and one spacing tier.
@@ -512,7 +517,8 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
     const duration = (onsets[onsetIndex + 1] ?? end) - onset
     const nextOnset = onsets[onsetIndex + 1]
     const nextDuration = nextOnset === undefined ? undefined : (onsets[onsetIndex + 2] ?? end) - nextOnset
-    const weight = scoreRhythmicGapWeight(duration, nextDuration, style.groupSpacingRatio, .75, style.rhythmicWeight)
+    const weight = nextOnset === undefined ? style.rhythmicWeight(duration)
+      : scoreRhythmicGapWeight(duration, nextDuration, style.groupSpacingRatio, .75, style.rhythmicWeight)
     column.naturalAdvance = ordinaryHead.right - ordinaryHead.left
       + weight * staffMusicSize() / 4 * style.spacingIncrementSpaces
     column.rhythmLeft = (ordinaryHead.right - ordinaryHead.left) / 2

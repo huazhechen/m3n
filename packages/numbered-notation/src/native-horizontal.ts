@@ -196,7 +196,8 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
           grouped ? nativeStyle.groupSpacingRatio : 1, .5)
       const halfGap = (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight / 2
       previous.cell.after = halfGap; cell.before = halfGap
-      previous.cell.afterStretch = weight; cell.beforeStretch = weight
+      const stretch = previous.item.boundary || item.boundary ? 0 : weight
+      previous.cell.afterStretch = stretch; cell.beforeStretch = stretch
     }
     previousByLane.set(cell.lane, { item, cell })
   }
@@ -348,7 +349,7 @@ function equalMeasurePositions(items: HorizontalItem[], width: number): number[]
   const cache = equalPositions.get(items), saved = cache?.get(width)
   if (saved) return saved
   const ranges = equalMeasureRanges(items)
-  if (ranges.length < 2) return solveScoreSpacing(items,width,true).positions
+  if (!ranges.length) return solveScoreSpacing(items,width,true).positions
   const leftOf = (index: number) => Math.max(...items[index]!.cells.map(cell => cell.left))
   const rightOf = (index: number) => Math.max(...items[index]!.cells.map(cell => cell.right))
   const tail = ranges.at(-1)!.bar
@@ -358,14 +359,34 @@ function equalMeasurePositions(items: HorizontalItem[], width: number): number[]
     const previous = ranges[index-1]?.bar
     const left = index*cellWidth + (previous === undefined ? 0 : rightOf(previous))
     const right = (index+1)*cellWidth - (range.bar === undefined ? 0 : leftOf(range.bar))
-    const solved = solveScoreSpacing(equalMeasureSlice(items, index, range),Math.max(1,right-left),true,
-      { left: previous !== undefined && items[previous]!.fixedAfter === undefined,
-        right: range.bar !== undefined && items[range.end - 1]?.fixedAfter === undefined })
+    const slice = equalMeasureSlice(items, index, range)
+    // With no internal spring, centre the rigid content in the equal cell.
+    // Otherwise only the interior stretches; both bar gaps stay fixed.
+    const plan = equalMeasureJustification(items, previous, range, slice)
+    const solved = solveScoreSpacing(plan.columns,Math.max(1,right-left),true,plan.edges)
     solved.positions.forEach((position,offset) => { positions[range.start+offset] = left+position })
     if (range.bar !== undefined) positions[range.bar] = (index+1)*cellWidth
   }
   cache?.set(width,positions)
   return positions
+}
+
+/** Placement and affine proofs share the exact centring fallback. */
+function equalMeasureJustification(items: HorizontalItem[], previous: number | undefined,
+  range: { end: number; bar?: number }, slice: HorizontalItem[]): { columns: HorizontalItem[]; edges: { left?: boolean; right?: boolean } } {
+  if (solveScoreSpacing(slice).stretchWeight > 0) return { columns: slice, edges: {} }
+  const edges = { left: previous === undefined || items[previous]!.fixedAfter === undefined,
+    right: range.bar === undefined || items[range.end - 1]?.fixedAfter === undefined }
+  const opening = slice.findIndex(item => item.boundary && item.opening)
+  if (opening < 0) return { columns: slice, edges }
+  // Keep an opening repeat at the cell edge. Put the left centring spring
+  // after it, while retaining any rigid connection to a multi-measure rest.
+  edges.left = false
+  if (!slice[opening + 1] || slice[opening]!.fixedAfter !== undefined) return { columns: slice, edges }
+  const columns = slice.map((item, index) => index === opening || index === opening + 1
+    ? { ...item, cells: item.cells.map(cell => cell.sparse ? cell
+      : { ...cell, ...(index === opening ? { afterStretch: 1 } : { beforeStretch: 1 }) }) } : item)
+  return { columns, edges }
 }
 
 function equalMeasureSlice(items: HorizontalItem[], index: number, range: {start:number;end:number}) {
@@ -506,13 +527,11 @@ export function nativeCoreHorizontalIsAffine(measures: NativeMeasure[], options:
     return Boolean(plan) && plan!.credits.every((credit, index) => credit === 0 || plan!.weights[index] === 0)
   }
   const ranges = options.equalMeasures ? equalMeasureRanges(items) : []
-  if (ranges.length < 2) return affine(items)
+  if (!ranges.length) return affine(items)
   return ranges.every((range, index) => {
-    const previous = ranges[index - 1]?.bar
-    return affine(equalMeasureSlice(items, index, range), {
-      left: previous !== undefined && items[previous]!.fixedAfter === undefined,
-      right: range.bar !== undefined && items[range.end - 1]?.fixedAfter === undefined,
-    })
+    const slice = equalMeasureSlice(items, index, range)
+    const plan = equalMeasureJustification(items, ranges[index - 1]?.bar, range, slice)
+    return affine(plan.columns, plan.edges)
   })
 }
 
