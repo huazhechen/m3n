@@ -173,3 +173,38 @@ it('keeps lyric ink out of the optimistic musical core without dropping its page
   expect(bounds[1]!.height).toBeGreaterThan(bounds[0]!.height)
   expect(Math.max(...bounds[1]!.ink!.map(ink => ink.bottom))).toBeGreaterThan(bounds[1]!.core!.bottom)
 })
+
+it.each([false, true])('strengthens lyric row cores at the actual width while preserving conservative ink, equal=%s', async equalMeasures => {
+  const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
+  let strengthened = 0
+  for (const source of [
+    '{4/4}\nN: 1d# 2ee 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地\nL2: (summer) (autumn) 风 雨 日 月 星 光',
+    '{4/4}\nN: {lg}1 2ee 3 4{/} | ([765:2]) 4 3 2 |||\nL: 春 夏 秋 冬 山 川 天 地',
+  ]) {
+    const document = parseM3NDocument(source)
+    document.equalMeasures = equalMeasures
+    const templatesByGap = new Map<number, import('./native-horizontal.js').NativeHorizontalTemplates>()
+    for (const width of [528, 606, 702, 720]) for (const minimumNoteGap of [8, 12, 16]) {
+      let templates = templatesByGap.get(minimumNoteGap)
+      if (!templates) { templates = new Map(); templatesByGap.set(minimumNoteGap, templates) }
+      const layout = layoutNativeScore(document, { numericLayout: true, width, minimumNoteGap, paged: true, pageMargin: 0 })
+      for (const [index, row] of layout.systems.entries()) {
+        const horizontal = { width: width - 2 * layout.margin, x: layout.margin, minimumNoteGap, equalMeasures }
+        const original = nativeRowCoreLowerBound(row.measures, layout.measurer, { ...horizontal, width: 720 })
+        const before = row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs.map(g => [c.x, g.x, g.y])))
+        const lower = nativeRowCoreLowerBound(row.measures, layout.measurer, horizontal, templates, true, original)
+        const reference = nativeRowCoreLowerBound(row.measures, layout.measurer, horizontal, undefined, true)
+        const actual = layout.verticalBlocks[layout.headerBlocks.length + index]!, axis = actual.baseline ?? 0
+        expect(lower.core!.top).toBeCloseTo(reference.core!.top, 8)
+        expect(lower.core!.bottom).toBeCloseTo(reference.core!.bottom, 8)
+        expect(lower.core!.top).toBeGreaterThanOrEqual(actual.core!.top - axis - 1e-7)
+        expect(lower.core!.bottom).toBeLessThanOrEqual(actual.core!.bottom - axis + 1e-7)
+        expect(lower.ink![0]!.top).toBeGreaterThanOrEqual(Math.min(...actual.ink!.map(p => p.top - axis)) - 1e-7)
+        expect(lower.ink![0]!.bottom).toBeLessThanOrEqual(Math.max(...actual.ink!.map(p => p.bottom - axis)) + 1e-7)
+        if (lower.core!.top < original.core!.top - 1e-7 || lower.core!.bottom > original.core!.bottom + 1e-7) strengthened++
+        expect(row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs.map(g => [c.x, g.x, g.y])))).toEqual(before)
+      }
+    }
+  }
+  expect(strengthened).toBeGreaterThan(0)
+})

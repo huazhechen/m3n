@@ -674,9 +674,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         return () => {
           if (saved) return saved
           const members = plannedFragments.slice(first, end)
-          if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size))))
-            return saved = fixedCoreLowerBound(first, end)
           const { x, width } = placementFrame(systems[index]!)
+          if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size)))) {
+            const floor = fixedCoreLowerBound(first, end)
+            return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
+          }
           return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: directional ? options.width : undefined, margin }, templates, true)
         }
       })
