@@ -139,6 +139,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       // monotone in N; refit page membership on every feasibility probe.
       // A fitting probe needs only feasibility. Once a prefix exceeds the
       // minimum page count, no suffix can repair it; publish only final rows.
+      let residual = 0
       const arrange = (n: number, maximumPages?: number, publish = true) => {
         const positions: ScoreBlockPosition[] = [], heights: number[] = []
         let page = 0, current: Placed[] = []
@@ -146,8 +147,13 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           const item = atIndex(n, index)
           let baseline = nextBaseline(item, current, n)
           if (current.length && baseline + item.lower > pageHeight - margin + 1e-6) {
+            if (maximumPages !== undefined && page + 1 >= maximumPages) {
+              residual = baseline + item.lower - (pageHeight - margin + 1e-6)
+              return undefined
+            }
             page++; current = []; baseline = nextBaseline(item, current, n)
           }
+          residual = baseline + item.lower - (pageHeight - margin + 1e-6)
           if (baseline + item.lower > pageHeight - margin + 1e-6 || maximumPages !== undefined && page + 1 > maximumPages) return undefined
           // Prefix page counts can only increase as rows are appended. Reject
           // during the minimum probe before constructing any remaining rows.
@@ -160,15 +166,36 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       }
       const minimum = arrange(vertical.minimum)
       if (!minimum) throw new Error('单个谱行无法放入A4页面。')
+      const minimumResidual = residual
       const pages = minimum.heights.length
       if (pageCeiling !== undefined && pages > pageCeiling)
         throw Object.assign(new Error('谱行超过当前候选页数上限。'), {code:'M3N_PAGE_BOUND_REJECTED',pageCount:pages})
       let low = vertical.minimum, high = vertical.maximum
       if (arrange(high, pages, false)) low = high
-      else for (let iteration = 0; iteration < 24; iteration++) {
-        const middle = (low + high) / 2
-        if (arrange(middle, pages, false)) low = middle
-        else high = middle
+      else {
+        let feasible = low, infeasible = high
+        if (policy.immutableBlocks && sources.length >= 8) {
+          // Probe estimates only choose additional exact evaluations. The
+          // original 24-step grid is replayed using certified monotone bounds.
+          let lowerResidual = minimumResidual, upperResidual = residual
+          const resolution = (high - low) / 2 ** 26
+          for (let probe = 0; probe < 4 && infeasible - feasible > resolution * 2; probe++) {
+            const estimate = feasible + (infeasible - feasible) * -lowerResidual / (upperResidual - lowerResidual)
+            if (!Number.isFinite(estimate)) break
+            const n = Math.max(feasible + resolution, Math.min(infeasible - resolution, estimate))
+            let possible: ReturnType<typeof arrange>
+            try { possible = arrange(n, pages, false) }
+            catch { break } // Optional probes must not prevent the original fit.
+            if (possible) { feasible = n; lowerResidual = residual }
+            else { infeasible = n; upperResidual = residual }
+          }
+        }
+        for (let iteration = 0; iteration < 24; iteration++) {
+          const middle = (low + high) / 2
+          const fits = middle <= feasible || middle < infeasible && Boolean(arrange(middle, pages, false))
+          if (fits) low = middle
+          else high = middle
+        }
       }
       const fitted = low === vertical.minimum ? minimum : arrange(low)!
       // Score the chosen shared parameter, independently of mandatory lyric

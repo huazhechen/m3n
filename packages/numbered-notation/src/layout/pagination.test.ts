@@ -341,3 +341,56 @@ it.each([5, 7, 9, 13])('publishes complete coordinates after page-count-only pro
     page:Math.floor(index / perPage),top:(index % perPage) * (10 + expectedGap),
   })))
 })
+
+it('retains the original fitting grid for immutable rows with changing page membership', () => {
+  let seed = 8723, probes = 0, originalProbes = 0, optimizedProbes = 0
+  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32 }
+  for (let sample = 0; sample < 36; sample++) {
+    const header: ScorePageBlock = {height: 6, atRowGap: n => {
+      probes++
+      return {height: 6 + n / 3,
+        ink: [{left: -Infinity, right: Infinity, top: 0, bottom: Math.round((6 + n / 3) * 1000) / 1000}]}
+    }}
+    const rows: ScorePageBlock[] = Array.from({length: 8 + sample % 13}, (_, index) => {
+      const axis = random() * 7, top = -random() * 9, bottom = 12 + random() * 15
+      return {height: bottom - top, baseline: axis, core: {top: axis - 2, bottom: axis + 8},
+        gapBefore: index % 4 === 0 ? 3 : 0,
+        ink: [{left: index % 2 * 30, right: 80, top: axis + top, bottom: axis + bottom}],
+        edgeInk: [{left: 0, right: 10, top: axis - 5, bottom: axis - 2, gap: 4}]}
+    })
+    const sources = [header, ...rows]
+    const reference = prepareScorePagination(sources)
+    const cached = prepareScorePagination(sources, {immutableBlocks: true})
+    for (const pageHeight of [120, 190, 320, 190]) {
+      const options = {pageHeight, margin: 4.123, gap: 5, headerGapRatio: 2 / 3,
+        vertical: {minimum: 5, comfortable: 12.5, maximum: 20}}
+      const before = probes
+      const expected = reference(options)
+      const middle = probes
+      expect(cached(options)).toEqual(expected)
+      originalProbes += middle - before
+      optimizedProbes += probes - middle
+    }
+  }
+  expect(optimizedProbes).toBeLessThan(originalProbes)
+})
+
+it('falls back to the original fitting grid when an additional probe is unavailable', () => {
+  const originalGaps = new Set<number>()
+  const headerAt = (n: number): ScorePageBlock => ({height: n, ink: [{left: 0, right: 100, top: 0, bottom: n}]})
+  const row: ScorePageBlock = {height: 10, core: {top: 0, bottom: 10}, ink: [{left: 0, right: 100, top: 0, bottom: 10}]}
+  const rows = Array.from({length: 8}, () => row)
+  const options = {pageHeight: 200, margin: 0, gap: 5, headerGapRatio: 2 / 3,
+    vertical: {minimum: 5, comfortable: 12.5, maximum: 20}}
+  const expected = prepareScorePagination([{...headerAt(5), atRowGap: n => {
+    originalGaps.add(n)
+    return headerAt(n)
+  }}, ...rows])(options)
+  let failedProbes = 0
+  const actual = prepareScorePagination([{...headerAt(5), atRowGap: n => {
+    if (!originalGaps.has(n)) { failedProbes++; throw new Error('Additional probe unavailable') }
+    return headerAt(n)
+  }}, ...rows], {immutableBlocks: true})(options)
+  expect(failedProbes).toBe(1)
+  expect(actual).toEqual(expected)
+})

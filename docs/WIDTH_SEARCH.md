@@ -316,3 +316,16 @@
 合成单页及多页谱行验证最小行距即临界值、需要二分拟合和试探途中增页的情况，检查最终完整坐标、页面高度和统一行距；现有动态谱头和行间避让回归继续覆盖实际几何。
 
 242个文件的2159项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。验证聚合RSS峰值1039MiB，日志为`.tmp/goal-page-probe-{offline,verification,browser,density,artifacts}.log`。
+
+
+### 用已验证区间减少行距二分试探
+
+共享分页器对至少8个不可变块的计划，最多增加4次精确可行性试探。页面尾部余量或首次超页量只用于选择试探点；每个新点仍执行原有完整几何判定。随后重放原来的24轮二分网格，只在中点落入已验证可行或不可行的区间时省略重复判定，最终行距与完整坐标保持原样。简谱和五线谱共用此实现，未删减选宽候选或改变评分。
+
+120份同源单worker整库首轮简谱19.212→18.919秒，减少1.5%；相邻复测20.148→19.194秒，减少4.7%。五线谱首轮20.149→20.064秒，基本持平，复测20.622→20.186秒，减少2.1%。两轮全部最优宽度、页数、行数以及简谱377个、五线谱351个共同候选评分一致（容差1e-8）。单曲耗时仍有波动，复测简谱最慢743ms、五线谱最慢748ms，每曲600ms目标尚未达到。报告为`.tmp/goal-fit-residual-{numbered,staff}/report.json`、`.tmp/goal-fit-residual-repeat-{before,after}-{numbered,staff}/report.json`；首轮基线为`.tmp/goal-page-placed-before-numbered/report.json`和`.tmp/goal-page-placed-repeat-before-staff/report.json`。
+
+补充额外试探异常回退后的完整复测为简谱18.926秒、五线谱19.963秒；120份结果及各自377／351个共同候选评分仍一致。最慢项分别为726／792ms，仍未达标。报告为`.tmp/goal-fit-residual-final-{numbered,staff}/report.json`。
+
+新增合成回归逐项对照未启用区间复用的原二分结果，覆盖144组动态谱头、量化坐标、不同页高、非零基线、远端墨迹、固定附属间距以及重复分页；完整坐标与行距完全相同，累计试探次数减少；额外试探不可用时回退原二分网格，另有独立回归覆盖。
+
+242个文件的2161项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。最终验证聚合RSS峰值1002MiB，日志为`.tmp/goal-fit-residual-{offline,types,app-types,browser,density,artifacts,artifact-check}.log`和`.tmp/goal-fit-residual-final-verification.log`。
