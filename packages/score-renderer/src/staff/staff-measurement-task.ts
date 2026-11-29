@@ -32,7 +32,7 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
     proxyRows: new Map<string,{width:number;system:StaffSystem}>(),
     feasibilityWitnesses: new Map<number,{ends?:number[]}>(),
     lowerEnvelopes: new WeakMap<StaffMeasure, ScoreHeightEnvelope>(),
-    fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number }>(),
+    fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number; directions: { width: number; height: number }[] }>(),
     document, measure, preparation, minimum,
     assertCompatible(candidate: ScoreDocument, next: ProjectionSettings) {
       if (candidate !== score || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk))

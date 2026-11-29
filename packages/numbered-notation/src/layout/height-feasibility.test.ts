@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { scoreCorePageLowerBound, scorePageFeasibility, scoreUnpositionedCoreBound } from './height-feasibility.js'
+import { scoreCorePageCostCanWin, scoreCorePageLowerBound, scorePageFeasibility, scoreUnpositionedCoreBound } from './height-feasibility.js'
+import { scorePageCost } from './quality.js'
 import { scoreEnvelopeBlock } from './height-envelope.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -195,4 +196,43 @@ it('does not compare an abstract unpositioned peak with a physically placed peak
   // The lower physical peak can be disjoint from the unknown upper one.
   expect(scoreCorePageLowerBound([upper, actual], { pageHeight: 150, margin: 0, gap: 10,
     headerGap: 5, directional: true })).toBe(1)
+})
+
+it.each(['numbered', 'staff'] as const)('never rejects a winning %s plan when inverting its vertical-cost budget', notation => {
+  let seed = 1039
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  let rejected = 0
+  for (let trial = 0; trial < 100; trial++) {
+    const unit = notation === 'staff' ? 10 : 12
+    const core = { top: 0, bottom: unit * 4 }
+    const actual: ScorePageBlock[] = [], bounds: ScorePageBlock[] = []
+    for (let row = 0; row < 12; row++) {
+      const top = -random() * unit * 3, bottom = core.bottom + random() * unit * 3
+      const ink = [{ left: 0, right: 200, top: 0, bottom: core.bottom },
+        { left: random() * 100, right: 150, top, bottom }]
+      actual.push({ height: bottom - top, core, ink, resolvedInk: true })
+      bounds.push({ height: bottom - top, core, lowerBoundGeometry: scoreUnpositionedCoreBound(core, { top, bottom }) })
+    }
+    const vertical = { minimum: unit, comfortable: unit * 1.5, maximum: unit * 2 }
+    const options = { pageHeight: 280 + random() * 500, margin: 5, gap: unit, headerGap: unit * 2 / 3, vertical }
+    const exact = prepareScorePagination(actual)(options)
+    const horizontalCost = random(), exactCost = horizontalCost + scorePageCost(exact.heights.length) + exact.verticalCost!
+    const minimumPages = scoreCorePageLowerBound(bounds, { ...options, directional: true })
+    for (const maximumCost of [exactCost, exactCost + .01, exactCost - .1, 0, Infinity]) {
+      const accepted = scoreCorePageCostCanWin(bounds, { ...options, directional: true, minimumPages,
+        maximumPages: exact.heights.length + 1, musicRows: actual.length, horizontalCost, maximumCost })
+      if (maximumCost >= exactCost) expect(accepted).toBe(true)
+      if (!accepted) { expect(exactCost).toBeGreaterThan(maximumCost); rejected++ }
+    }
+  }
+  expect(rejected).toBeGreaterThan(0)
+})
+
+it('retains page-per-row plans without a vertical penalty and floating-point ties', () => {
+  const blocks = Array.from({ length: 2 }, () => ({ height: 40, core: { top: 0, bottom: 40 } }))
+  const options = { pageHeight: 50, margin: 0, gap: 10, headerGap: 5,
+    vertical: { minimum: 10, comfortable: 15, maximum: 20 }, minimumPages: 2, maximumPages: 2,
+    musicRows: 2, horizontalCost: .3, maximumCost: .3 + scorePageCost(2) - Number.EPSILON }
+  expect(scoreCorePageCostCanWin(blocks, options)).toBe(true)
+  expect(scoreCorePageCostCanWin(blocks, { ...options, vertical: { minimum: 10, comfortable: 10, maximum: 10 } })).toBe(true)
 })

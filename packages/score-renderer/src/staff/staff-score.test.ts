@@ -79,7 +79,8 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
     const calls = geometry.mock.calls.length
     geometry.mockClear()
     const coarse = vi.spyOn(pageBounds, 'scoreCorePageLowerBound').mockReturnValue(1)
-    try { await reject() } finally { coarse.mockRestore() }
+    const cost = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
+    try { await reject() } finally { coarse.mockRestore(); cost.mockRestore() }
     expect(calls).toBeLessThan(geometry.mock.calls.length)
   } finally { geometry.mockRestore() }
 })
@@ -119,6 +120,26 @@ it('preserves measured and painted dense lyric plans when the lightweight proof 
     expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
     expect(spy).toHaveBeenCalled()
   } finally { spy.mockRestore() }
+})
+
+it.each(['short', 'wrapped'])('retains exact long instruction plans under a vertical-cost bound (%s)', async mode => {
+  const text = mode === 'short' ? '  slow  ' : 'a longer performance instruction '.repeat(8)
+  const score = analyzeM3N('{4/4}\nN: ' + Array.from({ length: 18 }, (_, i) =>
+    `${i % 4 === 0 ? `{text=${text}}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
+  for (const width of [534, 648]) {
+    const reference = await prepareStaffScore(score, { width })
+    const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
+    const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
+    const actual = await prepareStaffScore(score, { width })
+    expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
+    expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
+    const spy = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
+    try {
+      const unpruned = await prepareStaffScore(score, { width })
+      expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => unpruned.measurementInfo())).toEqual(expected)
+      expect(unpruned(true).map(svg => svg.outerHTML)).toEqual(painted)
+    } finally { spy.mockRestore() }
+  }
 })
 
 it('prepares exact staff plans before engraving and preserves full geometry under delayed completion', async () => {

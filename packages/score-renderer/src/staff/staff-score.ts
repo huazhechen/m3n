@@ -1,5 +1,5 @@
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -83,6 +83,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       bottom: scoreLayoutConfig.staff.music * 2 + space * .05 + (projected.hasBass ? scoreLayoutConfig.staff.engine.initialBassY * STAFF_SCALE : 0) }
     let top = core.top, bottom = core.bottom
     let musicTop = core.top, musicBottom = core.bottom
+    const directions: { width: number; height: number }[] = []
     const prepared = measurements.preparation.measure(item, true, projected.hasBass, measure)
     prepared.entries.forEach((entries, lane) => {
       // Interstaff avoidance can only move the bass down. Its initial bottom
@@ -128,7 +129,17 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     })
     saved = scoreHeightEnvelope({ height: bottom, core, ink: [{ left: 0, right: 1, top, bottom }] }, staffMusicCentre,
       [item.melody, item.bass].some(lane => lane.some(event => [event, ...(event.children ?? [])].some(child => child.lyrics.some(lyric => lyric.text.trim())))))
-    measurements.fixedMusicExtents.set(item, { top: musicTop, bottom: musicBottom })
+    if (!projected.hasBass) for (const entry of prepared.entries[0]!) {
+      const text = entry.item.event.text
+      if (!text || /[\t\r\n]/.test(text) || text !== text.trim()) continue
+      const metrics = measure(text.trim(), Math.max(scoreLayoutConfig.staff.annotation, scoreLayoutConfig.staff.text) / STAFF_SCALE)
+      const note = entry.notes[0]!
+      const headLeft = Math.min(...note.heads.map(head => head.x))
+      if (metrics.right > metrics.left && metrics.right > 0 && metrics.left < note.after - headLeft - 1e-7)
+        directions.push({ width: Math.max(metrics.width, metrics.right - metrics.left) * STAFF_SCALE,
+          height: (metrics.ascent + metrics.descent) * STAFF_SCALE })
+    }
+    measurements.fixedMusicExtents.set(item, { top: musicTop, bottom: musicBottom, directions })
     lowerEnvelopes.set(item, saved)
     return saved
   }
@@ -198,7 +209,10 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       if (!projected.hasBass && line.target === availableAt(candidateWidth) / STAFF_SCALE
         && !line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) {
         const extents = line.measures.map(member => measurements.fixedMusicExtents.get(member.measure)!)
-        const top = Math.min(...extents.map(item => item.top)) + 1e-7
+        let top = Math.min(...extents.map(item => item.top)) + 1e-7
+        for (const extent of extents) for (const label of extent.directions)
+          if (label.width <= musicWidth - scoreLayoutConfig.staff.attachmentWrapInset)
+            top = Math.min(top, block.core!.top - scoreLayoutConfig.staff.annotationGap - label.height + 1e-7)
         const bottom = Math.max(...extents.map(item => item.bottom)) - 1e-7
         return { ...block, lowerBoundGeometry: scoreUnpositionedCoreBound(block.core!, { top, bottom }, block.ink![0]!) }
       }
@@ -361,7 +375,19 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           try {
             // Tier-specific ceilings can be stricter than the width's
             // all-tier bound. Try cached semantic envelopes before drawing.
-            if (coarsePageFloor(lines, ceiling) > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+            const coarseSources = [staffHeaderBlock(header), ...lines.map(line => () => coarseBlock(line))]
+            const floor = scoreCorePageLowerBound(coarseSources, {
+              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+              pageCeiling: ceiling, directional: true,
+            })
+            if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+            const maximumCost = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
+              incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + horizontal.fontSizeCost : Infinity)
+            if (!scoreCorePageCostCanWin(coarseSources, {
+              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+              directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
+              horizontalCost: horizontal.totalCost, maximumCost,
+            })) return { ends, pages: Infinity, verticalCost: Infinity }
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end

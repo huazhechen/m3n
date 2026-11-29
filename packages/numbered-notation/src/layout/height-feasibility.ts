@@ -1,4 +1,5 @@
 import type { ScoreVerticalSpacing } from './policy.js'
+import { scorePageCost } from './quality.js'
 import { scorePageCollision, scorePageDistance } from './page-collision.js'
 import { scorePageGeometry, type ScorePageGeometry } from './page-geometry.js'
 import type { ScorePageBlock } from './geometry.js'
@@ -54,6 +55,29 @@ export function scoreUnpositionedCoreBound(core: { top: number; bottom: number }
   return { coordinateSpace: 'unpositioned-core', top: Math.min(edges.top, music.top), bottom: Math.max(edges.bottom, music.bottom),
     topInk: [rule, { left: 0, right: 1, top: music.top, bottom: music.top }],
     bottomInk: [rule, { left: 1, right: 2, top: music.bottom, bottom: music.bottom }] }
+}
+
+/** Test a nonnegative vertical-cost budget against an optimistic fixed plan.
+ * The fitted N must reach the inverted quadratic to meet that budget. A page
+ * proof at this smaller required N can only reject an actually losing plan.
+ * A page per music row may have no adjacent pair, hence no vertical cost. */
+export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
+  pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
+  directional?: boolean; minimumPages: number; maximumPages: number; musicRows: number
+  horizontalCost: number; maximumCost: number
+}): boolean {
+  const vertical = options.vertical
+  if (!vertical || vertical.maximum <= vertical.minimum) return true
+  const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(options.maximumCost), Math.abs(options.horizontalCost))
+  for (let pages = options.minimumPages; pages <= options.maximumPages; pages++) {
+    const budget = options.maximumCost - options.horizontalCost - scorePageCost(pages) + tolerance
+    if (budget < 0) continue
+    if (pages >= options.musicRows || budget >= 1) return true
+    const needed = vertical.comfortable - Math.sqrt(budget) * (vertical.comfortable - vertical.minimum)
+    const gap = Math.max(vertical.minimum, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
+    if (gap <= vertical.minimum || scoreCorePageLowerBound(sources, { ...options, gap, pageCeiling: pages }) <= pages) return true
+  }
+  return false
 }
 
 type Box = ScorePageGeometry
