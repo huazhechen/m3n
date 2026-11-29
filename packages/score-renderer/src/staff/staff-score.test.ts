@@ -17,6 +17,25 @@ import { textMeasurer, xml } from './layout-svg.js'
 import * as staffBounds from './staff-system-lower-bound.js'
 import * as pageBounds from '@m3n/numbered-notation/layout'
 
+it('retains each written source identity when a displayed note covers tied continuations', async () => {
+  for (const order of ['', '{order=A,A@D5}\n===A\n']) {
+    const score = analyzeM3N(`{4/4}\n${order}N: 1~1~ 1^{tr} |||`).score
+    const render = await prepareStaffScore(score, { width: 640 })
+    expect(render.layoutInfo().displayedEvents).toBe(order ? 6 : 3)
+    const host = document.createElement('div')
+    host.append(...render(true))
+    for (const id of ['m3n-e-1', 'm3n-e-2', 'm3n-e-3']) {
+      const sources = host.querySelectorAll(`[data-m3n-id="${id}"]`)
+      expect(sources).toHaveLength(order ? 2 : 1)
+      for (const source of sources) expect(source.querySelector('use,path')).not.toBeNull()
+    }
+    const ids = [...host.querySelectorAll('[id]')].map(node => node.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const head of host.querySelectorAll('[data-m3n-id="m3n-e-1"]'))
+      expect(head.querySelector('use,path')!.closest('[data-m3n-id]')).toBe(head)
+  }
+})
+
 it('rejects impossible fixed plans before preparing exact row geometry', async () => {
   const score = analyzeM3N('{4/4}\nN: ' + Array(32).fill('1 2 3 4 ||{br}').join(' ')).score
   const baseline = await prepareStaffScore(score, { width: 564 })

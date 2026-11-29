@@ -5,17 +5,12 @@ import { element, setNumericPath, type Ink, type MeasureText, type XmlNode, SvgG
 import type { StaffLyricText } from './staff-lyric-drawing.js'
 import { staffCommandPath, staffLinePath, staffLineInk, type StaffNumericPath } from './staff-glyph-primitive.js'
 import { staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
+import { staffDuration } from './staff-duration.js'
+export { staffDuration } from './staff-duration.js'
 
 const style = scoreLayoutConfig.staff
 const engine = style.engine
 export const STAFF_SCALE = engine.scale
-const durations = [1, 2, 4, 8, 16, 32, 64, 128].flatMap(dur =>
-  [0, 1, 2, 3].map(dots => ({ dur, dots, beats: 4 / dur * (2 - 1 / 2 ** dots) })))
-export function staffDuration(beats: number) {
-  const value = durations.find(d => Math.abs(d.beats - beats) < 1e-7)
-  if (!value) throw new Error(`五线谱无法表示时值：${beats}`)
-  return value
-}
 export type StaffMeasureMetrics = {
   start: number; multiRestWidth: number; endInset: number
   leading?: boolean; closing?: boolean
@@ -953,6 +948,14 @@ function staffEventAttributes(item: StaffEvent): Record<string, string> {
   }
   return attrs
 }
+function retainStaffSourceIds(node: XmlNode, item: StaffEvent) {
+  // Nested aliases share the one painted note, so highlighting any written
+  // continuation highlights the same head without duplicate ink or DOM IDs.
+  // The head ID stays innermost so a click still selects the start of the note.
+  for (const source of item.sources?.slice(1).reverse() ?? [])
+    node = element('g', staffEventAttributes(source), [node])
+  return node
+}
 /** Owned by one row's synchronous beam trials, never by a rendering task.
  * Prepared identity fixes direction and all music inputs; placement remains
  * valid only while every coordinate-producing input is exactly unchanged. */
@@ -1001,7 +1004,7 @@ class StaffNumericMusicRun {
           event.children.push(element('g', { id: child.id, class: child.event.kind }, music))
         } else event.children.push(...music)
       }
-      return event
+      return retainStaffSourceIds(event, entry.item)
     })
   }
   node(): XmlNode {
@@ -1112,7 +1115,7 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
         }
         if (preparedInk) event.preparedMusicInk = { boxes: preparedInk,
           classes: [entry.item.event.kind, ...(entry.item.children ?? []).map(child => child.event.kind)] }
-        staff.children.push(event)
+        staff.children.push(retainStaffSourceIds(event, entry.item))
         if (entry.item.children && entry.item.event.tuplet) staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
       }
       flushMusic()
