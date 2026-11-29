@@ -517,12 +517,17 @@ export function nativeCoreHorizontalIsAffine(measures: NativeMeasure[], options:
 }
 
 /** Read-only time-column coordinates for fixed-width geometry proofs. */
-export function nativeCoreHorizontalCoordinates(measures: NativeMeasure[], options: HorizontalOptions, width: number): Map<NativeColumn, number> | undefined {
+export function nativeCoreHorizontalCoordinates(measures: NativeMeasure[], options: HorizontalOptions, width: number, frame?: { origin: number; start: number; end: number }): Map<NativeColumn, number> | undefined {
   if (measures.some(measure => measure.continuation || !measure.lastFragment)) return undefined
   const items = itemsFor(measures, options, measures, true)
   const positions = options.equalMeasures ? equalMeasurePositions(items, width) : solveScoreSpacing(items, width, true).positions
   const targets = new Map(measures.map(measure => [measure.id, measure]))
   const coordinates = new Map<NativeColumn, number>()
+  if (frame) for (let index = 0; index < items.length; index++) {
+    const item = items[index]!, x = frame.origin + positions[index]!
+    if (item.measure.id === measures[0]!.id) frame.start = Math.min(frame.start, x - item.left)
+    if (item.measure.id === measures.at(-1)!.id) frame.end = Math.max(frame.end, x + item.right)
+  }
   for (let index = 0; index < items.length; index++) {
     const item = items[index]!
     if (!item.column) continue

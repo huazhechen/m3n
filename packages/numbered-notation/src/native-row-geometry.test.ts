@@ -134,3 +134,31 @@ it.each([false, true])('bounds the actual fixed width without mutating source ge
     }
   }
 })
+
+it('keeps tuplet core witnesses conservative across widths and gap tiers', async () => {
+  const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
+  let strengthened = 0
+  for (const source of [
+    '{4/4}\nN: ([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',
+    '{4/4}\nN: {lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
+    '{4/4}\nN: {text=轻柔}{lg}1# 2 3 4{/} | ([123:2]) 4 5 6 |||',
+  ]) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
+    const layout = layoutNativeScore(parseM3NDocument(source), { numericLayout: true, width, minimumNoteGap, equalMeasures, paged: true, pageMargin: 0 })
+    expect(layout.systems).toHaveLength(1)
+    const tupletsByFirst = new Map<string, typeof layout.relations>()
+    for (const relation of layout.relations) if (relation.kind === 'tuplet') {
+      const peers = tupletsByFirst.get(relation.first.id) ?? []
+      peers.push(relation); tupletsByFirst.set(relation.first.id, peers)
+    }
+    const row = layout.systems[0]!, options = { width: width - 2 * layout.margin, x: layout.margin, minimumNoteGap, equalMeasures }
+    const lower = nativeRowCoreLowerBound(row.measures, layout.measurer, { ...options, tupletsByFirst }, new Map(), true)
+    void lower.lowerBoundGeometry
+    const original = nativeRowCoreLowerBound(row.measures, layout.measurer, options, new Map(), true)
+    const actual = layout.verticalBlocks[layout.headerBlocks.length]!
+    expect(lower.core!.top).toBeGreaterThanOrEqual(actual.core!.top - actual.baseline! - 1e-7)
+    expect(lower.core!.bottom).toBeLessThanOrEqual(actual.core!.bottom - actual.baseline! + 1e-7)
+    expect(lower.core!.top).toBeLessThanOrEqual(original.core!.top)
+    if (lower.core!.top < original.core!.top - 1e-5) strengthened++
+  }
+  expect(strengthened).toBeGreaterThan(0)
+})

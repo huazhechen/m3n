@@ -146,3 +146,25 @@ describe('native annotations', () => {
     expect(new Set(system.voltas!.map(volta => volta.top)).size).toBe(1)
   })
 })
+
+it.each([
+  '{4/4}\nN: {expression=Andante, dolce}{chord=C}{text=Play softly} {lg}1 2 3 4{/} |||',
+  '{4/4}\n===A{br}\nN: {chord=Am}{text=慢} ([123:2]) 4 5 6 | {expression=Largo} 1^^ |||',
+  '{4/4}\nN: {text=高处的描述}1ee {mp}2 3 4 | {expression=Andante}{text=继续}1 2 3 4 |||\nB: 1d - - - | 2d - - - |',
+])('keeps one-sided annotation witnesses below the outward placed labels: %s', async source => {
+  const { nativeAnnotationTopWitnesses, nativeAnnotationPieces } = await import('./native-annotations.js')
+  for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) {
+    const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, numericLayout: true, paged: true, pageMargin: 0 })
+    for (const system of layout.systems) {
+      const glyphs = system.measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs)).filter(glyph => glyph.lane === system.lanes[0]?.id)
+      const actual = glyphs.flatMap(glyph => (glyph.annotationLayout ?? []).flatMap(annotation => nativeAnnotationPieces(annotation, layout.measurer)))
+      const before = glyphs.map(glyph => structuredClone(glyph.annotationLayout))
+      const music = glyphs.flatMap(glyph => (glyph.musicInk ?? []).map(piece => ({ ...piece, left: piece.left + glyph.x, right: piece.right + glyph.x })))
+      const witnesses = nativeAnnotationTopWitnesses(glyphs.map(glyph => ({glyph, x: glyph.x})), (left, right) => Math.max(0, ...music.filter(piece => piece.right >= left && piece.left <= right).map(piece => -piece.top)), layout.measurer, width, layout.margin)
+      expect(witnesses.length).toBeGreaterThan(0)
+      for (const witness of witnesses) expect(actual.some(piece => Math.abs(piece.left - witness.left) < 1e-7 && Math.abs(piece.right - witness.right) < 1e-7
+        && piece.top <= witness.top + 1e-7 && piece.bottom <= witness.bottom + 1e-7)).toBe(true)
+      expect(glyphs.map(glyph => glyph.annotationLayout)).toEqual(before)
+    }
+  }
+})

@@ -623,22 +623,42 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   return { get pageFloor(){return options.numericLayout ? minimumPages() : 1},
     fixedPageFloor: (pageCeiling?: number) => {
+      // Strong one-sided proofs are optional. Sparse descriptions rarely
+      // strengthen enough row adjacencies to repay their preparation cost.
+      let descriptions = 0
+      if (systems.length >= 8) for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
+      const directional = descriptions >= 8
+      const tupletsByFirst = directional ? new Map<string, NativeRelation[]>() : undefined
+      if (tupletsByFirst) for (const relation of relations) if (relation.kind === 'tuplet') {
+        const peers = tupletsByFirst.get(relation.first.id)
+        if (peers) peers.push(relation); else tupletsByFirst.set(relation.first.id, [relation])
+      }
       let start = 0
       const blocks = linePlan.ends.map((end, index) => {
         const first = start; start = end
+        let saved: ScorePageBlock | undefined
         return () => {
+          if (saved) return saved
           const members = plannedFragments.slice(first, end)
           if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size))))
-            return fixedCoreLowerBound(first, end)
-          const width = placementFrame(systems[index]!).width
-          return nativeRowCoreLowerBound(members, measurer, { ...options, width }, templates, true)
+            return saved = fixedCoreLowerBound(first, end)
+          const { x, width } = placementFrame(systems[index]!)
+          return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: directional ? options.width : undefined, margin }, templates, true)
         }
       })
-      return scoreCorePageLowerBound([...header.blocks, ...blocks], {
+      const sources = [...header.blocks, ...blocks]
+      const context = {
         pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
         gap: options.coreGap ?? scoreVerticalSpacing().minimum,
         vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap), headerGap: nativeHeaderGap(), pageCeiling,
-      })
+      }
+      const coarse = scoreCorePageLowerBound(sources, context)
+      if (!directional || pageCeiling !== undefined && coarse > pageCeiling) return coarse
+      if (timings) timings.directionalPageBoundChecks = (timings.directionalPageBoundChecks ?? 0) + 1
+      const strengthened = scoreCorePageLowerBound(sources, {...context, directional:true})
+      if (timings && pageCeiling !== undefined && strengthened > pageCeiling)
+        timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
+      return strengthened
     },
     canFitPageCeiling: options.numericLayout ? ceiling=>{
       const headers=header.blocks.map(block=>({height:block.height,ink:block.ink}))

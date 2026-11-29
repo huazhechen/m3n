@@ -1,8 +1,9 @@
+import { nativeRowDirectionalProof, type NativeCoreStencil } from './native-row-proof.js'
 import { isNativeMeasureNumber } from './native-system-labels.js'
 import { cloneNativeProjection, type NativeMeasure } from './native-model.js'
 import { placeNativeLyrics, nativeLyricPieces } from './native-lyrics.js'
 import { cacheNativeHorizontal, nativeCoreHorizontalCoordinates, nativeCoreHorizontalIsAffine, nativeHorizontalSpacing, placeNativeCoreHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js'
-import type { NativeSystem } from './native-layout-model.js'
+import type { NativeSystem, NativeRelation } from './native-layout-model.js'
 import type { TextMeasurer } from './native-measure.js'
 import { nativeLanePieces, placeNativeLanes } from './native-lanes.js'
 import { nativeCoreInkBox, nativeSystemCore } from './native-core.js'
@@ -31,10 +32,8 @@ export function nativeRowGeometry(system: NativeSystem, measurer: TextMeasurer, 
     coreGapScale: 1 }
 }
 
-type CoreStencil = {
-  columns: { measure: number; column: number; left: number; right: number; top: number; bottom: number }[]
-  top: number; bottom: number
-}
+type CoreStencil = NativeCoreStencil
+
 const coreStencils = new WeakMap<NativeHorizontalTemplates, Map<string, CoreStencil | null>>()
 function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemplates): CoreStencil | undefined {
   const cacheable = templates && measures.every(measure => !measure.continuation && measure.lastFragment)
@@ -47,7 +46,7 @@ function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemp
   let stencil: CoreStencil | undefined
   if (members.length && members.every(glyph => glyph.coreInk?.length && ![...glyph.lyrics.values()].some(data => data.annotation || data.texts.some(text => text.replaceAll('\u200B', '').trim())))) {
     const ink = members.flatMap(glyph => glyph.musicInk ?? [])
-    stencil = { top: Math.min(Infinity, ...ink.map(piece => piece.top)), bottom: Math.max(-Infinity, ...ink.map(piece => piece.bottom)),
+    stencil = { lane: lanes[0]!, top: Math.min(Infinity, ...ink.map(piece => piece.top)), bottom: Math.max(-Infinity, ...ink.map(piece => piece.bottom)),
       columns: measures.flatMap((measure, measureIndex) => measure.columns.flatMap((column, columnIndex) => {
         const boxes = column.glyphs.filter(glyph => glyph.lane === lanes[0]).map(glyph => nativeCoreInkBox(glyph.coreInk!))
         return boxes.length ? [{ measure: measureIndex, column: columnIndex, left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)),
@@ -65,12 +64,13 @@ function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemp
  * shallowest sounding-body top; omit all other lanes/attachments. Their
  * real geometry can only require more space. This bound cannot reject a plan
  * made feasible by horizontal interleaving. */
-export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: TextMeasurer, horizontal?: { width: number; minimumNoteGap?: number; minimumNoteGapFloor?: number; equalMeasures?: boolean }, templates?: NativeHorizontalTemplates, fixedWidth = false): ScorePageBlock {
+export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: TextMeasurer, horizontal?: { pageWidth?: number; margin?: number; x?: number; tupletsByFirst?: ReadonlyMap<string, readonly NativeRelation[]>; width: number; minimumNoteGap?: number; minimumNoteGapFloor?: number; equalMeasures?: boolean }, templates?: NativeHorizontalTemplates, fixedWidth = false): ScorePageBlock {
   if (fixedWidth && horizontal) {
     const stencil = coreStencil(measures, templates)
     if (stencil) {
       cacheNativeHorizontal(horizontal, templates)
-      const positions = nativeCoreHorizontalCoordinates(measures, horizontal, horizontal.width)
+      const frame = {origin: horizontal.x ?? 0, start: Infinity, end: -Infinity}
+      const positions = nativeCoreHorizontalCoordinates(measures, horizontal, horizontal.width, horizontal.tupletsByFirst ? frame : undefined)
       if (positions) {
         const xs = stencil.columns.map(column => positions.get(measures[column.measure]!.columns[column.column]!)!)
         if (xs.every(Number.isFinite)) {
@@ -86,7 +86,21 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
           if (width > 0) {
             const core = { top: upper / width, bottom: lower / width }
             const edge = { top: Math.min(core.top, stencil.top), bottom: Math.max(core.bottom, stencil.bottom) }
-            return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+            if (horizontal.pageWidth === undefined && !horizontal.tupletsByFirst)
+              return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }], coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+            const proofFrame = {...frame, pageWidth: horizontal.pageWidth, margin: horizontal.margin ?? 0}
+            const tupletsByFirst = horizontal.tupletsByFirst
+            let directional: ScorePageBlock['lowerBoundGeometry']
+            return { height: edge.bottom - edge.top, core, ink: [{ left: 0, right: 1, ...edge }],
+              get lowerBoundGeometry() {
+                if (!directional) {
+                  const proof = nativeRowDirectionalProof(measures, stencil, xs, core, edge, proofFrame, measurer, tupletsByFirst)
+                  core.top = proof.coreTop
+                  directional = proof.geometry
+                }
+                return directional
+              }, coreGapBefore: measures[0]?.coreGapBefore, coreGapScale: 1 }
+
           }
         }
       }
