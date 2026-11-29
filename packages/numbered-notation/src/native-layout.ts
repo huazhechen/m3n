@@ -62,7 +62,7 @@ type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first
 type NativeLayoutPreparation = { workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; expanded?: ReturnType<typeof keyedDisplayPerformance>; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
   proxyRows?:Map<string,{left:number;right:number;block:ScorePageBlock}>
   feasibilityWitnesses?:Map<string,{ends?:number[]}>; horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
-  arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
+  arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; fixedRowBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
 }
 
 /** One selection/export task, with immutable score inputs. Only unplaced
@@ -90,6 +90,7 @@ export class NativeLayoutTask {
       // revisited width can rebuild from the immutable horizontal preparation.
       entry.preparation.lineGraphs?.clear()
       entry.preparation.unitGaps?.clear()
+      entry.preparation.fixedRowBounds?.clear()
       entry.width = width
     }
     const headerKey = JSON.stringify([width, options.pageMargin ?? nativeStyle.defaultPageMargin])
@@ -685,11 +686,22 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
           if (saved) return saved
           const members = plannedFragments.slice(first, end)
           const { x, width } = placementFrame(systems[index]!)
+          const key = preparation && members.every(measure => !measure.continuation && measure.lastFragment)
+            ? `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}` : undefined
+          if (key !== undefined) {
+            preparation!.fixedRowBounds ??= new Map()
+            const cached = preparation!.fixedRowBounds.get(key)
+            if (cached) {
+              if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
+              return saved = cached
+            }
+          }
           if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size)))) {
             const floor = fixedCoreLowerBound(first, end)
-            return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
-          }
-          return saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
+            saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
+          } else saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
+          if (key !== undefined) preparation!.fixedRowBounds!.set(key, saved)
+          return saved
         }
       })
       const sources = [...header.blocks, ...blocks]

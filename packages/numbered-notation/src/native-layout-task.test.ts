@@ -236,3 +236,25 @@ it('reuses fixed-plan page proofs across identical tiers while keeping widths an
   }
   expect(hits).toBeGreaterThan(0)
 })
+
+it('reuses fixed row bounds across different plans without sharing width or lyric context', () => {
+  let hits = 0
+  for (const suffix of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(16), '\nB: ' + '1d 3d 5d 1 | '.repeat(16)]) {
+    const document = parseM3NDocument('{4/4}\nN: ' +
+      '{text=轻柔}1d# 2ee 3 4 | {br}'.repeat(8) + '((1 2 3)) 4 | 5 6 7 1e | '.repeat(4) + suffix)
+    const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
+    for (const width of [534, 648, 360, 534]) {
+      const options = {width, numericLayout: true, pageMargin: 8}
+      const timings: Record<string, number> = {}
+      const measured = PreparedNumberedNotationScore.measure(document, {...options, layoutTask, textMeasurementCache}, timings)
+      const reference = new PreparedNumberedNotationScore(document, options)
+      hits += timings.fixedRowBoundCacheHits ?? 0
+      expect(measured.quality).toEqual(reference.quality)
+      expect(measured.pageCount).toBe(reference.pageCount)
+      expect(measured.systemCount).toBe(reference.systemCount)
+      expect(measured.continuousHeight()).toBe(reference.continuousHeight())
+      expect(measured.renderPaged()).toEqual(reference.renderPaged())
+    }
+  }
+  expect(hits).toBeGreaterThan(0)
+})
