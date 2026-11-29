@@ -22,7 +22,7 @@ it('centres word connectors across measures with real ink clearance', () => {
   expect(h.left).toBeGreaterThan(left.right)
   expect(h.right).toBeLessThan(right.left)
   expect((h.left + h.right) / 2).toBeCloseTo((left.right + right.left) / 2)
-  expect((h.right - h.left) * STAFF_SCALE).toBeCloseTo(lyricHyphenMetrics(16).width + lyricHyphenMetrics(16).stroke)
+  expect((h.right - h.left) * STAFF_SCALE).toBeCloseTo(lyricHyphenMetrics(lyricSpacing.fontSize).width + lyricHyphenMetrics(lyricSpacing.fontSize).stroke)
 })
 it('retains outgoing word connectors across systems and independent verses', () => {
   const result = systems('{2/4}\nN: ||: 1 2 | {br}3 4 :|||\nL1: Blue twin-kle sky\nL2: One bright morn-ing')
@@ -41,8 +41,8 @@ it('reserves a whole dash and clearances when lyrics determine the minimum width
   const notes = model.entries[0]!.map(entry => entry.notes[0]!)
   for (let i = 0; i < notes.length - 1; i++) {
     const center = (j: number) => (notes[j]!.headLeft + notes[j]!.headRight) / 2
-    const gap = center(i + 1) - center(i) - (measure(model.entries[0]![i]!.item.lyrics[0]!.text, 16 / STAFF_SCALE).width
-      + measure(model.entries[0]![i + 1]!.item.lyrics[0]!.text, 16 / STAFF_SCALE).width) / 2
+    const gap = center(i + 1) - center(i) - (measure(model.entries[0]![i]!.item.lyrics[0]!.text, lyricSpacing.fontSize / STAFF_SCALE).width
+      + measure(model.entries[0]![i + 1]!.item.lyrics[0]!.text, lyricSpacing.fontSize / STAFF_SCALE).width) / 2
     expect(gap * STAFF_SCALE).toBeCloseTo(lyricHyphenAdvance(lyricSpacing.fontSize) + lyricSpacing.pairGaps[0])
     const dash = lyricHyphenMetrics(lyricSpacing.fontSize)
     expect((gap * STAFF_SCALE - dash.width - dash.stroke) / 2).toBeGreaterThanOrEqual(lyricSpacing.pairGaps[0])

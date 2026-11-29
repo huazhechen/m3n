@@ -4,6 +4,7 @@ import { cacheNativeHorizontal, measureNativeHorizontal, nativeBarMetrics, nativ
 import { layoutNativeScore } from './native-layout.js';
 import type { TextMeasurer } from './native-measure.js';
 import { cloneNativeProjection, projectNativeScore } from './native-model.js';
+import { lyricSpacing } from './lyric-spacing.js';
 import { nativeLayoutQuality } from './native-quality.js';
 // Barlow advance widths with deterministic offline em-height estimates.
 // inkBottom distinguishes that estimate's blank tail from a real descender.
@@ -103,7 +104,7 @@ describe('native spacing and measured note envelopes', () => {
         };
         const two = measure(2), three = measure(3);
         // Lyric ink and minimum music clearance occupy the same space.
-        expect(three.minimum - two.minimum).toBeCloseTo(2 * (20 + 0.4 * 16 / 18.04) + pairGap, 5);
+        expect(three.minimum - two.minimum).toBeCloseTo(2 * (20 + 0.4 * lyricSpacing.fontSize / 18.04) + pairGap, 5);
     });
     it.each(['before', 'after'])('measures each forced row independently of adjacent springs (%s break)', kind => {
         const phrase = '||: 1 2 3 4 | 5 6 7 1e :||';

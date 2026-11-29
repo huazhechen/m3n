@@ -5,7 +5,7 @@ import { NativeNumberedNotationScore } from './native-score.js'
 import { layoutNativeScore } from './native-layout.js'
 import { nativeLyricInk, nativeLyricPieces, nativeLyricSvg } from './native-lyrics.js'
 import { nativeSvgPieces } from './native-ink.js'
-import { connectsLyricWord, lyricHyphenMetrics } from './lyric-spacing.js'
+import { connectsLyricWord, lyricHyphenMetrics, lyricSpacing, lyricHyphenAdvance } from './lyric-spacing.js'
 
 const options = { width: 640, paged: false }
 const root = (source: string) => new DOMParser().parseFromString(NativeNumberedNotationScore.create(parseM3NDocument(source)).render(options).join(''), 'text/html')
@@ -21,7 +21,7 @@ it('centres a separate hyphen between syllables across a measure, preserving tex
   const texts = [...page.querySelectorAll('[data-m3n-role="lyric"]')].filter(n => n.tagName === 'text')
   expect(texts.map(n => n.textContent)).toEqual(['Blue', 'twin', 'kle', 'sky'])
   const hyphen = page.querySelector('.lyric-hyphen line')!
-  expect(Number(hyphen.getAttribute('x2')) - Number(hyphen.getAttribute('x1'))).toBeCloseTo(lyricHyphenMetrics(16).width)
+  expect(Number(hyphen.getAttribute('x2')) - Number(hyphen.getAttribute('x1'))).toBeCloseTo(lyricHyphenMetrics(lyricSpacing.fontSize).width)
 })
 it('retains a trailing hyphen at a forced row boundary without adding one to the next syllable', () => {
   const page = root('{2/4}\nN: 1 2 | {br}3 4 |||\nL: Blue twin-kle sky')
@@ -54,5 +54,5 @@ it('connects every internal syllable and reserves its dash even at a narrow line
   const score = layoutNativeScore(parseM3NDocument('{2/4}\nN: 1 2 | 3 4 |||\nL: im-per-fect blue'), options)
   const data = score.projection.glyphs[0]!.lyrics.get(0)!
   const plain = nativeLyricInk({ ...data, word: undefined }, score.measurer)
-  expect(nativeLyricInk(data, score.measurer).right - plain.right).toBeGreaterThan(6)
+  expect(nativeLyricInk(data, score.measurer).right - plain.right).toBeCloseTo(lyricHyphenAdvance(lyricSpacing.fontSize))
 })

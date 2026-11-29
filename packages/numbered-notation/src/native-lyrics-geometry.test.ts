@@ -8,6 +8,7 @@ import { nativeSvgInk, nativeSvgPieces } from './native-ink.js'
 import { NativeSymbols, line } from './native-symbols.js'
 import { nativeNoteMetrics } from './native-note-metrics.js'
 import { NativeNumberedNotationScore } from './native-score.js'
+import { lyricSpacing } from './lyric-spacing.js'
 import { nativeSystemCore } from './native-core.js'
 
 const options = { width: 800, paged: false }
@@ -41,7 +42,7 @@ describe('native lyric and music lower envelopes', () => {
     const score = layoutNativeScore(document, options), first = score.systems[0]!.lanes[0]!
     const measurer = new DefaultTextMeasurer()
     const numeral = measurer.measureText('0', { fontSize: 24 })
-    const lyricMetrics = measurer.measureText('春', { fontSize: 16 })
+    const lyricMetrics = measurer.measureText('春', { fontSize: lyricSpacing.fontSize })
     const bodyBottom = numeral.inkBottom! - numeral.baseline
     expect(first.bodyBottom).toBeCloseTo(7.8)
     expect(first.lyricBottom).toBeCloseTo(bodyBottom)
@@ -71,7 +72,7 @@ describe('native lyric and music lower envelopes', () => {
       return { w: text.length * style.fontSize * 0.6, h: style.fontSize * 1.2, baseline: style.fontSize * 0.7 }
     } }
     const score = layoutNativeScore(parseM3NDocument('{2/4}\nN: 1 2 |||\nL: (gyp) (yo)'), { ...options, textMeasurer: measurer })
-    const glyph = score.projection.glyphs[0]!, size = 16
+    const glyph = score.projection.glyphs[0]!, size = lyricSpacing.fontSize
     const root = new DOMParser().parseFromString(nativeLyricSvg(glyph, 0, 0, 0, measurer), 'text/html')
     const underline = root.querySelector('line')!
     expect(underline).not.toBeNull()
@@ -115,8 +116,8 @@ describe('native lyric and music lower envelopes', () => {
     glyph.lyrics.set(0, { texts: ['“春！”'], passes: undefined })
     const root = new DOMParser().parseFromString(nativeLyricSvg(glyph, 0, 0, 0, measurer), 'text/html')
     const lyric = root.querySelector('[data-m3n-role="lyric"]')!
-    const opening = measurer.measureText('“', { fontSize: 16 }).w
-    const body = measurer.measureText('春', { fontSize: 16 }).w
+    const opening = measurer.measureText('“', { fontSize: lyricSpacing.fontSize }).w
+    const body = measurer.measureText('春', { fontSize: lyricSpacing.fontSize }).w
     expect(Number(lyric.getAttribute('x')) + opening + body / 2).toBeCloseTo(glyph.x, 3)
     const painted = nativeSvgInk(root.body.innerHTML, measurer)
     expect(painted.left - glyph.x).toBeCloseTo(quoted.left, 3)
@@ -128,7 +129,7 @@ describe('native lyric and music lower envelopes', () => {
       return { w: text.length * style.fontSize, advance: text.length * style.fontSize, inkLeft: -3, inkRight: text.length * style.fontSize + 4, h: 12, baseline: 10 }
     } }
     const ink = nativeLyricInk({ texts: ['gyp'], passes: undefined }, measurer)
-    expect(ink.right - ink.left).toBeCloseTo(3 * 16 + 7, 3)
+    expect(ink.right - ink.left).toBeCloseTo(3 * lyricSpacing.fontSize + 7, 3)
     expect(nativeLyricInk({ texts: [''], passes: undefined }, measurer)).toEqual({ left: 0, right: 0, top: 0, bottom: 0 })
     expect(nativeLyricInk({ texts: ['\u200B'], passes: undefined }, measurer)).toEqual({ left: 0, right: 0, top: 0, bottom: 0 })
   })
