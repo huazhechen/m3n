@@ -3,21 +3,24 @@ import { describe, expect, it, vi } from 'vitest'
 import * as spacingTrials from './layout/spacing-trials.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreVerticalSpacing } from './layout/policy.js'
-import { layoutNativeScore, repaginateNativeLayout } from './native-layout.js'
+import { layoutNativeScore, measureNativeLayout, repaginateNativeLayout } from './native-layout.js'
 import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
 import { renderNativePages } from './native-svg.js'
+import { nativeLayoutQuality } from './native-quality.js'
 
 const normalizedSvg = (pages: string[]) => pages.map(page => page.replace(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi,
   value => Number(value).toPrecision(12)))
 
-it.each([
+const rowReuseSources = [
   '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} 3 4 5 6 | 7 1e 2e 3e |||',
   '{4/4}\nN: {lg}1 2 3 4 | 5 6 7 1e |{br} 2e 3e 4e 5e | 6e 7e 1ee 2ee{/} |||\nL: 春夏秋冬山川天地春夏秋冬山川天地',
   '{4/4}\nN: {cresc}1 2 3 4 |{br} 5 6 7 1e{/} |{br} 1 2 3 4 |||\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ |',
   '{4/4}\nN: {inst}1 2 3 4 | 5 6 7 1e{/} |{br} 1 2 3 4 |||',
   '{4/4}\nN: {lg}1~1 2 3 |{br} {cresc}4 5 6 7 |{br} 1e 2e 3e 4e{/}{/} |||',
   '{2/4}\nN: ||: 1 2 |{br} 3 4 |\n---V1\nN: {lg}5 6 |{br} 7 1e{/} :||\n---V2\nN: 2e 3e |{br} 4e 5e |||',
-])('preserves full numbered engraving when cross-tier row reuse is disabled (%#)', source => {
+]
+
+it.each(rowReuseSources)('preserves full numbered engraving when cross-tier row reuse is disabled (%#)', source => {
   const document = parseM3NDocument(source), options = { width: 528, pageMargin: 0, paged: true }
   const timings: Record<string, number> = {}
   const cached = layoutNativeScore(document, options, timings)
@@ -124,4 +127,32 @@ it.each([
     expect(prioritized.breakSpacing).toBe(original.breakSpacing)
     expect(normalizedSvg(renderNativePages(prioritized))).toEqual(normalizedSvg(renderNativePages(original)))
   } finally { order.mockRestore() }
+})
+
+it('keeps detached measurements and repagination identical to independent full engraving', () => {
+  let reused = 0
+  // Complete every tier so common rows are exercised even when a cheaper
+  // page proof would normally reject a whole partition before engraving.
+  const ceiling = vi.spyOn(spacingTrials, 'scoreSpacingTrialPageCeiling').mockReturnValue(undefined)
+  try {
+    const sources = [...rowReuseSources,
+      '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12)]
+    for (const source of sources) for (const width of [528, 636]) for (const equalMeasures of [false, true]) {
+      const document = parseM3NDocument(source), before = structuredClone(document)
+      const settings = { width, equalMeasures, pageMargin: 0, paged: true }
+      const expected = layoutNativeScore(document, {...settings, cachePageLineGeometry: false})
+      const timings: Record<string, number> = {}
+      const actual = measureNativeLayout(document, settings, timings)
+      reused += timings.numericRowCacheHits ?? 0
+      expect(actual.quality).toEqual(nativeLayoutQuality(expected))
+      expect(actual.pageCount).toBe(expected.pages.length)
+      expect(actual.systemCount).toBe(expected.systems.length)
+      for (const pageHeight of [Infinity, 800]) for (const gap of [18, 28]) {
+        const options = { pageHeight, gap, margin: actual.margin, maxGap: gap * 1.1 }
+        expect(actual.pagination!(options)).toEqual(expected.pagination!(options))
+      }
+      expect(document).toEqual(before)
+    }
+    expect(reused).toBeGreaterThan(0)
+  } finally { ceiling.mockRestore() }
 })

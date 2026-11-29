@@ -283,3 +283,14 @@
 符合纯单声部约束的等宽小节，分别准备其作为行首和内部小节时的精确最小占宽；行首恢复外侧齐边，其余小节保留真实小节线两侧占宽，末尾小节线的右侧单独计入。每个局部宽度仍由共享精确间距求解器计算，候选行采用原有等宽公式，不改变断行枚举或评分。歌词、并行声部、分片、特殊刚性连接及上下文敏感反复线继续使用独立准备。
 
 120份同源单worker相邻对照中，《半音阶口琴基本功》733→686ms，复测761→756ms，整库20.520→20.446秒及20.470→20.513秒，整体基本持平。同条件预热诊断中候选准备79→35ms、选宽750→691ms，仅据此确认局部重复准备减少，不宣称整库稳定提速。两轮120份最优宽度、页数、行数和377个共同候选评分一致（容差1e-8）。报告为`.tmp/goal-equal-candidates-{before,after}/report.json`、`.tmp/goal-equal-candidates-repeat-{before,after}/report.json`和`.tmp/goal-equal-candidates-detailed-{before,after}/report.json`。每曲600ms目标仍未达到。
+
+
+### 选宽测量省略图元快照
+
+简谱数值测量只发布评分和可再次分页的独立行几何，不再捕获或恢复绘制用图元快照。相同行继续按完整坐标、音乐身份和跨行关系依赖复用精确行块；需要输出图元的公开布局仍保留原有快照流程。横向放置、关系几何、分页与评分算法保持不变。
+
+120份同源单worker整批两轮对照分别为20.076→19.738秒、20.057→19.707秒，减少1.7%左右；全部最优宽度、页数、行数及377个共同候选评分一致（容差1e-8）。最慢项仍约741ms，《Valsentino》约650ms，600ms目标尚未完成。报告为`.tmp/goal-measurement-snapshots-{repeat-before,repeat-after}/report.json`及`.tmp/goal-proof-tuplet-alignment-repeat-before/report.json`、`.tmp/goal-measurement-snapshots-after/report.json`。
+
+合成谱在不同宽度、等宽设置、页面高度与行距下，对照独立完整雕版的质量、页数、行数和再次分页结果，并强制遍历间距档以覆盖真实行复用。
+
+242个文件的2155项单元测试、离线工具与字体检查、24项浏览器回归、5份双谱式真实字体回归、包及应用类型检查、lint和领域边界检查通过，谱面产物已更新并校验。验证聚合RSS峰值1028MiB，日志为`.tmp/goal-measurement-snapshots-{offline,verification,browser,density,artifacts}.log`。

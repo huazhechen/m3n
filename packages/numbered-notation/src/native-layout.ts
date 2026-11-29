@@ -875,7 +875,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     ? preparation.proxyRows ??= new Map() : undefined
   // In the explicit experiment, relation heights belong to the row template;
   // width-dependent endpoint spans no longer force new glyph arrangements.
-  // Exact measurements still key snapshots by their complete dependencies.
+  // Exact measurements still key row blocks by their complete dependencies.
   const proxyKeys = proxyRows ? systems.map(system => scoreWidthProxyKey(minimumNoteGap, minimumNoteGapFloor, options.equalMeasures ?? false, nativeRowIdentity(system.measures),system.arcContinuationLeft)) : undefined
   if (proxyRows && rowKeys) for (const system of systems) {
     if (rowCache!.blocks.has(rowKeys[system.index]!)) continue
@@ -889,10 +889,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   const reused = new Set<NativeSystem>()
   if (options.numericLayout && rowKeys) for (const system of systems) {
-    const snapshot = rowCache!.rows!.get(rowKeys[system.index]!)
-    if (proxyRows ? rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
+    const snapshot = measurement ? undefined : rowCache!.rows!.get(rowKeys[system.index]!)
+    if ((proxyRows || measurement) ? rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
       reused.add(system)
-      if (!proxyRows && snapshot) restoreNativeRow(system, snapshot)
+      if (!proxyRows && !measurement && snapshot) restoreNativeRow(system, snapshot)
     }
   }
   const activeSystems = systems.filter(system => !reused.has(system))
@@ -931,7 +931,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
   }
   for(const system of activeSystems){cacheNativeTuplets(system);cacheNativeArcObstacles(system)}
-  if (!proxyRows) for (const system of reused) restoreNativeRowRelations(system, rowCache!.rows!.get(rowKeys![system.index]!)!)
+  if (!proxyRows && !measurement) for (const system of reused) restoreNativeRowRelations(system, rowCache!.rows!.get(rowKeys![system.index]!)!)
   for (const relation of relations) {
     const first = systemOf.get(relation.first), last = systemOf.get(relation.last)
     if (first === undefined || last === undefined) continue
@@ -1019,9 +1019,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         left:system.measures[0]!.start,right:system.measures.at(-1)!.end,block })
       if (rowKeys) {
         rowCache!.blocks.set(rowKeys[system.index]!, block)
-        // Surrogate rows publish only immutable pagination geometry. Glyph
-        // snapshots are needed solely when restoring an exact row.
-        if (!proxyRows) rowCache!.rows!.set(rowKeys[system.index]!, captureNativeRow(system))
+        // Measurement publishes detached pagination geometry. Renderable
+        // layouts also need glyph snapshots when restoring an exact row.
+        if (!proxyRows && !measurement) rowCache!.rows!.set(rowKeys[system.index]!, captureNativeRow(system))
 
       }
       return block
