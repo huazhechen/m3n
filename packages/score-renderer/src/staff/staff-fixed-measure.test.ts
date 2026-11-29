@@ -10,6 +10,38 @@ import { createStaffPreparation, createStaffMeasure, drawStaffMeasure, staffRead
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
 describe('fixed staff measure preparation', () => {
+  it('isolates prepared descriptor variants at the exact inline-heading threshold', () => {
+    const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1^ 2^ |||').score)
+    const event = document.measures[0]!.melody[0]!.event
+    event.sectionLabel = 'Synthetic heading'; event.sectionLabelBreakAfter = false
+    const measure = textMeasurer(), minimum = createStaffMeasureMinimum(false, measure, createStaffPreparation(document))
+    const threshold = minimum.describe!(document.measures[0]!).labelWidth * 2
+    const graph = (width: number, candidatesOnly = false, spacing = .25) => prepareStaffLineGraph(document, width, false, measure, spacing, minimum, document.measures, { candidatesOnly })
+    const wide = graph(threshold + 1).measured[0]!, narrow = graph(threshold - 1).measured[0]!
+    expect(wide.inset).toBeGreaterThan(0)
+    expect(narrow.inset).toBe(0)
+    expect(graph(threshold).measured[0]).toBe(wide)
+    expect(graph(threshold - 2).measured[0]).toBe(narrow)
+    const coarse = graph(threshold, true).measured[0]!
+    expect(coarse.stretch).toBeUndefined()
+    expect(wide.stretch).toBeDefined()
+    expect(coarse).not.toBe(wide)
+    expect(graph(threshold, false, .375).measured[0]).not.toBe(wide)
+    const fresh = prepareStaffLineGraph(document, threshold, false, measure, .25,
+      createStaffMeasureMinimum(false, measure, createStaffPreparation(document)), document.measures).measured[0]!
+    expect(fresh).toEqual(wide)
+    expect(fresh).not.toBe(wide)
+  })
+  it('keeps custom musical minimum functions live across graph preparations', () => {
+    const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1^ 2^ |||').score)
+    let body = 50
+    const minimum: StaffMeasureMinimum = (_measure, first) => body + (first ? 10 : 0)
+    const graph = () => prepareStaffLineGraph(document, 600, false, textMeasurer(), .25, minimum)
+    const first = graph()
+    body = 90
+    expect(first.measured[0]!.body).toBe(50)
+    expect(graph().measured[0]!.body).toBe(90)
+  })
   it.each([
     '{key=F}{4/4}\nN: ||: 1# (2 3) 4 5 :|||',
     '{4/4}\nN: [135:h]{arp}{ac(6# 7)} 2{tip} 3{prall} 4 |||\nB: 1d 2d 3d 4d |||',

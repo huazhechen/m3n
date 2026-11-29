@@ -8,6 +8,10 @@ export type MeasuredStaffMeasure = { id: string; measure: StaffMeasure; body: nu
 export type StaffLine = { measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
 type StaffMeasureDescription = { weight: number; beats: number; labelWidth: number }
 export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spacing: number) => number) & { preferred?: (measure: StaffMeasure, first: boolean, spacing: number) => number; localReading?: (measure: StaffMeasure, spacing: number, extra: number) => number; rhythmic?: (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => { gap: number; weight: number; gaps: readonly number[] }; weight?: (measure: StaffMeasure) => number; split?: (measure: StaffMeasure, maximumBeats: number) => StaffMeasure[]; describe?: (measure: StaffMeasure) => StaffMeasureDescription; stretch?: (measure: StaffMeasure, first: boolean, spacing: number) => ScoreStretch }
+// Only the built-in immutable measurement task opts in. Custom minimum
+// functions remain live and may return different widths on later calls.
+type MeasuredVariants = { labelWidth: number; values: Array<MeasuredStaffMeasure | undefined> }
+const measuredTasks = new WeakMap<StaffMeasureMinimum, WeakMap<StaffMeasure, Map<number, MeasuredVariants>>>()
 /** Fixed minima and private drawing models are prepared once in this task. */
 export function createStaffMeasureMinimum(hasBass: boolean, measureText: MeasureText, preparation: StaffPreparation = createStaffPreparation()): StaffMeasureMinimum {
   const metrics = new WeakMap<StaffMeasure, Array<StaffMeasureMetrics | undefined>>()
@@ -28,6 +32,7 @@ export function createStaffMeasureMinimum(hasBass: boolean, measureText: Measure
     variants[index]!.set(spacing, value)
     return value
   }
+  measuredTasks.set(minimum, new WeakMap())
   minimum.stretch = (measure, first, spacing) => staffSpacingStretch(preparation.measure(measure, first, hasBass, measureText), spacing)
   minimum.preferred = minimum
   const localReadings = new WeakMap<StaffMeasure, Map<string, number>>()
@@ -89,14 +94,29 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
   const minimum = suppliedMinimum ?? createStaffMeasureMinimum(document.hasBass, measureText, createStaffPreparation(document))
   const available = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
   const measured: MeasuredStaffMeasure[] = []
+  const descriptorCache = measuredTasks.get(minimum)
   const measureOne = (measure: StaffMeasure): MeasuredStaffMeasure => {
+    let spacings = descriptorCache?.get(measure)
+    let variants = spacings?.get(spacing)
+    const full = !options.candidatesOnly
+    if (variants) {
+      const inline = variants.labelWidth && !measure.melody[0]?.event.sectionLabelBreakAfter && variants.labelWidth <= width / 2
+      const saved = variants.values[Number(Boolean(inline)) + (full ? 2 : 0)]
+      if (saved) return saved
+    }
     const body = minimum(measure, false, spacing)
     const solo = minimum(measure, true, spacing)
     const label = measure.melody[0]?.event
     const { labelWidth, weight } = minimum.describe?.(measure) ?? describeStaffMeasure(measure, measureText)
     const inset = labelWidth && !label?.sectionLabelBreakAfter && labelWidth <= width / 2 ? labelWidth / STAFF_SCALE : 0
-    return { id: measure.id, measure, body, reading: minimum.preferred?.(measure, false, spacing) ?? body, head: solo - body + inset, inset, weight: minimum.weight?.(measure) ?? weight,
+    const value: MeasuredStaffMeasure = { id: measure.id, measure, body, reading: minimum.preferred?.(measure, false, spacing) ?? body, head: solo - body + inset, inset, weight: minimum.weight?.(measure) ?? weight,
       stretch: !options.candidatesOnly && minimum.stretch ? [minimum.stretch(measure, false, spacing), minimum.stretch(measure, true, spacing)] : undefined }
+    if (descriptorCache) {
+      if (!spacings) { spacings = new Map(); descriptorCache.set(measure, spacings) }
+      if (!variants) { variants = { labelWidth, values: [] }; spacings.set(spacing, variants) }
+      variants.values[Number(Boolean(inset)) + (full ? 2 : 0)] = value
+    }
+    return value
   }
   const visit = (measure: StaffMeasure, depth = 0) => {
     const item = measureOne(measure)
