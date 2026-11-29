@@ -636,6 +636,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     return block
   }
+  // Equivalent spacing tiers resolve to this same immutable fixed plan.
+  // An early-stopped proof belongs only to its original page ceiling.
+  const fixedPageFloors = new Map<number | undefined, number>()
   const finishLayout = (blocks:ScorePageBlock[], measuredSystems:NativeSystem[], pageCeiling?:number,
     sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[]):NativeLayout => {
     const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
@@ -657,6 +660,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   return { partition: lines.map(line => line.measures), get pageFloor(){return options.numericLayout ? minimumPages() : 1},
     fixedPageFloor: (pageCeiling?: number) => {
+      const cached = fixedPageFloors.get(pageCeiling)
+      if (cached !== undefined) {
+        if (timings) timings.fixedPlanPageBoundCacheHits = (timings.fixedPlanPageBoundCacheHits ?? 0) + 1
+        return cached
+      }
+      const remember = (pages: number) => { fixedPageFloors.set(pageCeiling, pages); return pages }
       // Strong one-sided proofs are optional. Sparse descriptions rarely
       // strengthen enough row adjacencies to repay their preparation cost.
       let descriptions = 0
@@ -690,12 +699,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap), headerGap: nativeHeaderGap(), pageCeiling,
       }
       const coarse = scoreCorePageLowerBound(sources, context)
-      if (!directional || pageCeiling !== undefined && coarse > pageCeiling) return coarse
+      if (!directional || pageCeiling !== undefined && coarse > pageCeiling) return remember(coarse)
       if (timings) timings.directionalPageBoundChecks = (timings.directionalPageBoundChecks ?? 0) + 1
       const strengthened = scoreCorePageLowerBound(sources, {...context, directional:true})
       if (timings && pageCeiling !== undefined && strengthened > pageCeiling)
         timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
-      return strengthened
+      return remember(strengthened)
     },
     canFitPageCeiling: options.numericLayout ? ceiling=>{
       const headers=header.blocks.map(block=>({height:block.height,ink:block.ink}))

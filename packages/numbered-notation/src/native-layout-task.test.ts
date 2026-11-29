@@ -210,3 +210,29 @@ it('retains a width with sparse rows through soft occupancy costs', () => {
   const score = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||')
   expect(layoutNativeScore(score, {width:528,paged:true,pageMargin:0}).systems.length).toBeGreaterThan(0)
 })
+
+
+it('reuses fixed-plan page proofs across identical tiers while keeping widths and lyrics isolated', () => {
+  const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
+  let hits = 0
+  for (const lyrics of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(8)]) {
+    const document = parseM3NDocument('{equal-measures=true}{4/4}\nN: ' +
+      '{text=轻柔}1d# 2ee 3 4 | {br}'.repeat(8) + lyrics)
+    const retained: PreparedNumberedNotationScore[] = []
+    for (const width of [534, 648, 720, 534]) {
+      const options = { width, numericLayout: true, pageMargin: 0 }
+      const timings: Record<string, number> = {}
+      const measured = PreparedNumberedNotationScore.measure(document, { ...options, layoutTask, textMeasurementCache }, timings)
+      const reference = new PreparedNumberedNotationScore(document, options)
+      hits += timings.fixedPlanPageBoundCacheHits ?? 0
+      expect(measured.quality).toEqual(reference.quality)
+      expect(measured.pageCount).toBe(reference.pageCount)
+      expect(measured.systemCount).toBe(reference.systemCount)
+      expect(measured.continuousHeight()).toBe(reference.continuousHeight())
+      expect(measured.renderPaged()).toEqual(reference.renderPaged())
+      retained.push(measured)
+    }
+    expect(retained[0]!.renderPaged()).toEqual(retained[3]!.renderPaged())
+  }
+  expect(hits).toBeGreaterThan(0)
+})
