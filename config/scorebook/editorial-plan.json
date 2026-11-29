@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 116,
+  "sourceCount": 117,
   "sections": [
     {
       "id": "basics",
@@ -968,6 +968,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "6/8复拍子、跨小节延音、多段歌词与降B至B升调，结尾9/8变拍"
+    },
+    {
+      "id": "shi_fei_ti",
+      "file": "shi_fei_ti_01.m3n",
+      "title": "是非题",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "升F调、附点与十六分节奏、倚音、分遍间奏及D.S.返回副歌接尾声"
     }
   ],
   "edition": "第七十五版",
