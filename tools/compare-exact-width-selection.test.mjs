@@ -59,7 +59,7 @@ test('exact comparison checks shared losing candidates and font/score identities
 
 
 test('exact comparison recognizes fixed-stem and numbered production and rejects estimated suffixes', () => {
-  for (const strategy of ['v106-normalized-rows', 'v106-normalized-rows-numeric', 'v107-fixed-stems', 'v107-fixed-stems-numeric', 'v108-music-core-n-cost', 'v108-music-core-n-cost-numeric', 'v109-exact-tier-priority', 'v109-exact-tier-priority-numeric']) {
+  for (const strategy of ['v106-normalized-rows', 'v106-normalized-rows-numeric', 'v107-fixed-stems', 'v107-fixed-stems-numeric', 'v108-music-core-n-cost', 'v108-music-core-n-cost-numeric', 'v109-exact-tier-priority', 'v109-exact-tier-priority-numeric', 'v110-exact-adaptive-plans', 'v110-exact-adaptive-plans-numeric']) {
     const before = report(), after = report()
     for (const value of [before, after]) {
       value.productionPolicy = true

@@ -13,7 +13,7 @@
 
 ## 阅读器的候选测量策略
 
-阅读器自动选宽通过共享 `selectBestWidth` 显式传入 `exactScoreWidthPolicy`，简谱与五线谱使用同一精确策略。生产基准的 `--production-policy` 使用同一精确策略。
+阅读器自动选宽通过共享 `selectBestWidth` 显式传入 `exactScoreWidthPolicy`，简谱与五线谱使用同一精确策略。生产基准的 `--production-policy` 使用同一精确策略。 当前策略为`v110-exact-adaptive-plans`：先准备528px的精确横向方案；不超过32行时复用该方案并沿用原有逐候选顺序，长谱准备全部33档，以非负横向代价及安全页数下界决定完成顺序。完成或证明落败后立即释放候选准备；可选准备或下界失败时仍执行完整精确测量。两种谱式共用该编排，阅读器保留候选之间的取消与浏览器调度。生产基准默认启用同一准备策略，`--eager-search`仅用于逐候选对照。
 
 528～720px的全部33个6px档位都在搜索范围内；只有非负间距、字号及安全增页下界证明不能胜出的宽度才可跳过。每个实际访问的宽度均计算三档，使用当前宽度的完整行几何，不启用跨宽度几何代理、墨迹量化或端点页数估计剪枝；同宽度三档只提议断行，再统一排版；相同完整断行去重，不同断行之间复用内容、实际宽度与上下文等价的行。`estimatedSkippedWidths` 必须为空。
 
@@ -375,3 +375,14 @@
 与已有长谱候选重排原型组合后，同一练习谱预热诊断为539ms，上一版本相同诊断为696ms；该原型尚未默认启用，不能据此宣称生产整库已达600ms目标。报告为`.tmp/goal-direct-cost-proof-prepared-pilot/report.json`和`.tmp/goal-proof-channels-final-prepared-pilot/report.json`。
 
 最终版本通过242个文件的2168项单元测试、离线工具／字体测试、24项浏览器回归、包与应用类型检查、lint、模块边界和5份合成谱例的双谱式真实字体密度回归；谱面产物已更新并校验。重检查串行运行，聚合RSS峰值1020MiB。日志为`.tmp/goal-direct-cost-proof-final-*`。
+
+
+### 同时保留固定语义与已定位的高度证明
+
+共享固定方案预检可同时读取两组独立的单侧证明：各自计算相邻约束后取最大值，页边界同时满足两者。物理坐标与未定位核心通道不互相碰撞。五线谱的已定位子集省略部分固定装饰，因此保留原有语义证明能够补足约束；同一不可变谱行的粗证明仅建立一次。连音数字在谱线外的真实最小净空也纳入粗证明，方向来自固定的音符准备，未改变其绘制、避让或符干方向。
+
+2026-11-30，120份单worker精确对照中，五线谱整批19.074→19.125秒，整体持平；最慢练习谱686→649ms。简谱整批17.680→17.663秒，最慢552ms。全部最优宽度、页数、行数及共同候选评分一致（容差1e-8）。五线谱报告为`.tmp/goal-combined-paired-before/report.json`和`.tmp/goal-aligned-channels-staff/report.json`，简谱报告为`.tmp/goal-combined-proof-numbered/report.json`。五线谱仍有一份超过600ms，目标尚未达成；单曲预热结果不作为整批达标依据。
+
+粗证明保留物理谱行原点后再与定位证明合并；谱线边缘使用绘制端相同的原始坐标舍入及描边，不用理想化的五线端点。合成回归专门检查两个证明的原点以及高低音、休止与连音数字的完整SVG／评分一致性。原点对齐修正前的`.tmp/goal-parallel-channels-*`、`.tmp/goal-combined-production-*`和`.tmp/goal-combined-paired-{after,repeat-after}`仅为已撤回实验，不作为当前性能证据。
+
+2174项单元测试、工具／字体测试、24项浏览器回归、类型、lint、包边界、5份双谱式合成密度和生成物检查通过。重检查串行执行；测试Node堆限640MiB，聚合RSS峰值1155MiB，仍由1700MiB看守限制在项目2GB上限内。日志为`.tmp/goal-aligned-proof-final-{offline,browser,types,density,artifacts}.log`。

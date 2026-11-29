@@ -259,3 +259,38 @@ it('rejects a sole-page-count plan at its required gap before preparing the suff
   expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
   expect(prepared).toBeLessThan(40)
 })
+
+it('combines independent physical and unpositioned proofs without crossing their coordinate spaces', () => {
+  let seed = 9127, strengthened = 0
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  for (let trial = 0; trial < 80; trial++) {
+    const actual: ScorePageBlock[] = [], primary: ScorePageBlock[] = [], additional: ScorePageBlock[] = []
+    for (let row = 0; row < 12; row++) {
+      const axis = row % 3 * 7, extraAxis = axis + 11
+      const core = { top: axis - 10, bottom: axis + 10 }
+      const rule = { left: 0, right: 100, ...core }
+      const upper = { left: random() * 80, right: 100, top: axis - 10 - random() * 35, bottom: axis - 10 }
+      const lower = { left: random() * 80, right: 100, top: axis + 10, bottom: axis + 10 + random() * 35 }
+      const ink = [rule, upper, lower]
+      actual.push({ height: lower.bottom - upper.top, baseline: axis, core, ink })
+      const subset = row % 2 ? [rule, upper] : [rule, lower]
+      primary.push({ height: lower.bottom - upper.top, baseline: axis, core,
+        lowerBoundGeometry: { top: Math.min(...subset.map(p => p.top)), bottom: Math.max(...subset.map(p => p.bottom)), topInk: subset, bottomInk: subset } })
+      additional.push({ height: lower.bottom - upper.top, baseline: extraAxis, core: { top: extraAxis - 10, bottom: extraAxis + 10 },
+        lowerBoundGeometry: scoreUnpositionedCoreBound({ top: extraAxis - 10, bottom: extraAxis + 10 },
+          { top: upper.top - axis + extraAxis, bottom: lower.bottom - axis + extraAxis }) })
+    }
+    for (const pageHeight of [170, 240, 400]) {
+      const options = { pageHeight, margin: 10, gap: 15, headerGap: 10, directional: true }
+      const combined = scoreCorePageLowerBound(primary, { ...options, additionalBounds: additional })
+      const physical = scoreCorePageLowerBound(primary, options)
+      const semantic = scoreCorePageLowerBound(additional, options)
+      const exact = prepareScorePagination(actual)(options).heights.length
+      expect(combined).toBeLessThanOrEqual(exact)
+      expect(combined).toBeGreaterThanOrEqual(physical)
+      if (combined > physical && combined > semantic) strengthened++
+      expect(scoreCorePageLowerBound(primary, { ...options, additionalBounds: additional, pageCeiling: 1 })).toBeLessThanOrEqual(combined)
+    }
+  }
+  expect(strengthened).toBeGreaterThan(0)
+})

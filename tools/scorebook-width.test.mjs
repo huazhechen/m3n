@@ -828,3 +828,68 @@ test('a failed page-bound refinement falls back to the exact candidate', async (
   assert.equal(result.best.width, 624)
   assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
 })
+
+test('short prepared plans reuse the pilot and retain eager exact search order', async () => {
+  const measured = [], prepared = [], disposed = [], completed = []
+  const value = width => ({ width, pageCount: width === 714 ? 1 : 2, rows: 8, outside: [], overlaps: [],
+    totalCost: 2 * ((width - 528) / 192) ** 2 + (width === 714 ? 0 : 3) })
+  const expected = await selectBestWidth(async width => { measured.push(width); return value(width) },
+    { prune: true, candidatePolicy: exactScoreWidthPolicy })
+  const actualWidths = []
+  const actual = await selectBestWidth(async width => { actualWidths.push(width); return value(width) }, {
+    prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: async width => {
+      prepared.push(width)
+      return { rowCount: 8, horizontalLowerBound: 0, lowerBound: () => 0,
+        complete: async () => { completed.push(width); return value(width) }, dispose: () => disposed.push(width) }
+    },
+  })
+  assert.deepEqual(actual.best, expected.best)
+  assert.deepEqual(actual.candidates, expected.candidates)
+  assert.deepEqual(actualWidths, measured.filter(width => width !== 528))
+  assert.deepEqual(prepared, [528])
+  assert.deepEqual(completed, [528])
+  assert.deepEqual(disposed, [528])
+  assert.deepEqual(actual.renderCache.estimatedSkippedWidths, [])
+})
+
+test('completed prepared widths release their plans before the next exact completion', async () => {
+  const active = new Set(), disposed = [], completed = []
+  await selectBestWidth(() => { throw new Error('Unexpected eager measurement') }, {
+    prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: async width => {
+      active.add(width)
+      return { rowCount: 100, horizontalLowerBound: 0, lowerBound: () => 0,
+        complete: async () => {
+          assert.equal(active.size, 33 - completed.length)
+          for (const prior of completed) assert.equal(active.has(prior), false)
+          completed.push(width)
+          return { width, pageCount: 1, totalCost: 3, outside: [], overlaps: [] }
+        }, dispose: () => { assert.equal(active.delete(width), true); disposed.push(width) } }
+    },
+  })
+  assert.equal(completed.length, 33)
+  assert.equal(disposed.length, 33)
+  assert.equal(active.size, 0)
+})
+
+test('failed optional preparation and initial bounds retain the exact distant winner', async () => {
+  for (const failure of ['prepare', 'bound']) {
+    const measured = [], disposed = []
+    const value = width => ({ width, pageCount: 1, totalCost: width === 570 ? .1 : 3, outside: [], overlaps: [] })
+    const result = await selectBestWidth(async width => { measured.push(width); return value(width) }, {
+      prune: true, candidatePolicy: exactScoreWidthPolicy,
+      prepareCandidate: async width => {
+        if (width === 570 && failure === 'prepare') throw new Error('Optional preparation failed')
+        return { rowCount: 100, lowerBound: () => {
+          if (width === 570) throw new Error('Optional initial bound failed')
+          return 0
+        }, complete: async () => value(width), dispose: () => disposed.push(width) }
+      },
+    })
+    assert.equal(result.best.width, 570)
+    assert.deepEqual(measured, failure === 'prepare' ? [570] : [])
+    assert.equal(new Set(disposed).size, disposed.length)
+    assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
+  }
+})

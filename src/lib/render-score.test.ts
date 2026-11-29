@@ -13,12 +13,15 @@ vi.mock('@m3n/score-renderer/staff', () => ({
 }))
 vi.mock('@m3n/numbered-notation/fonts', () => ({ prepareNumberedNotationFonts: prepareFonts }))
 vi.mock('@m3n/numbered-notation', () => ({ prepareNumberedNotationFonts: prepareFonts, NumberedNotationScore: { create: createScore }, NumberedTextMeasurementCache: class {}, NumberedLayoutTask: class {} }))
-vi.mock('../../tools/lib/numbered-width-measurement.mjs', () => ({
+vi.mock('../../tools/lib/numbered-width-measurement.mjs', () => {
+  const adapter = {
   measureNumberedWidth: (document: ScoreDocument, width: number, { settings }: { settings: Record<string, unknown> }) => {
     const quality = numberedQuality(document, { ...settings, width, paged: true, pageMargin: settings.pageMargin ?? 0 })
     return { candidate: { width, ...quality, rows: 1, outside: [], overlaps: [] } }
   },
-}))
+  }
+  return { ...adapter, prepareNumberedWidth: (document: ScoreDocument, width: number, options: Parameters<typeof adapter.measureNumberedWidth>[2]) => ({ rowCount: 1, lowerBound: () => 0, complete: () => adapter.measureNumberedWidth(document, width, options).candidate }) }
+})
 
 vi.mock('./score-accessibility', () => ({ describeAccessibleScore: () => '' }))
 vi.mock('./score-reading-dom', () => ({ attachScoreReading: vi.fn(), preserveScoreReading: () => () => {} }))
@@ -84,7 +87,8 @@ describe('font and layout progress', () => {
     expect(createScore).not.toHaveBeenCalled()
   })
 })
-vi.mock('../../tools/lib/staff-width-measurement.mjs', () => ({
+vi.mock('../../tools/lib/staff-width-measurement.mjs', () => {
+  const adapter = {
   measureStaffWidth: async (_document: ScoreDocument, width: number, _settings: unknown, _signal: unknown, { task, candidatePolicy }: { task?: unknown; candidatePolicy?:unknown } = {}) => {
     staffTaskUses(task,candidatePolicy)
     const info = staffLayoutInfo(width)
@@ -94,7 +98,10 @@ vi.mock('../../tools/lib/staff-width-measurement.mjs', () => ({
     return { width, totalCost: info.totalCost, pageCount: staffPageCount(true, width), rows: info.lines.length, outside: [], overlaps: [], lineDensityVariation,
       lastLineSlack: 1 - info.lines.at(-1).target / info.availableWidth }
   },
-}))
+  }
+  return { ...adapter, prepareStaffWidth: async (document: ScoreDocument, width: number, settings: unknown, signal: unknown, options: Parameters<typeof adapter.measureStaffWidth>[4]) => ({ rowCount: 1, lowerBound: () => 0,
+    complete: (candidatePolicy: unknown) => adapter.measureStaffWidth(document, width, settings, signal, { ...options, candidatePolicy }) }) }
+})
 
 describe('numbered automatic width margins', () => {
   it.each([undefined, 0, 32])('uses the display margin %s for every layout pass', async margin => {

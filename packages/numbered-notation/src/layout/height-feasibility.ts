@@ -12,16 +12,23 @@ import type { ScoreLineCandidate } from './line-breaking.js'
 export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
   pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
   directional?: boolean; pageCeiling?: number
+  /** Independent proofs aligned to the same row origins after baseline normalization; never cross their ink channels. */
+  additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
 }): number {
   const {pageHeight,margin,gap,headerGap}=options
-  type Prior = { coordinateSpace?: 'unpositioned-core'; bottom: number; music: boolean; scale: number; bottomInk?: ScorePageGeometry['ink'] }
+  type Prior = { coordinateSpace?: 'unpositioned-core'; bottom: number; music: boolean; scale: number; bottomInk?: ScorePageGeometry['ink']; additional?: { coordinateSpace?: 'unpositioned-core'; bottomInk: ScorePageGeometry['ink'] } }
   let page=1,baseline=0,previous:Prior|undefined
-  for(const source of sources) {
+  for(let index=0;index<sources.length;index++) {
+    const source=sources[index]!
     const block=typeof source==='function' ? source() : source
     const axis=block.baseline ?? 0,pieces=[...(block.ink ?? []),...(block.boundaryInk ?? [])]
     const directional=options.directional ? block.lowerBoundGeometry : undefined
-    const top=directional ? directional.top-axis : Math.min(0,...pieces.map(piece=>piece.top-axis))
-    const bottom=directional ? directional.bottom-axis : Math.max(0,...pieces.map(piece=>piece.bottom-axis))
+    let top=directional ? directional.top-axis : Math.min(0,...pieces.map(piece=>piece.top-axis))
+    let bottom=directional ? directional.bottom-axis : Math.max(0,...pieces.map(piece=>piece.bottom-axis))
+    const extraSource=options.directional ? options.additionalBounds?.[index] : undefined
+    const extraBlock=typeof extraSource==='function' ? extraSource() : extraSource
+    const extra=extraBlock?.lowerBoundGeometry, extraAxis=extraBlock?.baseline ?? 0
+    if(extra){top=Math.min(top,extra.top-extraAxis);bottom=Math.max(bottom,extra.bottom-extraAxis)}
     if(bottom-top>pageHeight-2*margin+1e-6)return Infinity
     const coreTop=block.core ? block.core.top-axis : top,coreBottom=block.core ? block.core.bottom-axis : bottom
     const first=margin-top
@@ -38,9 +45,19 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
         next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
       }
     }
+    let additional: Prior['additional']
+    if(extra) {
+      const normalize=(ink:readonly ScorePageGeometry['ink'][number][])=>ink.map(piece=>extraAxis===0 ? piece : ({...piece,top:piece.top-extraAxis,bottom:piece.bottom-extraAxis})).sort((a,b)=>a.left-b.left)
+      const topInk=normalize(extra.topInk)
+      additional={coordinateSpace:extra.coordinateSpace,bottomInk:extra.bottomInk===extra.topInk ? topInk : normalize(extra.bottomInk)}
+      if(previous?.additional && previous.additional.coordinateSpace===extra.coordinateSpace) {
+        const pair=scorePageCollision({ink:previous.additional.bottomInk},{ink:topInk})
+        next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
+      }
+    }
     if(previous && next+bottom>pageHeight-margin+1e-6){page++;baseline=first}else baseline=next
     if(options.pageCeiling!==undefined && page>options.pageCeiling)return page
-    previous={bottom:coreBottom,music,scale:block.coreGapScale ?? 1,bottomInk,coordinateSpace:directional?.coordinateSpace}
+    previous={bottom:coreBottom,music,scale:block.coreGapScale ?? 1,bottomInk,coordinateSpace:directional?.coordinateSpace,additional}
   }
   return sources.length ? page : 0
 }
@@ -63,6 +80,7 @@ export function scoreUnpositionedCoreBound(core: { top: number; bottom: number }
  * A page per music row may have no adjacent pair, hence no vertical cost. */
 export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
   pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
+  additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
   directional?: boolean; minimumPages: number; maximumPages: number; musicRows: number
   horizontalCost: number; maximumCost: number
 }): boolean {

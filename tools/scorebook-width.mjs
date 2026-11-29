@@ -8,7 +8,7 @@ const config = scoreLayoutConfig.pageWidth
 /** Width is the only engraving variable; all candidates use the web defaults. */
 export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum = config.unit * config.maximumMultiple, widthStep = config.unit
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
-export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-6-v109-exact-tier-priority`
+export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-6-v110-exact-adaptive-plans`
 const safe = c => !c.error && c.pageCount > 0 && !c.outside.length && !c.overlaps.length
 function spacingLayoutScore(candidate) {
   if (candidate.totalCost !== undefined) return 1 / (1 + candidate.totalCost)
@@ -45,7 +45,7 @@ export function chooseBestWidth(candidates) {
 /** Cover every 6px interval; explicit estimate policies also record lossy prunes. */
 export async function probeWidthCandidates(measure, { verify, signal, prune = false, candidatePolicy, prepareCandidate } = {}) {
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
-    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy })
+    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure })
   const candidates = []
   const skippedWidths = []
   const estimatedSkippedWidths = []
@@ -126,7 +126,7 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
  * Heuristics choose order only; every omitted width needs its own proof. */
-async function probePreparedWidths(prepare, { signal, candidatePolicy }) {
+async function probePreparedWidths(prepare, { signal, candidatePolicy, measure }) {
   const pending = [], candidates = [], skippedWidths = []
   let best = null, requests = 0
   const bound = () => best ? { width: best.width, quality: numberedLayoutScore(best) } : undefined
@@ -138,6 +138,7 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy }) {
       || optimistic === numberedLayoutScore(best) && item.width >= best.width
   }
   const complete = async item => {
+    try {
       signal?.throwIfAborted()
       if (cannotWin(item) || widthCannotWin(item.width, best)) { skippedWidths.push(item.width); return }
       requests++
@@ -152,29 +153,43 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy }) {
         if (error instanceof WidthSearchPruned) skippedWidths.push(item.width)
         else candidates.push({ width: item.width, error: error.message })
       }
+    } finally {
+      // Completed and proven-losing widths must not retain suspended rows
+      // while the remaining exact candidates are evaluated.
+      item.completed = true
+      const plan = item.plan
+      item.plan = undefined
+      plan?.dispose?.()
     }
+  }
   try {
     for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4) {
       signal?.throwIfAborted()
       if (widthCannotWin(width, best)) { skippedWidths.push(width); continue }
-      let plan, item
-      try {
-        plan = await prepare(width, candidatePolicy)
-        const refined = plan.horizontalLowerBound === undefined
-        const lower = refined ? plan.lowerBound() : plan.horizontalLowerBound
-        item = { width, plan, lower, refined, completed: false }
-        pending.push(item)
-      } catch (error) {
-        plan?.dispose?.()
+      let plan
+      try { plan = await prepare(width, candidatePolicy) }
+      catch {
         signal?.throwIfAborted()
-        candidates.push({ width, error: error.message })
+        // Optional preflight failure is not a rejection certificate.
+        await complete({ width, lower: -Infinity, plan: { complete: policy => measure(width, null, policy) } })
         continue
       }
-      // Short plans establish an incumbent immediately; longer scores use
-      // the best-first queue. Priority never justifies an omission.
-      if (width === widthMinimum && plan.rowCount <= 12) {
-        await complete(item)
-        item.completed = true
+      const item = { width, plan, lower: -Infinity, refined: false, completed: false }
+      pending.push(item)
+      // Long plans amortize global preparation. Short plans keep the usual
+      // eager order and reuse the minimum-width plan already prepared here.
+      if (width === widthMinimum && plan.rowCount <= 32) {
+        const result = await probeWidthCandidates((candidateWidth, incumbent, policy) => candidateWidth === widthMinimum
+          ? plan.complete(policy) : measure(candidateWidth, incumbent, policy), { signal, prune: true, candidatePolicy })
+        return { ...result, renderCache: { ...result.renderCache, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
+      }
+      try {
+        item.refined = plan.horizontalLowerBound === undefined
+        item.lower = item.refined ? plan.lowerBound() : plan.horizontalLowerBound
+      } catch {
+        signal?.throwIfAborted()
+        // Complete the exact prepared plan when an initial bound is unavailable.
+        item.refined = true
       }
     }
     // Lower bounds provide a cheap priority, but need not predict the winner.
@@ -199,8 +214,8 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy }) {
     }
     return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
       uniqueWidths: requests, tierRechecks: 0, hits: 0, verifiedWidths: 0, skippedWidths,
-      estimatedSkippedWidths: [], preparedWidths: pending.length, refinedWidths: pending.filter(item => item.refined).length, preparationPilotRows: 12 } }
-  } finally { for (const item of pending) item.plan.dispose?.() }
+      estimatedSkippedWidths: [], preparedWidths: pending.length, refinedWidths: pending.filter(item => item.refined).length, preparationPilotRows: 32 } }
+  } finally { for (const item of pending) item.plan?.dispose?.() }
 }
 
 /** Run the common discrete width search and reject a score with no safe candidate. */

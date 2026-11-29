@@ -48,14 +48,24 @@ export function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings:
 
 async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
-  const { measureNumberedWidth } = await import('../../tools/lib/numbered-width-measurement.mjs')
+  const { measureNumberedWidth, prepareNumberedWidth } = await import('../../tools/lib/numbered-width-measurement.mjs')
   await prepareNumberedNotationFonts(scoreDocument, settings)
   const taskSettings = { ...settings, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
   const { best } = await selectBestWidth(async (width, best, candidatePolicy) => {
     await yieldToBrowser()
     signal?.throwIfAborted()
     return measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined }).candidate
-  }, { signal, prune: true, candidatePolicy:exactScoreWidthPolicy })
+  }, { signal, prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: async (width, candidatePolicy) => {
+      await yieldToBrowser()
+      signal?.throwIfAborted()
+      const plan = prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy })
+      return { ...plan, complete: async policy => {
+        await yieldToBrowser()
+        signal?.throwIfAborted()
+        return plan.complete(policy)
+      } }
+    } })
   return best.width
 }
 
@@ -66,12 +76,22 @@ export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: Wi
 async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
-  const { measureStaffWidth } = await import('../../tools/lib/staff-width-measurement.mjs')
+  const { measureStaffWidth, prepareStaffWidth } = await import('../../tools/lib/staff-width-measurement.mjs')
   const { best } = await selectBestWidth(async (width, best, candidatePolicy) => {
     await yieldToBrowser()
     signal?.throwIfAborted()
     return measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined })
-  }, { signal, prune: true, candidatePolicy:exactScoreWidthPolicy })
+  }, { signal, prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: async (width, candidatePolicy) => {
+      await yieldToBrowser()
+      signal?.throwIfAborted()
+      const plan = await prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy })
+      return { ...plan, complete: async policy => {
+        await yieldToBrowser()
+        signal?.throwIfAborted()
+        return plan.complete(policy)
+      } }
+    } })
   return best.width
 }
 

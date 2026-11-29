@@ -1,3 +1,4 @@
+import { staffLineInk } from './staff-glyph-primitive.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
@@ -78,9 +79,12 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
   const lowerEnvelopeFor = (item: (typeof projected.measures)[number]) => {
     let saved = lowerEnvelopes.get(item)
     if (saved) return saved
-    const space = scoreLayoutConfig.staff.music / 4
-    const core = { top: scoreLayoutConfig.staff.music - space * .05,
-      bottom: scoreLayoutConfig.staff.music * 2 + space * .05 + (projected.hasBass ? scoreLayoutConfig.staff.engine.initialBassY * STAFF_SCALE : 0) }
+    const rawSize = scoreLayoutConfig.staff.music / STAFF_SCALE, rawSpace = rawSize / 4
+    // The painted rules round raw coordinates before adding their stroke.
+    // Use that same geometry, including the initial bass origin.
+    const half = rawSpace * .1 / 2, bassY = projected.hasBass ? scoreLayoutConfig.staff.engine.initialBassY : 0
+    const core = { top: staffLineInk(0, rawSize, 1, rawSize, half).top * STAFF_SCALE,
+      bottom: staffLineInk(0, rawSize * 2 + bassY, 1, rawSize * 2 + bassY, half).bottom * STAFF_SCALE }
     let top = core.top, bottom = core.bottom
     let musicTop = core.top, musicBottom = core.bottom
     const directions: { width: number; height: number }[] = []
@@ -139,7 +143,19 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         directions.push({ width: Math.max(metrics.width, metrics.right - metrics.left) * STAFF_SCALE,
           height: (metrics.ascent + metrics.descent) * STAFF_SCALE })
     }
-    measurements.fixedMusicExtents.set(item, { top: musicTop, bottom: musicBottom, directions })
+    // The centered numeral crosses a real staff rule. Its placement clears
+    // that rule before moving farther outward around any other music. Keep
+    // just that guaranteed one-sided extent before horizontal positioning.
+    const tuplets = !projected.hasBass ? prepared.entries[0]!.flatMap(entry => {
+      const tuplet = entry.item.event.tuplet
+      if (!entry.item.children || !tuplet) return []
+      const ratio = tuplet.numbase !== 2 ** Math.floor(Math.log2(tuplet.num))
+      const label = ratio ? `${tuplet.num}:${tuplet.numbase}` : String(tuplet.num)
+      const metrics = measure(label, scoreLayoutConfig.staff.tupletFontSize / STAFF_SCALE)
+      return [{ below: entry.notes.find(note => !note.rest)?.direction === -1,
+        height: (metrics.ascent + metrics.descent) * STAFF_SCALE }]
+    }) : []
+    measurements.fixedMusicExtents.set(item, { top: musicTop, bottom: musicBottom, directions, tuplets })
     lowerEnvelopes.set(item, saved)
     return saved
   }
@@ -194,14 +210,18 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     const partitions = new ScoreBreakPlanCache<FixedTrial>()
     const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
+    const coarseBlocks = new WeakMap<StaffLine, import('@m3n/numbered-notation/layout').ScorePageBlock>()
     const coarseBlock = (line: StaffLine) => {
+      const cached = coarseBlocks.get(line)
+      if (cached) return cached
       const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
       const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
       const envelope = { coreAbove, coreBelow,
         extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
         extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
         hasLyrics: members.some(e => e.hasLyrics) }
-      const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
+      // Keep the physical staff origin for composition with positioned bounds.
+      const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), baseline: 0, resolvedInk: false,
         coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
       // Equal full-width staves share a common horizontal domain. Contained
       // music must meet the adjacent row's full-width staff rules. Shortened
@@ -213,9 +233,16 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         for (const extent of extents) for (const label of extent.directions)
           if (label.width <= musicWidth - scoreLayoutConfig.staff.attachmentWrapInset)
             top = Math.min(top, block.core!.top - scoreLayoutConfig.staff.annotationGap - label.height + 1e-7)
-        const bottom = Math.max(...extents.map(item => item.bottom)) - 1e-7
-        return { ...block, lowerBoundGeometry: scoreUnpositionedCoreBound(block.core!, { top, bottom }, block.ink![0]!) }
+        let bottom = Math.max(...extents.map(item => item.bottom)) - 1e-7
+        for (const extent of extents) for (const label of extent.tuplets) {
+          if (label.below) bottom = Math.max(bottom, block.core!.bottom + measurements.preparation.attachmentGap + label.height - 1e-7)
+          else top = Math.min(top, block.core!.top - measurements.preparation.attachmentGap - label.height + 1e-7)
+        }
+        const directional = { ...block, lowerBoundGeometry: scoreUnpositionedCoreBound(block.core!, { top, bottom }, block.ink![0]!) }
+        coarseBlocks.set(line, directional)
+        return directional
       }
+      coarseBlocks.set(line, block)
       return block
     }
     const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
@@ -399,6 +426,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
               return () => prepareRow(first, end, lines[index]!).lowerBound
             })]
             if (!scoreCorePagePlanCanWin(lowerBlocks, {
+              // The staged subset omits fixed ornaments present in the
+              // semantic proof. Enforce both without mixing their x domains.
+              additionalBounds: coarseSources,
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
               horizontalCost: horizontal.totalCost, maximumCost,
