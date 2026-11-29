@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import plan from '../../config/scorebook/editorial-plan.json'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { scorebookFrontPages } from './scorebook-front'
+
+// Synthetic chapters keep typography regressions independent of catalogue edits.
+const sections = Array.from({ length: 6 }, (_, index) => ({ id: `chapter-${index}`, title: `第${index + 1}章　合成练习` }))
+const plan = { title: '合成谱集', page: { width: 794, height: 1123 }, contents: { rowHeightEm: 1.25, pages: 2 }, sections,
+  entries: [17, 20, 19, 19, 20, 17].flatMap((count, section) => Array.from({ length: count }, (_, index) =>
+    ({ title: `练习${section + 1}之${index + 1}`, section: sections[section]!.id, file: `exercise-${section}-${index}.m3n` }))) }
 
 const descriptor = Object.getOwnPropertyDescriptor(SVGElement.prototype, 'getComputedTextLength')
 beforeAll(() => Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', { configurable: true,
