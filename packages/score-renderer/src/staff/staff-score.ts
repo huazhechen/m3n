@@ -177,7 +177,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       })
     }
     const completions = scoreLayoutConfig.staff.noteGapCandidates.map(spacing => {
-      const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum)
+      const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, undefined, { candidatesOnly: true })
       const chosenEnds = planScoreTier(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
       if (!chosenEnds) throw new Error('换行候选无法覆盖完整内容。')
       const members = planningGraph.measured.map(member => member.measure)

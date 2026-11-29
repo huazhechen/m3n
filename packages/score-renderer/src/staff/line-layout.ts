@@ -82,8 +82,10 @@ function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): 
     beats: Math.max(...[measure.melody, measure.bass].map(lane => lane.reduce((n, e) => n + e.beats, 0))),
   }
 }
+/** Candidate-only graphs supply densities and measure identities to tier
+ * selection. Drawing and rhythm metrics use a separate full graph. */
 export function prepareStaffLineGraph(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,
-  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[]) {
+  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean } = {}) {
   const minimum = suppliedMinimum ?? createStaffMeasureMinimum(document.hasBass, measureText, createStaffPreparation(document))
   const available = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
   const measured: MeasuredStaffMeasure[] = []
@@ -94,7 +96,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     const { labelWidth, weight } = minimum.describe?.(measure) ?? describeStaffMeasure(measure, measureText)
     const inset = labelWidth && !label?.sectionLabelBreakAfter && labelWidth <= width / 2 ? labelWidth / STAFF_SCALE : 0
     return { id: measure.id, measure, body, reading: minimum.preferred?.(measure, false, spacing) ?? body, head: solo - body + inset, inset, weight: minimum.weight?.(measure) ?? weight,
-      stretch: minimum.stretch ? [minimum.stretch(measure, false, spacing), minimum.stretch(measure, true, spacing)] : undefined }
+      stretch: !options.candidatesOnly && minimum.stretch ? [minimum.stretch(measure, false, spacing), minimum.stretch(measure, true, spacing)] : undefined }
   }
   const visit = (measure: StaffMeasure, depth = 0) => {
     const item = measureOne(measure)
