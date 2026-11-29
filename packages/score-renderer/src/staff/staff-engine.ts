@@ -1172,3 +1172,6 @@ export function drawStaffTie(first: StaffNoteAnchor | undefined, last: StaffNote
   }
   return curves
 }
+
+// Read-only recipes shared by exact placement and safe directional proofs.
+export { noteColumns as staffPlacementColumns, noteGeometry as staffFixedNoteGeometry }

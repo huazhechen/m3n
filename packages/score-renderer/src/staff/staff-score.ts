@@ -1,3 +1,4 @@
+import { staffDirectionProof } from './staff-direction-proof.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies } from '@m3n/numbered-notation'
@@ -130,6 +131,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     }
     return false
   }
+  const useDirectionProof = projected.measures.reduce((sum, member) => sum + member.melody.filter(entry => entry.event.text).length, 0) >= 8
   const pendingLayouts = new Map<number, ReturnType<typeof prepareLayout>>()
   const prepareLayout = (candidateWidth: number, preflight = false) => {
     validate(candidateWidth)
@@ -144,17 +146,18 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const lowerCosts: (() => number)[] = []
     let lowerBound: number | undefined
+    const coarseBlock = (line: StaffLine) => {
+      const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
+      const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
+      const envelope = { coreAbove, coreBelow,
+        extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
+        extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
+        hasLyrics: members.some(e => e.hasLyrics) }
+      return { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
+        coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
+    }
     const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
-      const blocks = lines.map(line => () => {
-        const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
-        const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
-        const envelope = { coreAbove, coreBelow,
-          extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
-          extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
-          hasLyrics: members.some(e => e.hasLyrics) }
-        return { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
-          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
-      })
+      const blocks = lines.map(line => () => coarseBlock(line))
       return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
         pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling,
       })
@@ -263,6 +266,15 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
             // Tier-specific ceilings can be stricter than the width's
             // all-tier bound. Try cached semantic envelopes before drawing.
             if (coarsePageFloor(lines, ceiling) > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+            if (useDirectionProof) {
+              const cheapBlocks = [staffHeaderBlock(header), ...lines.map(line => () =>
+                staffDirectionProof(line,musicWidth,spacing,Boolean(score.equalMeasures),measurements.preparation,measure)
+                  ?? coarseBlock(line))]
+              const cheapPages = scoreCorePageLowerBound(cheapBlocks, {
+                pageHeight:height,margin:scoreLayoutConfig.staff.pageInset,gap:minimumGap,vertical,headerGap,directional:true,pageCeiling:ceiling,
+              })
+              if (cheapPages > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+            }
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end
