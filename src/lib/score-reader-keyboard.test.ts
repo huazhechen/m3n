@@ -10,7 +10,7 @@ beforeEach(() => {
   navigate = vi.fn()
   destroy = attachScoreKeyboard(root, navigate)
 })
-afterEach(() => { destroy(); document.body.replaceChildren() })
+afterEach(() => { destroy(); document.body.replaceChildren(); vi.unstubAllGlobals() })
 function press(key: string, target: Element = document.body, options: KeyboardEventInit = {}) {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
   target.dispatchEvent(event)
@@ -42,12 +42,12 @@ it('does not switch through an open dialog or an already consumed key', () => {
   press('ArrowLeft')
   expect(navigate).not.toHaveBeenCalled()
 })
-it('leaves arrows available for zoomed and horizontally overflowing scores', () => {
+it.each(['zoomed', 'overflowing', 'viewport zoomed'] as const)('switches songs when the score is %s', state => {
   const paper = root.querySelector<HTMLElement>('.score-paper')!
-  paper.dataset.zoomed = 'true'
-  expect(press('ArrowRight').defaultPrevented).toBe(false)
-  delete paper.dataset.zoomed
-  Object.defineProperties(paper, { scrollWidth: { value: 900 }, clientWidth: { value: 700 } })
-  expect(press('ArrowLeft').defaultPrevented).toBe(false)
-  expect(navigate).not.toHaveBeenCalled()
+  if (state === 'zoomed') paper.dataset.zoomed = 'true'
+  if (state === 'overflowing') Object.defineProperties(paper, { scrollWidth: { value: 900 }, clientWidth: { value: 700 } })
+  if (state === 'viewport zoomed') vi.stubGlobal('visualViewport', { scale: 2 })
+  expect(press('ArrowRight', paper).defaultPrevented).toBe(true)
+  expect(press('ArrowLeft').defaultPrevented).toBe(true)
+  expect(navigate.mock.calls).toEqual([['next'], ['previous']])
 })
