@@ -303,11 +303,11 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
 
 /** Copy only placement state. Musical inputs and measured local geometry remain
  * read-only; every spacing trial owns its glyphs, controls, marks and columns. */
-export function cloneNativeProjection(source: NativeProjection, selected?: ReadonlySet<NativeGlyph>): NativeProjection {
+export function cloneNativeProjection(source: NativeProjection): NativeProjection {
   const controls = new Map<NativeControl, NativeControl>()
   const glyphs = new Map<NativeGlyph,NativeGlyph>(),copies:NativeGlyph[]=[]
   for(const glyph of source.glyphs) {
-    const copy=selected && !selected.has(glyph) && !glyph.instrumental ? glyph : {
+    const copy={
     // All trials use one object shape. Spreading glyphs whose optional
     // geometry was added in different orders creates many shapes and makes
     // every later geometry lookup polymorphic as well as slowing the copy.
@@ -336,7 +336,7 @@ export function cloneNativeProjection(source: NativeProjection, selected?: Reado
     glyphs.set(glyph,copy);copies.push(copy)
   }
   return {...source, diagnostics:[...source.diagnostics], glyphs:copies,
-    measures:source.measures.map(measure=>selected && measure.columns.every(column=>column.glyphs.every(glyph=>!selected.has(glyph) && !glyph.instrumental)) ? measure : ({
+    measures:source.measures.map(measure=>({
       id:measure.id,source:measure.source,part:measure.part,index:measure.index,beats:measure.beats,
       breakBefore:measure.breakBefore,breakAfter:measure.breakAfter,coreGapBefore:measure.coreGapBefore,
       minimum:measure.minimum,label:measure.label,start:measure.start,end:measure.end,
