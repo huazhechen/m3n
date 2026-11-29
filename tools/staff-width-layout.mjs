@@ -1,3 +1,4 @@
+import { searchStaffWidthWithWorkers, warmStaffWidthWorkers } from './lib/staff-width-workers.mjs'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffResources, prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
@@ -17,6 +18,10 @@ function readScore(source) {
 export async function search(source, { auditLayout = false, prune = !auditLayout } = {}) {
   const started = performance.now()
   const score = readScore(source)
+  if (globalThis.__m3nProductionWidthPolicy && !auditLayout && !globalThis.__m3nPreparedWidthSearch) {
+    const result = await searchStaffWidthWithWorkers(score, {}, { prune })
+    if (result) return { ...result, searchMs: performance.now() - started }
+  }
   const task = await prepareStaffMeasurementTask(score)
   const select=globalThis.__m3nProductionWidthPolicy ? selectBestWidth : probeWidthCandidates
   const result = await select((width, best, candidatePolicy) => {
@@ -54,7 +59,15 @@ export async function preview(source,width,settings = {}) {
 }
 
 /** Shared all-score benchmark adapter; one browser and font cache per batch. */
-export { initialize } from './numbered-spacing-layout.mjs'
+export async function initialize(fonts) {
+  const { initialize: initializeFonts } = await import('./numbered-spacing-layout.mjs')
+  await initializeFonts(fonts)
+  if (globalThis.__m3nProductionWidthPolicy) {
+    const { loadScoreFont } = await import('@m3n/numbered-notation/fonts')
+    const resources = await Promise.all(fonts.map(async font => ({ ...font, data: await loadScoreFont(font) })))
+    await warmStaffWidthWorkers(resources)
+  }
+}
 export async function searchSpacing(source, auditLayout = false, prune = false) {
   const started = performance.now()
   const result = await search(source, { auditLayout, prune })

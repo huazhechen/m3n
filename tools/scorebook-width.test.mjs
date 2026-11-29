@@ -828,3 +828,43 @@ test('a failed page-bound refinement falls back to the exact candidate', async (
   assert.equal(result.best.width, 624)
   assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
 })
+
+test('bounded concurrent exact search preserves exhaustive winners, fine-grid jumps and ties', async () => {
+  for (const notation of ['numbered', 'staff']) {
+    const table = width => ({ width, pageCount: width === 570 ? 1 : 2, rows: 4,
+      totalCost: ((width - 528) / 192) ** 2 + (notation === 'staff' ? .2 : .1), outside: [], overlaps: [] })
+    const reference = await selectBestWidth(async width => table(width))
+    let active = 0, peak = 0
+    const result = await selectBestWidth(async (width, _legacy, policy) => {
+      peak = Math.max(peak, ++active)
+      await new Promise(resolve => setTimeout(resolve, width % 5))
+      active--
+      if (policy.widthBound) assert(policy.widthBound.quality > 0)
+      return table(width)
+    }, { concurrency: 9, prune: true, candidatePolicy: exactScoreWidthPolicy })
+    assert.deepEqual(result.best, reference.best)
+    assert.equal(result.best.width, 570)
+    assert.equal(active, 0)
+    assert.equal(peak, 4)
+    assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
+    assert.equal(new Set([...result.candidates.map(item => item.width), ...result.renderCache.skippedWidths]).size, 33)
+  }
+  const result = await selectBestWidth(async width => ({ width, pageCount: 1, rows: 1,
+    outside: width === 528 ? ['unsafe'] : [], overlaps: [], totalCost: width === 528 ? 0 : 1 }),
+  { concurrency: 4, prune: true, candidatePolicy: exactScoreWidthPolicy })
+  assert.equal(result.best.width, 534)
+})
+
+test('concurrent cancellation drains active measurements before returning', async () => {
+  const controller = new AbortController()
+  let active = 0, completed = 0
+  await assert.rejects(selectBestWidth(async width => {
+    active++
+    await new Promise(resolve => setTimeout(resolve, width === 528 ? 1 : 10))
+    if (width === 528) controller.abort(new Error('stop concurrent search'))
+    completed++; active--
+    return { width, pageCount: 1, rows: 1, outside: [], overlaps: [], totalCost: 0 }
+  }, { concurrency: 4, candidatePolicy: exactScoreWidthPolicy, signal: controller.signal }), /stop concurrent search/)
+  assert.equal(active, 0)
+  assert.equal(completed, 4)
+})

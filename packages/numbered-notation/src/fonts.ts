@@ -90,6 +90,21 @@ function install(font: ScoreFontResource, family: string) {
   return promise
 }
 
+/** Exact design bytes for an isolated numeric measurement context. Uses the
+ * same scope remembered by screen preparation, including non-library scores. */
+export async function loadScoreFontDesigns(value?: unknown, options: { fontScope?: ScoreFontScope } = {}) {
+  const scope = options.fontScope ?? (value && typeof value === 'object' ? scopes.get(value) : undefined)
+  const cjk = scoreCjkFont(scoreFontText(value) + '演唱作词作曲编音域：→演奏顺序：', scope)
+  return Promise.all([...LATIN_FONTS, BRAVURA_FONTS[0], cjk]
+    .map(async font => ({ ...font, data: await loadScoreFont(font) })))
+}
+
+/** Install design metrics without a DOM or an operating-system font fallback. */
+export async function registerScoreFontDesigns(resources: readonly (ScoreFontResource & { data: Uint8Array })[]) {
+  registerScoreFontBundle(resources)
+  await prepareFontDesigns(resources)
+}
+
 /** Prepare the collection TTF before measurement; reuse it for later layout calls. */
 export async function prepareNumberedNotationFonts(value?: unknown, options: { systemCjk?: boolean; fontScope?: ScoreFontScope } = {}): Promise<void> {
   if (typeof document === 'undefined' || typeof FontFace === 'undefined') return

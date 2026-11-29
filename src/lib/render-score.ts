@@ -64,6 +64,9 @@ export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: Wi
 }
 
 async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
+  const { searchStaffWidthWithWorkers } = await import('../../tools/lib/staff-width-workers.mjs')
+  const parallel = await searchStaffWidthWithWorkers(scoreDocument, settings, { signal })
+  if (parallel) return parallel.best.width
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
   const { measureStaffWidth } = await import('../../tools/lib/staff-width-measurement.mjs')
@@ -125,6 +128,10 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
     check(); input.onPhase?.('loading-fonts')
     const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
     await prepareNumberedNotationFonts(input.scoreDocument, input)
+    if (input.autoWidth) {
+      const { prepareStaffWidthWorkers } = await import('../../tools/lib/staff-width-workers.mjs')
+      await prepareStaffWidthWorkers(input.scoreDocument, input)
+    }
     check(); input.onPhase?.('layout')
     await yieldToPaint()
     check()

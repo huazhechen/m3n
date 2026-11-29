@@ -29,6 +29,8 @@ test('reader, online and local PDF paths share safe width selection; staff reade
       export {NumberedLayoutTask, NumberedTextMeasurementCache} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))};
       export {search as benchmarkNumberedSearch} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};
       export {search as staffSearch} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};
+      export {searchStaffWidthWithWorkers} from ${JSON.stringify(join(root, 'tools/lib/staff-width-workers.mjs'))};
+      export {measureStaffWidth} from ${JSON.stringify(join(root, 'tools/lib/staff-width-measurement.mjs'))};
       export {optimizeScorebook, refineSharedWidths} from ${JSON.stringify(join(root, 'tools/scorebook-packing.mjs'))};`)
     await buildBrowserTestBundle({ root, entry, outDir: join(temp, 'bundle'), fixtures: { plan, sources, files } })
     browser = await chromium.launch(chromiumLaunchOptions())
@@ -93,8 +95,44 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         staffWidths.push({ full: best?.width, reader: await api.chooseStaffScoreWidth(document, { paged: true }),
           candidates: full.candidates.map(candidate => candidate.width) })
       }
-      return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
+      // Worker contexts use the same design bytes, score Maps and numeric settings.
+      const parallelChecks = []
+      const workerDocument = api.parseM3NDocument(sources[0] + '\nL: 测 试 一 二 三 四 五')
+      for (const settings of [{}, { transpose: 2, includeBass: false, tempoScale: .8, measureNumbers: true, pageMargin: 0 }]) {
+        const parallel = await api.searchStaffWidthWithWorkers(workerDocument, settings, { prune: false })
+        if (!parallel) throw new Error('Worker search must run in browser parity test')
+        for (const candidate of parallel.candidates) {
+          const serial = await api.measureStaffWidth(workerDocument, candidate.width, settings)
+          const { timings: _workerTiming, ...actual } = candidate
+          const { timings: _serialTiming, ...expected } = serial
+          parallelChecks.push(JSON.stringify(actual) === JSON.stringify(expected))
+        }
+      }
+      const controller = new AbortController()
+      const canceled = api.searchStaffWidthWithWorkers(workerDocument, {}, {
+        signal: controller.signal, onCandidate() { controller.abort(new Error('cancel worker search')) },
+      })
+      const recovery = api.searchStaffWidthWithWorkers(workerDocument, { transpose: -2 })
+      const recovered = await Promise.allSettled([canceled, recovery])
+      const lifecycle = { canceled: recovered[0].status === 'rejected' && /cancel worker search/.test(recovered[0].reason.message),
+        recovered: recovered[1].status === 'fulfilled' && !!recovered[1].value?.best }
+      // A blocked Worker constructor must leave a reusable exact serial fallback.
+      const stop = new AbortController()
+      await api.searchStaffWidthWithWorkers(workerDocument, {}, { signal: stop.signal,
+        onCandidate() { stop.abort() } }).catch(() => {})
+      const NativeWorker = window.Worker
+      let unavailable
+      try {
+        window.Worker = class { constructor() { throw new Error('worker blocked') } }
+        unavailable = await api.searchStaffWidthWithWorkers(workerDocument)
+      } finally { window.Worker = NativeWorker }
+      lifecycle.fallback = unavailable === undefined
+      lifecycle.afterFallback = !!(await api.searchStaffWidthWithWorkers(workerDocument))?.best
+
+      return { parallelChecks, lifecycle, staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
     }, { sources, plan })
+    assert(comparison.parallelChecks.length === 66 && comparison.parallelChecks.every(Boolean))
+    assert.deepEqual(comparison.lifecycle, { canceled: true, recovered: true, fallback: true, afterFallback: true })
     assert.equal(comparison.staffExport.sharedPages, 1)
     assert.equal(comparison.staffExport.count, 2)
     assert.deepEqual(comparison.staffExport.notations, ['staff', 'staff'])
