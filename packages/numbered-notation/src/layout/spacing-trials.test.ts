@@ -15,6 +15,14 @@ it('retains deterministic ordering for infeasible and exactly tied trials', () =
   expect(compare(rejected, rejected)).toBe(0)
 })
 
+it('prefers the loose tier across arithmetic roundoff, including page-bound ties', () => {
+  const tight = { pages: 1, cost: .0045, spacing: 8 }
+  const loose = { pages: 1, cost: .0045 + 2e-17, spacing: 16 }
+  expect(compare(loose, tight)).toBeLessThan(0)
+  expect(compare(tight, loose)).toBeGreaterThan(0)
+  expect(compare({ ...loose, cost: .004501 }, tight)).toBeGreaterThan(0)
+})
+
 it('charges one for the first extra page with decreasing marginal cost', () => {
   expect(scorePageCost(1)).toBe(0)
   expect(scorePageCost(2)).toBeCloseTo(1)

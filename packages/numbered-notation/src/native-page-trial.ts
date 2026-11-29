@@ -1,6 +1,8 @@
 import type { NativeLayout } from './native-layout-model.js'
 import type { NativeRowHorizontal, NativeRowSnapshot } from './native-row-cache.js'
 import type { ScorePageBlock } from './layout/pagination.js'
+import type { ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
+import type { NativeMeasure } from './native-model.js'
 
 /** Optional geometry cache for explicit measurement experiments. */
 export type NativePageTrialCache = {
@@ -8,9 +10,13 @@ export type NativePageTrialCache = {
   rows?: Map<string, NativeRowSnapshot>
   blocks: Map<string, ScorePageBlock>
   headers?: ScorePageBlock[]
+  /** Cross-tier matches require complete horizontal geometry and context. */
+  equivalentRows?: ScoreRowGeometryCache<string>
+  unifiedSpacing?: boolean
 }
 
 export type NativeGapTrial = {
+  readonly partition: readonly (readonly NativeMeasure[])[]
   canFitPageCeiling?: (ceiling: number) => boolean
   readonly pageFloor: number
   fixedPageFloor: (pageCeiling?: number) => number

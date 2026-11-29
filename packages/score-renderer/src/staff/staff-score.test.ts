@@ -34,6 +34,29 @@ it('retains each written source identity when a displayed note covers tied conti
   }
 })
 
+it.each([
+  '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} 3 4 5 6 | 7 1e 2e 3e |||',
+  '{4/4}\nN: {lg}1 2 3 4 | 5 6 7 1e |{br} 2e 3e 4e 5e | 6e 7e 1ee 2ee{/} |||\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ | 5d^ 1^ |\nL: 春夏秋冬山川天地春夏秋冬山川天地',
+])('preserves full staff engraving when cross-tier row reuse is disabled (%#)', async source => {
+  const score = analyzeM3N(source).score
+  const hit = vi.spyOn(pageBounds.ScoreRowGeometryCache.prototype, 'get')
+  const plan = vi.spyOn(pageBounds.ScoreBreakPlanCache.prototype, 'get')
+  const cached = await prepareStaffScore(score, { width: 528 })
+  const actual = cached.measurementInfo()
+  const hits = [...hit.mock.results, ...plan.mock.results].filter(result => result.value !== undefined).length
+  hit.mockImplementation(() => undefined)
+  plan.mockImplementation(() => undefined)
+  const set = vi.spyOn(pageBounds.ScoreRowGeometryCache.prototype, 'set').mockImplementation(() => {})
+  try {
+    const fresh = await prepareStaffScore(score, { width: 528 })
+    expect(actual).toEqual(fresh.measurementInfo())
+    const normalize = (render: typeof fresh) => render(true).map(svg => svg.outerHTML.replace(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi,
+      value => Number(value).toPrecision(12)))
+    expect(normalize(cached)).toEqual(normalize(fresh))
+    if (!source.includes('{lg}')) expect(hits).toBeGreaterThan(0)
+  } finally { hit.mockRestore(); set.mockRestore(); plan.mockRestore() }
+})
+
 it('rejects impossible fixed plans before preparing exact row geometry', async () => {
   const score = analyzeM3N('{4/4}\nN: ' + Array(32).fill('1 2 3 4 ||{br}').join(' ')).score
   const baseline = await prepareStaffScore(score, { width: 564 })

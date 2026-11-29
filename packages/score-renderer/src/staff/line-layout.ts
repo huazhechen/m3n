@@ -83,7 +83,7 @@ function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): 
   }
 }
 export function prepareStaffLineGraph(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,
-  suppliedMinimum?: StaffMeasureMinimum) {
+  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[]) {
   const minimum = suppliedMinimum ?? createStaffMeasureMinimum(document.hasBass, measureText, createStaffPreparation(document))
   const available = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
   const measured: MeasuredStaffMeasure[] = []
@@ -107,7 +107,8 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     }
     measured.push(item)
   }
-  document.measures.forEach(m => visit(m))
+  if (fixedMeasures) fixedMeasures.forEach(measure => measured.push(measureOne(measure)))
+  else document.measures.forEach(m => visit(m))
   const minimumFor = (members: MeasuredStaffMeasure[]) => equal
     ? Math.max(...members.map(m => m.body)) * members.length + members[0]!.head
     : members.reduce((sum, m) => sum + m.body, 0) + members[0]!.head

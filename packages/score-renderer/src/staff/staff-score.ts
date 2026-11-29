@@ -16,6 +16,9 @@ import { staffGlyphMetrics } from './staff-music-font.js'
 import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks, staffPagesFromPlacement } from './staff-row-pagination.js'
 import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
 import { proxyScoreWidthInk, proxyScoreWidthPartition, proxyScoreWidthBounds, scoreWidthProxyKey } from '@m3n/numbered-notation/layout'
+import { ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
+import { staffSpacingPositions, staffMinimumAtSpacing } from './staff-engine.js'
+import { staffLineExtras } from './line-layout.js'
 
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
@@ -66,6 +69,8 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     header: ReturnType<typeof staffHeader>; lines: StaffLine[]; spacing: number; paginationError?: Error
     quality: ReturnType<typeof qualityFor>
   }
+  type FixedTrial = { lines: StaffLine[]; proxies: StaffSystem[]; quality: ReturnType<typeof qualityFor>; pages: number;
+    placement?: ReturnType<typeof paginateStaffBlocks> }
   const layouts = new Map<number, Layout>()
   const cache = new Map<boolean, { coreGap?: number; markup: string[] }>()
   const lowerEnvelopes = measurements.lowerEnvelopes
@@ -152,6 +157,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     let incumbent: { pages: number; cost: number; spacing: number } | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const lowerCosts: (() => number)[] = []
+    const equivalentRows = new ScoreRowGeometryCache<StaffSystem>()
+    const partitions = new ScoreBreakPlanCache<FixedTrial>()
+    const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
     const coarseBlock = (line: StaffLine) => {
       const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
@@ -170,10 +178,19 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       })
     }
     const completions = scoreLayoutConfig.staff.noteGapCandidates.map(spacing => {
-      const graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum)
-      const chosenEnds = planScoreTier(graph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
+      const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum)
+      const chosenEnds = planScoreTier(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
       if (!chosenEnds) throw new Error('换行候选无法覆盖完整内容。')
+      const members = planningGraph.measured.map(member => member.measure)
+      const graphKey = members.map(member => measurements.proxyIdentityFor(member)).join(':')
+      let graph = canonicalGraphs.get(graphKey)
+      if (!graph) {
+        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members)
+        canonicalGraphs.set(graphKey, graph)
+      }
+      const layoutSpacing = tightTier
       const preparedLines = graph.makeLines(chosenEnds)
+      const partition = preparedLines.map(line => line.measures.map(member => measurements.proxyIdentityFor(member.measure)).join(':'))
       rowCount = Math.min(rowCount, preparedLines.length)
       if (preflight) {
       const horizontal = qualityFor(candidateWidth, preparedLines).totalCost
@@ -184,6 +201,12 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       })
       }
       return () => {
+      const saved = partitions.get(partition)
+      if (saved) {
+        const candidate = { pages: saved.pages, cost: saved.quality.spacingCost + saved.quality.overflowCost + saved.quality.verticalCost, spacing }
+        if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
+        return [{ ...saved, spacing }]
+      }
       const widthBound = scoreWidthPolicyState().widthBound
       // Preserve the last occurrence of a tuplet parent across fragments, just
       // as the complete line scan does, without rescanning the score per row.
@@ -196,7 +219,24 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       })
       const rowCache = new Map<string, StaffSystem>()
       const stagedRows = new Map<string, PreparedStaffSystem>()
+      const sharedRows = new Map<string, { context: string; coordinates: number[] }>()
       const rowKey = (start: number, end: number, target?: number) => `${start}:${end}:${target ?? availableAt(candidateWidth) / STAFF_SCALE}`
+      const rowInputs = (key: string, line: StaffLine) => {
+        let inputs = sharedRows.get(key)
+        if (!inputs) {
+          const extras = staffLineExtras(line, Boolean(score.equalMeasures))
+          const inset = line.measures[0]!.inset
+          inputs = { context: line.measures.map(member => measurements.proxyIdentityFor(member.measure)).join(':'),
+            coordinates: [line.target, inset, ...line.measures.flatMap((member, index) => {
+              const prepared = measurements.preparation.measure(member.measure, index === 0, projected.hasBass, measure)
+              const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
+              const positions = staffSpacingPositions(prepared, layoutSpacing, Math.max(0, target - staffMinimumAtSpacing(prepared.metrics, layoutSpacing)))
+              return [target, positions.length, ...positions]
+            })] }
+          sharedRows.set(key, inputs)
+        }
+        return inputs
+      }
       const endpointFor = (start: number, end: number) => (id: string) => {
         const index = eventMeasures.get(id)
         return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
@@ -207,8 +247,11 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         if (!staged) {
           const line = graph.makeLines([end], false, start, false)[0]!
           if (target !== undefined) line.target = target
-          staged = prepareStaffSystems(projected, [line], musicWidth, measure, spacing, Boolean(settings.measureNumbers), tempoScale,
-            measurements.preparation, endpointFor(start,end))[0]!
+          const inputs = rowInputs(key, line)
+          const saved = equivalentRows.get(inputs.context, inputs.coordinates)
+          staged = saved ? { lowerBound: staffRowBlock(saved, 0, minimumGap), complete: () => saved }
+            : prepareStaffSystems(projected, [line], musicWidth, measure, layoutSpacing, Boolean(settings.measureNumbers), tempoScale,
+              measurements.preparation, endpointFor(start,end))[0]!
           stagedRows.set(key, staged)
         }
         return staged
@@ -216,14 +259,18 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const rowFor = (start: number, end: number, target?: number) => {
         const key = rowKey(start,end,target)
         let system = rowCache.get(key)
+        if (system) return system
+        const line = graph.makeLines([end], false, start, false)[0]!
+        if (target !== undefined) line.target = target
+        const inputs = rowInputs(key, line)
+        system = equivalentRows.get(inputs.context, inputs.coordinates)
+        if (system) { rowCache.set(key, system); return system }
         if (!system && stagedRows.has(key)) {
           system = stagedRows.get(key)!.complete()
           rowCache.set(key, system)
           stagedRows.delete(key)
         }
         if (!system) {
-          const line = graph.makeLines([end], false, start, false)[0]!
-          if (target !== undefined) line.target = target
           const proxyRows = (scoreWidthPolicyState()).__m3nExperimentalRowReuse ? measurements.proxyRows : undefined
           const proxyKey = proxyRows ? scoreWidthProxyKey(spacing,Boolean(settings.measureNumbers),line.measures.map(({measure}) => measurements.proxyIdentityFor(measure))) : undefined
           const savedProxy = proxyKey === undefined ? undefined : proxyRows?.get(proxyKey)
@@ -240,7 +287,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           // Every row requested here is immediately consumed by exact
           // pagination. Keep numeric drawing, but collect its pieces now:
           // deferred collection would first traverse the same ink for bounds.
-          system = engraveStaffSystems(projected, [line], musicWidth, measure, spacing,
+          system = engraveStaffSystems(projected, [line], musicWidth, measure, layoutSpacing,
             Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, id => {
               const index = eventMeasures.get(id)
               return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
@@ -248,6 +295,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           rowCache.set(key, system)
           if (proxyKey !== undefined) proxyRows!.set(proxyKey,{width:line.target*STAFF_SCALE,system})
         }
+        equivalentRows.set(inputs.context, inputs.coordinates, system)
         return system
       }
       const linePlans = new Map<string, StaffLine[]>([[chosenEnds.join(':'), preparedLines]])
@@ -275,7 +323,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
             if (coarsePageFloor(lines, ceiling) > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
             if (useDirectionProof) {
               const cheapBlocks = [staffHeaderBlock(header), ...lines.map(line => () =>
-                staffDirectionProof(line,musicWidth,spacing,Boolean(score.equalMeasures),measurements.preparation,measure)
+                staffDirectionProof(line,musicWidth,layoutSpacing,Boolean(score.equalMeasures),measurements.preparation,measure)
                   ?? coarseBlock(line))]
               const cheapPages = scoreCorePageLowerBound(cheapBlocks, {
                 pageHeight:height,margin:scoreLayoutConfig.staff.pageInset,gap:minimumGap,vertical,headerGap,directional:true,pageCeiling:ceiling,
@@ -326,7 +374,9 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         const end = plan.ends[index]!, system = rowFor(rowStart, end, line.target)
         rowStart = end; return system
       })
-      return [{ spacing, lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }]
+      const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
+      partitions.set(partition, result)
+      return [{ ...result, spacing }]
       }
     })
     return { get lowerBound() { return lowerBound ??= Math.min(...lowerCosts.map(lower => lower())) }, horizontalLowerBound, rowCount,

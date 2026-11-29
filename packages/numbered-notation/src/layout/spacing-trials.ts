@@ -1,5 +1,6 @@
 import type { ScoreWidthCandidateBound } from './width-candidate-policy.js'
 import { scorePageCost } from './quality.js'
+import { scoreNumbersEqual } from './row-geometry-cache.js'
 
 /** Ranking is shared by both adapters: combined paper and physical spacing cost,
  * then the looser minimum spacing. Width-level font cost is constant here.
@@ -8,7 +9,7 @@ export type ScoreSpacingTrial = { pages: number; cost: number; spacing: number }
 
 export function compareScoreSpacingTrials(a: ScoreSpacingTrial, b: ScoreSpacingTrial): number {
   const aCost = a.cost + scorePageCost(a.pages), bCost = b.cost + scorePageCost(b.pages)
-  if (aCost !== bCost) return aCost < bCost ? -1 : 1
+  if (!scoreNumbersEqual(aCost, bCost)) return aCost < bCost ? -1 : 1
   return b.spacing - a.spacing
 }
 
@@ -35,7 +36,7 @@ export function scoreWidthCandidatePageCeiling(width: number, totalCost: number,
   if (!Number.isFinite(scale)) return undefined
   // Leave room for the different addition order of tier and width costs.
   // This only weakens pruning; final width ranking remains unchanged.
-  const lowerCost = totalCost - 32 * Number.EPSILON * scale
+  const lowerCost = totalCost - 256 * Number.EPSILON * scale
   for (let pages = 1; pages <= maximum; pages++)
     if (!scoreWidthCandidateCanWin(width, lowerCost, pages, bound)) return pages - 1
   return undefined

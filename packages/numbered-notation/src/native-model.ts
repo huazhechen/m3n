@@ -1,5 +1,5 @@
 import { SCORE_NUMBER_FONT, SCORE_TEXT_FONT } from './font-family.js'
-import { scoreSectionCoreGap } from './layout/policy.js'
+import { scoreSectionCoreGap, scoreBarlineGap } from './layout/policy.js'
 import type { NativeMeterGeometry } from './native-meter.js'
 import { nativeArpeggioGeometry } from './native-arpeggio.js'
 import { measureNativeNavigation, type NativeNavigation } from './native-navigation.js'
@@ -234,8 +234,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
           if (glyph.instrumental) {
             const style = { fontSize: nativeStyle.music, fontFamily: SCORE_NUMBER_FONT }
             const left = options.textMeasurer.measureText('(', style), right = options.textMeasurer.measureText(')', style)
-            // Each side contributes the same half-gap as a quarter note.
-            glyph.parenthesisGap = (options.minimumNoteGap ?? nativeStyle.minimumNoteGap)
+            glyph.parenthesisGap = scoreBarlineGap()
             glyph.parenthesisLeft = left.w - Math.min(0, left.inkLeft ?? 0) + glyph.parenthesisGap
             glyph.parenthesisRight = Math.max(right.w, right.inkRight ?? right.w) + glyph.parenthesisGap
           }

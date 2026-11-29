@@ -1,8 +1,9 @@
 import { scoreRhythmicGapWeight } from './layout/policy.js'
 import { parseM3NDocument } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
-import { measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, placeNativeHorizontal } from './native-horizontal.js'
+import { measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, nativeRhythmicSpacing, placeNativeHorizontal } from './native-horizontal.js'
 import { DefaultTextMeasurer } from './native-measure.js'
+import { relationsFor } from './native-relation-plan.js'
 import { projectNativeScore } from './native-model.js'
 
 const options = { minimumNoteGap: 9, minimumNoteGapFloor: 0}
@@ -93,7 +94,9 @@ describe('balanced group boundary clearance', () => {
 
   it('does not increase rhythm weights for lyrics, accidentals or parentheses', () => {
     const growth = (source: string) => {
-      const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: new DefaultTextMeasurer() })
+      const document = parseM3NDocument(source)
+      const projection = projectNativeScore(document, { textMeasurer: new DefaultTextMeasurer() })
+      relationsFor(document, projection)
       const gaps = (width: number) => {
         placeNativeHorizontal(projection.measures, options, 0, width)
         return projection.measures[0]!.columns.slice(1).map((column, index) => column.x - projection.measures[0]!.columns[index]!.x)
@@ -133,4 +136,24 @@ it.each([8, 16])('balances both sides of a syncopation at gap %s in both minima 
     const first = clearance(measure, 0), second = clearance(measure, 1)
     expect(second / first).toBeCloseTo(1, 8)
   }
+})
+
+it.each([8, 12, 16])('keeps instrumental outer gaps fixed while internal music stretches at tier %s', minimumNoteGap => {
+  const document = parseM3NDocument('{4/4}\nN: 1 {inst}2 3{/} 4 |||')
+  const projection = projectNativeScore(document, { textMeasurer: new DefaultTextMeasurer() })
+  relationsFor(document, projection)
+  const measure = projection.measures[0]!, options = { minimumNoteGap }
+  const minimum = nativeHorizontalSpacing([measure], options).minimumWidth
+  const gaps = (width: number) => {
+    placeNativeHorizontal([measure], options, 0, width)
+    return [0, 1, 2].map(index => clearance(measure, index))
+  }
+  const compact = gaps(minimum), expanded = gaps(minimum + 200)
+  expect(nativeRhythmicSpacing([measure], options, minimum + 200).gaps).toHaveLength(1)
+  const glyphs = measure.columns.map(column => column.glyphs[0]!)
+  expect(compact[0]! - glyphs[1]!.parenthesisLeft!).toBeCloseTo(12, 8)
+  expect(compact[2]! - glyphs[2]!.parenthesisRight!).toBeCloseTo(12, 8)
+  expect(expanded[0]).toBeCloseTo(compact[0]!, 8)
+  expect(expanded[2]).toBeCloseTo(compact[2]!, 8)
+  expect(expanded[1]! - compact[1]!).toBeCloseTo(200, 8)
 })

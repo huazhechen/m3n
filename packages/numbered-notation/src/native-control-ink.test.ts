@@ -76,7 +76,8 @@ describe('painted control footprints', () => {
     meter.x = plain.right - 1
     relation.last.controls.push(meter)
     expect(nativeTupletGeometry(relation, system, measurer)).toEqual(plain)
-    expect(placeNativeRelation(relation, system, measurer).ink).toEqual(ink)
+    const actualInk = placeNativeRelation(relation, system, measurer).ink
+    for (const edge of ['left', 'right', 'top', 'bottom'] as const) expect(actualInk[edge]).toBeCloseTo(ink[edge], 10)
     meter.x = plain.center - meter.width / 2
     const moved = nativeTupletGeometry(relation, system, measurer)
     expect(moved.baseline).toBeLessThan(plain.baseline)

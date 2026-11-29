@@ -45,7 +45,7 @@ describe('instrumental parentheses clear painted host edges', () => {
     const leftInk = nativeSvgInk(painter.music(first), layout.measurer)
     const rightInk = nativeSvgInk(painter.music(last), layout.measurer)
     const advance = layout.measurer.measureText('(', { fontSize: nativeStyle.music, fontFamily: 'Barlow Semi Condensed' }).w
-    expect(leftInk.left - leftX - advance).toBeGreaterThanOrEqual(minimumNoteGap - 1e-5)
-    expect(rightX - rightInk.right).toBeGreaterThanOrEqual(minimumNoteGap - 1e-5)
+    expect(leftInk.left - leftX - advance).toBeGreaterThanOrEqual(nativeStyle.music / 2 - 1e-5)
+    expect(rightX - rightInk.right).toBeGreaterThanOrEqual(nativeStyle.music / 2 - 1e-5)
   })
 })

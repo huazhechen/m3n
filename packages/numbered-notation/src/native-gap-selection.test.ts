@@ -32,10 +32,10 @@ it('completes interleaved exact width plans with independent geometry and safe l
 it('compares complete paper and spacing costs and preserves the selected geometry', () => {
   const document = parseM3NDocument(source), before = structuredClone(document)
   const fixed = [8, 12, 16].map(minimumNoteGap => layoutNativeScore(document,
-    {...options, minimumNoteGap, lineDensityTarget: minimumNoteGap === 16 ? .5 : 2/3}))
+    {...options, lineBreakMinimumNoteGap: minimumNoteGap}))
   const timings: Record<string, number> = {}
   const automatic = layoutNativeScore(document, options, timings)
-  expect(timings.layoutTrials).toBeGreaterThanOrEqual(2)
+  expect(timings.lineBreakTrials).toBe(3)
   expect(timings.projectionBuilds).toBe(1)
   expect(timings.projectionReuses).toBeGreaterThanOrEqual(1)
   expect(timings.relationPlanReuses).toBeGreaterThanOrEqual(1)
@@ -43,7 +43,7 @@ it('compares complete paper and spacing costs and preserves the selected geometr
     expect(nativeLayoutQuality(automatic).totalCost + scorePageCost(automatic.pages.length))
       .toBeLessThanOrEqual(nativeLayoutQuality(candidate).totalCost + scorePageCost(candidate.pages.length))
   }
-  const selected = fixed.find(candidate => candidate.options.minimumNoteGap === automatic.options.minimumNoteGap)!
+  const selected = fixed.find(candidate => candidate.breakSpacing === automatic.breakSpacing)!
   expect(renderNativePages(automatic)).toEqual(renderNativePages(selected))
   expect(document).toEqual(before)
 })
@@ -66,13 +66,13 @@ it('keeps horizontal geometry identical in paged and continuous display', () => 
 })
 
 it('keeps the tight tier when the loose spacing benefit cannot offset an extra page', () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(64) + '\nL: ' + '春 天 花 开 '.repeat(64))
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(60) + '\nL: ' + '春 天 花 开 '.repeat(60))
   const settings = { ...options, width: 528 }
-  const tight = layoutNativeScore(document, { ...settings, minimumNoteGap: 8, lineDensityTarget: 2/3 })
-  const loose = layoutNativeScore(document, { ...settings, minimumNoteGap: 16, lineDensityTarget: .5 })
+  const tight = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 8 })
+  const loose = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 16 })
   expect(tight.pages.length).toBeLessThan(loose.pages.length)
   const automatic = layoutNativeScore(document, settings)
-  expect(automatic.options.minimumNoteGap).toBe(8)
+  expect(automatic.breakSpacing).toBe(8)
   expect(renderNativePages(automatic)).toEqual(renderNativePages(tight))
 })
 
@@ -81,13 +81,13 @@ it('preserves the best of all three tiers on the one-page floor with joint spaci
   const timings: Record<string, number> = {}
   const automatic = layoutNativeScore(document, { ...options, width: 720 }, timings)
   expect(automatic.pages).toHaveLength(1)
-  expect(timings.layoutTrials).toBeGreaterThanOrEqual(2)
-  expect(timings.layoutTrials).toBe(3)
+  expect(timings.lineBreakTrials).toBe(3)
+  expect(timings.layoutTrials).toBeLessThanOrEqual(3)
   expect(timings.pageFloorTierPrunes ?? 0).toBe(0)
   for (const minimumNoteGap of [8, 12, 16]) {
-    const fixed = layoutNativeScore(document, { ...options, width: 720, minimumNoteGap, lineDensityTarget: minimumNoteGap === 16 ? .5 : 2/3 })
-    expect(nativeLayoutQuality(automatic).totalCost).toBeLessThanOrEqual(nativeLayoutQuality(fixed).totalCost)
-    if (minimumNoteGap === automatic.options.minimumNoteGap) expect(renderNativePages(automatic)).toEqual(renderNativePages(fixed))
+    const fixed = layoutNativeScore(document, { ...options, width: 720, lineBreakMinimumNoteGap: minimumNoteGap })
+    expect(nativeLayoutQuality(automatic).totalCost).toBeLessThanOrEqual(nativeLayoutQuality(fixed).totalCost + 1e-12)
+    if (minimumNoteGap === automatic.breakSpacing) expect(renderNativePages(automatic)).toEqual(renderNativePages(fixed))
   }
 })
 

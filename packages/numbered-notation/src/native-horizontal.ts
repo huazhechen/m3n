@@ -201,9 +201,10 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       // Its note-facing clearance retains the control rule; only the actual
       // final text-to-bar clearance uses the constant structural gap.
       const barFacing = previous.item.boundary || item.boundary && !item.navigationMeasure?.navigation?.length
-      const halfGap = (barFacing ? scoreBarlineGap() : (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight) / 2
+      const parenthesisFacing = Boolean(left?.parenthesisRight || right?.parenthesisLeft)
+      const halfGap = (barFacing || parenthesisFacing ? scoreBarlineGap() : (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight) / 2
       previous.cell.after = halfGap; cell.before = halfGap
-      const stretch = boundary ? 0 : weight
+      const stretch = boundary || parenthesisFacing ? 0 : weight
       previous.cell.afterStretch = stretch; cell.beforeStretch = stretch
     }
     previousByLane.set(cell.lane, { item, cell })
@@ -223,9 +224,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       // An absent voice gets music-only minimum clearance. Lyrics and
       // parentheses belong to their real voice, not its neighbours' blanks.
       cell.placeholderLeft = cell.left; cell.placeholderRight = cell.right
-      const enclosureGap = (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) - (glyph.parenthesisGap ?? nativeStyle.minimumNoteGap)
-      const insets = { left: glyph.parenthesisLeft ? glyph.parenthesisLeft + enclosureGap : 0,
-        right: glyph.parenthesisRight ? glyph.parenthesisRight + enclosureGap : 0 }
+      const insets = { left: glyph.parenthesisLeft ?? 0, right: glyph.parenthesisRight ?? 0 }
       // Parentheses enclose the painted host, including beam stroke caps.
       // Reserve that same extent at the actual passage endpoints.
       if (insets?.left) cell.left = Math.max(cell.left, (glyph.inkLeft ?? 0) + left)
