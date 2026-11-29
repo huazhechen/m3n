@@ -18,8 +18,6 @@ export type ScoreWidthCandidatePolicy = Readonly<{
 
 /** Production candidates use complete geometry and every spacing tier. */
 export const exactScoreWidthPolicy:ScoreWidthCandidatePolicy=Object.freeze({})
-/** Compatibility name for callers that request the production policy. */
-export const optimizedScoreWidthPolicy = exactScoreWidthPolicy
 
 const flags=[
   ['rowReuse','__m3nExperimentalRowReuse',false],

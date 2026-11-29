@@ -1,10 +1,12 @@
-export const densityLimits = {
-  badinerie_bwv1067_01: { staffHeight: 800, staffRows: 10, numberedHeight: 720, numberedRows: 10, heightRatio: 1.61 },
-  guo_huo_01: { staffHeight: 1130, staffRows: 11, numberedHeight: 760, numberedRows: 10, heightRatio: 1.57 },
-  // Ordinary phrase separators permit automatic reflow; constrain density, not one historical break plan.
-  ma_li_you_zhi_xiao_gao_yang_01: { staffHeight: 210, staffRows: 2, numberedHeight: 230, numberedRows: 2, heightRatio: 1.5 },
-  ban_yin_jie_kou_qin_ji_ben_gong_01: { staffHeight: 3410, staffRows: 47, numberedHeight: 2450, numberedRows: 42, heightRatio: 1.49 },
-}
+/** Synthetic fixtures are independent of the published score catalog. */
+export const densityCases = [
+  { file: 'rhythmic-density.m3n', limit: { staffHeight: 110, staffRows: 1, numberedHeight: 120, numberedRows: 1, heightRatio: 1.1, events: 29 } },
+  { file: 'lyric-density.m3n', limit: { staffHeight: 200, staffRows: 2, numberedHeight: 200, numberedRows: 2, heightRatio: 1.15, events: 32 } },
+  { file: 'forced-lines-density.m3n', limit: { staffHeight: 280, staffRows: 4, numberedHeight: 250, numberedRows: 4, heightRatio: 1.3, events: 64,
+    lineEnds: ['m3n-measure-1-4', 'm3n-measure-1-8', 'm3n-measure-1-12'] } },
+  { file: 'ending-density.m3n', limit: { staffHeight: 110, staffRows: 1, numberedHeight: 120, numberedRows: 1, heightRatio: 1.1, events: 16 } },
+  { file: 'grand-staff-density.m3n', limit: { staffHeight: 220, staffRows: 1, numberedHeight: 240, numberedRows: 1, heightRatio: 1.15, events: 18 } },
+]
 
 /** Physical size, density and explicit musical boundaries are stable contracts.
  * Soft phrase boundaries may reflow when spacing/scoring changes.
@@ -16,6 +18,7 @@ export function densityRegressionFailures(result, limit, width) {
     for (const key of ['naturalHeight', 'rows', 'pages', 'displayedEvents']) {
       if (!Number.isFinite(layout[key]) || layout[key] <= 0) failures.push(`${notation} invalid ${key}`)
     }
+    if (limit.events !== undefined && layout.displayedEvents !== limit.events) failures.push(`${notation} expected events`)
     if (layout.naturalHeight > limit[`${notation}Height`]) failures.push(`${notation} continuous height`)
     if (layout.rows > limit[`${notation}Rows`]) failures.push(`${notation} row count`)
     for (const id of limit.lineEnds ?? []) {

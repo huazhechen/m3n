@@ -1,5 +1,5 @@
 import { afterEach,expect,it,vi } from 'vitest'
-import { optimizedScoreWidthPolicy,exactScoreWidthPolicy,withScoreWidthCandidatePolicy,scoreWidthPolicyState } from './width-candidate-policy.js'
+import { exactScoreWidthPolicy,withScoreWidthCandidatePolicy,scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreCandidateSpacingTiers } from './width-spacing-tiers.js'
 
 const estimatedPolicy = Object.freeze({ rowReuse: true, singleTier: true })
@@ -22,15 +22,14 @@ it('isolates nested estimates and exact geometry and restores state after errors
   expect(scoreCandidateSpacingTiers(tiers,false)).toBe(tiers)
 })
 it('rejects holding an engraving policy across asynchronous work',()=>{
-  expect(()=>withScoreWidthCandidatePolicy(optimizedScoreWidthPolicy,()=>Promise.resolve(1))).toThrow('must be synchronous')
+  expect(()=>withScoreWidthCandidatePolicy(exactScoreWidthPolicy,()=>Promise.resolve(1))).toThrow('must be synchronous')
   expect(scoreCandidateSpacingTiers([8,16],false)).toEqual([8,16])
 })
 
 it('production policy disables every approximation even when diagnostic globals are enabled', () => {
   vi.stubGlobal('__m3nExperimentalRowReuse', true)
   vi.stubGlobal('__m3nExperimentalSingleTier', true)
-  expect(optimizedScoreWidthPolicy).toBe(exactScoreWidthPolicy)
-  withScoreWidthCandidatePolicy(optimizedScoreWidthPolicy, () => {
+  withScoreWidthCandidatePolicy(exactScoreWidthPolicy, () => {
     expect(scoreCandidateSpacingTiers([8, 12, 16], false)).toEqual([8, 12, 16])
     expect(Object.values(scoreWidthPolicyState()).every(value => value === false || value === 0)).toBe(true)
   })

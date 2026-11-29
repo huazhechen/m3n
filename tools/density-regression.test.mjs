@@ -45,3 +45,10 @@ test('keeps the existing height, row count and height ratio ceilings', () => {
     assert.ok(densityRegressionFailures(value, limit, 640).includes(failure), `${section}.${key}`)
   }
 })
+
+test('rejects missing events even when both notation adapters drop the same event', () => {
+  const value = result()
+  const failures = densityRegressionFailures(value, { ...limit, events: 9 }, 640)
+  assert.ok(failures.includes('staff expected events'))
+  assert.ok(failures.includes('numbered expected events'))
+})

@@ -1,4 +1,4 @@
-import { densityLimits, densityRegressionFailures } from './lib/density-regression.mjs'
+import { densityCases, densityRegressionFailures } from './lib/density-regression.mjs'
 import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 import { browserPages } from './lib/browser-pages.mjs'
 import { execFileSync } from 'node:child_process'
@@ -8,9 +8,7 @@ import { resolve, join } from 'node:path'
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3)
 const root = resolve(import.meta.dirname, '..')
 const output = resolve(argument('output') ?? '.tmp/notation-density')
-// Fixed-width end-to-end guardrails retain real fonts, lyrics and beam geometry.
-// Keep the existing height ceilings; musical size is calibrated to 30px em / 7.5px spaces.
-// lyric/music sizes, ink audits and the numbered optimal-width gate stay fixed.
+// Functional guardrails use synthetic scores and the same fonts and ink audit as manual catalog reviews.
 const autoStaffWidth = process.argv.includes('--auto-staff-width')
 const regression = process.argv.includes('--regression')
 const coreGap = argument('core-gap') === undefined ? undefined : Number(argument('core-gap'))
@@ -20,9 +18,11 @@ if (regression && (['scores', 'widths', 'staff-sizes', 'core-gap'].some(name => 
     || process.argv.includes('--all') || process.argv.includes('--metrics-only') || autoStaffWidth)) {
   throw new Error('--regression uses fixed fixtures and widths and full ink audits')
 }
+if (!regression && !process.argv.includes('--bundle-only') && !process.argv.includes('--all') && !argument('scores')) {
+  throw new Error('Choose --regression for synthetic checks, or --scores/--all for a manual catalog audit')
+}
 const origin = 'http://notation-density.local'
-// Keep the same font bytes and fallback behavior, but serve them as binary
-// assets instead of parsing the full CJK font as JavaScript in every page.
+// Share real binary font assets with the browser measurement and export paths.
 const fonts = browserTestFontAssets(root, undefined, { origin })
 if (process.argv.includes('--bundle-only')) {
   const { build } = await import('vite')
@@ -34,16 +34,17 @@ if (process.argv.includes('--bundle-only')) {
   mkdirSync(output, { recursive: true })
   // Release all bundler/font buffers before launching Chromium.
   execFileSync(process.execPath, [import.meta.filename, '--bundle-only', `--output=${output}`], { stdio: 'inherit' })
-  const files = (regression ? Object.keys(densityLimits).join(',') : argument('scores') ?? 'huan_le_song_01,mo_li_hua_01,ni_shi_wo_xin_ai_de_gu_niang_01,flower_dance_01').split(',')
-  const sourceInputs = process.argv.includes('--all') ? ['scores', 'works', 'examples'].flatMap(scope => readdirSync(join(root, 'src', scope)).filter(file => file.endsWith('.m3n')).map(file => `${scope}/${file}`)) : files.map(file => `scores/${file}.m3n`)
-  const inputs = sourceInputs.map(file => ({ file, path: join(root, 'src', file),
-    limit: file.includes('ban_yin_jie_kou_qin_ji_ben_gong_01')
-      ? { ...densityLimits.ban_yin_jie_kou_qin_ji_ben_gong_01, lineEnds: ['m3n-measure-1-26'] }
-      : densityLimits[file.slice(7, -4)],
-    width: regression && file.includes('ban_yin_jie_kou_qin_ji_ben_gong_01') ? 768 : undefined }))
-  if (regression) inputs.push({ file: 'fixtures/grand-staff-density.m3n',
-    path: join(root, 'tools/fixtures/grand-staff-density.m3n'),
-    limit: { staffHeight: 600, numberedHeight: 600, staffRows: 3, numberedRows: 3, heightRatio: 2 } })
+  let inputs
+  if (regression) {
+    inputs = densityCases.map(({ file, limit }) => ({ file: `fixtures/${file}`, path: join(root, 'tools/fixtures', file), limit }))
+  } else {
+    const available = ['scores', 'works', 'examples'].flatMap(scope => readdirSync(join(root, 'src', scope))
+      .filter(file => file.endsWith('.m3n')).map(file => `${scope}/${file}`))
+    const selected = argument('scores')?.split(',')
+    if (selected?.some(name => !available.some(file => file === name || file.split('/').at(-1).replace(/\.m3n$/, '') === name))) throw new Error('Unknown --scores entry')
+    const sources = selected ? available.filter(file => selected.includes(file) || selected.includes(file.split('/').at(-1).replace(/\.m3n$/, ''))) : available
+    inputs = sources.map(file => ({ file, path: join(root, 'src', file) }))
+  }
   const auditLayout = !process.argv.includes('--metrics-only')
   const includeSvg = process.argv.includes('--screenshots')
   const includePdf = process.argv.includes('--pdfs')
@@ -58,7 +59,7 @@ if (process.argv.includes('--bundle-only')) {
     const ratios = comparable.map(entry => entry.staff.naturalHeight / entry.numbered.naturalHeight).sort((a, b) => a - b)
     const quantile = fraction => ratios.length ? ratios[Math.min(ratios.length - 1, Math.floor((ratios.length - 1) * fraction))] : null
     writeFileSync(join(output, 'report.json'), JSON.stringify({ complete, auditLayout,
-      expectedEntries: inputs.reduce((sum, input) => sum + (autoStaffWidth || input.width ? 1 : widths.length) * sizes.length, 0),
+      expectedEntries: inputs.length * (autoStaffWidth ? 1 : widths.length) * sizes.length,
       summary: { comparable: comparable.length, expanded: entries.length - comparable.length,
         medianHeightRatio: quantile(.5), p90HeightRatio: quantile(.9),
         samePageCount: comparable.filter(entry => entry.numbered.pages === entry.staff.pages).length,
@@ -70,7 +71,7 @@ if (process.argv.includes('--bundle-only')) {
         outside: entries.reduce((sum, entry) => sum + entry.numbered.outside.length + entry.staff.outside.length, 0),
         overlaps: entries.reduce((sum, entry) => sum + entry.numbered.overlaps.length + entry.staff.overlaps.length, 0) }, entries }, null, 2) + '\n')
   }
-  for await (const { input: { file, path: inputPath, limit, width: fixedWidth }, page } of browserPages(inputs)) {
+  for await (const { input: { file, path: inputPath, limit }, page } of browserPages(inputs)) {
       await page.route(`${origin}/**`, async route => {
         if (await fonts.fulfill(route)) return
         if (new URL(route.request().url()).pathname === '/') {
@@ -80,7 +81,7 @@ if (process.argv.includes('--bundle-only')) {
       await page.goto(origin)
       await page.addScriptTag({ url: `${origin}/bundle.js` })
       const source = readFileSync(inputPath, 'utf8')
-      const measuredWidths = autoStaffWidth ? [await page.evaluate(source => window.notationDensity.preferredStaffWidth(source), source)] : fixedWidth ? [fixedWidth] : widths
+      const measuredWidths = autoStaffWidth ? [await page.evaluate(source => window.notationDensity.preferredStaffWidth(source), source)] : widths
       for (const width of measuredWidths) for (const staffMusic of sizes) {
         const result = await page.evaluate(({ source, width, auditLayout, staffMusic, includeSvg, profile, includePdf, coreGap }) => window.notationDensity.compare(source, width, { auditLayout, staffMusic, includeSvg, profile, includePdf, coreGap }), { source, width, auditLayout, staffMusic, includeSvg, profile, includePdf, coreGap })
         if (result.pdf) {

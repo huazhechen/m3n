@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {intersectNativeRowBounds} from './native-row-bound.js'
+import {intersectNativeRowBounds} from '../test-helpers/row-bound.js'
 import {sortedScoreInkSeparation} from './layout/ink-separation.js'
 import type {ScorePageBlock} from './layout/pagination.js'
 import type {NativeInk} from './native-ink.js'

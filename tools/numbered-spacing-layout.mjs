@@ -1,6 +1,6 @@
 import { analyzeM3N } from '@m3n/notation'
 import { prepareNumberedNotationFonts, registerScoreFontBundle, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
-import { selectBestWidth, optimizedScoreWidthPolicy, numberedLayoutScore, verifyEstimatedWidthCandidates } from './scorebook-width.mjs'
+import { selectBestWidth, exactScoreWidthPolicy, numberedLayoutScore, verifyEstimatedWidthCandidates } from './scorebook-width.mjs'
 import { measureNumberedWidth, prepareNumberedWidth } from './lib/numbered-width-measurement.mjs'
 
 const textMeasurementCache = new NumberedTextMeasurementCache()
@@ -38,7 +38,7 @@ export async function search(source, auditLayout = false, prune = false, pageCon
       if (globalThis.__m3nTraceWidths) console.log('width-done ' + JSON.stringify({width,pages:measured.candidate.pageCount,rows:measured.candidate.rows,ms:measured.candidate.timings.totalMs}))
       return measured.candidate
     } catch (error) { accumulate(error.timings); throw error }
-  }, { prune: prune && !auditLayout, candidatePolicy:globalThis.__m3nProductionWidthPolicy ? optimizedScoreWidthPolicy : undefined,
+  }, { prune: prune && !auditLayout, candidatePolicy:globalThis.__m3nProductionWidthPolicy ? exactScoreWidthPolicy : undefined,
     prepareCandidate: globalThis.__m3nPreparedWidthSearch ? (width, candidatePolicy) => {
       const prepared = prepareNumberedWidth(score, width, { settings, candidatePolicy, detailedTimings })
       return { ...prepared, dispose: () => { try { prepared.dispose() } finally { accumulate(prepared.timings) } } }

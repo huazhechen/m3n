@@ -1,5 +1,5 @@
-import { optimizedScoreWidthPolicy, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
-export { optimizedScoreWidthPolicy, exactScoreWidthPolicy }
+import { exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
+export { exactScoreWidthPolicy }
 import { scoreHorizontalQuality, scoreNumberedFontCost, scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 

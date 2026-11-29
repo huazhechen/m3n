@@ -59,7 +59,6 @@ assert(!coldEachScore || !warmupIterations,'Cold-per-score audit cannot warm up 
 // Match the reader's default numeric measurement. Placed geometry is an
 // explicit diagnostic, never the production performance baseline.
 assert(!process.argv.includes('--placed-layout') || !productionPolicy, '--production-policy requires the reader numeric geometry path')
-assert(!process.argv.includes('--placed-layout') || !process.argv.includes('--numeric-layout'), 'Conflicting geometry engines')
 const numericLayout = !process.argv.includes('--placed-layout')
 const pageConstrainedBreaks = process.argv.includes('--page-bound')
 const diagnosticProfiles = ['cpu', 'heap'].filter(kind => argument(`${kind}-profile`))

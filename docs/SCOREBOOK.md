@@ -21,6 +21,6 @@
 
 网页导出复用曲库共享谱源与三字体包，见[共享资源](LIBRARY_RESOURCES.md)。整册导出沿用选择的简谱／五线谱及小节号设置。
 
-本地运行 `npm run build:scorebook`，单曲批量导出使用 `npm run export:score-pdfs`。本地工具从实际谱源和装订文字生成 `.tmp/scorebook-font/text.ttf`，使用锁定的 fonttools；可通过 `M3N_FONT_PYTHON` 指定解释器。Barlow、Bravura及思源黑体与网页同源。
+本地运行 `npm run build:scorebook`，单曲批量导出使用 `npm run export:score-pdfs`。本地工具直接复用 `packages/numbered-notation/src/font-assets/` 中归档的共享 TTF，不再单独生成 PDF 中文字体。Barlow、Bravura及思源黑体与网页同源。
 
 `config/scorebook/` 保存提交的配置；`scorebook/` 与 `.tmp/` 只保存可重建的 PDF、布局报告和字体，不提交 Git。生成结果维护见[生成物](SCORE_ARTIFACTS.md)。

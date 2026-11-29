@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem('m3n:render-mode', 'paged')
     localStorage.setItem('m3n:local-scores', JSON.stringify([1, 30].map(rows => ({
       id: `local-pages-${rows}`,
-      source: '{title=分页测试}{4/4}\nN: ' + Array.from({ length: rows }, (_, index) => `${index ? '{br}' : ''}1 2 3 4${index === rows - 1 ? ' |||' : ' |'}`).join(' '),
+      source: '{title=Page layout}{4/4}\nN: ' + Array.from({ length: rows }, (_, index) => `${index ? '{br}' : ''}1 2 3 4${index === rows - 1 ? ' |||' : ' |'}`).join(' '),
       createdAt: '2026-11-16T00:00:00Z',
     }))))
   })

@@ -5,12 +5,16 @@ import { fileURLToPath } from 'node:url'
 // One compiler host retains parsed library files across these serial builds.
 // Force every project to emit so verification never depends on a prior build.
 const started = performance.now()
-const projects = ['notation', 'numbered-notation', 'score-renderer'].map(name =>
+const packages = ['notation', 'numbered-notation', 'score-renderer']
+const requested = process.argv.slice(2)
+if (requested.length > 1 || requested.length && !packages.includes(requested[0])) throw new Error('Expected one workspace package name')
+const selected = requested.length ? packages.slice(0, packages.indexOf(requested[0]) + 1) : packages
+for (const name of selected) rmSync(new URL(`../packages/${name}/dist/`, import.meta.url), { recursive: true, force: true })
+const projects = selected.map(name =>
   fileURLToPath(new URL(`../packages/${name}/tsconfig.json`, import.meta.url)))
 const host = ts.createSolutionBuilderHost(ts.sys, undefined, ts.createDiagnosticReporter(ts.sys, true))
 const status = ts.createSolutionBuilder(host, projects, { force: true }).build()
 if (status !== 0) process.exit(status)
-rmSync(new URL('../packages/numbered-notation/dist/font-assets/', import.meta.url), { recursive: true, force: true })
-cpSync(new URL('../packages/numbered-notation/src/font-assets/', import.meta.url),
+if (selected.includes('numbered-notation')) cpSync(new URL('../packages/numbered-notation/src/font-assets/', import.meta.url),
   new URL('../packages/numbered-notation/dist/font-assets/', import.meta.url), { recursive: true })
-console.log(`Built all packages in ${((performance.now() - started) / 1000).toFixed(2)}s`)
+console.log(`Built ${selected.join(', ')} in ${((performance.now() - started) / 1000).toFixed(2)}s`)

@@ -1,6 +1,6 @@
 import { parseM3NDocument } from '@m3n/notation'
 import { afterEach, expect, it, vi } from 'vitest'
-import { exactScoreWidthPolicy, optimizedScoreWidthPolicy, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
+import { exactScoreWidthPolicy, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
 import { DefaultTextMeasurer, NumberedTextMeasurementCache } from './native-measure.js'
 import { PreparedNumberedNotationScore } from './native-score.js'
@@ -195,7 +195,7 @@ it('keeps explicit estimate contexts out of retained tasks and final drawings',(
   const document=parseM3NDocument('{4/4}\nN: '+('((1 2 3 4)) | ').repeat(12)+'1^^ |||')
   const layoutTask=new NativeLayoutTask()
   const options={width:600,pageMargin:0,layoutTask}
-  for(const width of [528,600,720])withScoreWidthCandidatePolicy(optimizedScoreWidthPolicy,()=>{
+  for(const width of [528,600,720])withScoreWidthCandidatePolicy(exactScoreWidthPolicy,()=>{
     expect(PreparedNumberedNotationScore.measure(document,{...options,width}).pageCount).toBeGreaterThan(0)
   })
   const exact=withScoreWidthCandidatePolicy(exactScoreWidthPolicy,()=>PreparedNumberedNotationScore.measure(document,options))

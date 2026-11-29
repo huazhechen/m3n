@@ -5,9 +5,8 @@ import { createHash } from 'node:crypto'
 
 const directory = process.argv[2]
 if (!directory) throw new Error('Expected the numbered audit temporary directory')
-// Library mode normally embeds every fallback font, including the full CJK
-// font, even when the audit installs the shared bundle instead. Externalizing
-// real assets matches the web build without substituting font metrics.
+// Externalize the shared TTF/WOFF2 assets to match web loading without
+// embedding font bytes in the audit bundle or substituting font metrics.
 const externalFonts = process.argv.includes('--external-fonts')
 // Exit before Chromium starts, releasing all bundler and font buffers.
 await build({

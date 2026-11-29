@@ -1,18 +1,13 @@
-# 简谱功能对照谱例
+# 合成功能谱例
 
-`numbered-features.json` 是基础功能谱例集，包含130份。`numbered-houses.json` 另含 7 份现行房子语法谱例，覆盖共享／单次访问标签、连音歌词、不同遍次歌词、分遍力度、器乐括号及分遍连奏。每项以文件名标明所测组合，值为完整谱源。它们独立于产品曲库，不固定或替换用户正在编辑的曲目。
+这些最小谱例独立于产品曲库，供真实字体双谱式密度、物理尺寸及最终墨迹门禁使用：
 
-谱例覆盖装饰音及叠放、强弱及文字、指法、延长和换气、倚音及升降号、并行声部及歌词、器乐括号、房子线与连奏／发夹／三连音组合、谱中调拍速和导航、歌词实绘、共享谱头空间，以及五种小节等宽场景。它用于补充真实曲库，不能单独证明全部能力，也不替代显示变换等包级回归。
+- `rhythmic-density.m3n`：八分、十六分和连音组的节奏间距与符杠。
+- `lyric-density.m3n`：中文歌词的硬占位与行高。
+- `forced-lines-density.m3n`：重复的独立小节和显式换行边界。
+- `ending-density.m3n`：反复、第一／第二房子和结尾空间。
+- `grand-staff-density.m3n`：双谱表、力度、发夹及歌词。
 
-下列命令检查自研最终SVG。
+运行 `python3 tools/run-low-memory.py npm run test:notation-density`，使用生产字体及640px版宽，同时检查两种谱式的高度、行数、物理字号、事件完整性、强制换行及实际墨迹。功能边界发生变化时先确认语义与几何，再更新受影响的门槛；不通过放宽容差隐藏失败。
 
-从仓库根目录执行：
-
-```sh
-node tools/verify-native-ink.mjs --sources=tools/fixtures/numbered-features.json --collisions
-node tools/verify-native-ink.mjs --sources=tools/fixtures/numbered-houses.json --collisions
-```
-
-每份谱例覆盖6种版宽×连续／分页，按实际内容测量行高，检查实际 SVG 的裁切、谱行包络及检查器支持的碰撞。两集总计 137 份，对应1644组实绘检查。需要复现网页当前页边距时，另通过 `--render-options=<JSON文件>` 传入 `pageMargin` 等选项；以报告实际记录的配置为准。
-
-更新谱例时，应先通过领域诊断，再执行受影响场景的检查；不要通过删除失败场景或放宽工具容差消除差异。
+实际曲目审阅使用 `node tools/compare-notation-density.mjs --scores=<slug>` 或 `--all`，与功能测试分开。

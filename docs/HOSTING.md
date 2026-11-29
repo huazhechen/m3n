@@ -29,9 +29,7 @@ journalctl -u codesh-sites-sync.service -n 30 --no-pager
 
 其余独立资源使用Vite默认的内容哈希命名，不追加每次发布的随机版本后缀；相同内容沿用相同URL。入口引用外部哈希脚本和样式，资源先发布，HTML最后原子替换。
 
-
 Cloudflare 根域名部署保留 SPA 页面回退，但 `/assets/*` 必须先经过 Worker：`wrangler.jsonc` 的 `assets.run_worker_first` 指定该路径。Worker 对不存在的资源以及静态绑定误回退的 HTML 返回 `404 text/plain` 和 `Cache-Control: no-store`，防止旧哈希脚本地址得到带一年 immutable 缓存的 HTML，触发 JavaScript MIME 错误。正常脚本保留原有内容类型和缓存，`/scores/<id>` 等页面仍可直接访问。已打开的旧页面仍需刷新以取得最新资源引用；Worker与静态资源一起发布。
-
 
 静态资源统一输出到 `/assets/`，不使用版本目录。入口、动态模块、Worker 和音源由 Vite 按内容哈希命名并更新引用；曲库共享包与独立作品谱源同样使用内容摘要，未修改的资源复用原 URL。根首页和 `/scores/*` 页面显式使用 `Cache-Control: no-store`，避免重新打开 PDF 深链接时复用旧 HTML。无需更改 PDF 的 HTTPS 链接。
 

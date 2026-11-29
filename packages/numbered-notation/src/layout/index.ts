@@ -23,7 +23,7 @@ export { scoreReadingWindows, type ReadingPoint } from './reading-density.js'
 export { inheritElasticWidth, elasticLineBadness, solveElasticSprings, type SpacingSpring, type ElasticSpacing } from './elastic-spacing.js'
 export { balanceScorePageTail } from './page-tail.js'
 
-export { optimizedScoreWidthPolicy, exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
+export { exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 
 export { planScoreTier, scoreTierDensityTarget } from './tier-breaking.js'
 

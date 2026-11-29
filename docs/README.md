@@ -13,4 +13,8 @@
 
 文档描述当前实现；历史过程保存在 Git。字体及符号素材的来源与许可证见 `public/licenses/`。仓库入口见 [README](../README.md)。
 
-- [简谱间距与断行](ELASTIC_SPACING.md)、[整行高度缓存](NUMBERED_CACHED_ROW_HEIGHTS.md)、[与master全量对照](NUMBERED_ROW_HEIGHTS_MASTER_COMPARISON.md)
+
+- [间距与分行](ELASTIC_SPACING.md)、[横向伸展](HORIZONTAL_STRETCH.md)、[小节线间距](BARLINE_SPACING.md)
+- [纵向间距](VERTICAL_SPACING.md)、[实际净空评分](ACTUAL_CORE_GAP_SCORING.md)、[拥挤代价](SPACING_DEFICIT_COST.md)
+- [五线谱节奏权重](STAFF_RHYTHMIC_WEIGHTS.md)、[边界间距](STAFF_BOUNDARY_SPACING.md)、[字体设计度量](FONT_DESIGN_LAYOUT.md)
+- [验证编排](VALIDATION_REFACTOR.md)

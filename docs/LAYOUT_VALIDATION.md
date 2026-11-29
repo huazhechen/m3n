@@ -1,13 +1,13 @@
 # 布局与墨迹验收
 
-当前纵向规则见[共享纵向间距求解](VERTICAL_SPACING.md)：两种谱式共用M=24px的0.75倍下限，舒适区由下限的1.5～2倍推导；已删除谱源行距指令。行内几何固定；每档选定断行后搜索保持页数的最大统一行距。
+当前纵向规则见[共享纵向间距求解](VERTICAL_SPACING.md)：两种谱式分别使用简谱M=24px的0.75倍下限，以及五线谱S=7.5px的2倍下限；舒适与最大间距由各自共享配置确定；已删除谱源行距指令。行内几何固定；每档选定断行后搜索保持页数的最大统一行距。
 生产布局按真实字形和线条几何测量、分行及避让；独立浏览器审计读取最终 SVG，验证墨迹重叠、画布边界及 A4 容量。自动选宽规则见[宽度搜索](WIDTH_SEARCH.md)。
 
 ## 共用尺度
 
 标题32px、副标题及歌词16px、署名及注释14.4px，普通字重500。简谱音乐字号M=24px，小节线高度1.25M=30px；五线谱谱间S=7.5px，音乐字号4S=30px。简谱Segno与Coda高度为M的0.75倍，即18px；五线谱为2S，即15px。谱内文字采用[五线谱独立字号层级](STAFF_NOTATION.md)，谱头及歌词继续共用字号。两种谱式房子数字到横线下缘的内部净空至少为M/24=1px。音乐内部几何按具体字号比例测量；行间与谱头采用[共享纵向规则](VERTICAL_SPACING.md)。
 
-各谱式按自身音乐结构计算硬占宽，歌词按实际墨迹取约束。歌词块之间的最小净空随音乐横向三档取1／2／3px，不在块两侧附加外边距。歌词约束与音乐约束取较大值，剩余宽度在抵扣已有撑开量后按节奏权重伸展，不另设歌词舒适余量，见[歌词间距](LYRIC_SPACING.md)。
+各谱式按自身音乐结构计算硬占宽，歌词按实际墨迹取约束。歌词块之间的最小净空随音乐横向三档取0／2／4px，不在块两侧附加外边距。歌词约束与音乐约束取较大值，剩余宽度在抵扣已有撑开量后按节奏权重伸展，不另设歌词舒适余量，见[歌词间距](LYRIC_SPACING.md)。
 
 ## 独立墨迹检查
 
@@ -19,28 +19,25 @@
 
 ## 检查命令
 
-所有重型检查串行执行，单测试 worker，Node 堆受限。`npm run check`、`npm run check:ci` 和 `npm run test:e2e` 自带聚合内存守卫；单独运行其他重检查时使用 `python3 tools/run-low-memory.py <命令>`。工作区上限2GB，默认1700MiB停止，最大可设1800MiB。
+所有重型检查串行执行，单测试worker、受限Node堆与聚合内存监控。`npm run check`、`npm run check:ci` 和 `npm run test:e2e` 自带内存守卫；其他重检查使用 `python3 tools/run-low-memory.py <命令>`。工作区上限2GB，默认1700MiB停止。
 
-- `npm run check`：边界、lint、类型、全部离线测试、生成物校验、隔离构建、全库领域投影、双谱式代表谱例、谱集浏览器、真实字体密度、实际字体子集与完整字库取样、核心页面端到端门禁。
-- `npm run check:ci`：与 GitHub 工作流相同的生成物、检测器和真实字体密度门禁。
-- `npm run test:tools`：自动发现离线工具测试；浏览器检查分阶段执行，字体子集及完整字库取样属于离线检查。
-- `npm run test:native-ink`：兼容入口，复用CI门禁的双谱式最终墨迹与检测器回归。
-- `npm run test:staff-layout`：兼容入口，运行共用的双谱式真实字体密度及墨迹回归；不再重复全库渲染。
-- `npm run test:notation-density`：真实字体双谱式回归，校验物理尺度、连续高度、行数及墨迹安全。
-- `node tools/compare-notation-density.mjs --all --widths=640`：全库同宽双谱式检查；`--screenshots`、`--pdfs` 保存实绘，`--profile` 输出逐行／逐小节诊断。
-- `node tools/compare-optimal-notation-pages.mjs`：两种谱式分别完整选宽后检查页数与墨迹。
-- `node tools/verify-numbered-font-design.mjs`：简谱设计度量在Chromium／WebKit、桌面／平板模拟中的候选评分与几何一致性，小节号显隐不变性，PNG／PDF显式样式及最终墨迹审计。
-- `node tools/review-numbered-widths.mjs`：逐曲核对真实阅读器，并完整枚举41档同页更大字体候选；选定替代方案另作墨迹审计。
-- `npm run check:score-artifacts`：生成物摘要一致性。
+- `npm run check`：包边界、lint、类型、离线测试、生成物、合成功能谱的双谱式密度、谱集浏览器及核心页面端到端检查。
+- `npm run check:ci`：与GitHub工作流相同的生成物、墨迹检测器和合成密度门禁。
+- `npm run test:tools`：自动发现离线工具测试。
+- `npm run test:notation-density`：五类合成功能谱例，验证真实字体、物理尺寸、连续高度、行数、事件完整性、显式换行及实际墨迹。两种谱式均执行，不读取产品曲库或固定具体作品的内容。
+- `npm run test:scorebook:browser`：合成谱例的网页／谱集排版、打包及矢量PDF回归。
+- `npm run test:pdf-font`：三类共享中文TTF和音乐字体的子集轮廓完整性。
+- `npm run check:score-artifacts`：谱源、字体、度量及排版输入摘要的一致性。
 
-验证流程由 `tools/verify-project.mjs` 统一编排，阶段耗时写入 `.tmp/verification-<mode>.json`。离线阶段已通过时，可用 `python3 tools/run-low-memory.py node tools/verify-project.mjs integration` 单独重跑包含构建的全部集成检查；非E2E和E2E分别按120秒硬预算验收，详见[测试去重](VALIDATION_REFACTOR.md)。全库多宽、多模式SVG审计已删除：全库音乐内容和事件完整性由领域契约及轻量投影验证；浏览器只对5份代表性输入验证双谱式的真实字体、墨迹、密度及显式换行。需要逐曲诊断时才手动运行 `compare-notation-density.mjs --all`。端到端按文件释放浏览器。审计、导出与 Playwright 共用 `tools/lib/chromium-options.mjs`：本地及CI默认使用已安装的 Playwright 配套浏览器，`CHROMIUM_PATH` 可显式覆盖，禁用单进程模式。
+验证编排由 `tools/verify-project.mjs` 管理，阶段耗时写入 `.tmp/verification-<mode>.json`；入口和预算见[验证编排](VALIDATION_REFACTOR.md)。谱例及覆盖见 [tools/fixtures](../tools/fixtures/README.md)。
 
-密度门禁约束高度、行数上限、音乐及歌词物理尺寸、事件完整性和实际墨迹。普通 `---` 允许自动重排，不固定历史行数或要求整个乐句始终同排；《基本功》专项检查显式 `{br}` 指定的小节行末边界。检查拒绝非有限数值及空布局，不允许无效统计绕过上限。
+## 手动曲谱诊断
 
-简谱无时值间距系数采用1时，《过火》在640px下为10行／1页，连续高度736px，实际墨迹无越界或碰撞；行数上限由9更新为10，高度上限760px及其余检查保持原值。
+产品曲库的视觉检查与功能测试分开。需要检查具体曲目时执行以下工具，并保留失败状态，不通过重试、删掉曲目或放宽容差隐藏问题：
 
-`--metrics-only` 只适合测量，不作为墨迹验收。检查报告和图像写入忽略的 `.tmp/`；CI 保存报告与失败日志。显示展开量不同的曲目仍参与安全与页数检查，按事件数归一的统计单独处理。
+- `node tools/compare-notation-density.mjs --scores=<slug> --widths=640`：指定曲目同宽双谱式检查。`--all` 检查全部曲库、独立作品和首页谱例；`--screenshots`、`--pdfs` 保存绘制结果，`--profile` 输出逐行诊断。
+- `node tools/compare-optimal-notation-pages.mjs`：两种谱式分别执行完整选宽，再检查赢家页数和墨迹。
+- `node tools/verify-numbered-font-design.mjs`、`node tools/verify-staff-font-design.mjs`：跨浏览器字体设计度量与实际阅读器一致性审计。
+- `node tools/review-numbered-widths.mjs`：比较生产选宽、完整枚举及同页更大字体候选，并审计选中与替代方案。`--score=<片段>` 筛选；`--resume` 只接受相同代码、字体、谱源和基线。
 
-同页更大字体的逐曲分析见[简谱选宽全量复查](NUMBERED_WIDTH_REVIEW.md)。完整枚举和生产验证分开执行；当只调整搜索配置、评分及实际几何不变时，可用 `--verify-baseline=<完整枚举report.json>` 复用41档候选，并重新运行每首生产搜索、核对实际网页、审计选中及替代方案。该模式校验谱源、TTF摘要，以及重新测量的页数、断行、逐间隔统计和各评分分量，报告保留引用基线及代码包摘要。
-
-建议使用 `python3 tools/run-low-memory.py node --expose-gc --max-old-space-size=192 tools/review-numbered-widths.mjs`；驱动按曲关闭整个浏览器并回收临时传输数据。`--resume` 仅接受相同工具、字体、谱源和引用基线。浏览器失败应保留失败；`--record-reader-errors` 仅用于诊断收集，最终验收不使用此开关。
+`--metrics-only` 只适合测量，不作为墨迹验收。报告和图像写入忽略的 `.tmp/`；CI保存密度报告及失败日志。Chromium、PDF及浏览器测试共用 `tools/lib/chromium-options.mjs`，默认使用Playwright配套浏览器，可通过 `CHROMIUM_PATH` 指定版本。

@@ -33,7 +33,7 @@ it('matches exhaustive global cost with exact full-width primitive page constrai
 })
 
 it('preserves section mean statistics when they choose the ending geometry',async()=>{
- const {intersectNativeRowBounds}=await import('../native-row-bound.js')
+ const {intersectNativeRowBounds}=await import('../../test-helpers/row-bound.js')
  let seed=938
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32}
  for(let trial=0;trial<60;trial++) {

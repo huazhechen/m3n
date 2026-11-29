@@ -28,7 +28,7 @@ npm run prepare:scores
 
 只有需要真实字体度量、SVG边界和Canvas输出的谱集端到端回归使用 `npm run test:scorebook:browser`。浏览器回归串行运行，临时Vite打包在独立子进程完成并退出后才启动浏览器。合成文字使用从原始TrueType轮廓生成的测试专用小子集，字体通过URL读取，不经Base64传输；测试使用独立的合成文字字体。测试字体保存在临时目录，不进入前端或曲库生成物。
 
-三类共享中文字体的全部字形按256字形分批验收；Bravura全部已用符号逐字形验证。`npm run test:pdf-font:full` 为常规字体检查的兼容别名，无需浏览器。完整 `npm run check` 包含生成物校验、全库投影、代表谱例的双谱式真实字体密度、浏览器回归、字体子集验收和核心页面端到端检查，并自带聚合内存守卫。`npm run check:non-e2e` 和 `npm run test:e2e` 分别按120秒硬预算验收，完整入口逐段检查预算。`npm run check:ci` 与 GitHub 工作流共用生成物、检测器和密度检查步骤。首次运行浏览器检查需执行 `npx playwright install chromium` 安装与Playwright匹配的Chromium；可通过 `CHROMIUM_PATH` 指定现有可用版本。单独执行其他重检查仍需单worker、受限Node堆和总进程内存监控，遵守本工作区2GB上限。
+三类共享中文字体的全部字形按256字形分批验收；Bravura全部已用符号逐字形验证。该检查无需浏览器。完整 `npm run check` 包含生成物校验、领域与资源一致性、合成谱例的双谱式真实字体密度、浏览器回归、字体子集验收和核心页面端到端检查，并自带聚合内存守卫。`npm run check:non-e2e` 和 `npm run test:e2e` 分别按120秒硬预算验收，完整入口逐段检查预算。`npm run check:ci` 与 GitHub 工作流共用生成物、检测器和密度检查步骤。首次运行浏览器检查需执行 `npx playwright install chromium` 安装与Playwright匹配的Chromium；可通过 `CHROMIUM_PATH` 指定现有可用版本。单独执行其他重检查仍需单worker、受限Node堆和总进程内存监控，遵守本工作区2GB上限。
 
 CI中的真实字体密度回归保留 `.tmp/notation-density/report.json` 与完整运行日志为 `notation-density-report` 构建附件，即使失败也上传。失败日志末尾同时写入工作流错误注解，墨迹检查会输出曲目、宽度、谱式及具体碰撞／越界，便于从通知追查；生成物摘要校验与密度门禁是不同步骤。
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { waitForEditor } from './editor-state'
 
-const source = '{title=本地测试}\n{key=C} {4/4} {120qpm}\nN: 1 2 3 4 |||'
+const source = '{title=Local test}\n{key=C} {4/4} {120qpm}\nN: 1 2 3 4 |||'
 
 test('browse saves locally and edit reuses the score id', async ({ page }) => {
   await page.goto('/editor')
@@ -16,7 +16,7 @@ test('browse saves locally and edit reuses the score id', async ({ page }) => {
   await expect(page).toHaveURL(/\/editor\/local-/)
   await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
   const editorUrl = page.url()
-  const revised = source.replace('本地测试', '本地测试修订')
+  const revised = source.replace('Local test', 'Local test revised')
   await waitForEditor(page)
   await page.getByLabel('M3N source').fill(revised)
   await page.getByRole('button', { name: '保存' }).click()

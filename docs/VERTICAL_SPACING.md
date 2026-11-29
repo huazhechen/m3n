@@ -35,11 +35,3 @@
 共享分页器检查同页所有先前系统的完整实绘几何。核心净空与非核心笔画净空要求取最大值，非核心区域净空为 `0.5N`。歌词和段落边界不再另设行间参数，实际墨迹继续参与避让。超长谱头可以在已测量文本块之间分页，所有块沿用同一个N。
 
 连续输出使用最小行间距，断行选择与分页输出相同。显式像素 `coreGap` 只覆盖最终纵排，不改变选中的断行。谱集合页使用相同最小值与两倍伸展上限。
-
-## 验证与性能记录
-
-2026-11-28，三档软目标版本通过包回归、共享最短路径穷举对照、统一行距上界与分页变更测试。真实字体浏览器审计覆盖5份代表输入、两种谱式，未发现越界或墨迹碰撞。
-
-《Flower Dance》在真实归档字体准备完成后，搜索528～720px的33个6px候选宽度并使用安全剪枝：简谱选宽约796ms，600px／2页／31行；五线谱约1064ms，630px／2页／23行。计时包含选宽，不包含打包、字体准备或最终SVG审计；这是单曲测量，不代表全库上界。本轮保留三档。
-
-复测命令为 `python3 tools/run-low-memory.py node tools/benchmark-numbered-spacing.mjs --score=flower_dance_01 --prune --numeric-layout --external-fonts --minify`；五线谱去掉 `--numeric-layout`，增加 `--staff`。真实字体审计使用 `python3 tools/run-low-memory.py node tools/compare-notation-density.mjs --regression`。
