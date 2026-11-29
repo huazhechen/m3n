@@ -1,6 +1,6 @@
 import { parseM3NDocument } from '@m3n/notation';
 import { describe, expect, it } from 'vitest';
-import { cacheNativeHorizontal, measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeUnitRhythmicGap, placeNativeCoreHorizontal, placeNativeHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js';
+import { cacheNativeHorizontal, nativeCandidateMinimumWidths, measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeUnitRhythmicGap, placeNativeCoreHorizontal, placeNativeHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js';
 import { layoutNativeScore } from './native-layout.js';
 import type { TextMeasurer } from './native-measure.js';
 import { cloneNativeProjection, projectNativeScore } from './native-model.js';
@@ -230,4 +230,70 @@ it('leaves a row without internal springs compact and without rhythm samples', (
   placeNativeHorizontal(projection.measures, options, 0, spacing.minimumWidth + 200)
   expect(projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])).toEqual(compact)
   expect(nativeRhythmicSpacing(projection.measures, options, spacing.minimumWidth + 200)).toEqual({ gap: undefined, gaps: [] })
+})
+
+
+it('reuses plain passage cells with exact independent row-width parity at every endpoint', () => {
+  for (const source of [
+    '{4/4}\nN: (1d# 2ee) 3 4 | ([765:2]) 4 3 2 | {lg}5 6 7 1e{/} | 2 3# 4 5 |||',
+    '{3/4}\nN: ||: 1 2 3 | 4 5 6 | 7 1e 2e :|||',
+    '{4/4}\nN: 1^~ 1 2 | {text=轻柔}3 4 5 6 | 7d 1 2 3 |||',
+    '{4/4}\nN: 1 2 3 4 | {key=G}{120qpm}5 6 7 1e | {3/4}1 2 3 |||',
+  ]) for (const minimumNoteGap of [8, 12, 16]) for (const minimumNoteGapFloor of [0, 5]) {
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true, minimumNoteGap, minimumNoteGapFloor })
+    const measures = layout.projection.measures
+    const options = { minimumNoteGap, minimumNoteGapFloor }
+    expect(nativeCandidateMinimumWidths(measures, options)).toBeUndefined()
+    const templates = new Map()
+    cacheNativeHorizontal(options, templates)
+    const minimum = nativeCandidateMinimumWidths(measures, options)!
+    expect(minimum).toBeDefined()
+    const before = measures.flatMap(m => m.columns.map(c => c.x))
+    for (let first = 0; first < measures.length; first++) for (let last = first; last < measures.length; last++) {
+      expect(minimum(first, last)).toBe(nativeHorizontalSpacing(measures.slice(first, last + 1), { minimumNoteGap, minimumNoteGapFloor }).minimumWidth)
+    }
+    // A read-only template can be rebound to another private projection.
+    const cloned = cloneNativeProjection(layout.projection).measures
+    const other = { minimumNoteGap, minimumNoteGapFloor }
+    cacheNativeHorizontal(other, templates)
+    const rebound = nativeCandidateMinimumWidths(cloned, other)!
+    expect(rebound(0, measures.length - 1)).toBe(minimum(0, measures.length - 1))
+    expect(measures.flatMap(m => m.columns.map(c => c.x))).toEqual(before)
+  }
+})
+
+it('retains independent candidate preparation for context-sensitive passages', () => {
+  for (const source of [
+    '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
+    '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |||',
+    '{4/4}\nN: 1 2 3 4 :||: 5 6 7 1e |||',
+    '{4/4}\nN: {rest=2} | 1 2 3 4 |||',
+  ]) {
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true })
+    const options = { minimumNoteGap: 8 }
+    cacheNativeHorizontal(options, new Map())
+    expect(nativeCandidateMinimumWidths(layout.projection.measures, options)).toBeUndefined()
+  }
+})
+
+
+it('retains every line candidate and selected partition when passage reuse is enabled', async () => {
+  const { breakMeasures } = await import('./native-line-graph.js')
+  const sources = [
+    '{4/4}\nN: ' + '(1d# 2ee) 3 4 | ([765:2]) 4 3 2 | '.repeat(5) + '{br}{key=G}5 6 7 1e | 2 3# 4 5 |||',
+    '{3/4}\nN: ||: 1 2 3 | 4 5 6 :||: 7 1e 2e | 3 2 1 :|||',
+    '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
+  ]
+  for (const source of sources) for (const minimumNoteGap of [8, 12, 16]) {
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true, minimumNoteGap })
+    for (const width of [120, 220, 528, 720]) {
+      const reference = breakMeasures(layout.projection.measures, width, { minimumNoteGap })
+      const options = { minimumNoteGap }
+      cacheNativeHorizontal(options, new Map())
+      const reused = breakMeasures(layout.projection.measures, width, options, undefined, undefined, new Map())
+      expect(reused.candidates).toEqual(reference.candidates)
+      expect(reused.ends).toEqual(reference.ends)
+      expect(reused.lines.map(line => line.density)).toEqual(reference.lines.map(line => line.density))
+    }
+  }
 })

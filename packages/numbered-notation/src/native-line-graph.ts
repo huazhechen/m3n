@@ -2,7 +2,7 @@ import { planScoreTier } from './layout/tier-breaking.js'
 import type { NativeMeasure } from './native-model.js'
 import type { NativeRenderOptions } from './native-layout-model.js'
 import { splitNativeMeasure } from './native-wrapping.js'
-import { nativeHorizontalSpacing } from './native-horizontal.js'
+import { nativeCandidateMinimumWidths, nativeHorizontalSpacing } from './native-horizontal.js'
 import { planScoreLinesGlobally, type ScoreLineCandidate } from './layout/line-breaking.js'
 
 export function startsNativeSection(current: NativeMeasure, previous?: NativeMeasure): boolean {
@@ -32,6 +32,7 @@ export function breakMeasures(measures: NativeMeasure[], width: number, options:
     // Unsplit row geometry is independent of page width. Split fragments depend
     // on the current capacity and deliberately bypass this immutable cache.
     const cacheable = rowMinimums && group.every(measure => !measure.continuation && measure.lastFragment)
+    let candidateMinimum: ReturnType<typeof nativeCandidateMinimumWidths> | null | undefined
     const availableFor = (start: number) => Math.max(1, width * ratio - leading([group[start]!]))
     for (let index = group.length - 1; index >= 0; index--) {
       const available = availableFor(index)
@@ -42,7 +43,8 @@ export function breakMeasures(measures: NativeMeasure[], width: number, options:
         const key = cacheable ? `${group[index]!.id}:${group[stop]!.id}` : undefined
         let minWidth = key === undefined ? undefined : rowMinimums!.get(key)
         if (minWidth === undefined) {
-          minWidth = nativeHorizontalSpacing(group.slice(index, stop + 1), options).minimumWidth
+          if (cacheable && candidateMinimum === undefined) candidateMinimum = nativeCandidateMinimumWidths(group, options) ?? null
+          minWidth = candidateMinimum ? candidateMinimum(index, stop) : nativeHorizontalSpacing(group.slice(index, stop + 1), options).minimumWidth
           if (key !== undefined) rowMinimums!.set(key, minWidth)
           if (timings) timings.lineMinimumBuilds = (timings.lineMinimumBuilds ?? 0) + 1
         } else if (timings) timings.lineMinimumCacheHits = (timings.lineMinimumCacheHits ?? 0) + 1

@@ -477,6 +477,47 @@ export function nativeHorizontalSpacing(measures: NativeMeasure[], options: Hori
     stretchWeight: solved.stretchWeight, equalCells: { count: ranges.length, tailRight } }
 }
 
+/** Interior cells of a plain single-voice passage are independent of the
+ * chosen row endpoints. Reuse those immutable cells and rebuild only the
+ * exterior music reservations; the shared solver still measures every span. */
+export function nativeCandidateMinimumWidths(measures: NativeMeasure[], options: HorizontalOptions): ((first: number, last: number) => number) | undefined {
+  if (!horizontalContexts.has(options) || options.equalMeasures || !measures.length) return undefined
+  const lane = measures[0]!.columns[0]?.glyphs[0]?.lane
+  if (!lane || lane === 'bass' || measures.some((measure, index) => measure.continuation || !measure.lastFragment
+    || measure.navigation?.length || measure.source.right === 'rptboth' || index > 0 && measure.source.left === 'rptstart'
+    || !measure.columns.length || measure.columns.some(column => column.glyphs.length !== 1 || column.glyphs.some(glyph =>
+      glyph.lane !== lane || glyph.lyrics.size || glyph.multiRest)))) return undefined
+  const items = itemsFor(measures, options, measures, true)
+  const ranges = measures.map(() => ({ first: -1, last: -1 }))
+  const indices = new Map(measures.map((measure, index) => [measure.id, index]))
+  items.forEach((item, index) => {
+    const range = ranges[indices.get(item.measure.id)!]!
+    if (range.first < 0) range.first = index
+    range.last = index
+  })
+  // Every range must end at its real visible bar. Suppressed and split bars
+  // keep the ordinary independent preparation, as do any exceptional cells.
+  if (ranges.some(range => range.first < 0 || !items[range.last]!.boundary)
+    || items.some(item => item.cells.length !== 1 || item.fixedAfter !== undefined)) return undefined
+  const firstItems = ranges.map(range => {
+    const item = items[range.first]!, glyph = item.column?.glyphs[0]
+    let left = (glyph ? glyph.musicLeft ?? glyph.left : item.left) + 0
+    if (glyph?.parenthesisLeft) left = Math.max(left, (glyph.inkLeft ?? 0) + 0)
+    if (glyph) left += glyph.parenthesisLeft ?? 0
+    return { ...item, cells: [{ ...item.cells[0]!, left }] }
+  })
+  const lastItems = ranges.map(range => {
+    const item = items[range.last]!
+    return { ...item, cells: [{ ...item.cells[0]!, right: item.right + 0 }] }
+  })
+  return (first, last) => {
+    const columns = items.slice(ranges[first]!.first, ranges[last]!.last + 1)
+    columns[0] = firstItems[first]!
+    columns[columns.length - 1] = lastItems[last]!
+    return solveScoreSpacing(columns).minimumWidth
+  }
+}
+
 /** Trial the preceding row's spacing, then choose section-ending justification. */
 export function nativeLastLineWidth(current: NativeHorizontalSpacing, width: number, previous: NativeHorizontalSpacing, previousWidth: number, rhythmicGaps?: { current: number; reference: number }) {
   // Compare final physical spacing, independently of the selected minimum tier.

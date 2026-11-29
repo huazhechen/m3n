@@ -132,6 +132,21 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
     // Minimum-width probes need only the running voice ends and the preceding
     // spring weights. Avoid materializing a column × voice matrix for every
     // overlapping line candidate; retain the same lane and arithmetic order.
+    // One present voice needs no placeholder geometry or per-lane workspace.
+    // Keep the general path's addition and maximum operations in the same order.
+    if (lanes.length === 1 && !sparse.size && columns.every(column => column.cells.length === 1)) {
+      const positions: number[] = []
+      let end = 0, after = 0, cumulative = fillEdges.left ? 1 : 0
+      for (let index = 0; index < columns.length; index++) {
+        const cell = columns[index]!.cells[0]!
+        const position = Math.max(-Infinity, end + cell.left + cell.before)
+        positions.push(position)
+        end = position + cell.right + cell.after
+        if (index) cumulative += Math.max(-Infinity, (after + (cell.beforeStretch ?? 1)) / 2)
+        after = cell.afterStretch ?? 1
+      }
+      return { positions, minimumWidth: Math.max(end), stretchWeight: cumulative + (fillEdges.right ? 1 : 0) }
+    }
     const ends = lanes.map(() => 0), after = lanes.map(() => 0), positions: number[] = []
     const cells: Array<SpacingCell | undefined> = []
     let cumulative = fillEdges.left ? 1 : 0

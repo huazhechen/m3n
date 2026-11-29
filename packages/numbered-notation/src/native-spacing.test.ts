@@ -15,6 +15,27 @@ it('reuses minimum-spacing preparation with exact parity across widths and edge 
     }
   }
 })
+it('keeps single-voice minimum probes identical to duplicate simultaneous constraints', () => {
+  let seed = 9137
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32)
+  for (let trial = 0; trial < 500; trial++) {
+    const columns = Array.from({ length: 1 + trial % 47 }, (_, index) => ({ cells: [cell('music', {
+      left: index % 11 ? random() * 50 : -0, right: random() * 30,
+      before: random() * 5, after: random() * 5,
+      beforeStretch: trial % 3 ? random() * 2 : undefined, afterStretch: trial % 5 ? random() * 2 : 0,
+      placeholderLeft: 90, placeholderRight: 90,
+    })] }))
+    // Identical simultaneous voices must impose exactly the same constraints.
+    // Two lanes exercise the general path, including its arithmetic order.
+    const simultaneous = columns.map(column => ({ cells: [column.cells[0]!, { ...column.cells[0]!, lane: 'duplicate' }] }))
+    for (const edges of [{}, { left: true }, { right: true }, { left: true, right: true }]) {
+      for (const solve of [solveScoreSpacing, solveScoreMinimumSpacing]) {
+        expect(solve(columns, Infinity, true, edges)).toEqual(solve(simultaneous, Infinity, true, edges))
+        expect(solve(columns, 100, false, edges)).toEqual(solve(simultaneous, 100, false, edges))
+      }
+    }
+  }
+})
 describe('native spacing constraints', () => {
   it('lets lyric prefixes use space under bars while retaining lyric clearance across empty slots', () => {
     const lyric = (left: number, right: number) => cell('lyric', { sparse: true, left, right, before: 0, after: 0, beforeStretch: 0, afterStretch: 0 })
