@@ -139,7 +139,7 @@ it('reserves visible open ties on both sides of a forced system break', () => {
 })
 
 it.each([1, -1])('bends ties around a crossed signature without detaching endpoints (%s)', direction => {
-  const document = projectStaffDocument(analyzeM3N('{2/4}\nN: 1~ 1 |||').score)
+  const document = projectStaffDocument(analyzeM3N('{key=C}{2/4}\nN: 1~ {key=F}5d |||').score)
   const model = createStaffMeasure(document.measures[0]!, true, false, textMeasurer(), .25)
   drawStaffMeasure(model, 300, 0)
   const [first, last] = model.entries[0]!.map(entry => entry.notes[0]!)

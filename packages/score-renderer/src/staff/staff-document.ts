@@ -4,11 +4,14 @@ import {
   type ScoreDocument, type ScoreEvent, type ScoreEventLyric, type ScoreMeasure,
 } from '@m3n/notation'
 import { staffDisplayScore } from './display-score.js'
+import { mergeStaffTiedNotes } from './staff-tied-notes.js'
 
 export type StaffPitch = { key: string; accidental: string; explicit: boolean }
 export type StaffEvent = {
   id: string; event: ScoreEvent; pitches: StaffPitch[]; lyrics: ScoreEventLyric[]
   children?: StaffEvent[]; onset: number; beats: number
+  /** Written events sharing this displayed note, including its first event. */
+  sources?: readonly StaffEvent[]
   key: string; previousKey: string
   chord?: string
   graces?: Array<{ pitches: StaffPitch[]; duration: number; slash: boolean }>
@@ -96,7 +99,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
       const meterUnit = first?.meterUnit ?? state?.meterUnit ?? input.meterUnit
       const meter = `${meterCount}/${meterUnit}`
       const tempo = first?.tempo ?? state?.tempo ?? previousTempo
-      const lane = (measure: ScoreMeasure | undefined): StaffEvent[] => {
+      const lane = (measure: ScoreMeasure | undefined, staff: 'melody' | 'bass'): StaffEvent[] => {
         const accidentals = new Map<string, string>()
         let onset = 0, activeKey = entryKey
         const pitch = (token: string, event: ScoreEvent): StaffPitch => {
@@ -109,7 +112,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
           const transposed = transposePitch(value.pname, accidental, oct, event.key)
           return { key: `${transposed.letter}${transposed.accidental === 'n' ? '' : transposed.accidental}/${transposed.octave}`, accidental: transposed.accidental, explicit }
         }
-        return (measure?.events ?? []).map(event => {
+        const items = (measure?.events ?? []).map(event => {
           if (event.key !== activeKey) accidentals.clear()
           const previous = activeKey
           activeKey = event.key
@@ -146,6 +149,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
           onset += event.beats
           return item
         })
+        return mergeStaffTiedNotes(items, display.score.intervals, staff, pickup ? capacity - duration : 0, meterCount, meterUnit)
       }
       const duration = source.events.reduce((sum, event) => sum + event.beats, 0)
       const capacity = meterCount * 4 / meterUnit
@@ -153,7 +157,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
       measures.push({
         ...(pickup ? { beatOffset: capacity - duration } : {}),
         id: `m3n-measure-${partIndex + 1}-${index + 1}`, number: source.interlude ? number : ++number,
-        melody: lane(source), bass: hasBass ? lane(part.bass[index]) : [], source,
+        melody: lane(source, 'melody'), bass: hasBass ? lane(part.bass[index], 'bass') : [], source,
         key: transposeKey(key), previousKey: transposeKey(entryKey), meterCount, meterUnit, tempo,
         showTempo: (!measures.length && (input.hasExplicitTempo || Boolean(input.order))) || tempo !== previousTempo,
         showMeter: !measures.length || meter !== previousMeter,

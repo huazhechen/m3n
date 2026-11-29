@@ -494,7 +494,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       publishGutter(result)
       return {
         displayedEvents: new Set(projected.measures.flatMap(measure => [measure.melody, measure.bass]
-          .flatMap(lane => lane.flatMap(event => event.children ?? [event])).map(event => event.id))).size,
+          .flatMap(lane => lane.flatMap(event => event.children ?? event.sources ?? [event])).map(event => event.id))).size,
         hasBass: projected.hasBass,
         spacing: result.spacing,
         quality: { ...result.quality },
