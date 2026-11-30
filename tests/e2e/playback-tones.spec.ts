@@ -84,7 +84,7 @@ for (const label of ['合成', '钢琴']) {
     await auditFinalOutput(page)
     await page.goto('/editor')
     await waitForEditor(page)
-    await page.getByLabel('M3N source').fill('{title=音频输出}{key=C}{4/4}{180qpm}\nN: 1^^ | 1^^ |||')
+    await page.getByLabel('M3N source').fill('{title="音频输出"}{key=C}{4/4}{180qpm}\nN: 1^^ | 1^^ |||')
     await expect(page.locator('.score-paper')).toContainText('音频输出')
     await waitForEditor(page)
     await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
@@ -98,7 +98,7 @@ for (const label of ['合成', '钢琴']) {
     {
       // Exercise both the synthesized and sampled output paths.
       await page.getByRole('button', { name: '暂停', exact: true }).click()
-      await page.getByLabel('M3N source').fill('{title=密集和弦}{key=C}{4/4}{180qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |')
+      await page.getByLabel('M3N source').fill('{title="密集和弦"}{key=C}{4/4}{180qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |')
       await waitForEditor(page)
       await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
       await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)

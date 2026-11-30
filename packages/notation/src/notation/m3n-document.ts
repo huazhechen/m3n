@@ -27,7 +27,6 @@ export type M3NDocumentStructure = {
   diagnostics: ScoreDiagnostic[]
 }
 
-const phraseTrailingRepeatStart = /(?:\|\|:|:\|\|:)\s*(?:\/\/.*)?$/
 const nonAlignmentBar = /\|\||:\|\|/
 
 export function parseM3NDocumentStructure(source: string, syntaxTree: M3NSyntaxTree = parseM3NSyntaxTree(source)): M3NDocumentStructure {
@@ -105,7 +104,7 @@ export function parseM3NDocumentStructure(source: string, syntaxTree: M3NSyntaxT
       } else {
         current.lyrics.push({ label: kind.slice(1), text, start })
       }
-      if (kind !== 'N' && nonAlignmentBar.test(text)) report(line, 'M3N_STRUCTURE_INVALID_ALIGNMENT_BAR', `${kind}: 只允许使用普通 | 作为小节对位标记`)
+      if (kind !== 'N' && (kind.startsWith('L') ? nonAlignmentBar.test(text) : syntaxRow.tokens.some(token => token.kind === 'bar' && token.raw !== '|'))) report(line, 'M3N_STRUCTURE_INVALID_ALIGNMENT_BAR', `${kind}: 只允许使用普通 | 作为小节对位标记`)
       continue
     }
     if (!musicSeen) header.push(rawLine)
@@ -118,7 +117,7 @@ export function parseM3NDocumentStructure(source: string, syntaxTree: M3NSyntaxT
     if (currentSection.phrases.length === 0) report(currentSection.line, 'M3N_STRUCTURE_EMPTY_SECTION', '乐段至少需要一个乐句')
     for (const currentPhrase of currentSection.phrases) {
       if (!currentPhrase.melody) report(currentPhrase.line, 'M3N_STRUCTURE_MISSING_MELODY', '乐句缺少 N: 旋律行')
-      else if (phraseTrailingRepeatStart.test(currentPhrase.melody.text)) report(currentPhrase.melody.line, 'M3N_STRUCTURE_TRAILING_REPEAT_START', '乐句不能以前反复线结尾')
+      else if (['||:', ':||:'].includes(currentPhrase.melody.tokens.filter(token => token.kind !== 'space' && token.kind !== 'comment').at(-1)?.raw ?? '')) report(currentPhrase.melody.line, 'M3N_STRUCTURE_TRAILING_REPEAT_START', '乐句不能以前反复线结尾')
       const labels = currentPhrase.lyrics.map((lyric) => lyric.label)
       if (labels.includes('') && labels.some(Boolean)) report(currentPhrase.line, 'M3N_STRUCTURE_MIXED_LYRIC_LABELS', 'L: 与编号歌词行不能混用')
       if (new Set(labels).size !== labels.length) report(currentPhrase.line, 'M3N_STRUCTURE_DUPLICATE_LYRIC', '同一乐句不能重复相同的歌词行')

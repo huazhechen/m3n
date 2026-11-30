@@ -4,7 +4,7 @@ import { scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
 import type { ScoreDocument } from '@m3n/notation'
 import { chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto, renderScoreImage, type RenderPhase } from './render-score'
 
-const { numberedQuality } = vi.hoisted(() => ({ numberedQuality: vi.fn() }))
+const { numberedQuality, measuredNumbered, measuredStaff } = vi.hoisted(() => ({ numberedQuality: vi.fn(), measuredNumbered: vi.fn(), measuredStaff: vi.fn() }))
 const { prepareFonts, createScore, prepareNumbered } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn(), prepareNumbered: vi.fn() }))
 const { staffPageCount, staffLayoutInfo, prepareStaffTask, staffTaskUses, prepareStaff } = vi.hoisted(() => ({ staffPageCount: vi.fn(), staffLayoutInfo: vi.fn(), prepareStaffTask: vi.fn(async () => ({})), staffTaskUses: vi.fn(), prepareStaff: vi.fn() }))
 vi.mock('@m3n/score-renderer/staff', () => ({
@@ -15,8 +15,10 @@ vi.mock('@m3n/numbered-notation/fonts', () => ({ prepareNumberedNotationFonts: p
 vi.mock('@m3n/numbered-notation', () => ({ prepareNumberedNotationFonts: prepareFonts, NumberedNotationScore: { create: createScore }, PreparedNumberedNotationScore: class { constructor(...args: unknown[]) { return prepareNumbered(...args) } }, NumberedTextMeasurementCache: class {}, NumberedLayoutTask: class {} }))
 vi.mock('@m3n/numbered-notation/width-measurement', () => {
   const adapter = {
-  measureNumberedWidth: (document: ScoreDocument, width: number, { settings }: { settings: Record<string, unknown> }) => {
+  measureNumberedWidth: (document: ScoreDocument, width: number, { settings, onPrepared }: { settings: Record<string, unknown>; onPrepared?: (prepared: unknown) => void }) => {
     const quality = numberedQuality(document, { ...settings, width, paged: true, pageMargin: settings.pageMargin ?? 0 })
+    const prepared = measuredNumbered(width)
+    if (prepared) onPrepared?.(prepared)
     return { candidate: { width, ...quality, rows: 1, outside: [], overlaps: [] } }
   },
   }
@@ -89,8 +91,10 @@ describe('font and layout progress', () => {
 })
 vi.mock('@m3n/score-renderer/staff-measurement', () => {
   const adapter = {
-  measureStaffWidth: async (_document: ScoreDocument, width: number, _settings: unknown, _signal: unknown, { task, candidatePolicy }: { task?: unknown; candidatePolicy?:unknown } = {}) => {
+  measureStaffWidth: async (_document: ScoreDocument, width: number, _settings: unknown, _signal: unknown, { task, candidatePolicy, onPrepared }: { task?: unknown; candidatePolicy?:unknown; onPrepared?: (render: unknown) => void } = {}) => {
     staffTaskUses(task,candidatePolicy)
+    const prepared = measuredStaff(width)
+    if (prepared) onPrepared?.(prepared)
     const info = staffLayoutInfo(width)
     const densities = info.lines.map((line: { minimum: number }) => line.minimum / info.availableWidth)
     const mean = densities.reduce((a: number, b: number) => a + b, 0) / densities.length
@@ -364,4 +368,38 @@ describe('numbered PNG notation', () => {
     expect(prepareFonts).toHaveBeenCalledWith(score, { systemCjk: true })
     expect(prepareNumbered).toHaveBeenCalledOnce()
   })
+})
+
+
+it.each(['movable', 'staff'] as const)('renders the retained winning %s candidate after later losing candidates', async notationMode => {
+  const host = document.createElement('div')
+  const rendered: number[] = []
+  const draw = (width: number) => {
+    rendered.push(width)
+    return `<svg data-width="${width}"></svg>`
+  }
+  measuredNumbered.mockImplementation(width => ({ renderPaged: () => [draw(width)] }))
+  measuredStaff.mockImplementation(width => () => {
+    const container = document.createElement('div')
+    container.innerHTML = draw(width)
+    return [container.firstElementChild]
+  })
+  prepareStaff.mockClear()
+  const freshRender = vi.fn()
+  createScore.mockReturnValue({ render: freshRender, diagnostics: [] })
+  prepareFonts.mockResolvedValue(undefined)
+  numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: 1, totalCost: width === 570 ? .1 : 4 }))
+  staffPageCount.mockReturnValue(1)
+  staffLayoutInfo.mockImplementation(width => ({ totalCost: width === 570 ? .1 : 4, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
+  vi.stubGlobal('requestIdleCallback', (callback: () => void) => { callback(); return 1 })
+  try {
+    const result = await renderScoreInto(host, { scoreDocument: {} as ScoreDocument, autoWidth: true, paged: true, notationMode })
+    expect(result.width).toBe(570)
+    expect(host.querySelector('svg')?.getAttribute('data-width')).toBe('570')
+    expect(rendered).toEqual([570])
+    expect(freshRender).not.toHaveBeenCalled()
+    expect(prepareStaff).not.toHaveBeenCalled()
+  } finally {
+    measuredNumbered.mockReset(); measuredStaff.mockReset(); vi.unstubAllGlobals()
+  }
 })

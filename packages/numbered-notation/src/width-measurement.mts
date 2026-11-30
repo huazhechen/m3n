@@ -2,6 +2,7 @@ import type { ScoreDocument } from '@m3n/notation'
 import type { NativeRenderOptions } from './native-layout-model.js'
 import type { ScoreWidthCandidatePolicy, WidthMeasurement, WidthTimings, PreparedWidthCandidate } from './layout/index.js'
 export type NumberedWidthOptions = {
+  onPrepared?: (prepared: PreparedNumberedNotationScore) => void
   auditLayout?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; detailedTimings?: boolean
   signal?: AbortSignal; paged?: boolean
   settings?: Partial<NativeRenderOptions>; host?: HTMLElement; afterMount?: (host: HTMLElement) => void
@@ -38,7 +39,7 @@ export function prepareNumberedWidth(documentScore: ScoreDocument, width: number
     }),
   }
 }
-function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number, { settings = {}, host, afterMount, paged = true, signal, auditLayout = false, detailedTimings = auditLayout, preparedCandidate }: NumberedWidthOptions & { preparedCandidate?: PreparedNumberedNotationScore } = {}): NumberedMeasurement {
+function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number, { settings = {}, host, afterMount, onPrepared, paged = true, signal, auditLayout = false, detailedTimings = auditLayout, preparedCandidate }: NumberedWidthOptions & { preparedCandidate?: PreparedNumberedNotationScore } = {}): NumberedMeasurement {
   signal?.throwIfAborted()
   const started = performance.now(), timings: Record<string, number> = {}
   let prepared
@@ -59,6 +60,7 @@ function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number,
   }
   signal?.throwIfAborted()
   timings.layoutMs = performance.now() - started
+  onPrepared?.(prepared)
   const quality = prepared.quality
   const metadata = {
     width, minimumRowGap: prepared.minimumCoreGap, lineDensityVariation: quality.lineDensityVariation,

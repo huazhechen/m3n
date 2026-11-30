@@ -59,7 +59,7 @@ it('aligns semantic envelopes with the positioned staff origin when combining pr
 it.each([false, true])('retains complete engraving with section, direction and outer tempo proofs (standalone=%s)', async standalone => {
   const source = '{4/4} {60qpm}\n' + Array.from({ length: 12 }, (_, index) =>
     (index % 4 === 0 ? `===Section ${index / 4}${standalone ? '{br}' : ''}\n` : '')
-    + `N: ${index % 5 === 0 ? '{text=Calm} ' : ''}${index === 5 ? '{90qpm} ' : ''}`
+    + `N: ${index % 5 === 0 ? '{text="Calm"} ' : ''}${index === 5 ? '{90qpm} ' : ''}`
     + (index % 2 ? '1d (3 5) 7ee 0' : '([123:2]) 4 5 6') + ' ||{br}\n---\n').join('')
   const score = analyzeM3N(source).score
   for (const width of [534, 648]) {

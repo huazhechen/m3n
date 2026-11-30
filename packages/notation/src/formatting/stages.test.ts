@@ -19,8 +19,8 @@ describe('independent formatter stages', () => {
   })
 
   it('protects literal values, grouped lyrics and comments', () => {
-    expect(mapLiteralSafe('{text=a | |}1 | | // | | {br}', text => text.replaceAll('|', '!')))
-      .toBe('{text=a | |}1 ! !  // | | {br}')
+    expect(mapLiteralSafe('{text="a | |"}1 | | // | | {br}', text => text.replaceAll('|', '!')))
+      .toBe('{text="a | |"}1 ! !  // | | {br}')
     expect(mapLiteralSafe('(a | b) % %', text => text.replaceAll('|', '!'), true)).toBe('(a | b) % %')
   })
 })

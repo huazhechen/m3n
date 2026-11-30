@@ -11,7 +11,7 @@ import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 test('reader, online and local PDF paths share safe width selection; staff reader matches local measurement', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-pdf-parity-'))
   const files = ['first.m3n', 'second.m3n']
-  const sources = ['{title=测试一}{key=C}{4/4}\nN: {lg}1 {cresc}2 3{/lg} 4{/cresc} | 5 6 7^ |||\nL: 春 café l’été 风 | é lè-ve', '{title=测试二}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
+  const sources = ['{title="测试一"}{key=C}{4/4}\nN: {lg}1 {cresc}2 3{/lg} 4{/cresc} | 5 6 7^ |||\nL: 春 café l’été 风 | é lè-ve', '{title="测试二"}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
   const plan = { title: '测试谱集', page: { width: 794, height: 1123 }, contents: { rowHeightEm: 1.25 },
     sections: [{ id: 'basics', title: '基础练习曲', reorderForSharing: false }],
     entries: files.map((file, index) => ({ id: String(index), file, title: ['测试一', '测试二'][index], section: 'basics' })) }
@@ -148,7 +148,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
 test('both notations reorder a chapter around a solo-only work with identical bounded and exhaustive PDFs', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-reordered-book-'))
   const files = ['first.m3n', 'solo-fixture.m3n', 'second.m3n']
-  const sources = ['{title=测试一}{key=C}{4/4}\nN: 1 2 3 4 | 5 6 7^ |||', '{title=独占曲目}{key=C}{4/4}\nN: 1 2 3 4 |||', '{title=测试二}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
+  const sources = ['{title="测试一"}{key=C}{4/4}\nN: 1 2 3 4 | 5 6 7^ |||', '{title="独占曲目"}{key=C}{4/4}\nN: 1 2 3 4 |||', '{title="测试二"}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
   const plan = { title: '测试谱集', page: { width: 794, height: 1123 }, contents: { rowHeightEm: 1.25 },
     sections: [{ id: 'basics', title: '基础练习曲', reorderForSharing: true }],
     entries: files.map((file, index) => ({ id: String(index), file, title: ['测试一', '独占曲目', '测试二'][index],

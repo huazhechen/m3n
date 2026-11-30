@@ -13,38 +13,7 @@ function collapseBarlines(source: string) {
 }
 
 function normalizeWhitespaceOutsideDirectives(value: string) {
-  let result = ''
-  let directive = ''
-  let inDirective = false
-  let whitespace = false
-
-  for (const character of value.trim()) {
-    if (inDirective) {
-      directive += character
-      if (character === '}') {
-        result += directive
-        directive = ''
-        inDirective = false
-      }
-      continue
-    }
-    if (character === '{') {
-      if (whitespace && result) result += ' '
-      whitespace = false
-      directive = character
-      inDirective = true
-      continue
-    }
-    if (/\s/.test(character)) {
-      whitespace = true
-      continue
-    }
-    if (whitespace && result) result += ' '
-    whitespace = false
-    result += character
-  }
-
-  return result + directive
+  return mapLiteralSafe(value, text => text.replace(/\s+/g, ' ')).trim()
 }
 
 export function normalizeLyricWhitespace(value: string) {
@@ -91,9 +60,7 @@ export function normalizeAdjacentBarlines(source: string) {
 function normalizeMusic(source: string) {
   // Directive contents, including manual breaks, are part of the rendered score.
   const { content, comment } = splitInlineComment(source)
-  const music = content.split(/(\{[^}]*\})/g).map((chunk, index) => index % 2
-    ? chunk
-    : collapseBarlines(chunk)).join('').replace(/^\s*\|{1,3}(?=\s|$)\s*/, '')
+  const music = mapLiteralSafe(content, collapseBarlines).replace(/^\s*\|{1,3}(?=\s|$)\s*/, '')
   return appendComment(music.trimEnd(), comment)
 }
 

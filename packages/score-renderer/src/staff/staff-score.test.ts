@@ -92,7 +92,7 @@ it.each(['sparse', 'dense', 'scattered-text', 'lyrics'])('completes the exact lo
   // Repeated instructions across a long score are sparse on each row, even
   // though their total exceeds the lyric-density threshold.
   const source = '{4/4}\nN: ' + Array.from({ length: scattered ? 36 : 18 }, (_, index) =>
-    `${dense || index === 0 || scattered && index % 4 === 0 ? '{text=direction} ' : ''}1 2 3 4 ||{br}`).join(' ')
+    `${dense || index === 0 || scattered && index % 4 === 0 ? '{text="direction"} ' : ''}1 2 3 4 ||{br}`).join(' ')
     + (mode === 'lyrics' ? '\nL: ' + '春 天 花 开 '.repeat(18) : '')
   const score = analyzeM3N(source).score
   const baseline = await prepareStaffScore(score, { width: 564 })
@@ -127,7 +127,7 @@ it('preserves measured and painted dense lyric plans when the lightweight proof 
 it.each(['short', 'wrapped', 'dense'])('retains exact long instruction plans under a vertical-cost bound (%s)', async mode => {
   const text = mode === 'wrapped' ? 'a longer performance instruction '.repeat(8) : '  slow  '
   const score = analyzeM3N('{4/4}\nN: ' + Array.from({ length: 18 }, (_, i) =>
-    `${mode === 'dense' || i % 4 === 0 ? `{text=${text}}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
+    `${mode === 'dense' || i % 4 === 0 ? `{text="${text}"}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
   for (const width of [534, 648]) {
     const reference = await prepareStaffScore(score, { width })
     const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
@@ -348,7 +348,7 @@ it('publishes a complete staff candidate or rejects its entire width under exact
 
 it.each([false, true])('preserves long exact plans across unpositioned core proofs, headings and shortened rows (equal %s)', async equal => {
   const source = `{equal-measures=${equal}}{key=C}{4/4}\nN: ` + Array.from({ length: 20 }, (_, index) =>
-    `${index === 8 ? '\n===Bridge{br}\nN: ' : ''}${index === 0 ? '{text=steady} ' : ''}${index === 19 ? '0^^' : index % 2 ? '(1ee 3e 5e 7e) 2e 4e' : '(1dd# 3d 5d 7d) 2d 4d'}${index % 5 === 0 ? '{tr}' : ''} ||{br}`).join(' ')
+    `${index === 8 ? '\n===Bridge{br}\nN: ' : ''}${index === 0 ? '{text="steady"} ' : ''}${index === 19 ? '0^^' : index % 2 ? '(1ee 3e 5e 7e) 2e 4e' : '(1dd# 3d 5d 7d) 2d 4d'}${index % 5 === 0 ? '{tr}' : ''} ||{br}`).join(' ')
   const score = analyzeM3N(source).score
   for (const width of [528, 600, 720]) {
     const baseline = await prepareStaffScore(score, { width })

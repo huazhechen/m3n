@@ -61,7 +61,7 @@ test('work display and direct PNG exports use system fonts in both notations', a
     slug: 'font-scope', title: '任意文字蝴蝶🦋', sourcePath: 'font-scope.m3n', sourceUrl: 'assets/font-scope-work.m3n', modifiedAt: 0,
   }] }))
   await page.route('**/assets/font-scope-work.m3n', route => route.fulfill({
-    contentType: 'text/plain', body: '{title=任意文字蝴蝶🦋}{key=C}{4/4}\nN: 1 2 3 4 |||',
+    contentType: 'text/plain', body: '{title="任意文字蝴蝶🦋"}{key=C}{4/4}\nN: 1 2 3 4 |||',
   }))
   await page.goto('/works/font-scope')
   const { selectNotationMode } = await import('./score-settings')

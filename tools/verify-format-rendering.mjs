@@ -30,7 +30,7 @@ try {
   const sources = sourcesPath ? JSON.parse(readFileSync(resolve(sourcesPath), 'utf8')) : Object.fromEntries(readdirSync(join(root, 'src/scores')).filter(file => file.endsWith('.m3n'))
     .map(file => [file, readFileSync(join(root, 'src/scores', file), 'utf8')]))
   // Explicitly exercise the regressions as well as current music.
-  sources['regression:ties-rests-breaks-text'] = '{title=A  B} {4/4}\nN: {text=keep  spaces}1~ 1 0 0 | {br}3 (4) 5. 3 |||'
+  sources['regression:ties-rests-breaks-text'] = '{title="A  B"} {4/4}\nN: {text="keep  spaces"}1~ 1 0 0 | {br}3 (4) 5. 3 |||'
   sources['regression:equivalent-groups'] = '{4/4}\nN: ((1)) ((2)) ((3)) ((4)) (5^) 6 7 |||'
   sources['regression:ordinary-double-bar'] = '{2/4}\nN: 1 2 || // ordinary phrase\n---\nN: 3 4 |||'
   const output = join(root, '.tmp/format-rendering')

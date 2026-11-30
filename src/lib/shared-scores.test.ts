@@ -3,7 +3,7 @@ import { isSharedScoreId, submittedScoreId, submitScore, loadSharedScore } from 
 
 describe('submittedScoreId', () => {
   it('uses the score title pinyin and timestamp', async () => {
-    const id = await submittedScoreId('{title=小星星}\n{key=C}', 1785859200000)
+    const id = await submittedScoreId('{title="小星星"}\n{key=C}', 1785859200000)
 
     expect(id).toBe('xiao_xing_xing_1785859200000')
     expect(isSharedScoreId(id)).toBe(true)
@@ -17,7 +17,7 @@ describe('submittedScoreId', () => {
 afterEach(() => vi.unstubAllGlobals())
 
 it('submits the source to the API and rejects an unexpected response ID', async () => {
-  const source = '{title=API test}{4/4}\nN: 1 2 3 4 |||'
+  const source = '{title="API test"}{4/4}\nN: 1 2 3 4 |||'
   const fetch = vi.fn(async (_url: string, request?: RequestInit) => {
     const payload = JSON.parse(String(request?.body))
     expect(request?.method).toBe('POST')

@@ -77,7 +77,7 @@ describe('Cloudflare KV score API', () => {
     const created = await worker.fetch(new Request('https://m3n.example/api/scores/submissions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id, source: '{title=小星星}\n{2/4}\nN: 1 2 |||' }),
+      body: JSON.stringify({ id, source: '{title="小星星"}\n{2/4}\nN: 1 2 |||' }),
     }))
 
     expect(created.status).toBe(201)

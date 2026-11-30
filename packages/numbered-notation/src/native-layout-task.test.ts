@@ -2,7 +2,7 @@ import { parseM3NDocument } from '@m3n/notation'
 import { afterEach, expect, it, vi } from 'vitest'
 import { exactScoreWidthPolicy, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { WidthSearchPruned } from './layout/width-search-error.js'
-import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
+import { layoutNativeScore, measureNativeLayout, materializeNativeMeasurement, NativeLayoutTask } from './native-layout.js'
 import { DefaultTextMeasurer, NumberedTextMeasurementCache } from './native-measure.js'
 import { PreparedNumberedNotationScore } from './native-score.js'
 import { renderNativePages } from './native-svg.js'
@@ -60,7 +60,7 @@ it('detaches borrowed glyphs, controls and split columns without changing prepar
 it('shares unplaced preparation across widths and settings without sharing placement', () => {
   // Retention above covers a long arrangement. A compact polyphonic score
   // isolates each cache boundary, including returning to the original width.
-  const document = parseM3NDocument('{title=缓存边界}{key=G}{4/4}\nN: '+ '1 2 3 4 | 5 6 7 1e |{br} '.repeat(4) + '\nL: '+ '缓 存 边 界 宽 度 回 返 '.repeat(4) + '\nB: '+ '1d 3d 5d 1 | 5d 7d 2 5 | '.repeat(4))
+  const document = parseM3NDocument('{title="缓存边界"}{key=G}{4/4}\nN: '+ '1 2 3 4 | 5 6 7 1e |{br} '.repeat(4) + '\nL: '+ '缓 存 边 界 宽 度 回 返 '.repeat(4) + '\nB: '+ '1d 3d 5d 1 | 5d 7d 2 5 | '.repeat(4))
   const before = structuredClone(document), layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const variants = [{}, { fixedDo: true }, { includeBass: false }, { transpose: 5 }, { tempoScale: 1.2 }, { measureNumbers: true, equalMeasures: true }]
   for (const variant of variants) for (const width of [480, 720, 480]) {
@@ -175,7 +175,7 @@ it('counts deferred geometry separately from other trials preparing in between',
   }
   const now=vi.spyOn(performance,'now').mockImplementation(()=>clock)
   try {
-    const document=parseM3NDocument('{title=计时}{4/4}\nN: '+'1 2 3 4 |{br} '.repeat(12))
+    const document=parseM3NDocument('{title="计时"}{4/4}\nN: '+'1 2 3 4 |{br} '.repeat(12))
     const options={width:528,pageMargin:0,layoutTask:new NativeLayoutTask(),textMeasurementCache:new NumberedTextMeasurementCache(),textMeasurer:new MeteredMeasurer()}
     PreparedNumberedNotationScore.measure(document,options)
     const start=clock,timings:Record<string,number>={}
@@ -211,7 +211,7 @@ it('reuses fixed-plan page proofs across identical tiers while keeping widths an
   let hits = 0
   for (const lyrics of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(8)]) {
     const document = parseM3NDocument('{equal-measures=true}{4/4}\nN: ' +
-      '{text=轻柔}1d# 2ee 3 4 | {br}'.repeat(8) + lyrics)
+      '{text="轻柔"}1d# 2ee 3 4 | {br}'.repeat(8) + lyrics)
     const retained: PreparedNumberedNotationScore[] = []
     for (const width of [534, 648, 720, 534]) {
       const options = { width, pageMargin: 0 }
@@ -235,7 +235,7 @@ it('reuses fixed row bounds across different plans without sharing width or lyri
   let hits = 0
   for (const suffix of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(16), '\nB: ' + '1d 3d 5d 1 | '.repeat(16)]) {
     const document = parseM3NDocument('{4/4}\nN: ' +
-      '{text=轻柔}1d# 2ee 3 4 | {br}'.repeat(8) + '((1 2 3)) 4 | 5 6 7 1e | '.repeat(4) + suffix)
+      '{text="轻柔"}1d# 2ee 3 4 | {br}'.repeat(8) + '((1 2 3)) 4 | 5 6 7 1e | '.repeat(4) + suffix)
     const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
     for (const width of [534, 648, 360, 534]) {
       const options = {width, pageMargin: 8}
@@ -251,4 +251,23 @@ it('reuses fixed row bounds across different plans without sharing width or lyri
     }
   }
   expect(hits).toBeGreaterThan(0)
+})
+
+
+it('materializes measured partitions once without repeating tier selection, including split measures', () => {
+  const document = parseM3NDocument('{title="独立布局"}{4/4}\nN: {lg}' + '((1 2 3 4 5 6 7 1e)) 2^ | '.repeat(4) + '{/}1^^ |||')
+  const task = new NativeLayoutTask(), cache = new NumberedTextMeasurementCache()
+  const options = { width: 320, paged: true, pageMargin: 0, wrapWidthRatio: .3, layoutTask: task, textMeasurementCache: cache }
+  const measurement = measureNativeLayout(document, options)
+  // Another width overwrites measurement arenas before the winner is drawn.
+  measureNativeLayout(document, { ...options, width: 720 })
+  const timings: Record<string, number> = {}
+  const layout = materializeNativeMeasurement(document, options, measurement, timings)
+  expect(timings.lineBreakTrials).toBeUndefined()
+  expect(timings.layoutTrials).toBe(1)
+  expect(layout.systems.some(system => system.measures.some(measure => measure.continuation))).toBe(true)
+  const rendered = renderNativePages(layout)
+  expect(rendered).toEqual(renderNativePages(layoutNativeScore(document, { ...options, layoutTask: undefined })))
+  measureNativeLayout(document, { ...options, width: 528 })
+  expect(renderNativePages(layout)).toEqual(rendered)
 })

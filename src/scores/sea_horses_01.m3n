@@ -1,8 +1,8 @@
 // 原谱二分音符约 54，故设置 108qpm。
 // 第13、17、22小节渐强跨圆滑线边界，采用等义的 cresc. 文字，保持原谱圆滑线端点。
-{title=海马}
-{subtitle=Sea Horses}
-{composer=Roma Cafolla}
+{title="海马"}
+{subtitle="Sea Horses"}
+{composer="Roma Cafolla"}
 {key=D} {2/2} {108qpm}
 N: {mf}{lg}(3e 2e 1e 2e) (3e 5e 4e 3e){/} | {lg}2e 5 2e{/} 0 | {p}{lg}(1e 7 6 7) (1e 3e 2e 1e){/} | {lg}7 3 7{/} 0 |
 ---

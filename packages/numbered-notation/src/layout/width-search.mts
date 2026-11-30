@@ -30,6 +30,7 @@ export type PreparedWidthCandidate = {
 export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<PreparedWidthCandidate>
 export type WidthSearchOptions = {
   signal?: AbortSignal; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
+  onBest?: (measurement: WidthMeasurement) => void
   verify?: (width: number, measurement: WidthMeasurement) => MaybePromise<Partial<WidthMeasurement>>
 }
 type PendingWidth = { width: number; plan?: PreparedWidthCandidate; lower: number; refined?: boolean; completed?: boolean }
@@ -62,9 +63,9 @@ export function chooseBestWidth(candidates: WidthCandidate[]) {
 }
 
 /** Cover every 6px interval unless an exact bound proves it cannot win. */
-export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate, onBest }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
-    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure })
+    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure, onBest })
   const candidates: WidthCandidate[] = []
   const skippedWidths: number[] = []
   let requests = 0
@@ -91,7 +92,7 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
     }
     signal?.throwIfAborted()
     candidates.push(result)
-    if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
+    if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) { best = result; onBest?.(result) }
   }
   const consider = async (width: number) => {
     signal?.throwIfAborted()
@@ -116,7 +117,7 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
  * Heuristics choose order only; every omitted width needs its own proof. */
-async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure }: { signal?: AbortSignal; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth }): Promise<WidthSearchResult> {
+async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure, onBest }: { signal?: AbortSignal; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth; onBest?: WidthSearchOptions['onBest'] }): Promise<WidthSearchResult> {
   const pending: PendingWidth[] = [], candidates: WidthCandidate[] = [], skippedWidths: number[] = []
   let best: WidthMeasurement | null = null, requests = 0
   const bound = () => best ? { width: best.width, quality: scoreWidthQuality(best) } : undefined
@@ -137,7 +138,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
         const result = Object.assign({ width: item.width }, await item.plan!.complete(incumbent ? { ...candidatePolicy, widthBound: incumbent } : candidatePolicy))
         signal?.throwIfAborted()
         candidates.push(result)
-        if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
+        if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) { best = result; onBest?.(result) }
       } catch (error) {
         signal?.throwIfAborted()
         if (error instanceof WidthSearchPruned) skippedWidths.push(item.width)
@@ -170,7 +171,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       // eager order and reuse the minimum-width plan already prepared here.
       if (width === widthMinimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
         const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === widthMinimum
-          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy })
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy, onBest })
         return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {

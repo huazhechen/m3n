@@ -27,7 +27,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
     await page.evaluate(() => window.scorebook.prepare())
     await fontAssets.prepareBookFont(page)
-    const source = '{title=统一排版}{composer=测试作者}{equal-measures=true}{2/4}\nN: ||: 1 2 |\nB: 1d 2d |\nL1: 甲乙\nL2: 戊己\n---V1\nN: 3 4 :||\nB: 3d 4d |\nL: 丙丁\n---V2\nN: (5 6) 7 |||\nB: 3d 4d |\nL: 庚辛壬'
+    const source = '{title="统一排版"}{composer="测试作者"}{equal-measures=true}{2/4}\nN: ||: 1 2 |\nB: 1d 2d |\nL1: 甲乙\nL2: 戊己\n---V1\nN: 3 4 :||\nB: 3d 4d |\nL: 丙丁\n---V2\nN: (5 6) 7 |||\nB: 3d 4d |\nL: 庚辛壬'
     for (const width of [640]) {
       const result = await page.evaluate(async ({ source, width }) => {
         const api = window.scorebook
@@ -114,7 +114,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     assert.deepEqual(defaults, [720, 720, 800], 'Removed source width fields are ignored, while explicit render width wins')
     const shared = await page.evaluate(async () => {
       const api = window.scorebook, width = 720
-      const sources = ['{title=合页甲}{4/4}\nN: 1 2 3 4 |||', '{title=合页乙}{4/4}\nN: 5 6 7 1 |||']
+      const sources = ['{title="合页甲"}{4/4}\nN: 1 2 3 4 |||', '{title="合页乙"}{4/4}\nN: 5 6 7 1 |||']
       const visualMarkup = (markup) => {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
         svg.innerHTML = markup
@@ -178,8 +178,8 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     assert.equal(geometry.vertical.outside.length, 1)
     assert.equal(geometry.collision.overlaps.length, 1)
     for (const key of ['strokeEdge', 'above', 'below', 'tiny']) assert.equal(geometry[key].outside.length, 1, key)
-    const basics = '{title=Test}{4/4}\nN: ' + '{text=Test}1 2 3 4 |{br} '.repeat(36)
-    const longSource = '{title=多页测试}{4/4}\nN: ' + Array.from({ length: 30 }, () => '1 2 3 4 |{br}').join(' ')
+    const basics = '{title="Test"}{4/4}\nN: ' + '{text="Test"}1 2 3 4 |{br} '.repeat(36)
+    const longSource = '{title="多页测试"}{4/4}\nN: ' + Array.from({ length: 30 }, () => '1 2 3 4 |{br}').join(' ')
     const long = await page.evaluate(async source => {
       const summary = await window.scorebook.auditWidth(source, 640)
       const pages = await window.scorebook.a4Pages(source, 640)
@@ -196,8 +196,8 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
     await fontAssets.prepareBookFont(page)
     const bookSources = [
-      '{title=春天}{4/4}\nN: {inst}' + '1 2 3 4 | '.repeat(8) + '{/}1^^ |||',
-      '{title=秋天}{4/4}\nN: 1 2 3 4 | ||: 5 6 7 1e :|| 1^^ |||',
+      '{title="春天"}{4/4}\nN: {inst}' + '1 2 3 4 | '.repeat(8) + '{/}1^^ |||',
+      '{title="秋天"}{4/4}\nN: 1 2 3 4 | ||: 5 6 7 1e :|| 1^^ |||',
       basics,
     ]
     for (const [source, width] of [[bookSources[0], 620], [bookSources[1], 480]]) {
@@ -211,7 +211,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     const accidentals = await page.evaluate(async () => {
       const results = []
       for (const note of ['1b', '1#', '1=', '1bb', '1##', '[1 3bb 5:h]']) {
-        const source = `{title=Test}{4/4}\nN: ${note} 2 3 4 |||`
+        const source = `{title="Test"}{4/4}\nN: ${note} 2 3 4 |||`
         for (const paged of [true, false]) {
           const layout = await window.scorebook.auditWidth(source, 480, paged)
           results.push({ note, paged, outside: layout.outside, overlaps: layout.overlaps })

@@ -1,7 +1,7 @@
-{title=追梦人}
-{singer=罗大佑}
-{composer=罗大佑}
-{lyricist=罗大佑}
+{title="追梦人"}
+{singer="罗大佑"}
+{composer="罗大佑"}
+{lyricist="罗大佑"}
 // 两遍主歌后接副歌，D.S.回到第2小节唱第三段，再接尾句；三遍共用首拍延音。
 {key=C} {2/4} {60qpm}
 N: 0 (0 3) |

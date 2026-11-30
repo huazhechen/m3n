@@ -2,7 +2,7 @@ import { scoreVerticalSpacing } from './layout/policy.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { nativeSvgNumber } from './native-svg-number.js'
 import { A4_CONTENT_ASPECT_RATIO, validateScoreDocument, type ScoreDocument } from '@m3n/notation'
-import { layoutNativeScore, measureNativeLayout, prepareNativeMeasurement, nativeContinuousPagination, repaginateNativeLayout, type NativeRenderOptions } from './native-layout.js'
+import { layoutNativeScore, materializeNativeMeasurement, measureNativeLayout, prepareNativeMeasurement, nativeContinuousPagination, repaginateNativeLayout, type NativeRenderOptions } from './native-layout.js'
 import { renderNativePages } from './native-svg.js'
 import { fitSharedScorePage } from './layout/pagination.js'
 import { nativeHeaderGap } from './native-style.js'
@@ -38,7 +38,9 @@ export class PreparedNumberedNotationScore {
   private readonly document: ScoreDocument
   private readonly options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>
   private get layout() {
-    return this.placedLayout ??= layoutNativeScore(this.document, { ...this.options, paged: true })
+    return this.placedLayout ??= this.measurement
+      ? materializeNativeMeasurement(this.document, { ...this.options, paged: true }, this.measurement)
+      : layoutNativeScore(this.document, { ...this.options, paged: true })
   }
   /** Width selection may retain this handle without retaining mutable arena
    * glyphs. Rendering materializes one independently owned layout on demand. */

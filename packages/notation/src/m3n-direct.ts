@@ -1,3 +1,4 @@
+import { decodeM3NText } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { parseM3NGrace, parseM3NGroupPitches, parseM3NTupletPitches } from './notation/m3n-groups.js'
 import { durationInBeats, keyModeIntervals, parseKey, parseM3NNote } from './notation/m3n-primitives.js'
@@ -203,9 +204,9 @@ function parseBody(
         chordChanged = true
         lastEvent = undefined
       } else if (value.startsWith('expression=')) {
-        pendingExpression = value.slice(11)
+        pendingExpression = decodeM3NText(value.slice(11)).value
       } else if (value.startsWith('text=')) {
-        pendingText = value.slice(5)
+        pendingText = decodeM3NText(value.slice(5)).value
       } else if (value === 'sfz') {
         pendingPrefix = 'sfz'
         lastEvent = undefined
@@ -420,7 +421,7 @@ function applyPhraseRows(document: ScoreDocument, structure: M3NDocumentStructur
       const block: ScoreLyricBlock = {
         range: lyric.label,
         mode: 'char',
-        syllables: parseLyricItems(lyric.text.replace(/\s*\|\s*/g, ' '), lyric.start),
+        syllables: parseLyricItems(lyric.text, lyric.start),
         phrasePasses,
         sharedPasses: phrase.lyrics.length === 1 ? explicitSharedPasses : undefined,
         targetStart: phrase.melody.start,

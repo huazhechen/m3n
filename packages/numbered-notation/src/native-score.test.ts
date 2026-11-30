@@ -214,7 +214,7 @@ it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid compact spa
   })
 
 it('uses the native engine and embedded font with stable interactive measure structure', () => {
-    const { pages, root } = render('{title=测试曲} {key=D} {3/4} {90qpm}\nN: ||: 1 2 3 | 4 5 6 :|||\nL: 春天来了花开')
+    const { pages, root } = render('{title="测试曲"} {key=D} {3/4} {90qpm}\nN: ||: 1 2 3 | 4 5 6 :|||\nL: 春天来了花开')
     expect(root.querySelector('svg')?.getAttribute('data-engine')).toBe('m3n')
     expect(root.querySelector('g.system g.measure #m3n-e-1')).not.toBeNull()
     expect(root.querySelector('.measure')?.getAttribute('data-m3n-measure-start')).not.toBeNull()
@@ -271,7 +271,7 @@ it('uses Bravura characters for staccato and accent', () => {
   })
 
 it('retains text directives, section labels and chord annotations together', () => {
-    const source = '{4/4}\n===练习\nN: {text=说明} {chord=C} 1 2 3 4 |||'
+    const source = '{4/4}\n===练习\nN: {text="说明"} {chord=C} 1 2 3 4 |||'
     const { root } = render(source)
     expect(root.body.textContent).toContain('练习')
     expect(root.body.textContent).toContain('说明')
@@ -449,7 +449,7 @@ it('paginates complete systems and keeps every final lyric inside the page', () 
   })
 
 it('shows lyricist and composer on the right, singer as a subtitle, and rejects invalid widths', () => {
-    const { root } = render('{title=曲名} {singer=演唱者} {composer=创作者} {lyricist=创作者} {arranger=编曲者} {4/4}\nN: 1 2 3 4 |||')
+    const { root } = render('{title="曲名"} {singer="演唱者"} {composer="创作者"} {lyricist="创作者"} {arranger="编曲者"} {4/4}\nN: 1 2 3 4 |||')
     const texts = [...root.querySelectorAll('text')]
     expect(texts.map(text => text.textContent)).toEqual(expect.arrayContaining(['创作者 词曲', '演唱者 演唱']))
     expect(texts.map(text => text.textContent)).not.toEqual(expect.arrayContaining(['创作者 作词', '创作者 作曲']))
@@ -482,7 +482,7 @@ it.each([320,800])('prints ordered houses once without duplicating their shared 
 })
 
 it('renders a traditional tune origin without a composer label', () => {
-  const { root } = render('{title=民歌}{origin=爱尔兰传统民歌}{4/4}\nN: 1 2 3 4 |||')
+  const { root } = render('{title="民歌"}{origin="爱尔兰传统民歌"}{4/4}\nN: 1 2 3 4 |||')
   const texts = [...root.querySelectorAll('text')].map(text => text.textContent)
   expect(texts).toContain('爱尔兰传统民歌')
   expect(texts).not.toContain('作曲：')

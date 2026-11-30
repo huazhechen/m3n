@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { waitForEditor } from './editor-state'
 
-const source = '{title=Local test}\n{key=C} {4/4} {120qpm}\nN: 1 2 3 4 |||'
+const source = '{title="Local test"}\n{key=C} {4/4} {120qpm}\nN: 1 2 3 4 |||'
 
 test('browse saves locally and edit reuses the score id', async ({ page }) => {
   await page.goto('/editor')

@@ -5,7 +5,7 @@ test('reader switches listen/practice controls, preserves playback position and 
     localStorage.setItem('m3n:playback-tone', 'synth')
     localStorage.setItem('m3n:render-mode', 'continuous')
     localStorage.setItem('m3n:local-scores', JSON.stringify([{
-      id: 'local-practice-test', source: '{title=Practice controls}{4/4}{60qpm}\nN: 1 2 3 4 | 2 3 4 5 | 3 4 5 6 | 4 5 6 7 |||',
+      id: 'local-practice-test', source: '{title="Practice controls"}{4/4}{60qpm}\nN: 1 2 3 4 | 2 3 4 5 | 3 4 5 6 | 4 5 6 7 |||',
       createdAt: '2026-11-30T00:00:00Z',
     }]))
   })
@@ -83,7 +83,7 @@ test.describe('touchscreen mode button', () => {
   test('keeps only the current icon even on a wide tablet', async ({ page }, info) => {
     await page.addInitScript(() => {
       localStorage.setItem('m3n:local-scores', JSON.stringify([{
-        id: 'local-touch-mode', source: '{title=Touch controls}{4/4}\nN: 1 2 3 4 |||',
+        id: 'local-touch-mode', source: '{title="Touch controls"}{4/4}\nN: 1 2 3 4 |||',
         createdAt: '2026-11-30T00:00:00Z',
       }]))
     })

@@ -1,3 +1,5 @@
+import { m3nDirectiveEnd } from './directives.js'
+
 export type M3NTokenKind = 
   | 'space'
   | 'comment'
@@ -47,11 +49,10 @@ export function tokenizeM3N(source: string): M3NToken[] {
       continue
     }
     if (rest.startsWith('{')) {
-      const end = rest.indexOf('}')
-      if (end !== -1) {
-        const raw = rest.slice(0, end + 1)
-        push('attribute', raw, raw.slice(1, -1))
-      } else push('unknown', rest)
+      const end = m3nDirectiveEnd(source, index)
+      const raw = source.slice(index, end)
+      if (raw.endsWith('}')) push('attribute', raw, raw.slice(1, -1))
+      else push('unknown', raw)
       continue
     }
     const bar = BAR_PATTERN.exec(rest)?.[0]

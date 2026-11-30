@@ -4,7 +4,7 @@ import { measurePlaybackPasses } from './repeats.js'
 import { compileScorePerformance } from '../performance.js'
 import { formatM3N } from '../m3n-format.js'
 
-const source='{title=乐段顺序}{2/4}{order=A,A,B,A,C1,B,A,C2}\n===A\nN: 1 2 ||\nL1: 甲乙\nL2: 丙丁\nL3: 戊己\nL4: 庚辛\n===B\nN: 3 4 ||\nL: 副歌\n===C1\nN: 5 6 ||\n===C2\nN: 7 1e |||'
+const source='{title="乐段顺序"}{2/4}{order=A,A,B,A,C1,B,A,C2}\n===A\nN: 1 2 ||\nL1: 甲乙\nL2: 丙丁\nL3: 戊己\nL4: 庚辛\n===B\nN: 3 4 ||\nL: 副歌\n===C1\nN: 5 6 ||\n===C2\nN: 7 1e |||'
 
 describe('explicit section order',()=>{
  it('stores each section once and plays the requested visit order',()=>{

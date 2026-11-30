@@ -5,7 +5,7 @@ import {openScoreSettings} from './score-settings'
 test('plain text measures support native folding without exposing the score graphics',async({page})=>{
   await page.setViewportSize({width:390,height:844})
   await page.addInitScript(() => {
-    const source = '{title=Accessible score}{key=C}{4/4}\nN: ' + Array.from({ length: 22 }, (_, index) =>
+    const source = '{title="Accessible score"}{key=C}{4/4}\nN: ' + Array.from({ length: 22 }, (_, index) =>
       `${index === 15 ? '{key=D}' : ''}1 2 3 4${index === 21 ? ' |||' : ' |'}`).join(' ') + '\nL1: 春夏秋冬\nL2: 春夏秋冬'
     localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-accessibility', source, createdAt: '2026-11-16T00:00:00Z' }]))
   })

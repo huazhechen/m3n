@@ -102,11 +102,38 @@ export function layoutNativeScore(document: ScoreDocument, supplied: NativeRende
   return selectNativeLayout(document, supplied, timings, false)
 }
 
-/** Measurement publishes detached geometry and metadata, never arena glyphs. */
-export function measureNativeLayout(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>) {
-  const layout = selectNativeLayout(document, supplied, timings, true)
+/** Detached partition descriptors never retain mutable measurement glyphs. */
+type NativePartition = readonly (readonly (Pick<NativeMeasure, 'id' | 'continuation' | 'lastFragment' | 'breakBefore' | 'breakAfter' | 'coreGapBefore'> & {
+  columns: readonly { glyphs: readonly { id: string }[] }[]
+})[])[]
+
+function nativeMeasurement(layout: NativeLayout) {
+  const partition: NativePartition = layout.systems.map(system => system.measures.map(measure => ({
+    id: measure.id, continuation: measure.continuation, lastFragment: measure.lastFragment,
+    breakBefore: measure.breakBefore, breakAfter: measure.breakAfter, coreGapBefore: measure.coreGapBefore,
+    columns: measure.continuation || !measure.lastFragment
+      ? measure.columns.map(column => ({ glyphs: column.glyphs.map(glyph => ({ id: glyph.id })) })) : [],
+  })))
   return { quality: nativeLayoutQuality(layout), pageCount: layout.pages.length, systemCount: layout.systems.length,
-    width: layout.options.width, margin: layout.margin, pagination: layout.pagination }
+    width: layout.options.width, margin: layout.margin, pagination: layout.pagination,
+    selection: { partition, minimumNoteGap: layout.options.minimumNoteGap, lineDensityTarget: layout.options.lineDensityTarget, breakSpacing: layout.breakSpacing } }
+}
+
+/** Measurement publishes detached geometry and decisions, never arena glyphs. */
+export function measureNativeLayout(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>) {
+  return nativeMeasurement(selectNativeLayout(document, supplied, timings, true))
+}
+
+/** Materialize the exact winning partition with independently owned glyphs. */
+export function materializeNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, measurement: ReturnType<typeof measureNativeLayout>, timings?: Record<string, number>) {
+  const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
+  const options = { ...supplied, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
+  const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? { header: new Map() }
+  try {
+    const layout = layoutNativeScoreAtGap(document, options, timings, preparation, measurement.selection.partition)
+    layout.breakSpacing = measurement.selection.breakSpacing
+    return layout
+  } finally { releaseNativeLyricHeights(options.textMeasurer ?? preparation.runtimeMeasurer?.value) }
 }
 
 function selectNativeLayout(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined,
@@ -254,21 +281,19 @@ export function prepareNativeMeasurement(document: ScoreDocument, supplied: Nati
     rowCount: prepared.rowCount,
     dispose: prepared.dispose,
     complete: () => {
-      const layout = prepared.complete()
-      return { quality: nativeLayoutQuality(layout), pageCount: layout.pages.length, systemCount: layout.systems.length,
-        width: layout.options.width, margin: layout.margin, pagination: layout.pagination }
+      return nativeMeasurement(prepared.complete())
     },
   }
 }
 
 function layoutNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, preparation?: NativeLayoutPreparation,
-  partition?: NativeGapTrial['partition']): NativeLayout {
+  partition?: NativePartition): NativeLayout {
   const layout=prepareNativeScoreAtGap(document, supplied, timings, preparation, false, partition).complete()
   repaginateNativeLayout(layout,supplied.paged,supplied.coreGap)
   return layout
 }
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, preparation?: NativeLayoutPreparation, measurement = false,
-  fixedPartition?: 'plan' | readonly (readonly NativeMeasure[])[], canonicalTrials?: ScoreBreakPlanCache<NativeGapTrial>): NativeGapTrial {
+  fixedPartition?: 'plan' | NativePartition, canonicalTrials?: ScoreBreakPlanCache<NativeGapTrial>): NativeGapTrial {
   let stageStarted = timings ? performance.now() : 0
   const record = (name: string) => {
     if (!timings) return

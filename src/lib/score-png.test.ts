@@ -8,7 +8,7 @@ vi.mock('@m3n/score-renderer/view', () => ({
   downloadBlob: mocks.download, renderScoreCanvas: mocks.canvas, frameScoreImage: mocks.frame, scoreFileName: (title: string) => title,
 }))
 afterEach(() => vi.resetAllMocks())
-const score = () => parseM3NDocument('{title=图片}{4/4}\nN: 1 2 3 4 |||')
+const score = () => parseM3NDocument('{title="图片"}{4/4}\nN: 1 2 3 4 |||')
 const settings = { width: 600, paged: true }
 
 it('downloads one continuous PNG directly with the displayed settings', async () => {

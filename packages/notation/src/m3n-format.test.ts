@@ -6,10 +6,10 @@ import { compileScorePerformance } from './performance.js'
 
 describe('formatM3N', () => {
   it('formats the current phrase structure without rewriting music atoms', () => {
-    const source = '{title=Test Song}   {key=C}  {4/4}\nN:  1~  1  2  3  |  4  5  6  7  :||{x2}\nL1:  你 好  %  世 界\nL2:  Hello   world  again  now\n--- V1 , V2\nN:  [135:h]{arp}  0  0  0  |||\n'
+    const source = '{title="Test Song"}   {key=C}  {4/4}\nN:  1~  1  2  3  |  4  5  6  7  :||{x2}\nL1:  你 好  %  世 界\nL2:  Hello   world  again  now\n--- V1 , V2\nN:  [135:h]{arp}  0  0  0  |||\n'
 
     expect(formatM3N(source)).toBe([
-      '{title=Test Song} {key=C} {4/4}',
+      '{title="Test Song"} {key=C} {4/4}',
       'N: 1~ 1 2 3 | 4 5 6 7 :||{x2}',
       'L1: 你好% | 世界',
       'L2: Hello world again | now',
@@ -25,11 +25,11 @@ describe('formatM3N', () => {
   })
 
   it('preserves comments and directive values while normalizing surrounding whitespace', () => {
-    const source = '{title=A  B}  {text=  dolce  } // heading\nN: {p}1{text=keep  spaces}  2  3  4  // phrase\n'
+    const source = '{title="A  B"}  {text="  dolce  "} // heading\nN: {p}1{text="keep  spaces"}  2  3  4  // phrase\n'
 
     expect(formatM3N(source)).toBe([
-      '{title=A  B} {text=  dolce  }  // heading',
-      'N: {p}1{text=keep  spaces} 2 3 4  // phrase',
+      '{title="A  B"} {text="  dolce  "}  // heading',
+      'N: {p}1{text="keep  spaces"} 2 3 4  // phrase',
       '',
     ].join('\n'))
   })
@@ -44,10 +44,10 @@ describe('formatM3N', () => {
   })
 
   it('preserves directive text without splitting long phrases', () => {
-    const source = `{title=A  B} {2/4}\nN: ${'1 2 | '.repeat(17)}\nL: ${'甲'.repeat(34)}`
+    const source = `{title="A  B"} {2/4}\nN: ${'1 2 | '.repeat(17)}\nL: ${'甲'.repeat(34)}`
     const formatted = formatM3N(source)
 
-    expect(formatted).toContain('{title=A  B}')
+    expect(formatted).toContain('{title="A  B"}')
     expect(formatted.match(/^N:/gm)).toHaveLength(1)
     expect(formatted).not.toContain('\n---\n')
     expect(formatted).toContain(`N: ${'1 2 | '.repeat(17).trim()}`)
@@ -174,8 +174,8 @@ describe('formatter semantic guarantees', () => {
   })
 
   it('protects literal barlines, break text and comments', () => {
-    const formatted = valid('{4/4}\nN: {br}{text=keep | | this}1 2 3 4 ||| // keep | | {br} %%')
-    expect(formatted).toContain('{text=keep | | this}')
+    const formatted = valid('{4/4}\nN: {br}{text="keep | | this"}1 2 3 4 ||| // keep | | {br} %%')
+    expect(formatted).toContain('{text="keep | | this"}')
     expect(formatted).toContain('// keep | | {br} %%')
     expect(formatted).toContain('N: {br}')
     expect(formatM3N('{2/4}\nN: 1 2 |||\nL: Hello world // %% | | {br}'))
@@ -277,7 +277,7 @@ describe('ordinary phrase double barlines', () => {
   it.each([
     '===B\nN: 3 4 |||',
     '---V1\nN: 3 4 :||',
-    '---\nN: {text=新练习}3 4 |||',
+    '---\nN: {text="新练习"}3 4 |||',
     '---\nN: {key=D}3 4 |||',
     '---\nN: {3/4}3 4 5 |||',
     '---\nN: {inst}3 4{/} |||',
@@ -291,7 +291,7 @@ describe('ordinary phrase double barlines', () => {
     expect(normalizeSectionBarlines(source)).toBe(source)
   })
   it('preserves final, internal, repeated and manual-break bars and literal text', () => {
-    const source = '{title=keep ||}\nN: {text=keep ||}1 2 || 3 4 ||{br} // keep ||\n---\nN: 5 6 ||'
+    const source = '{title="keep ||"}\nN: {text="keep ||"}1 2 || 3 4 ||{br} // keep ||\n---\nN: 5 6 ||'
     expect(normalizeSectionBarlines(source)).toBe(source)
   })
   it('preserves house-ending bars', () => {

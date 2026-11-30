@@ -1,3 +1,4 @@
+import { decodeM3NText, M3N_TEXT_DIRECTIVES } from './directives.js'
 import { tokenizeM3N, type M3NToken } from './m3n-tokens.js' 
 
 export type SourceSpan = {
@@ -23,6 +24,7 @@ export type M3NDirectiveNode = SourceSpan & {
   raw: string
   name: string
   value?: string
+  rawValue?: string
   closing: boolean
 }
 
@@ -52,7 +54,10 @@ function directiveNode(token: M3NToken): M3NDirectiveNode | null {
     kind: 'directive',
     raw: token.raw,
     name: closing ? rawName.slice(1) : rawName,
-    value: equals === -1 ? undefined : directive.slice(equals + 1),
+    rawValue: equals === -1 ? undefined : directive.slice(equals + 1),
+    value: equals === -1 ? undefined : M3N_TEXT_DIRECTIVES.has(rawName)
+      ? decodeM3NText(directive.slice(equals + 1)).value
+      : directive.slice(equals + 1),
     closing,
     start: token.start,
     end: token.end,

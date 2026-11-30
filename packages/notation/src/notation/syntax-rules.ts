@@ -1,8 +1,8 @@
+import { M3N_INTERVAL_DIRECTIVES as INTERVALS } from './directives.js'
 import { m3nIntervalCloseIndex } from './intervals.js'
 import { createScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js' 
 import type { M3NSyntaxTree } from './syntax-tree.js'
 
-const INTERVALS = new Set(['cresc', 'decres', 'dim', 'lg', '8va', '8vb', 'inst', 'accel', 'rit'])
 
 export function validateM3NSyntaxTree(tree: M3NSyntaxTree): ScoreDiagnostic[] {
   const diagnostics: ScoreDiagnostic[] = []

@@ -16,7 +16,7 @@ it('merges asymmetric cores about their shared music centre, preserving total in
 it('keeps the opening expression below the actual header after precise element placement', async () => {
   const { nativeSvgPieces } = await import('../native-ink.js')
   const { nativeHeaderGap } = await import('../native-style.js')
-  const document = parseM3NDocument("{title=Test}{4/4}\nN: {expression=Andante}1 2 3 4 |||")
+  const document = parseM3NDocument("{title=\"Test\"}{4/4}\nN: {expression=\"Andante\"}1 2 3 4 |||")
   for (const width of [528, 552, 648]) {
     const layout = layoutNativeScore(document, { width, paged: true, pageMargin: 0 })
     const system = layout.systems[0]!

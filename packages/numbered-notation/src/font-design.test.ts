@@ -27,7 +27,7 @@ beforeAll(() => prepareFontDesigns(resources))
 it('measures and renders Segno with real design fonts', () => {
   const measurer = fontDesignMeasurer()!
   expect(measureNativeControl('segno', '𝄋', measurer).width).toBeGreaterThan(0)
-  const source = '{title=设计字体}{key=C}{4/4}\nN: {segno}1 2 3 4 |{br} 5 6 7 1e |||'
+  const source = '{title="设计字体"}{key=C}{4/4}\nN: {segno}1 2 3 4 |{br} 5 6 7 1e |||'
   const pages = NativeNumberedNotationScore.create(parseM3NDocument(source)).render({ width: 720, paged: true, textMeasurer: measurer })
   expect(pages.length).toBeGreaterThan(0)
   expect(pages.every(page => page.includes('text-rendering="geometricPrecision"'))).toBe(true)
@@ -101,7 +101,7 @@ it('paints bold and italic explicitly instead of requesting platform synthesis',
 })
 
 it('reserves a fixed raster edge guard without changing design glyph metrics', () => {
-  const score = parseM3NDocument('{title=口琴}{4/4}\nN: 1 2 3 4 |||')
+  const score = parseM3NDocument('{title="口琴"}{4/4}\nN: 1 2 3 4 |||')
   const layout = layoutNativeScore(score, { width: 528, paged: true, pageMargin: 0 })
   expect(layout.margin).toBe(2)
   expect(layout.measurer.designMetrics).toBe(true)
@@ -202,8 +202,8 @@ it('rejects losing fixed plans before engraving while preserving exact width can
 it('keeps deferred annotation and tuplet proofs conservative with archived design fonts', async () => {
   const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
   for (const source of [
-    '{4/4}\nN: {text=轻柔}{lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
-    '{4/4}\n===A{br}\nN: {chord=C}{expression=Andante}{text=继续}([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',
+    '{4/4}\nN: {text="轻柔"}{lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
+    '{4/4}\n===A{br}\nN: {chord=C}{expression="Andante"}{text="继续"}([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',
   ]) for (const minimumNoteGap of [8, 12, 16]) {
     // The same immutable row template serves later widths and projections.
     const templates = new Map()
@@ -234,7 +234,7 @@ it('keeps deferred annotation and tuplet proofs conservative with archived desig
 
 
 it('matches complete three-tier engraving when deferred row proofs are enabled', () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '{text=Test}{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
+  const document = parseM3NDocument("{4/4}\nN: " + '{text="Test"}{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
   const timings: Record<string, number> = {}
   for (const width of [606, 702, 720]) {
     const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()!}
@@ -254,7 +254,7 @@ it('matches complete three-tier engraving when deferred row proofs are enabled',
 it('retains exact numbered winners when fixed-plan vertical-cost proofs are bypassed', () => {
   for (const lyrics of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(16)]) {
     const document = parseM3NDocument('{4/4}\nN: ' +
-      '{text=轻柔}([123:2]) 4 5 6 |{br} '.repeat(8) + '(1 3) (5 1e) (3e 5e) (1ee 3ee) | '.repeat(8) + lyrics)
+      '{text="轻柔"}([123:2]) 4 5 6 |{br} '.repeat(8) + '(1 3) (5 1e) (3e 5e) (1ee 3ee) | '.repeat(8) + lyrics)
     for (const width of [534, 648]) {
       const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()}
       const reference = PreparedNumberedNotationScore.measure(document, options)

@@ -1,3 +1,4 @@
+import { m3nDirectiveEnd } from '../notation/directives.js'
 import { durationInBeats, parseM3NNote } from '../notation/m3n-primitives.js'
 import { parseM3NDocument } from '../m3n-direct.js'
 import { parseM3NSyntaxTree } from '../notation/syntax-tree.js'
@@ -64,7 +65,7 @@ function normalizeBeamGroups(source: string, positions: Map<number, { offset: nu
   for (let index = 0; index < source.length;) {
     if (source.startsWith('//', index)) { output += source.slice(index); break }
     if (source[index] === '{') {
-      const end = source.indexOf('}', index)
+      const end = m3nDirectiveEnd(source, index) - 1
       if (end >= 0) { output += source.slice(index, end + 1); index = end + 1; continue }
     }
     if (source[index] !== '(') { output += source[index] ?? ''; index += 1; continue }
@@ -75,7 +76,7 @@ function normalizeBeamGroups(source: string, positions: Map<number, { offset: nu
       let depth = 1
       for (; end < source.length && depth; end += 1) {
         if (source[end] === '{') {
-          const close = source.indexOf('}', end)
+          const close = m3nDirectiveEnd(source, end) - 1
           if (close < 0) { end = source.length; break }
           end = close
         } else if (source.startsWith('//', end)) { end = source.length; break }

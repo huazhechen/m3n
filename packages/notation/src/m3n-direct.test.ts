@@ -19,13 +19,13 @@ describe('direct M3N parser', () => {
   })
 
   it('ignores commented settings and metadata while retaining opening row settings', () => {
-    const score = parseM3NDocument('// {title=Wrong} {key=G} {60qpm}\n{title=Right}\nN: {key=D}{96qpm}1 2 3 4 |||')
+    const score = parseM3NDocument('// {title="Wrong"} {key=G} {60qpm}\n{title="Right"}\nN: {key=D}{96qpm}1 2 3 4 |||')
     expect(score).toMatchObject({ title: 'Right', key: 'D', tempo: 96, hasExplicitTempo: true })
     expect(score.parts.get('score')?.melody[0]?.events[0]).toMatchObject({ key: 'D', tempo: 96 })
   })
 
   it('uses the last opening setting and does not read metadata out of lyrics', () => {
-    const score = parseM3NDocument('{key=C}{key=F}{title=Header}\nN: 1 2 3 4 |||\nL: {composer=Not metadata}')
+    const score = parseM3NDocument('{key=C}{key=F}{title="Header"}\nN: 1 2 3 4 |||\nL: {composer="Not metadata"}')
     expect(score).toMatchObject({ key: 'F', title: 'Header', composer: '' })
   })
 
@@ -36,7 +36,7 @@ describe('direct M3N parser', () => {
   })
 
   it('retains the tune origin information field', () => {
-    expect(parseM3NDocument('{origin=爱尔兰传统民歌} {4/4} 1 2 3 4 |||').origin).toBe('爱尔兰传统民歌')
+    expect(parseM3NDocument('{origin="爱尔兰传统民歌"} {4/4} 1 2 3 4 |||').origin).toBe('爱尔兰传统民歌')
   })
 
   it('keeps lyrics scoped to their display section phrases', () => {

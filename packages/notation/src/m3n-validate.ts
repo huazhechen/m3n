@@ -1,3 +1,4 @@
+import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { validateSectionOrder } from './notation/section-order.js'
 import { durationInBeats } from './notation/m3n-primitives.js' 
@@ -44,16 +45,7 @@ type Block = {
   tempoTarget?: number
 }
 
-const INFO_FIELDS = new Set([
-  'title', 'subtitle', 'singer', 'composer', 'lyricist', 'arranger',
-  'origin', 'copyright', 'note', 'transpose', 'equal-measures', 'order',
-])
-
-const INTERVAL_FLAGS = new Set(['cresc', 'decres', 'dim', 'lg', '8va', '8vb', 'inst'])
-const DYNAMICS = new Set(['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'])
-const POSTFIX_FLAGS = new Set([
-  'arp', 'tr', 'prall', 'str', 'brk', 'tip', 'hold', 'fermata', 'breath', 'f1', 'f2', 'f3', 'f4', 'f5',
-])
+const INTERVAL_FLAGS = new Set([...M3N_INTERVAL_DIRECTIVES].filter(name => name !== 'accel' && name !== 'rit'))
 
 const KEY_PATTERN = /^([A-G](?:#|b)?)(dor|phr|lyd|mix|m|loc)?$/
 
@@ -330,7 +322,10 @@ function validateBody(
 
       const equals = content.indexOf('=')
       const name = attributeName(content)
-      const value = equals === -1 ? '' : content.slice(equals + 1)
+      const rawValue = equals === -1 ? '' : content.slice(equals + 1)
+      const textValue = M3N_TEXT_DIRECTIVES.has(name) ? decodeM3NText(rawValue) : undefined
+      if (textValue?.error) diagnostics.push(lineMessage(token, `${name}：${textValue.error}`))
+      const value = textValue ? textValue.value ?? '' : rawValue
       const isInfo = INFO_FIELDS.has(name)
       const isPostfix = POSTFIX_FLAGS.has(content) || /^(?:ac|ap)\(/.test(content)
       if (isPostfix) {

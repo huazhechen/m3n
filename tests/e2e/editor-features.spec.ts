@@ -39,7 +39,7 @@ test('mobile editor switches panes without losing input; catalog fills and filte
   await page.goto('/editor')
   await waitForEditor(page)
   const editor = page.getByRole('textbox', { name: 'M3N source', exact: true })
-  await editor.fill('{title=手机试改}{4/4}\nN: 1 2 3 4 |||')
+  await editor.fill('{title="手机试改"}{4/4}\nN: 1 2 3 4 |||')
   await page.getByRole('tab', { name: '预览', exact: true }).click()
   await expect(page.locator('.score-paper')).toContainText('手机试改')
   await expect(editor).not.toBeVisible()
@@ -52,7 +52,7 @@ test('mobile editor switches panes without losing input; catalog fills and filte
   }).toPass()
   await page.screenshot({ path: info.outputPath('editor-mobile.png') })
   await page.getByRole('tab', { name: '源码', exact: true }).click()
-  await expect(editor).toHaveText('{title=手机试改}{4/4}\nN: 1 2 3 4 |||', { useInnerText: true })
+  await expect(editor).toHaveText('{title="手机试改"}{4/4}\nN: 1 2 3 4 |||', { useInnerText: true })
   await page.goto('/scores')
   await expect(page.getByRole('navigation', { name: '最近编辑' })).toHaveCount(0)
   const card = page.locator('.score-list .score-card').first()
@@ -74,7 +74,7 @@ test('continuous PNG downloads from continuous and paged reading modes', async (
   // Keep enough forced rows to exercise multiple pages at the compact
   // production spacing, including the narrowest allowed paper width.
   const rows = 32, lastEvent = `m3n-e-${rows * 4}`
-  await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title=中文验证}{4/4}\nN: ${Array.from({ length: rows }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(rows)}`)
+  await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title="中文验证"}{4/4}\nN: ${Array.from({ length: rows }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(rows)}`)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
   await expect(page.locator(`.score-paper [data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
@@ -108,7 +108,7 @@ test('mobile PNG preserves text without SVG image fonts or Chinese downloads', a
   page.on('request', request => requests.push(request.url()))
   await page.goto('/editor')
   await waitForEditor(page)
-  await page.getByRole('textbox', { name: 'M3N source' }).fill('{title=手机保存}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
+  await page.getByRole('textbox', { name: 'M3N source' }).fill('{title="手机保存"}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
   await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')

@@ -49,7 +49,7 @@ describe('front-end accessible score descriptions', () => {
     expect(read('{key=D}{2/4}\nN: 1 2 |||', { notationMode: 'fixed', transpose: 1 }).measures[0]!.voices[0]!.compact).toBe('降3 4')
   })
   it('describes pitches, octave, duration, rests, lyrics and tied continuations', () => {
-    const text = read('{title=试唱}{key=C}{4/4}\nN: 1e (2#d 0) 3~ 3 |||\nL: 春夏天')
+    const text = read('{title="试唱"}{key=C}{4/4}\nN: 1e (2#d 0) 3~ 3 |||\nL: 春夏天')
     expect(text.title).toBe('试唱，无障碍读谱')
     expect(all(text)).toContain('哆，音级1，音高C5')
     expect(all(text)).toContain('升来，音级2，音高降E3')

@@ -21,7 +21,7 @@ async function prepare(source: string, width = 720) {
 }
 describe('staff layout contract', () => {
   it('keeps header bounds at title ink while pagination owns the row clearance', () => {
-    const score = analyzeM3N('{title=标题}{4/4}{120qpm}\nN: 1 2 3 4 |||').score
+    const score = analyzeM3N('{title="标题"}{4/4}{120qpm}\nN: 1 2 3 4 |||').score
     const measure = textMeasurer()
     const header = staffHeader(score, 720, measure)
     const title = findAll(header.node, node => node.tagName === 'text')[0]!
@@ -91,7 +91,7 @@ describe('staff layout contract', () => {
   })
 
   it('keeps text and numeric tempo in one movable group on the same line', () => {
-    const document = projectStaffDocument(analyzeM3N('{4/4}{120qpm}\nN: {expression=Largo}1 2 {60qpm}{expression=Meno, quasi lento}3 4 |||').score)
+    const document = projectStaffDocument(analyzeM3N('{4/4}{120qpm}\nN: {expression="Largo"}1 2 {60qpm}{expression="Meno, quasi lento"}3 4 |||').score)
     const measure = textMeasurer(), lines = planStaffLines(document, 528, false, measure, .25)
     const node = engraveStaffSystems(document, lines, 528, measure, .25, false)[0]!.node
     const geometry = new SvgGeometry(node, measure)
@@ -126,7 +126,7 @@ describe('staff layout contract', () => {
   })
 
   it.each([528, 768])('keeps combined tempo above explicit 8va on the initial and continuation systems at %s', width => {
-    const document = projectStaffDocument(analyzeM3N('{4/4}{60qpm}\nN: {8va}{expression=Lento molto espressivo}1e 2e 3e 4e | {br}{72qpm}{expression=Meno mosso}5e 6e 7e 1ee{/} |||').score)
+    const document = projectStaffDocument(analyzeM3N('{4/4}{60qpm}\nN: {8va}{expression="Lento molto espressivo"}1e 2e 3e 4e | {br}{72qpm}{expression="Meno mosso"}5e 6e 7e 1ee{/} |||').score)
     const measure = textMeasurer(), lines = planStaffLines(document, width, false, measure, .25)
     const systems = engraveStaffSystems(document, lines, width, measure, .25, false)
     expect(systems).toHaveLength(2)
@@ -399,7 +399,7 @@ describe('staff layout contract', () => {
   })
   it('fits measured header text, stretches gaps within fixed pages', async () => {
     const render = await prepare(
-      '{title=长标题测试长标题测试长标题测试长标题测试}{4/4}\nN: ' +
+      '{title="长标题测试长标题测试长标题测试长标题测试"}{4/4}\nN: ' +
         Array.from({ length: 12 }, () => '1 2 3 4 | {br}').join(' ') +
         '1 2 3 4 |||',
       540,
@@ -430,7 +430,7 @@ describe('staff layout contract', () => {
     })
   })
   it('keeps continuous engraving available when the header and first system exceed A4', async () => {
-    const render = await prepare(`{title=${'长标题'.repeat(200)}}{4/4}\nN: 1 2 3 4 |||`, 320)
+    const render = await prepare(`{title="${'长标题'.repeat(200)}"}{4/4}\nN: 1 2 3 4 |||`, 320)
     expect(scoreLayoutConfig.staff.noteGapCandidates).toContain(render.layoutInfo().spacing)
     expect(render.pageCount(false)).toBe(1)
     expect(() => render.pageCount(true)).toThrow('单个五线谱谱行')

@@ -316,7 +316,7 @@ it('indexes multi-class proof nodes once and preserves depth-first attachment or
 
 it.each([
   '{4/4}\nN: {lg}1d ([2# 3e 4:2]) 5 6 | {br}7 1e 2e 3e{/} |||\nL: 春 天 花 开 山 川 天 地 风 云',
-  '{4/4}\n===练习{br}\nN: {text=慢}1{tip} 2{hold} {lg}3 4 | {br}5 6{/} {cresc}7 1e{/} |||',
+  '{4/4}\n===练习{br}\nN: {text="慢"}1{tip} 2{hold} {lg}3 4 | {br}5 6{/} {cresc}7 1e{/} |||',
 ])('rebuilds overwritten staged anchors and keeps completed output stable: %s', source => {
   const doc = projectStaffDocument(analyzeM3N(source).score), preparation = createStaffPreparation(doc)
   const minimum = createStaffMeasureMinimum(false, measure, preparation)

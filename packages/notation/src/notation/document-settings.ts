@@ -1,7 +1,8 @@
+import { M3N_TEXT_METADATA } from './directives.js'
 import type { M3NSyntaxTree } from './syntax-tree.js'
 import { parseSectionOrderEntry } from './section-keys.js'
 
-export const metadataNames = ['title', 'subtitle', 'singer', 'composer', 'lyricist', 'arranger', 'origin', 'copyright', 'note', 'transpose'] as const
+export const metadataNames = [...M3N_TEXT_METADATA, 'transpose'] as const
 
 /** Only opening directives establish defaults; subsequent directives belong to the event timeline. */
 export function documentSettings(tree: M3NSyntaxTree) {
@@ -17,7 +18,7 @@ export function documentSettings(tree: M3NSyntaxTree) {
   for (const directive of tree.directives) {
     if (!headerLines.has(directive.line) || directive.closing) continue
     const name = metadataNames.find(name => name === directive.name)
-    if (name) metadata[name] = directive.value?.trim() ?? ''
+    if (name) metadata[name] = directive.value ?? ''
     if (directive.name === 'order') {
       const entries = (directive.value ?? '').split(',').map(parseSectionOrderEntry)
       order = entries.map(entry => entry.name)

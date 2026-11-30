@@ -6,7 +6,7 @@ import { StreamLanguage, syntaxHighlighting, defaultHighlightStyle, bracketMatch
 import { autocompletion, completionKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
 import { setDiagnostics } from '@codemirror/lint'
-import { formatScoreDiagnostic, type ScoreDiagnostic } from '@m3n/notation'
+import { formatScoreDiagnostic, m3nDirectiveCompletions, m3nDirectiveEnd, type ScoreDiagnostic } from '@m3n/notation'
 
 export type SourceEditorHandle = { select: (start: number, end?: number, focus?: boolean, options?: { scrollIntoView?: boolean }) => void; selection: () => number }
 type SourceEditorProps = {
@@ -26,14 +26,14 @@ const m3nLanguage = StreamLanguage.define({
     if (stream.eatSpace()) return null
     if (stream.match('//')) { stream.skipToEnd(); return 'comment' }
     if (stream.sol() && stream.match(/(?:N|B|C|L\d*):/)) return 'keyword'
-    if (stream.match(/\{[^}]*\}/)) return 'attributeName'
+    if (stream.peek() === '{') { stream.pos = m3nDirectiveEnd(stream.string, stream.pos); return 'attributeName' }
     if (stream.match(/\|+|:\|+|\|+:/)) return 'operator'
     if (stream.match(/[0-7][#b=ed^.~]*/)) return 'number'
     if (stream.match(/[()[\]{}]/)) return 'bracket'
     stream.next(); return null
   },
 })
-const directives = ['key=C', '4/4', '6/8', '120qpm', 'title=', 'subtitle=', 'order=A,A,B,A,C1,B,A,C2', 'order=A,B,A@Db', 'composer=', 'origin=', 'lyricist=', 'singer=', 'equal-measures=true', 'equal-measures=false', 'cresc', 'decres', 'lg', 'inst', '8va', '8vb', 'accel=120', 'rit=80', '/']
+
 const readonlyConfig = new Compartment()
 
 export function SourceEditor(props: SourceEditorProps) {
@@ -50,7 +50,13 @@ export function SourceEditor(props: SourceEditorProps) {
       autocompletion({ override: [context => {
         const word = context.matchBefore(/\{[^}\s]*/)
         if (!word) return null
-        return { from: word.from + 1, options: directives.map(label => ({ label, apply: `${label}}`, type: 'keyword' })) }
+        return { from: word.from + 1, options: m3nDirectiveCompletions(context.state.doc.toString(), context.pos).map(item => ({
+          label: item.label, type: 'keyword',
+          apply(view: EditorView, _completion: unknown, from: number, to: number) {
+            const closing = view.state.doc.sliceString(to, to + 1) === '}' ? 1 : 0
+            view.dispatch({ changes: { from, to: to + closing, insert: item.insert }, selection: { anchor: from + (item.cursorOffset ?? item.insert.length) } })
+          },
+        })) }
       }] }),
       EditorView.contentAttributes.of({ 'aria-label': props.ariaLabel, 'aria-multiline': 'true', role: 'textbox', spellcheck: 'false', autocapitalize: 'off' }),
       readonlyConfig.of([EditorState.readOnly.of(Boolean(props.readOnly)), EditorView.editable.of(!props.readOnly)]),

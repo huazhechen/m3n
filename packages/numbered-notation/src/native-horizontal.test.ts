@@ -241,7 +241,7 @@ it.each([false, true])('reuses plain passage cells with exact independent row-wi
     '{3/4}\nN: 1 2 3 ||: 4 5 6 | 7 1e 2e :|||',
     '{3/4}\nN: 1 2 3 | 4 5 6 |\n---\nN: ||: 7 1e 2e | 3 2 1 :|||',
     '{3/4}\nN: ||: 1 2 3 :|| ||: 4 5 6 | 7 1e 2e :|||',
-    '{4/4}\nN: 1^~ 1 2 | {text=轻柔}3 4 5 6 | 7d 1 2 3 |||',
+    '{4/4}\nN: 1^~ 1 2 | {text="轻柔"}3 4 5 6 | 7d 1 2 3 |||',
     '{4/4}\nN: 1 2 3 4 | {key=G}{120qpm}5 6 7 1e | {3/4}1 2 3 |||',
   ]) for (const minimumNoteGap of [8, 12, 16]) for (const minimumNoteGapFloor of [0, 5]) {
     const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, minimumNoteGap, minimumNoteGapFloor })

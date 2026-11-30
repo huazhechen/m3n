@@ -184,7 +184,7 @@ describe('validateM3N', () => {
   })
 
   it('accepts a complete unsegmented score', () => {
-    expect(validateM3N('{title=Test}\n{key=C} {4/4} {120qpm}\n1 2 3 4 |||')).toEqual([])
+    expect(validateM3N('{title="Test"}\n{key=C} {4/4} {120qpm}\n1 2 3 4 |||')).toEqual([])
   })
 
   it('locates the closing barline of invalid measures', () => {
@@ -270,7 +270,7 @@ describe('validateM3N', () => {
   })
 
   it('enforces metadata placement, uniqueness, and non-empty values', () => {
-    const result = messages('{title=} {title=A}\n1 {composer=B} 2 3 4 |||')
+    const result = messages('{title=""} {title="A"}\n1 {composer="B"} 2 3 4 |||')
     expect(result).toContain('乐谱信息值不能为空')
     expect(result).toContain('乐谱信息重复声明')
     expect(result).toContain('乐谱信息必须写在第一个音乐原子之前')

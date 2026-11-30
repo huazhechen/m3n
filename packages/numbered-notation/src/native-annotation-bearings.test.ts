@@ -14,7 +14,7 @@ for (const kind of ['text', 'chord']) for (const host of [0, 1, 3]) {
         return text === 'PAD' ? { w: advance, advance, inkLeft: 0, inkRight: 20, h: 12, baseline: 10 }
           : fallback.measureText(text, style)
       } }
-      const music = ['1', '2', '3eee', '4'].map((note, index) => `${index === host ? `{${kind}=PAD}` : ''}${note}`).join(' ')
+      const music = ['1', '2', '3eee', '4'].map((note, index) => `${index === host ? (kind === 'text' ? '{text="PAD"}' : '{chord=PAD}') : ''}${note}`).join(' ')
       const layout = layoutNativeScore(parseM3NDocument(`{4/4}\nN: ${music} |||`), { width: 320, paged: false, textMeasurer })
       const glyph = layout.projection.glyphs[host]!, annotation = glyph.annotationLayout![0]!
       return { notes: layout.projection.glyphs.map(glyph => glyph.x),

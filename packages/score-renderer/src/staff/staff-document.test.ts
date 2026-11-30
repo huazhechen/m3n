@@ -4,7 +4,7 @@ import { projectStaffDocument, staffKey } from './staff-document.js'
 
 describe('direct staff display projection', () => {
   it('preserves every source and playback ID, child lyric and absolute pitch without mutation', () => {
-    const score = analyzeM3N('{title=春天 & <歌>}{key=D}{4/4}\nN: [123:2] 4 5 | [135:h]^ 0^ |||\nL: 春夏秋冬天\nB: 1d 2d 3d 4d | 5d^ 0^ |||').score
+    const score = analyzeM3N('{title="春天 & <歌>"}{key=D}{4/4}\nN: [123:2] 4 5 | [135:h]^ 0^ |||\nL: 春夏秋冬天\nB: 1d 2d 3d 4d | 5d^ 0^ |||').score
     const before = structuredClone(score), document = projectStaffDocument(score)
     const events = document.measures.flatMap(m => [...m.melody, ...m.bass]).flatMap(e => [e, ...e.children ?? []])
     for (const { xmlId } of deriveScoreInteraction(score).sourceMap) expect(events.some(e => e.id === xmlId), xmlId).toBe(true)

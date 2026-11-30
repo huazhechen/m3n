@@ -55,7 +55,7 @@ function layouts() {
   mocks.inspect.mockReturnValue({ outside: [], overlaps: [] })
   mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width) }))
   mocks.choose.mockResolvedValue(600)
-  mocks.load.mockImplementation(async (slug: string) => `{title=${slug}}{4/4}\nN: 1 2 3 4 |||`)
+  mocks.load.mockImplementation(async (slug: string) => `{title="${slug}"}{4/4}\nN: 1 2 3 4 |||`)
   mocks.shared.mockReturnValue({ markup: [markup, markup], scoreGap: 200 })
   mocks.solo.mockReturnValue([markup])
 }

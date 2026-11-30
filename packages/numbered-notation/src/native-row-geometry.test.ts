@@ -50,7 +50,7 @@ it('reuses foundational geometry across widths with fresh-task parity', () => {
 })
 
 it('numerical annotation bounds match the rendered text and frame', () => {
-  const l=layoutNativeScore(parseM3NDocument('{4/4}\nN: {expression=Andante}1 2 3 4 |'), { width:528,paged:true })
+  const l=layoutNativeScore(parseM3NDocument('{4/4}\nN: {expression="Andante"}1 2 3 4 |'), { width:528,paged:true })
   const g=l.systems[0]!.measures[0]!.columns[0]!.glyphs[0]!, painter=new NativeSymbols(l.measurer)
   for(const annotation of g.annotationLayout ?? []) {
     const pieces=nativeAnnotationPieces(annotation,l.measurer), ink=nativeSvgInk(nativeAnnotationSvg(annotation,0,painter),l.measurer)
@@ -135,7 +135,7 @@ it('keeps tuplet core witnesses conservative across widths and gap tiers', async
   for (const source of [
     '{4/4}\nN: ([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',
     '{4/4}\nN: {lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
-    '{4/4}\nN: {text=轻柔}{lg}1# 2 3 4{/} | ([123:2]) 4 5 6 |||',
+    '{4/4}\nN: {text="轻柔"}{lg}1# 2 3 4{/} | ([123:2]) 4 5 6 |||',
   ]) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
     const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, equalMeasures, paged: true, pageMargin: 0 })
     expect(layout.systems).toHaveLength(1)

@@ -8,7 +8,7 @@ import { SvgGeometry, findAll, textContent, textMeasurer, xml } from './layout-s
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
 it.each([320, 720])('merges identical lyricist and composer in the staff header at %s px', width => {
-  const score = parseM3NDocument('{title=喜欢你}{singer=陈洁仪}{lyricist=梁文福}{composer=梁文福}\nN: 1 2 3 4 |||')
+  const score = parseM3NDocument('{title="喜欢你"}{singer="陈洁仪"}{lyricist="梁文福"}{composer="梁文福"}\nN: 1 2 3 4 |||')
   const holder = document.createElement('div')
   holder.innerHTML = `<svg>${xml(staffHeader(score, width, textMeasurer()).node)}</svg>`
   const texts = [...holder.querySelectorAll('text')].map(node => node.textContent)

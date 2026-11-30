@@ -21,7 +21,7 @@ function engrave(source: string, tempoScale = 1) {
 
 describe('staff tempo captions', () => {
   it('keeps an instruction below its section heading and above its own music', () => {
-    const source = "{4/4}{60qpm}\n===Practice{br}\nN: {text=Switch breath}1 2 3 4 |\n===Other\nN: 5 6 7 1e |||"
+    const source = "{4/4}{60qpm}\n===Practice{br}\nN: {text=\"Switch breath\"}1 2 3 4 |\n===Other\nN: 5 6 7 1e |||"
     const { document, systems, measure } = engrave(source)
     const node = systems[0]!.node, geometry = new SvgGeometry(node, measure)
     const instruction = findAll(node, n => hasClass(n, 'dir') && textContent(n) === 'Switch breath')
@@ -40,7 +40,7 @@ describe('staff tempo captions', () => {
   })
 
   it.each([false, true])('keeps ordinary instructions separate from expressions with a section heading: %s', section => {
-    const { systems } = engrave(`{4/4}{60qpm}\n${section ? '===Practice{br}\n' : ''}N: {text=Switch breath}{expression=Largo}1 2 3 4 |||`)
+    const { systems } = engrave(`{4/4}{60qpm}\n${section ? '===Practice{br}\n' : ''}N: {text="Switch breath"}{expression="Largo"}1 2 3 4 |||`)
     const node = systems[0]!.node
     const tempo = findAll(node, n => hasClass(n, 'tempo'))[0]!
     expect(textContent(tempo)).toContain('Largo')
@@ -51,7 +51,7 @@ describe('staff tempo captions', () => {
   it.each([.5, 1, 1.5].flatMap(tempoScale => [false, true].map(rests => ({ tempoScale, rests }))))(
     'shares expression typography at the opening and both change positions ($tempoScale, rests=$rests)', ({ tempoScale, rests }) => {
       const opening = rests ? '0^ (0 1) 2' : '1 2 3 4'
-      const { systems } = engrave(`{4/4}{120qpm}\nN: {expression=Largo}${opening} | {60qpm}{expression=Meno}3 4 5 6 | 1 {90qpm}{expression=Allegro}2 3 4 |||`, tempoScale)
+      const { systems } = engrave(`{4/4}{120qpm}\nN: {expression="Largo"}${opening} | {60qpm}{expression="Meno"}3 4 5 6 | 1 {90qpm}{expression="Allegro"}2 3 4 |||`, tempoScale)
       const tempos = systems.flatMap(system => findAll(system.node, n => hasClass(n, 'tempo')))
       expect(tempos).toHaveLength(3)
       expect(systems.flatMap(system => findAll(system.node, n => hasClass(n, 'dir')))).toHaveLength(0)
@@ -70,7 +70,7 @@ describe('staff tempo captions', () => {
   )
 
   it('keeps a tempo change after an opening rest at its actual event', () => {
-    const { systems } = engrave('{4/4}{120qpm}\nN: 0 {60qpm}{expression=Meno}1 2 3 |||')
+    const { systems } = engrave('{4/4}{120qpm}\nN: 0 {60qpm}{expression="Meno"}1 2 3 |||')
     const tempos = systems.flatMap(system => findAll(system.node, n => hasClass(n, 'tempo')))
     expect(tempos).toHaveLength(2)
     expect(findAll(tempos[0]!, n => hasClass(n, 'tempo-direction'))).toHaveLength(0)
@@ -80,7 +80,7 @@ describe('staff tempo captions', () => {
   })
 
   it('anchors the opening caption before leading rests and leaves later directions on their events', () => {
-    const { document, systems, measure } = engrave('{4/4}{120qpm}\nN: {expression=Largo}0^ (0 1) {expression=dolce}2 |||')
+    const { document, systems, measure } = engrave('{4/4}{120qpm}\nN: {expression="Largo"}0^ (0 1) {expression="dolce"}2 |||')
     const node = systems[0]!.node, geometry = new SvgGeometry(node, measure)
     const caption = findAll(node, n => hasClass(n, 'tempo-direction'))[0]!
     const firstSound = document.measures[0]!.melody.find(entry => entry.event.kind !== 'rest')!

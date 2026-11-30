@@ -44,7 +44,7 @@ it.each(['segno', 'coda'] as const)('normalizes %s ink height using staff spacin
 })
 
 it('uses dedicated Bravura dynamic glyphs and notation-specific text sizes', () => {
-  const document = projectStaffDocument(analyzeM3N('{4/4}\nN: {mf}{text=soft}1 2 3 4 |||').score)
+  const document = projectStaffDocument(analyzeM3N('{4/4}\nN: {mf}{text="soft"}1 2 3 4 |||').score)
   const measure = textMeasurer()
   const lines = planStaffLines(document, 640, false, measure, .25)
   const system = engraveStaffSystems(document, lines, 640, measure, .25, true)[0]!

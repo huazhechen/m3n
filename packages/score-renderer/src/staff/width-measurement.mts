@@ -15,11 +15,11 @@ import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } f
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */
-export async function prepareStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { task, candidatePolicy }: StaffWidthOptions = {}): Promise<PreparedWidthCandidate> {
+export async function prepareStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { task, candidatePolicy, onPrepared }: StaffWidthOptions = {}): Promise<PreparedWidthCandidate> {
   const preparedRender = await prepareStaffScore(score, { ...settings, width }, signal, task)
   const metadata = withScoreWidthCandidatePolicy(candidatePolicy, () => preparedRender.prepareMeasurement())
   return { rowCount: metadata.rowCount, horizontalLowerBound: metadata.horizontalLowerBound, lowerBound: () => metadata.lowerBound,
-    complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender }) }
+    complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender, onPrepared }) }
 }
 
 export async function measureStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { auditLayout = false, task, onPrepared, candidatePolicy, preparedRender }: StaffWidthOptions = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {

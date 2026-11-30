@@ -17,7 +17,7 @@ describe('M3N analysis', () => {
   })
 
   it('returns directly cloneable analysis with event identity preserved across the worker boundary', () => {
-    const source = '{title=Test}{4/4}\nN: 1 2 3 4 |||\nL: 春夏秋冬'
+    const source = '{title="Test"}{4/4}\nN: 1 2 3 4 |||\nL: 春夏秋冬'
     const analysis = structuredClone(analyzeM3N(source))
     expect(analysis.source).toBe(source)
     expect(analysis.syntaxTree.source).toBe(source)

@@ -16,7 +16,7 @@ const annotations = (score: ReturnType<typeof layout>) => score.projection.glyph
 
 describe('native annotations', () => {
   it('keeps an opening expression above a nearby continuation without changing their note anchors', () => {
-    const score = layout('{expression=Andante, dolce}1 {expression=legatiss.}2 3 4', { width: 320 })
+    const score = layout('{expression="Andante, dolce"}1 {expression="legatiss."}2 3 4', { width: 320 })
     const opening = annotations(score).find(item => item.text === 'Andante, dolce')!
     const continuation = annotations(score).find(item => item.text === 'legatiss.')!
     expect(opening.x + opening.width / 2).toBeGreaterThan(continuation.x - continuation.width / 2)
@@ -27,7 +27,7 @@ describe('native annotations', () => {
   })
 
   it('keeps instruction and expression distinct while combining only the expression with tempo', () => {
-    const score = layout('1 {60qpm}{text=Switch breath}{expression=Largo}2 3 4')
+    const score = layout('1 {60qpm}{text="Switch breath"}{expression="Largo"}2 3 4')
     const items = annotations(score)
     expect(items.find(item => item.kind === 'text')!.text).toBe('Switch breath')
     expect(items.find(item => item.kind === 'expression')!.text).toContain('Largo (')
@@ -55,7 +55,7 @@ describe('native annotations', () => {
 
   it.each(['chord', 'text'])('anchors the first character of a %s to its note', kind => {
     const measurer = new DefaultTextMeasurer()
-    const score = layout(`1 {${kind}=G7}2 3 4`, { textMeasurer: measurer })
+    const score = layout(`1 ${kind === 'text' ? '{text="G7"}' : '{chord=G7}'}2 3 4`, { textMeasurer: measurer })
     const item = annotations(score)[0]!, host = score.projection.glyphs[1]!
     const first = measurer.measureText('G', { fontSize: 14.4, fontFamily: SCORE_TEXT_FONT })
     expect(item.textX + first.w / 2).toBeCloseTo(host.x, 6)
@@ -67,7 +67,7 @@ describe('native annotations', () => {
       : fallback.measureText(text, style)
   } }
 
-  it.each(['{text=WIDE}1 2 3 4', '1 2 3 {text=WIDE}4'])('clamps complete unframed ink to the page for %s', music => {
+  it.each(['{text="WIDE"}1 2 3 4', '1 2 3 {text="WIDE"}4'])('clamps complete unframed ink to the page for %s', music => {
     const score = layout(music, { width: 320, textMeasurer: overhang })
     const item = annotations(score)[0]!, ink = nativeSvgInk(nativeAnnotationSvg(item, 0, new NativeSymbols(overhang)), overhang)
     expect(ink.left).toBeGreaterThanOrEqual(32)
@@ -75,7 +75,7 @@ describe('native annotations', () => {
   })
 
   it('clears a high neighbor reached only by unframed overhang', () => {
-    const score = layout('{text=WIDE}1 2eee 3 4', { width: 320, textMeasurer: overhang })
+    const score = layout('{text="WIDE"}1 2eee 3 4', { width: 320, textMeasurer: overhang })
     const item = annotations(score)[0]!, high = score.projection.glyphs[1]!
     const ink = nativeSvgInk(nativeAnnotationSvg(item, 0, new NativeSymbols(overhang)), overhang)
     expect(high.x).toBeGreaterThan(32 + 10)
@@ -94,7 +94,7 @@ describe('native annotations', () => {
   })
   it('leaves note spacing, wrapping and arc geometry unchanged', () => {
     const bare = layout('{lg}1 2{/} 3 4')
-    const labelled = layout('{text=Allegro}{lg}1 2{/} 3 4')
+    const labelled = layout('{text="Allegro"}{lg}1 2{/} 3 4')
     expect(labelled.projection.glyphs.map(glyph => glyph.x)).toEqual(bare.projection.glyphs.map(glyph => glyph.x))
     expect(labelled.systems.map(system => system.measures.map(measure => measure.id))).toEqual(bare.systems.map(system => system.measures.map(measure => measure.id)))
     const arc = nativeArcGeometry(labelled.relations[0]!, labelled.systems[0]!)
@@ -104,7 +104,7 @@ describe('native annotations', () => {
   })
 
   it('clears neighboring high notes covered by the text width', () => {
-    const score = layout('1 {text=Very expressive passage}2 3eee 4', { width: 320 })
+    const score = layout('1 {text="Very expressive passage"}2 3eee 4', { width: 320 })
     const text = annotations(score)[0]!, high = score.projection.glyphs[2]!
     expect(high.x).toBeGreaterThanOrEqual(text.x - text.width / 2)
     expect(high.x).toBeLessThanOrEqual(text.x + text.width / 2)
@@ -112,12 +112,12 @@ describe('native annotations', () => {
   })
 
   it('does not move a local label for an unrelated high note outside its range', () => {
-    const low = layout('{text=soft}1 2 3 4'), high = layout('{text=soft}1 2 3 4eee')
+    const low = layout('{text="soft"}1 2 3 4'), high = layout('{text="soft"}1 2 3 4eee')
     expect(annotations(low)).toEqual(annotations(high))
   })
 
   it('stacks chord names, local descriptions and framed headings in semantic order', () => {
-    const score = layoutNativeScore(parseM3NDocument('{4/4}\n===A{br}\nN: {chord=C}{text=Play softly}1 2 3 4 |||'), options)
+    const score = layoutNativeScore(parseM3NDocument('{4/4}\n===A{br}\nN: {chord=C}{text="Play softly"}1 2 3 4 |||'), options)
     const [chord, text, section] = annotations(score)
     expect([chord!.kind, text!.kind, section!.kind]).toEqual(['chord', 'text', 'section'])
     expect(text!.top - text!.height).toBeGreaterThanOrEqual(chord!.top + 4 - 1e-8)
@@ -127,7 +127,7 @@ describe('native annotations', () => {
   })
 
   it.each([false, true])('clears only the grace ink reached by the actual description footprint: overhang=%s', wide => {
-    const score = layout(`{text=${wide ? 'WIDE' : 'cresc.'}}1{ac(2e 3e)} 2 3 4`, wide ? { textMeasurer: overhang } : {})
+    const score = layout(`{text="${wide ? 'WIDE' : 'cresc.'}"}1{ac(2e 3e)} 2 3 4`, wide ? { textMeasurer: overhang } : {})
     const glyph = score.projection.glyphs[0]!, text = annotations(score)[0]!
     const pieces = glyph.musicInk!.filter(ink => glyph.x + ink.right > text.x - text.width / 2 && glyph.x + ink.left < text.x + text.width / 2)
     const top = Math.max(...pieces.map(ink => -ink.top))
@@ -137,7 +137,7 @@ describe('native annotations', () => {
   })
 
   it('does not let annotation height move a volta back over the annotation', () => {
-    const score = layoutNativeScore(parseM3NDocument('{4/4}\nN: ||: 1 2 3 4 |\n---V1\nN: {text=soft}1 2 3 4 :||\n---V2\nN: 1 2 3 4 |||'), options)
+    const score = layoutNativeScore(parseM3NDocument('{4/4}\nN: ||: 1 2 3 4 |\n---V1\nN: {text="soft"}1 2 3 4 :||\n---V2\nN: 1 2 3 4 |||'), options)
     const labelled = score.projection.glyphs.find(glyph => glyph.annotationLayout?.length)!
     const text = labelled.annotationLayout![0]!
     const system = score.systems.find(system => system.measures.some(measure => measure.columns.some(column => column.glyphs.includes(labelled))))!
@@ -148,9 +148,9 @@ describe('native annotations', () => {
 })
 
 it.each([
-  '{4/4}\nN: {expression=Andante, dolce}{chord=C}{text=Play softly} {lg}1 2 3 4{/} |||',
-  '{4/4}\n===A{br}\nN: {chord=Am}{text=慢} ([123:2]) 4 5 6 | {expression=Largo} 1^^ |||',
-  '{4/4}\nN: {text=高处的描述}1ee {mp}2 3 4 | {expression=Andante}{text=继续}1 2 3 4 |||\nB: 1d - - - | 2d - - - |',
+  '{4/4}\nN: {expression="Andante, dolce"}{chord=C}{text="Play softly"} {lg}1 2 3 4{/} |||',
+  '{4/4}\n===A{br}\nN: {chord=Am}{text="慢"} ([123:2]) 4 5 6 | {expression="Largo"} 1^^ |||',
+  '{4/4}\nN: {text="高处的描述"}1ee {mp}2 3 4 | {expression="Andante"}{text="继续"}1 2 3 4 |||\nB: 1d - - - | 2d - - - |',
 ])('keeps one-sided annotation witnesses below the outward placed labels: %s', async source => {
   const { nativeAnnotationTopWitnesses, nativeAnnotationPieces } = await import('./native-annotations.js')
   for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) {

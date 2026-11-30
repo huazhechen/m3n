@@ -22,7 +22,7 @@ it.each([
   expect(mark.top + mark.height).toBeGreaterThan(placed.ink.top - (nativeAttachmentGap()) + 0.1)
 })
 
-it.each(['{text=间奏}2', '{mf}2', '2{tr}'])('ignores the empty span between instrumental parentheses for %s', middle => {
+it.each(['{text="间奏"}2', '{mf}2', '2{tr}'])('ignores the empty span between instrumental parentheses for %s', middle => {
   const textMeasurer = { measureText(text: string, style: {fontSize: number}) {
     const parenthesis = text === '(' || text === ')'
     return { w: [...text].length * style.fontSize * .5, h: style.fontSize * (parenthesis ? 1.3 : .7), baseline: style.fontSize * (parenthesis ? 1.1 : .7) }

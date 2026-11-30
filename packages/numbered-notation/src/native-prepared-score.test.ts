@@ -4,9 +4,9 @@ import { NativeNumberedNotationScore, numberedLayoutQuality, PreparedNumberedNot
 
 describe('prepared export layouts', () => {
   it.each([
-    '{title=旋律}{4/4}\nN: 1 2 3 4 |{br} (5 6) 7 1u |||\nL: 春天 来到 这里',
-    '{title=基本功}{equal-measures=true}{4/4}\nN: ' + '1 2 3 4 |{br} '.repeat(45),
-    '{title=低音}{3/4}\nN: ||: 1 2 3 |{br} 4 5 6 :||\nB: 1d 2d 3d | 4d 5d 6d |',
+    '{title="旋律"}{4/4}\nN: 1 2 3 4 |{br} (5 6) 7 1u |||\nL: 春天 来到 这里',
+    '{title="基本功"}{equal-measures=true}{4/4}\nN: ' + '1 2 3 4 |{br} '.repeat(45),
+    '{title="低音"}{3/4}\nN: ||: 1 2 3 |{br} 4 5 6 :||\nB: 1d 2d 3d | 4d 5d 6d |',
   ])('matches fresh paged and continuous renders across repeated mode changes', source => {
     const document = parseM3NDocument(source)
     const options = { width: 640, pageMargin: 0 }
@@ -40,7 +40,7 @@ describe('prepared export layouts', () => {
     expect(() => renderSharedPreparedNumberedNotationScores(Array(20).fill(prepared[0]))).toThrow('最小核心行距')
   })
   it.each([2, 3])('keeps one N and exactly 1.2N between %i scores, leaving excess space at the page tail', count => {
-    const documents = Array.from({ length: count }, (_, index) => parseM3NDocument(`{title=曲目${index}}{4/4}\nN: 1 2 3 4 |||`))
+    const documents = Array.from({ length: count }, (_, index) => parseM3NDocument(`{title="曲目${index}"}{4/4}\nN: 1 2 3 4 |||`))
     const options = { width: 640, pageMargin: 0 }
     const scores = documents.map(document => new PreparedNumberedNotationScore(document, options))
     const result = renderSharedPreparedNumberedNotationScores(scores)

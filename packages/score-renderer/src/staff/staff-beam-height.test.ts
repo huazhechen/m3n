@@ -10,7 +10,7 @@ it.each([
   '{2/4}\nN: 1ee ((3 2e 2e 2e)) |',
   '{2/4}\nN: 1d ((5 2e 5 5)) |',
   '{4/4}\nN: ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) |',
-  '{4/4}\nN: {text=快速吹吸切换} ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) |',
+  '{4/4}\nN: {text="快速吹吸切换"} ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) ((6 7 6 7)) |',
   '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d |\nL: 啊 啊 啊 啊 啊 啊',
   '{7/4}\nN: 1ee ' + Array(5).fill('((6 7 6 7))').join(' ') + ' 1d |\nL: ' + '啊 '.repeat(22),
 ])('keeps deferred-painting proof points inside the fixed music geometry: %s', source => {

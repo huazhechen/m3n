@@ -30,3 +30,6 @@ export { m3nChord } from './m3n-harmony.js'
 export { planScoreLines, type LineCandidate } from './line-breaking.js'
 export { numberedHeadingLines } from './heading-lines.js'
 export { numberedHeaderContent } from './heading-content.js'
+
+export * from './notation/directives.js'
+export * from './notation/completions.js'

@@ -9,7 +9,7 @@ import { renderNativePages } from './native-svg.js'
 import { nativeVoiceConnectorSvg } from './native-voice-connector.js'
 
 const textMeasurer = new DefaultTextMeasurer()
-const source = '{title=双声部}{4/4}\nN: ' + Array(12).fill('1ee 2 3 4 |').join(' ')
+const source = '{title="双声部"}{4/4}\nN: ' + Array(12).fill('1ee 2 3 4 |').join(' ')
   + '\nL: ' + '春风又绿江南岸'.repeat(6)
   + '\nB: ' + Array(12).fill('[1dd 3d 5d:h]^ 5dd^ |').join(' ')
 

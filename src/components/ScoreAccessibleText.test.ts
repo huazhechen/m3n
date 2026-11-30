@@ -26,7 +26,7 @@ describe('accessible reading structure', () => {
 
   it('offers expandable reading and escaped text without live announcements or per-note tab stops', () => {
     const html = renderToStaticMarkup(createElement(ScoreAccessibleText, {
-      score: parseM3NDocument('{title=曲谱 <示例>}{2/4}\nN: 1 2 |||\nL: 春天'),
+      score: parseM3NDocument('{title="曲谱 <示例>"}{2/4}\nN: 1 2 |||\nL: 春天'),
       notationMode: 'movable', transpose: 0, tempoScale: 1,
     }))
     expect(html).toContain('class="score-accessible-text"')
@@ -41,7 +41,7 @@ describe('accessible reading structure', () => {
     expect(html).not.toMatch(/aria-hidden|aria-live|tabindex|display:none|role="img"|<select|<svg|<details open/)
   })
   it('keeps incomplete editor input from breaking the reader', () => {
-    const score = parseM3NDocument('{title=尚未写完}\nN: (')
+    const score = parseM3NDocument('{title="尚未写完"}\nN: (')
     const html = renderToStaticMarkup(createElement(ScoreAccessibleText, { score, notationMode: 'movable', transpose: 0, tempoScale: 1 }))
     expect(html).toContain('尚未写完，无障碍读谱')
     expect(html).not.toContain('<li>')

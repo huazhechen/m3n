@@ -19,7 +19,7 @@ describe('display-only tied note reduction', () => {
     ['3/4', '1~1~1', [3]],
     ['4/4', '[135:h]~ [531:h] 2^', [2, 2]],
     ['4/4', '1 1 2^', [1, 1, 2]],
-    ['4/4', '1~ {text=从此}1 2^', [1, 1, 2]],
+    ['4/4', '1~ {text="从此"}1 2^', [1, 1, 2]],
     ['4/4', '{lg}1~1{/} 2 3', [1, 1, 1, 1]],
   ] as const)('keeps readable beats and event boundaries in %s: %s', (meter, music, durations) => {
     const score = analyzeM3N(`{${meter}}\nN: ${music} |||`).score

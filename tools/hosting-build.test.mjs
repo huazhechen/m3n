@@ -51,7 +51,7 @@ test('unlisted works stay outside the public catalog and book and preserve code 
     }
     const empty = await compile()
     assert.deepEqual(empty.works, [])
-    const source = '{title=Private work}{key=C#}{4/4}\nN: 1 2 3 4 |||'
+    const source = '{title="Private work"}{key=C#}{4/4}\nN: 1 2 3 4 |||'
     await writeFile(join(root, 'src/works/medley.m3n'), source)
     const added = await compile()
     assert.deepEqual(added.js, empty.js)
@@ -74,7 +74,7 @@ test('score edits, additions, book metadata and font updates preserve every Java
     await writeFile(join(root, 'main.js'), `import scores, { initializeCatalog, loadScoreSource } from 'virtual:m3n-score-catalog'; initializeCatalog().then(() => console.log(scores, loadScoreSource));`)
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[]')
     await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book"}')
-    await writeFile(join(root, 'src/scores/one.m3n'), '{title=One}\n{1=C}\n{4/4}\n1 2 3 4 |||\n')
+    await writeFile(join(root, 'src/scores/one.m3n'), '{title="One"}\n{1=C}\n{4/4}\n1 2 3 4 |||\n')
     const compile = async () => {
       await build({ root, configFile: false, base: '/score/', plugins: [scoreCatalogPlugin()], logLevel: 'silent', build: { assetsDir: 'assets' } })
       const files = await readdir(join(root, 'dist/assets'))
@@ -96,12 +96,12 @@ test('score edits, additions, book metadata and font updates preserve every Java
       return { js, catalog }
     }
     const before = await compile()
-    await writeFile(join(root, 'src/scores/one.m3n'), '{title=One revised}\n{1=C}\n{4/4}\n4 3 2 1 |||\n')
+    await writeFile(join(root, 'src/scores/one.m3n'), '{title="One revised"}\n{1=C}\n{4/4}\n4 3 2 1 |||\n')
     const edited = await compile()
     assert.deepEqual(edited.js, before.js)
     assert.notEqual(edited.catalog.bundles.sources.url, before.catalog.bundles.sources.url)
     assert.equal(edited.catalog.bundles.fonts.url, before.catalog.bundles.fonts.url)
-    await writeFile(join(root, 'src/scores/two.m3n'), '{title=Two}\n{1=C}\n{4/4}\n1 1 1 1 |||\n')
+    await writeFile(join(root, 'src/scores/two.m3n'), '{title="Two"}\n{1=C}\n{4/4}\n1 1 1 1 |||\n')
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[{"id":"new","title":"New category","files":["two.m3n"]}]')
     await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book revised"}')
     const added = await compile()

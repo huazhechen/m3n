@@ -7,7 +7,7 @@ import { nativeAttachmentGap, nativeStyle } from './native-style.js'
 
 it.each([24, 32])('derives header gaps from N while attachments follow music size %s', size => {
   const previous = nativeStyle.music
-  const document = parseM3NDocument('{title=标题}{subtitle=副标题}{4/4}\nN: 1{tip} 2 3 4 |||')
+  const document = parseM3NDocument('{title="标题"}{subtitle="副标题"}{4/4}\nN: 1{tip} 2 3 4 |||')
   const measurer = new DefaultTextMeasurer()
   try {
     nativeStyle.music = size

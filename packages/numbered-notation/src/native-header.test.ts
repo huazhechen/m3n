@@ -9,10 +9,10 @@ import { layoutNativeScore } from './native-layout.js';
 import { DefaultTextMeasurer } from './native-measure.js';
 import { NativeNumberedNotationScore } from './native-score.js';
 const measurer = new DefaultTextMeasurer();
-const source = '{title=演奏顺序}{4/4}{order=A,B,C,B,D}\n===A\nN: 1 2 3 4 |\n===B\nN: 5 6 7 1e |\n===C\nN: 1 2 3 4 |\n===D\nN: 5 6 7 1e |||';
+const source = '{title="演奏顺序"}{4/4}{order=A,B,C,B,D}\n===A\nN: 1 2 3 4 |\n===B\nN: 5 6 7 1e |\n===C\nN: 1 2 3 4 |\n===D\nN: 5 6 7 1e |||';
 describe('header text blocks in the native implementation', () => {
     it('keeps prepared header ink identical to the painted primitives across gap probes', () => {
-        const document = parseM3NDocument(source.replace('{title=演奏顺序}', '{title=标题}{subtitle=副标题}{singer=歌手}{composer=作曲者}{arranger=改编者}'));
+        const document = parseM3NDocument(source.replace('{title="演奏顺序"}', '{title="标题"}{subtitle="副标题"}{singer="歌手"}{composer="作曲者"}{arranger="改编者"}'));
         for (const width of [320, 528, 606, 720]) {
             const preparation = new Map<string, unknown>();
             for (const minimumNoteGap of [8, 12, 16]) {
@@ -35,9 +35,9 @@ describe('header text blocks in the native implementation', () => {
     });
 
     it('keeps the configured title gap to side information and the smaller gap to a subtitle', () => {
-        const withoutSubtitle = nativeHeaderGeometry(parseM3NDocument('{title=标题}{4/4}\nN: 1 2 3 4 |||'), 800, 32, measurer);
+        const withoutSubtitle = nativeHeaderGeometry(parseM3NDocument('{title="标题"}{4/4}\nN: 1 2 3 4 |||'), 800, 32, measurer);
         expect(withoutSubtitle.sidesTop - withoutSubtitle.titleBottom).toBeCloseTo(12, 8);
-        const withSubtitle = nativeHeaderGeometry(parseM3NDocument('{title=标题}{subtitle=副标题}{4/4}\nN: 1 2 3 4 |||'), 800, 32, measurer);
+        const withSubtitle = nativeHeaderGeometry(parseM3NDocument('{title="标题"}{subtitle="副标题"}{4/4}\nN: 1 2 3 4 |||'), 800, 32, measurer);
         expect(withSubtitle.sidesTop - withSubtitle.titleBottom).toBeCloseTo(12, 8);
         expect(withSubtitle.subtitleTop - withSubtitle.titleBottom).toBeCloseTo(6, 8);
     });

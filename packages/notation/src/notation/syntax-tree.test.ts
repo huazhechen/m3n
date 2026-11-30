@@ -4,10 +4,10 @@ import { parseM3NSyntaxTree } from './syntax-tree.js'
 
 describe('M3N syntax tree', () => {
   it('preserves every line and provides absolute token spans', () => {
-    const source = '{title=Test}\n=== Verse\nN: 1 2 |\nL: hi |\nnot valid here'
+    const source = '{title="Test"}\n=== Verse\nN: 1 2 |\nL: hi |\nnot valid here'
     const tree = parseM3NSyntaxTree(source)
     expect(tree.lines.map((line) => line.kind)).toEqual(['header', 'section', 'row', 'row', 'unknown'])
-    expect(tree.lines[2]?.row).toMatchObject({ kind: 'melody', content: '1 2 |', contentStart: 26 })
+    expect(tree.lines[2]?.row).toMatchObject({ kind: 'melody', content: '1 2 |', contentStart: source.indexOf('1 2 |') })
     for (const token of tree.tokens) expect(source.slice(token.start, token.end)).toBe(token.raw)
   })
 

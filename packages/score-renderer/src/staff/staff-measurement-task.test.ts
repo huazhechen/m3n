@@ -11,7 +11,7 @@ import { xml } from './layout-svg.js'
 import { paginateStaffRows, staffRowBlock } from './staff-row-pagination.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
-const source = '{title=测量任务}{key=G}{4/4}\nN: 1# (2 3) 4 5 | ([6 7 1e:2]) 2e 3e 4e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |\nL: 春夏秋冬 | 山川天地 |'
+const source = '{title="测量任务"}{key=G}{4/4}\nN: 1# (2 3) 4 5 | ([6 7 1e:2]) 2e 3e 4e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |\nL: 春夏秋冬 | 山川天地 |'
 describe('one staff measurement task', () => {
   it.each([false,true])('keeps exact final geometry independent of previous width measurements and split spans, equal=%s',async equal=>{
     const score=analyzeM3N((equal ? '{equal-measures=true}' : '')+'{4/4}\nN: '+('((1 2 3 4)) ((5 6 7 1e)) ((2e 3e 4e 5e)) ((6e 7e 1ee 2ee)) | ').repeat(6)+'1^^ |||').score
