@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { TopNav } from '../components/TopNav'
-import { PracticeMetronome } from '../lib/practice-metronome'
+import { PracticeMetronome, type BeatSound } from '../lib/practice-metronome'
 import { addPracticeTime, formatPracticeTime, localDay, PRACTICE_TIME_KEY, readPracticeDays } from '../lib/practice-time'
 import '../styles/tools.css'
+
+const BEAT_LABELS: Record<BeatSound, string> = { strong: '重', weak: '轻', silent: '无' }
+const NEXT_BEAT: Record<BeatSound, BeatSound> = { strong: 'weak', weak: 'silent', silent: 'strong' }
 
 const TEMPO_KEY = 'm3n:metronome-bpm'
 
@@ -14,7 +17,7 @@ function readTempo() {
   return 60
 }
 
-function defaultAccents(beats: number) { return Array.from({ length: beats }, (_, index) => index === 0 || (beats === 6 && index === 3)) }
+function defaultAccents(beats: number): BeatSound[] { return Array.from({ length: beats }, (_, index): BeatSound => index === 0 || (beats === 6 && index === 3) ? 'strong' : 'weak') }
 
 function TempoStepButton({ direction, disabled, onStep }: { direction: -1 | 1; disabled: boolean; onStep: () => void }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -63,7 +66,7 @@ function TempoStepButton({ direction, disabled, onStep }: { direction: -1 | 1; d
 
 export function MetronomePage() {
   const [bpm, setBpm] = useState(readTempo)
-  const [accents, setAccents] = useState(defaultAccents(4))
+  const [accents, setAccents] = useState<BeatSound[]>(defaultAccents(4))
   const [running, setRunning] = useState(false)
   const [starting, setStarting] = useState(false)
   const [activeBeat, setActiveBeat] = useState(-1)
@@ -154,8 +157,8 @@ export function MetronomePage() {
         <TempoStepButton direction={1} disabled={bpm >= 360} onStep={() => setBpm(current => Math.min(360, current + 1))} />
       </div>
       <label className="metronome-slider">速度<input aria-label="速度" type="range" min="10" max="360" step="1" value={bpm} onChange={event => setBpm(Number(event.target.value))} /></label>
-      <div className="metronome-meters" role="group" aria-label="拍型">{[2, 4, 3, 6].map(beats => <button key={beats} type="button" aria-pressed={accents.length === beats} onClick={() => { setAccents(defaultAccents(beats)); setActiveBeat(-1) }}>{beats} 拍</button>)}</div>
-      <div className="metronome-beats" role="group" aria-label="重音设置">{accents.map((accent, index) => <button key={index} type="button" aria-label={`第 ${index + 1} 拍重音`} aria-pressed={accent} data-active={running && activeBeat === index} onClick={() => setAccents(current => current.map((value, beat) => beat === index ? !value : value))}>{index + 1}<span>{accent ? '重' : '轻'}</span></button>)}</div>
+      <div className="metronome-meters" role="group" aria-label="拍型">{[2, 3, 4, 6].map(beats => <button key={beats} type="button" aria-pressed={accents.length === beats} onClick={() => { setAccents(defaultAccents(beats)); setActiveBeat(-1) }}>{beats} 拍</button>)}</div>
+      <div className="metronome-beats" role="group" aria-label="每拍声音设置">{accents.map((accent, index) => <button key={index} type="button" aria-label={`第 ${index + 1} 拍：${BEAT_LABELS[accent]}，点击切换为${BEAT_LABELS[NEXT_BEAT[accent]]}`} data-sound={accent} data-active={running && activeBeat === index} onClick={() => setAccents(current => current.map((value, beat) => beat === index ? NEXT_BEAT[value] : value))}>{index + 1}<span>{BEAT_LABELS[accent]}</span></button>)}</div>
       <button className="metronome-start" type="button" disabled={starting} onClick={() => { if (running) stop(); else void start() }}>{starting ? '启动中…' : running ? '暂停' : '开始'}</button>
       {error && <p role="alert">{error}</p>}
       <div className="practice-totals"><div>今日练习<strong aria-label="今日练习时长">{formatPracticeTime(days[today] ?? 0)}</strong></div><div>累计练习<strong aria-label="累计练习时长">{formatPracticeTime(Object.values(days).reduce((sum, duration) => sum + duration, 0))}</strong></div></div>

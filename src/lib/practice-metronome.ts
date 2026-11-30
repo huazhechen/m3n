@@ -1,8 +1,10 @@
-export type MetronomeSettings = { bpm: number; accents: boolean[] }
+import { MediaMetronome } from './media-metronome'
+import { fillMetronomeBar, type MetronomeSettings } from './metronome-sound'
+export type { BeatSound, MetronomeSettings } from './metronome-sound'
 type Loop = { source: AudioBufferSourceNode; time: number; beatDuration: number; firstBeat: number; beats: number }
 
 /** The audio thread loops a whole bar, even when background JS timers are throttled. */
-export class PracticeMetronome {
+class WebAudioMetronome {
   private context: AudioContext
   private animation = 0
   private startedAt: number | null = null
@@ -60,14 +62,7 @@ export class PracticeMetronome {
     const beats = this.settings.accents.length
     const buffer = this.context.createBuffer(1, beatFrames * beats, sampleRate)
     const data = buffer.getChannelData(0)
-    for (let beat = 0; beat < beats; beat++) {
-      const frequency = this.settings.accents[beat] ? 1500 : 900
-      for (let frame = 0; frame < Math.ceil(.085 * sampleRate); frame++) {
-        const seconds = frame / sampleRate
-        const gain = seconds < .002 ? seconds / .002 : seconds < .02 ? 1 : Math.pow(.001, (Math.min(seconds, .08) - .02) / .06)
-        data[beat * beatFrames + frame] = Math.sin(2 * Math.PI * frequency * seconds) * gain
-      }
-    }
+    fillMetronomeBar(data, this.settings, sampleRate)
     const source = this.context.createBufferSource()
     source.buffer = buffer
     source.loop = true
@@ -89,4 +84,20 @@ export class PracticeMetronome {
     this.context.onstatechange = null
     void this.context.close().catch(() => {})
   }
+}
+
+/** iPadOS can suspend Web Audio in the background; native media owns its playback. */
+export class PracticeMetronome {
+  private player: WebAudioMetronome | MediaMetronome
+  constructor(settings: MetronomeSettings, onBeat: (beat: number) => void, onInterrupted: () => void = () => {}) {
+    const appleMobile = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+    this.player = appleMobile || typeof AudioContext === 'undefined'
+      ? new MediaMetronome(settings, onBeat, onInterrupted)
+      : new WebAudioMetronome(settings, onBeat, onInterrupted)
+  }
+  start() { return this.player.start() }
+  update(settings: MetronomeSettings) { this.player.update(settings) }
+  get elapsedSeconds() { return this.player.elapsedSeconds }
+  get running() { return this.player.running }
+  stop() { this.player.stop() }
 }

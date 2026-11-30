@@ -35,7 +35,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('keeps an entire accented bar looping without JS timers or animation callbacks', async () => {
   const beat = vi.fn()
-  const engine = new PracticeMetronome({ bpm: 120, accents: [true, false, true] }, beat)
+  const engine = new PracticeMetronome({ bpm: 120, accents: ['strong', 'weak', 'strong'] }, beat)
   await engine.start()
   const context = FakeContext.latest
   const source = context.sources[0]!
@@ -57,25 +57,25 @@ it('keeps an entire accented bar looping without JS timers or animation callback
 })
 
 it('switches tempo on the next audible beat, replaces queued edits and resets new meters', async () => {
-  const engine = new PracticeMetronome({ bpm: 120, accents: [true, false, false, false] }, vi.fn())
+  const engine = new PracticeMetronome({ bpm: 120, accents: ['strong', 'weak', 'weak', 'weak'] }, vi.fn())
   await engine.start()
   const context = FakeContext.latest
   context.currentTime = .2
-  engine.update({ bpm: 240, accents: [true, false, false, false] })
+  engine.update({ bpm: 240, accents: ['strong', 'weak', 'weak', 'weak'] })
   expect(context.sources[1]!.start).toHaveBeenCalledWith(.53, .25)
   expect(context.sources[0]!.stop).toHaveBeenLastCalledWith(.53)
-  engine.update({ bpm: 180, accents: [true, false, false] })
+  engine.update({ bpm: 180, accents: ['strong', 'weak', 'weak'] })
   expect(context.sources[1]!.stop).toHaveBeenCalledWith()
   expect(context.sources[2]!.start).toHaveBeenCalledWith(.53, 0)
   context.currentTime = .7
-  engine.update({ bpm: 180, accents: [false, true, false] })
+  engine.update({ bpm: 180, accents: ['weak', 'strong', 'weak'] })
   expect(context.sources[3]!.start).toHaveBeenCalledWith(.53 + 1 / 3, 1 / 3)
   engine.stop()
 })
 
 it('reports audio interruption immediately and does not count suspended wall time', async () => {
   const interrupted = vi.fn()
-  const engine = new PracticeMetronome({ bpm: 60, accents: [true, false] }, vi.fn(), interrupted)
+  const engine = new PracticeMetronome({ bpm: 60, accents: ['strong', 'weak'] }, vi.fn(), interrupted)
   await engine.start()
   const context = FakeContext.latest
   context.currentTime = 2.03
@@ -86,4 +86,22 @@ it('reports audio interruption immediately and does not count suspended wall tim
   expect(engine.elapsedSeconds).toBeCloseTo(2)
   engine.stop()
   expect(context.onstatechange).toBeNull()
+})
+
+it('leaves silent beats entirely empty while preserving their duration and beat position', async () => {
+  const onBeat = vi.fn()
+  let animate: FrameRequestCallback | undefined
+  vi.stubGlobal('requestAnimationFrame', vi.fn(callback => { animate = callback; return 1 }))
+  const engine = new PracticeMetronome({ bpm: 120, accents: ['strong', 'silent', 'weak'] }, onBeat)
+  await engine.start()
+  const context = FakeContext.latest
+  const source = context.sources[0]!
+  const data = source.buffer.getChannelData()
+  expect(source.buffer.duration).toBe(1.5)
+  expect(data.slice(24000, 48000).every(sample => sample === 0)).toBe(true)
+  context.currentTime = .6
+  animate!(0)
+  expect(onBeat).toHaveBeenLastCalledWith(1)
+  expect(engine.elapsedSeconds).toBeCloseTo(.57)
+  engine.stop()
 })
