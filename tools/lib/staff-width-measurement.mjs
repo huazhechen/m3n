@@ -3,7 +3,7 @@ import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
 import { a4SourcePageHeight } from '@m3n/score-renderer'
 import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } from './staff-ink-collisions.mjs'
-import { numberedLayoutScore, WidthSearchPruned } from '../scorebook-width.mjs'
+import { WidthSearchPruned } from '../scorebook-width.mjs'
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */
@@ -24,18 +24,18 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
     if (!auditLayout && minimumQuality !== undefined && !render.canBeatPageQuality(maximumPageCount, minimumQuality)) throw new WidthSearchPruned()
     const info=auditLayout ? render.layoutInfo() : render.measurementInfo()
     const pageCount=render.pageCount(true)
-    return {info,pageCount,qualityScore:numberedLayoutScore({width,...info.quality})}
+    return {info,pageCount}
   })
   } catch (error) {
     if (error.code === 'M3N_WIDTH_QUALITY_PRUNED') throw new WidthSearchPruned()
     throw error
   }
-  const {info,pageCount,qualityScore}=measured
+  const {info,pageCount}=measured
   const { lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity } = info.quality
   timings.layoutMs = performance.now() - started
   if (!auditLayout) {
     timings.totalMs = performance.now() - started
-    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: info.rows, outside: [], overlaps: [], ...info.quality, lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity, qualityScore, timings }
+    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: info.rows, outside: [], overlaps: [], ...info.quality, lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity, timings }
   }
   let stage = performance.now()
   const pages = render(true)
@@ -65,6 +65,6 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
     timings.geometryMs = performance.now() - stage
     timings.totalMs = performance.now() - started
     return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: info.lines.length, outside, overlaps, lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity,
-      ...info.quality, qualityScore, timings }
+      ...info.quality, timings }
   } finally { host.remove() }
 }

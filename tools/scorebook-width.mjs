@@ -1,6 +1,6 @@
 import { exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
 export { exactScoreWidthPolicy }
-import { scoreHorizontalQuality, scoreNumberedFontCost, scorePageCost } from '@m3n/numbered-notation/layout-quality'
+import { scoreNumberedFontCost, scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 
 const config = scoreLayoutConfig.pageWidth
@@ -10,16 +10,8 @@ export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum =
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
 export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-6-v110-exact-adaptive-plans`
 const safe = c => !c.error && c.pageCount > 0 && !c.outside.length && !c.overlaps.length
-function spacingLayoutScore(candidate) {
-  if (candidate.totalCost !== undefined) return 1 / (1 + candidate.totalCost)
-  if (candidate.qualityScore !== undefined) return candidate.qualityScore
-  const variation = candidate.lineDensityVariation ?? 0
-  const slack = candidate.lastLineSlack ?? 0
-  return scoreHorizontalQuality(candidate.width, { lineDensityVariation: variation, lastLineSlack: slack, lineStretchPenalty: candidate.lineStretchPenalty })
-}
 export function numberedLayoutScore(candidate) {
-  const spacingCost = candidate.totalCost ?? 1 / spacingLayoutScore(candidate) - 1
-  return 1 / (1 + spacingCost + scorePageCost(candidate.pageCount ?? 1))
+  return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount))
 }
 // Both notations combine paper, spacing and font costs.
 export const compareWidthMeasurements = (a, b) => numberedLayoutScore(b) - numberedLayoutScore(a) || a.width - b.width
@@ -27,14 +19,11 @@ export const compareWidthMeasurements = (a, b) => numberedLayoutScore(b) - numbe
 export class WidthSearchPruned extends Error {}
 
 // Nonnegative spacing and paper costs give a safe font-plus-page lower bound.
-export function widthQualityUpperBound(width, numbered) {
-  const legacy = (widthMinimum / width) ** 2
-  const additive = 1 / (1 + scoreNumberedFontCost(width))
-  // Shared averaged scores lack a notation tag: use a bound safe for both.
-  return numbered === true ? additive : numbered === false ? legacy : Math.max(legacy, additive)
+export function widthQualityUpperBound(width) {
+  return 1 / (1 + scoreNumberedFontCost(width))
 }
 export function widthCannotWin(width, best, minimumPageCount = 1) {
-  return Boolean(best && 1 / (1 / widthQualityUpperBound(width, best.totalCost !== undefined ? true : undefined) + scorePageCost(minimumPageCount)) < numberedLayoutScore(best))
+  return Boolean(best && 1 / (1 / widthQualityUpperBound(width) + scorePageCost(minimumPageCount)) < numberedLayoutScore(best))
 }
 
 export function chooseBestWidth(candidates) {

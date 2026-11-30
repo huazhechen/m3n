@@ -135,7 +135,7 @@ export async function optimalPages(source) {
   const summarize = (candidate, displayedEvents, search) => ({ width: candidate.width,
     pages: candidate.pageCount, rows: candidate.rows, displayedEvents,
     outside: candidate.outside, overlaps: candidate.overlaps, requests: search.candidates.length,
-    candidates: search.candidates.map(({ width, pageCount, rows, qualityScore, error }) => ({ width, pages: pageCount, rows, qualityScore, ...(error ? { error } : {}) })) })
+    candidates: search.candidates.map(({ width, pageCount, rows, totalCost, error }) => ({ width, pages: pageCount, rows, totalCost, ...(error ? { error } : {}) })) })
   return { numbered: summarize(numbered.candidate, numbered.prepared.layoutInfo().displayedEvents, numberedSearch),
     staff: summarize(staff, staffPrepared.layoutInfo().displayedEvents, staffSearch) }
 }

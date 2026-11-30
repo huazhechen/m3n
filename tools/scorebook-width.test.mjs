@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, probeWidthCandidates, selectBestWidth } from './scorebook-width.mjs'
+import { scorePageCost, scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
+import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, widthQualityUpperBound, probeWidthCandidates, selectBestWidth } from './scorebook-width.mjs'
 import { packScorebook, optimizeScorebook, reorderForSharing, sharedPreferredWidth, sharedScoreGap, sharedWidthMaximum, sharedWidthCandidates, refineSharedWidths } from './scorebook-packing.mjs'
 
 const fullWidthOrder = [...widthCandidates, ...Array.from({ length: 33 }, (_, index) => 528 + index * 6).filter(width => !widthCandidates.includes(width))]
@@ -15,30 +15,25 @@ test('a failed search preserves the engraving error for the reader', async () =>
     /没有可用的排版候选。 单个五线谱谱行超过页面高度。/)
 })
 test('minimize combined paper and reading cost, excluding unsafe renders', () => {
-  const candidate = (width, pageCount, extra = {}) => ({ width, pageCount, outside: [], overlaps: [], ...extra })
-  const chosen = candidate(700, 1, { qualityScore: .9 })
+  const candidate = (width, pageCount, extra = {}) => ({ width, pageCount, totalCost: scoreNumberedFontCost(width), outside: [], overlaps: [], ...extra })
+  const chosen = candidate(700, 1, { totalCost: .1 })
   assert.equal(chooseBestWidth([
-    candidate(720, 2), candidate(710, 1, { qualityScore: .8, overlaps: ['lyric'] }), candidate(690, 1, { outside: ['note'] }),
-    { width: 650, error: 'render failed' }, candidate(800, 1), candidate(700, 1, { qualityScore: .7 }), chosen,
+    candidate(720, 2), candidate(710, 1, { totalCost: .2, overlaps: ['lyric'] }), candidate(690, 1, { outside: ['note'] }),
+    { width: 650, error: 'render failed' }, candidate(800, 1), candidate(700, 1, { totalCost: .3 }), chosen,
   ]), chosen)
   assert.equal(chooseBestWidth([{ width: 720, error: 'render failed' }]), null)
 })
 
-test('larger type outweighs a small density improvement without adding pages', async () => {
-  // Real-font metrics from 你是我心爱的姑娘: seven rows at 738px used to
-  // beat eight rows at 702px despite its smaller displayed type.
-  const measure = async width => ({ width, rows: width >= 738 ? 7 : 8,
-    pageCount: width < 702 ? 2 : 1, outside: [], overlaps: [], lastLineSlack: 0,
-    lineDensityVariation: width >= 738 ? .051956 : .118302 })
-  const { best } = await selectBestWidth(measure)
-  assert.equal(best.width, 702)
-  assert.equal(best.pageCount, 1)
-  assert.equal(chooseBestWidth([await measure(576), await measure(738)]).width, 738)
-  // Font size has more weight, but a severely uneven layout can still lose.
-  assert.equal(chooseBestWidth([{ ...await measure(702), lineDensityVariation: 1 }, await measure(738)]).width, 738)
+test('font cost outweighs small spacing improvements while severe spacing can lose', () => {
+  const measure = (width, spacingCost, pageCount = 1) => ({ width, rows: 4, pageCount,
+    outside: [], overlaps: [], totalCost: scoreNumberedFontCost(width) + spacingCost })
+  const narrow = measure(600, .12), wide = measure(624, .05)
+  assert.equal(chooseBestWidth([narrow, wide]), narrow)
+  assert.equal(chooseBestWidth([measure(600, 1), wide]), wide)
+  assert.equal(chooseBestWidth([measure(576, 0, 2), wide]), wide)
 })
 
-const candidate = (width, naturalHeight, pageCount = 1, extra = {}) => ({ width, naturalHeight, pageCount, rows: 2, outside: [], overlaps: [],
+const candidate = (width, naturalHeight, pageCount = 1, extra = {}) => ({ width, naturalHeight, pageCount, rows: 2, totalCost: scoreNumberedFontCost(width), outside: [], overlaps: [],
   ...extra })
 const entry = (title, candidates, extra = {}) => ({ title, section: 'basics', candidates, ...extra })
 
@@ -55,7 +50,7 @@ test('shared widths stop at 624px while solo selection can still choose 720px', 
   assert.equal(sharedWidthMaximum, 624)
   assert.deepEqual(sharedWidthCandidates, Array.from({ length: 17 }, (_, index) => 528 + index * 6))
   const entries = ['A', 'B'].map(title => entry(title, widthCandidates.map(width => candidate(width, 250, 1,
-    { qualityScore: width === 720 ? 10 : width === 696 ? 8 : width === 576 ? 2 : 1 }))))
+    { totalCost: width === 720 ? 1 : width === 696 ? 1.1 : width === 576 ? 2 : 3 }))))
   assert.equal(chooseBestWidth(entries[0].candidates).width, 720)
   assert.equal(packScorebook(entries)[0].width, 576)
   assert.equal(optimizeScorebook(entries, new Set(['basics'])).groups[0].width, 576)
@@ -71,7 +66,7 @@ test('nonmonotonic layouts can share at 600px despite failing at 624px', () => {
 
 test('a shared page can use 624px when it scores highest', () => {
   const entries = ['A', 'B'].map(title => entry(title, widthCandidates.map(width => candidate(width, 250, 1,
-    { qualityScore: width === 624 ? 2 : .5 })) ))
+    { totalCost: width === 624 ? .3 : 2 })) ))
   assert.equal(packScorebook(entries)[0].width, 624)
   entries[1].candidates.find(item => item.width === 624).outside.push('ink')
   assert.equal(packScorebook(entries).length, 1)
@@ -109,7 +104,7 @@ test('search selects a level across a page-count transition', async () => {
 
 test('scoring checks every formal width and chooses the best composite score', async () => {
   const result = await probeWidthCandidates(async width => candidate(width, 100, 1,
-    { qualityScore: width === 648 ? 2 : .5 }))
+    { totalCost: width === 648 ? .5 : 2 }))
   assert.deepEqual(result.candidates.map(item => item.width), fullWidthOrder)
   assert.equal(chooseBestWidth(result.candidates).width, 648)
   assert.equal(result.renderCache.uniqueWidths, 33)
@@ -231,7 +226,7 @@ test('search visits coarse levels once before filling the complete fine grid', a
   const measured = []
   const result = await selectBestWidth(async width => {
     measured.push(width)
-    return candidate(width, 100, 1, { qualityScore: width === 648 ? 2 : 1 })
+    return candidate(width, 100, 1, { totalCost: width === 648 ? .5 : 2 })
   })
   assert.deepEqual(measured, fullWidthOrder)
   assert.equal(result.best.width, 648)
@@ -249,8 +244,8 @@ test('cancellation between levels stops further measurements', async () => {
 })
 
 test('shared packing includes isolated winners outside the coarse winner neighborhood', () => {
-  const entries = ['A', 'B'].map(title => entry(title, widthCandidates.map(width => candidate(width, 250))))
-  for (const work of entries) work.candidates.push(candidate(618, 250, 1, { qualityScore: 100 }))
+  const entries = ['A', 'B'].map(title => entry(title, widthCandidates.map(width => candidate(width, 250, 1, { totalCost: 2 }))))
+  for (const work of entries) work.candidates.push(candidate(618, 250, 1, { totalCost: .3 }))
   assert.equal(packScorebook(entries)[0].width, 618)
   assert(sharedWidthCandidates.every(width => width % 6 === 0 && width <= 624))
 })
@@ -261,7 +256,7 @@ for (const coarseBest of [528, 648, 720]) {
     const measured = []
     const result = await selectBestWidth(async width => {
       measured.push(width)
-      return candidate(width, 100, 1, { qualityScore: width === fineBest ? 3 : width === coarseBest ? 2 : 1 })
+      return candidate(width, 100, 1, { totalCost: width === fineBest ? 1 : width === coarseBest ? 2 : 3 })
     })
     assert.deepEqual(measured.slice(0, widthCandidates.length), widthCandidates)
     assert.equal(new Set(measured).size, measured.length)
@@ -273,7 +268,7 @@ for (const coarseBest of [528, 648, 720]) {
 
 test('refinement preserves page-count priority and excludes unsafe fine candidates', async () => {
   const result = await selectBestWidth(async width => candidate(width, 100, width === 654 ? 2 : 1,
-    { qualityScore: width === 654 || width === 660 ? 100 : width === 648 ? 2 : 1,
+    { totalCost: width === 654 || width === 660 ? .5 : width === 648 ? 1 : 2,
       overlaps: width === 660 ? ['lyric'] : [] }))
   assert.equal(result.best.width, 648)
 })
@@ -289,13 +284,13 @@ test('cancellation during refinement stops immediately', async () => {
 })
 
 const refinementEntries = () => ['A', 'B'].map(title => entry(title, widthCandidates.map(width =>
-  candidate(width, 300, 1, { qualityScore: width === 720 ? 10 : width === 600 ? 2 : 1 }))))
+  candidate(width, 300, 1, { totalCost: width === 720 ? 1 : width === 600 ? 2 : 3 }))))
 
 test('sharing measures the complete grid and preserves independent solo candidates', async () => {
   const entries = refinementEntries(), original = structuredClone(entries), requests = []
   await refineSharedWidths(entries, async (work, width) => {
     requests.push(`${work.title}:${width}`)
-    return candidate(width, 300, 1, { qualityScore: width === 606 ? 3 : 1 })
+    return candidate(width, 300, 1, { totalCost: width === 606 ? 1.5 : 3 })
   })
   assert.equal(new Set(requests).size, requests.length)
   assert.equal(requests.length, 24)
@@ -310,7 +305,7 @@ test('every member must pass page count, capacity and safety checks at a refined
   for (const invalid of [{ pageCount: 2 }, { overlaps: ['lyric'] }, { naturalHeight: 900 }]) {
     const entries = refinementEntries()
     await refineSharedWidths(entries, async (work, width) => candidate(width, 300, 1,
-      { qualityScore: width === 606 ? 3 : 1, ...(work.title === 'B' && width === 606 ? invalid : {}) }))
+      { totalCost: width === 606 ? 1.5 : 3, ...(work.title === 'B' && width === 606 ? invalid : {}) }))
     assert.equal(packScorebook(entries)[0].width, 600)
   }
 })
@@ -333,7 +328,7 @@ test('shared search includes distant groups and solo-only works but respects cha
 test('shared refinement is bounded by 528–624px and propagates cancellation', async () => {
   for (const winner of [528, 624]) {
     const entries = refinementEntries()
-    for (const work of entries) for (const c of work.candidates) c.qualityScore = c.width === winner ? 2 : 1
+    for (const work of entries) for (const c of work.candidates) c.totalCost = c.width === winner ? .3 : 2
     const widths = []
     await refineSharedWidths(entries, async (_work, width) => { widths.push(width); return candidate(width, 300) })
     assert(widths.length > 0)
@@ -348,18 +343,18 @@ test('shared refinement is bounded by 528–624px and propagates cancellation', 
 test('quality bounds prune only certified losers, including nonmonotonic pagination and narrow refinement wins', async () => {
   for (const winner of [528, 552, 624, 744]) {
     const measure = async width => candidate(width, 200, width < winner || width === winner + 6 ? 2 : 1,
-      { lineDensityVariation: width === winner - 6 ? .01 : .15, lastLineSlack: .1 })
+      { totalCost: scoreNumberedFontCost(width) + (width === winner - 6 ? .01 : .15) })
     const exhaustive = await selectBestWidth(measure)
     const pruned = await selectBestWidth(measure, { prune: true })
     assert.deepEqual(pruned.best, exhaustive.best)
     assert(pruned.renderCache.requests <= exhaustive.renderCache.requests)
     for (const width of pruned.renderCache.skippedWidths) {
-      assert((528 / width) ** 2 < numberedLayoutScore(pruned.best))
+      assert(widthQualityUpperBound(width) < numberedLayoutScore(pruned.best))
     }
   }
   // One-page incumbents cannot certify a wider width with an equal upper bound.
   const ties = await selectBestWidth(async width => candidate(width, 200, 1,
-    { qualityScore: width === 528 ? (528 / 552) ** 2 : (528 / width) ** 2 }), { prune: true })
+    { totalCost: scoreNumberedFontCost(width === 528 ? 552 : width) }), { prune: true })
   assert(ties.candidates.some(c => c.width === 552))
   const multi = await selectBestWidth(async width => candidate(width, undefined, 2), { prune: true })
   assert.equal(multi.renderCache.skippedWidths.length, 0)
@@ -394,8 +389,7 @@ test('lazy solo and shared searches preserve exhaustive packing across adversari
     const tables = Array.from({ length: 6 }, () => new Map(Array.from({ length: 33 }, (_, i) => {
       const width = 528 + 6 * i
       return [width, candidate(width, 80 + random() * 470, random() < .2 ? 2 : 1, {
-        lineDensityVariation: random() * .4, lastLineSlack: random() * .5,
-        lineStretchPenalty: random() * .06, overlaps: random() < .03 ? ['ink'] : [],
+        totalCost: scoreNumberedFontCost(width) + random() * 2, overlaps: random() < .03 ? ['ink'] : [],
       })]
     })))
     const full = [], lazy = [], requests = new Set()
@@ -428,7 +422,7 @@ test('lazy solo and shared searches preserve exhaustive packing across adversari
 test('measurement rejection preserves request counts and cancellation', async () => {
   const result = await selectBestWidth(async width => {
     if (width !== 528 && width !== 534) throw new WidthSearchPruned()
-    return candidate(width, 200, 1, { lineDensityVariation: .5 })
+    return candidate(width, 200, 1, { totalCost: scoreNumberedFontCost(width) + .5 })
   }, { prune: true })
   assert.equal(result.best.width, 528)
   assert.equal(result.candidates.length, 2)

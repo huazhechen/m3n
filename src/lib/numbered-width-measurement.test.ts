@@ -7,7 +7,7 @@ vi.mock('@m3n/numbered-notation', () => ({
     static measure(...args: unknown[]) { mocks.measure(...args); return new this(...args) }
     pageCount = 1
     systemCount = 12
-    quality = { lineDensityVariation: .1, lastLineSlack: .2 }
+    quality = { totalCost: .2 }
     continuousHeight = mocks.height
     renderPaged = mocks.render
     renderContinuous = mocks.render
@@ -24,7 +24,7 @@ it('production selection runs the layout while skipping SVG generation, DOM moun
   expect(mocks.measure).toHaveBeenCalledExactlyOnceWith(score, { width: 560, pageMargin: 0 }, undefined, undefined, undefined)
   expect(mocks.layout).toHaveBeenCalledExactlyOnceWith(score, { width: 560, pageMargin: 0 }, undefined, undefined, undefined)
   expect(candidate).toMatchObject({ width: 560, pageCount: 1, rows: 12, naturalHeight: 666 })
-  expect(candidate.qualityScore).toBeCloseTo((528 / 560) ** 2 / 1.2)
+  expect(candidate.totalCost).toBe(.2)
   expect(mocks.render).not.toHaveBeenCalled()
   expect(mocks.inspect).not.toHaveBeenCalled()
   expect(candidate.timings).not.toHaveProperty('svgRenderMs')

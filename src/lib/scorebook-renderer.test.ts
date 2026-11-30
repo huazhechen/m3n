@@ -60,7 +60,7 @@ it('retains the solo winner through supplemental widths and consumes it once', a
   const measured = Object.assign(vi.fn(() => [{ outerHTML: '<svg />' }]), { continuousHeight: () => 200, pageCount: () => 1 })
   mocks.measure.mockImplementation(async (_document, width, _settings, _signal, options) => {
     options.onPrepared(measured)
-    return { width, pageCount: 1, rows: 4, qualityScore: width / 1000, timings: {} }
+    return { width, pageCount: 1, rows: 4, totalCost: 1000 / width, timings: {} }
   })
   const renderer = await prepareScorebookRenderer({ notationMode: 'staff', measureNumbers: false }, new AbortController().signal, false)
   const document = {} as ScoreDocument

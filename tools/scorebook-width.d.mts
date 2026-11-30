@@ -13,23 +13,22 @@ export type WidthMeasurement = {
   meanLineDensity?: number
   lineStretchPenalty?: number
   lastLineSlack?: number
-  qualityScore?: number
   lineStretchCost?: number
   lineUniformityCost?: number
   layoutCost?: number
   fontSizeCost?: number
   verticalCost?: number
-  totalCost?: number
+  totalCost: number
 }
 export const widthMinimum: number, widthMaximum: number, widthStep: number
 export const widthCandidates: number[]
 export const widthSearchStrategy: string
 export function compareWidthMeasurements(a: WidthMeasurement, b: WidthMeasurement): number
 export function chooseBestWidth(candidates: WidthMeasurement[]): WidthMeasurement | null
-export function numberedLayoutScore(candidate: Pick<WidthMeasurement, 'width' | 'totalCost' | 'lineDensityVariation' | 'lastLineSlack' | 'lineStretchPenalty' | 'qualityScore'>): number
+export function numberedLayoutScore(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>): number
 export class WidthSearchPruned extends Error { timings?: Record<string, number | Record<string, number>> }
-export function widthQualityUpperBound(width: number, numbered?: boolean): number
-export function widthCannotWin(width: number, best: Pick<WidthMeasurement, "width" | "totalCost" | "pageCount" | "qualityScore" | "lineDensityVariation" | "lastLineSlack" | "lineStretchPenalty"> | null, minimumPageCount?:number): boolean
+export function widthQualityUpperBound(width: number): number
+export function widthCannotWin(width: number, best: Pick<WidthMeasurement, "totalCost" | "pageCount"> | null, minimumPageCount?:number): boolean
 export type PreparedWidthCandidate = {
   rowCount?: number
   horizontalLowerBound?: number

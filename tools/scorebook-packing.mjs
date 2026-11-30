@@ -1,5 +1,5 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
-import { chooseBestWidth, numberedLayoutScore, widthMinimum } from './scorebook-width.mjs'
+import { chooseBestWidth, widthMinimum } from './scorebook-width.mjs'
 
 // Admission is measured at minimum N; final rendering fits one N for the group.
 export const sharedScoreGap = scoreLayoutConfig.scorebook.sharedScoreGap
@@ -26,12 +26,9 @@ function soloOption(entry, index) {
   const solo = chooseBestWidth(entry.candidates)
   if (!solo) throw new Error(`No safe layout: ${entry.title}`)
   const fill = solo.pageCount === 1 && Number.isFinite(solo.naturalHeight) ? solo.naturalHeight / capacity(solo.width) : undefined
-  return { members: [index], width: solo.width, pageCount: solo.pageCount, fill, readingCost: readingCost(solo) }
+  return { members: [index], width: solo.width, pageCount: solo.pageCount, fill, readingCost: solo.totalCost }
 }
 
-// The inverse quality transform recovers the additive engraving/font cost for
-// both current candidates and the compatible quality-only measurement format.
-const readingCost = candidate => candidate.totalCost ?? (1 / numberedLayoutScore(candidate) - 1)
 
 function sharedOptions(entries, members) {
   if (members.length < 2 || members.some(index => entries[index].sharePage === false)) return []
@@ -41,7 +38,7 @@ function sharedOptions(entries, members) {
     const usedHeight = candidates.reduce((sum, candidate) => sum + candidate.naturalHeight, Math.max(...candidates.map(candidate=>candidate.minimumRowGap ?? scoreLayoutConfig.numbered.music*scoreLayoutConfig.numbered.minimumRowGapEm)) * scoreLayoutConfig.scorebook.sharedScoreGapRowRatio * (members.length - 1))
     if (usedHeight > capacity(width) + .001) return []
     return [{ members, width, pageCount: 1, fill: usedHeight / capacity(width),
-      readingCost: candidates.reduce((sum, candidate) => sum + readingCost(candidate), 0) / candidates.length }]
+      readingCost: candidates.reduce((sum, candidate) => sum + candidate.totalCost, 0) / candidates.length }]
   })
 }
 

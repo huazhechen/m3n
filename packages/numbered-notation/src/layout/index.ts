@@ -15,7 +15,7 @@ export { orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPa
 export { scoreLayoutConfig } from '../score-layout-config.js'
 export * from './policy.js'
 export { lastLineWidth } from './last-line-width.js'
-export { scoreLineQuality, scoreHorizontalQuality, scoreNumberedSpacing as scorePhysicalSpacing, scoreNumberedCost as scoreLayoutCosts } from './quality.js'
+export { scoreLineQuality, scoreNumberedSpacing as scorePhysicalSpacing, scoreNumberedCost as scoreLayoutCosts } from './quality.js'
 export { applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, solveScoreSpacing, fitSpacingSprings, type SpacingColumn } from './spacing.js'
 export { scoreReadingWindows, type ReadingPoint } from './reading-density.js'
 export { inheritElasticWidth, elasticLineBadness, solveElasticSprings, type SpacingSpring, type ElasticSpacing } from './elastic-spacing.js'

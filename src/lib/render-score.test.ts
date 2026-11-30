@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
 import type { ScoreDocument } from '@m3n/notation'
 import { chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto, type RenderPhase } from './render-score'
 
@@ -106,7 +107,7 @@ vi.mock('../../tools/lib/staff-width-measurement.mjs', () => {
 describe('numbered automatic width margins', () => {
   it.each([undefined, 0, 32])('uses the display margin %s for every layout pass', async margin => {
     numberedQuality.mockReset()
-    numberedQuality.mockImplementation((_document, { width, pageMargin }) => ({ pageCount: width >= (pageMargin === 32 ? 620 : 600) ? 2 : 3, lineDensityVariation: 0, lastLineSlack: 0 }))
+    numberedQuality.mockImplementation((_document, { width, pageMargin }) => ({ pageCount: width >= (pageMargin === 32 ? 620 : 600) ? 2 : 3, totalCost: scoreNumberedFontCost(width) }))
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true, pageMargin: margin })
 
@@ -119,9 +120,8 @@ describe('numbered automatic width margins', () => {
 
   it('finds a better 6px break outside the best coarse width neighbourhood', async () => {
     numberedQuality.mockReset()
-    // 暗香: the 696px coarse winner used to hide a better 660px break.
     numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: 1,
-      totalCost: width === 660 ? 2.0264406766514726 : width === 696 ? 2.2679697579457536
+      totalCost: width === 660 ? 2 : width === 696 ? 2.3
         : 4 + 4 * ((width - 528) / 240) ** 2 }))
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
@@ -132,7 +132,7 @@ describe('numbered automatic width margins', () => {
 
   it('starts every independent selection with fresh preparation', async () => {
     numberedQuality.mockReset()
-    numberedQuality.mockReturnValue({ pageCount: 1, lineDensityVariation: 0, lastLineSlack: 0 })
+    numberedQuality.mockReturnValue({ pageCount: 1, totalCost: 0 })
     const score = {} as ScoreDocument
     await chooseNumberedScoreWidth(score, { paged: true })
     const first = numberedQuality.mock.calls.map(([, options]) => options.layoutTask)
@@ -146,7 +146,7 @@ describe('numbered automatic width margins', () => {
 
   it('keeps the automatic width at least level 1 (528px) when narrower layouts fit', async () => {
     numberedQuality.mockReset()
-    numberedQuality.mockReturnValue({ pageCount: 2, lineDensityVariation: 0, lastLineSlack: 0 })
+    numberedQuality.mockReturnValue({ pageCount: 2, totalCost: 0 })
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
 
@@ -157,10 +157,10 @@ describe('numbered automatic width margins', () => {
   it('prefers balanced three-row spacing over a short, uneven last row', async () => {
     numberedQuality.mockReset()
     numberedQuality.mockImplementation((_document, { width }) => width < 570
-      ? { pageCount: 1, lineDensityVariation: 0.302, lastLineSlack: 0.424 }
+      ? { pageCount: 1, totalCost: scoreNumberedFontCost(width) + .5 }
       : width <= 580
-        ? { pageCount: 1, lineDensityVariation: 0.125, lastLineSlack: 0 }
-        : { pageCount: 1, lineDensityVariation: 0.099, lastLineSlack: 0 })
+        ? { pageCount: 1, totalCost: scoreNumberedFontCost(width) + .1 }
+        : { pageCount: 1, totalCost: scoreNumberedFontCost(width) + .1 })
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
 
@@ -169,16 +169,16 @@ describe('numbered automatic width margins', () => {
 
   it('never trades a page for a higher balance score', async () => {
     numberedQuality.mockReset()
-    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 600 ? 1 : 2, lineDensityVariation: 0, lastLineSlack: 0 }))
+    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 600 ? 1 : 2, totalCost: scoreNumberedFontCost(width) }))
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
 
     expect(selected).toBe(528)
   })
 
-  it.each([[.8, 528], [.2, 570]])('balances spacing and page cost with single-page variation %s', async (variation, expectedWidth) => {
+  it.each([[1.2, 528], [.2, 570]])('balances spacing and page cost with single-page spacing cost %s', async (spacingCost, expectedWidth) => {
     numberedQuality.mockReset()
-    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 570 ? 2 : 1, lineDensityVariation: width < 570 ? 0 : variation, lastLineSlack: 0 }))
+    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 570 ? 2 : 1, totalCost: scoreNumberedFontCost(width) + (width < 570 ? 0 : spacingCost) }))
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
 
@@ -191,7 +191,7 @@ describe('staff automatic width range', () => {
   it.each([510, 590, 640])('refines the nine levels at 6px steps when the required width is %s', async requiredWidth => {
     staffPageCount.mockReset()
     staffPageCount.mockImplementation((_paged, width) => width >= requiredWidth ? 2 : 3)
-    staffLayoutInfo.mockImplementation(width => ({ pageCount: width >= requiredWidth ? 2 : 3, availableWidth: width,
+    staffLayoutInfo.mockImplementation(width => ({ pageCount: width >= requiredWidth ? 2 : 3, totalCost: scoreNumberedFontCost(width), availableWidth: width,
       lines: [{ minimum: width * 0.6, target: width }, { minimum: width * 0.7, target: width }] }))
 
     const selected = await chooseStaffScoreWidth({} as ScoreDocument, { paged: true })
@@ -222,7 +222,7 @@ describe('staff automatic width range', () => {
 
   it('creates a fresh measurement task for every selection', async () => {
     staffPageCount.mockReturnValue(1)
-    staffLayoutInfo.mockImplementation(width => ({ pageCount: 1, availableWidth: width,
+    staffLayoutInfo.mockImplementation(width => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width), availableWidth: width,
       lines: [{ minimum: width * 0.6, target: width }] }))
     const document = {} as ScoreDocument
     await chooseStaffScoreWidth(document, { paged: true })
@@ -239,10 +239,10 @@ describe('staff automatic width range', () => {
     expect(staffTaskUses.mock.lastCall![1]).toEqual({})
   })
 
-  it('uses the same font-size and line-balance score as numbered notation', async () => {
+  it('uses the same additive font and spacing cost as numbered notation', async () => {
     staffPageCount.mockReset(); staffLayoutInfo.mockReset()
     staffPageCount.mockReturnValue(1)
-    staffLayoutInfo.mockImplementation(width => ({ pageCount: 1, availableWidth: width,
+    staffLayoutInfo.mockImplementation(width => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width) + (width < 570 ? .5 : .1), availableWidth: width,
       lines: width < 570
         ? [{ minimum: width * 0.88, target: width }, { minimum: width * 0.69, target: width }, { minimum: width * 0.4, target: width * 0.58 }]
         : width < 590
@@ -268,9 +268,9 @@ describe('first render at the selected width', () => {
     })
     createScore.mockReturnValue({ render, diagnostics: [] })
     prepareFonts.mockResolvedValue(undefined)
-    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 600 ? 2 : 1, lineDensityVariation: 0, lastLineSlack: 0 }))
+    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 600 ? 2 : 1, totalCost: scoreNumberedFontCost(width) }))
     staffPageCount.mockImplementation((_paged, width) => width < 600 ? 2 : 1)
-    staffLayoutInfo.mockImplementation(width => ({ availableWidth: width, lines: [{ minimum: width * 0.6, target: width }] }))
+    staffLayoutInfo.mockImplementation(width => ({ totalCost: scoreNumberedFontCost(width), availableWidth: width, lines: [{ minimum: width * 0.6, target: width }] }))
     const paints: string[] = []
     vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
       expect(render).not.toHaveBeenCalled()

@@ -1,7 +1,7 @@
 import { withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { PreparedNumberedNotationScore } from '@m3n/numbered-notation'
-import { numberedLayoutScore, WidthSearchPruned } from '../scorebook-width.mjs'
+import { WidthSearchPruned } from '../scorebook-width.mjs'
 import { inspectScorePages } from './score-geometry.mjs'
 
 /** One candidate measurement for reader, online PDF and local PDF. Fonts are
@@ -65,7 +65,7 @@ function measureNumberedWidthScoped(documentScore, width, { settings = {}, host,
       outside: [], overlaps: [], lineDensityVariation: quality.lineDensityVariation,
       meanRhythmicGap: quality.meanRhythmicGap, spacingUnevenCost: quality.spacingUnevenCost, spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost, spacingExpandedCost: quality.spacingExpandedCost, spacingCost: quality.spacingCost,
       lineStretchCost: quality.lineStretchCost, lineUniformityCost: quality.lineUniformityCost,
-      layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack, lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity, qualityScore: numberedLayoutScore({ width, ...quality }) }
+      layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack, lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity }
     if (!paged || prepared.pageCount === 1) {
       const heightStarted = performance.now()
       candidate.naturalHeight = prepared.continuousHeight(settings.coreGap)
@@ -97,7 +97,7 @@ function measureNumberedWidthScoped(documentScore, width, { settings = {}, host,
       ...inspectScorePages(pages, timings), lineDensityVariation: quality.lineDensityVariation,
       meanRhythmicGap: quality.meanRhythmicGap, spacingUnevenCost: quality.spacingUnevenCost, spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost, spacingExpandedCost: quality.spacingExpandedCost, spacingCost: quality.spacingCost,
       lineStretchCost: quality.lineStretchCost, lineUniformityCost: quality.lineUniformityCost,
-      layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack, lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity, qualityScore: numberedLayoutScore({ width, ...quality }) }
+      layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack, lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity }
     if (!paged && pages.length === 1) candidate.naturalHeight = pages[0].viewBox.baseVal.height
     if (paged && pages.length === 1 && !candidate.outside.length && !candidate.overlaps.length) {
       stage = performance.now()

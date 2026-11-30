@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
 import { buildOnlineScorebook, type ScorebookProgress } from './online-scorebook'
 
 const mocks = vi.hoisted(() => ({
@@ -28,7 +29,7 @@ vi.mock('@m3n/numbered-notation', () => ({
     systemCount = 1
     title: string
     width: number
-    quality: { pageCount: number; lineDensityVariation: number; lastLineSlack: number }
+    quality: { pageCount: number; totalCost: number }
     constructor(document: { title: string }, options: { width: number }) {
       this.title = document.title; this.width = options.width
       this.quality = mocks.quality(document, options)
@@ -52,7 +53,7 @@ beforeAll(() => Object.defineProperty(SVGElement.prototype, 'viewBox', { configu
 afterAll(() => { if (viewBox) Object.defineProperty(SVGElement.prototype, 'viewBox', viewBox); else Reflect.deleteProperty(SVGElement.prototype, 'viewBox') })
 function layouts() {
   mocks.inspect.mockReturnValue({ outside: [], overlaps: [] })
-  mocks.quality.mockReturnValue({ pageCount: 1, lineDensityVariation: .1, lastLineSlack: .1 })
+  mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width) }))
   mocks.choose.mockResolvedValue(600)
   mocks.load.mockImplementation(async (slug: string) => `{title=${slug}}{4/4}\nN: 1 2 3 4 |||`)
   mocks.shared.mockReturnValue({ markup: [markup, markup], scoreGap: 200 })
@@ -66,7 +67,10 @@ describe('online scorebook with per-run layout reuse', () => {
     const result = await buildOnlineScorebook(new AbortController().signal, () => {})
     expect(mocks.prepared).toHaveBeenCalledTimes(36)
     expect(new Set(mocks.prepared.mock.calls.map(call => call[1].width))).toEqual(new Set(Array.from({ length: 17 }, (_, index) => 528 + index * 6)))
-    expect(mocks.prepared.mock.calls[0][0]).toBe(mocks.prepared.mock.calls[1][0])
+    for (const title of ['first', 'second']) {
+      const documents = mocks.prepared.mock.calls.map(([score]) => score).filter(score => score.title === title)
+      expect(documents.every(score => score === documents[0])).toBe(true)
+    }
     expect(new Set(mocks.prepared.mock.calls.map(([, options]) => options.textMeasurementCache)).size).toBe(1)
     expect(new Set(mocks.prepared.mock.calls.filter(([, options]) => options.layoutTask).map(([, options]) => options.layoutTask)).size).toBe(4)
     expect(mocks.shared).toHaveBeenCalledWith([expect.objectContaining({ title: 'first', width: 528 }), expect.objectContaining({ title: 'second', width: 528 })])
@@ -124,7 +128,7 @@ describe('online scorebook with per-run layout reuse', () => {
 
   it('uses the same quality winner for solo and shared pages, and excludes unsafe candidates', async () => {
     layouts()
-    mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1, lineDensityVariation: width === 600 ? 0 : 1, lastLineSlack: 0 }))
+    mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width) + (width === 600 ? 0 : 1) }))
     await buildOnlineScorebook(new AbortController().signal, () => {})
     expect(mocks.shared).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ width: 600 })]))
     mocks.plan.entries[0].sharePage = false
@@ -138,7 +142,7 @@ describe('online scorebook with per-run layout reuse', () => {
   it('measures the full shared grid independently from each solo winner', async () => {
     layouts()
     mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1,
-      lineDensityVariation: width === 720 ? 0 : width === 606 ? .5 : width === 600 ? 1 : 3, lastLineSlack: 0 }))
+      totalCost: width === 720 ? 1 : width === 606 ? 1.5 : width === 600 ? 2 : 3 }))
     const result = await buildOnlineScorebook(new AbortController().signal, () => {})
     expect(mocks.shared).toHaveBeenCalledWith(expect.arrayContaining([
       expect.objectContaining({ title: 'first', width: 606 }), expect.objectContaining({ title: 'second', width: 606 }),

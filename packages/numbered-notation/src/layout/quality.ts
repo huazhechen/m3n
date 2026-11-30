@@ -15,12 +15,6 @@ export function scoreLineQuality(densities: readonly number[], lastLineSlack: nu
   return { meanLineDensity: mean, lineDensityVariation: variation, lastLineSlack, lineStretchPenalty }
 }
 
-/** The width factor only compares sizes within the same notation design. */
-export function scoreHorizontalQuality(width: number, quality: { lineDensityVariation: number; lastLineSlack: number; lineStretchPenalty?: number }) {
-  const minimumWidth = scoreLayoutConfig.pageWidth.unit * scoreLayoutConfig.pageWidth.minimumMultiple
-  return (minimumWidth / width) ** 2 / (1 + quality.lineDensityVariation + 0.5 * quality.lastLineSlack + 4 * (quality.lineStretchPenalty ?? 0))
-}
-
 /** Readability loss grows from zero at the largest font to 1 at the smallest. */
 export function scoreNumberedFontCost(width: number) {
   const config = scoreLayoutConfig.pageWidth

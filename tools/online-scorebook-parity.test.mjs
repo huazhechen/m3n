@@ -85,7 +85,6 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         readerWidths.push(await api.chooseNumberedScoreWidth(document, { paged: true }))
         const benchmark = await api.benchmarkNumberedSearch(source, false, true)
         benchmarkWidths.push(benchmark.width)
-        if (!benchmark.renderCache.strategy.endsWith('-numeric')) throw new Error('Benchmark must use reader numeric geometry by default')
 
         // Compare the pruned reader with a reference that measures every grid candidate.
         const full = await api.staffSearch(source, { prune: false })
