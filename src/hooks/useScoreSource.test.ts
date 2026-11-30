@@ -7,13 +7,13 @@ vi.mock('../lib/shared-scores', () => ({ loadSharedScore: mocks.shared }))
 import { loadScoreSource } from './useScoreSource'
 afterEach(() => vi.resetAllMocks())
 
-it('reads editor sources without preparing reading fonts, while readers retain shared preparation', async () => {
+it('reads reader and editor sources without downloading export fonts', async () => {
   mocks.load.mockResolvedValue('source')
   const options = { sourcesOnly: true, onProgress: vi.fn() }
   expect(await loadScoreSource('builtin', 'scores', options)).toBe('source')
   expect(mocks.prepare).toHaveBeenCalledWith(options)
   await loadScoreSource('builtin')
-  expect(mocks.prepare).toHaveBeenLastCalledWith({})
+  expect(mocks.prepare).toHaveBeenLastCalledWith({ sourcesOnly: true })
 })
 it('does not download catalog resources for local and shared editor sources', async () => {
   mocks.local.mockReturnValue({ source: 'local' })

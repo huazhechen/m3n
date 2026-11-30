@@ -1,7 +1,5 @@
-import { preparePrecomputedScoreWidths } from './precomputed-score-widths'
-
 export type BundleAsset = { url: string; bytes: number }
-export type LibraryBundles = { sources: BundleAsset; fonts: BundleAsset; widths?: BundleAsset }
+export type LibraryBundles = { sources: BundleAsset; fonts: BundleAsset }
 export type LibraryResourceProgress = { completed: number; total: number; installing: boolean }
 export type LibraryResourceOptions = { sourcesOnly?: boolean; signal?: AbortSignal; onProgress?: (progress: LibraryResourceProgress) => void }
 
@@ -83,7 +81,7 @@ export function createLibraryResources(bundles: LibraryBundles) {
         await prepareNumberedNotationFonts(fonts.find(font => font.file === 'NotoSansSC-library.ttf')!.characters, { fontScope: 'library' })
       } finally { installing = false; notify() }
     })().catch(error => { fontRequest = undefined; fontBytes = 0; notify(); throw error })
-    return Promise.all([sourceRequest, fontRequest, preparePrecomputedScoreWidths(bundles.widths?.url)]).then(() => {})
+    return Promise.all([sourceRequest, fontRequest]).then(() => {})
   }
   async function prepare({ signal, onProgress, sourcesOnly = false }: LibraryResourceOptions = {}) {
     signal?.throwIfAborted()

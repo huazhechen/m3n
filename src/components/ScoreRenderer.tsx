@@ -43,7 +43,7 @@ export function ScoreRenderer({
   practice,
   sourceMap,
   fontScope = 'library',
-  systemCjk = false,
+  systemCjk = true,
   scoreDocument,
   scoreId,
   compact = false,

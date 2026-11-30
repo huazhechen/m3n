@@ -113,20 +113,8 @@ it('loads an editor source without downloading or installing the Chinese font bu
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fonts.prepare).not.toHaveBeenCalled()
   expect(progress.mock.calls.at(-1)?.[0]).toEqual({ completed: source.length, total: source.length, installing: false })
-  // Opening a reader afterward must still prepare the full shared font bundle.
+  // Full-book export subsequently prepares the shared font bundle.
   await library.prepare()
   expect(fetch).toHaveBeenCalledTimes(2)
-  expect(fonts.prepare).toHaveBeenCalledOnce()
-})
-
-it('prepares optional widths alongside fonts and tolerates an unavailable width resource', async () => {
-  const { source, font, descriptors } = fixture()
-  const fetch = vi.fn(async (url: string) => url === '/widths.json' ? new Response('missing', { status: 404 })
-    : new Response(Uint8Array.from(url === descriptors.sources.url ? source : font)))
-  vi.stubGlobal('fetch', fetch)
-  const library = createLibraryResources({ ...descriptors, widths: { url: '/widths.json', bytes: 10 } })
-  await library.prepare()
-  expect(await library.source('one.m3n')).toBe('first source')
-  expect(fetch.mock.calls.map(([url]) => url)).toContain('/widths.json')
   expect(fonts.prepare).toHaveBeenCalledOnce()
 })

@@ -99,8 +99,8 @@ export async function renderScoreCanvas(svg: SVGSVGElement, targetWidth: number,
   clone.style.transform = ''
   clone.style.transformOrigin = ''
 
-  const { outlineScoreText } = await import('./score-fonts.js')
-  await outlineScoreText(clone)
+  const { embedScoreImageFonts } = await import('./score-image-fonts.js')
+  await embedScoreImageFonts(clone)
   const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   try {

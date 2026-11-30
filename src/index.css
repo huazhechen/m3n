@@ -1129,21 +1129,6 @@ a.action-button {
   background: #dcebe6;
 }
 
-.export-dialog {
-  width: min(1240px, calc(100vw - 32px));
-  height: min(860px, calc(100vh - 32px));
-  border: 1px solid #cfd3ca;
-  border-radius: 6px;
-  padding: 0;
-  color: #1f2326;
-  background: #fffef9;
-  box-shadow: 0 20px 48px rgb(31 35 38 / 24%);
-}
-
-.export-dialog::backdrop {
-  background: rgb(31 35 38 / 38%);
-}
-
 .pdf-export-dialog {
   width: min(32em, calc(100vw - var(--ui-space) * 4));
   max-height: calc(100dvh - var(--ui-space) * 4);
@@ -1158,103 +1143,6 @@ a.action-button {
 .pdf-export-dialog h2 { margin: 0; font-size: 1.25em; }
 .pdf-export-dialog progress { display: block; width: 100%; height: 1em; accent-color: #176e6e; }
 .pdf-export-actions { display: flex; justify-content: flex-end; gap: var(--ui-space); margin-top: 1.5em; }
-
-.export-body {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  height: 100%;
-}
-
-.export-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 18px 20px;
-  border-bottom: 1px solid #d9e3df;
-}
-
-.export-dialog h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.export-content {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.export-content > p { margin: 8px 20px; }
-.export-content .export-preview { flex: 1; }
-
-.export-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 12px 20px;
-  border-bottom: 1px solid #d9e3df;
-}
-
-.export-preview {
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  padding: 16px;
-  background: #f0f3ee;
-}
-
-.export-preview-paper {
-  min-width: 100%;
-}
-
-.export-preview-paper > div {
-  display: grid;
-  gap: 12px;
-}
-
-.export-preview-paper > div > svg {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  height: auto;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(31 35 38 / 12%);
-}
-
-.export-preview-page {
-  position: relative;
-  aspect-ratio: 210 / 297;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(31 35 38 / 12%);
-}
-
-.export-preview-page svg {
-  position: absolute;
-  inset: calc(100% * 12 / 297) calc(100% * 12 / 210);
-  width: calc(100% * 186 / 210);
-  height: calc(100% * 273 / 297);
-  object-fit: contain;
-  object-position: center top;
-  background: #ffffff;
-  box-shadow: none;
-}
-
-.export-actions button {
-  min-height: 44px;
-  border: 1px solid #b8cfca;
-  border-radius: 4px;
-  padding: 0 12px;
-  color: #285b5c;
-  background: #fffef9;
-  cursor: pointer;
-}
-
-.export-actions button:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
 
 /* Rendering dialog sliders share the same touch-sized track as playback. */
 .renderer-settings-row input {
@@ -1314,10 +1202,7 @@ a.action-button {
 
   .library-toolbar h1 { font-size: 1.4rem; }
 
-  .export-dialog {
-    width: calc(100vw - 16px);
-    height: calc(100vh - 16px);
-  }
+
 
 
 }

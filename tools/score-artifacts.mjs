@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSyn
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { libraryFontBundle } from './library-bundles.ts'
-import { checkScoreWidths, prepareScoreWidths } from './score-width-artifacts.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const recordPath = join(root, 'config/score-artifacts.json')
@@ -24,7 +23,7 @@ function rendererInputs() {
     .filter(file => /\.(ts|mts|mjs|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
   inputs.push('src/lib/scorebook-front.ts', 'tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py', 'tools/subset-builtin-pdf-font.py', 'tools/fonts/NotoSansCJKsc-Regular.otf')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
-  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts', 'src/lib/score-width-key.ts', 'src/lib/score-width.ts', 'src/lib/precomputed-score-widths.ts', 'tools/score-width-generation.ts', 'tools/score-width-artifacts.ts', 'tools/width-cache-version.ts')
+  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts')
   return [...new Set(inputs)].sort()
 }
 
@@ -70,8 +69,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   if (check) {
     assert(!stale.length && !deleted.length, `乐谱生成结果过期，请运行 npm run prepare:scores：\n${[...stale, ...deleted].join('\n')}`)
     await libraryFontBundle()
-    checkScoreWidths()
-    console.log('Shared TTFs and all three optimal widths match every score.')
+    console.log('Shared TTFs match every score.')
     return
   }
   if (!stale.length && !deleted.length) {
@@ -80,8 +78,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
       // Regenerate the record too, even when only an auxiliary asset is stale.
       return prepareScoreArtifacts({ staged, force: true })
     }
-    await prepareScoreWidths()
-    if (staged) execFileSync('git', ['add', '--', 'config/score-widths.json', 'packages/numbered-notation/src/font-assets'], { cwd: root })
+    if (staged) execFileSync('git', ['add', '--', 'packages/numbered-notation/src/font-assets'], { cwd: root })
     console.log('Score artifacts are current.'); return
   }
   if (staged) assertFullyStaged(stale)
@@ -108,8 +105,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   const output = JSON.stringify({ version: 1, staffGeneration: 'deferred', rendererSha256: preparedFingerprint, fontManifestSha256: hash(read(fontManifestFile)), entries }, null, 2) + '\n'
   writeFileSync(recordPath + '.tmp', output); renameSync(recordPath + '.tmp', recordPath)
   assert.equal(preparedFingerprint, rendererFingerprint(), 'Renderer changed while preparing score artifacts; rerun the command.')
-  await prepareScoreWidths()
-  if (staged) execFileSync('git', ['add', '--', 'config/score-widths.json', ...stale, 'config/score-artifacts.json', 'packages/numbered-notation/src/font-assets', 'packages/numbered-notation/src/font-resources.ts', 'packages/score-renderer/src/staff/staff-glyphs.json'], { cwd: root, stdio: 'inherit' })
+  if (staged) execFileSync('git', ['add', '--', ...stale, 'config/score-artifacts.json', 'packages/numbered-notation/src/font-assets', 'packages/numbered-notation/src/font-resources.ts', 'packages/score-renderer/src/staff/staff-glyphs.json'], { cwd: root, stdio: 'inherit' })
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

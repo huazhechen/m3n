@@ -1,6 +1,6 @@
 # 谱集构建
 
-屏幕、打印预览、单曲导出及整册谱集共用 `src/lib/render-score.ts` 的渲染入口。谱集仅负责选宽、短曲合页、封面目录及 A4 装订，不修改谱源或乐谱内部坐标。
+屏幕、单曲 PNG 及整册谱集共用 `src/lib/render-score.ts` 的渲染入口。谱集仅负责选宽、短曲合页、封面目录及 A4 装订，不修改谱源或乐谱内部坐标。
 
 ## 版面与选宽
 
@@ -18,8 +18,8 @@
 
 ## 构建与字体
 
-网页导出复用曲库共享谱源与三字体包，见[共享资源](LIBRARY_RESOURCES.md)。整册导出沿用选择的简谱／五线谱及小节号设置。
+网页全量 PDF 导出按需加载曲库共享谱源与三字体包，并使用归档字体重新排版，见[共享资源](LIBRARY_RESOURCES.md)。整册导出沿用选择的简谱／五线谱及小节号设置。
 
-本地运行 `npm run build:scorebook`，单曲批量导出使用 `npm run export:score-pdfs`。本地工具直接复用 `packages/numbered-notation/src/font-assets/` 中归档的共享 TTF，不再单独生成 PDF 中文字体。Barlow、Bravura及思源黑体与网页同源。
+本地运行 `npm run build:scorebook`，单曲批量导出使用 `npm run export:score-pdfs`。本地工具直接复用 `packages/numbered-notation/src/font-assets/` 中归档的共享 TTF，不再单独生成 PDF 中文字体。Barlow、Bravura 与网页同源；思源黑体用于 PDF，网页中文使用系统字体。
 
 `config/scorebook/` 保存提交的配置；`scorebook/` 与 `.tmp/` 只保存可重建的 PDF、布局报告和字体，不提交 Git。生成结果维护见[生成物](SCORE_ARTIFACTS.md)。

@@ -42,7 +42,7 @@ export function ScorebookExportDialog({ onClose }: { onClose: () => void }) {
       const result = await buildOnlineScorebook(controller.signal, value => {
         check()
         if (value.phase === 'downloading') {
-          // The toolbar already awaits shared resources. A cached completion
+          // The toolbar already awaits sources. A cached completion
           // snapshot must not put the dialog back into the download stage.
           if (value.total > 0 && value.completed >= value.total && !value.indeterminate) return
           setStage(1); setProgress(value)

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
 import type { ScoreDocument } from '@m3n/notation'
-import { chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto, prepareScoreExport, type RenderPhase } from './render-score'
+import { chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto, renderScoreImage, type RenderPhase } from './render-score'
 
 const { numberedQuality } = vi.hoisted(() => ({ numberedQuality: vi.fn() }))
 const { prepareFonts, createScore, prepareNumbered } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn(), prepareNumbered: vi.fn() }))
@@ -341,18 +341,17 @@ describe('first render at the selected width', () => {
 })
 
 
-describe('numbered export notation', () => {
+describe('numbered PNG notation', () => {
   afterEach(() => { prepareNumbered.mockReset(); prepareFonts.mockReset() })
   it.each(['movable', 'fixed'] as const)('derives %s display and export from the same mode', async notationMode => {
-    const paged = vi.fn(() => ['<svg data-page="paged"></svg>'])
     const continuous = vi.fn(() => ['<svg data-page="continuous"></svg>'])
     prepareFonts.mockResolvedValue(undefined)
-    prepareNumbered.mockReturnValue({ renderPaged: paged, renderContinuous: continuous })
+    prepareNumbered.mockReturnValue({ renderContinuous: continuous })
     const score = {} as ScoreDocument
-    const render = await prepareScoreExport(score, { fontScope: 'works', width: 600, paged: true, notationMode }, new AbortController().signal)
-    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, fixedDo: notationMode === 'fixed' }))
-    expect(render(true)[0]?.dataset).toMatchObject({ page: 'paged', m3nFontScope: 'works' })
-    expect(render(false)[0]?.dataset).toMatchObject({ page: 'continuous', m3nFontScope: 'works' })
+    const pages = await renderScoreImage(score, { fontScope: 'works', width: 600, paged: true, notationMode }, new AbortController().signal)
+    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, fixedDo: notationMode === 'fixed', systemCjk: true }))
+    expect(pages[0]?.dataset.page).toBe('continuous')
+    expect(prepareFonts).toHaveBeenCalledWith(score, { systemCjk: true })
     expect(prepareNumbered).toHaveBeenCalledOnce()
   })
 })

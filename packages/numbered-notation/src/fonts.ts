@@ -5,6 +5,7 @@ import { prepareFontDesigns } from './font-design.js'
 
 export type ScoreFontScope = 'library' | 'works' | 'examples'
 export type ScoreFontResource = { scope?: ScoreFontScope; file: string; url: string; webUrl?: string; characters: string; weight?: number; style?: string }
+export const scoreDisplayFonts: readonly ScoreFontResource[] = [...LATIN_FONTS, BRAVURA_FONTS[0]]
 const buffers = new Map<string, Promise<Uint8Array>>()
 const installed = new Map<string, Promise<void>>()
 const coverage = new Map<string, Set<string>>()

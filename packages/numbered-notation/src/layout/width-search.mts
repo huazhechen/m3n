@@ -39,7 +39,6 @@ const config = scoreLayoutConfig.pageWidth
 /** Width is the only engraving variable; all candidates use the web defaults. */
 export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum = config.unit * config.maximumMultiple, widthStep = config.unit
 export const widthGridStep = widthStep / 4
-export const validScoreWidth = (width: unknown): width is number => typeof width === 'number' && Number.isInteger(width) && width >= widthMinimum && width <= widthMaximum && (width - widthMinimum) % widthGridStep === 0
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
 export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-${widthGridStep}-v110-exact-adaptive-plans`
 export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length

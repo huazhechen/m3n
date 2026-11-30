@@ -3,8 +3,6 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { scoreMetadataFromSource } from '@m3n/notation'
-import { fileURLToPath } from 'node:url'
-import { publishedScoreWidths } from './score-width-artifacts.ts'
 import { sortScoresByTitle } from '../src/lib/score-order.ts'
 
 /** Unlisted works have their own catalog; public library and book never consume it. */
@@ -27,9 +25,6 @@ export function worksCatalogPlugin(): Plugin {
       if (value !== resolvedId) return
       this.addWatchFile(directory)
       const files = (await readdir(directory)).filter(file => file.endsWith('.m3n')).sort()
-      const widthData = publishedScoreWidths('works', files)
-      const widthsUrl = widthData ? `assets/${createHash('sha256').update(widthData).digest('hex').slice(0, 16)}-work-widths.json` : undefined
-      if (production && widthData && widthsUrl) this.emitFile({ type: 'asset', fileName: widthsUrl, source: widthData })
       const works = sortScoresByTitle(await Promise.all(files.map(async file => {
         const path = resolve(directory, file)
         this.addWatchFile(path)
@@ -39,7 +34,7 @@ export function worksCatalogPlugin(): Plugin {
         const hash = createHash('sha256').update(source).digest('hex').slice(0, 16)
         const sourceUrl = `assets/${hash}-work.m3n`
         if (production) this.emitFile({ type: 'asset', fileName: sourceUrl, source })
-        return { ...scoreMetadataFromSource(slug, source), sourceUrl, sourcePath: file, ...(widthsUrl ? { widthsUrl } : {}), modifiedAt: (await stat(path)).mtimeMs }
+        return { ...scoreMetadataFromSource(slug, source), sourceUrl, sourcePath: file, modifiedAt: (await stat(path)).mtimeMs }
       })))
       if (!production) return `
         const works = ${JSON.stringify(works)};
@@ -48,9 +43,7 @@ export function worksCatalogPlugin(): Plugin {
         export const loadWorkSource = work => sources['/src/works/' + work.sourcePath]();
       `
       catalog = works
-      const widthsRuntime = fileURLToPath(new URL('../src/lib/precomputed-score-widths.ts', import.meta.url))
       return `
-        import { preparePrecomputedScoreWidths } from ${JSON.stringify(widthsRuntime)};
         let pending;
         export function getWorks() {
           return pending ??= fetch(${JSON.stringify(base + 'works-catalog.json')}, { cache: 'no-cache' })
@@ -60,7 +53,7 @@ export function worksCatalogPlugin(): Plugin {
             }).catch(error => { pending = undefined; throw error; });
         }
         export async function loadWorkSource(work) {
-          const [response] = await Promise.all([fetch(${JSON.stringify(base)} + work.sourceUrl), preparePrecomputedScoreWidths(work.widthsUrl ? ${JSON.stringify(base)} + work.widthsUrl : undefined)]);
+          const response = await fetch(${JSON.stringify(base)} + work.sourceUrl);
           if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('乐谱加载失败，请重试。');
           return response.text();
         }

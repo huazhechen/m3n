@@ -1,15 +1,21 @@
-import type { WidthSettings } from './score-width-key'
-import { resolveScoreWidth } from './score-width'
 import type { ScoreDocument } from '@m3n/notation'
-import { DEFAULT_SCORE_WIDTH } from './renderer-settings'
+import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
 import { selectBestWidth, exactScoreWidthPolicy, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
-import type { NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
-export type ScoreRenderInput = WidthSettings & {
+export type ScoreRenderInput = {
+  fontScope?: ScoreFontScope
+  systemCjk?: boolean
+  notationMode?: NotationMode
+  transpose?: number
+  tempoScale?: number
+  includeBass?: boolean
+  pageMargin?: number
+  coreGap?: number
   scoreDocument: ScoreDocument
   width?: number
   autoWidth?: boolean
@@ -32,13 +38,9 @@ const yieldToPaint = () => new Promise<void>(resolve => {
   else setTimeout(resolve, 0)
 })
 
-type WidthSearchSettings = WidthSettings & { textMeasurementCache?: NumberedTextMeasurementCache }
+type WidthSearchSettings = Pick<ScoreRenderInput, 'fontScope' | 'systemCjk' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache'>
 
-export function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
-  return resolveScoreWidth(scoreDocument, settings, 'numbered', () => searchNumberedScoreWidth(scoreDocument, settings, signal), signal)
-}
-
-async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
+export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
   const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   await prepareNumberedNotationFonts(scoreDocument, settings)
@@ -50,11 +52,7 @@ async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: 
   )
 }
 
-export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
-  return resolveScoreWidth(scoreDocument, settings, 'staff', () => searchStaffScoreWidth(scoreDocument, settings, signal), signal)
-}
-
-async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
+export async function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
   const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
@@ -88,7 +86,7 @@ async function searchScoreWidth(measure: MeasureWidth, prepare: PrepareWidthCand
   return best.width
 }
 
-/** Screen, print preview and downloads share the selected notation and settings. */
+/** Screen and PNG downloads share the selected notation and settings. */
 export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale'> & { width: number }
 
 let staffResourcesReady = false
@@ -104,28 +102,23 @@ function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
   return staffResourcesRequest
 }
 
-/** One measurement per open export dialog; changing pagination reuses the rows. */
-export async function prepareScoreExport(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
+/** PNG uses the reader's system fonts and current width, as one continuous score. */
+export async function renderScoreImage(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
+  signal.throwIfAborted()
   const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
-  await prepareNumberedNotationFonts(scoreDocument, settings)
-  const stamp = (pages: SVGSVGElement[]) => {
-    for (const page of pages) if (settings.fontScope) page.dataset.m3nFontScope = settings.fontScope
-    return pages
-  }
+  await prepareNumberedNotationFonts(scoreDocument, { systemCjk: true })
+  signal.throwIfAborted()
   if (settings.notationMode === 'staff') {
     const { prepareStaffScore } = await loadStaffResources()
-    const render = await prepareStaffScore(scoreDocument, settings, signal)
-    return (paged: boolean) => stamp(render(paged))
+    const render = await prepareStaffScore(scoreDocument, { ...settings, systemCjk: true, interactive: false }, signal)
+    return render(false)
   }
   const { PreparedNumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
-  const score = new PreparedNumberedNotationScore(scoreDocument, { ...settings, fixedDo: settings.notationMode === 'fixed', pageMargin: 0 })
-  return (paged: boolean) => {
-    signal.throwIfAborted()
-    const host = document.createElement('div')
-    host.innerHTML = (paged ? score.renderPaged() : score.renderContinuous()).join('')
-    return stamp([...host.querySelectorAll<SVGSVGElement>(':scope > svg')])
-  }
+  const score = new PreparedNumberedNotationScore(scoreDocument, { ...settings, fixedDo: settings.notationMode === 'fixed', systemCjk: true, pageMargin: 0 })
+  const host = document.createElement('div')
+  host.innerHTML = score.renderContinuous().join('')
+  return [...host.querySelectorAll<SVGSVGElement>(':scope > svg')]
 }
 
 export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInput) {

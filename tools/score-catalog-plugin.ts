@@ -8,7 +8,6 @@ import type { Plugin } from 'vite'
 import { scoreMetadataFromSource } from '@m3n/notation'
 import { sortScoresByTitle } from '../src/lib/score-order.ts'
 import { compressedSources, libraryFontBundle } from './library-bundles.ts'
-import { publishedScoreWidths } from './score-width-artifacts.ts'
 
 const execFileAsync = promisify(execFile)
 
@@ -41,7 +40,7 @@ export function scoreCatalogPlugin(): Plugin {
   let production = false
   let testing = false
   let base: string
-  let catalog: { scores: unknown[]; bundles: { sources: { url: string; bytes: number }; fonts: { url: string; bytes: number }; widths?: { url: string; bytes: number } } } | undefined
+  let catalog: { scores: unknown[]; bundles: { sources: { url: string; bytes: number }; fonts: { url: string; bytes: number } } } | undefined
   const assets = new Map<string, string | Buffer>()
   return {
     name: 'm3n-score-catalog',
@@ -89,12 +88,9 @@ export function scoreCatalogPlugin(): Plugin {
       // Stable source order preserves the package hash independently of metadata.
       const sourceData = compressedSources(Object.fromEntries(Object.entries(sources).sort(([a], [b]) => a.localeCompare(b))))
       const fontData = await libraryFontBundle()
-      const widthData = publishedScoreWidths('scores', files.map(file => file.replaceAll('\\', '/')))
-      this.addWatchFile(resolve(import.meta.dirname, '../config/score-widths.json'))
       catalog = { scores: sortScoresByTitle(scores), bundles: {
         sources: { url: base + asset('scores.json.gz', sourceData), bytes: sourceData.length },
         fonts: { url: base + asset('score-fonts.bin.gz', fontData), bytes: fontData.length },
-        ...(widthData ? { widths: { url: base + asset('score-widths.json', widthData), bytes: Buffer.byteLength(widthData) } } : {}),
       } }
       const runtime = fileURLToPath(new URL('../src/lib/library-resources.ts', import.meta.url))
       return `

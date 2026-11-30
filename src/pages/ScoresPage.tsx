@@ -212,14 +212,14 @@ export function ScoresPage() {
   useEffect(() => {
     const controller = new AbortController()
     // Only cancel this page's wait; readers and exports share the downloads.
-    void preparePresetScores({ signal: controller.signal }).then(() => {
+    void preparePresetScores({ sourcesOnly: true, signal: controller.signal }).then(() => {
       if (!controller.signal.aborted) setResourceState('ready')
     }).catch(() => {
       if (!controller.signal.aborted) setResourceState('error')
     })
     return () => controller.abort()
   }, [resourceAttempt])
-  const resourceLabel = resourceState === 'loading' ? '正在加载乐谱和字体' : resourceState === 'error' ? '加载失败，点击重试' : '导出全量谱集'
+  const resourceLabel = resourceState === 'loading' ? '正在加载乐谱' : resourceState === 'error' ? '加载失败，点击重试' : '导出全量谱集'
   return (
     <main>
       <TopNav showTools actions={<button

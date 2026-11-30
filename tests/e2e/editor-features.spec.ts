@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises'
-import { PDFDocument } from 'pdf-lib'
 import { test, expect } from '@playwright/test'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
@@ -66,7 +65,7 @@ test('mobile editor switches panes without losing input; catalog fills and filte
   await page.screenshot({ path: info.outputPath('library-mobile.png') })
 })
 
-test('multipage PDF downloads with the same pages in continuous and paged modes', async ({ page }, info) => {
+test('continuous PNG downloads from continuous and paged reading modes', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.addInitScript(() => localStorage.setItem('m3n:render-mode', 'continuous'))
   await page.goto('/editor')
@@ -78,7 +77,6 @@ test('multipage PDF downloads with the same pages in continuous and paged modes'
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
   await expect(page.locator(`.score-paper [data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
-  let expectedPages = 0
   for (const paged of [false, true]) {
     await openScoreSettings(page)
     await page.getByRole('slider', { name: '乐谱宽度' }).fill('25')
@@ -88,63 +86,35 @@ test('multipage PDF downloads with the same pages in continuous and paged modes'
     await page.keyboard.press('Escape')
     await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', paged ? 'paged' : 'continuous')
     await waitForEditor(page)
-    await page.getByRole('button', { name: '打印', exact: true }).click()
-    const dialog = page.locator('.export-dialog')
-    // A newly opened dialog briefly starts with aria-busy=false before its
-    // effect begins. Wait for real preview content before reading pagination.
-    await expect(dialog.locator(`[data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
-    await expect(dialog.locator('.export-preview')).toHaveAttribute('aria-busy', 'false')
-    await expect(dialog.locator('.export-preview-page')).toHaveCount(paged ? expectedPages : 0)
-    const started = Date.now()
     const downloading = page.waitForEvent('download')
-    await dialog.getByRole('button', { name: 'PDF', exact: true }).click()
+    await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
     const download = await downloading
-    await info.attach(`pdf-download-ms-${paged}`, { body: String(Date.now() - started), contentType: 'text/plain' })
-    const path = info.outputPath(`system-fonts-${paged}.pdf`)
+    expect(download.suggestedFilename()).toMatch(/\.png$/)
+    const path = info.outputPath(`system-fonts-${paged}.png`)
     await download.saveAs(path)
-    const pdf = await PDFDocument.load(await readFile(path))
-    const count = pdf.getPageCount()
-    expect(count).toBeGreaterThan(1)
-    if (paged) expect(count).toBe(expectedPages)
-    expectedPages = count
-    for (const sheet of pdf.getPages()) {
-      expect(sheet.getWidth()).toBeCloseTo(210 * 72 / 25.4)
-      expect(sheet.getHeight()).toBeCloseTo(297 * 72 / 25.4)
-    }
+    const bytes = await readFile(path)
+    expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+    expect(bytes.readUInt32BE(20)).toBeGreaterThan(bytes.readUInt32BE(16))
+
   }
 })
 
 
-test('mobile PNG and PDF reuse the same score fonts', async ({ page }, info) => {
+test('mobile PNG downloads directly without Chinese fonts', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.addInitScript(() => { window.print = () => { throw new Error('Printing is unavailable on this device') } })
-  const fontRequests: string[] = []
-  await page.route(/\.(?:otf|ttf|woff2?)(?:[?#]|$)/i, route => {
-    fontRequests.push(route.request().url())
-    return route.continue()
-  })
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
   await page.goto('/editor')
   await waitForEditor(page)
   await page.getByRole('textbox', { name: 'M3N source' }).fill('{title=手机保存}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
-  for (const format of ['PNG', 'PDF']) {
-    await page.getByRole('button', { name: '打印', exact: true }).click()
-    const dialog = page.locator('.export-dialog')
-    await expect(dialog.locator('.export-preview')).toHaveAttribute('aria-busy', 'false')
-    const started = Date.now()
-    const downloading = page.waitForEvent('download')
-    await dialog.getByRole('button', { name: format, exact: true }).click()
-    const download = await downloading
-    await info.attach(`mobile-${format}-ms`, { body: String(Date.now() - started), contentType: 'text/plain' })
-    const path = info.outputPath(`手机保存导出.${format.toLowerCase()}`)
-    await download.saveAs(path)
-    if (format === 'PDF') {
-      expect((await PDFDocument.load(await readFile(path))).getPageCount()).toBe(1)
-      expect(fontRequests.some(url => /NotoSansSC/.test(url))).toBe(true)
-    } else {
-      expect(fontRequests.some(url => /NotoSansSC/.test(url))).toBe(true)
-    }
-    await expect(dialog).not.toBeVisible()
-  }
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
+  const download = await downloading
+  const path = info.outputPath('mobile.png')
+  await download.saveAs(path)
+  expect((await readFile(path)).subarray(1, 4).toString()).toBe('PNG')
+  expect(requests.filter(url => /NotoSansSC|fontkit|score-fonts\.bin/.test(url))).toEqual([])
+  await expect(page.locator('dialog')).toHaveCount(0)
 })

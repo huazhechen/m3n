@@ -2,7 +2,6 @@ import { waitForEditor, selectionStart } from './editor-state'
 import { expect, test } from '@playwright/test'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { readFile } from 'node:fs/promises'
-import { PDFDocument, PDFDict, PDFName } from 'pdf-lib'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 
 const widthConfig = scoreLayoutConfig.pageWidth
@@ -60,7 +59,7 @@ test('staff editor preserves width, locates source, highlights playback and keep
   await expect(paper.locator('g.staff').first()).toBeVisible()
 })
 
-test('staff pagination, tempo and transposition are shared by screen, PNG and vector PDF exports', async ({ page }, info) => {
+test('staff pagination, tempo and transposition are shared by screen and direct PNG export', async ({ page }, info) => {
   await page.goto('/editor')
   await waitForEditor(page)
   await page.getByLabel('M3N source').fill('{title=五线谱验证}{key=G}{4/4}{90qpm}\nN: ' + Array.from({ length: 16 }, (_, index) => index === 0 ? '{cresc}[135:h]. 2_ 3 4{/}' : '1 2 3 4').join(' | {br} ') + ' |||\nB: ' + Array.from({ length: 16 }, () => '1d 2d 3d 4d').join(' | ') + ' |')
@@ -90,26 +89,15 @@ test('staff pagination, tempo and transposition are shared by screen, PNG and ve
   const readerPageCount = await paper.locator('.score-page-sheet').count()
   expect(readerPageCount).toBeGreaterThan(1)
   await page.keyboard.press('Escape')
-  for (const format of ['PNG', 'PDF']) {
-    await page.getByRole('button', { name: '打印', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: '导出乐谱', exact: true })
-    await expect(dialog.locator('.export-preview')).toHaveAttribute('aria-busy', 'false')
-    await expect(dialog.locator('g.staff').first()).toBeVisible()
-    const downloading = page.waitForEvent('download')
-    await dialog.getByRole('button', { name: format, exact: true }).click()
-    const download = await downloading
-    const path = info.outputPath(download.suggestedFilename())
-    await download.saveAs(path)
-    const bytes = await readFile(path)
-    expect(bytes.length).toBeGreaterThan(1000)
-    if (format === 'PDF') {
-      expect(bytes.subarray(0, 4).toString()).toBe('%PDF')
-      const pdf = await PDFDocument.load(bytes)
-      expect(pdf.getPageCount()).toBe(readerPageCount)
-      expect(pdf.context.enumerateIndirectObjects().some(([, object]) => object instanceof PDFDict && /Bravura/.test(object.get(PDFName.of('BaseFont'))?.toString() ?? ''))).toBe(true)
-      expect(pdf.context.enumerateIndirectObjects().some(([, object]) => object instanceof PDFDict && object.get(PDFName.of('Subtype')) === PDFName.of('Image'))).toBe(false)
-    } else expect(bytes.subarray(1, 4).toString()).toBe('PNG')
-  }
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
+  const download = await downloading
+  const path = info.outputPath(download.suggestedFilename())
+  await download.saveAs(path)
+  const bytes = await readFile(path)
+  expect(bytes.length).toBeGreaterThan(1000)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+
 })
 
 test('a failed staff module permits numbered notation and recovers after reload', async ({ page }) => {

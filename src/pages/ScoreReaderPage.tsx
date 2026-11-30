@@ -2,8 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
-import { ScoreExportDialog } from '../components/ScoreExportDialog'
-import type { ScoreExportDialogRef } from '../components/ScoreExportDialog'
+import { downloadScorePng } from '../lib/score-png'
 import { NavActionContent, TopNav } from '../components/TopNav'
 import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '../lib/score-order'
@@ -36,10 +35,31 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     }).catch(() => { /* Source loading owns the retry UI. */ })
     return () => { cancelled = true }
   }, [collection, slug, status])
-  const exportDialogRef = useRef<ScoreExportDialogRef>(null)
+  const exportRequestRef = useRef<AbortController | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [displaySettings, setDisplaySettings] = useState<ScoreDisplaySettings | null>(null)
   const [exportError, setExportError] = useState('')
   const analysis = useMemo(() => analyzeM3N(scoreSource ?? ''), [scoreSource])
+  useEffect(() => {
+    setExporting(false)
+    setExportError('')
+    return () => exportRequestRef.current?.abort()
+  }, [analysis.score])
+  const exportPng = async () => {
+    if (exporting) return
+    const controller = new AbortController()
+    exportRequestRef.current = controller
+    setExporting(true); setExportError('')
+    try {
+      await downloadScorePng(analysis.score, analysis.score.title, `https://score.cheesefans.com${basePath}/${encodeURIComponent(slug ?? '')}`,
+        displaySettings ?? { width: 720, paged: readRenderMode() === 'paged' }, controller.signal)
+    } catch (error) {
+      if (!controller.signal.aborted) setExportError(error instanceof Error ? error.message : 'PNG 导出失败，请重试。')
+    } finally {
+      if (!controller.signal.aborted) setExporting(false)
+      if (exportRequestRef.current === controller) exportRequestRef.current = null
+    }
+  }
   const { invalidMeasureIds: invalidMeasures } = analysis
   const result = { ...analysis.score, ...analysis.interaction, diagnostics: analysis.diagnostics }
 
@@ -70,11 +90,13 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           <button
             type="button"
             className="action-button"
-            aria-label="打印"
-            title="打印"
-            onClick={() => exportDialogRef.current?.open()}
+            aria-label="导出 PNG"
+            title="导出 PNG"
+            aria-busy={exporting}
+            disabled={exporting}
+            onClick={() => void exportPng()}
           >
-            <NavActionContent action="print" />
+            <NavActionContent action={exporting ? "loading" : "download"} />
           </button>
           <Link className="action-button" aria-label="编辑" title="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}>
             <NavActionContent action="edit" />
@@ -107,14 +129,6 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           sourceMap={result.sourceMap}
           invalidMeasureIds={invalidMeasures}
           onDisplaySettingsChange={setDisplaySettings}
-        />
-        <ScoreExportDialog
-          ref={exportDialogRef}
-          scoreDocument={analysis.score}
-          title={result.title}
-          scoreUrl={`https://score.cheesefans.com${basePath}/${encodeURIComponent(slug ?? '')}`}
-          settings={displaySettings ?? { width: 720, paged: readRenderMode() === 'paged' }}
-          onError={setExportError}
         />
         {exportError && <p className="render-message" role="alert">{exportError}</p>}
         {result.diagnostics.length > 0 && (
