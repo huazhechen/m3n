@@ -1,4 +1,5 @@
-import { scoreLayoutConfig, fontDesignGlyphPath } from '@m3n/numbered-notation'
+import { fontDesignGlyphPath } from '@m3n/numbered-notation'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import fontkit from '@pdf-lib/fontkit'
 import { loadScoreFont, prepareNumberedNotationFonts, scoreCjkFont, scoreFontForCharacter, type ScoreFontResource, type ScoreFontScope } from '@m3n/numbered-notation'
 

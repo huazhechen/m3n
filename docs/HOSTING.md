@@ -7,7 +7,7 @@
 构建托管版本（包括在这个工作区验证完整构建）时，使用：
 
 ```sh
-VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build
+VITE_BASE_URL=/score/ npm run build
 ```
 
 默认 `npm run build` 会生成根路径 `/assets/` 的资源引用，覆盖托管目录后会导致页面白屏或脚本 MIME 错误。不要在托管目录上用默认参数覆盖构建。只需验证构建时也可使用单独的输出目录，避免影响正在访问的页面。

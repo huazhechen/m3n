@@ -350,15 +350,7 @@ h3 {
 .editor-header-right .editor-action { display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-space); }
 .editor-action svg { flex-shrink: 0; width: var(--ui-icon-size); height: var(--ui-icon-size); }
 
-.editor-mode-note {
-  padding: 3px 8px;
-  border: 1px solid #b8cfca;
-  border-radius: 10px;
-  color: #285b5c;
-  font-size: .875rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
+
 
 .editor-share-error {
   margin: 0 12px 10px;

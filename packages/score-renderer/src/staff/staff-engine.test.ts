@@ -144,11 +144,11 @@ describe('staff rhythm engraving', () => {
       const original = reading()
       scoreLayoutConfig.numbered.music = numberedSize * 1.5
       expect(reading()).toBeCloseTo(original)
-      scoreLayoutConfig.staff.music = staffSize * 1.25
+      scoreLayoutConfig.staff.space = (staffSize * 1.25) / 4
       expect(reading()).toBeCloseTo(original * 1.25)
     } finally {
       scoreLayoutConfig.numbered.music = numberedSize
-      scoreLayoutConfig.staff.music = staffSize
+      scoreLayoutConfig.staff.space = (staffSize) / 4
     }
   })
   it('reserves flag width only for independently flagged notes', () => {
@@ -311,7 +311,7 @@ it.each(['tip', 'brk', 'hold', 'str'])('puts %s opposite final stems, including 
 
 it.each([28, 35])('scales tuplet text while retaining attachment clearance at staff music size %s', size => {
   const previous = scoreLayoutConfig.staff.music;
-  scoreLayoutConfig.staff.music = size;
+  scoreLayoutConfig.staff.space = (size) / 4;
   try {
     const measure = projectStaffDocument(analyzeM3N('{4/4}\nN: [1 2 3:2] 4 5 |').score).measures[0]!;
     const measured = (_text: string, fontSize: number) => ({ width: fontSize * 0.6, left: 0, right: fontSize * 0.6, ascent: fontSize, descent: 0 });
@@ -326,7 +326,7 @@ it.each([28, 35])('scales tuplet text while retaining attachment clearance at st
     expect(text.attributes['font-family']).toBe(scoreLayoutConfig.fonts.text);
     expect(geometry.ink(paths[1]!).right).toBeCloseTo(center - width / 2 - scoreLayoutConfig.staff.attachmentGap / STAFF_SCALE + scoreLayoutConfig.staff.tupletStroke / STAFF_SCALE / 2);
     expect(geometry.ink(paths[2]!).left).toBeCloseTo(center + width / 2 + scoreLayoutConfig.staff.attachmentGap / STAFF_SCALE - scoreLayoutConfig.staff.tupletStroke / STAFF_SCALE / 2);
-  } finally { scoreLayoutConfig.staff.music = previous; }
+  } finally { scoreLayoutConfig.staff.space = (previous) / 4; }
 });
 
 it('retains normal stems for flat beams and bounds shortened leap stems above the innermost beam', () => {
@@ -494,15 +494,15 @@ it('scales painted noteheads, stems, beams and staff rules together from seven t
     })
   }
   try {
-    scoreLayoutConfig.staff.music = 28
+    scoreLayoutConfig.staff.space = (28) / 4
     const before = measure()
-    scoreLayoutConfig.staff.music = 32
+    scoreLayoutConfig.staff.space = (32) / 4
     const after = measure()
     before.forEach((box, i) => {
       expect(after[i]!.width).toBeCloseTo(box.width * 8 / 7, 2)
       expect(after[i]!.height).toBeCloseTo(box.height * 8 / 7, 2)
     })
-  } finally { scoreLayoutConfig.staff.music = original }
+  } finally { scoreLayoutConfig.staff.space = (original) / 4 }
 })
 
 

@@ -42,9 +42,9 @@ it('scales every native music glyph from seven to eight staff-space pixels', () 
   const original = scoreLayoutConfig.staff.music
   try {
     for (const name of Object.keys(glyphs) as StaffGlyph[]) {
-      scoreLayoutConfig.staff.music = 28
+      scoreLayoutConfig.staff.space = (28) / 4
       const before = staffGlyph(name, 0, 0).numericInk!
-      scoreLayoutConfig.staff.music = 32
+      scoreLayoutConfig.staff.space = (32) / 4
       const after = staffGlyph(name, 0, 0).numericInk!
       expect(after).toHaveLength(before.length)
       before.forEach((box, i) => {
@@ -52,7 +52,7 @@ it('scales every native music glyph from seven to eight staff-space pixels', () 
           expect(after[i]![key]).toBeCloseTo(box[key] * 8 / 7, 10)
       })
     }
-  } finally { scoreLayoutConfig.staff.music = original }
+  } finally { scoreLayoutConfig.staff.space = (original) / 4 }
 })
 
 

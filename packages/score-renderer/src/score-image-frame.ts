@@ -1,4 +1,5 @@
-import { SCORE_TEXT_FONT, scoreLayoutConfig } from '@m3n/numbered-notation'
+import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { scoreExportFooter } from './score-export-footer.js'
 /** Combine the unchanged SVG pages, with a width-relative frame around the image. */
 export function frameScoreImage(pages: readonly SVGSVGElement[], marginRatio: number = scoreLayoutConfig.imageExport.marginRatio, scoreUrl = 'https://score.cheesefans.com/'): SVGSVGElement {

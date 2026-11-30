@@ -1,6 +1,7 @@
 import { paginateStaffRows, type StaffHeaderSize } from './staff-row-pagination.js'
 import { scorePageCollision, scorePageDistance, scoreLayoutConfig, scoreMaximumCoreGap, scoreHeaderGap, scoreLyricGapScale, type ScoreVerticalSpacing } from '@m3n/numbered-notation/layout'
-import { SCORE_TEXT_FONT, interpolateScoreCoreGap } from '@m3n/numbered-notation'
+import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
+import { interpolateScoreCoreGap } from '@m3n/numbered-notation/layout'
 import { numberedHeadingLines } from '@m3n/notation'
 import {
   SvgGeometry, InkRangeIndex, inkBottomAlongX,

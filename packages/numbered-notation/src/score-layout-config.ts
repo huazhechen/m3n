@@ -68,8 +68,6 @@ const numbered = {
   groupSpacingRatio: 0.75,
   // 无时值元素两侧固定采用四分音符的此比例，不读取相邻音符时值。
   zeroDurationGapRatio: 1,
-  // Compatibility alias; the shared page policy owns this value.
-  collisionGapRatio: page.collisionGapRatio,
   // 页面与文字的独立设计 px；音符内部几何不另设配置。
   defaultPageMargin: 32, minimumWidth: 320, minimumContentWidth: 40,
   // Hinting and raster coverage can extend past the mathematical outline.
@@ -106,8 +104,6 @@ const staff = {
   get repeatCount(): number { return 1.6 * this.space },
   get navigationGlyphHeight(): number { return 2 * this.space },
   get music(): number { return 4 * this.space },
-  // Compatibility for consumers adjusting the music em: S remains the source.
-  set music(value: number) { this.space = value / 4 },
   graceRatio: .6,
   stemDefaultSpaces: 3.5,
   stemCompactMinimumSpaces: 3,

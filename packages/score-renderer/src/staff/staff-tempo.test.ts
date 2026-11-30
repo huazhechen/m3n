@@ -34,15 +34,15 @@ describe('staff metronome notes', () => {
 it('scales the metronome note and dots with staff spaces while retaining the numeric baseline', () => {
   const original = scoreLayoutConfig.staff.music
   try {
-    scoreLayoutConfig.staff.music = 28
+    scoreLayoutConfig.staff.space = (28) / 4
     const small = staffTempoBeat(8, 2, 0, 31, 16, measure)
     const a = new SvgGeometry(small.node, measure).ink(small.node)
-    scoreLayoutConfig.staff.music = 32
+    scoreLayoutConfig.staff.space = (32) / 4
     const large = staffTempoBeat(8, 2, 0, 31, 16, measure)
     const b = new SvgGeometry(large.node, measure).ink(large.node)
     expect(b.right - b.left).toBeCloseTo((a.right - a.left) * 8 / 7)
     expect(b.bottom - b.top).toBeCloseTo((a.bottom - a.top) * 8 / 7)
     expect(b.bottom).toBeCloseTo(a.bottom)
     expect(large.textX).toBeCloseTo(small.textX * 8 / 7)
-  } finally { scoreLayoutConfig.staff.music = original }
+  } finally { scoreLayoutConfig.staff.space = (original) / 4 }
 })

@@ -17,10 +17,3 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
   const verticalCost = layout.verticalCost ?? 0
   return { ...costs, ...spacing, verticalCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
 }
-
-
-/** Compatibility quality is a monotone transform of the additive total cost. */
-export function nativeLayoutScore(layout: Pick<NativeLayout, 'options' | 'margin' | 'systems' | 'pages' | 'verticalCost'>) {
-  const quality = nativeLayoutQuality(layout)
-  return 1 / (1 + quality.totalCost)
-}

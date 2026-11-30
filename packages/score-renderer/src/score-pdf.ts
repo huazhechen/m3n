@@ -1,4 +1,4 @@
-import { scoreLayoutConfig } from '@m3n/numbered-notation'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import fontkit from '@pdf-lib/fontkit'
 import {
   PDFDocument, PDFName, PDFString, LineCapStyle, LineJoinStyle,

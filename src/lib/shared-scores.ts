@@ -1,6 +1,4 @@
 import { analyzeM3N } from '@m3n/notation'
-import { loadSimulatedSubmission, saveSimulatedSubmission } from './simulated-submissions'
-import { isSimulatedSubmit } from './submit-mode'
 
 export type SharedScore = {
   source: string
@@ -35,10 +33,6 @@ async function responseError(response: Response) {
 
 export async function submitScore(source: string) {
   const id = await submittedScoreId(source)
-  if (isSimulatedSubmit()) {
-    saveSimulatedSubmission(id, source)
-    return id
-  }
   const response = await fetch(`${import.meta.env.BASE_URL}api/scores/submissions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -52,7 +46,6 @@ export async function submitScore(source: string) {
 
 export async function loadSharedScore(id: string): Promise<SharedScore | null> {
   if (!isSharedScoreId(id)) return null
-  if (isSimulatedSubmit()) return loadSimulatedSubmission(id)
   const response = await fetch(`${import.meta.env.BASE_URL}api/scores/${encodeURIComponent(id)}`)
   if (response.status === 404) return null
   if (!response.ok) throw new Error(await responseError(response))

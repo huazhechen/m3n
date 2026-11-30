@@ -1,8 +1,7 @@
 import { ResourceLoadingHost } from './components/ResourceLoadingDialog'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
-import { pruneExpiredSimulatedSubmissions } from './lib/simulated-submissions'
 
 const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage: Page }) => ({ default: Page })))
 const EditorPage = lazy(() => import('./pages/EditorPage').then(({ EditorPage: Page }) => ({ default: Page })))
@@ -20,9 +19,6 @@ function isH123Host() {
 }
 
 export default function App() {
-  useEffect(() => {
-    pruneExpiredSimulatedSubmissions()
-  }, [])
   return (
     <AppErrorBoundary>
       <ResourceLoadingHost />

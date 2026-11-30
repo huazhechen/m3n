@@ -23,7 +23,6 @@ type NotationEditorProps = {
   embedded?: boolean
   playbackOnly?: boolean
   previewWidth?: number
-  simulatedSubmit?: boolean
   draftScope?: string
   scoreId?: string
   onBrowse?: (source: string) => Promise<void>
@@ -35,7 +34,6 @@ export function NotationEditor({
   embedded = false,
   playbackOnly = false,
   previewWidth,
-  simulatedSubmit = false,
   scoreId,
   draftScope,
   onBrowse,
@@ -136,7 +134,6 @@ export function NotationEditor({
       <header className="editor-header">
         <div className="editor-header-left"><h2>编辑器</h2></div>
         <div className="editor-header-right">
-          {simulatedSubmit && <span className="editor-mode-note">本地模拟提交</span>}
           <button type="button" className="action-button editor-action" aria-label="还原原谱" title="还原原谱并清除当前草稿" disabled={sharingAction !== null || isComposing} onClick={() => {
             resetDraft()
             setCursorPosition(0)

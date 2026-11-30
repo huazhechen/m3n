@@ -7,6 +7,11 @@
 - Use targeted local search (for example, `rg <term> docs`) and read the surrounding section rather than relying only on a matching line.
 - Access the network only when the required information is demonstrably absent or outdated in `docs/`, or when the task explicitly asks to refresh or verify the upstream documentation.
 
+## Compatibility Scope
+
+- Preserve browser and platform compatibility, including native API fallbacks.
+- Cleanup targets obsolete project APIs, data formats, migration paths, and experiments; it does not narrow supported browsers.
+
 ## Completion Workflow
 
 - When a task is complete and verification is finished, create a Git commit immediately. Do not wait for a separate request to commit.
@@ -25,7 +30,7 @@
 
 ## Hosted Build Output
 
-- This workspace is served by Code Shell from `dist/` at `/score/`. Read `docs/HOSTING.md` before building. Use `VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`, or an isolated output directory for build checks; never overwrite the hosted `dist/` with the default root-path build.
+- This workspace is served by Code Shell from `dist/` at `/score/`. Read `docs/HOSTING.md` before building. Use `VITE_BASE_URL=/score/ npm run build`, or an isolated output directory for build checks; never overwrite the hosted `dist/` with the default root-path build.
 
 ## Score Artifacts
 

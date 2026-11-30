@@ -68,3 +68,32 @@ test('keeps the editor open with the source when local storage rejects a save', 
   await expect(page).toHaveURL(/\/editor$/)
   await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
 })
+
+test('sharing retries API failures and reloads the saved source from the API', async ({ page }) => {
+  let sharedId = '', attempts = 0, reads = 0
+  await page.route('**/api/scores/**', async route => {
+    if (route.request().method() === 'POST') {
+      const payload = route.request().postDataJSON() as { id: string; source: string }
+      expect(payload.source).toBe(source)
+      if (++attempts === 1) return route.fulfill({ status: 503, json: { error: 'Sharing unavailable' } })
+      sharedId = payload.id
+      return route.fulfill({ json: { id: sharedId } })
+    }
+    expect(route.request().url()).toContain(`/api/scores/${sharedId}`)
+    reads++
+    return route.fulfill({ json: { source, createdAt: '2026-11-30T00:00:00Z' } })
+  })
+  await page.goto('/editor')
+  await waitForEditor(page)
+  await page.getByLabel('M3N source').fill(source)
+  await page.getByRole('button', { name: '分享', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Sharing unavailable')
+  await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
+  await page.getByRole('button', { name: '分享', exact: true }).click()
+  await expect(page).toHaveURL(url => Boolean(sharedId) && url.pathname === `/scores/${sharedId}`)
+  await expect(page.locator('.score-reader svg').first()).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.score-reader svg').first()).toBeVisible()
+  expect(attempts).toBe(2)
+  expect(reads).toBeGreaterThanOrEqual(2)
+})

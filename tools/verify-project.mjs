@@ -75,7 +75,7 @@ if (mode === 'offline') {
   const env = { M3N_E2E_SKIP_BUILD: '1', M3N_E2E_LOW_MEMORY: '1' }
   const port = process.env.M3N_E2E_PORT ?? '4173'
   if (process.env.M3N_E2E_SKIP_BUILD !== '1') {
-    const buildEnv = { VITE_BASE_URL: '/', VITE_SUBMIT_MODE: 'local' }
+    const buildEnv = { VITE_BASE_URL: '/' }
     if (process.env.M3N_E2E_PACKAGES_READY === '1') {
       run(process.execPath, ['tools/build-web.mjs', '--outDir', `.tmp/playwright-dist-${port}`], buildEnv)
     } else npm('build', ['--', '--outDir', `.tmp/playwright-dist-${port}`], buildEnv)
@@ -91,7 +91,7 @@ if (mode === 'offline') {
 } else if (mode === 'integration') {
   const port = process.env.M3N_E2E_PORT ?? '4173'
   if (process.env.M3N_E2E_SKIP_BUILD !== '1') {
-    npm('build', ['--', '--outDir', `.tmp/playwright-dist-${port}`], { VITE_BASE_URL: '/', VITE_SUBMIT_MODE: 'local' })
+    npm('build', ['--', '--outDir', `.tmp/playwright-dist-${port}`], { VITE_BASE_URL: '/' })
   }
   integrationChecks()
   run(process.execPath, [import.meta.filename, 'e2e'], { M3N_E2E_SKIP_BUILD: '1' })

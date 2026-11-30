@@ -19,6 +19,3 @@ export { lyricSpacing, lyricPairGap, hasLyricHyphen, connectsLyricWord, lyricHyp
 export { nativeDynamicGlyph as scoreDynamicGlyph } from './native-dynamics.js'
 
 export type { LyricWordSyllable } from './lyric-spacing.js'
-
-// Compatibility exports; new adapters use @m3n/numbered-notation/layout.
-export * from './layout/index.js'

@@ -2,7 +2,8 @@ import { selectBestWidth } from './scorebook-width.mjs'
 import { vectorScorePdf } from '../packages/score-renderer/src/score-pdf.ts'
 import { createSvgInkMeasurer } from './lib/svg-ink-bounds.mjs'
 import { analyzeM3N, A4_CONTENT_WIDTH_MM } from '@m3n/notation'
-import { prepareNumberedNotationFonts, scoreLayoutConfig, SCORE_NUMBER_FONT, SCORE_TEXT_FONT, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import { prepareNumberedNotationFonts, SCORE_NUMBER_FONT, SCORE_TEXT_FONT, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { measureNumberedWidth } from './lib/numbered-width-measurement.mjs'
 import { prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureStaffWidth } from './lib/staff-width-measurement.mjs'
@@ -10,9 +11,9 @@ import { measureStaffWidth } from './lib/staff-width-measurement.mjs'
 /** Compare the same written source and physical page width, without auto-width. */
 export async function compare(source, width, { auditLayout = true, staffMusic = scoreLayoutConfig.staff.music, includeSvg = false, profile = false, includePdf = false, coreGap } = {}) {
   const original = scoreLayoutConfig.staff.music
-  scoreLayoutConfig.staff.music = staffMusic
+  scoreLayoutConfig.staff.space = (staffMusic) / 4
   try { return await compareAtSize(source, width, auditLayout, includeSvg, profile, includePdf, coreGap) }
-  finally { scoreLayoutConfig.staff.music = original }
+  finally { scoreLayoutConfig.staff.space = (original) / 4 }
 }
 
 async function compareAtSize(source, width, auditLayout, includeSvg, profile, includePdf, coreGap) {
