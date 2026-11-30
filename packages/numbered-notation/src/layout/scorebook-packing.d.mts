@@ -1,4 +1,4 @@
-import type { WidthMeasurement } from './scorebook-width.mjs'
+import type { WidthMeasurement } from './width-search.mjs'
 export type PackingEntry = { title: string; section: string; preferredWidth?: number; sharePage?: boolean; breakBefore?: boolean; candidates: WidthMeasurement[]; sharedCandidates?: WidthMeasurement[] }
 export type PackingGroup = { start: number; end: number; width: number; pageCount: number }
 export const sharedScoreGap: number

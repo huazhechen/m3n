@@ -1,7 +1,7 @@
 import { analyzeM3N } from '@m3n/notation'
 import { prepareNumberedNotationFonts, registerScoreFontBundle, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
-import { selectBestWidth, exactScoreWidthPolicy, numberedLayoutScore } from './scorebook-width.mjs'
-import { measureNumberedWidth, prepareNumberedWidth } from './lib/numbered-width-measurement.mjs'
+import { selectBestWidth, exactScoreWidthPolicy, numberedLayoutScore } from '@m3n/numbered-notation/layout'
+import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 
 const textMeasurementCache = new NumberedTextMeasurementCache()
 

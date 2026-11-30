@@ -1,5 +1,5 @@
-import type { ScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
-export { exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
+import type { ScoreWidthCandidatePolicy } from './width-candidate-policy.js'
+export { exactScoreWidthPolicy } from './width-candidate-policy.js'
 export type WidthMeasurement = {
   width: number
   error?: string

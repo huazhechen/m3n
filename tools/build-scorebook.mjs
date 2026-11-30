@@ -8,9 +8,9 @@ import { availableParallelism, cpus } from 'node:os'
 import { resolve, join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { build } from 'vite'
-import { chooseBestWidth, numberedLayoutScore, probeWidthCandidates, widthSearchStrategy, widthMinimum, widthMaximum, widthStep } from './scorebook-width.mjs'
+import { chooseBestWidth, numberedLayoutScore, probeWidthCandidates, widthSearchStrategy, widthMinimum, widthMaximum, widthStep } from '@m3n/numbered-notation/layout'
 import { summarizeMeasurements } from './lib/scorebook-timing.mjs'
-import { optimizeScorebook, refineSharedWidths, packingPolicy, sharedScoreGap, sharedPreferredWidth, sharedWidthMaximum } from './scorebook-packing.mjs'
+import { optimizeScorebook, refineSharedWidths, packingPolicy, sharedScoreGap, sharedPreferredWidth, sharedWidthMaximum } from '@m3n/numbered-notation/layout'
 
 const runStarted = performance.now(), stages = {}
 let phaseStarted = runStarted

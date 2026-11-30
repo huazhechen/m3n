@@ -1,8 +1,8 @@
 import { withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { PreparedNumberedNotationScore } from '@m3n/numbered-notation'
-import { WidthSearchPruned } from '../scorebook-width.mjs'
-import { inspectScorePages } from './score-geometry.mjs'
+import { WidthSearchPruned } from './layout/width-search.mjs'
+import { inspectScorePages } from '@m3n/numbered-notation/audit'
 
 /** One candidate measurement for reader, online PDF and local PDF. Fonts are
  * prepared once by the caller. Production reads layout metadata only; opt-in

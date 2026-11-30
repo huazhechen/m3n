@@ -1,6 +1,6 @@
 // Keep the same font preparation and resolved glyph positions as the outlined edition.
 export { prepare } from './scorebook-layout.mjs'
-import { createSvgInkMeasurer } from './lib/svg-ink-bounds.mjs'
+import { createSvgInkMeasurer } from '@m3n/numbered-notation/audit'
 
 export function compactPage(markup, scoreUrls = []) {
   const host = document.querySelector('#scratch')

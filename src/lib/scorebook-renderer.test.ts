@@ -4,8 +4,8 @@ import { prepareScorebookRenderer } from './scorebook-renderer'
 
 const mocks = vi.hoisted(() => ({ prepare: vi.fn(), task: vi.fn(), measure: vi.fn(), numberedMeasure: vi.fn(), numberedPrepare: vi.fn(), numberedPages: vi.fn() }))
 vi.mock('@m3n/score-renderer/staff', () => ({ prepareStaffScore: mocks.prepare, prepareStaffMeasurementTask: mocks.task }))
-vi.mock('../../tools/lib/staff-width-measurement.mjs', () => ({ measureStaffWidth: mocks.measure }))
-vi.mock('../../tools/lib/numbered-width-measurement.mjs', () => ({ measureNumberedWidth: mocks.numberedMeasure }))
+vi.mock('@m3n/score-renderer/staff-measurement', () => ({ measureStaffWidth: mocks.measure }))
+vi.mock('@m3n/numbered-notation/width-measurement', () => ({ measureNumberedWidth: mocks.numberedMeasure }))
 vi.mock('@m3n/numbered-notation', async importOriginal => ({
   ...await importOriginal<typeof import('@m3n/numbered-notation')>(),
   PreparedNumberedNotationScore: class {

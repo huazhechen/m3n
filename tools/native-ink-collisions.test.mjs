@@ -9,10 +9,10 @@ before(async () => {
   browser = await chromium.launch(chromiumLaunchOptions())
   page = await browser.newPage()
   await page.setContent('<main></main>')
-  await page.addScriptTag({ content: readFileSync(new URL('./lib/svg-ink-bounds.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
-  await page.addScriptTag({ content: readFileSync(new URL('./lib/native-ink-collisions.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
+  await page.addScriptTag({ content: readFileSync(new URL('../packages/numbered-notation/src/audit/svg-ink-bounds.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
+  await page.addScriptTag({ content: readFileSync(new URL('../packages/numbered-notation/src/audit/native-ink-collisions.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
   await page.addScriptTag({ content: readFileSync(new URL('./lib/numbered-svg-metrics.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
-  await page.addScriptTag({ content: readFileSync(new URL('./lib/staff-ink-collisions.mjs', import.meta.url), 'utf8').replace(/^import .*\n/, '').replaceAll('export function', 'function') })
+  await page.addScriptTag({ content: readFileSync(new URL('../packages/score-renderer/src/staff/ink-audit.mjs', import.meta.url), 'utf8').replace(/^import .*\n/, '').replaceAll('export function', 'function') })
 })
 after(async () => { await browser?.close() })
 const check = svg => page.evaluate(svg => {

@@ -14,7 +14,7 @@ vi.mock('@m3n/score-renderer/staff', () => ({
 }))
 vi.mock('@m3n/numbered-notation/fonts', () => ({ prepareNumberedNotationFonts: prepareFonts }))
 vi.mock('@m3n/numbered-notation', () => ({ prepareNumberedNotationFonts: prepareFonts, NumberedNotationScore: { create: createScore }, NumberedTextMeasurementCache: class {}, NumberedLayoutTask: class {} }))
-vi.mock('../../tools/lib/numbered-width-measurement.mjs', () => {
+vi.mock('@m3n/numbered-notation/width-measurement', () => {
   const adapter = {
   measureNumberedWidth: (document: ScoreDocument, width: number, { settings }: { settings: Record<string, unknown> }) => {
     const quality = numberedQuality(document, { ...settings, width, paged: true, pageMargin: settings.pageMargin ?? 0 })
@@ -88,7 +88,7 @@ describe('font and layout progress', () => {
     expect(createScore).not.toHaveBeenCalled()
   })
 })
-vi.mock('../../tools/lib/staff-width-measurement.mjs', () => {
+vi.mock('@m3n/score-renderer/staff-measurement', () => {
   const adapter = {
   measureStaffWidth: async (_document: ScoreDocument, width: number, _settings: unknown, _signal: unknown, { task, candidatePolicy }: { task?: unknown; candidatePolicy?:unknown } = {}) => {
     staffTaskUses(task,candidatePolicy)

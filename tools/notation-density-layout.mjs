@@ -1,12 +1,12 @@
-import { selectBestWidth } from './scorebook-width.mjs'
+import { selectBestWidth } from '@m3n/numbered-notation/layout'
 import { vectorScorePdf } from '../packages/score-renderer/src/score-pdf.ts'
-import { createSvgInkMeasurer } from './lib/svg-ink-bounds.mjs'
+import { createSvgInkMeasurer } from '@m3n/numbered-notation/audit'
 import { analyzeM3N, A4_CONTENT_WIDTH_MM } from '@m3n/notation'
 import { prepareNumberedNotationFonts, SCORE_NUMBER_FONT, SCORE_TEXT_FONT, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
-import { measureNumberedWidth } from './lib/numbered-width-measurement.mjs'
+import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 import { prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
-import { measureStaffWidth } from './lib/staff-width-measurement.mjs'
+import { measureStaffWidth } from '@m3n/score-renderer/staff-measurement'
 
 /** Compare the same written source and physical page width, without auto-width. */
 export async function compare(source, width, { auditLayout = true, staffMusic = scoreLayoutConfig.staff.music, includeSvg = false, profile = false, includePdf = false, coreGap } = {}) {

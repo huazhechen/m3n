@@ -2,8 +2,8 @@ import { withScoreWidthCandidatePolicy, scoreVerticalSpacing } from '@m3n/number
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
 import { a4SourcePageHeight } from '@m3n/score-renderer'
-import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } from './staff-ink-collisions.mjs'
-import { WidthSearchPruned } from '../scorebook-width.mjs'
+import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } from './ink-audit.mjs'
+import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */

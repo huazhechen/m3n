@@ -35,6 +35,8 @@ async function scan(folder, owner) {
             if (!target.startsWith(`${layoutRoot}/`) && !policy.includes(target))
               fail('共享布局只能依赖布局契约与共用策略，不得依赖具体谱式或渲染器')
           }
+          if (!owner && file.startsWith(`${root}/src/`) && !/\.test\.tsx?$/.test(file) && target.startsWith(`${root}/tools/`))
+            fail('应用运行代码不得依赖构建或验证工具')
           if (owner && !target.startsWith(`${owner}/`)) fail('包内相对导入不得越过本包边界')
           if (file.startsWith(`${root}/worker/`) && target.startsWith(`${root}/src/`)) fail('部署 Worker 不得依赖 Web UI')
           if (!owner && target.startsWith(`${root}/packages/`)) fail('应用必须通过包的公共入口导入')

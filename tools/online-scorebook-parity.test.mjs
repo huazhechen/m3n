@@ -22,14 +22,14 @@ test('reader, online and local PDF paths share safe width selection; staff reade
     writeFileSync(entry, `export * from ${JSON.stringify(join(root, 'tools/scorebook-layout.mjs'))};
       export {default as parityPlan} from ${JSON.stringify(join(root, 'config/scorebook/editorial-plan.json'))};
       export {buildOnlineScorebook} from ${JSON.stringify(join(root, 'src/lib/online-scorebook.ts'))};
-      export {probeWidthCandidates, chooseBestWidth, widthCandidates} from ${JSON.stringify(join(root, 'tools/scorebook-width.mjs'))};
+      export {probeWidthCandidates, chooseBestWidth, widthCandidates} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/layout/index.js'))};
       export {chooseNumberedScoreWidth, chooseStaffScoreWidth} from ${JSON.stringify(join(root, 'src/lib/render-score.ts'))};
       export {parseM3NDocument} from ${JSON.stringify(join(root, 'packages/notation/dist/index.js'))};
-      export {measureNumberedWidth} from ${JSON.stringify(join(root, 'tools/lib/numbered-width-measurement.mjs'))};
+      export {measureNumberedWidth} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/width-measurement.mjs'))};
       export {NumberedLayoutTask, NumberedTextMeasurementCache} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))};
       export {search as benchmarkNumberedSearch} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};
       export {search as staffSearch} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};
-      export {optimizeScorebook, refineSharedWidths} from ${JSON.stringify(join(root, 'tools/scorebook-packing.mjs'))};`)
+      export {optimizeScorebook, refineSharedWidths} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/layout/index.js'))};`)
     await buildBrowserTestBundle({ root, entry, outDir: join(temp, 'bundle'), fixtures: { plan, sources, files } })
     browser = await chromium.launch(chromiumLaunchOptions())
     const page = await browser.newPage()

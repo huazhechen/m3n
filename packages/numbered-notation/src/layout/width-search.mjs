@@ -1,7 +1,7 @@
-import { exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
+import { exactScoreWidthPolicy } from './width-candidate-policy.js'
 export { exactScoreWidthPolicy }
-import { scoreNumberedFontCost, scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
+import { scoreNumberedFontCost, scorePageCost } from './quality.js'
+import { scoreLayoutConfig } from '../score-layout-config.js'
 
 const config = scoreLayoutConfig.pageWidth
 

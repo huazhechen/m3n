@@ -11,7 +11,7 @@ M3N 以乐谱领域模型为中心，浏览器应用负责编辑、阅读和功�
 | `worker` | Cloudflare 接口及静态资源服务。 |
 | `tools` | 构建、资源生成及验证工具。 |
 
-依赖方向为应用 → 渲染包 → 领域包；五线谱通过 `@m3n/numbered-notation/layout` 使用共享布局。共享层不得反向依赖谱式适配器、字体加载或 SVG 测量。`npm run check:boundaries` 检查这些边界。
+依赖方向为应用 → 渲染包 → 领域包；五线谱通过 `@m3n/numbered-notation/layout` 使用共享布局。共享层负责选宽与谱集合页，候选统一使用 `totalCost`；谱式包提供宽度测量适配器，SVG 验收通过独立审计入口执行。应用和工具共同调用这些公共入口，应用运行代码不得依赖 `tools/`。共享层不得反向依赖谱式适配器、字体加载或 SVG 测量。`npm run check:boundaries` 检查这些边界。
 
 ## 乐谱数据
 

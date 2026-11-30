@@ -1,4 +1,4 @@
-import type { WidthMeasurement } from './scorebook-width.mjs'
+import type { WidthMeasurement } from '@m3n/numbered-notation/layout'
 export function prepare(): Promise<void>
 export function render(source: string, width: number, paged?: boolean, coreGap?: number, host?: HTMLElement): Promise<SVGSVGElement[]>
 export function measure(source: string, width: number, paged?: boolean, coreGap?: number, host?: HTMLElement): Promise<WidthMeasurement>

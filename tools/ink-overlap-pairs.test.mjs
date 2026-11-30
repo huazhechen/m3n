@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { inkOverlapPairs } from './lib/ink-overlap-pairs.mjs'
+import { inkOverlapPairs } from '@m3n/numbered-notation/audit'
 
 const exhaustive = boxes => {
   const result = []

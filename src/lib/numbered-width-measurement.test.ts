@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { ScoreDocument } from '@m3n/notation'
-import { measureNumberedWidth } from '../../tools/lib/numbered-width-measurement.mjs'
+import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 const mocks = vi.hoisted(() => ({ layout: vi.fn(), measure: vi.fn(), render: vi.fn(), inspect: vi.fn(), height: vi.fn() }))
 vi.mock('@m3n/numbered-notation', () => ({
   PreparedNumberedNotationScore: class {
@@ -14,7 +14,7 @@ vi.mock('@m3n/numbered-notation', () => ({
     constructor(...args: unknown[]) { mocks.layout(...args) }
   },
 }))
-vi.mock('../../tools/lib/score-geometry.mjs', () => ({ inspectScorePages: mocks.inspect }))
+vi.mock('@m3n/numbered-notation/audit', () => ({ inspectScorePages: mocks.inspect }))
 
 it('production selection runs the layout while skipping SVG generation, DOM mounting and independent audits', () => {
   expect(typeof document).toBe('undefined')

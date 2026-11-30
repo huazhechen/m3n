@@ -1,8 +1,8 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffResources, prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
-import { measureStaffWidth, prepareStaffWidth } from './lib/staff-width-measurement.mjs'
-import { probeWidthCandidates, selectBestWidth, exactScoreWidthPolicy, chooseBestWidth, numberedLayoutScore } from './scorebook-width.mjs'
+import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
+import { probeWidthCandidates, selectBestWidth, exactScoreWidthPolicy, chooseBestWidth, numberedLayoutScore } from '@m3n/numbered-notation/layout'
 
 export async function prepare() {
   await prepareStaffResources()

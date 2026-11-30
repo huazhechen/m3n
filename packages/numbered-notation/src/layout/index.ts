@@ -31,3 +31,6 @@ export { measureScoreRhythmicIntervals, type ScoreRhythmicInterval } from './rhy
 export { prepareScoreStretch, scoreStretchForce, scoreStretchAtForce, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from './stretch-spacing.js'
 
 export { scoreInkChannel } from './ink-separation.js'
+
+export * from './width-search.mjs'
+export * from './scorebook-packing.mjs'

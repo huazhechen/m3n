@@ -6,8 +6,8 @@ import { a4ImagePlacement } from '@m3n/score-renderer/view'
 import { attachScoreReading } from '../src/lib/score-reading-dom'
 import { renderScoreInto } from '../src/lib/render-score'
 import { describeAccessibleScore } from '../src/lib/score-accessibility'
-import { inspectScorePages } from './lib/score-geometry.mjs'
-import { measureNumberedWidth } from './lib/numbered-width-measurement.mjs'
+import { inspectScorePages } from '@m3n/numbered-notation/audit'
+import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 
 export async function prepare() {
   textMeasurementCache = new NumberedTextMeasurementCache()

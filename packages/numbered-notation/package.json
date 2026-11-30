@@ -26,6 +26,14 @@
     "./layout": {
       "types": "./dist/layout/index.d.ts",
       "import": "./dist/layout/index.js"
+    },
+    "./width-measurement": {
+      "types": "./dist/width-measurement.d.mts",
+      "import": "./dist/width-measurement.mjs"
+    },
+    "./audit": {
+      "types": "./dist/audit/index.d.mts",
+      "import": "./dist/audit/index.mjs"
     }
   },
   "scripts": {

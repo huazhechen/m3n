@@ -1,5 +1,5 @@
-import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
-import { chooseBestWidth, widthMinimum } from './scorebook-width.mjs'
+import { scoreLayoutConfig } from '../score-layout-config.js'
+import { chooseBestWidth, widthMinimum } from './width-search.mjs'
 
 // Admission is measured at minimum N; final rendering fits one N for the group.
 export const sharedScoreGap = scoreLayoutConfig.scorebook.sharedScoreGap

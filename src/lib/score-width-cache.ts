@@ -1,6 +1,6 @@
 import type { ScoreDocument } from '@m3n/notation'
 import type { ScoreRenderInput } from './render-score'
-import { widthMinimum, widthMaximum, widthSearchStrategy } from '../../tools/scorebook-width.mjs'
+import { widthMinimum, widthMaximum, widthSearchStrategy } from '@m3n/numbered-notation/layout'
 
 type Settings = Omit<ScoreRenderInput, 'scoreDocument'>
 const storageKey = 'm3n:optimal-widths:v1'

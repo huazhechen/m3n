@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { scorePageCost, scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
-import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, widthQualityUpperBound, probeWidthCandidates, selectBestWidth } from './scorebook-width.mjs'
-import { packScorebook, optimizeScorebook, reorderForSharing, sharedPreferredWidth, sharedScoreGap, sharedWidthMaximum, sharedWidthCandidates, refineSharedWidths } from './scorebook-packing.mjs'
+import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, widthQualityUpperBound, probeWidthCandidates, selectBestWidth } from '@m3n/numbered-notation/layout'
+import { packScorebook, optimizeScorebook, reorderForSharing, sharedPreferredWidth, sharedScoreGap, sharedWidthMaximum, sharedWidthCandidates, refineSharedWidths } from '@m3n/numbered-notation/layout'
 
 const fullWidthOrder = [...widthCandidates, ...Array.from({ length: 33 }, (_, index) => 528 + index * 6).filter(width => !widthCandidates.includes(width))]
 
@@ -545,7 +545,7 @@ test('additional pages can win on total cost and are not capped by the incumbent
 
 
 test('production candidates are exact and never repeat the winner measurement', async () => {
-  const { exactScoreWidthPolicy } = await import('./scorebook-width.mjs')
+  const { exactScoreWidthPolicy } = await import('@m3n/numbered-notation/layout')
   const widths = []
   const result = await selectBestWidth(async (width, incumbent, policy) => {
     assert.equal(policy, exactScoreWidthPolicy)
@@ -561,7 +561,7 @@ test('production candidates are exact and never repeat the winner measurement', 
 })
 
 test('exact search passes combined-score bounds without reviving legacy page ceilings', async () => {
-  const { exactScoreWidthPolicy } = await import('./scorebook-width.mjs')
+  const { exactScoreWidthPolicy } = await import('@m3n/numbered-notation/layout')
   let incumbent
   const result = await selectBestWidth((width, legacy, policy) => {
     assert.equal(legacy, null)

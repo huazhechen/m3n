@@ -1,4 +1,4 @@
-import { auditNativeInkCollisions } from './native-ink-collisions.mjs'
+import { auditNativeInkCollisions } from '@m3n/numbered-notation/audit'
 
 export function auditStaffSystemCollisions(svg) {
   return auditNativeInkCollisions(svg, { groupSelector: 'g.system' })

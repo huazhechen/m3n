@@ -4,7 +4,7 @@ import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
-import { numberedLayoutScore, selectBestWidth, exactScoreWidthPolicy } from '../../tools/scorebook-width.mjs'
+import { numberedLayoutScore, selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
 import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
@@ -48,7 +48,7 @@ export function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings:
 
 async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
-  const { measureNumberedWidth, prepareNumberedWidth } = await import('../../tools/lib/numbered-width-measurement.mjs')
+  const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   await prepareNumberedNotationFonts(scoreDocument, settings)
   const taskSettings = { ...settings, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
   const { best } = await selectBestWidth(async (width, best, candidatePolicy) => {
@@ -76,7 +76,7 @@ export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: Wi
 async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
-  const { measureStaffWidth, prepareStaffWidth } = await import('../../tools/lib/staff-width-measurement.mjs')
+  const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
   const { best } = await selectBestWidth(async (width, best, candidatePolicy) => {
     await yieldToBrowser()
     signal?.throwIfAborted()

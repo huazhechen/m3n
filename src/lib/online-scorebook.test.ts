@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
     ] },
 }))
 vi.mock('../../config/scorebook/editorial-plan.json', () => ({ default: mocks.plan }))
-vi.mock('../../tools/lib/score-geometry.mjs', () => ({ inspectScorePages: mocks.inspect }))
+vi.mock('@m3n/numbered-notation/audit', () => ({ inspectScorePages: mocks.inspect }))
 vi.mock('./samples', () => ({
   presetScores: [{ slug: 'second', sourcePath: 'second.m3n', preferredWidth: 680 }, { slug: 'first', sourcePath: 'first.m3n', preferredWidth: 680 }],
   loadPresetScore: mocks.load,

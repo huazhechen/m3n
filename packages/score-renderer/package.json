@@ -30,6 +30,14 @@
     "./staff": {
       "types": "./dist/staff/staff-score.d.ts",
       "import": "./dist/staff/staff-score.js"
+    },
+    "./staff-measurement": {
+      "types": "./dist/staff/width-measurement.d.mts",
+      "import": "./dist/staff/width-measurement.mjs"
+    },
+    "./staff-audit": {
+      "types": "./dist/staff/ink-audit.d.mts",
+      "import": "./dist/staff/ink-audit.mjs"
     }
   },
   "scripts": {

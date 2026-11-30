@@ -3,8 +3,8 @@ import { NumberedTextMeasurementCache, NumberedLayoutTask, renderSharedPreparedN
 import { fitSharedScorePage, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { a4SourcePageHeight } from '@m3n/score-renderer/view'
 import type { prepareStaffScore, StaffMeasurementTask } from '@m3n/score-renderer/staff'
-import { measureNumberedWidth, type WidthTimings } from '../../tools/lib/numbered-width-measurement.mjs'
-import { compareWidthMeasurements, numberedLayoutScore, type WidthMeasurement } from '../../tools/scorebook-width.mjs'
+import { measureNumberedWidth, type WidthTimings } from '@m3n/numbered-notation/width-measurement'
+import { compareWidthMeasurements, numberedLayoutScore, type WidthMeasurement } from '@m3n/numbered-notation/layout'
 import type { NotationMode } from './renderer-settings'
 
 export type ScorebookDisplaySettings = { notationMode: NotationMode; measureNumbers: boolean }
@@ -60,7 +60,7 @@ export async function prepareScorebookRenderer(settings: ScorebookDisplaySetting
     textMeasurementCache: new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
   let numberedDocument: ScoreDocument | undefined
   const staff = settings.notationMode === 'staff' ? await import('@m3n/score-renderer/staff') : undefined
-  const staffMeasure = staff ? await import('../../tools/lib/staff-width-measurement.mjs') : undefined
+  const staffMeasure = staff ? await import('@m3n/score-renderer/staff-measurement') : undefined
   const tasks = new Map<ScoreDocument, StaffMeasurementTask>()
   const cacheStats: ScorebookCacheStats = { hits: 0, misses: 0, widthMisses: 0, retainedRows: 0, peakRows: 0, finalLayoutMs: 0, finalSvgMs: 0 }
   const winners = new Map<ScoreDocument, { candidate: WidthMeasurement; render: StaffRender }>()
