@@ -96,9 +96,8 @@ export function placeNativeRelation(relation: NativeRelation, system: NativeSyst
   const painter = new NativeRelationPainter(measurer,systems)
   const isArc = relation.kind === 'tie' || relation.kind === 'slur'
   const initialArc = isArc ? nativeArcGeometry(relation, system) : undefined
-  const numeric = Boolean(system.numericGeometry)
-  let pieces = numeric ? relationPieces(relation, system, measurer, systems, initialArc) : undefined
-  let svg = numeric ? '' : painter.relation(relation, system, initialArc)
+  let pieces = relationPieces(relation, system, measurer, systems, initialArc)
+  let svg = ''
   let ink = pieces?.length ? unionNativeInk(pieces) : nativeSvgInk(svg, measurer)
   let finalDy = 0
   let placedArc: NativeArc | undefined
@@ -123,7 +122,7 @@ export function placeNativeRelation(relation: NativeRelation, system: NativeSyst
         // An incoming tie can clear only one bracket. Compute the final lift
         // for the complete adjacent group before placing any of its members.
         for (const peer of nativeTupletPeers(relation, system)) {
-          const peerInk = numeric ? unionNativeInk(relationPieces(peer, system, measurer, systems)) : nativeSvgInk(painter.relation(peer, system), measurer)
+          const peerInk = unionNativeInk(relationPieces(peer, system, measurer, systems))
           const peerBlockers = [...(system.relationLayout ?? [])]
             .filter(([r, placed]) => r.kind !== 'inst' && r.kind !== 'tuplet' && r.first.lane === peer.first.lane
               && placed.ink.right > peerInk.left && placed.ink.left < peerInk.right)
@@ -193,16 +192,13 @@ export function placeNativeRelation(relation: NativeRelation, system: NativeSyst
 
     }
     finalDy = dy
-    if (dy && numeric) {
-      pieces = pieces!.map(piece => ({ ...piece, top: piece.top + dy, bottom: piece.bottom + dy }))
+    if (dy) {
+      pieces = pieces.map(piece => ({ ...piece, top: piece.top + dy, bottom: piece.bottom + dy }))
       ink = unionNativeInk(pieces)
-    } else if (dy) {
-      svg = `<g transform="translate(0 ${n(dy)})">${svg}</g>`
-      ink = nativeSvgInk(svg, measurer)
     }
   }
   return { get svg() {
-    if (numeric && !svg) {
+    if (!svg) {
       svg = painter.relation(relation, system, initialArc)
       if (finalDy) svg = `<g transform="translate(0 ${n(finalDy)})">${svg}</g>`
     }

@@ -4,7 +4,6 @@ import type { TextMeasurer } from './native-measure.js'
 import { nativeSvgPieces, type NativeInk } from './native-ink.js'
 import { NativeMusicPainter, nativeBeamLayout } from './native-music.js'
 import { placedNativeLyricPieces } from './native-lyrics.js'
-import { nativeAnnotationSvg } from './native-annotations.js'
 import { nativeBarPieces, nativeLaneBarPositions } from './native-bars.js'
 import { nativeInnerMark } from './native-marks.js'
 import { placedNativeControlInk } from './native-controls.js'
@@ -23,29 +22,27 @@ export function nativeLanePieces(system: NativeSystem, measurer: TextMeasurer, c
     for (const [index, measure] of system.measures.entries()) {
       const members=[]
       for(const column of measure.columns)for(const glyph of column.glyphs)if(glyph.lane===lane.id)members.push(glyph)
-      const glyphs = system.numericGeometry ? members : members.map(glyph => ({ ...glyph, y: 0 }))
-      const beams = nativeBeamLayout(glyphs, measurer, false, system.numericGeometry ? {baseline:0,claim:false} : undefined)
+      const glyphs = members
+      const beams = nativeBeamLayout(glyphs, measurer, false, {baseline:0,claim:false})
       for (const glyph of glyphs) {
         const cached = coreOnly ? glyph.coreInk : glyph.musicInk
-        if(system.numericGeometry && cached) {
+        if(cached) {
           for(const piece of cached) {
             const left=piece.left+glyph.x,right=piece.right+glyph.x
             if(right>left && piece.bottom>piece.top)pieces.push({left,right,top:piece.top,bottom:piece.bottom})
           }
-        } else for(const piece of painter.musicPieces(system.numericGeometry ? {...glyph,y:0} : glyph, beams.claimed.get(glyph), coreOnly))
+        } else for(const piece of painter.musicPieces({...glyph,y:0}, beams.claimed.get(glyph), coreOnly))
           if(piece.right>piece.left && piece.bottom>piece.top)pieces.push(piece)
-        if (system.numericGeometry && !coreOnly) for (const mark of glyph.markLayout ?? []) {
+        if (!coreOnly) for (const mark of glyph.markLayout ?? []) {
           const left=glyph.x+mark.left,right=glyph.x+mark.right,bottom=mark.top+mark.height
           if (!nativeInnerMark(mark.name) && right>left && bottom>mark.top) pieces.push({ left, right,
             top: mark.top, bottom })
         }
         for (const control of coreOnly ? [] : glyph.controls) {
-          if (system.numericGeometry) pieces.push(...placedNativeControlInk(control))
-          else add(painter.control(control, control.x!, 0))
+          pieces.push(...placedNativeControlInk(control))
         }
         for (const annotation of coreOnly ? [] : glyph.annotationLayout ?? []) {
-          if (system.numericGeometry) pieces.push(...nativeAnnotationPieces(annotation, measurer))
-          else add(nativeAnnotationSvg(annotation, 0, painter))
+          pieces.push(...nativeAnnotationPieces(annotation, measurer))
         }
         for (const [row, baseline] of glyph.lyricBaselines ?? []) {
           const data = glyph.lyrics.get(row)
@@ -58,14 +55,14 @@ export function nativeLanePieces(system: NativeSystem, measurer: TextMeasurer, c
     }
     if (includeRelations && !coreOnly) for (const relation of system.relations.filter(relation => relation.first.lane === lane.id)) {
       const placed = system.relationLayout!.get(relation)!
-      if (system.numericGeometry && placed.arc) {
+      if (placed.arc) {
         // Conservative analytic bounds in narrow horizontal strips let distant
         // elements interleave without turning a bow into a full-width box.
         for (let left = placed.arc.left; left < placed.arc.right; left += 8) {
           const right = Math.min(left + 8, placed.arc.right), range = nativeRibbonRange(placed.arc, left, right)
           if (range) pieces.push({ left, right, ...range })
         }
-      } else if (system.numericGeometry && placed.pieces) pieces.push(...placed.pieces)
+      } else if (placed.pieces) pieces.push(...placed.pieces)
       else add(placed.svg)
     }
     if (!coreOnly) for (const decoration of system.decorationLayout ?? []) if (decoration.lane === lane.id && !isNativeMeasureNumber(decoration)) add(decoration.svg)

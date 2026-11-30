@@ -18,7 +18,7 @@ export function nativeVoiceConnectorSvg(system: NativeSystem, margin: number, me
   const painter = new NativeMusicPainter(measurer)
   const music = (id: string) => system.measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs))
     .filter(glyph => glyph.lane === id)
-    .map(glyph => system.numericGeometry && glyph.coreInk ? unionNativeInk(glyph.coreInk)
+    .map(glyph => glyph.coreInk ? unionNativeInk(glyph.coreInk)
       : nativeSvgInk(painter.music({ ...glyph, x: 0, y: 0 }, undefined, true), measurer))
   // A remote grace or expression must not extend the connector at the left
   // edge. Read the sounding bodies, including octave dots and duration beams.

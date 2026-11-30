@@ -501,7 +501,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const systems: NativeSystem[] = lines.map(({ measures, density }, index) => {
     const spacing = rhythmicGapFor(measures)
     return { horizontalDensity: density, unitRhythmicGap: spacing?.gap, rhythmicGaps: spacing?.gaps,
-      index, numericGeometry: true, measures, lanes: [],
+      index, measures, lanes: [],
       top: 0, bottom: 0, page: 0, volta: measures.some(measure => measure.source.ending), relations: [] }
   })
   record('horizontalQualityMs')

@@ -156,7 +156,7 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
   const members = glyphs.filter(glyph => glyph.lane === ids[0])
   const rows = [...new Set(members.flatMap(glyph => [...glyph.lyrics].filter(([,data]) => data.annotation || data.texts.some(text => text.replaceAll('\u200B','').trim())).map(([row]) => row)))].sort((a,b)=>a-b)
   const lane = { id: ids[0] ?? 'melody', y: 0, top: 0, bottom: 0, lyricBottom: members.length ? Math.max(...members.map(glyph => glyph.musicBottom ?? glyph.bottom)) : 0, rows }
-  const system = { measures: cloned, lanes: [lane], numericGeometry: true, relations: [] } as unknown as NativeSystem
+  const system = { measures: cloned, lanes: [lane], relations: [] } as unknown as NativeSystem
   placeNativeLyrics(system, lane, measurer)
   const lyricBottom = Math.max(0, ...members.flatMap(glyph => [...(glyph.lyricBaselines ?? [])].flatMap(([row,baseline]) =>
     nativeLyricPieces(glyph.lyrics.get(row)!,glyph.x,baseline,measurer).map(piece=>piece.bottom))))

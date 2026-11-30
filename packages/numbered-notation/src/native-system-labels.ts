@@ -61,7 +61,7 @@ export function placeNativeBarLabels(system: NativeSystem, regions: NativeRegion
         let svg: string | undefined
         system.decorationLayout ??= []
         system.decorationLayout.push({ lane: lane.id, measureNumber: true, hidden: !measureNumbers,
-          ...(system.numericGeometry ? { ink: geometry.pieces } : {}),
+          ink: geometry.pieces,
           get svg() {
             if (svg === undefined) {
               const { x, y, frame } = geometry

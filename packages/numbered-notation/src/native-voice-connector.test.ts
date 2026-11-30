@@ -44,14 +44,16 @@ it('omits the bracket and joining rule when the bass is hidden', () => {
   expect(layout.systems.every(system => nativeVoiceConnectorSvg(system,layout.margin,textMeasurer)==='')).toBe(true)
 })
 
-it('reuses numeric sounding-body geometry without changing connector endpoints', () => {
+it('reuses cached sounding-body geometry without changing connector endpoints', () => {
   const score = parseM3NDocument(source)
   const layout = layoutNativeScore(score, { width: 600, paged: false, textMeasurer })
   for (const system of layout.systems) {
     const cached = nativeVoiceConnectorSvg(system, layout.margin, textMeasurer)
-    system.numericGeometry = false
-    expect(nativeVoiceConnectorSvg(system, layout.margin, textMeasurer)).toBe(cached)
-    system.numericGeometry = true
+    const glyphs = system.measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs))
+    const saved = glyphs.map(glyph => glyph.coreInk)
+    for (const glyph of glyphs) delete glyph.coreInk
+    try { expect(nativeVoiceConnectorSvg(system, layout.margin, textMeasurer)).toBe(cached) }
+    finally { glyphs.forEach((glyph, index) => { glyph.coreInk = saved[index] }) }
   }
 })
 

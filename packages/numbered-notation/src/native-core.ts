@@ -57,9 +57,9 @@ export function nativeSystemCore(system: NativeSystem, measurer: TextMeasurer): 
       let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
       for(const g of column.glyphs)if(g.lane===lane.id) {
         found = true
-        const numeric=system.numericGeometry && g.coreInk
-        const box=numeric ? nativeCoreInkBox(g.coreInk!) : unionNativeInk(painter.musicPieces({...g,y:0},undefined,true))
-        const offset=numeric && g.coreInk!.length ? g.x : 0
+        const cached=g.coreInk
+        const box=cached ? nativeCoreInkBox(g.coreInk!) : unionNativeInk(painter.musicPieces({...g,y:0},undefined,true))
+        const offset=cached && g.coreInk!.length ? g.x : 0
         left=Math.min(left,box.left+offset);right=Math.max(right,box.right+offset)
         top=Math.min(top,box.top);bottom=Math.max(bottom,box.bottom)
       }
@@ -75,7 +75,7 @@ export function nativeSystemCore(system: NativeSystem, measurer: TextMeasurer): 
       if (placed.arc) {
         const arc = placed.arc
         profiles.push({ ...placed.ink, range: (left, right) => nativeRibbonRange(arc, left, right) })
-      } else profiles.push(...(system.numericGeometry && placed.pieces ? placed.pieces : nativeSvgPieces(placed.svg, measurer)))
+      } else profiles.push(...(placed.pieces ? placed.pieces : nativeSvgPieces(placed.svg, measurer)))
     }
     const core = weightedNativeCore(cells, profiles)
     if (!core) continue
