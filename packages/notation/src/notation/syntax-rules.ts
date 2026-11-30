@@ -1,3 +1,4 @@
+import { m3nIntervalCloseIndex } from './intervals.js'
 import { createScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js' 
 import type { M3NSyntaxTree } from './syntax-tree.js'
 
@@ -47,10 +48,12 @@ export function validateM3NSyntaxTree(tree: M3NSyntaxTree): ScoreDiagnostic[] {
       stack.push({ name: directive.name, node: directive })
       continue
     }
-    const active = stack.at(-1)
-    if (!active) report('M3N_DIRECTIVE_UNMATCHED_CLOSE', `多余的区间结束指令：${directive.raw}`, directive)
-    else if (active.name !== directive.name) report('M3N_DIRECTIVE_MISMATCHED_CLOSE', `区间结束指令 ${directive.raw} 与当前 ${active.name} 不匹配`, directive)
-    else stack.pop()
+    const index = m3nIntervalCloseIndex(stack, directive.name)
+    if (index >= 0) stack.splice(index, 1)
+    else if (!stack.length) report('M3N_DIRECTIVE_UNMATCHED_CLOSE', `多余的区间结束指令：${directive.raw}`, directive)
+    else report('M3N_DIRECTIVE_MISMATCHED_CLOSE', stack.some(interval => interval.name === directive.name)
+      ? `区间结束指令 ${directive.raw} 必须先关闭后打开的同类区间`
+      : `区间结束指令 ${directive.raw} 没有对应的未关闭区间`, directive)
   }
   for (const active of stack) report('M3N_DIRECTIVE_UNCLOSED', `区间指令未闭合：${active.name}`, active.node)
   return diagnostics

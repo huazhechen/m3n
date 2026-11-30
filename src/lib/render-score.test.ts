@@ -8,7 +8,6 @@ const { numberedQuality } = vi.hoisted(() => ({ numberedQuality: vi.fn() }))
 const { prepareFonts, createScore, prepareNumbered } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn(), prepareNumbered: vi.fn() }))
 const { staffPageCount, staffLayoutInfo, prepareStaffTask, staffTaskUses, prepareStaff } = vi.hoisted(() => ({ staffPageCount: vi.fn(), staffLayoutInfo: vi.fn(), prepareStaffTask: vi.fn(async () => ({})), staffTaskUses: vi.fn(), prepareStaff: vi.fn() }))
 vi.mock('@m3n/score-renderer/staff', () => ({
-  prepareStaffResources: vi.fn(),
   prepareStaffMeasurementTask: prepareStaffTask,
   prepareStaffScore: prepareStaff,
 }))
@@ -284,6 +283,9 @@ describe('first render at the selected width', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it.each(['movable', 'fixed', 'staff'] as const)('mounts only the optimal-width %s score', async notationMode => {
+    numberedQuality.mockClear()
+    prepareStaffTask.mockClear()
+    prepareStaff.mockClear()
     const host = document.createElement('div')
     const render = vi.fn((_settings: unknown) => notationMode === 'staff'
       ? [document.createElementNS('http://www.w3.org/2000/svg', 'svg')]
@@ -318,7 +320,15 @@ describe('first render at the selected width', () => {
     expect(paints.every(markup => markup === '')).toBe(true)
     expect(render).toHaveBeenCalledOnce()
     if (notationMode !== 'staff') {
-      expect(render.mock.calls[0][0]).toMatchObject({ width: 600, fixedDo: notationMode === 'fixed' })
+      const settings = render.mock.calls[0][0]
+      expect(settings).toMatchObject({ width: 600, fixedDo: notationMode === 'fixed' })
+      const measured = numberedQuality.mock.calls[0][1]
+      expect(settings).toMatchObject({ layoutTask: measured.layoutTask, textMeasurementCache: measured.textMeasurementCache })
+      expect(measured.layoutTask).toBeDefined()
+    } else {
+      expect(prepareStaffTask).toHaveBeenCalledOnce()
+      const task = await prepareStaffTask.mock.results[0]!.value
+      expect(prepareStaff.mock.lastCall![3]).toBe(task)
     }
   })
 

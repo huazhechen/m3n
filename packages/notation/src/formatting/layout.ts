@@ -1,3 +1,4 @@
+import { isLyricWordCharacter } from '../notation/lyrics.js'
 import { splitInlineComment, appendComment, mapLiteralSafe } from './text.js'
 
 /** Places a navigation marker on the barline it concludes. */
@@ -50,7 +51,7 @@ export function normalizeLyricWhitespace(value: string) {
   return mapLiteralSafe(value.trim(), (text) => text.replace(/[ \t]+/g, (whitespace, offset) => {
     const previous = text.slice(0, offset).at(-1) ?? ''
     const next = text[offset + whitespace.length] ?? ''
-    return /[A-Za-z0-9]/.test(previous) || /[A-Za-z0-9]/.test(next) ? ' ' : ''
+    return isLyricWordCharacter(previous) || isLyricWordCharacter(next) ? ' ' : ''
   }).replace(/%(?:\s*%)+/g, (run) => `{%${(run.match(/%/g) ?? []).length}}`), true)
 }
 

@@ -1,12 +1,8 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
-import { prepareStaffResources, prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
+import { prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
 import { selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
-
-export async function prepare() {
-  await prepareStaffResources()
-}
 
 function readScore(source) {
   const analysis = analyzeM3N(source)

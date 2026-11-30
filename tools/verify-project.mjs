@@ -54,8 +54,9 @@ function integrationChecks() {
 
 if (mode === 'offline') {
   npm('build:packages')
-  // One Vite graph and one worker pool for all packages and the application.
-  run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run'])
+  // One worker reuses the full Vite graph. Its retained layout fixtures exceed
+  // a 512 MiB heap; keep a bounded 768 MiB heap under the aggregate RSS guard.
+  run(process.execPath, ['--max-old-space-size=768', 'node_modules/vitest/vitest.mjs', 'run'])
   run(process.execPath, [import.meta.filename, 'tools'])
   nodeTests(['tools/builtin-pdf-font.test.mjs'])
 } else if (mode === 'tools') {

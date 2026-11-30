@@ -40,27 +40,37 @@ const yieldToPaint = () => new Promise<void>(resolve => {
 
 type WidthSearchSettings = Pick<ScoreRenderInput, 'fontScope' | 'systemCjk' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache'>
 
-export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
+async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
   const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   await prepareNumberedNotationFonts(scoreDocument, settings)
   const taskSettings = { ...settings, fixedDo: settings.notationMode === 'fixed', textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
-  return searchScoreWidth(
+  const width = await searchScoreWidth(
     (width, candidatePolicy) => measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy }).candidate,
     (width, candidatePolicy) => prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy }),
     signal,
   )
+  return { width, settings: taskSettings }
 }
 
-export async function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
+export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
+  return (await selectNumberedScoreLayout(scoreDocument, settings, signal)).width
+}
+
+async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
   const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
-  return searchScoreWidth(
+  const width = await searchScoreWidth(
     (width, candidatePolicy) => measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy }),
     (width, candidatePolicy) => prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy }),
     signal,
   )
+  return { width, task }
+}
+
+export async function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
+  return (await selectStaffScoreLayout(scoreDocument, settings, signal)).width
 }
 
 /** Keep scheduling and cancellation identical for both notation adapters. */
@@ -95,7 +105,6 @@ function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
   if (!staffResourcesReady) onPhase?.('loading-staff')
   staffResourcesRequest ??= (async () => {
     const renderer = await import('@m3n/score-renderer/staff')
-    await renderer.prepareStaffResources()
     staffResourcesReady = true
     return renderer
   })().catch(error => { staffResourcesRequest = undefined; throw error })
@@ -158,9 +167,10 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
     check(); input.onPhase?.('layout')
     await yieldToPaint()
     check()
-    const width = input.autoWidth ? await chooseStaffScoreWidth(input.scoreDocument, input, input.signal) : input.width ?? DEFAULT_SCORE_WIDTH
+    const selection = input.autoWidth ? await selectStaffScoreLayout(input.scoreDocument, input, input.signal) : undefined
+    const width = selection?.width ?? input.width ?? DEFAULT_SCORE_WIDTH
     check()
-    const render = await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal)
+    const render = await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal, selection?.task)
     const pages = render(input.paged)
     return publish(pages, width)
   }
@@ -172,11 +182,12 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
   check()
   // Paper margins and image framing belong to the outer container.
   const textMeasurementCache = input.textMeasurementCache ?? new NumberedTextMeasurementCache()
-  const width = input.autoWidth
-    ? await chooseNumberedScoreWidth(input.scoreDocument, { ...input, textMeasurementCache }, input.signal)
-    : input.width ?? DEFAULT_SCORE_WIDTH
+  const selection = input.autoWidth
+    ? await selectNumberedScoreLayout(input.scoreDocument, { ...input, textMeasurementCache }, input.signal)
+    : undefined
+  const width = selection?.width ?? input.width ?? DEFAULT_SCORE_WIDTH
   check()
   const score = NumberedNotationScore.create(input.scoreDocument)
-  const markup = score.render({ width, systemCjk: input.systemCjk, paged: input.paged, includeBass: input.includeBass, measureNumbers: input.measureNumbers, fixedDo: input.notationMode === 'fixed', transpose: input.transpose, tempoScale: input.tempoScale, pageMargin: input.pageMargin ?? 0, coreGap: input.coreGap, textMeasurementCache }).join('')
+  const markup = score.render({ width, systemCjk: input.systemCjk, paged: input.paged, includeBass: input.includeBass, measureNumbers: input.measureNumbers, fixedDo: input.notationMode === 'fixed', transpose: input.transpose, tempoScale: input.tempoScale, pageMargin: input.pageMargin ?? 0, coreGap: input.coreGap, textMeasurementCache, layoutTask: selection?.settings.layoutTask }).join('')
   return publish(markup, width, [...new Set(score.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；'))
 }

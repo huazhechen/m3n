@@ -1,3 +1,4 @@
+import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { parseM3NGrace, parseM3NGroupPitches, parseM3NTupletPitches } from './notation/m3n-groups.js'
 import { durationInBeats, keyModeIntervals, parseKey, parseM3NNote } from './notation/m3n-primitives.js'
 import { projectM3NDocument, type M3NDocumentProjection, type M3NDocumentStructure } from './notation/m3n-document.js'
@@ -55,7 +56,7 @@ function parseBody(
   let lastBarLine: number | undefined
   let elapsedBeats = 0
   let inheritedSettingIndex = 0
-  const structureStack: Array<string | ScoreInterval> = []
+  const structureStack: Array<{ name: string; interval: ScoreInterval }> = []
 
   const getPart = () => {
     let part = parts.get('score')
@@ -91,15 +92,14 @@ function parseBody(
       pendingExpression = undefined
     }
     event.octaveShift = structureStack.reduce((shift, item) => {
-      const kind = typeof item === 'object' ? item.kind : item
+      const kind = item.interval.kind
       return kind === '8va' ? shift + 1 : kind === '8vb' ? shift - 1 : shift
     }, 0)
     event.meterCount = currentMeterCount
     event.meterUnit = currentMeterUnit
     event.tempo = currentTempo
     event.navigation = []
-    for (const item of structureStack) {
-      if (typeof item !== 'object') continue
+    for (const { interval: item } of structureStack) {
       item.start ??= event.sourceStart
       item.end = event.sourceEnd
       item.endStart = event.sourceStart
@@ -192,7 +192,7 @@ function parseBody(
           interval.tempoTarget = Number(ramp[2])
         }
         intervals.push(interval)
-        structureStack.push(interval)
+        structureStack.push({ name: intervalName!, interval })
         lastEvent = undefined
       } else if (/^(?:ppp|pp|p|mp|mf|f|ff|fff)$/.test(value)) {
         currentDynamic = value
@@ -222,11 +222,9 @@ function parseBody(
         if (lastEvent) lastEvent.postfixes.push(value)
       } else if (value === '/' || value.startsWith('/')) {
         const named = value.slice(1)
-        const index = named
-          ? structureStack.map((item) => typeof item === 'object' ? item.kind : item).lastIndexOf(named)
-          : structureStack.length - 1
-        const closed = index >= 0 ? structureStack.splice(index, 1)[0] : undefined
-        if (typeof closed === 'object' && closed.tempoTarget !== undefined) {
+        const index = m3nIntervalCloseIndex(structureStack, named)
+        const closed = index >= 0 ? structureStack.splice(index, 1)[0]?.interval : undefined
+        if (closed?.tempoTarget !== undefined) {
           currentTempo = closed.tempoTarget
           if (staff === 'melody') settingEvents.push({ beats: elapsedBeats, kind: 'tempo', value: String(currentTempo) })
         }

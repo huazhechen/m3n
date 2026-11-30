@@ -11,7 +11,7 @@ import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 test('reader, online and local PDF paths share safe width selection; staff reader matches local measurement', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-pdf-parity-'))
   const files = ['first.m3n', 'second.m3n']
-  const sources = ['{title=测试一}{key=C}{4/4}\nN: 1 2 3 4 | 5 6 7^ |||', '{title=测试二}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
+  const sources = ['{title=测试一}{key=C}{4/4}\nN: {lg}1 {cresc}2 3{/lg} 4{/cresc} | 5 6 7^ |||\nL: 春 café l’été 风 | é lè-ve', '{title=测试二}{key=C}{4/4}\nN: 1d 2 3 4 | 5 6 7^ |||']
   const plan = { title: '测试谱集', page: { width: 794, height: 1123 }, contents: { rowHeightEm: 1.25 },
     sections: [{ id: 'basics', title: '基础练习曲', reorderForSharing: false }],
     entries: files.map((file, index) => ({ id: String(index), file, title: ['测试一', '测试二'][index], section: 'basics' })) }
@@ -23,7 +23,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
       export {default as parityPlan} from ${JSON.stringify(join(root, 'config/scorebook/editorial-plan.json'))};
       export {buildOnlineScorebook} from ${JSON.stringify(join(root, 'src/lib/online-scorebook.ts'))};
       export {probeWidthCandidates, chooseBestWidth, widthCandidates} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/layout/index.js'))};
-      export {chooseNumberedScoreWidth, chooseStaffScoreWidth} from ${JSON.stringify(join(root, 'src/lib/render-score.ts'))};
+      export {chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto} from ${JSON.stringify(join(root, 'src/lib/render-score.ts'))};
       export {parseM3NDocument} from ${JSON.stringify(join(root, 'packages/notation/dist/index.js'))};
       export {measureNumberedWidth} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/width-measurement.mjs'))};
       export {NumberedLayoutTask, NumberedTextMeasurementCache} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))};
@@ -79,6 +79,21 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         links: staffScores.map(svg => svg.querySelector('a')?.getAttribute('href')),
         measureNumbers: staffScores.map(svg => svg.querySelectorAll('g.mNum').length),
         fits: staffMusic.every(svg => [...svg.querySelectorAll(':scope > svg')].every(score => Number(score.getAttribute('y')) + Number(score.getAttribute('height')) <= 1123)) }
+      // A final drawing must remain byte-identical after all losing widths
+      // have touched the shared task, including changed notation/settings.
+      const drawingParity = []
+      for (const notationMode of ['movable', 'fixed', 'staff']) {
+        const host = window.document.createElement('div')
+        const reference = window.document.createElement('div')
+        window.document.body.append(host, reference)
+        try {
+          const settings = { scoreDocument: document, paged: true, notationMode, measureNumbers: true, transpose: 2, tempoScale: 1.25 }
+          const selected = await api.renderScoreInto(host, { ...settings, autoWidth: true })
+          await api.renderScoreInto(reference, { ...settings, width: selected.width })
+          drawingParity.push({ notationMode, equal: host.innerHTML === reference.innerHTML,
+            pages: host.querySelectorAll('svg').length, width: selected.width })
+        } finally { host.remove(); reference.remove() }
+      }
       const readerWidths = [], benchmarkWidths = [], staffWidths = [], numberedExhaustiveWidths = []
       for (const source of sources) {
         const document = api.parseM3NDocument(source)
@@ -95,8 +110,13 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         staffWidths.push({ full: best?.width, production: production.best.width, reader: await api.chooseStaffScoreWidth(document, {}),
           candidates: full.candidates.map(candidate => candidate.width) })
       }
-      return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, numberedExhaustiveWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
+      return { staffExport, cacheLifecycle, drawingParity, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, numberedExhaustiveWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
     }, { sources, plan })
+    for (const drawing of comparison.drawingParity) {
+      assert(drawing.equal, `${drawing.notationMode}: task reuse changed final SVG`)
+      assert(drawing.pages > 0)
+      assert(drawing.width >= 528 && drawing.width <= 720)
+    }
     assert.equal(comparison.staffExport.sharedPages, 1)
     assert.equal(comparison.staffExport.count, 2)
     assert.deepEqual(comparison.staffExport.notations, ['staff', 'staff'])

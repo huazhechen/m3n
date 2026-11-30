@@ -29,9 +29,6 @@ export type StaffSettings = {
   /** Detached exports have no pointer/reading hit targets. */
   interactive?: boolean
 }
-/** Fonts are prepared per score; there is no separate engine resource. */
-export async function prepareStaffResources() {}
-
 export async function prepareStaffScore(score: ScoreDocument, settings: StaffSettings, signal?: AbortSignal, task?: StaffMeasurementTask) {
   const measurements = task ?? await prepareStaffMeasurementTask(score, settings, signal)
   measurements.assertCompatible(score, settings)

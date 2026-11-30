@@ -276,9 +276,9 @@ describe('validateM3N', () => {
     expect(result).toContain('乐谱信息必须写在第一个音乐原子之前')
   })
 
-  it('enforces stack order and reports missing or redundant closes', () => {
+  it('allows crossing named intervals while reporting redundant closes', () => {
     const result = messages('{cresc}{lg}1 2 3 4{/cresc}{/lg}{/}{/} |||')
-    expect(result).toContain('区间结束指令 {/cresc} 与当前 lg 不匹配')
+    expect(result).not.toContain('不匹配')
     expect(result).toContain('多余的区间结束指令：{/}')
   })
 

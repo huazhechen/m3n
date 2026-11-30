@@ -8,6 +8,12 @@ export type ParsedLyricItem = {
   wordpos?: 'i' | 'm' | 't'
 }
 
+// Latin words retain their combining marks and straight/curly apostrophes.
+// CJK remains character-aligned; no host segmentation API is required.
+const wordPattern = /^(?:[\p{Script=Latin}\p{Nd}]\p{M}*)+(?:[-'’](?:[\p{Script=Latin}\p{Nd}]\p{M}*)+)*-?/u
+const characterPattern = /^(?:\P{M}\p{M}*|\p{M}+)/u
+export const isLyricWordCharacter = (value: string) => /[\p{Script=Latin}\p{Nd}\p{M}]/u.test(value)
+
 const punctuation = /^\p{P}+$/u
 
 function addPunctuation(items: ParsedLyricItem[], value: string) {
@@ -61,7 +67,7 @@ function parseUnit(items: ParsedLyricItem[], raw: string, sourceStart: number, f
   }
   let offset = 0
   let characterIndex = 0
-  for (const character of Array.from(raw)) {
+  for (const character of raw.match(/\P{M}\p{M}*|\p{M}+/gu) ?? []) {
     const start = sourceStart + offset
     offset += character.length
     if (punctuation.test(character)) addPunctuation(items, character)
@@ -77,7 +83,7 @@ export function parseLyricItems(source: string, sourceStart: number): ParsedLyri
   let index = 0
   let forceNext = false
   while (index < source.length) {
-    const character = source[index]!
+    const character = characterPattern.exec(source.slice(index))![0]
     if (/\s/.test(character)) {
       index += 1
       continue
@@ -96,7 +102,7 @@ export function parseLyricItems(source: string, sourceStart: number): ParsedLyri
     const repeated = /^\{%[1-9]\d*\}/.exec(rest)?.[0]
     const extender = /^_\{[^}]*\}/.exec(rest)?.[0]
     const grouped = /^\([^)]*\)/.exec(rest)?.[0]
-    const word = /^[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*-?/.exec(rest)?.[0]
+    const word = wordPattern.exec(rest)?.[0]
     const raw = repeated ?? extender ?? grouped ?? word ?? character
     parseUnit(items, raw, sourceStart + index, forceNext, word ? 'word' : 'char')
     forceNext = false

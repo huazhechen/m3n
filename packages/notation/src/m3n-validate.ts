@@ -1,3 +1,4 @@
+import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { validateSectionOrder } from './notation/section-order.js'
 import { durationInBeats } from './notation/m3n-primitives.js' 
 import { parseM3NGrace, parseM3NTupletPitches } from './notation/m3n-groups.js'
@@ -197,9 +198,9 @@ function validateBody(
   }
 
   const closeBlock = (named: string | null) => {
-    const top = blocks.at(-1)
-    if (!top || (named !== null && named !== top.name)) return
-    blocks.pop()
+    const index = m3nIntervalCloseIndex(blocks, named)
+    if (index < 0) return
+    const top = blocks.splice(index, 1)[0]!
     if (top.tempoTarget !== undefined) {
       settings.tempo = top.tempoTarget
       if (!bass) settingEvents.push({ beat: elapsedBeats, kind: 'tempo', value: String(top.tempoTarget) })
@@ -457,7 +458,7 @@ function validateBody(
           continue
         }
         blocks.push({
-          name: name === 'dim' ? 'decres' : name,
+          name,
           line: token.line,
         })
         continue
