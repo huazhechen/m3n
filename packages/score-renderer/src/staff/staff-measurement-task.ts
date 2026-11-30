@@ -6,7 +6,6 @@ import type { StaffMeasure } from './staff-document.js'
 import { createStaffMeasureMinimum } from './line-layout.js'
 import { textMeasurer } from './layout-svg.js'
 import { createStaffPreparation } from './staff-engine.js'
-import type { StaffSystem } from './system-layout.js'
 
 type ProjectionSettings = { fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
 /** Created after font preparation for one immutable score and one selection task. */
@@ -19,17 +18,15 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
   const measure = textMeasurer(settings.systemCjk)
   const preparation = createStaffPreparation(document)
   const minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
-  // Complete measures and interned split spans are immutable within this
-  // task. Their object identities avoid serializing every event per row.
-  const proxyIdentities = new WeakMap<StaffMeasure, number>()
-  let nextProxyIdentity = 0
+  // Complete measures and split spans have stable identities within one task.
+  const memberIdentities = new WeakMap<StaffMeasure, number>()
+  let nextIdentity = 0
   return {
-    proxyIdentityFor(member: StaffMeasure) {
-      let identity = proxyIdentities.get(member)
-      if (identity === undefined) { identity = nextProxyIdentity++; proxyIdentities.set(member, identity) }
+    memberIdentityFor(member: StaffMeasure) {
+      let identity = memberIdentities.get(member)
+      if (identity === undefined) { identity = nextIdentity++; memberIdentities.set(member, identity) }
       return identity
     },
-    proxyRows: new Map<string,{width:number;system:StaffSystem}>(),
     feasibilityWitnesses: new Map<number,{ends?:number[]}>(),
     lowerEnvelopes: new WeakMap<StaffMeasure, ScoreHeightEnvelope>(),
     fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number; directions: { width: number; height: number }[]; tuplets: { below: boolean; height: number }[] }>(),

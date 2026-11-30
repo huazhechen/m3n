@@ -142,34 +142,26 @@ it('keeps measured preparation independent across gap floors and equal-measure s
 })
 
 
-it.each([false,true])('compiled surrogate plans preserve unplaced inputs and exact final geometry, equal=%s', equal => {
+it.each([false,true])('repeated width measurements preserve unplaced inputs and final geometry, equal=%s', equal => {
   const document = parseM3NDocument((equal ? '{equal-measures=true}' : '')+'{4/4}\nN: ' + '{lg}1 2 3 4{/} |{br} '.repeat(18))
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const options = {width:528,numericLayout:true,pageMargin:0,layoutTask,textMeasurementCache}
-  vi.stubGlobal('__m3nExperimentalRowReuse',true)
-  vi.stubGlobal('__m3nExperimentalInkBin',12)
-  vi.stubGlobal('__m3nExperimentalWidthBin',12)
-  vi.stubGlobal('__m3nExperimentalPageCostPasses',1)
-  vi.stubGlobal('__m3nExperimentalEqualTier',true)
-      vi.stubGlobal('__m3nExperimentalSingleTier',true)
   PreparedNumberedNotationScore.measure(document,options)
   const preparation = layoutTask.preparationFor(document,options,textMeasurementCache)
   const unplaced = structuredClone(preparation.measuredProjections)
   const timings:Record<string,number> = {}
-  const surrogate = PreparedNumberedNotationScore.measure(document,{...options,width:576},timings)
-  expect(timings.compiledProxyPlans).toBeGreaterThan(0)
+  const measured = PreparedNumberedNotationScore.measure(document,{...options,width:576},timings)
   expect(preparation.measuredProjections).toEqual(unplaced)
-  const quality = structuredClone(surrogate.quality)
-  vi.stubGlobal('__m3nExperimentalRowReuse',false)
+  const quality = structuredClone(measured.quality)
   const final = new PreparedNumberedNotationScore(document,{...options,width:576})
   const fresh = new PreparedNumberedNotationScore(document,{width:576,numericLayout:true,pageMargin:0})
   expect(final.renderPaged()).toEqual(fresh.renderPaged())
   expect(final.renderContinuous()).toEqual(fresh.renderContinuous())
-  expect(surrogate.quality).toEqual(quality)
+  expect(measured.quality).toEqual(quality)
 })
 
 
-it('counts deferred compiled geometry separately from other trials preparing in between',()=>{
+it('counts deferred geometry separately from other trials preparing in between',()=>{
   let clock=0
   class MeteredMeasurer extends DefaultTextMeasurer {
     override measureText(...args:Parameters<DefaultTextMeasurer['measureText']>) {
@@ -179,19 +171,17 @@ it('counts deferred compiled geometry separately from other trials preparing in 
   }
   const now=vi.spyOn(performance,'now').mockImplementation(()=>clock)
   try {
-    vi.stubGlobal('__m3nExperimentalRowReuse',true)
     const document=parseM3NDocument('{title=计时}{4/4}\nN: '+'1 2 3 4 |{br} '.repeat(12))
     const options={width:528,numericLayout:true,pageMargin:0,layoutTask:new NativeLayoutTask(),textMeasurementCache:new NumberedTextMeasurementCache(),textMeasurer:new MeteredMeasurer()}
     PreparedNumberedNotationScore.measure(document,options)
     const start=clock,timings:Record<string,number>={}
     PreparedNumberedNotationScore.measure(document,{...options,width:576},timings)
-    expect(timings.compiledProxyPlans).toBeGreaterThan(0)
     const independent=['projectionMs','horizontalMeasureMs','lineBreakMs','horizontalQualityMs','horizontalPlacementMs','decorationsLyricsMs','verticalPaginationMs']
     expect(independent.reduce((sum,name)=>sum+(timings[name] ?? 0),0)).toBeLessThanOrEqual(clock-start)
   } finally {now.mockRestore()}
 })
 
-it('keeps explicit estimate contexts out of retained tasks and final drawings',()=>{
+it('keeps measurement bounds scoped to retained tasks and final drawings',()=>{
   const document=parseM3NDocument('{4/4}\nN: '+('((1 2 3 4)) | ').repeat(12)+'1^^ |||')
   const layoutTask=new NativeLayoutTask()
   const options={width:600,pageMargin:0,layoutTask}

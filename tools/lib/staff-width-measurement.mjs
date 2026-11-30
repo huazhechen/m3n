@@ -1,4 +1,4 @@
-import { withScoreWidthCandidatePolicy, scoreWidthPolicyState, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
+import { withScoreWidthCandidatePolicy, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
 import { a4SourcePageHeight } from '@m3n/score-renderer'
@@ -21,7 +21,7 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
   let measured
   try { measured=withScoreWidthCandidatePolicy(candidatePolicy,()=>{
     // Font preparation above may yield; only numeric engraving holds a policy.
-    if (!scoreWidthPolicyState().__m3nExperimentalRowReuse && !auditLayout && minimumQuality !== undefined && !render.canBeatPageQuality(maximumPageCount, minimumQuality)) throw new WidthSearchPruned()
+    if (!auditLayout && minimumQuality !== undefined && !render.canBeatPageQuality(maximumPageCount, minimumQuality)) throw new WidthSearchPruned()
     const info=auditLayout ? render.layoutInfo() : render.measurementInfo()
     const pageCount=render.pageCount(true)
     return {info,pageCount,qualityScore:numberedLayoutScore({width,...info.quality})}

@@ -1,43 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, probeWidthCandidates, selectBestWidth, verifyEstimatedWidthCandidates } from './scorebook-width.mjs'
+import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, probeWidthCandidates, selectBestWidth } from './scorebook-width.mjs'
 import { packScorebook, optimizeScorebook, reorderForSharing, sharedPreferredWidth, sharedScoreGap, sharedWidthMaximum, sharedWidthCandidates, refineSharedWidths } from './scorebook-packing.mjs'
 
 const fullWidthOrder = [...widthCandidates, ...Array.from({ length: 33 }, (_, index) => 528 + index * 6).filter(width => !widthCandidates.includes(width))]
-
-test('estimated winners adding a page are replaced by a freshly verified candidate',async()=>{
-  const item=(width,pageCount,totalCost)=>({width,pageCount,totalCost,rows:4,outside:[],overlaps:[]})
-  const visited=[]
-  const verified=await verifyEstimatedWidthCandidates([item(534,1,.1),item(540,1,.2),item(720,1,4)],async width=>{
-    visited.push(width);return item(width,width===534 ? 2 : 1,.3)
-  })
-  assert.deepEqual(visited,[534,540])
-  assert.equal(verified.best.width,540)
-  assert.equal(verified.best.pageCount,1)
-  assert.equal(verified.requests,2)
-})
-
-test('estimated width verification excludes unsafe exact geometry',async()=>{
-  await assert.rejects(verifyEstimatedWidthCandidates([{width:528,pageCount:1,rows:1,totalCost:0,outside:[],overlaps:[]}],async width=>
-    ({width,pageCount:1,rows:1,totalCost:0,outside:['overflow'],overlaps:[]})),/没有通过精确复核/)
-})
-
-test('estimated verification survives one failed engraving and preserves cancellation', async () => {
-  const items = [528, 534].map(width => ({ width, pageCount: 1, rows: 1, totalCost: width / 1000, outside: [], overlaps: [] }))
-  const result = await verifyEstimatedWidthCandidates(items, width => {
-    if (width === 528) throw new Error('unrenderable')
-    return items[1]
-  })
-  assert.equal(result.best.width, 534)
-  assert.deepEqual(result.failures, [{ width: 528, error: 'unrenderable' }])
-  assert.deepEqual(result.verifiedCandidates, [items[1]])
-  const controller = new AbortController()
-  await assert.rejects(verifyEstimatedWidthCandidates(items, () => {
-    controller.abort(new Error('cancelled'))
-    return items[0]
-  }, { signal: controller.signal }), /cancelled/)
-})
 
 test('the shared online and offline search uses nine 24px levels from 528–720px', () => {
   assert.deepEqual(widthCandidates, Array.from({ length: 9 }, (_, index) => 528 + index * 24))
@@ -569,122 +536,6 @@ test('all editorial chapters permit reordering', async () => {
 })
 
 
-test('experimental multi-page verification checks a hidden endpoint page transition',async()=>{
-  const item=(width,pageCount,totalCost)=>({width,pageCount,totalCost,rows:8,outside:[],overlaps:[]})
-  const visited=[]
-  const result=await verifyEstimatedWidthCandidates([item(534,2,.1),item(720,2,4)],width=>{
-    visited.push(width);return item(width,width===720 ? 1 : 2,width===720 ? 4 : .1)
-  },{verifyWidestWhenMultipage:true})
-  assert.deepEqual(visited,[720,534])
-  // The cheaper two-page candidate still wins against an expensive single page.
-  assert.equal(result.best.width,534)
-  assert.equal(result.best.pageCount,2)
-  const failed=await verifyEstimatedWidthCandidates([item(534,2,.1),item(720,2,4)],width=>{
-    if(width===720)throw new Error('endpoint failed')
-    return item(width,2,.1)
-  },{verifyWidestWhenMultipage:true})
-  assert.equal(failed.best.width,534)
-  assert.deepEqual(failed.failures,[{width:720,error:'endpoint failed'}])
-})
-
-
-test('a valid endpoint does not hide an underestimated winner during verification',async()=>{
-  const item=(width,pageCount,totalCost)=>({width,pageCount,totalCost,rows:8,outside:[],overlaps:[]})
-  const visited=[]
-  const result=await verifyEstimatedWidthCandidates([item(534,2,.1),item(540,2,.2),item(720,2,4)],width=>{
-    visited.push(width);return item(width,width===534 ? 3 : 2,width===720 ? 4 : .2)
-  },{verifyWidestWhenMultipage:true})
-  assert.deepEqual(visited,[720,534,540])
-  assert.equal(result.best.width,540)
-})
-
-test('single-tier experiment rechecks short scores with both tiers and restores its scope on completion and cancellation',async()=>{
-  const previous=globalThis.__m3nExperimentalSingleTier
-  try {
-    for(const pages of [1,2]) {
-      globalThis.__m3nExperimentalSingleTier=true
-      const visited=[]
-      const result=await probeWidthCandidates(width=>{
-        visited.push([width,globalThis.__m3nExperimentalSingleTier])
-        return {width,pageCount:pages,totalCost:1,rows:4,outside:[],overlaps:[]}
-      })
-      assert.equal(result.candidates.length,33)
-      assert.deepEqual(visited[0],[528,true])
-      assert(visited.slice(1).every(([,single])=>single===(pages>1)))
-      assert.equal(result.renderCache.tierRechecks,pages===1 ? 1 : 0)
-      assert.equal(result.renderCache.uniqueWidths,33)
-      assert.equal(result.renderCache.requests,pages===1 ? 34 : 33)
-      assert.equal(globalThis.__m3nExperimentalSingleTier,true)
-    }
-    const controller=new AbortController()
-    await assert.rejects(probeWidthCandidates(()=>{
-      controller.abort(new Error('cancelled tier experiment'))
-      return {pageCount:2,totalCost:0,rows:4,outside:[],overlaps:[]}
-    },{signal:controller.signal}),/cancelled tier experiment/)
-    assert.equal(globalThis.__m3nExperimentalSingleTier,true)
-  } finally {
-    if(previous===undefined)delete globalThis.__m3nExperimentalSingleTier
-    else globalThis.__m3nExperimentalSingleTier=previous
-  }
-})
-
-test('endpoint page-floor pruning is explicit, separately counted and disabled during audits',async()=>{
-  const previous={reuse:globalThis.__m3nExperimentalRowReuse,floor:globalThis.__m3nExperimentalEndpointFloor}
-  try {
-    globalThis.__m3nExperimentalEndpointFloor=true
-    for(const reuse of [false,true])for(const audit of [false,true]) {
-      globalThis.__m3nExperimentalRowReuse=reuse
-      const result=await probeWidthCandidates(width=>({width,pageCount:2,rows:8,totalCost:width===528 ? .1 : 4,outside:[],overlaps:[]}),
-        {prune:true,...audit ? {verify:async()=>({})} : {}})
-      if(!reuse || audit) {
-        assert.equal(result.candidates.length,33)
-        assert.deepEqual(result.renderCache.estimatedSkippedWidths,[])
-      } else {
-        assert(result.renderCache.estimatedSkippedWidths.length>0)
-        assert(result.renderCache.estimatedSkippedWidths.every(width=>result.renderCache.skippedWidths.includes(width)))
-        assert(result.candidates.some(candidate=>candidate.width===720))
-        assert.equal(chooseBestWidth(result.candidates).width,528)
-      }
-    }
-  } finally {
-    for(const [key,value] of Object.entries({__m3nExperimentalRowReuse:previous.reuse,__m3nExperimentalEndpointFloor:previous.floor})) {
-      if(value===undefined)delete globalThis[key];else globalThis[key]=value
-    }
-  }
-})
-
-test('explicit candidate policies are local to each search and exact-check the returned winner',async()=>{
-  const experimentalPolicy={rowReuse:true,singleTier:true,endpointFloor:true}
-  const before=globalThis.__m3nExperimentalRowReuse
-  const observed=[]
-  const result=await selectBestWidth(async(width,best,policy)=>{
-    await Promise.resolve()
-    assert.equal(globalThis.__m3nExperimentalRowReuse,before)
-    observed.push({width,policy})
-    return {width,pageCount:width===600 || width===720 ? 1 : 2,totalCost:width===600 ? .8 : 4,rows:8,outside:[],overlaps:[]}
-  },{prune:true,candidatePolicy:experimentalPolicy})
-  assert.equal(result.best.width,600)
-  assert.equal(observed.at(-1).width,600)
-  assert.deepEqual(observed.at(-1).policy,{})
-  assert(observed.slice(0,-1).every(item=>item.policy.rowReuse===true))
-  assert.equal(result.renderCache.finalExactRequests,1)
-  assert.equal(globalThis.__m3nExperimentalRowReuse,before)
-})
-
-test('explicit short-score policies restore both tiers without changing other searches',async()=>{
-  const experimentalPolicy={rowReuse:true,singleTier:true,endpointFloor:true}
-  const visited=[]
-  await selectBestWidth(async(width,best,policy)=>{
-    visited.push({width,policy})
-    return {width,pageCount:1,totalCost:width/1000,rows:4,outside:[],overlaps:[]}
-  },{candidatePolicy:experimentalPolicy})
-  assert.equal(visited[0].policy.singleTier,true)
-  assert.equal(visited[1].width,528)
-  assert.equal(visited[1].policy.singleTier,false)
-  assert(visited.slice(1,-1).every(item=>item.policy.singleTier===false))
-  assert.deepEqual(visited.at(-1).policy,{})
-})
-
 test('additional pages can win on total cost and are not capped by the incumbent', async () => {
   const firstExtraPageCost = scorePageCost(2)
   const item = (width, pageCount, totalCost) => ({width,pageCount,totalCost,outside:[],overlaps:[]})
@@ -721,7 +572,6 @@ test('exact search passes combined-score bounds without reviving legacy page cei
   const result = await selectBestWidth((width, legacy, policy) => {
     assert.equal(legacy, null)
     assert.deepEqual(policy.widthBound, incumbent && {width:incumbent.width,quality:numberedLayoutScore(incumbent)})
-    assert.equal(policy.rowReuse, undefined)
     const candidate = {width,pageCount:width===552 ? 2 : 1,totalCost:width===552 ? 0 : 2.1,rows:4,outside:[],overlaps:[]}
     if (!incumbent || numberedLayoutScore(candidate)>numberedLayoutScore(incumbent)
       || numberedLayoutScore(candidate)===numberedLayoutScore(incumbent) && width<incumbent.width) incumbent=candidate

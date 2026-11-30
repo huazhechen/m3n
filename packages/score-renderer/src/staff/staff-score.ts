@@ -15,7 +15,6 @@ export { prepareStaffMeasurementTask, type StaffMeasurementTask } from './staff-
 import { staffGlyphMetrics } from './staff-music-font.js'
 import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks, staffPagesFromPlacement } from './staff-row-pagination.js'
 import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
-import { proxyScoreWidthInk, proxyScoreWidthPartition, proxyScoreWidthBounds, scoreWidthProxyKey } from '@m3n/numbered-notation/layout'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
 import { staffMinimumUnpositionedStem } from './staff-engine.js'
 import { staffLyricPageBound } from './staff-lyric-page-bound.js'
@@ -261,7 +260,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const chosenEnds = planScoreTier(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
       if (!chosenEnds) throw new Error('换行候选无法覆盖完整内容。')
       const members = planningGraph.measured.map(member => member.measure)
-      const graphKey = members.map(member => measurements.proxyIdentityFor(member)).join(':')
+      const graphKey = members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
         graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true })
@@ -269,7 +268,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       }
       const layoutSpacing = tightTier
       const preparedLines = graph.makeLines(chosenEnds)
-      const partition = preparedLines.map(line => line.measures.map(member => measurements.proxyIdentityFor(member.measure)).join(':'))
+      const partition = preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))
       const planHorizontal = qualityFor(candidateWidth, preparedLines, 0)
       completionCosts.push(planHorizontal.totalCost)
       rowCount = Math.min(rowCount, preparedLines.length)
@@ -301,7 +300,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           // curves. Compare the original allocation inputs exactly: accepting
           // near-equal inputs before solving could amplify their roundoff.
           // Matching inputs need no second spacing solve just to query reuse.
-          inputs = { context: line.measures.map(member => measurements.proxyIdentityFor(member.measure)).join(':'),
+          inputs = { context: line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'),
             coordinates: [line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
               ...line.measures.flatMap(member => [member.body, member.head, member.weight])] }
           sharedRows.set(key, inputs)
@@ -351,26 +350,12 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           stagedRows.delete(key)
         }
         if (!system) {
-          const proxyRows = (scoreWidthPolicyState()).__m3nExperimentalRowReuse ? measurements.proxyRows : undefined
-          const proxyKey = proxyRows ? scoreWidthProxyKey(spacing,Boolean(settings.measureNumbers),line.measures.map(({measure}) => measurements.proxyIdentityFor(measure))) : undefined
-          const savedProxy = proxyKey === undefined ? undefined : proxyRows?.get(proxyKey)
-          if (savedProxy) {
-            const warp = <T extends import('./layout-svg.js').Ink>(pieces: readonly T[]) => proxyScoreWidthInk(pieces,0,savedProxy.width,0,line.target*STAFF_SCALE)
-            const old = savedProxy.system
-            const partition = proxyScoreWidthPartition(old.pieces,old.spacingPieces,0,savedProxy.width,0,line.target*STAFF_SCALE)
-            system = {...old, pieces:partition.pieces,spacingPieces:partition.included,boundaryPieces:partition.excluded,edgePieces:warp(old.edgePieces),
-              ink:proxyScoreWidthBounds(old.ink,0,savedProxy.width,0,line.target*STAFF_SCALE),
-              core:proxyScoreWidthBounds(old.core,0,savedProxy.width,0,line.target*STAFF_SCALE)}
-            rowCache.set(key,system)
-            return system
-          }
           // Every row requested here is immediately consumed by exact
           // pagination. Keep numeric drawing, but collect its pieces now:
           // deferred collection would first traverse the same ink for bounds.
           system = engraveStaffSystems(projected, [line], musicWidth, measure, layoutSpacing,
             Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, endpointFor(start, end), true, false)[0]!
           rowCache.set(key, system)
-          if (proxyKey !== undefined) proxyRows!.set(proxyKey,{width:line.target*STAFF_SCALE,system})
         }
         equivalentRows.set(inputs.context, inputs.coordinates, system)
         return system

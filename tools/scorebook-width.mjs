@@ -42,45 +42,26 @@ export function chooseBestWidth(candidates) {
   return candidates.filter(c => safe(c)).sort(compareWidthMeasurements)[0] ?? null
 }
 
-/** Cover every 6px interval; explicit estimate policies also record lossy prunes. */
+/** Cover every 6px interval unless an exact bound proves it cannot win. */
 export async function probeWidthCandidates(measure, { verify, signal, prune = false, candidatePolicy, prepareCandidate } = {}) {
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure })
   const candidates = []
   const skippedWidths = []
   const estimatedSkippedWidths = []
-  let endpointPages
-  let requests = 0, tierRechecks = 0
+  let requests = 0
   let best = null
   let verifiedWidths = 0
-  // Short scores are sensitive to the loose tier's different break patterns.
-  // Recheck the minimum with both tiers if its tight trial already fits one
-  // page; multi-page scores keep the cheap tier. This remains an empirical, explicitly opted-in surrogate.
-  const singleTier=candidatePolicy ? candidatePolicy.singleTier : globalThis.__m3nExperimentalSingleTier
-  let measurementPolicy=candidatePolicy
-  const setSingleTier=value=>{
-    if(candidatePolicy) {
-      if(value!==measurementPolicy.singleTier)measurementPolicy={...candidatePolicy,singleTier:value}
-    } else globalThis.__m3nExperimentalSingleTier=value
-  }
-  // Old incumbent page ceilings would incorrectly exclude affordable extra pages.
   const measureCandidate=(width,incumbent)=>measure(width,null,
     prune && !verify && incumbent && candidatePolicy === exactScoreWidthPolicy
-      ? {...measurementPolicy,widthBound:{width:incumbent.width,quality:numberedLayoutScore(incumbent)}}
-      : measurementPolicy)
-  const endpointFloor=candidatePolicy ? candidatePolicy.rowReuse && candidatePolicy.endpointFloor
-    : globalThis.__m3nExperimentalRowReuse && globalThis.__m3nExperimentalEndpointFloor
+      ? {...candidatePolicy,widthBound:{width:incumbent.width,quality:numberedLayoutScore(incumbent)}}
+      : candidatePolicy)
   const probe = async width => {
     signal?.throwIfAborted()
     requests++
     let result
     try {
       result = { width, ...await measureCandidate(width, best) }
-      if(singleTier && width===widthMinimum && safe(result) && result.pageCount===1) {
-        setSingleTier(false)
-        requests++;tierRechecks++
-        result={width,...await measureCandidate(width,best)}
-      }
       if (verify && safe(result)) {
         verifiedWidths++
         result = { ...result, ...await verify(width, result) }
@@ -92,27 +73,19 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
     }
     signal?.throwIfAborted()
     candidates.push(result)
-    if(endpointFloor && width===widthMaximum && safe(result))endpointPages=result.pageCount
-    if(singleTier && width===widthMinimum)setSingleTier(safe(result) && result.pageCount>1)
     if (safe(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
   }
   const consider = async width => {
     signal?.throwIfAborted()
     // Audits intentionally visit every original candidate, including losers.
     if (prune && !verify && widthCannotWin(width, best)) skippedWidths.push(width)
-    else if(prune && !verify && endpointPages!==undefined && widthCannotWin(width,best,Math.min(endpointPages,best?.pageCount ?? 1))) {
-      // Explicitly lossy: page counts need not be monotone in width.
-      skippedWidths.push(width);estimatedSkippedWidths.push(width)
-    } else await probe(width)
+    else await probe(width)
   }
   // Find a strong incumbent at 48px intervals before filling the original
-  // 24px grid. Exact mode needs a strict upper-bound proof for omissions;
-  // estimate policies record their extra prunes separately. A local interval
-  // cannot justify discarding other coarse levels.
+  // 24px grid. A local interval cannot justify discarding other coarse levels.
   const coarseOrder = prune && !verify
     ? [...widthCandidates.filter((_, index) => index % 2 === 0), ...widthCandidates.filter((_, index) => index % 2 === 1)]
     : widthCandidates
-  try {
   for (const width of coarseOrder) await consider(width)
   // A break can improve abruptly in any interval, including when every coarse
   // candidate failed. Always cover the entire grid for both notations.
@@ -120,8 +93,7 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
   for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4)
     if (!measured.has(width)) await consider(width)
   return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
-    uniqueWidths: requests-tierRechecks, tierRechecks, hits: 0, verifiedWidths, skippedWidths, estimatedSkippedWidths } }
-  } finally { if(!candidatePolicy && singleTier)globalThis.__m3nExperimentalSingleTier=singleTier }
+    uniqueWidths: requests, tierRechecks: 0, hits: 0, verifiedWidths, skippedWidths, estimatedSkippedWidths } }
 }
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
@@ -226,45 +198,5 @@ export async function selectBestWidth(measure, options) {
     const errors = [...new Set(result.candidates.map(candidate => candidate.error).filter(Boolean))]
     throw new Error(`没有可用的排版候选。${errors.length ? ` ${errors.join('；')}` : ''}`)
   }
-  if(!options?.candidatePolicy || options.candidatePolicy === exactScoreWidthPolicy)return { ...result, best }
-  const verified=await verifyEstimatedWidthCandidates(result.candidates,width=>measure(width,null,exactScoreWidthPolicy),{
-    signal:options.signal,verifyWidestWhenMultipage:true,
-  })
-  return {...result,best:verified.best,verifiedCandidates:verified.verifiedCandidates,verificationFailures:verified.failures,
-    renderCache:{...result.renderCache,strategy:result.renderCache.strategy+'-estimated-v1',
-      finalExactMs:verified.ms,finalExactRequests:verified.requests}}
-}
-
-/** Exact-check estimates in rank order, continuing after page underestimates.
- * This verifies the returned geometry, not the global width/page error bound. */
-export async function verifyEstimatedWidthCandidates(candidates, measure, { signal, verifyWidestWhenMultipage = false } = {}) {
-  const ordered = candidates.filter(safe).sort(compareWidthMeasurements)
-  const expectedPages = ordered[0]?.pageCount
-  // A surrogate can overestimate pages as well as underestimate them. Probe
-  // the widest endpoint before trusting a multi-page estimate. This catches
-  // missed endpoint transitions; it is not a proof about intermediate widths.
-  const widest = verifyWidestWhenMultipage && expectedPages > 1
-    ? candidates.reduce((a,b) => !a || b.width > a.width ? b : a, null) : undefined
-  const preflight = widest && widest.width !== ordered[0]?.width ? widest : undefined
-  const queue = preflight ? [preflight,...ordered.filter(candidate => candidate.width!==preflight.width)] : ordered
-  const verifiedCandidates = [], failures = []
-  let best = null, requests = 0
-  const started = performance.now()
-  for (const candidate of queue) {
-    signal?.throwIfAborted()
-    requests++
-    let exact
-    try { exact = { width: candidate.width, ...await measure(candidate.width) } }
-    catch (error) {
-      signal?.throwIfAborted()
-      failures.push({ width: candidate.width, error: String(error?.message ?? error) })
-      continue
-    }
-    signal?.throwIfAborted()
-    verifiedCandidates.push(exact)
-    if (safe(exact) && (!best || compareWidthMeasurements(exact, best) < 0)) best = exact
-    if (candidate!==preflight && safe(exact) && exact.pageCount <= candidate.pageCount) break
-  }
-  if (!best) throw new Error('没有通过精确复核的选宽候选。')
-  return { best, requests, ms: performance.now() - started, verifiedCandidates, failures }
+  return { ...result, best }
 }

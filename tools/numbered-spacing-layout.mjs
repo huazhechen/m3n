@@ -1,6 +1,6 @@
 import { analyzeM3N } from '@m3n/notation'
 import { prepareNumberedNotationFonts, registerScoreFontBundle, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
-import { selectBestWidth, exactScoreWidthPolicy, numberedLayoutScore, verifyEstimatedWidthCandidates } from './scorebook-width.mjs'
+import { selectBestWidth, exactScoreWidthPolicy, numberedLayoutScore } from './scorebook-width.mjs'
 import { measureNumberedWidth, prepareNumberedWidth } from './lib/numbered-width-measurement.mjs'
 
 const textMeasurementCache = new NumberedTextMeasurementCache()
@@ -43,23 +43,8 @@ export async function search(source, auditLayout = false, prune = false, pageCon
       const prepared = prepareNumberedWidth(score, width, { settings, candidatePolicy, detailedTimings })
       return { ...prepared, dispose: () => { try { prepared.dispose() } finally { accumulate(prepared.timings) } } }
     } : undefined })
-  let exactWinner
-  if (globalThis.__m3nExperimentalRowReuse) {
-    const fastCeiling = globalThis.__m3nExperimentalGreedyCeiling
-    globalThis.__m3nExperimentalRowReuse = false
-    globalThis.__m3nExperimentalGreedyCeiling = false
-    try {
-      const verified = await verifyEstimatedWidthCandidates(result.candidates,width=>measureNumberedWidth(score,width,{settings,detailedTimings}).candidate,{verifyWidestWhenMultipage:true})
-      exactWinner = verified.best
-      result.verifiedCandidates = verified.verifiedCandidates
-      result.verificationFailures = verified.failures
-      result.renderCache.finalExactMs = verified.ms
-      result.renderCache.finalExactRequests = verified.requests
-    }
-    finally { globalThis.__m3nExperimentalRowReuse = true; globalThis.__m3nExperimentalGreedyCeiling = fastCeiling }
-  }
   const searchMs = performance.now() - searchStarted
-  const best = exactWinner ?? (auditLayout ? measureNumberedWidth(score, result.best.width, { settings, auditLayout: true }).candidate : result.best)
+  const best = (auditLayout ? measureNumberedWidth(score, result.best.width, { settings, auditLayout: true }).candidate : result.best)
   return { timings, renderCache: { ...result.renderCache, strategy: result.renderCache.strategy + (pageConstrainedBreaks ? '-page-bound' : '') + (numericLayout ? '-numeric' : '') }, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
     textMeasureCacheHits: detailedTimings ? timings.textMeasureCacheHits ?? 0 : undefined,
     searchMs, totalMs: performance.now() - started, width: best.width, pages: best.pageCount, rows: best.rows,

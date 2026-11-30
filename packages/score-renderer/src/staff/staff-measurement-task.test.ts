@@ -13,23 +13,14 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
 const source = '{title=测量任务}{key=G}{4/4}\nN: 1# (2 3) 4 5 | ([6 7 1e:2]) 2e 3e 4e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |\nL: 春夏秋冬 | 山川天地 |'
 describe('one staff measurement task', () => {
-  it.each([false,true])('keeps exact final geometry independent of surrogate visits and split spans, equal=%s',async equal=>{
+  it.each([false,true])('keeps exact final geometry independent of previous width measurements and split spans, equal=%s',async equal=>{
     const score=analyzeM3N((equal ? '{equal-measures=true}' : '')+'{4/4}\nN: '+('((1 2 3 4)) ((5 6 7 1e)) ((2e 3e 4e 5e)) ((6e 7e 1ee 2ee)) | ').repeat(6)+'1^^ |||').score
     const task=await prepareStaffMeasurementTask(score)
     try {
-      vi.stubGlobal('__m3nExperimentalRowReuse',true)
-      vi.stubGlobal('__m3nExperimentalTierReuse',true)
-      vi.stubGlobal('__m3nExperimentalInkBin',12)
-      vi.stubGlobal('__m3nExperimentalWidthBin',12)
-      vi.stubGlobal('__m3nExperimentalPageCostPasses',1)
-      vi.stubGlobal('__m3nExperimentalEqualTier',true)
-      vi.stubGlobal('__m3nExperimentalSingleTier',true)
       for(const width of [360,528,720,534]) {
         const candidate=await prepareStaffScore(score,{width},undefined,task)
         expect(candidate.measurementInfo().rows).toBeGreaterThan(0)
       }
-      expect(task.proxyRows.size).toBeGreaterThan(0)
-      vi.stubGlobal('__m3nExperimentalRowReuse',false)
       for(const measureNumbers of [false,true]) {
         const settings={width:534,measureNumbers}
         const final=await prepareStaffScore(score,settings,undefined,task)
@@ -139,7 +130,7 @@ it('preserves exact pagination when page-boundary ink contains only excluded sym
   }
 })
 
-it('isolates explicit numeric estimate contexts from final staff geometry',async()=>{
+it('keeps measurement scopes independent of final staff geometry',async()=>{
   const score=analyzeM3N(source).score,task=await prepareStaffMeasurementTask(score)
   for(const width of [528,600,720]) {
     const candidate=await prepareStaffScore(score,{width},undefined,task)

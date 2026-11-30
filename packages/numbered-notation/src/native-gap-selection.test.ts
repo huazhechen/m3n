@@ -107,15 +107,3 @@ it('returns complete exact geometry or rejects the entire width under a combined
     expect(error).toHaveProperty('code', 'M3N_WIDTH_QUALITY_PRUNED')
   }
 })
-
-it('preserves exact quality and SVG when fixed plans omit their unused row snapshots', () => {
-  for (const score of [source, '{4/4}\nN: ' + '[123:2] 4 5 | '.repeat(8)]) {
-    const document = parseM3NDocument(score), settings = { ...options, width: 606 }
-    const direct = layoutNativeScore(document, settings)
-    // Full rendering always uses exact geometry. This scope retains the old
-    // snapshot path without enabling estimated numeric measurement.
-    const cached = withScoreWidthCandidatePolicy({rowReuse:true}, () => layoutNativeScore(document, settings))
-    expect(nativeLayoutQuality(direct)).toEqual(nativeLayoutQuality(cached))
-    expect(renderNativePages(direct)).toEqual(renderNativePages(cached))
-  }
-})

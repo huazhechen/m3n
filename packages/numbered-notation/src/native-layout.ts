@@ -42,8 +42,6 @@ import { placedNativeControlInk } from './native-controls.js'
 import { nativeCoreInkBox, nativeSystemCore } from './native-core.js'
 import { scoreCorePageCostCanWin, scoreCorePageLowerBound, scorePageFeasibility } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
-import { proxyScoreWidthInk, scoreWidthProxyKey } from './layout/width-geometry-proxy.js'
-import type { NativeInk } from './native-ink.js'
 
 export type { NativeRenderOptions, NativeRelation, NativeLane, NativeSystem, NativePage, NativeLayout } from './native-layout-model.js'
 import type { NativeRenderOptions, NativeRelation, NativeSystem, NativeLayout } from './native-layout-model.js'
@@ -60,7 +58,6 @@ function validate(options: NativeRenderOptions) {
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
 type NativeLayoutPreparation = { workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; expanded?: ReturnType<typeof keyedDisplayPerformance>; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
-  proxyRows?:Map<string,{left:number;right:number;block:ScorePageBlock}>
   feasibilityWitnesses?:Map<string,{ends?:number[]}>; horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
   arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; fixedRowBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
 }
@@ -162,10 +159,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       throw Object.assign(new Error('Page and font lower bounds cannot improve the winner'),{code:'M3N_WIDTH_QUALITY_PRUNED'})
     const ceiling=maximumPageCount-(fontCannotWin ? 1 : 0)
     const since=timings ? performance.now() : 0
-    // Compiled surrogate rows are cheap enough to measure directly. Do not
-    // spend more on a static feasibility proof than on the candidate itself.
-    const estimated = measurement && (scoreWidthPolicyState()).__m3nExperimentalRowReuse
-    const impossible=!estimated && trials.every(({trial})=>trial.canFitPageCeiling?.(ceiling)===false)
+    const impossible=trials.every(({trial})=>trial.canFitPageCeiling?.(ceiling)===false)
     if(timings)timings.pageFeasibilityMs=(timings.pageFeasibilityMs ?? 0)+performance.now()-since
     if(impossible) {
       if(timings)timings.pageFeasibilityPrunes=(timings.pageFeasibilityPrunes ?? 0)+1
@@ -185,7 +179,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
     const ceiling = Number.isFinite(limit) ? limit : undefined
     if (ceiling === 0) continue
-    if (ceiling !== undefined && measurement && !(scoreWidthPolicyState()).__m3nExperimentalRowReuse) {
+    if (ceiling !== undefined && measurement) {
       const started = timings ? performance.now() : 0
       let impossible = false
       const maximumCost = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
@@ -203,7 +197,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     try {
       const key = trial.partition.map(row => nativeRowIdentity(row))
       const saved = partitions.get(key)
-      candidate = saved ?? trial.complete(scoreWidthPolicyState().__m3nExperimentalRowReuse ? {blocks: new Map()} : equivalentRows, ceiling)
+      candidate = saved ?? trial.complete(equivalentRows, ceiling)
       if (!saved) {
         partitions.set(key, candidate)
         if (timings) timings.completedLayoutTrials = (timings.completedLayoutTrials ?? 0) + 1
@@ -534,8 +528,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
   }
   const systemOf = new Map<NativeGlyph, number>()
-  let proxyPlacementRows: Set<number> | undefined
-  const proxyPlacements = new Map<NativeSystem,{key:string;block:ScorePageBlock}>()
   const spacingFor=(measures:NativeMeasure[])=>{
     const key=measures.every(m=>!m.continuation && m.lastFragment) ? `${horizontalKey}:${measures.map(m=>m.id).join(':')}` : undefined
     if(preparation && key!==undefined) {
@@ -562,17 +554,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   const placeSystem = (system: NativeSystem,cache?:NativePageTrialCache) => {
     const {x,width} = placementFrame(system)
-    if (proxyPlacementRows?.has(system.index)) {
-      const key = scoreWidthProxyKey(minimumNoteGap, minimumNoteGapFloor, options.equalMeasures ?? false, nativeRowIdentity(system.measures),system.arcContinuationLeft)
-      const saved = preparation?.proxyRows?.get(key)
-      if (saved) {
-        const warp = <T extends NativeInk>(pieces: readonly T[]) => proxyScoreWidthInk(pieces,saved.left,saved.right,x,x+width)
-        const block = {...saved.block,ink:warp(saved.block.ink ?? []),boundaryInk:warp(saved.block.boundaryInk ?? []),edgeInk:warp(saved.block.edgeInk ?? [])}
-        system.measures[0]!.start=x; system.measures.at(-1)!.end=x+width
-        proxyPlacements.set(system,{key:`proxy:${key}:${x}:${width}`,block})
-        return
-      }
-    }
     // Canonical constraints make row identity and its actual frame sufficient
     // for horizontal reuse; explicit tier overrides retain separate solving.
     const placedKey=cache && (!cache.equivalentRows || cache.unifiedSpacing) ? `${nativeRowIdentity(system.measures)}:${x}:${width}` : undefined
@@ -747,33 +728,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // Preparation and completion can be interleaved across spacing trials.
   // The deferred path must not charge another trial's work to this one.
   stageStarted = timings ? performance.now() : 0
-  // A fully compiled surrogate plan needs no mutable glyph arena, relation
-  // placement or snapshot restoration. Keep this path inside measurement;
-  // the selected width is still verified with the experiment switched off.
-  if (measurement && options.numericLayout && preparation?.proxyRows
-    && (scoreWidthPolicyState()).__m3nExperimentalRowReuse) {
-    const proxyTemplates = preparation.proxyRows
-    const compiled = systems.map(system => {
-      const frame = placementFrame(system)
-      const key = scoreWidthProxyKey(minimumNoteGap, minimumNoteGapFloor, options.equalMeasures ?? false, nativeRowIdentity(system.measures),system.arcContinuationLeft)
-      const saved = proxyTemplates.get(key)
-      return saved ? {system,frame,key,saved} : undefined
-    })
-    if (compiled.every(row => row!==undefined)) {
-      const headers = rowCache?.headers ?? header.blocks.map(block => ({height:block.height,ink:block.ink}))
-      if (rowCache) rowCache.headers=headers
-      const blocks = compiled.map(({system,frame,key,saved}) => {
-        const warp = <T extends NativeInk>(pieces:readonly T[]) => proxyScoreWidthInk(pieces,saved.left,saved.right,frame.x,frame.x+frame.width)
-        const block = {...saved.block,ink:warp(saved.block.ink ?? []),boundaryInk:warp(saved.block.boundaryInk ?? []),edgeInk:warp(saved.block.edgeInk ?? [])}
-        system.measures=system.measures.map(measure=>({...measure}))
-        system.measures[0]!.start=frame.x;system.measures.at(-1)!.end=frame.x+frame.width
-        rowCache?.blocks.set(`proxy:${key}:${frame.x}:${frame.width}`,block)
-        return block
-      })
-      if (timings) timings.compiledProxyPlans=(timings.compiledProxyPlans ?? 0)+1
-      return finishLayout([...headers,...blocks],systems,pageLimit)
-    }
-  }
   if (borrowedGlyphs) {
     const started = timings ? performance.now() : 0
     let owned: NativeProjection
@@ -812,14 +766,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   stageStarted = timings ? performance.now() : 0
   for (const system of systems) for (const measure of system.measures) for (const column of measure.columns)
     for (const glyph of column.glyphs) systemOf.set(glyph, system.index)
-  if (measurement && rowCache && preparation?.proxyRows && (scoreWidthPolicyState()).__m3nExperimentalRowReuse) {
-    proxyPlacementRows = new Set(systems.map(system=>system.index))
-    for (const relation of relations) {
-      const first=systemOf.get(relation.first),last=systemOf.get(relation.last)
-      if (first===undefined || last===undefined) continue
-      if (first!==last || relation.kind==='cresc' || relation.kind==='decres') for(let index=first;index<=last;index++) proxyPlacementRows.delete(index)
-    }
-  }
   for (const system of systems) placeSystem(system,rowCache)
   record('horizontalPlacementMs')
   cacheNativeHairpins(systems)
@@ -851,7 +797,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   let endingPartition: string[] | undefined
   const rowKeys = cacheSafe ? systems.map(system => {
     const identity = nativeRowIdentity(system.measures)
-    if (!rowCache.equivalentRows) return proxyPlacements.get(system)?.key ?? JSON.stringify([
+    if (!rowCache.equivalentRows) return JSON.stringify([
       identity, system.arcContinuationLeft, dependencies.get(system),
       system.measures.map(measure => [measure.start, measure.end, measure.columns.map(column => column.x)]),
     ])
@@ -893,32 +839,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
   }
   if (options.numericLayout && rowCache) rowCache.rows ??= new Map()
-  for (const {key,block} of proxyPlacements.values()) {
-    rowCache!.blocks.set(key,block)
-    if (timings) timings.proxyPlacementHits=(timings.proxyPlacementHits ?? 0)+1
-  }
-  const proxyRows = measurement && preparation && (scoreWidthPolicyState()).__m3nExperimentalRowReuse
-    ? preparation.proxyRows ??= new Map() : undefined
-  // In the explicit experiment, relation heights belong to the row template;
-  // width-dependent endpoint spans no longer force new glyph arrangements.
-  // Exact measurements still key row blocks by their complete dependencies.
-  const proxyKeys = proxyRows ? systems.map(system => scoreWidthProxyKey(minimumNoteGap, minimumNoteGapFloor, options.equalMeasures ?? false, nativeRowIdentity(system.measures),system.arcContinuationLeft)) : undefined
-  if (proxyRows && rowKeys) for (const system of systems) {
-    if (rowCache!.blocks.has(rowKeys[system.index]!)) continue
-    const saved = proxyRows.get(proxyKeys![system.index]!)
-    if (!saved) continue
-    const left = system.measures[0]!.start, right = system.measures.at(-1)!.end
-    const warp = <T extends NativeInk>(pieces: readonly T[]) => proxyScoreWidthInk(pieces,saved.left,saved.right,left,right)
-    rowCache!.blocks.set(rowKeys[system.index]!, { ...saved.block,
-      ink: warp(saved.block.ink ?? []), boundaryInk: warp(saved.block.boundaryInk ?? []), edgeInk: warp(saved.block.edgeInk ?? []) })
-    if (timings) timings.proxyRowHits = (timings.proxyRowHits ?? 0) + 1
-  }
   const reused = new Set<NativeSystem>()
   if (options.numericLayout && rowKeys) for (const system of systems) {
     const snapshot = measurement ? undefined : rowCache!.rows!.get(rowKeys[system.index]!)
-    if ((proxyRows || measurement) ? rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
+    if (measurement ? rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
       reused.add(system)
-      if (!proxyRows && !measurement && snapshot) restoreNativeRow(system, snapshot)
+      if (!measurement && snapshot) restoreNativeRow(system, snapshot)
     }
   }
   const activeSystems = systems.filter(system => !reused.has(system))
@@ -953,11 +879,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if (first === undefined || last === undefined) continue
     for (let index = first; index <= last; index++) {
       if (relation.kind === 'inst' && index !== first && index !== last) continue
-      if (!proxyRows || !reused.has(systems[index]!)) systems[index]!.relations.push(relation)
+      systems[index]!.relations.push(relation)
     }
   }
   for(const system of activeSystems){cacheNativeTuplets(system);cacheNativeArcObstacles(system)}
-  if (!proxyRows && !measurement) for (const system of reused) restoreNativeRowRelations(system, rowCache!.rows!.get(rowKeys![system.index]!)!)
+  if (!measurement) for (const system of reused) restoreNativeRowRelations(system, rowCache!.rows!.get(rowKeys![system.index]!)!)
   for (const relation of relations) {
     const first = systemOf.get(relation.first), last = systemOf.get(relation.last)
     if (first === undefined || last === undefined) continue
@@ -1041,13 +967,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if (options.numericLayout) {
       if (reused.has(system)) return rowCache!.blocks.get(rowKeys![system.index]!)!
       const block = nativeRowGeometry(system, measurer, margin)
-      if (proxyRows && !proxyRows.has(proxyKeys![system.index]!)) proxyRows.set(proxyKeys![system.index]!, {
-        left:system.measures[0]!.start,right:system.measures.at(-1)!.end,block })
       if (rowKeys) {
         rowCache!.blocks.set(rowKeys[system.index]!, block)
         // Measurement publishes detached pagination geometry. Renderable
         // layouts also need glyph snapshots when restoring an exact row.
-        if (!proxyRows && !measurement) rowCache!.rows!.set(rowKeys[system.index]!, captureNativeRow(system))
+        if (!measurement) rowCache!.rows!.set(rowKeys[system.index]!, captureNativeRow(system))
 
       }
       return block

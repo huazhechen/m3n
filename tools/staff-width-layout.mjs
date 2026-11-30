@@ -2,7 +2,7 @@ import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffResources, prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureStaffWidth, prepareStaffWidth } from './lib/staff-width-measurement.mjs'
-import { probeWidthCandidates, selectBestWidth, exactScoreWidthPolicy, chooseBestWidth, numberedLayoutScore, verifyEstimatedWidthCandidates } from './scorebook-width.mjs'
+import { probeWidthCandidates, selectBestWidth, exactScoreWidthPolicy, chooseBestWidth, numberedLayoutScore } from './scorebook-width.mjs'
 
 export async function prepare() {
   await prepareStaffResources()
@@ -24,19 +24,6 @@ export async function search(source, { auditLayout = false, prune = !auditLayout
     return measureStaffWidth(score, width, {}, undefined, { auditLayout, task, candidatePolicy, minimumQuality: prune && !auditLayout && best ? numberedLayoutScore(best) : undefined, maximumPageCount: best?.pageCount })
   }, { prune: prune && !auditLayout, candidatePolicy:globalThis.__m3nProductionWidthPolicy ? exactScoreWidthPolicy : undefined,
     prepareCandidate: globalThis.__m3nPreparedWidthSearch ? (width, candidatePolicy) => prepareStaffWidth(score, width, {}, undefined, { task, candidatePolicy }) : undefined })
-  if (globalThis.__m3nExperimentalRowReuse) {
-    const fastCeiling = globalThis.__m3nExperimentalGreedyCeiling
-    globalThis.__m3nExperimentalRowReuse = false
-    globalThis.__m3nExperimentalGreedyCeiling = false
-    try {
-      const verified = await verifyEstimatedWidthCandidates(result.candidates,width=>measureStaffWidth(score,width,{},undefined,{task}),{verifyWidestWhenMultipage:true})
-      result.best = verified.best
-      result.verifiedCandidates = verified.verifiedCandidates
-      result.verificationFailures = verified.failures
-      result.renderCache.finalExactMs = verified.ms
-      result.renderCache.finalExactRequests = verified.requests
-    } finally { globalThis.__m3nExperimentalRowReuse = true; globalThis.__m3nExperimentalGreedyCeiling = fastCeiling }
-  }
   const searchMs = performance.now() - started
   return { ...result, searchMs }
 }
