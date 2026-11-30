@@ -19,3 +19,5 @@ export { lyricSpacing, lyricPairGap, hasLyricHyphen, connectsLyricWord, lyricHyp
 export { nativeDynamicGlyph as scoreDynamicGlyph } from './native-dynamics.js'
 
 export type { LyricWordSyllable } from './lyric-spacing.js'
+
+export type { NumberedLayoutPlan } from './native-score.js'

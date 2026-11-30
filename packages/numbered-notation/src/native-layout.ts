@@ -125,7 +125,7 @@ export function measureNativeLayout(document: ScoreDocument, supplied: NativeRen
 }
 
 /** Materialize the exact winning partition with independently owned glyphs. */
-export function materializeNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, measurement: ReturnType<typeof measureNativeLayout>, timings?: Record<string, number>) {
+export function materializeNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, measurement: Pick<ReturnType<typeof measureNativeLayout>, 'selection'>, timings?: Record<string, number>) {
   const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
   const options = { ...supplied, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
   const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? { header: new Map() }

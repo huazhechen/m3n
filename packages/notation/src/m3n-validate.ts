@@ -1,9 +1,10 @@
+import { locateScoreDiagnostics } from './notation/diagnostic-locations.js'
 import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { validateSectionOrder } from './notation/section-order.js'
 import { durationInBeats } from './notation/m3n-primitives.js' 
 import { parseM3NGrace, parseM3NTupletPitches } from './notation/m3n-groups.js'
-import { parseLyricItems } from './notation/lyrics.js'
+import { parseLyricItems, lyricBarOffsets, validateLyricEscapes } from './notation/lyrics.js'
 import type { M3NToken as Token } from './notation/m3n-tokens.js'
 import { createScoreDiagnostic, type ScoreDiagnostic } from './notation/diagnostics.js'
 import { parseM3NDocument } from './m3n-direct.js'
@@ -14,7 +15,7 @@ import { m3nChord } from './m3n-harmony.js'
 import type { ScoreDocument } from './notation/score-document.js'
 import { validateScoreDocument } from './notation/score-rules.js'
 import { validateM3NSyntaxTree } from './notation/syntax-rules.js'
-import { parseM3NSyntaxTree, type M3NSyntaxTree } from './notation/syntax-tree.js'
+import { type M3NSyntaxTree } from './notation/syntax-tree.js'
 import { harmonyTokens, parseHarmonySymbol } from './notation/harmony-syntax.js'
 
 type Meter = { beats: number; beatValue: number }
@@ -324,7 +325,11 @@ function validateBody(
       const name = attributeName(content)
       const rawValue = equals === -1 ? '' : content.slice(equals + 1)
       const textValue = M3N_TEXT_DIRECTIVES.has(name) ? decodeM3NText(rawValue) : undefined
-      if (textValue?.error) diagnostics.push(lineMessage(token, `${name}：${textValue.error}`))
+      if (textValue?.error) {
+        const diagnostic = lineMessage(token, `${name}：${textValue.error}`)
+        if (rawValue && !/["\\\r\n]/.test(rawValue)) diagnostic.fixes = [{ title: '用双引号包裹文字', edits: [{ start: token.start + equals + 2, end: token.end - 1, text: `"${rawValue}"` }] }]
+        diagnostics.push(diagnostic)
+      }
       const value = textValue ? textValue.value ?? '' : rawValue
       const isInfo = INFO_FIELDS.has(name)
       const isPostfix = POSTFIX_FLAGS.has(content) || /^(?:ac|ap)\(/.test(content)
@@ -344,7 +349,7 @@ function validateBody(
         if (firstMusicSeen) diagnostics.push(lineMessage(token, '乐谱信息必须写在第一个音乐原子之前'))
         if (infoSeen.has(name)) diagnostics.push(lineMessage(token, `乐谱信息重复声明：${name}`))
         infoSeen.add(name)
-        if (value.length === 0) diagnostics.push(lineMessage(token, `乐谱信息值不能为空：${name}`))
+        if (!textValue?.error && value.length === 0) diagnostics.push(lineMessage(token, `乐谱信息值不能为空：${name}`))
         if (name === 'transpose' && !/^-?\d+$/.test(value)) diagnostics.push(lineMessage(token, 'transpose 必须是整数'))
         continue
       }
@@ -481,7 +486,7 @@ function validateBody(
         continue
       }
       if (name === 'text' || name === 'expression') {
-        if (value.length === 0) diagnostics.push(lineMessage(token, `${name} 的值不能为空`))
+        if (!textValue?.error && value.length === 0) diagnostics.push(lineMessage(token, `${name} 的值不能为空`))
         continue
       }
 
@@ -575,11 +580,11 @@ type StrictLyricMeasureTargets = StrictLyricTarget[][]
 type LyricMeasure = { text: string; start: number }
 
 function lyricMeasures(text: string, start: number): LyricMeasure[] | null {
-  if (!text.includes('|')) return null
+  const bars = lyricBarOffsets(text)
+  if (!bars.length) return null
   const measures: LyricMeasure[] = []
   let measureStart = 0
-  for (let index = 0; index <= text.length; index += 1) {
-    if (index < text.length && text[index] !== '|') continue
+  for (const index of [...bars, text.length]) {
     const raw = text.slice(measureStart, index)
     const leading = raw.length - raw.trimStart().length
     measures.push({ text: raw.trim(), start: start + measureStart + leading })
@@ -622,12 +627,12 @@ function validateLyricMeasureAlignment(
   }
 }
 
-export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocumentStructure, sectionName: string, phrase: M3NPhrase) {
+export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocumentStructure, sectionName: string, phrase: M3NPhrase, playbackPasses?: ReturnType<typeof measurePlaybackPasses>) {
   const part = document.parts.get('score')
   if (!part || !phrase.melody) return new Map<number, StrictLyricMeasureTargets>()
   const start = phrase.melody.start
   const end = start + phrase.melody.text.length
-  const passesByMeasure = measurePlaybackPasses(part.melody)
+  const passesByMeasure = playbackPasses ?? measurePlaybackPasses(part.melody)
   const targets = new Map<number, StrictLyricMeasureTargets>()
   let previousTied = false
   let openingPasses: Set<number> | undefined
@@ -707,11 +712,11 @@ export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocume
   return localTargets
 }
 
-function validatePhrasePlaybackPasses(document: ScoreDocument, structure: M3NDocumentStructure) {
+function validatePhrasePlaybackPasses(document: ScoreDocument, structure: M3NDocumentStructure, playbackPasses?: ReturnType<typeof measurePlaybackPasses>) {
   const diagnostics: ScoreDiagnostic[] = []
   const part = document.parts.get('score')
   if (!part) return diagnostics
-  const passesByMeasure = measurePlaybackPasses(part.melody)
+  const passesByMeasure = playbackPasses ?? measurePlaybackPasses(part.melody)
 
   for (const section of structure.sections) {
     for (const phrase of section.phrases) {
@@ -738,10 +743,10 @@ function validatePhraseSpans(document: ScoreDocument, structure: M3NDocumentStru
   const phraseAt = (position: number) => phrases.findIndex((phrase) => (
     phrase.melody.start <= position && position <= phrase.melody.start + phrase.melody.text.length
   ))
+  const allEvents = [...document.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events))
   for (const [index, phrase] of phrases.entries()) {
     const end = phrase.melody.start + phrase.melody.text.length
-    const events = [...document.parts.values()].flatMap((part) => part.melody.flatMap((measure) => measure.events))
-      .filter((event) => phrase.melody.start <= event.sourceStart && event.sourceStart < end)
+    const events = allEvents.filter((event) => phrase.melody.start <= event.sourceStart && event.sourceStart < end)
     if (events.at(-1)?.tie && (phrase.passes || phrases[index + 1]?.passes)) {
       diagnostics.push(phraseDiagnostic('M3N_PHRASE_SPAN', `第 ${phrase.melody.line} 行：延音不能跨越跳房子边界`, phrase.melody))
     }
@@ -840,12 +845,12 @@ function validatePhraseHarmony(document: ScoreDocument, structure: M3NDocumentSt
   return diagnostics
 }
 
-function validatePhraseLyrics(document: ScoreDocument, structure: M3NDocumentStructure) {
+function validatePhraseLyrics(document: ScoreDocument, structure: M3NDocumentStructure, playbackPasses?: ReturnType<typeof measurePlaybackPasses>) {
   const diagnostics: ScoreDiagnostic[] = []
   for (const section of structure.sections) {
     for (const phrase of section.phrases) {
       if (phrase.lyrics.length === 0) continue
-      const targets = phraseLyricTargets(document, structure, section.name, phrase)
+      const targets = phraseLyricTargets(document, structure, section.name, phrase, playbackPasses)
       const rows = new Map(phrase.lyrics.map((row) => [row.label, row]))
       const generic = rows.get('')
       if (generic) {
@@ -914,8 +919,9 @@ function validationResult(source: string, options: { skipBeatValidation?: boolea
   const projected = context.projection ?? projectM3NDocument(source, context.syntaxTree)
   const parsed = context.document ?? parseM3NDocument(source, projected)
   const typedSourceRuleDiagnostics = validateSourceRules(projected.syntaxTree, projected.structure)
+  const playbackPasses = projected.structure.sections.length ? measurePlaybackPasses(parsed.parts.get('score')?.melody ?? []) : undefined
   const phraseDiagnostics = projected.structure.sections.length > 0
-    ? validatePhrasePlaybackPasses(parsed, projected.structure)
+    ? validatePhrasePlaybackPasses(parsed, projected.structure, playbackPasses)
     : []
   const phraseSpanDiagnostics = projected.structure.sections.length > 0
     ? validatePhraseSpans(parsed, projected.structure)
@@ -923,9 +929,16 @@ function validationResult(source: string, options: { skipBeatValidation?: boolea
   const harmonyDiagnostics = projected.structure.sections.length > 0
     ? validatePhraseHarmony(parsed, projected.structure)
     : []
-  const lyricDiagnostics = projected.structure.sections.length > 0 ? validatePhraseLyrics(parsed, projected.structure) : []
+  const lyricDiagnostics = projected.structure.sections.length > 0 ? validatePhraseLyrics(parsed, projected.structure, playbackPasses) : []
   const scoreDiagnostics = validateScoreDocument(parsed, { ...options, source })
-  const syntaxDiagnostics = validateM3NSyntaxTree(context.syntaxTree ?? parseM3NSyntaxTree(source))
+  const syntaxDiagnostics = validateM3NSyntaxTree(projected.syntaxTree)
+  const escapeDiagnostics = projected.structure.sections.flatMap(section => section.phrases.flatMap(phrase => phrase.lyrics.flatMap(lyric => validateLyricEscapes(lyric.text, lyric.start))))
+  // A malformed atom or quoted value can remove notes from the projection.
+  // Do not turn that same row into secondary meter/alignment errors.
+  const brokenRows = projected.syntaxTree.lines.filter(line => line.row && typedSourceRuleDiagnostics.some(diagnostic => diagnostic.severity === 'error'
+    && diagnostic.code === 'M3N_SOURCE_SYNTAX'
+    && diagnostic.range && diagnostic.range.start >= line.start && diagnostic.range.start <= line.end))
+  const causedByBrokenRow = (diagnostic: ScoreDiagnostic) => diagnostic.range && brokenRows.some(row => diagnostic.range!.start <= row.end && diagnostic.range!.end >= row.start)
   const sourceDiagnostics = [
     ...typedSourceRuleDiagnostics,
     ...phraseDiagnostics,
@@ -933,7 +946,7 @@ function validationResult(source: string, options: { skipBeatValidation?: boolea
     ...harmonyDiagnostics,
     ...lyricDiagnostics,
   ]
-  return [...projected.structure.diagnostics, ...sourceDiagnostics, ...syntaxDiagnostics, ...scoreDiagnostics, ...validateSectionOrder(parsed, projected)]
+  return locateScoreDiagnostics([...projected.structure.diagnostics, ...sourceDiagnostics, ...escapeDiagnostics, ...syntaxDiagnostics, ...scoreDiagnostics.filter(diagnostic => !diagnostic.code.startsWith('M3N_METER_') || !causedByBrokenRow(diagnostic)), ...validateSectionOrder(parsed, projected)], source, parsed, projected)
 }
 
 export function validateM3NDiagnostics(source: string, options: { skipBeatValidation?: boolean } = {}, document?: ScoreDocument, context: Omit<ValidationContext, 'document'> = {}): ScoreDiagnostic[] {

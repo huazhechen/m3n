@@ -54,3 +54,19 @@ describe('prepared export layouts', () => {
   })
 
 })
+
+
+it('transfers only cloneable winning decisions into an independent final score', () => {
+  const document = parseM3NDocument('{title="计划"}{2/4}\nN: {lg}' + '1 (2 3) | '.repeat(8) + '{/}1^ |||')
+  const options = { width: 528, pageMargin: 0, measureNumbers: true }
+  const measured = PreparedNumberedNotationScore.measure(document, options)
+  const plan = structuredClone(measured.detachPlan()!)
+  const restored = PreparedNumberedNotationScore.fromPlan(document, options, plan)
+  const reference = new PreparedNumberedNotationScore(document, options)
+  expect(restored.quality).toEqual(reference.quality)
+  expect(restored.pageCount).toBe(reference.pageCount)
+  expect(restored.renderPaged()).toEqual(reference.renderPaged())
+  expect(restored.renderContinuous()).toEqual(reference.renderContinuous())
+  expect(restored.renderPaged()).toEqual(reference.renderPaged())
+  expect(() => PreparedNumberedNotationScore.fromPlan(document, { ...options, width: 624 }, plan)).toThrow('版宽不匹配')
+})

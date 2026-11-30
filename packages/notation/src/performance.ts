@@ -1,3 +1,4 @@
+import { beatBoundary } from './notation/beat-fraction.js'
 import { unfoldScorePerformance } from './notation/performance-order.js'
 import { parseM3NGrace, parseM3NGroupPitches } from './notation/m3n-groups.js'
 import { resolveScorePitches, resolveScoreTrillPitches } from './notation/score-rules.js'
@@ -93,8 +94,9 @@ export function compileScorePerformance(document: ScoreDocument): ScorePerforman
           const rendition = Number(/-rend(\d+)$/.exec(id)?.[1] ?? 1)
           const xmlId = id.replace(/-rend\d+$/, '')
           const slots = event.kind === 'tuplet' ? event.pitches.length : 1
+          const boundaries = Array.from({ length: slots + 1 }, (_, slot) => beatBoundary(cursor, event.beats, slot, slots))
           for (let slot = 0; slot < slots; slot++) {
-            result.elements.push({ start: cursor + event.beats * slot / slots, end: cursor + event.beats * (slot + 1) / slots,
+            result.elements.push({ start: boundaries[slot]!, end: boundaries[slot + 1]!,
               xmlId, rendition, voice: `${partName}:${staff}`,
               ...(event.kind === 'tuplet' ? { tupletSlot: slot } : {}),
               ...(measure.orderIndex === undefined ? {} : { orderIndex: measure.orderIndex }) })
@@ -156,14 +158,14 @@ export function compileScorePerformance(document: ScoreDocument): ScorePerforman
               }
             })
             if (event.kind === 'tuplet') {
-              event.pitches.forEach((token, slot) => addNote(token, slot, slot === 0 ? onset : cursor + slot * hostBeats, cursor + (slot + 1) * hostBeats, event.tie && slot === (event.tieFromTupletIndex ?? event.pitches.length - 1)))
+              event.pitches.forEach((token, slot) => addNote(token, slot, slot === 0 ? onset : boundaries[slot]!, boundaries[slot + 1]!, event.tie && slot === (event.tieFromTupletIndex ?? event.pitches.length - 1)))
             } else event.pitches.forEach((token, slot) => {
               const spread = event.postfixes.includes('arp') ? Math.min(slot / 16, (cursor + event.beats - onset) / 2) : 0
               addNote(token, slot, onset + spread, cursor + event.beats, event.tie)
             })
           }
           pendingTies[staff] = next
-          cursor += event.beats
+          cursor = slots ? boundaries[slots]! : cursor + event.beats
         }
         measureEnd = Math.max(measureEnd, cursor)
       }

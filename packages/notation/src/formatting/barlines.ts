@@ -1,12 +1,9 @@
-import { parseM3NDocument } from '../m3n-direct.js'
-import { parseM3NSyntaxTree } from '../notation/syntax-tree.js'
-import { applyEdits, type SourceEdit } from './shared.js'
+import { applyEdits, formatContext, type FormatContext, type SourceEdit } from './shared.js'
 
 /** Ordinary phrase separators do not by themselves require a double barline. */
-export function normalizeSectionBarlines(source: string) {
-  const tree = parseM3NSyntaxTree(source)
+export function normalizeSectionBarlines(source: string, context?: FormatContext) {
+  const { syntaxTree: tree, score } = formatContext(source, context)
   const melody = tree.lines.flatMap((line, index) => line.row?.kind === 'melody' ? [{ line, index, row: line.row }] : [])
-  const score = parseM3NDocument(source)
   const events = [...score.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events))
   const instrumental = (offset: number) => score.intervals.some(interval => interval.kind === 'inst' && interval.staff === 'melody' &&
     interval.start !== undefined && interval.end !== undefined && interval.start <= offset && offset < interval.end)

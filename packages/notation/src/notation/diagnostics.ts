@@ -6,6 +6,9 @@ export type DiagnosticRange = {
 }
 
 export type ScoreDiagnostic = {
+  location?: { line: number; measure?: number; measureEnd?: number }
+  related?: Array<{ range: DiagnosticRange; message: string }>
+  fixes?: Array<{ title: string; edits: Array<DiagnosticRange & { text: string }> }>
   code: string
   severity: DiagnosticSeverity
   message: string
@@ -13,7 +16,7 @@ export type ScoreDiagnostic = {
   messageArgs?: Readonly<Record<string, string | number>>
 }
 
-export function createScoreDiagnostic(input: {
+export function createScoreDiagnostic(input: Pick<ScoreDiagnostic, 'location' | 'related' | 'fixes'> & {
   code: string
   message: string
   range?: DiagnosticRange
@@ -21,6 +24,7 @@ export function createScoreDiagnostic(input: {
   messageArgs?: Readonly<Record<string, string | number>>
 }): ScoreDiagnostic {
   return {
+    ...input,
     code: input.code,
     severity: input.severity ?? 'error',
     message: input.message,
@@ -41,6 +45,10 @@ const localizedMessages: Partial<Record<string, (args: Readonly<Record<string, s
 
 export function formatScoreDiagnostic(diagnostic: ScoreDiagnostic) {
   const formatter = localizedMessages[diagnostic.code]
-  if (formatter && diagnostic.messageArgs) return formatter(diagnostic.messageArgs)
-  return diagnostic.message
+  const message = formatter && diagnostic.messageArgs ? formatter(diagnostic.messageArgs) : diagnostic.message
+  const location = diagnostic.location
+  if (!location?.measure || diagnostic.code.startsWith('M3N_METER_') && /第 \d+ 小节/.test(message)) return message
+  const measures = location.measureEnd && location.measureEnd !== location.measure ? `${location.measure}–${location.measureEnd}` : String(location.measure)
+  const prefix = `第 ${measures} 小节：`
+  return message.startsWith(prefix) ? message : prefix + message
 }

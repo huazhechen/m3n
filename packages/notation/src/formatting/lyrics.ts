@@ -1,16 +1,16 @@
-import { parseM3NSyntaxTree } from '../notation/syntax-tree.js'
-import { parseM3NDocument } from '../m3n-direct.js'
+import { measurePlaybackPasses } from '../notation/repeats.js'
+import { formatContext, type FormatContext } from './shared.js'
 import { parseLyricItems } from '../notation/lyrics.js'
 import { projectM3NDocument } from '../notation/m3n-document.js'
 import { phraseLyricTargets } from '../m3n-validate.js'
 import { splitInlineComment, appendComment, mapLiteralSafe } from './text.js'
 import { normalizeLyricWhitespace } from './layout.js'
 
-export function alignLyrics(source: string) {
+export function alignLyrics(source: string, context?: FormatContext) {
   source = source.split('\n').map((line) => {
     const match = /^(L\d*):\s*(.*)$/.exec(line)
     if (!match) return line
-    const { content, comment } = splitInlineComment(match[2] ?? '')
+    const { content, comment } = splitInlineComment(match[2] ?? '', true)
     let lyric = normalizeLyricWhitespace(mapLiteralSafe(content, (text) => text.replace(/\s*\|\s*/g, ' '), true))
     // Only actual placeholder tokens expand; grouped lyric text may contain literal braces.
     const placeholders = new Map(parseLyricItems(lyric, 0).filter((item) => item.kind === 'placeholder')
@@ -22,13 +22,13 @@ export function alignLyrics(source: string) {
     lyric = lyric.trimEnd()
     return appendComment(`${match[1]}: ${lyric}`, comment)
   }).join('\n')
-  const syntaxTree = parseM3NSyntaxTree(source)
+  const { syntaxTree, score: document } = formatContext(source, context)
   const projection = projectM3NDocument(source, syntaxTree)
   const { structure } = projection
-  const document = parseM3NDocument(source, projection)
+  const playbackPasses = measurePlaybackPasses(document.parts.get('score')?.melody ?? [])
   const insertions: Array<{ start: number; end: number }> = []
   for (const section of structure.sections) for (const phrase of section.phrases) {
-    const targetsByPass = phraseLyricTargets(document, structure, section.name, phrase)
+    const targetsByPass = phraseLyricTargets(document, structure, section.name, phrase, playbackPasses)
     for (const lyric of phrase.lyrics) {
       if (/^\{L\d+\}$/.test(lyric.text.trim())) continue
       const pass = Number(lyric.label || 1)

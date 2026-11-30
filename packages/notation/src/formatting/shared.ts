@@ -1,3 +1,6 @@
+import { parseM3NSyntaxTree } from '../notation/syntax-tree.js'
+import { projectM3NDocument } from '../notation/m3n-document.js'
+import { parseM3NDocument } from '../m3n-direct.js'
 import { durationInBeats } from '../notation/m3n-primitives.js'
 import type { ScoreDocument, ScoreEvent } from '../notation/score-document.js'
 import type { M3NSyntaxTree } from '../notation/syntax-tree.js'
@@ -40,4 +43,11 @@ export function spellDuration(pitch: string, beats: number, tied = false, minimu
     }
   }
   return null
+}
+
+/** Reuse one projection and domain document for each unchanged formatting input. */
+export function formatContext(source: string, context?: FormatContext): FormatContext {
+  if (context?.syntaxTree.source === source) return context
+  const syntaxTree = parseM3NSyntaxTree(source)
+  return { syntaxTree, score: parseM3NDocument(source, projectM3NDocument(source, syntaxTree)) }
 }

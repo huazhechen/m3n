@@ -1,8 +1,6 @@
 import { m3nDirectiveEnd } from '../notation/directives.js'
 import { durationInBeats, parseM3NNote } from '../notation/m3n-primitives.js'
-import { parseM3NDocument } from '../m3n-direct.js'
-import { parseM3NSyntaxTree } from '../notation/syntax-tree.js'
-import { EPSILON, applyEdits, scoreMeasures, beatGroup, spellDuration, type FormatContext } from './shared.js'
+import { EPSILON, applyEdits, formatContext, scoreMeasures, beatGroup, spellDuration, type FormatContext } from './shared.js'
 
 type BeamAtom = { raw: string; start: number }
 type BeamGroup = { children: BeamNode[] }
@@ -123,7 +121,7 @@ function normalizeBeamGroups(source: string, positions: Map<number, { offset: nu
 
 /** Rebuild only plain-note scopes, preserving annotated and unknown syntax verbatim. */
 export function normalizeGroups(source: string, context?: FormatContext) {
-  const score = context?.score ?? parseM3NDocument(source)
+  const { score, syntaxTree } = formatContext(source, context)
   const positions = new Map<number, { offset: number; beat: number }>()
   for (const measure of scoreMeasures(score)) {
     let offset = 0
@@ -132,7 +130,7 @@ export function normalizeGroups(source: string, context?: FormatContext) {
       offset += event.beats
     }
   }
-  const edits = (context?.syntaxTree ?? parseM3NSyntaxTree(source)).lines.flatMap(({ row }) => {
+  const edits = syntaxTree.lines.flatMap(({ row }) => {
     if (!row || !['melody', 'bass'].includes(row.kind)) return []
     return [{ start: row.contentStart, end: row.contentStart + row.content.length,
       value: normalizeBeamGroups(row.content, positions, row.contentStart) }]

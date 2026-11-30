@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { ScoreDocument } from '@m3n/notation'
 import { prepareScorebookRenderer } from './scorebook-renderer'
 
-const mocks = vi.hoisted(() => ({ prepare: vi.fn(), task: vi.fn(), measure: vi.fn(), numberedMeasure: vi.fn(), numberedPrepare: vi.fn(), numberedPages: vi.fn() }))
+const mocks = vi.hoisted(() => ({ prepare: vi.fn(), task: vi.fn(), measure: vi.fn(), numberedMeasure: vi.fn(), numberedPrepare: vi.fn(), numberedPages: vi.fn(), numberedFromPlan: vi.fn() }))
 vi.mock('@m3n/score-renderer/staff', () => ({ prepareStaffScore: mocks.prepare, prepareStaffMeasurementTask: mocks.task }))
 vi.mock('@m3n/score-renderer/staff-measurement', () => ({ measureStaffWidth: mocks.measure }))
 vi.mock('@m3n/numbered-notation/width-measurement', () => ({ measureNumberedWidth: mocks.numberedMeasure }))
@@ -10,6 +10,7 @@ vi.mock('@m3n/numbered-notation', async importOriginal => ({
   ...await importOriginal<typeof import('@m3n/numbered-notation')>(),
   PreparedNumberedNotationScore: class {
     constructor(...args: unknown[]) { mocks.numberedPrepare(...args) }
+    static fromPlan(...args: unknown[]) { return mocks.numberedFromPlan(...args) }
     renderPaged() { return mocks.numberedPages() }
   },
 }))
@@ -60,7 +61,7 @@ it('retains the solo winner through supplemental widths and consumes it once', a
   const measured = Object.assign(vi.fn(() => [{ outerHTML: '<svg />' }]), { continuousHeight: () => 200, pageCount: () => 1 })
   mocks.measure.mockImplementation(async (_document, width, _settings, _signal, options) => {
     options.onPrepared(measured)
-    return { width, pageCount: 1, rows: 4, totalCost: 1000 / width, timings: {} }
+    return { width, pageCount: 1, rows: 4, outside: [], overlaps: [], totalCost: 1000 / width, timings: {} }
   })
   const renderer = await prepareScorebookRenderer({ notationMode: 'staff', measureNumbers: false }, new AbortController().signal, false)
   const document = {} as ScoreDocument
@@ -103,4 +104,27 @@ it('releases numbered candidate layouts and rebuilds only the selected width', a
   expect(selected.prepared.numbered).not.toBe(discarded)
   controller.abort()
   expect(() => selected.prepared.renderPaged()).toThrowError(/abort/i)
+})
+
+
+it('retains one numbered plan, seals it against supplemental widths and consumes it once', async () => {
+  const document = {} as ScoreDocument
+  mocks.numberedMeasure.mockImplementation((_document, width) => ({
+    candidate: { width, pageCount: 1, rows: 2, outside: [], overlaps: [], totalCost: width === 600 ? 0 : width === 624 ? 1 : 2, timings: {} },
+    prepared: { detachPlan: () => ({ width }) },
+  }))
+  const selectedScore = { renderPaged: vi.fn(() => ['<svg />']) }
+  mocks.numberedFromPlan.mockReturnValue(selectedScore)
+  const renderer = await prepareScorebookRenderer({ notationMode: 'movable', measureNumbers: true }, new AbortController().signal, false)
+  await renderer.measure(document, 528)
+  const selected = await renderer.measure(document, 624)
+  expect(renderer.cacheStats.retainedRows).toBe(2)
+  renderer.seal(document)
+  await renderer.measure(document, 600)
+  expect(selected.prepared.renderPaged()).toEqual(['<svg />'])
+  expect(selected.prepared.numbered).toBe(selectedScore)
+  expect(mocks.numberedFromPlan).toHaveBeenCalledOnce()
+  expect(mocks.numberedFromPlan.mock.lastCall![2]).toEqual({ width: 624 })
+  expect(mocks.numberedPrepare).not.toHaveBeenCalled()
+  expect(renderer.cacheStats).toMatchObject({ hits: 1, retainedRows: 0, peakRows: 2 })
 })

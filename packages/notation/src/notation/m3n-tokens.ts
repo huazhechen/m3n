@@ -43,6 +43,7 @@ export function tokenizeM3N(source: string): M3NToken[] {
     const rest = source.slice(index)
     const space = /^\s+/.exec(rest)?.[0]
     if (space) { push('space', space); continue }
+    if (rest[0] === '\\') { push('unknown', rest.slice(0, rest[1] && rest[1] !== '\n' && rest[1] !== '\r' ? 2 : 1)); continue }
     if (rest.startsWith('//')) {
       const end = rest.indexOf('\n')
       push('comment', end === -1 ? rest : rest.slice(0, end))
@@ -72,7 +73,7 @@ export function tokenizeM3N(source: string): M3NToken[] {
     }
     const note = NOTE_PATTERN.exec(rest)?.[0]
     if (note) { push('note', note); continue }
-    const unknown = /^[^\s|{}()[\]]+/.exec(rest)?.[0] ?? rest.charAt(0)
+    const unknown = /^[^\s|{}()[\]\\]+/.exec(rest)?.[0] ?? rest.charAt(0)
     push('unknown', unknown)
   }
 

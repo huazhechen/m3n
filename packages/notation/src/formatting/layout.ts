@@ -25,7 +25,7 @@ export function normalizeLyricWhitespace(value: string) {
 }
 
 function formatContent(value: string, lyric = false) {
-  const { content, comment } = splitInlineComment(value)
+  const { content, comment } = splitInlineComment(value, lyric)
   const formatted = lyric ? normalizeLyricWhitespace(content) : normalizeWhitespaceOutsideDirectives(content)
   return appendComment(formatted, comment)
 }

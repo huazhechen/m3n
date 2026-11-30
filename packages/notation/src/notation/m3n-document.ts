@@ -1,3 +1,4 @@
+import { lyricBarOffsets } from './lyrics.js'
 import { parseM3NSyntaxTree, type M3NSyntaxTree } from './syntax-tree.js' 
 import { createScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js'
 import type { M3NToken } from './m3n-tokens.js'
@@ -27,7 +28,6 @@ export type M3NDocumentStructure = {
   diagnostics: ScoreDiagnostic[]
 }
 
-const nonAlignmentBar = /\|\||:\|\|/
 
 export function parseM3NDocumentStructure(source: string, syntaxTree: M3NSyntaxTree = parseM3NSyntaxTree(source)): M3NDocumentStructure {
   const diagnostics: ScoreDiagnostic[] = []
@@ -104,7 +104,7 @@ export function parseM3NDocumentStructure(source: string, syntaxTree: M3NSyntaxT
       } else {
         current.lyrics.push({ label: kind.slice(1), text, start })
       }
-      if (kind !== 'N' && (kind.startsWith('L') ? nonAlignmentBar.test(text) : syntaxRow.tokens.some(token => token.kind === 'bar' && token.raw !== '|'))) report(line, 'M3N_STRUCTURE_INVALID_ALIGNMENT_BAR', `${kind}: 只允许使用普通 | 作为小节对位标记`)
+      if (kind !== 'N' && (kind.startsWith('L') ? lyricBarOffsets(text).some((offset, index, bars) => bars[index + 1] === offset + 1) : syntaxRow.tokens.some(token => token.kind === 'bar' && token.raw !== '|'))) report(line, 'M3N_STRUCTURE_INVALID_ALIGNMENT_BAR', `${kind}: 只允许使用普通 | 作为小节对位标记`)
       continue
     }
     if (!musicSeen) header.push(rawLine)

@@ -1,4 +1,5 @@
-const intervalKind = (name: string) => name === 'dim' ? 'decres' : name
+import { m3nDirectiveDefinitions } from './directives.js'
+const intervalKind = (name: string) => m3nDirectiveDefinitions.get(name)?.canonical ?? name
 
 /** Named closes match the latest open interval of that spelling; anonymous
  * closes match the latest interval still open, even after a crossing close.

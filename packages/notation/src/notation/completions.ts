@@ -1,4 +1,4 @@
-import { M3N_TEXT_DIRECTIVES, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES, M3N_POSTFIX_DIRECTIVES } from './directives.js'
+import { M3N_DIRECTIVE_DEFINITIONS, M3N_INTERVAL_DIRECTIVES } from './directives.js'
 import { m3nIntervalCloseIndex } from './intervals.js'
 import { tokenizeM3N } from './m3n-tokens.js'
 import { parseM3NSyntaxTree } from './syntax-tree.js'
@@ -27,12 +27,10 @@ export function m3nDirectiveCompletions(source: string, position: number): M3NCo
     } else if (M3N_INTERVAL_DIRECTIVES.has(directive.name)) active.push({ name: directive.name })
   }
   const closing = [...new Set(active.map(interval => interval.name))].filter(name => m3nIntervalCloseIndex(active, name) >= 0)
+  const context = parseM3NSyntaxTree(source).lines.find(line => line.start <= start && start <= line.end)?.row?.kind ?? 'header'
   const labels = [
-    ...[...M3N_TEXT_DIRECTIVES].map(name => `${name}=""`),
-    'key=C', '4/4', '6/8', '120qpm', 'order=', 'transpose=0', 'equal-measures=true', 'equal-measures=false',
-    ...[...M3N_INTERVAL_DIRECTIVES].filter(name => name !== 'accel' && name !== 'rit'), 'accel=120', 'rit=80',
-    ...M3N_DYNAMIC_DIRECTIVES, ...M3N_POSTFIX_DIRECTIVES,
-    'br', 'segno', 'ds', 'dc', 'fine', 'tocoda', 'coda', 'interlude', 'rest=2', 'chord=C',
+    ...M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.contexts.some(allowed => allowed === context)).flatMap(definition => definition.examples),
+    ...(['header', 'melody'].includes(context) ? ['4/4', '6/8', '120qpm'] : []),
     ...(active.length ? ['/', ...closing.map(name => `/${name}`)] : []),
   ]
   return labels.map(label => ({ label, insert: `${label}}`, ...(label.endsWith('""') ? { cursorOffset: label.length - 1 } : {}) }))

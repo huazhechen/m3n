@@ -33,3 +33,5 @@ export { numberedHeaderContent } from './heading-content.js'
 
 export * from './notation/directives.js'
 export * from './notation/completions.js'
+export * from './notation/beat-fraction.js'
+export { lyricGroupEnd } from './notation/lyrics.js'

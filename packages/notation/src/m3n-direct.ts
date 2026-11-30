@@ -1,4 +1,4 @@
-import { decodeM3NText } from './notation/directives.js'
+import { decodeM3NText, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES, M3N_POSTFIX_DIRECTIVES, m3nDirectiveDefinitions } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { parseM3NGrace, parseM3NGroupPitches, parseM3NTupletPitches } from './notation/m3n-groups.js'
 import { durationInBeats, keyModeIntervals, parseKey, parseM3NNote } from './notation/m3n-primitives.js'
@@ -182,10 +182,12 @@ function parseBody(
         if (current.events.length === 0) current.breakBefore = true
         else current.breakAfter = true
       }
-      if (/^(?:lg|cresc|decres|dim|8va|8vb|inst)(?:=text)?$/.test(value) || /^(?:accel|rit)=\d+$/.test(value)) {
+      const [directiveName = '', directiveValue] = value.split('=')
+      const intervalDefinition = m3nDirectiveDefinitions.get(directiveName)
+      if (M3N_INTERVAL_DIRECTIVES.has(directiveName) && (intervalDefinition?.parameter === 'positive-integer' ? /^\d+$/.test(directiveValue ?? '') : directiveValue === undefined || directiveValue === 'text')) {
         const ramp = /^(accel|rit)=(\d+)$/.exec(value)
         const [intervalName, display] = value.split('=')
-        const kind = intervalName === 'dim' ? 'decres' : intervalName
+        const kind = intervalDefinition?.canonical ?? intervalName
         const interval: ScoreInterval = { id: intervals.length + 1, staff, kind: kind as ScoreInterval['kind'] }
         if (display === 'text') interval.display = 'text'
         if (ramp) {
@@ -195,7 +197,7 @@ function parseBody(
         intervals.push(interval)
         structureStack.push({ name: intervalName!, interval })
         lastEvent = undefined
-      } else if (/^(?:ppp|pp|p|mp|mf|f|ff|fff)$/.test(value)) {
+      } else if (M3N_DYNAMIC_DIRECTIVES.has(value)) {
         currentDynamic = value
         dynamicChanged = true
         lastEvent = undefined
@@ -219,7 +221,7 @@ function parseBody(
         const target = navigation === 'tocoda' && !current.events.length && !current.multiRest && !current.interlude && previous ? previous : current
         target.navigation ??= []
         target.navigation.push(navigation)
-      } else if (/^(?:arp|tr|prall|str|brk|tip|hold|fermata|breath|f[1-5])$/.test(value) || parseM3NGrace(value)) {
+      } else if (M3N_POSTFIX_DIRECTIVES.has(value) || parseM3NGrace(value)) {
         if (lastEvent) lastEvent.postfixes.push(value)
       } else if (value === '/' || value.startsWith('/')) {
         const named = value.slice(1)

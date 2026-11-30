@@ -6,7 +6,7 @@ import { StreamLanguage, syntaxHighlighting, defaultHighlightStyle, bracketMatch
 import { autocompletion, completionKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
 import { setDiagnostics } from '@codemirror/lint'
-import { formatScoreDiagnostic, m3nDirectiveCompletions, m3nDirectiveEnd, type ScoreDiagnostic } from '@m3n/notation'
+import { formatScoreDiagnostic, m3nDirectiveCompletions, m3nDirectiveEnd, lyricGroupEnd, type ScoreDiagnostic } from '@m3n/notation'
 
 export type SourceEditorHandle = { select: (start: number, end?: number, focus?: boolean, options?: { scrollIntoView?: boolean }) => void; selection: () => number }
 type SourceEditorProps = {
@@ -22,8 +22,12 @@ type SourceEditorProps = {
   onCompositionEnd?: () => void
 }
 const m3nLanguage = StreamLanguage.define({
-  token(stream) {
+  startState: () => ({ lyric: false }),
+  token(stream, state) {
+    if (stream.sol()) state.lyric = /^\s*L\d*:/.test(stream.string)
     if (stream.eatSpace()) return null
+    if (state.lyric && stream.peek() === '\\') { stream.next(); stream.next(); return 'string' }
+    if (state.lyric && stream.peek() === '(') { stream.pos = lyricGroupEnd(stream.string, stream.pos); return 'string' }
     if (stream.match('//')) { stream.skipToEnd(); return 'comment' }
     if (stream.sol() && stream.match(/(?:N|B|C|L\d*):/)) return 'keyword'
     if (stream.peek() === '{') { stream.pos = m3nDirectiveEnd(stream.string, stream.pos); return 'attributeName' }
@@ -94,9 +98,14 @@ export function SourceEditor(props: SourceEditorProps) {
   useLayoutEffect(() => {
     const view = viewRef.current
     if (!view) return
+    const diagnosedSource = view.state.doc.toString()
     view.dispatch(setDiagnostics(view.state, (props.diagnostics ?? []).filter(item => item.range).map(item => ({
       from: Math.min(item.range!.start, view.state.doc.length), to: Math.min(Math.max(item.range!.start, item.range!.end), view.state.doc.length),
-      severity: item.severity, message: formatScoreDiagnostic(item),
+      severity: item.severity, message: [formatScoreDiagnostic(item), ...(item.related ?? []).map(related => related.message)].join('\n'),
+      actions: item.fixes?.map(fix => ({ name: fix.title, apply(view: EditorView) {
+        if (view.state.readOnly || view.state.doc.toString() !== diagnosedSource) return
+        view.dispatch({ changes: fix.edits.map(edit => ({ from: edit.start, to: edit.end, insert: edit.text })) })
+      } })),
     }))))
   }, [props.diagnostics])
   return <div className="source-editor" ref={container} />

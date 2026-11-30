@@ -31,21 +31,36 @@ export function numberedLayoutQuality(document: ScoreDocument, options: NativeRe
 
 export type { NativeRenderOptions as NumberedNotationRenderOptions } from './native-layout.js'
 
+/** Portable winning decisions and scalar metadata; no glyph arenas, task or font cache. */
+export type NumberedLayoutPlan = Pick<ReturnType<typeof measureNativeLayout>, 'selection' | 'quality' | 'pageCount' | 'systemCount' | 'width'>
+
 /** Per-export measured rows, reused for metadata and final SVG generation. */
 export class PreparedNumberedNotationScore {
   private placedLayout?: ReturnType<typeof layoutNativeScore>
+  private readonly selectedPlan?: NumberedLayoutPlan
   private readonly measurement?: ReturnType<typeof measureNativeLayout>
   private readonly document: ScoreDocument
   private readonly options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>
   private get layout() {
-    return this.placedLayout ??= this.measurement
-      ? materializeNativeMeasurement(this.document, { ...this.options, paged: true }, this.measurement)
+    return this.placedLayout ??= (this.measurement ?? this.selectedPlan)
+      ? materializeNativeMeasurement(this.document, { ...this.options, paged: true }, (this.measurement ?? this.selectedPlan)!)
       : layoutNativeScore(this.document, { ...this.options, paged: true })
   }
   /** Width selection may retain this handle without retaining mutable arena
    * glyphs. Rendering materializes one independently owned layout on demand. */
   static measure(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
     return new PreparedNumberedNotationScore(document, options, timings, true)
+  }
+  /** Export packing retains at most one detached winner per score. */
+  detachPlan(): NumberedLayoutPlan | undefined {
+    const result = this.measurement ?? this.selectedPlan
+    return result ? { selection: result.selection, quality: result.quality, pageCount: result.pageCount, systemCount: result.systemCount, width: result.width } : undefined
+  }
+  static fromPlan(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, plan: NumberedLayoutPlan) {
+    if (options.width !== plan.width) throw new Error('排版计划的版宽不匹配。')
+    const prepared = new PreparedNumberedNotationScore(document, options, undefined, false, undefined, plan)
+    void prepared.layout
+    return prepared
   }
   static prepareMeasurement(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
     const prepared = prepareNativeMeasurement(document, { ...options, paged: true }, timings)
@@ -57,8 +72,14 @@ export class PreparedNumberedNotationScore {
   readonly quality: ReturnType<typeof numberedLayoutQuality>
   readonly width: number
   readonly minimumCoreGap: number
-  constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, measurementOnly = false, preparedMeasurement?: ReturnType<typeof measureNativeLayout>) {
+  constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, measurementOnly = false, preparedMeasurement?: ReturnType<typeof measureNativeLayout>, selectedPlan?: NumberedLayoutPlan) {
     this.document = document; this.options = { ...options }
+    if (selectedPlan) {
+      this.selectedPlan = selectedPlan
+      this.pageCount = selectedPlan.pageCount; this.systemCount = selectedPlan.systemCount; this.quality = selectedPlan.quality; this.width = selectedPlan.width
+      this.minimumCoreGap = scoreVerticalSpacing().minimum
+      return
+    }
     if (measurementOnly) {
       const result = this.measurement = preparedMeasurement ?? measureNativeLayout(document, { ...options, paged: true }, timings)
       this.pageCount = result.pageCount; this.systemCount = result.systemCount; this.quality = result.quality; this.width = result.width

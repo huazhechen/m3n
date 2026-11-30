@@ -1,3 +1,5 @@
+import { createScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js'
+
 export type ParsedLyricItem = { 
   text: string
   sourceStart: number
@@ -8,9 +10,52 @@ export type ParsedLyricItem = {
   wordpos?: 'i' | 'm' | 't'
 }
 
+/** Backslash quotes ASCII punctuation; alphabetic escapes never imply control characters. */
+export const isLyricEscapeCharacter = (value: string) => /^[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]$/.test(value)
+
+export function lyricGroupEnd(source: string, start: number) {
+  for (let index = start + 1; index < source.length; index += 1) {
+    if (source[index] === '\\') { index += 1; continue }
+    if (source[index] === ')') return index + 1
+  }
+  return source.length
+}
+
+/** Positions of real alignment bars, excluding comments, escaped and grouped text. */
+export function lyricBarOffsets(source: string) {
+  const bars: number[] = []
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index] === '\\') { index += 1; continue }
+    if (source[index] === '(') { index = lyricGroupEnd(source, index) - 1; continue }
+    if (source.startsWith('//', index)) break
+    if (source[index] === '|') bars.push(index)
+  }
+  return bars
+}
+
+export function validateLyricEscapes(source: string, start: number): ScoreDiagnostic[] {
+  const diagnostics: ScoreDiagnostic[] = []
+  let groupEnd = 0
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index] === '(' && index >= groupEnd) groupEnd = lyricGroupEnd(source, index)
+    if (source.startsWith('//', index) && index >= groupEnd) break
+    if (source[index] !== '\\') continue
+    const next = source[index + 1] ?? ''
+    if (!isLyricEscapeCharacter(next)) diagnostics.push(createScoreDiagnostic({ code: 'M3N_LYRIC_ESCAPE',
+      message: next ? `歌词不支持转义 \\${next}；反斜线只能转义标点符号` : '歌词末尾的反斜线缺少要转义的字符',
+      range: { start: start + index, end: start + index + (next ? 2 : 1) } }))
+    index += 1
+  }
+  return diagnostics
+}
+
+function decodeLyricLiteral(source: string) {
+  return source.replace(/\\([\s\S])/g, (raw, character: string) => isLyricEscapeCharacter(character) ? character : raw)
+}
+
 // Latin words retain their combining marks and straight/curly apostrophes.
 // CJK remains character-aligned; no host segmentation API is required.
-const wordPattern = /^(?:[\p{Script=Latin}\p{Nd}]\p{M}*)+(?:[-'’](?:[\p{Script=Latin}\p{Nd}]\p{M}*)+)*-?/u
+const wordPattern = /^(?:[\p{Script=Latin}\p{Nd}]\p{M}*)+(?:(?:[-'’]|\\[-'])(?:[\p{Script=Latin}\p{Nd}]\p{M}*)+)*-?/u
 const characterPattern = /^(?:\P{M}\p{M}*|\p{M}+)/u
 export const isLyricWordCharacter = (value: string) => /[\p{Script=Latin}\p{Nd}\p{M}]/u.test(value)
 
@@ -43,23 +88,21 @@ function parseUnit(items: ParsedLyricItem[], raw: string, sourceStart: number, f
   }
   const grouped = /^\((.+)\)$/s.exec(raw)
   if (grouped) {
-    addItem(items, grouped[1]!, sourceStart, sourceStart + raw.length, forceTiedTarget, true)
+    addItem(items, decodeLyricLiteral(grouped[1]!), sourceStart, sourceStart + raw.length, forceTiedTarget, true)
     return
   }
   if (mode === 'word') {
-    let offset = 0
-    const syllables = raw.split('-').filter(Boolean)
+    const syllables = [...raw.matchAll(/(?:\\.|[^-])+/g)]
     let syllableIndex = 0
-    for (const syllable of raw.split('-')) {
-      const start = sourceStart + offset
-      offset += syllable.length + 1
-      if (!syllable) continue
+    for (const match of syllables) {
+      const syllable = decodeLyricLiteral(match[0])
+      const start = sourceStart + match.index
       if (punctuation.test(syllable)) addPunctuation(items, syllable, start + syllable.length)
       else {
         const wordpos = syllables.length > 1
           ? syllableIndex === 0 ? 'i' : syllableIndex === syllables.length - 1 ? 't' : 'm'
           : undefined
-        addItem(items, syllable, start, start + syllable.length, forceTiedTarget && syllableIndex === 0, false, wordpos)
+        addItem(items, syllable, start, start + match[0].length, forceTiedTarget && syllableIndex === 0, false, wordpos)
         syllableIndex += 1
       }
     }
@@ -84,6 +127,14 @@ export function parseLyricItems(source: string, sourceStart: number): ParsedLyri
   let forceNext = false
   while (index < source.length) {
     const character = characterPattern.exec(source.slice(index))![0]
+    if (character === '\\') {
+      const next = source[index + 1]
+      const raw = next && isLyricEscapeCharacter(next) ? next : '\\'
+      addItem(items, raw, sourceStart + index, sourceStart + index + (next ? 2 : 1), forceNext)
+      forceNext = false
+      index += next ? 2 : 1
+      continue
+    }
     if (/\s/.test(character) || character === '|') {
       index += character.length
       continue
@@ -101,7 +152,8 @@ export function parseLyricItems(source: string, sourceStart: number): ParsedLyri
     const rest = source.slice(index)
     const repeated = /^\{%[1-9]\d*\}/.exec(rest)?.[0]
     const extender = /^_\{[^}]*\}/.exec(rest)?.[0]
-    const grouped = /^\([^)]*\)/.exec(rest)?.[0]
+    const groupEnd = rest.startsWith('(') ? lyricGroupEnd(rest, 0) : 0
+    const grouped = groupEnd && rest[groupEnd - 1] === ')' ? rest.slice(0, groupEnd) : undefined
     const word = wordPattern.exec(rest)?.[0]
     const raw = repeated ?? extender ?? grouped ?? word ?? character
     parseUnit(items, raw, sourceStart + index, forceNext, word ? 'word' : 'char')

@@ -1,10 +1,44 @@
-/** Shared directive vocabulary. Text values are decoded only after strict validation. */
+export type M3NDirectiveDefinition = {
+  name: string
+  category: 'information' | 'state' | 'position' | 'interval' | 'postfix' | 'navigation'
+  parameter: 'text' | 'integer' | 'positive-integer' | 'boolean' | 'order' | 'key' | 'chord' | 'display' | 'none'
+  contexts: readonly ('header' | 'melody' | 'bass')[]
+  examples: readonly string[]
+  canonical?: string
+}
+
 export const M3N_TEXT_METADATA = ['title', 'subtitle', 'singer', 'composer', 'lyricist', 'arranger', 'origin', 'copyright', 'note'] as const
-export const M3N_TEXT_DIRECTIVES = new Set<string>([...M3N_TEXT_METADATA, 'text', 'expression'])
-export const M3N_INFO_DIRECTIVES = new Set<string>([...M3N_TEXT_METADATA, 'transpose', 'equal-measures', 'order'])
-export const M3N_INTERVAL_DIRECTIVES = new Set(['cresc', 'decres', 'dim', 'lg', '8va', '8vb', 'inst', 'accel', 'rit'])
-export const M3N_DYNAMIC_DIRECTIVES = new Set(['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'])
-export const M3N_POSTFIX_DIRECTIVES = new Set(['arp', 'tr', 'prall', 'str', 'brk', 'tip', 'hold', 'fermata', 'breath', 'f1', 'f2', 'f3', 'f4', 'f5'])
+const music = ['melody', 'bass'] as const
+const opening = ['header', 'melody'] as const
+const definition = (name: string, category: M3NDirectiveDefinition['category'], parameter: M3NDirectiveDefinition['parameter'], contexts: M3NDirectiveDefinition['contexts'], examples = [name], canonical?: string): M3NDirectiveDefinition => ({ name, category, parameter, contexts, examples, canonical })
+
+/** Vocabulary, parameter forms, scope and canonical aliases shared by all syntax consumers. */
+export const M3N_DIRECTIVE_DEFINITIONS: readonly M3NDirectiveDefinition[] = [
+  ...M3N_TEXT_METADATA.map(name => definition(name, 'information', 'text', ['header'], [`${name}=""`])),
+  definition('transpose', 'information', 'integer', ['header'], ['transpose=0']),
+  definition('equal-measures', 'information', 'boolean', ['header'], ['equal-measures=true', 'equal-measures=false']),
+  definition('order', 'information', 'order', ['header'], ['order=']),
+  definition('key', 'state', 'key', opening, ['key=C']),
+  definition('text', 'position', 'text', music, ['text=""']),
+  definition('expression', 'position', 'text', music, ['expression=""']),
+  definition('chord', 'position', 'chord', ['melody'], ['chord=C']),
+  definition('rest', 'position', 'positive-integer', music, ['rest=2']),
+  definition('interlude', 'position', 'none', ['melody']),
+  definition('br', 'position', 'none', ['melody']),
+  ...['cresc', 'decres', 'dim'].map(name => definition(name, 'interval', 'display', music, [name, `${name}=text`], name === 'dim' ? 'decres' : undefined)),
+  ...['lg', '8va', '8vb', 'inst'].map(name => definition(name, 'interval', 'none', music)),
+  ...['accel', 'rit'].map(name => definition(name, 'interval', 'positive-integer', ['melody'], [`${name}=${name === 'accel' ? 120 : 80}`])),
+  ...['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'].map(name => definition(name, 'state', 'none', music)),
+  ...['arp', 'tr', 'prall', 'str', 'brk', 'tip', 'hold', 'fermata', 'breath', 'f1', 'f2', 'f3', 'f4', 'f5'].map(name => definition(name, 'postfix', 'none', music)),
+  definition('sfz', 'position', 'none', music),
+  ...['segno', 'ds', 'dc', 'fine', 'tocoda', 'coda'].map(name => definition(name, 'navigation', 'none', ['melody'])),
+]
+export const m3nDirectiveDefinitions = new Map(M3N_DIRECTIVE_DEFINITIONS.map(definition => [definition.name, definition]))
+export const M3N_TEXT_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.parameter === 'text').map(definition => definition.name))
+export const M3N_INFO_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'information').map(definition => definition.name))
+export const M3N_INTERVAL_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'interval').map(definition => definition.name))
+export const M3N_DYNAMIC_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'state' && definition.parameter === 'none').map(definition => definition.name))
+export const M3N_POSTFIX_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'postfix').map(definition => definition.name))
 
 export function decodeM3NText(raw: string): { value?: string; error?: string } {
   if (!raw.startsWith('"')) return { error: '文字值必须使用双引号' }
