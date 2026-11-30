@@ -82,7 +82,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
       const readerWidths = [], benchmarkWidths = [], staffWidths = [], numberedExhaustiveWidths = []
       for (const source of sources) {
         const document = api.parseM3NDocument(source)
-        readerWidths.push(await api.chooseNumberedScoreWidth(document, { paged: true }))
+        readerWidths.push(await api.chooseNumberedScoreWidth(document, {}))
         const benchmark = await api.benchmarkNumberedSearch(source)
         benchmarkWidths.push(benchmark.width)
         const exhaustiveNumbered = await api.benchmarkNumberedSearch(source, false, false)
@@ -92,7 +92,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         const full = await api.staffSearch(source, { prune: false })
         const best = api.chooseBestWidth(full.candidates)
         const production = await api.staffSearch(source)
-        staffWidths.push({ full: best?.width, production: production.best.width, reader: await api.chooseStaffScoreWidth(document, { paged: true }),
+        staffWidths.push({ full: best?.width, production: production.best.width, reader: await api.chooseStaffScoreWidth(document, {}),
           candidates: full.candidates.map(candidate => candidate.width) })
       }
       return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, numberedExhaustiveWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }

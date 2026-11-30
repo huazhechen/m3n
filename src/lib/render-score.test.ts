@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
 import type { ScoreDocument } from '@m3n/notation'
-import { chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto, type RenderPhase } from './render-score'
+import { chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto, prepareScoreExport, type RenderPhase } from './render-score'
 
 const { numberedQuality } = vi.hoisted(() => ({ numberedQuality: vi.fn() }))
-const { prepareFonts, createScore } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn() }))
+const { prepareFonts, createScore, prepareNumbered } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn(), prepareNumbered: vi.fn() }))
 const { staffPageCount, staffLayoutInfo, prepareStaffTask, staffTaskUses, prepareStaff } = vi.hoisted(() => ({ staffPageCount: vi.fn(), staffLayoutInfo: vi.fn(), prepareStaffTask: vi.fn(async () => ({})), staffTaskUses: vi.fn(), prepareStaff: vi.fn() }))
 vi.mock('@m3n/score-renderer/staff', () => ({
   prepareStaffResources: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock('@m3n/score-renderer/staff', () => ({
   prepareStaffScore: prepareStaff,
 }))
 vi.mock('@m3n/numbered-notation/fonts', () => ({ prepareNumberedNotationFonts: prepareFonts }))
-vi.mock('@m3n/numbered-notation', () => ({ prepareNumberedNotationFonts: prepareFonts, NumberedNotationScore: { create: createScore }, NumberedTextMeasurementCache: class {}, NumberedLayoutTask: class {} }))
+vi.mock('@m3n/numbered-notation', () => ({ prepareNumberedNotationFonts: prepareFonts, NumberedNotationScore: { create: createScore }, PreparedNumberedNotationScore: class { constructor(...args: unknown[]) { return prepareNumbered(...args) } }, NumberedTextMeasurementCache: class {}, NumberedLayoutTask: class {} }))
 vi.mock('@m3n/numbered-notation/width-measurement', () => {
   const adapter = {
   measureNumberedWidth: (document: ScoreDocument, width: number, { settings }: { settings: Record<string, unknown> }) => {
@@ -105,11 +105,17 @@ vi.mock('@m3n/score-renderer/staff-measurement', () => {
 })
 
 describe('numbered automatic width margins', () => {
+  it.each([['movable', 660], ['fixed', 600]] as const)('searches using the selected %s notation', async (notationMode, expected) => {
+    numberedQuality.mockReset()
+    numberedQuality.mockImplementation((_document, { width, fixedDo }) => ({ pageCount: 1, totalCost: 100 + ((width - (fixedDo ? 600 : 660)) / 10) ** 2 }))
+    expect(await chooseNumberedScoreWidth({} as ScoreDocument, { notationMode })).toBe(expected)
+  })
+
   it.each([undefined, 0, 32])('uses the display margin %s for every layout pass', async margin => {
     numberedQuality.mockReset()
     numberedQuality.mockImplementation((_document, { width, pageMargin }) => ({ pageCount: width >= (pageMargin === 32 ? 620 : 600) ? 2 : 3, totalCost: scoreNumberedFontCost(width) }))
 
-    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true, pageMargin: margin })
+    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { pageMargin: margin })
 
     expect(selected).toBe(margin === 32 ? 624 : 600)
     expect(numberedQuality.mock.calls.every(([, options]) => options.pageMargin === (margin ?? 0))).toBe(true)
@@ -124,7 +130,7 @@ describe('numbered automatic width margins', () => {
       totalCost: width === 660 ? 2 : width === 696 ? 2.3
         : 4 + 4 * ((width - 528) / 240) ** 2 }))
 
-    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
+    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
     expect(selected).toBe(660)
     expect(numberedQuality.mock.calls.some(([, options]) => options.width === 660)).toBe(true)
@@ -134,10 +140,10 @@ describe('numbered automatic width margins', () => {
     numberedQuality.mockReset()
     numberedQuality.mockReturnValue({ pageCount: 1, totalCost: 0 })
     const score = {} as ScoreDocument
-    await chooseNumberedScoreWidth(score, { paged: true })
+    await chooseNumberedScoreWidth(score, {})
     const first = numberedQuality.mock.calls.map(([, options]) => options.layoutTask)
     numberedQuality.mockClear()
-    await chooseNumberedScoreWidth(score, { paged: true })
+    await chooseNumberedScoreWidth(score, {})
     const second = numberedQuality.mock.calls.map(([, options]) => options.layoutTask)
     expect(first.every(task => task === first[0])).toBe(true)
     expect(second.every(task => task === second[0])).toBe(true)
@@ -148,7 +154,7 @@ describe('numbered automatic width margins', () => {
     numberedQuality.mockReset()
     numberedQuality.mockReturnValue({ pageCount: 2, totalCost: 0 })
 
-    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
+    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
     expect(selected).toBe(528)
     expect(numberedQuality.mock.calls.every(([, options]) => options.width >= 528 && options.width <= 720)).toBe(true)
@@ -162,7 +168,7 @@ describe('numbered automatic width margins', () => {
         ? { pageCount: 1, totalCost: scoreNumberedFontCost(width) + .1 }
         : { pageCount: 1, totalCost: scoreNumberedFontCost(width) + .1 })
 
-    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
+    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
     expect(selected).toBe(570)
   })
@@ -171,7 +177,7 @@ describe('numbered automatic width margins', () => {
     numberedQuality.mockReset()
     numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 600 ? 1 : 2, totalCost: scoreNumberedFontCost(width) }))
 
-    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
+    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
     expect(selected).toBe(528)
   })
@@ -180,7 +186,7 @@ describe('numbered automatic width margins', () => {
     numberedQuality.mockReset()
     numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 570 ? 2 : 1, totalCost: scoreNumberedFontCost(width) + (width < 570 ? 0 : spacingCost) }))
 
-    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { paged: true })
+    const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
     expect(selected).toBe(expectedWidth)
   })
@@ -194,7 +200,7 @@ describe('staff automatic width range', () => {
     staffLayoutInfo.mockImplementation(width => ({ pageCount: width >= requiredWidth ? 2 : 3, totalCost: scoreNumberedFontCost(width), availableWidth: width,
       lines: [{ minimum: width * 0.6, target: width }, { minimum: width * 0.7, target: width }] }))
 
-    const selected = await chooseStaffScoreWidth({} as ScoreDocument, { paged: true })
+    const selected = await chooseStaffScoreWidth({} as ScoreDocument, {})
 
     expect(selected).toBe(Math.max(528, Math.ceil(requiredWidth / 6) * 6))
     expect(prepareStaffTask).toHaveBeenCalledOnce()
@@ -211,7 +217,7 @@ describe('staff automatic width range', () => {
     staffLayoutInfo.mockImplementation(width => ({ availableWidth: width,
       totalCost: width === 660 ? 2.1 : width === 696 ? 3.1 : 5,
       lines: [{ minimum: width * 0.6, target: width }] }))
-    expect(await chooseStaffScoreWidth({} as ScoreDocument, { paged: true })).toBe(660)
+    expect(await chooseStaffScoreWidth({} as ScoreDocument, {})).toBe(660)
     const visited=staffPageCount.mock.calls.map(([,width])=>width)
     expect(visited).toContain(660)
     expect(visited).toContain(720)
@@ -225,10 +231,10 @@ describe('staff automatic width range', () => {
     staffLayoutInfo.mockImplementation(width => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width), availableWidth: width,
       lines: [{ minimum: width * 0.6, target: width }] }))
     const document = {} as ScoreDocument
-    await chooseStaffScoreWidth(document, { paged: true })
+    await chooseStaffScoreWidth(document, {})
     const firstCount=staffTaskUses.mock.calls.length
     expect(staffTaskUses.mock.lastCall![1]).toEqual({})
-    await chooseStaffScoreWidth(document, { paged: true })
+    await chooseStaffScoreWidth(document, {})
     expect(prepareStaffTask).toHaveBeenCalledTimes(2)
     const first = await prepareStaffTask.mock.results[0]!.value, second = await prepareStaffTask.mock.results[1]!.value
     expect(first).not.toBe(second)
@@ -249,7 +255,7 @@ describe('staff automatic width range', () => {
           ? [{ minimum: width * 0.55, target: width }, { minimum: width * 0.73, target: width }, { minimum: width * 0.59, target: width }]
           : [{ minimum: width * 0.99, target: width }, { minimum: width * 0.81, target: width }],
     }))
-    expect(await chooseStaffScoreWidth({} as ScoreDocument, { paged: true })).toBe(570)
+    expect(await chooseStaffScoreWidth({} as ScoreDocument, {})).toBe(570)
   })
 })
 
@@ -263,7 +269,7 @@ describe('automatic width cancellation', () => {
     const controller = new AbortController()
     let resume: (() => void) | undefined
     vi.stubGlobal('requestIdleCallback', (callback: () => void) => { resume = callback; return 1 })
-    const result = chooseWidth({} as ScoreDocument, { paged: true }, controller.signal)
+    const result = chooseWidth({} as ScoreDocument, {}, controller.signal)
     const rejected = expect(result).rejects.toMatchObject({ name: 'AbortError' })
     await vi.waitFor(() => expect(resume).toBeDefined())
     controller.abort()
@@ -277,7 +283,7 @@ describe('automatic width cancellation', () => {
 describe('first render at the selected width', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it.each(['movable', 'staff'] as const)('mounts only the optimal-width %s score', async notationMode => {
+  it.each(['movable', 'fixed', 'staff'] as const)('mounts only the optimal-width %s score', async notationMode => {
     const host = document.createElement('div')
     const render = vi.fn((_settings: unknown) => notationMode === 'staff'
       ? [document.createElementNS('http://www.w3.org/2000/svg', 'svg')]
@@ -311,8 +317,8 @@ describe('first render at the selected width', () => {
     expect(paints.length).toBeGreaterThan(0)
     expect(paints.every(markup => markup === '')).toBe(true)
     expect(render).toHaveBeenCalledOnce()
-    if (notationMode === 'movable') {
-      expect(render.mock.calls[0][0]).toMatchObject({ width: 600 })
+    if (notationMode !== 'staff') {
+      expect(render.mock.calls[0][0]).toMatchObject({ width: 600, fixedDo: notationMode === 'fixed' })
     }
   })
 
@@ -331,5 +337,22 @@ describe('first render at the selected width', () => {
     })).rejects.toMatchObject({ name: 'AbortError' })
     expect(host.innerHTML).toBe('')
     expect(createScore).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('numbered export notation', () => {
+  afterEach(() => { prepareNumbered.mockReset(); prepareFonts.mockReset() })
+  it.each(['movable', 'fixed'] as const)('derives %s display and export from the same mode', async notationMode => {
+    const paged = vi.fn(() => ['<svg data-page="paged"></svg>'])
+    const continuous = vi.fn(() => ['<svg data-page="continuous"></svg>'])
+    prepareFonts.mockResolvedValue(undefined)
+    prepareNumbered.mockReturnValue({ renderPaged: paged, renderContinuous: continuous })
+    const score = {} as ScoreDocument
+    const render = await prepareScoreExport(score, { fontScope: 'works', width: 600, paged: true, notationMode }, new AbortController().signal)
+    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, fixedDo: notationMode === 'fixed' }))
+    expect(render(true)[0]?.dataset).toMatchObject({ page: 'paged', m3nFontScope: 'works' })
+    expect(render(false)[0]?.dataset).toMatchObject({ page: 'continuous', m3nFontScope: 'works' })
+    expect(prepareNumbered).toHaveBeenCalledOnce()
   })
 })

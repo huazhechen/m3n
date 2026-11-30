@@ -49,16 +49,14 @@ test('BPM settings accept the full range and reject invalid stored values', () =
 })
 
 
-test('notation selection migrates fixed do and gives the explicit three-state preference priority', () => {
+test('notation selection reads the current three-state preference and defaults invalid values', () => {
   expect(readNotationMode()).toBe('movable')
-  localStorage.setItem('m3n:fixed-do', '1')
-  expect(readNotationMode()).toBe('fixed')
   for (const mode of ['staff', 'movable', 'fixed'] as const) {
     writeNotationMode(mode)
     expect(readNotationMode()).toBe(mode)
   }
   localStorage.setItem('m3n:notation-mode', 'invalid')
-  expect(readNotationMode()).toBe('fixed')
+  expect(readNotationMode()).toBe('movable')
 })
 
 test('notation selection remains available without local storage', () => {

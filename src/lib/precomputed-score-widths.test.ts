@@ -6,12 +6,16 @@ const key = 'a'.repeat(64)
 
 it('rejects outdated, malformed and partially damaged resources atomically', async () => {
   const { registerPrecomputedScoreWidths: register, precomputedScoreWidth: read } = await import('./precomputed-score-widths')
-  for (const value of [null, {}, { version: 'old', entries: [[key, 600]] }, { version: 'current', entries: [[key, 600], ['bad', 601]] }]) {
+  for (const value of [null, {}, { version: 'old', entries: [[key, 600]] }, { version: 'current', entries: [[key, 600], ['bad', 601]] },
+    ...[null, '600', 527, 721, 529, 600.5].map(width => ({ version: 'current', entries: [[key, width]] }))]) {
     register(value)
     expect(read(key)).toBeUndefined()
   }
-  register({ version: 'current', entries: [[key, 600]] })
+  register({ version: 'current', entries: [[key, 600], ['b'.repeat(64), 528], ['c'.repeat(64), 720], ['d'.repeat(64), 534]] })
   expect(read(key)).toBe(600)
+  expect(read('b'.repeat(64))).toBe(528)
+  expect(read('c'.repeat(64))).toBe(720)
+  expect(read('d'.repeat(64))).toBe(534)
   vi.stubEnv('VITE_WIDTH_CACHE_VERSION', 'new')
   expect(read(key)).toBeUndefined()
 })

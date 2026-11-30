@@ -1,4 +1,4 @@
-import { validScoreWidth } from './score-width-key'
+import { validScoreWidth } from '@m3n/numbered-notation/layout'
 
 export type PrecomputedScoreWidths = { version: string; entries: Array<[string, number]> }
 const widths = new Map<string, number>()

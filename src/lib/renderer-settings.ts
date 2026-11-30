@@ -1,6 +1,5 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 
-export const SCORE_WIDTH_KEY = 'm3n:score-width'
 export const PLAYBACK_BPM_KEY = 'm3n:playback-bpm'
 export const METRONOME_ENABLED_KEY = 'm3n:metronome-enabled'
 export const RENDER_MODE_KEY = 'm3n:render-mode'
@@ -104,7 +103,7 @@ export function readNotationMode(): NotationMode {
   try {
     const mode = localStorage.getItem('m3n:notation-mode')
     if (mode === 'movable' || mode === 'fixed' || mode === 'staff') return mode
-    return localStorage.getItem('m3n:fixed-do') === '1' ? 'fixed' : 'movable'
+    return 'movable'
   } catch { return 'movable' }
 }
 export function writeNotationMode(mode: NotationMode) {

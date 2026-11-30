@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { widthMinimum, widthMaximum } from '@m3n/numbered-notation/layout'
+import { validScoreWidth } from '@m3n/numbered-notation/layout'
 import { widthCacheVersion } from './width-cache-version.ts'
 
 export type WidthRecord = { version: string; entries: Record<string, { sourceSha256: string; widths: Record<'movable' | 'fixed' | 'staff', { key: string; width: number }> }> }
@@ -12,7 +12,6 @@ const root = resolve(import.meta.dirname, '..')
 const recordPath = join(root, 'config/score-widths.json')
 const sources = () => ['scores', 'works', 'examples'].flatMap(scope => readdirSync(join(root, 'src', scope), { recursive: true, encoding: 'utf8' })
   .filter(file => file.endsWith('.m3n')).map(file => `src/${scope}/${file.replaceAll('\\', '/')}`)).sort()
-const validWidth = (width: unknown) => typeof width === 'number' && Number.isInteger(width) && width >= widthMinimum && width <= widthMaximum && (width - widthMinimum) % 6 === 0
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
 
 export function readWidthRecord(): WidthRecord | undefined {
@@ -21,7 +20,7 @@ export function readWidthRecord(): WidthRecord | undefined {
 function validEntry(entry: WidthRecord['entries'][string] | undefined) {
   return entry && (['movable', 'fixed', 'staff'] as const).every(mode => {
     const value = entry.widths?.[mode]
-    return value && /^[a-f0-9]{64}$/.test(value.key) && validWidth(value.width)
+    return value && /^[a-f0-9]{64}$/.test(value.key) && validScoreWidth(value.width)
   })
 }
 

@@ -5,7 +5,7 @@ import { analyzeM3N } from '@m3n/notation'
 import type { WidthNotation, WidthSettings } from './score-width-key'
 
 const score = (notes = '1 2 3 4') => analyzeM3N(`{4/4}\nN: ${notes} |||`).score
-const settings = { paged: true, fontScope: 'library' as const }
+const settings = { fontScope: 'library' as const }
 
 beforeEach(() => {
   vi.resetModules()
@@ -35,7 +35,7 @@ describe('score width resolution', () => {
     const { resolveScoreWidth, publish } = await fixture()
     const modes = [
       { settings, notation: 'numbered' as const, width: 570 },
-      { settings: { ...settings, fixedDo: true }, notation: 'numbered' as const, width: 600 },
+      { settings: { ...settings, notationMode: 'fixed' as const }, notation: 'numbered' as const, width: 600 },
       { settings, notation: 'staff' as const, width: 630 },
     ]
     publish(modes)
@@ -78,7 +78,8 @@ describe('score width resolution', () => {
     const { resolveScoreWidth, publish } = await fixture()
     publish([{ settings, notation: 'numbered', width: 600 }])
     const search = vi.fn(async () => 660)
-    expect(await resolveScoreWidth(score(), { ...settings, measureNumbers: true, sheetClass: 'different', paged: false }, 'numbered', search)).toBe(600)
+    const presentation = { ...settings, measureNumbers: true, sheetClass: 'different', paged: false }
+    expect(await resolveScoreWidth(score(), presentation, 'numbered', search)).toBe(600)
     expect(search).not.toHaveBeenCalled()
   })
 

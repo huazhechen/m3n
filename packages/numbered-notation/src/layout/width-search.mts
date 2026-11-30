@@ -38,8 +38,10 @@ const config = scoreLayoutConfig.pageWidth
 
 /** Width is the only engraving variable; all candidates use the web defaults. */
 export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum = config.unit * config.maximumMultiple, widthStep = config.unit
+export const widthGridStep = widthStep / 4
+export const validScoreWidth = (width: unknown): width is number => typeof width === 'number' && Number.isInteger(width) && width >= widthMinimum && width <= widthMaximum && (width - widthMinimum) % widthGridStep === 0
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
-export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-6-v110-exact-adaptive-plans`
+export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-${widthGridStep}-v110-exact-adaptive-plans`
 export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length
 export function scoreWidthQuality(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>) {
   return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount))
@@ -107,7 +109,7 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
   // A break can improve abruptly in any interval, including when every coarse
   // candidate failed. Always cover the entire grid for both notations.
   const measured = new Set([...candidates.map(candidate => candidate.width), ...skippedWidths])
-  for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4)
+  for (let width = widthMinimum; width <= widthMaximum; width += widthGridStep)
     if (!measured.has(width)) await consider(width)
   return { candidates, searchStats: { strategy: widthSearchStrategy, requests,
     verifiedWidths, skippedWidths } }
@@ -152,7 +154,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
     }
   }
   try {
-    for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4) {
+    for (let width = widthMinimum; width <= widthMaximum; width += widthGridStep) {
       signal?.throwIfAborted()
       if (widthCannotWin(width, best)) { skippedWidths.push(width); continue }
       let plan

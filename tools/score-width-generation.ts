@@ -14,7 +14,7 @@ export async function generate(source: string, fontScope: ScoreFontScope) {
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const results: Record<string, { key: string; width: number }> = {}
   for (const mode of ['movable', 'fixed', 'staff'] as const) {
-    const settings = { paged: true, fontScope, notationMode: mode, fixedDo: mode === 'fixed' }
+    const settings = { fontScope, notationMode: mode }
     const notation = mode === 'staff' ? 'staff' : 'numbered'
     const width = await (notation === 'staff' ? chooseStaffScoreWidth : chooseNumberedScoreWidth)(analysis.score, settings)
     results[mode] = { key: serializeScoreWidth(analysis.score, settings, notation), width }
