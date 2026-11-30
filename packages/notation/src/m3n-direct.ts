@@ -480,16 +480,14 @@ export function parseM3NDocument(source: string, projection: M3NDocumentProjecti
     intervals,
   }
   applyPhraseRows(document, projection.structure)
-  if (document.order || projection.structure.sections.some(section => section.name)) {
+  if (document.order) {
     document.sections = projection.structure.sections.map((section, index, sections) => ({
       name: section.name,
       start: projection.syntaxTree.lines[section.line - 1]?.start ?? source.length,
       end: projection.syntaxTree.lines[(sections[index + 1]?.line ?? 0) - 1]?.start ?? source.length,
     }))
-  }
-  if (document.order) {
     // Count each section's internal repeats before applying outer visits.
-    const visitsBySection = new Map(document.sections!.map(section => {
+    const visitsBySection = new Map(document.sections.map(section => {
       const measures = document.parts.get('score')?.melody.filter(measure => {
         const position = measure.events[0]?.sourceStart ?? (measure.barEnd === undefined ? undefined : measure.barEnd - 1)
         return position !== undefined && section.start <= position && position < section.end
@@ -507,7 +505,7 @@ export function parseM3NDocument(source: string, projection: M3NDocumentProjecti
       let sectionMeasureIndex = 0
       for (const measure of measures) {
         const position = measure.events[0]?.sourceStart ?? (measure.barEnd === undefined ? undefined : measure.barEnd - 1)
-        const section = document.sections!.find(section => position !== undefined && section.start <= position && position < section.end)
+        const section = document.sections.find(section => position !== undefined && section.start <= position && position < section.end)
         if (section) {
           measure.sectionName = section.name
           if (previousSection !== section.name) sectionMeasureIndex = 0

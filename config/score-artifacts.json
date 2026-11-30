@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "33c68f7b70bc1ad163d4dc251f093d919d0f5e8e3f443a24bcac254b83f473ad",
+  "rendererSha256": "9ad26f0a69a58119ab5244d4f55edde0c6b813cb2c542d727a5578a34063292d",
   "fontManifestSha256": "3dec6152beeb404f868ae59837803611ce57aa236196e73d2a131d52194ccee1",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -90,7 +90,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/dan_huang_guan_bo_er_ka_01.m3n": {
-      "sourceSha256": "0c9558204dec7e2065cf6df2c2eef993016b12e88a10c70b29065a79efbc7dd3",
+      "sourceSha256": "d8b0ff2539afb35629503f806177df0764d8e8bdc538210340a6e65668d98b7f",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
