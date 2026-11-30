@@ -1,4 +1,4 @@
-import { cachedScoreWidth } from './score-width-cache'
+import { resolveScoreWidth } from './score-width'
 import type { ScoreDocument } from '@m3n/notation'
 import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
@@ -43,7 +43,7 @@ const yieldToPaint = () => new Promise<void>(resolve => {
 type WidthSettings = Omit<ScoreRenderInput, 'scoreDocument' | 'width' | 'autoWidth' | 'signal' | 'onPhase'>
 
 export function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
-  return cachedScoreWidth(scoreDocument, settings, 'numbered', () => searchNumberedScoreWidth(scoreDocument, settings, signal), signal)
+  return resolveScoreWidth(scoreDocument, settings, 'numbered', () => searchNumberedScoreWidth(scoreDocument, settings, signal), signal)
 }
 
 async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
@@ -59,7 +59,7 @@ async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: 
 }
 
 export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
-  return cachedScoreWidth(scoreDocument, settings, 'staff', () => searchStaffScoreWidth(scoreDocument, settings, signal), signal)
+  return resolveScoreWidth(scoreDocument, settings, 'staff', () => searchStaffScoreWidth(scoreDocument, settings, signal), signal)
 }
 
 async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
