@@ -96,11 +96,17 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
     paired.add(end)
     return true
   }
+  for (const section of document.sections ?? []) {
+    if (!section.name) continue
+    complement(values.filter(({ measure }) => {
+      const offset = measure.events[0]?.sourceStart ?? Math.max(0, (measure.barEnd ?? 0) - 1)
+      return offset >= section.start && offset < section.end
+    }))
+  }
   const segments = document.order
     ? [...new Set(document.order)].map(name => values.filter(value => value.measure.sectionName === name))
     : [values]
   for (const segment of segments) {
-    if (document.order) complement(segment)
     let repeatStart = 0
     for (let index = 0; index < segment.length; index += 1) {
       const value = segment[index]!

@@ -90,6 +90,14 @@ describe('score document rules', () => {
     expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
   })
 
+  it('checks separately printed named sections without an order, including repeated names', () => {
+    const source = '{2/4}\n===A\nN: ||: 1 | 2 3 | 4 :||\n===B\nN: (5) | 6 7 | 1e. ||\n===A\nN: 1 | 2 3 | 4 |||'
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+    const invalid = source.replace('N: (5) | 6 7 | 1e.', 'N: (5) | (6) | 1e.')
+    expect(validateScoreDocument(parseM3NDocument(invalid), { source: invalid }))
+      .toContainEqual(expect.objectContaining({ code: 'M3N_METER_INCOMPLETE_MIDDLE' }))
+  })
+
   it('reports mismatched bass measure counts with a source range', () => {
     const source = '{2/4}\nN: 1 2 | 3 4 |||\nB: 1d 2d |||'
     expect(validateScoreDocument(parseM3NDocument(source))).toContainEqual(expect.objectContaining({

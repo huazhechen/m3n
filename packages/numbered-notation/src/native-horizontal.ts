@@ -267,6 +267,20 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       return (left?.right ?? 0) + (right?.left ?? 0)
     }))
   }
+  // A key change introduces the following note. Keep its setting prefix and
+  // note together instead of letting justification open a gap inside it.
+  for (const [index, item] of items.entries()) {
+    if (!item.controls?.some(control => control.kind === 'key')) continue
+    for (let at = index; at + 1 < items.length; at += 1) {
+      const current = items[at]!, next = items[at + 1]!
+      if (next.controlColumn !== item.controlColumn && next.column !== item.controlColumn) break
+      current.fixedAfter = Math.max(...lanes.map(lane => {
+        const left = current.cells.find(cell => cell.lane === lane), right = next.cells.find(cell => cell.lane === lane)
+        return (left?.right ?? 0) + (right?.left ?? 0)
+      }))
+      if (next.column) break
+    }
+  }
   // Inline section frames keep a rigid clearance to the next visible symbol.
   // Collapse this edge for both minimum-width measurement and justification.
   for (const [index, item] of items.entries()) {
@@ -510,10 +524,14 @@ export function nativeCandidateMinimumWidths(measures: NativeMeasure[], options:
     if (range.first < 0) range.first = index
     range.last = index
   })
-  // Every range must end at its real visible bar. Suppressed and split bars
-  // keep the ordinary independent preparation, as do any exceptional cells.
+  // Every range must end at its real visible bar. Rigid setting prefixes stay
+  // inside their measure, so exterior trimming leaves their offsets intact.
+  // Suppressed/split bars and other rigid groups retain independent preparation.
   if (ranges.some(range => range.first < 0 || !items[range.last]!.boundary)
-    || items.some(item => item.cells.length !== 1 || item.fixedAfter !== undefined)) return undefined
+    || items.some((item, index) => item.cells.length !== 1 || item.fixedAfter !== undefined && (
+      !item.controls?.length || item.controls.some(control => control.kind === 'section')
+      || items[index + 1]?.measure !== item.measure
+      || items[index + 1]?.controlColumn !== item.controlColumn && items[index + 1]?.column !== item.controlColumn))) return undefined
   const firstItems = ranges.map(range => {
     const item = items[range.first]!, glyph = item.column?.glyphs[0]
     let left = (glyph ? glyph.musicLeft ?? glyph.left : item.left) + 0

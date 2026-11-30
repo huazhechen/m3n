@@ -10,7 +10,7 @@ import { DefaultTextMeasurer } from './native-measure.js'
 const changes = '{key=C} {4/4} {90qpm}\nN: 1 2 3 4 | {key=G} {3/4} {120qpm} 5 6 7 |||'
 
 describe('native inline control occupancy', () => {
-  it('uses one zero-duration weight around inline key, meter and tempo changes', () => {
+  it('keeps the key, meter, tempo and following note together under justification', () => {
     for (const minimumNoteGap of [8, 12, 16]) {
       const projection = projectNativeScore(parseM3NDocument('{key=C}{4/4}{90qpm}\nN: (1 2) {key=G} {3/4} {120qpm} ((3 4)) |||'), { textMeasurer: new DefaultTextMeasurer() })
       const options = { minimumNoteGap }
@@ -27,9 +27,22 @@ describe('native inline control occupancy', () => {
       const compact = gaps(minimum), expanded = gaps(minimum + 240)
       expect(compact).toHaveLength(4)
       compact.forEach(gap => expect(gap).toBeCloseTo(minimumNoteGap, 8))
-      expanded.forEach((gap, index) => expect(gap - compact[index]!).toBeCloseTo(expanded[0]! - compact[0]!, 8))
+      expect(expanded[0]!).toBeGreaterThan(compact[0]!)
+      expanded.slice(1).forEach((gap, index) => expect(gap).toBeCloseTo(compact[index + 1]!, 8))
       nativeRhythmicSpacing(projection.measures, options, minimum).gaps.forEach(gap => expect(gap).toBeCloseTo(minimumNoteGap, 8))
     }
+  })
+
+  it.each([false, true])('keeps a section key next to its first note at different widths (equal measures: %s)', equalMeasures => {
+    const source = '{key=C}{2/4}{order=A,B,A}\n===A\nN: 1 2 | 3 4 ||\n===B\nN: {key=G}5 6 | 7 1e |||'
+    const gaps = [320, 800].map(width => {
+      const layout = layoutNativeScore(parseM3NDocument(source), { width, paged: false, equalMeasures, minimumNoteGap: 12 })
+      const note = layout.projection.glyphs.find(glyph => glyph.controls.some(control => control.kind === 'key' && control.text === '1=G'))!
+      const key = note.controls.find(control => control.kind === 'key')!
+      return note.x - note.musicLeft! - key.x! - key.width
+    })
+    expect(gaps[0]).toBeCloseTo(12, 8)
+    expect(gaps[1]).toBeCloseTo(gaps[0]!, 8)
   })
 
   it.each(['dc', 'ds'])('keeps control clearance before %s and fixed clearance at the bar', name => {
