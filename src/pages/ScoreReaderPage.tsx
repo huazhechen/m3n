@@ -96,7 +96,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
             disabled={exporting}
             onClick={() => void exportPng()}
           >
-            <NavActionContent action={exporting ? "loading" : "download"} />
+            <NavActionContent action={exporting ? "loading" : "print"} />
           </button>
           <Link className="action-button" aria-label="编辑" title="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}>
             <NavActionContent action="edit" />

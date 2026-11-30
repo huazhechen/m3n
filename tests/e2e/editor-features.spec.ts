@@ -1,3 +1,4 @@
+import { capturePngTextRegions, assertPngTextPixels } from './png-text'
 import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 import { openScoreSettings } from './score-settings'
@@ -100,7 +101,8 @@ test('continuous PNG downloads from continuous and paged reading modes', async (
 })
 
 
-test('mobile PNG downloads directly without Chinese fonts', async ({ page }, info) => {
+test('mobile PNG preserves text without SVG image fonts or Chinese downloads', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('m3n:render-mode', 'continuous'))
   await page.setViewportSize({ width: 390, height: 844 })
   const requests: string[] = []
   page.on('request', request => requests.push(request.url()))
@@ -109,12 +111,26 @@ test('mobile PNG downloads directly without Chinese fonts', async ({ page }, inf
   await page.getByRole('textbox', { name: 'M3N source' }).fill('{title=手机保存}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
+  await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
+  const expectedText = await capturePngTextRegions(page, ['手机保存', '春', '1'])
+  // Simulate an SVG image decoder that cannot paint any native text.
+  // Exported pixels must already contain titles, lyrics and note numbers.
+  await page.evaluate(() => {
+    const serialize = XMLSerializer.prototype.serializeToString
+    XMLSerializer.prototype.serializeToString = function (node) {
+      const copy = node.cloneNode(true)
+      if (copy instanceof SVGSVGElement) for (const text of copy.querySelectorAll('text')) text.remove()
+      return serialize.call(this, copy)
+    }
+  })
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
   const download = await downloading
   const path = info.outputPath('mobile.png')
   await download.saveAs(path)
-  expect((await readFile(path)).subarray(1, 4).toString()).toBe('PNG')
+  const bytes = await readFile(path)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+  await assertPngTextPixels(page, bytes, expectedText)
   expect(requests.filter(url => /NotoSansSC|fontkit|score-fonts\.bin/.test(url))).toEqual([])
-  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
 })
