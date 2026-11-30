@@ -17,4 +17,4 @@
 node tools/refresh-score-pdfs.mjs
 ```
 
-生成成功后如有谱头建议版宽回写，提交相应谱源即可。详细构建规则见[谱集说明](../../docs/SCOREBOOK.md)。
+选宽在渲染时计算，不回写谱源。详细构建规则见[谱集说明](../../docs/SCOREBOOK.md)。

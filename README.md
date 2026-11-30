@@ -15,7 +15,7 @@ M3N 是一种面向旋律制谱的文本记谱语言。本仓库实现浏览器�
 | `tools` | 构建与辅助脚本。 |
 | `tests` | 端到端测试（Playwright）。 |
 
-包依赖方向保持 `src -> score-renderer -> notation` 和 `src -> numbered-notation -> notation / txml`；`notation` 不依赖 React、DOM 或渲染器。渲染与演奏直接消费 `ScoreDocument`。详细约定见[前端架构](docs/ARCHITECTURE.md)与[代码图谱](docs/CODEGRAPH.md)。
+包依赖方向保持 `src -> score-renderer -> notation` 和 `src -> numbered-notation -> notation / txml`；`notation` 不依赖 React、DOM 或渲染器。渲染与演奏直接消费 `ScoreDocument`。详细约定见[架构](docs/ARCHITECTURE.md)。
 
 ## 开发
 
@@ -30,7 +30,7 @@ npm run deploy   # 构建并部署到 Cloudflare
 
 当前工作区由 Code Shell 托管于 `/score/`，构建时使用 `VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`；默认构建会覆盖托管目录并生成错误的资源路径。详见[托管说明](docs/HOSTING.md)。
 
-验证分为两个独立的120秒硬预算：`npm run check:non-e2e` 和 `npm run test:e2e`。`npm run check` 串行执行两段，E2E复用本轮包构建，重新生成隔离网页，任一段超时都会失败。覆盖与耗时说明见[门禁与测试去重](docs/VALIDATION_REFACTOR.md)。
+验证分为两个独立的120秒硬预算：`npm run check:non-e2e` 和 `npm run test:e2e`。`npm run check` 串行执行两段，E2E复用本轮包构建，重新生成隔离网页，任一段超时都会失败。覆盖与耗时说明见[门禁与测试去重](docs/VALIDATION.md)。
 
 常用脚本：`npm run build`、`npm run test`、`npm run test:e2e`、`npm run lint`、`npm run typecheck:packages`、`npm run check:boundaries`。
 
@@ -45,4 +45,4 @@ npm run deploy   # 构建并部署到 Cloudflare
 ## 文档
 
 - 指南与手册分别由 `docs/GUIDE.md`、`docs/MANUAL.md` 提供，在首页通过“浏览指南”“查阅手册”切换阅读。
-- 开发内部文档包括 [ARCHITECTURE.md](docs/ARCHITECTURE.md)、[CODEGRAPH.md](docs/CODEGRAPH.md) 与 [NATIVE_ENGINES.md](docs/NATIVE_ENGINES.md)。
+- 项目维护见[架构](docs/ARCHITECTURE.md)、[验证](docs/VALIDATION.md)和[托管](docs/HOSTING.md)。
