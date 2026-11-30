@@ -12,7 +12,9 @@ test('reader switches listen/practice controls, preserves playback position and 
   await page.goto('/scores/local-practice-test')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
   await expect(page.getByLabel('剩余时间')).toHaveText('−00:16')
-  const mode = page.getByRole('button', { name: '听谱 / 练谱切换' })
+  const mode = page.locator('.reader-mode-toggle')
+  await expect(mode).toHaveAccessibleName('听谱，切换到练谱')
+  await expect(mode.locator('.nav-action-label')).toHaveText('听谱')
   await expect(mode).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
@@ -46,13 +48,55 @@ test('reader switches listen/practice controls, preserves playback position and 
   await page.getByRole('button', { name: '节拍器设置', exact: true }).click()
   await expect(settings.getByRole('group', { name: '每拍声音设置' }).getByRole('button')).toHaveCount(3)
   await settings.getByRole('button', { name: '关闭节拍器设置' }).click()
-  for (const width of [320, 768]) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1024 })
     await expect(mode).toBeVisible()
+    await expect(mode).toHaveAccessibleName('练谱，切换到听谱')
+    await expect(mode.locator('.nav-action-label')).toHaveText('练谱')
+    if (width < 1024) await expect(mode.locator('.nav-action-label')).not.toBeVisible()
+    else await expect(mode.locator('.nav-action-label')).toBeVisible()
+    const practiceIcon = await mode.locator('svg').innerHTML()
+    await mode.click()
+    await expect(mode).toHaveAccessibleName('听谱，切换到练谱')
+    await expect(mode.locator('.nav-action-label')).toHaveText('听谱')
+    expect(await mode.locator('svg').innerHTML()).not.toBe(practiceIcon)
+    await mode.click()
+    expect(await mode.locator('svg').innerHTML()).toBe(practiceIcon)
+    expect(await mode.evaluate(button => {
+      const bounds = button.getBoundingClientRect()
+      return [...button.children].filter(child => getComputedStyle(child).display !== 'none').every(child => {
+        const childBounds = child.getBoundingClientRect()
+        return childBounds.left >= bounds.left && childBounds.right <= bounds.right && childBounds.top >= bounds.top && childBounds.bottom <= bounds.bottom
+      })
+    })).toBe(true)
+    await page.screenshot({ path: info.outputPath(`reader-mode-${width}.png`) })
     const bar = (await page.locator('.control-transport').boundingBox())!
     expect(bar.x).toBeGreaterThanOrEqual(0)
     expect(bar.x + bar.width).toBeLessThanOrEqual(width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
   await page.screenshot({ path: info.outputPath('reader-practice.png') })
+})
+
+test.describe('touchscreen mode button', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } })
+  test('keeps only the current icon even on a wide tablet', async ({ page }, info) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('m3n:local-scores', JSON.stringify([{
+        id: 'local-touch-mode', source: '{title=Touch controls}{4/4}\nN: 1 2 3 4 |||',
+        createdAt: '2026-11-30T00:00:00Z',
+      }]))
+    })
+    await page.goto('/scores/local-touch-mode')
+    const mode = page.locator('.reader-mode-toggle')
+    await expect(mode).toBeVisible()
+    await expect(mode).toHaveAccessibleName('听谱，切换到练谱')
+    await expect(mode.locator('svg')).toBeVisible()
+    await expect(mode.locator('.nav-action-label')).not.toBeVisible()
+    await mode.click()
+    await expect(mode).toHaveAccessibleName('练谱，切换到听谱')
+    await expect(mode.locator('svg')).toBeVisible()
+    await expect(mode.locator('.nav-action-label')).not.toBeVisible()
+    await page.screenshot({ path: info.outputPath('tablet-mode.png') })
+  })
 })

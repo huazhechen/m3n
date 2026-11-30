@@ -62,10 +62,10 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   return (
     <main ref={readerRef} data-reader-immersive={immersive || undefined}>
       <TopNav {...navProps} actions={<div className="score-reader-actions">
-        <button type="button" className="action-button reader-mode-toggle" aria-label="听谱 / 练谱切换" aria-pressed={readerMode === 'practice'} title={readerMode === 'listen' ? '切换到练谱' : '切换到听谱'} onClick={() => {
+        <button type="button" className="action-button reader-mode-toggle" aria-label={readerMode === 'listen' ? '听谱，切换到练谱' : '练谱，切换到听谱'} aria-pressed={readerMode === 'practice'} title={readerMode === 'listen' ? '当前听谱，点击切换到练谱' : '当前练谱，点击切换到听谱'} onClick={() => {
           practice.stop()
           setReaderMode(mode => mode === 'listen' ? 'practice' : 'listen')
-        }}><span data-selected={readerMode === 'listen'}>听谱</span><span aria-hidden="true">/</span><span data-selected={readerMode === 'practice'}>练谱</span></button>
+        }}><NavActionContent action={readerMode} /></button>
         <div className="score-reader-tools" role="group" aria-label="乐谱操作">
           <button
             type="button"
