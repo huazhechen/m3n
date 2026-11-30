@@ -5,10 +5,10 @@ import { nativeSvgPieces } from './native-ink.js'
 import { layoutNativeScore } from './native-layout.js'
 import { nativeAttachmentGap } from './native-style.js'
 
-it.each([528,600,768].flatMap(width => [false,true].map(numericLayout => ({width,numericLayout}))))(
-  'packs slurs around individual tuplet pieces at $width, numeric=$numericLayout', ({width,numericLayout}) => {
+it.each([528,600,768].map(width => ({width})))(
+  'packs slurs around individual tuplet pieces at $width', ({width}) => {
     const source = "{4/4}\nN: " + '{lg}[123:2]{/} {lg}[345:2]{/} | '.repeat(4)
-    const layout = layoutNativeScore(parseM3NDocument(source),{width,numericLayout,paged:true})
+    const layout = layoutNativeScore(parseM3NDocument(source),{width,paged:true})
     let checked=0
     for (const system of layout.systems) for (const [relation, placed] of system.relationLayout ?? []) {
       if (relation.kind !== 'slur' || !placed.arc) continue

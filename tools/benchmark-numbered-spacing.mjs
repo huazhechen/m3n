@@ -40,11 +40,6 @@ const coldEachScore=process.argv.includes('--cold-each-score')
 const warmupIterations = Number(argument('warmup') ?? 0)
 assert(Number.isInteger(warmupIterations) && warmupIterations >= 0 && warmupIterations <= 10, 'Invalid warmup count')
 assert(!coldEachScore || !warmupIterations,'Cold-per-score audit cannot warm up scores')
-// Match the reader's default numeric measurement. Placed geometry is an
-// explicit diagnostic, never the production performance baseline.
-assert(!process.argv.includes('--placed-layout') || !productionPolicy, '--production-policy requires the reader numeric geometry path')
-const numericLayout = !process.argv.includes('--placed-layout')
-const pageConstrainedBreaks = process.argv.includes('--page-bound')
 const diagnosticProfiles = ['cpu', 'heap'].filter(kind => argument(`${kind}-profile`))
 const checkpoint = process.argv.includes('--resume') && existsSync(output) ? JSON.parse(readFileSync(output, 'utf8')) : undefined
 if (checkpoint) {
@@ -52,8 +47,6 @@ if (checkpoint) {
   assert.equal(checkpoint.profileScore, argument('profile-score'), 'Cannot resume with a different profiling score')
   assert.equal(Boolean(checkpoint.productionPolicy),productionPolicy,'Cannot resume with a different production policy')
   assert.equal(checkpoint.notation ?? 'numbered', staffMode ? 'staff' : 'numbered', 'Cannot resume with a different notation')
-  assert.equal(Boolean(checkpoint.numericLayout), numericLayout, 'Cannot resume with a different geometry engine')
-  assert.equal(Boolean(checkpoint.pageConstrainedBreaks), pageConstrainedBreaks, 'Cannot resume with a different page-bound setting')
   assert.equal(checkpoint.sourceRoot, sourceRoot, 'Cannot resume against a different source root')
   assert.equal(checkpoint.rendererHash, rendererHash, 'Cannot resume after changing the renderer')
   assert.equal(checkpoint.auditLayout, auditLayout, 'Cannot resume with a different ink audit setting')
@@ -65,7 +58,7 @@ if (checkpoint) {
   assert.equal(checkpoint.baselineRevision, baseline?.revision, 'Cannot resume against a different baseline')
 }
 const sourceRevision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: sourceRoot, encoding: 'utf8' }).trim()
-const report = { notation: staffMode ? 'staff' : 'numbered', sourceRoot, sourceRevision, rendererHash, auditLayout, prune, numericLayout, pageConstrainedBreaks, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
+const report = { notation: staffMode ? 'staff' : 'numbered', sourceRoot, sourceRevision, rendererHash, auditLayout, prune, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
 if (diagnosticProfiles.length) report.diagnosticProfiles = diagnosticProfiles
 if (argument('profile-score')) report.profileScore = argument('profile-score')
 report.bundleFlags = bundleFlags
@@ -120,10 +113,10 @@ try {
     if (saved) { assert.equal(saved.sourceHash, sourceHash, `Source changed since checkpoint: ${file}`); continue }
     if(!page || coldEachScore){await browser?.close();await openBrowser()}
     for (let iteration = 0; iteration < warmupIterations; iteration++) {
-      await page.evaluate(async ({ source, prune, numericLayout, pageConstrainedBreaks }) => {
-        await m3n.search(source, false, prune, pageConstrainedBreaks, numericLayout)
+      await page.evaluate(async ({ source, prune }) => {
+        await m3n.search(source, false, prune)
         if (typeof globalThis.gc === 'function') globalThis.gc()
-      }, { source, prune, numericLayout, pageConstrainedBreaks })
+      }, { source, prune })
     }
     const profileSelected = !argument('profile-score') || file.includes(argument('profile-score'))
     const cpuProfile = profileSelected && argument('cpu-profile'), heapProfile = profileSelected && argument('heap-profile')
@@ -131,7 +124,7 @@ try {
     if (cpuProfile) { await profiler.send('Profiler.enable'); await profiler.send('Profiler.start') }
     if (heapProfile) await profiler.send('HeapProfiler.startSampling', { samplingInterval: 32768,
       includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true })
-    const result = await page.evaluate(({ source, audit, prune, numericLayout, pageConstrainedBreaks }) => m3n.search(source, audit, prune, pageConstrainedBreaks, numericLayout), { source, audit: auditLayout, prune, numericLayout, pageConstrainedBreaks })
+    const result = await page.evaluate(({ source, audit, prune }) => m3n.search(source, audit, prune), { source, audit: auditLayout, prune })
     if (cpuProfile) {
       const { profile } = await profiler.send('Profiler.stop')
       writeFileSync(resolve(cpuProfile), JSON.stringify(profile))

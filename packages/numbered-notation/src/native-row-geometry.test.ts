@@ -10,7 +10,7 @@ import { NativeSymbols } from './native-symbols.js'
 it('publishes continuous coordinates when one numeric row exceeds a paged canvas', () => {
   const chord=Array.from({length:40},(_,index)=>String(index%7+1)).join(' ')
   const score=parseM3NDocument(`{4/4}\nN: [${chord}:h]^^ |||`)
-  const result=layoutNativeScore(score,{numericLayout:true,width:528,paged:false})
+  const result=layoutNativeScore(score,{width:528,paged:false})
   expect(result.pages).toHaveLength(1)
   expect(result.pages[0]!.systems).toEqual(result.systems)
   expect(result.pages[0]!.height).toBeGreaterThan(800)
@@ -20,7 +20,7 @@ it('publishes continuous coordinates when one numeric row exceeds a paged canvas
 it('shares resolved lyric geometry with precise pagination', () => {
   const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '\nL: ' + '春 天 花 开 '.repeat(12))
   const timings: Record<string, number> = {}
-  const layout = layoutNativeScore(document, { numericLayout: true, width: 558, minimumNoteGap: 8, paged: true, pageMargin: 0 }, timings)
+  const layout = layoutNativeScore(document, { width: 558, minimumNoteGap: 8, paged: true, pageMargin: 0 }, timings)
   expect(timings.measureHeightBuilds ?? 0).toBe(0)
   for (const row of layout.systems) {
     const lane = row.lanes[0]!
@@ -38,7 +38,7 @@ it('shares resolved lyric geometry with precise pagination', () => {
 it('reuses foundational geometry across widths with fresh-task parity', () => {
   const document = parseM3NDocument('{4/4}\nN: (1 2) 3 4 | 1 2 (3 4) | 1 2 3 4 | 1 2 3 4 |\nL: 一二三四 | 五六七八 | 九十一二 | 三四五六')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-  const options = { numericLayout: true, paged: true, pageMargin: 0, layoutTask, textMeasurementCache }
+  const options = { paged: true, pageMargin: 0, layoutTask, textMeasurementCache }
   layoutNativeScore(document, { ...options, width: 528 })
   const timing: Record<string,number> = {}
   const cached = layoutNativeScore(document, { ...options, width: 648 }, timing)
@@ -50,7 +50,7 @@ it('reuses foundational geometry across widths with fresh-task parity', () => {
 })
 
 it('numerical annotation bounds match the rendered text and frame', () => {
-  const l=layoutNativeScore(parseM3NDocument('{4/4}\nN: {expression=Andante}1 2 3 4 |'), { numericLayout:true,width:528,paged:true })
+  const l=layoutNativeScore(parseM3NDocument('{4/4}\nN: {expression=Andante}1 2 3 4 |'), { width:528,paged:true })
   const g=l.systems[0]!.measures[0]!.columns[0]!.glyphs[0]!, painter=new NativeSymbols(l.measurer)
   for(const annotation of g.annotationLayout ?? []) {
     const pieces=nativeAnnotationPieces(annotation,l.measurer), ink=nativeSvgInk(nativeAnnotationSvg(annotation,0,painter),l.measurer)
@@ -59,19 +59,14 @@ it('numerical annotation bounds match the rendered text and frame', () => {
   }
 })
 
-it('keeps row-cache output identical to uncached geometry evaluation', async () => {
-  const { renderNativePages } = await import('./native-svg.js')
+it('keeps core lower bounds below exact row geometry', async () => {
   const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
   const { cacheNativeHorizontal, nativeHorizontalSpacing } = await import('./native-horizontal.js')
   const templates = new Map()
   const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '\nL: ' + '春 天 花 开 '.repeat(12)
   const document = parseM3NDocument(source)
-  const options = {numericLayout:true,width:624,paged:true,pageMargin:0,minimumNoteGap:8}
+  const options = {width:624,paged:true,pageMargin:0,minimumNoteGap:8}
   const cached=layoutNativeScore(document,options)
-  const fresh=layoutNativeScore(document,{...options,cachePageLineGeometry:false})
-  expect(cached.pages.length).toBe(fresh.pages.length)
-  expect(nativeLayoutQuality(cached)).toEqual(nativeLayoutQuality(fresh))
-  expect(renderNativePages(cached)).toEqual(renderNativePages(fresh))
   for(const [index, row] of cached.systems.entries()) {
     const block=cached.verticalBlocks[cached.headerBlocks.length+index]!
     expect(block.resolvedInk).toBe(true)
@@ -98,7 +93,7 @@ it.each([false, true])('keeps credited-stretch page bounds conservative across w
   const document = parseM3NDocument('{4/4}\nN: 1# 2ee {key=G}3 4 | 5 6 7 1e |||')
   let credited = 0
   for (const width of [528, 552, 576, 600, 624, 648, 672, 696, 720]) {
-    const layout = layoutNativeScore(document, { width, paged: false, numericLayout: true, minimumNoteGap: 8, equalMeasures })
+    const layout = layoutNativeScore(document, { width, paged: false, minimumNoteGap: 8, equalMeasures })
     for (const [index, system] of layout.systems.entries()) {
       const horizontal = { width: 720, minimumNoteGap: 8, equalMeasures }
       if (!nativeCoreHorizontalIsAffine(system.measures, horizontal)) credited++
@@ -118,7 +113,7 @@ it.each([false, true])('bounds the actual fixed width without mutating source ge
     score.equalMeasures = equalMeasures
     const templates = new Map()
     for (const width of [528, 606, 702, 720]) {
-      const layout = layoutNativeScore(score, { numericLayout: true, width, minimumNoteGap: 8, paged: true, pageMargin: 0 })
+      const layout = layoutNativeScore(score, { width, minimumNoteGap: 8, paged: true, pageMargin: 0 })
       for (const [index, row] of layout.systems.entries()) {
         const before = row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs.map(g => [c.x, g.x, g.y])))
         expect(layout.systems).toHaveLength(1)
@@ -142,7 +137,7 @@ it('keeps tuplet core witnesses conservative across widths and gap tiers', async
     '{4/4}\nN: {lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
     '{4/4}\nN: {text=轻柔}{lg}1# 2 3 4{/} | ([123:2]) 4 5 6 |||',
   ]) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { numericLayout: true, width, minimumNoteGap, equalMeasures, paged: true, pageMargin: 0 })
+    const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, equalMeasures, paged: true, pageMargin: 0 })
     expect(layout.systems).toHaveLength(1)
     const tupletsByFirst = new Map<string, typeof layout.relations>()
     for (const relation of layout.relations) if (relation.kind === 'tuplet') {
@@ -187,7 +182,7 @@ it.each([false, true])('strengthens lyric row cores at the actual width while pr
     for (const width of [528, 606, 702, 720]) for (const minimumNoteGap of [8, 12, 16]) {
       let templates = templatesByGap.get(minimumNoteGap)
       if (!templates) { templates = new Map(); templatesByGap.set(minimumNoteGap, templates) }
-      const layout = layoutNativeScore(document, { numericLayout: true, width, minimumNoteGap, paged: true, pageMargin: 0 })
+      const layout = layoutNativeScore(document, { width, minimumNoteGap, paged: true, pageMargin: 0 })
       for (const [index, row] of layout.systems.entries()) {
         const horizontal = { width: width - 2 * layout.margin, x: layout.margin, minimumNoteGap, equalMeasures }
         const original = nativeRowCoreLowerBound(row.measures, layout.measurer, { ...horizontal, width: 720 })
@@ -224,7 +219,7 @@ it.each([false, true])('uses contained physical lyric witnesses for conservative
   for (const source of sources) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 16]) for (const pageMargin of [0, 24]) {
     const document = parseM3NDocument(source)
     document.equalMeasures = equalMeasures
-    const layout = layoutNativeScore(document, { numericLayout: true, width, minimumNoteGap, paged: true, pageMargin })
+    const layout = layoutNativeScore(document, { width, minimumNoteGap, paged: true, pageMargin })
     expect(layout.systems.length).toBeGreaterThanOrEqual(3)
     const actual = layout.verticalBlocks.slice(layout.headerBlocks.length)
     const sorted = (ink: readonly import('./native-ink.js').NativeInk[]) => [...ink].sort((a,b) => a.left - b.left)
@@ -278,7 +273,7 @@ it('keeps annotation-only and placeholder lyric witnesses inside their real ink'
   const { nativeRowCoreLowerBound, nativeRowGeometry } = await import('./native-row-geometry.js')
   const { placeNativeLyrics } = await import('./native-lyrics.js')
   const layout = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||\nL: 春 夏 秋 冬\nL2: 山 川 天 地'),
-    { numericLayout: true, width: 624, minimumNoteGap: 8, paged: true, pageMargin: 24 })
+    { width: 624, minimumNoteGap: 8, paged: true, pageMargin: 24 })
   const row = layout.systems[0]!, glyphs = row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs))
   glyphs[0]!.lyrics.set(0, { texts: [''], annotation: '1.2.' })
   glyphs[1]!.lyrics.set(0, { texts: ['\u200B'] })

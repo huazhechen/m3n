@@ -14,10 +14,10 @@ export class NativeNumberedNotationScore {
   private constructor(private readonly document: ScoreDocument) {}
   static create(document: ScoreDocument) { return new NativeNumberedNotationScore(document) }
   pageCount(options: NativeRenderOptions): number {
-    return layoutNativeScore(this.document, { numericLayout: true, ...options }).pages.length
+    return layoutNativeScore(this.document, options).pages.length
   }
   render(options: NativeRenderOptions): string[] {
-    const layout = layoutNativeScore(this.document, { numericLayout: true, ...options })
+    const layout = layoutNativeScore(this.document, options)
     this.diagnostics = [...layout.projection.diagnostics, ...validateScoreDocument(this.document).filter(diagnostic => diagnostic.code.startsWith('M3N_METER_')).map(diagnostic => ({ code: 'W_METER_MISMATCH', message: diagnostic.message, severity: 'warning' as const }))]
     return renderNativePages(layout)
   }
@@ -25,7 +25,7 @@ export class NativeNumberedNotationScore {
 
 /** Compact layout metrics for choosing among equally short page-width candidates. */
 export function numberedLayoutQuality(document: ScoreDocument, options: NativeRenderOptions) {
-  return nativeLayoutQuality(layoutNativeScore(document, { numericLayout: true, ...options, paged: true }))
+  return nativeLayoutQuality(layoutNativeScore(document, { ...options, paged: true }))
 }
 
 
@@ -38,7 +38,7 @@ export class PreparedNumberedNotationScore {
   private readonly document: ScoreDocument
   private readonly options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>
   private get layout() {
-    return this.placedLayout ??= layoutNativeScore(this.document, { numericLayout: true, ...this.options, paged: true })
+    return this.placedLayout ??= layoutNativeScore(this.document, { ...this.options, paged: true })
   }
   /** Width selection may retain this handle without retaining mutable arena
    * glyphs. Rendering materializes one independently owned layout on demand. */
@@ -46,7 +46,7 @@ export class PreparedNumberedNotationScore {
     return new PreparedNumberedNotationScore(document, options, timings, minimumQuality, maximumPageCount, true)
   }
   static prepareMeasurement(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
-    const prepared = prepareNativeMeasurement(document, { numericLayout: true, ...options, paged: true }, timings)
+    const prepared = prepareNativeMeasurement(document, { ...options, paged: true }, timings)
     return { lowerBound: prepared.lowerBound, horizontalLowerBound: prepared.horizontalLowerBound, rowCount: prepared.rowCount, dispose: prepared.dispose,
       complete: () => new PreparedNumberedNotationScore(document, options, timings, undefined, undefined, true, prepared.complete()) }
   }
@@ -57,13 +57,13 @@ export class PreparedNumberedNotationScore {
   readonly minimumCoreGap: number
   constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, minimumQuality?: number, maximumPageCount?:number, measurementOnly = false, preparedMeasurement?: ReturnType<typeof measureNativeLayout>) {
     this.document = document; this.options = { ...options }
-    if (measurementOnly && options.numericLayout !== false) {
-      const result = this.measurement = preparedMeasurement ?? measureNativeLayout(document, { numericLayout: true, ...options, paged: true }, timings, minimumQuality, maximumPageCount)
+    if (measurementOnly) {
+      const result = this.measurement = preparedMeasurement ?? measureNativeLayout(document, { ...options, paged: true }, timings, minimumQuality, maximumPageCount)
       this.pageCount = result.pageCount; this.systemCount = result.systemCount; this.quality = result.quality; this.width = result.width
       this.minimumCoreGap = scoreVerticalSpacing().minimum
       return
     }
-    this.placedLayout = layoutNativeScore(document, { numericLayout: true, ...options, paged: true }, timings, minimumQuality, maximumPageCount)
+    this.placedLayout = layoutNativeScore(document, { ...options, paged: true }, timings, minimumQuality, maximumPageCount)
     this.pageCount = this.layout.pages.length
     this.systemCount = this.layout.systems.length
     this.quality = nativeLayoutQuality(this.layout)

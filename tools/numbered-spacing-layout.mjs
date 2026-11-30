@@ -14,13 +14,13 @@ export async function initialize(fonts) {
   textMeasurementCache.synchronizeFonts()
 }
 
-export async function search(source, auditLayout = false, prune = false, pageConstrainedBreaks = false, numericLayout = true) {
+export async function search(source, auditLayout = false, prune = false) {
   const started = performance.now()
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
   await prepareNumberedNotationFonts(score)
-  const settings = { numericLayout, pageConstrainedBreaks, layoutTask: new NumberedLayoutTask(), textMeasurementCache }
+  const settings = { layoutTask: new NumberedLayoutTask(), textMeasurementCache }
   const searchStarted = performance.now()
   const detailedTimings = auditLayout || Boolean(globalThis.__m3nDetailedLayoutTimings)
   const timings = {}
@@ -45,7 +45,7 @@ export async function search(source, auditLayout = false, prune = false, pageCon
     } : undefined })
   const searchMs = performance.now() - searchStarted
   const best = (auditLayout ? measureNumberedWidth(score, result.best.width, { settings, auditLayout: true }).candidate : result.best)
-  return { timings, renderCache: { ...result.renderCache, strategy: result.renderCache.strategy + (pageConstrainedBreaks ? '-page-bound' : '') + (numericLayout ? '-numeric' : '') }, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
+  return { timings, renderCache: { ...result.renderCache, strategy: result.renderCache.strategy }, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
     textMeasureCacheHits: detailedTimings ? timings.textMeasureCacheHits ?? 0 : undefined,
     searchMs, totalMs: performance.now() - started, width: best.width, pages: best.pageCount, rows: best.rows,
     meanRhythmicGap: best.meanRhythmicGap, spacingUnevenCost: best.spacingUnevenCost, spacingMeanUnevenCost: best.spacingMeanUnevenCost, spacingCrampedCost: best.spacingCrampedCost, spacingExpandedCost: best.spacingExpandedCost, spacingCost: best.spacingCost,

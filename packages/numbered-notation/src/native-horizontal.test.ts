@@ -244,7 +244,7 @@ it.each([false, true])('reuses plain passage cells with exact independent row-wi
     '{4/4}\nN: 1^~ 1 2 | {text=轻柔}3 4 5 6 | 7d 1 2 3 |||',
     '{4/4}\nN: 1 2 3 4 | {key=G}{120qpm}5 6 7 1e | {3/4}1 2 3 |||',
   ]) for (const minimumNoteGap of [8, 12, 16]) for (const minimumNoteGapFloor of [0, 5]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true, minimumNoteGap, minimumNoteGapFloor })
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, minimumNoteGap, minimumNoteGapFloor })
     const measures = layout.projection.measures
     const options = { minimumNoteGap, minimumNoteGapFloor, equalMeasures }
     expect(nativeCandidateMinimumWidths(measures, options)).toBeUndefined()
@@ -272,7 +272,7 @@ it.each([false, true])('retains independent candidate preparation for context-se
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |||',
     '{4/4}\nN: {rest=2} | 1 2 3 4 |||',
   ]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true })
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720 })
     const options = { minimumNoteGap: 8, equalMeasures }
     cacheNativeHorizontal(options, new Map())
     expect(nativeCandidateMinimumWidths(layout.projection.measures, options)).toBeUndefined()
@@ -290,7 +290,7 @@ it('retains every line candidate and selected partition when passage reuse is en
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
   ]
   for (const source of sources) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, numericLayout: true, minimumNoteGap })
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, minimumNoteGap })
     for (const width of [120, 220, 528, 720]) {
       const reference = breakMeasures(layout.projection.measures, width, { minimumNoteGap, equalMeasures })
       const options = { minimumNoteGap, equalMeasures }

@@ -4,7 +4,7 @@ import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
 import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
 import { orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling } from './layout/spacing-trials.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
-import { repaginateNativeLayout, positionNativeLayout } from './native-layout-pagination.js'
+import { repaginateNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
 import { cacheNativeArcObstacles, releaseNativeArcObstacles } from './native-arc.js'
 import { captureNativeRowHorizontal, restoreNativeRowHorizontal, captureNativeRow, restoreNativeRow, restoreNativeRowRelations } from './native-row-cache.js'
@@ -19,7 +19,7 @@ import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
 import { keyedDisplayPerformance } from './display-performance.js'
 import { nativeBarInk, nativeLaneBarPositions } from './native-bars.js'
 import { nativeHeaderGap, nativeStyle } from './native-style.js'
-import { isNativeMeasureNumber, placeNativeNavigation, placeNativeBarLabels } from './native-system-labels.js'
+import { placeNativeNavigation, placeNativeBarLabels } from './native-system-labels.js'
 import { placeNativeVoltas } from './native-volta-layout.js'
 import { cacheNativeLyricHeights, releaseNativeLyricHeights, type NativeLyricHeightCache, placeNativeLyrics } from './native-lyrics.js'
 import { cacheNativeHairpins, releaseNativeHairpins, nativeHairpinSegments } from './native-hairpin.js'
@@ -36,10 +36,9 @@ export { wrapNativeText } from './native-header.js'
 import { cacheNativeHorizontal, type NativeHorizontalTemplates, measureNativeHorizontal, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeLastLineWidth, placeNativeHorizontal } from './native-horizontal.js'
 import { CanvasTextMeasurer, DefaultTextMeasurer, NumberedTextMeasurementCache, type TextMeasurer } from './native-measure.js'
 import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, type NativeGlyph, type NativeColumn, type NativeMeasure, type NativeProjection } from './native-model.js'
-import { placeNativeLanes, nativeLanePieces } from './native-lanes.js'
-import { nativeVoiceConnectorSvg } from './native-voice-connector.js'
+import { nativeLanePieces } from './native-lanes.js'
 import { placedNativeControlInk } from './native-controls.js'
-import { nativeCoreInkBox, nativeSystemCore } from './native-core.js'
+import { nativeCoreInkBox } from './native-core.js'
 import { scoreCorePageCostCanWin, scoreCorePageLowerBound, scorePageFeasibility } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
@@ -124,7 +123,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     throw Object.assign(new Error('Width cannot improve the horizontal total cost'), {code: 'M3N_WIDTH_QUALITY_PRUNED'})
   const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
   if (cache.synchronizeFonts() && timings) timings.textMeasureCacheResets = (timings.textMeasureCacheResets ?? 0) + 1
-  supplied = { ...supplied, numericLayout: true, textMeasurementCache: cache }
+  supplied = { ...supplied, textMeasurementCache: cache }
   const taskPreparationStarted = timings ? performance.now() : 0
   const preparation:NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, supplied, cache) ?? { header: new Map() }
   if (timings) timings.taskPreparationMs = (timings.taskPreparationMs ?? 0) + performance.now() - taskPreparationStarted
@@ -151,9 +150,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     lowerBound: () => Math.min(...trials.map(({trial}) => trial.tierTotalCost + scorePageCost(trial.fixedPageFloor()))),
     dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
     complete: (): NativeLayout => {
-  if (supplied.pageConstrainedBreaks !== true && !supplied.numericLayout && minimumQuality !== undefined && trials.every(({ trial }) => trial.score < minimumQuality))
-    throw Object.assign(new Error('Width cannot improve the horizontal total cost'), { code: 'M3N_WIDTH_QUALITY_PRUNED' })
-  if(supplied.numericLayout && maximumPageCount!==undefined) {
+  if(maximumPageCount!==undefined) {
     const fontCannotWin=minimumQuality!==undefined && 1/(1+scoreNumberedFontCost(supplied.width))<minimumQuality
     if(trials.every(({trial})=>trial.pageFloor>maximumPageCount || fontCannotWin && trial.pageFloor>=maximumPageCount))
       throw Object.assign(new Error('Page and font lower bounds cannot improve the winner'),{code:'M3N_WIDTH_QUALITY_PRUNED'})
@@ -282,7 +279,7 @@ export function prepareNativeMeasurement(document: ScoreDocument, supplied: Nati
 function layoutNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, preparation?: NativeLayoutPreparation,
   partition?: NativeGapTrial['partition']): NativeLayout {
   const layout=prepareNativeScoreAtGap(document, supplied, timings, preparation, false, partition).complete()
-  if(supplied.numericLayout)repaginateNativeLayout(layout,supplied.paged,supplied.coreGap)
+  repaginateNativeLayout(layout,supplied.paged,supplied.coreGap)
   return layout
 }
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, preparation?: NativeLayoutPreparation, measurement = false,
@@ -327,7 +324,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   if(preparation){preparation.lyricHeights ??= new WeakMap();cacheNativeLyricHeights(measurer,preparation.lyricHeights)}
   const projectionStarted = timings ? performance.now() : 0
   let projection: NativeProjection
-  let borrowedGlyphs = Boolean(measuredProjection && options.numericLayout)
+  let borrowedGlyphs = Boolean(measuredProjection)
   if (preparation?.projection) {
     const source=measuredProjection ?? preparation.projection
     projection = borrowedGlyphs ? source : cloneNativeProjection(source)
@@ -504,7 +501,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const systems: NativeSystem[] = lines.map(({ measures, density }, index) => {
     const spacing = rhythmicGapFor(measures)
     return { horizontalDensity: density, unitRhythmicGap: spacing?.gap, rhythmicGaps: spacing?.gaps,
-      index, numericGeometry: options.numericLayout, measures, lanes: [],
+      index, numericGeometry: true, measures, lanes: [],
       top: 0, bottom: 0, page: 0, volta: measures.some(measure => measure.source.ending), relations: [] }
   })
   record('horizontalQualityMs')
@@ -637,13 +634,13 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       margin, gap, vertical, pageCeiling, headerGap: nativeHeaderGap(), headerGapRatio: 2 / 3, maxGap: options.coreGap ?? (options.paged ? vertical!.maximum : gap) })
     // Internal numeric trials need only page membership. The public entry point
     // fits the winner's vertical spacing and publishes coordinates exactly once.
-    if(options.numericLayout) { layout.verticalCost = pagination.verticalCost ?? 0; layout.pages=pagination.heights.map((height,index)=>({index,width:options.width,height,systems:[],coreGap:pagination.coreGaps?.[index]})) }
-    else positionNativeLayout(layout, pagination)
+    layout.verticalCost = pagination.verticalCost ?? 0
+    layout.pages = pagination.heights.map((height, index) => ({ index, width: options.width, height, systems: [], coreGap: pagination.coreGaps?.[index] }))
     if (timings) timings.pageFitMs = (timings.pageFitMs ?? 0) + performance.now() - pageFitStarted
     record('verticalPaginationMs')
     return layout
   }
-  return { partition: lines.map(line => line.measures), get pageFloor(){return options.numericLayout ? minimumPages() : 1},
+  return { partition: lines.map(line => line.measures), get pageFloor(){return minimumPages()},
     fixedPageFloor: (pageCeiling?: number, maximumCost?: number) => {
       const cached = fixedPageFloors.get(pageCeiling)
       if (cached !== undefined) {
@@ -713,7 +710,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
       return remember(strengthened)
     },
-    canFitPageCeiling: options.numericLayout ? ceiling=>{
+    canFitPageCeiling: ceiling=>{
       const headers=header.blocks.map(block=>({height:block.height,ink:block.ink}))
       preparation ??= {header:new Map()}
       preparation.feasibilityWitnesses ??= new Map()
@@ -723,7 +720,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         pageHeight:Math.floor(options.width*A4_CONTENT_ASPECT_RATIO),margin,
         gap:options.coreGap ?? scoreVerticalSpacing().minimum,vertical:options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap),headerGap:nativeHeaderGap(),witnessCache,
       })(linePlan.candidates,ceiling)
-    } : undefined,
+    },
     score: 1 / (1 + quality.totalCost), tierTotalCost: quality.totalCost, tierCost: quality.spacingCost + quality.overflowCost, systemCount: systems.length, complete: (rowCache, pageLimit) => {
   // Preparation and completion can be interleaved across spacing trials.
   // The deferred path must not charge another trial's work to this one.
@@ -838,9 +835,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         code: 'M3N_PAGE_BOUND_REJECTED', pageCount: pagination.heights.length })
     }
   }
-  if (options.numericLayout && rowCache) rowCache.rows ??= new Map()
+  if (rowCache) rowCache.rows ??= new Map()
   const reused = new Set<NativeSystem>()
-  if (options.numericLayout && rowKeys) for (const system of systems) {
+  if (rowKeys) for (const system of systems) {
     const snapshot = measurement ? undefined : rowCache!.rows!.get(rowKeys[system.index]!)
     if (measurement ? rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
       reused.add(system)
@@ -964,34 +961,13 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   record('decorationsLyricsMs')
   const rowBlockFor = (system: NativeSystem): ScorePageBlock => {
-    if (options.numericLayout) {
-      if (reused.has(system)) return rowCache!.blocks.get(rowKeys![system.index]!)!
-      const block = nativeRowGeometry(system, measurer, margin)
-      if (rowKeys) {
-        rowCache!.blocks.set(rowKeys[system.index]!, block)
-        // Measurement publishes detached pagination geometry. Renderable
-        // layouts also need glyph snapshots when restoring an exact row.
-        if (!measurement) rowCache!.rows!.set(rowKeys[system.index]!, captureNativeRow(system))
-
-      }
-      return block
+    if (reused.has(system)) return rowCache!.blocks.get(rowKeys![system.index]!)!
+    const block = nativeRowGeometry(system, measurer, margin)
+    if (rowKeys) {
+      rowCache!.blocks.set(rowKeys[system.index]!, block)
+      // Renderable layouts need glyph snapshots as well as pagination geometry.
+      if (!measurement) rowCache!.rows!.set(rowKeys[system.index]!, captureNativeRow(system))
     }
-    const height = placeNativeLanes(system)
-    let geometryStarted = timings ? performance.now() : 0
-    const pieces = nativeLanePieces(system, measurer)
-    if (timings) { timings.laneInkMs = (timings.laneInkMs ?? 0) + performance.now() - geometryStarted; geometryStarted = performance.now() }
-    const core = nativeSystemCore(system, measurer) ?? { top: 0, bottom: height }
-    if (timings) timings.coreInkMs = (timings.coreInkMs ?? 0) + performance.now() - geometryStarted
-    const ink = system.lanes.flatMap(lane => (pieces.get(lane.id) ?? []).map(piece => ({ ...piece, top: piece.top + lane.y, bottom: piece.bottom + lane.y })))
-    ink.push(...nativeSvgPieces(nativeVoiceConnectorSvg(system, margin, measurer), measurer))
-    const boundaryInk = (system.decorationLayout ?? []).filter(decoration => isNativeMeasureNumber(decoration))
-      .flatMap(decoration => {
-        const y = system.lanes.find(lane => lane.id === decoration.lane)!.y
-        return nativeSvgPieces(decoration.svg, measurer).map(piece => ({ ...piece, top: piece.top + y, bottom: piece.bottom + y }))
-      })
-    const coreGapScale = 1
-    const block = { height, baseline: system.lanes[0]?.y ?? 0, core, coreGapScale, ink, boundaryInk, coreGapBefore: system.measures[0]?.coreGapBefore }
-    if (rowKeys) rowCache!.blocks.set(rowKeys[system.index]!, block)
     return block
   }
   const headers = headerBlocks
@@ -1000,7 +976,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const make = () => blocks[headers.length + index] = rowBlockFor(system)
     // A rejected prefix never asks for the remaining exact row geometry.
     // Every source is resolved before a successful layout is published.
-    return pageLimit !== undefined && options.numericLayout ? make : make()
+    return pageLimit !== undefined ? make : make()
   })]
   return finishLayout(blocks,systems,pageLimit,sources)
   } }

@@ -144,7 +144,7 @@ it.each([false, true])('selects a complete elastic spacing tier in paged=%s layo
     const source = '{4/4}\nN: '+ '(1 2 3 4 5 6 7 1e) | 1^^ | '.repeat(4)
     for (const width of [320, 800]) {
       const defaults = render(source, { width, paged })
-      const chosen = layoutNativeScore(defaults.document, { width, paged, numericLayout: true }).breakSpacing
+      const chosen = layoutNativeScore(defaults.document, { width, paged }).breakSpacing
       expect([8, 12, 16]).toContain(chosen)
       expect(defaults.pages).toEqual(render(source, { width, paged, lineBreakMinimumNoteGap: chosen }).pages)
       expect(defaults.score.diagnostics).toEqual([])

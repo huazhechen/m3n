@@ -101,10 +101,10 @@ it('paints bold and italic explicitly instead of requesting platform synthesis',
 
 it('reserves a fixed raster edge guard without changing design glyph metrics', () => {
   const score = parseM3NDocument('{title=口琴}{4/4}\nN: 1 2 3 4 |||')
-  const layout = layoutNativeScore(score, { width: 528, paged: true, pageMargin: 0, numericLayout: true })
+  const layout = layoutNativeScore(score, { width: 528, paged: true, pageMargin: 0 })
   expect(layout.margin).toBe(2)
   expect(layout.measurer.designMetrics).toBe(true)
-  expect(layoutNativeScore(score, { width: 528, paged: true, pageMargin: 32, numericLayout: true }).margin).toBe(32)
+  expect(layoutNativeScore(score, { width: 528, paged: true, pageMargin: 32 }).margin).toBe(32)
 })
 
 // This score used to leave local hairpin rows unresolved, causing thousands
@@ -117,7 +117,7 @@ it('engraves local hairpins without partition enumeration', () => {
   try {
     scoreLayoutConfig.numbered.groupSpacingRatio = .5
     const timings: Record<string, number> = {}
-    const layout = layoutNativeScore(document, { width: 600, pageMargin: 0, paged: true, numericLayout: true, textMeasurer: fontDesignMeasurer()! }, timings)
+    const layout = layoutNativeScore(document, { width: 600, pageMargin: 0, paged: true, textMeasurer: fontDesignMeasurer()! }, timings)
     expect(layout.pages.length).toBeGreaterThan(0)
     expect(timings.numericEndingBoundsMs).toBeUndefined()
     expect(timings.pageBoundDpSolves ?? 0).toBeLessThan(100)
@@ -130,7 +130,7 @@ it('uses the painted number and white frame as numeric row-edge geometry, includ
   const { placeNativeBarLabels } = await import('./native-system-labels.js')
   const { nativeSvgPieces } = await import('./native-ink.js')
   const measurer = fontDesignMeasurer()!
-  const layout = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||'), {width:528,paged:true,textMeasurer:measurer,numericLayout:true})
+  const layout = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||'), {width:528,paged:true,textMeasurer:measurer})
   const system = layout.systems[0]!, measure = system.measures[0]!
   for (const number of [1, 12, 123, 9999]) for (const width of [128, 528, 720])
     for (const x of [-2.1234567, 3.1234567, width - .1234567, width + 5.1234567]) {
@@ -144,7 +144,7 @@ it('uses the painted number and white frame as numeric row-edge geometry, includ
 
 it('completes credited rows when the conservative page proof is inconclusive',()=>{
   const score=parseM3NDocument("{4/4}\nN: " + '{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
-  const options={width:696,paged:true,pageMargin:0,numericLayout:true,textMeasurer:fontDesignMeasurer()}
+  const options={width:696,paged:true,pageMargin:0,textMeasurer:fontDesignMeasurer()}
   const expected=layoutNativeScore(score,options)
   const timings:Record<string,number>={}
   // Keep the exact candidate eligible even if the new hard bar gap changes
@@ -207,7 +207,7 @@ it('keeps deferred annotation and tuplet proofs conservative with archived desig
     // The same immutable row template serves later widths and projections.
     const templates = new Map()
     for (const width of [528, 624, 720]) {
-      const layout = layoutNativeScore(parseM3NDocument(source), { numericLayout: true, width, minimumNoteGap, paged: true, textMeasurer: fontDesignMeasurer()! })
+      const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, paged: true, textMeasurer: fontDesignMeasurer()! })
       expect(layout.systems).toHaveLength(1)
       const row = layout.systems[0]!, tupletsByFirst = new Map<string, typeof layout.relations>()
       for (const relation of layout.relations) if (relation.kind === 'tuplet') {
@@ -237,7 +237,7 @@ it('matches complete three-tier engraving when deferred row proofs are enabled',
   const timings: Record<string, number> = {}
   for (const width of [606, 702, 720]) {
     const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()!}
-    const complete = layoutNativeScore(document, {...options, numericLayout: true, paged: true})
+    const complete = layoutNativeScore(document, {...options, paged: true})
     const measured = PreparedNumberedNotationScore.measure(document, options, timings)
     expect(measured.pageCount).toBe(complete.pages.length)
     expect(measured.systemCount).toBe(complete.systems.length)

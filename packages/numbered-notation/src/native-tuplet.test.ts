@@ -45,9 +45,9 @@ describe('native tuplet brackets', () => {
     expect(high.geometry).toEqual(plain.geometry)
   })
 
-  it.each([true, false])('lowers brackets when octave dots clear the label, numeric=%s', numericLayout => {
+  it('lowers brackets when octave dots clear the label', () => {
     const make = (music: string) => layoutNativeScore(parseM3NDocument(`{4/4}\nN: ${music} |||`), {
-      ...options, numericLayout, textMeasurer: measurer,
+      ...options, textMeasurer: measurer,
     })
     const side = brackets(make('([1e 2 3e:2]) ([4 5 6:2]) 7 1'))
     const middle = brackets(make('([1e 2e 3e:2]) ([4 5 6:2]) 7 1'))
@@ -84,9 +84,9 @@ describe('native tuplet brackets', () => {
       expect(system.lanes[0]!.top).toBeGreaterThanOrEqual(-first.ink.top)
     }
   })
-  it.each([true, false])('aligns within each measure without lifting its neighbor, numeric=%s', numericLayout => {
+  it('aligns within each measure without lifting its neighbor', () => {
     const score = layoutNativeScore(parseM3NDocument('{4/4}\nN: [1 2 3:2] [4 5 6:2] | [1ee 2ee 3ee:2] [4 5 6:2] |||'), {
-      ...options, numericLayout, textMeasurer: measurer,
+      ...options, textMeasurer: measurer,
     })
     expect(score.systems).toHaveLength(1)
     const marks = brackets(score)

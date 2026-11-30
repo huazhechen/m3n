@@ -40,7 +40,7 @@ function measureNumberedWidthScoped(documentScore, width, { settings = {}, host,
   let prepared
   try {
     const options = { ...settings, width, pageMargin: settings.pageMargin ?? 0 }
-    const qualityBound = auditLayout || settings.numericLayout === false && maximumPageCount > 1 ? undefined : minimumQuality
+    const qualityBound = auditLayout ? undefined : minimumQuality
     const pageBound = auditLayout ? undefined : maximumPageCount
     const layoutTimings = detailedTimings ? timings : undefined
     prepared = preparedCandidate ?? (auditLayout

@@ -13,11 +13,6 @@ export type NativeRenderOptions = {
   textMeasurementCache?: NumberedTextMeasurementCache
   layoutTask?: NativeLayoutTask
   pageMargin?: number; coreGap?: number
-  /** Experimental measured-page ceiling; off until its interactive cost is acceptable. */
-  pageConstrainedBreaks?: boolean
-  numericLayout?: boolean
-  /** Allows uncached parity measurements of the experimental solver. */
-  cachePageLineGeometry?: boolean
   /** Internal soft occupancy target; explicit spacing overrides omit it. */
   lineDensityTarget?: number
   minimumNoteGap?: number; minimumNoteGapFloor?: number

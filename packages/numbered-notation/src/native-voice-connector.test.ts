@@ -46,7 +46,7 @@ it('omits the bracket and joining rule when the bass is hidden', () => {
 
 it('reuses numeric sounding-body geometry without changing connector endpoints', () => {
   const score = parseM3NDocument(source)
-  const layout = layoutNativeScore(score, { width: 600, paged: false, numericLayout: true, textMeasurer })
+  const layout = layoutNativeScore(score, { width: 600, paged: false, textMeasurer })
   for (const system of layout.systems) {
     const cached = nativeVoiceConnectorSvg(system, layout.margin, textMeasurer)
     system.numericGeometry = false

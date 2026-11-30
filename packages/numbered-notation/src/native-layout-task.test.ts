@@ -13,7 +13,7 @@ it('measurement arenas preserve retained candidates and final drawings', () => {
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const retained: Array<{ measured: PreparedNumberedNotationScore; reference: PreparedNumberedNotationScore }> = []
   for (const width of [528, 720, 528]) {
-    const options = { width, numericLayout: true, pageMargin: 0 }
+    const options = { width, pageMargin: 0 }
     const measured = PreparedNumberedNotationScore.measure(document, { ...options, layoutTask, textMeasurementCache })
     const reference = new PreparedNumberedNotationScore(document, options)
     expect(measured.quality).toEqual(reference.quality)
@@ -32,7 +32,7 @@ it('measurement arenas preserve retained candidates and final drawings', () => {
 it('detaches borrowed glyphs, controls and split columns without changing preparation or earlier layouts', () => {
   const document = parseM3NDocument('{4/4}\nN: {inst}{lg}' + '1 2 3 4 | {key=G}5 6 7 1e | '.repeat(8) + '{/}{/} 1^^ |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-  const options = { width: 720, minimumNoteGap: 16, numericLayout: true, paged: true, pageMargin: 0, wrapWidthRatio: .3 }
+  const options = { width: 720, minimumNoteGap: 16, paged: true, pageMargin: 0, wrapWidthRatio: .3 }
   layoutNativeScore(document, { ...options, layoutTask, textMeasurementCache })
   const preparation = layoutTask.preparationFor(document, options, textMeasurementCache)
   const measured = structuredClone(preparation.measuredProjections)
@@ -60,7 +60,7 @@ it('shares unplaced preparation across widths and settings without sharing place
   // isolates each cache boundary, including returning to the original width.
   const document = parseM3NDocument('{title=缓存边界}{key=G}{4/4}\nN: '+ '1 2 3 4 | 5 6 7 1e |{br} '.repeat(4) + '\nL: '+ '缓 存 边 界 宽 度 回 返 '.repeat(4) + '\nB: '+ '1d 3d 5d 1 | 5d 7d 2 5 | '.repeat(4))
   const before = structuredClone(document), layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-  const variants = [{}, { numericLayout: true }, { fixedDo: true }, { includeBass: false }, { transpose: 5 }, { tempoScale: 1.2 }, { measureNumbers: true, equalMeasures: true }]
+  const variants = [{}, { fixedDo: true }, { includeBass: false }, { transpose: 5 }, { tempoScale: 1.2 }, { measureNumbers: true, equalMeasures: true }]
   for (const variant of variants) for (const width of [480, 720, 480]) {
     const options = { width, pageMargin: 0, paged: true, ...variant }
     const timings: Record<string, number> = {}
@@ -133,7 +133,7 @@ it('keeps measured preparation independent across gap floors and equal-measure s
   for (const [width, minimumNoteGap, minimumNoteGapFloor, equalMeasures] of [
     [528, 8, 0, false], [720, 16, 4, true], [534, 8, 4, false], [624, 16, 0, false], [528, 8, 0, false],
   ] as const) {
-    const options = { width, minimumNoteGap, minimumNoteGapFloor, equalMeasures, numericLayout: true, paged: true, pageMargin: 0 }
+    const options = { width, minimumNoteGap, minimumNoteGapFloor, equalMeasures, paged: true, pageMargin: 0 }
     const actual = layoutNativeScore(document, { ...options, layoutTask, textMeasurementCache })
     expect(renderNativePages(actual)).toEqual(renderNativePages(layoutNativeScore(document, options)))
     actual.projection.glyphs[0]!.parenthesisLeft = -100000
@@ -145,7 +145,7 @@ it('keeps measured preparation independent across gap floors and equal-measure s
 it.each([false,true])('repeated width measurements preserve unplaced inputs and final geometry, equal=%s', equal => {
   const document = parseM3NDocument((equal ? '{equal-measures=true}' : '')+'{4/4}\nN: ' + '{lg}1 2 3 4{/} |{br} '.repeat(18))
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-  const options = {width:528,numericLayout:true,pageMargin:0,layoutTask,textMeasurementCache}
+  const options = {width:528,pageMargin:0,layoutTask,textMeasurementCache}
   PreparedNumberedNotationScore.measure(document,options)
   const preparation = layoutTask.preparationFor(document,options,textMeasurementCache)
   const unplaced = structuredClone(preparation.measuredProjections)
@@ -154,7 +154,7 @@ it.each([false,true])('repeated width measurements preserve unplaced inputs and 
   expect(preparation.measuredProjections).toEqual(unplaced)
   const quality = structuredClone(measured.quality)
   const final = new PreparedNumberedNotationScore(document,{...options,width:576})
-  const fresh = new PreparedNumberedNotationScore(document,{width:576,numericLayout:true,pageMargin:0})
+  const fresh = new PreparedNumberedNotationScore(document,{width:576,pageMargin:0})
   expect(final.renderPaged()).toEqual(fresh.renderPaged())
   expect(final.renderContinuous()).toEqual(fresh.renderContinuous())
   expect(measured.quality).toEqual(quality)
@@ -172,7 +172,7 @@ it('counts deferred geometry separately from other trials preparing in between',
   const now=vi.spyOn(performance,'now').mockImplementation(()=>clock)
   try {
     const document=parseM3NDocument('{title=计时}{4/4}\nN: '+'1 2 3 4 |{br} '.repeat(12))
-    const options={width:528,numericLayout:true,pageMargin:0,layoutTask:new NativeLayoutTask(),textMeasurementCache:new NumberedTextMeasurementCache(),textMeasurer:new MeteredMeasurer()}
+    const options={width:528,pageMargin:0,layoutTask:new NativeLayoutTask(),textMeasurementCache:new NumberedTextMeasurementCache(),textMeasurer:new MeteredMeasurer()}
     PreparedNumberedNotationScore.measure(document,options)
     const start=clock,timings:Record<string,number>={}
     PreparedNumberedNotationScore.measure(document,{...options,width:576},timings)
@@ -210,7 +210,7 @@ it('reuses fixed-plan page proofs across identical tiers while keeping widths an
       '{text=轻柔}1d# 2ee 3 4 | {br}'.repeat(8) + lyrics)
     const retained: PreparedNumberedNotationScore[] = []
     for (const width of [534, 648, 720, 534]) {
-      const options = { width, numericLayout: true, pageMargin: 0 }
+      const options = { width, pageMargin: 0 }
       const timings: Record<string, number> = {}
       const measured = PreparedNumberedNotationScore.measure(document, { ...options, layoutTask, textMeasurementCache }, timings)
       const reference = new PreparedNumberedNotationScore(document, options)
@@ -234,7 +234,7 @@ it('reuses fixed row bounds across different plans without sharing width or lyri
       '{text=轻柔}1d# 2ee 3 4 | {br}'.repeat(8) + '((1 2 3)) 4 | 5 6 7 1e | '.repeat(4) + suffix)
     const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
     for (const width of [534, 648, 360, 534]) {
-      const options = {width, numericLayout: true, pageMargin: 8}
+      const options = {width, pageMargin: 8}
       const timings: Record<string, number> = {}
       const measured = PreparedNumberedNotationScore.measure(document, {...options, layoutTask, textMeasurementCache}, timings)
       const reference = new PreparedNumberedNotationScore(document, options)

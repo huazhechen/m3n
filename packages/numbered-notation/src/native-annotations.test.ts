@@ -154,7 +154,7 @@ it.each([
 ])('keeps one-sided annotation witnesses below the outward placed labels: %s', async source => {
   const { nativeAnnotationTopWitnesses, nativeAnnotationPieces } = await import('./native-annotations.js')
   for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, numericLayout: true, paged: true, pageMargin: 0 })
+    const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, paged: true, pageMargin: 0 })
     for (const system of layout.systems) {
       const glyphs = system.measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs)).filter(glyph => glyph.lane === system.lanes[0]?.id)
       const actual = glyphs.flatMap(glyph => (glyph.annotationLayout ?? []).flatMap(annotation => nativeAnnotationPieces(annotation, layout.measurer)))
