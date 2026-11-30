@@ -1,3 +1,12 @@
+import type { ScoreDocument } from '@m3n/notation'
+import type { StaffMeasurementTask } from './staff-score.js'
+import type { ScoreWidthCandidatePolicy, WidthMeasurement, PreparedWidthCandidate } from '@m3n/numbered-notation/layout'
+type StaffRender = Awaited<ReturnType<typeof prepareStaffScore>>
+type StaffSettings = Omit<Parameters<typeof prepareStaffScore>[1], 'width'>
+type StaffWidthOptions = {
+  auditLayout?: boolean; task?: StaffMeasurementTask; onPrepared?: (render: StaffRender) => void
+  minimumQuality?: number; maximumPageCount?: number; candidatePolicy?: ScoreWidthCandidatePolicy; preparedRender?: StaffRender
+}
 import { withScoreWidthCandidatePolicy, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
@@ -7,15 +16,15 @@ import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */
-export async function prepareStaffWidth(score, width, settings = {}, signal, { task, candidatePolicy } = {}) {
+export async function prepareStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { task, candidatePolicy }: StaffWidthOptions = {}): Promise<PreparedWidthCandidate> {
   const preparedRender = await prepareStaffScore(score, { ...settings, width }, signal, task)
   const metadata = withScoreWidthCandidatePolicy(candidatePolicy, () => preparedRender.prepareMeasurement())
   return { rowCount: metadata.rowCount, horizontalLowerBound: metadata.horizontalLowerBound, lowerBound: () => metadata.lowerBound,
     complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender }) }
 }
 
-export async function measureStaffWidth(score, width, settings = {}, signal, { auditLayout = false, task, onPrepared, minimumQuality, maximumPageCount = 1, candidatePolicy, preparedRender } = {}) {
-  const started = performance.now(), timings = {}
+export async function measureStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { auditLayout = false, task, onPrepared, minimumQuality, maximumPageCount = 1, candidatePolicy, preparedRender }: StaffWidthOptions = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
+  const started = performance.now(), timings: Record<string, number> = {}
   const render = preparedRender ?? await prepareStaffScore(score, { ...settings, width }, signal, task)
   onPrepared?.(render)
   let measured
@@ -27,15 +36,14 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
     return {info,pageCount}
   })
   } catch (error) {
-    if (error.code === 'M3N_WIDTH_QUALITY_PRUNED') throw new WidthSearchPruned()
+    if (error instanceof Error && 'code' in error && error.code === 'M3N_WIDTH_QUALITY_PRUNED') throw new WidthSearchPruned()
     throw error
   }
   const {info,pageCount}=measured
-  const { lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity } = info.quality
   timings.layoutMs = performance.now() - started
   if (!auditLayout) {
     timings.totalMs = performance.now() - started
-    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: info.rows, outside: [], overlaps: [], ...info.quality, lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity, timings }
+    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: 'rows' in info ? info.rows : info.lines.length, outside: [], overlaps: [], ...info.quality, timings }
   }
   let stage = performance.now()
   const pages = render(true)
@@ -44,7 +52,7 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
   const host = document.createElement('div')
   host.style.cssText = `position:absolute;left:${scoreLayoutConfig.rendering.auditOffscreenPosition}px;top:0`
   document.body.append(host)
-  const outside = [], overlaps = []
+  const outside: unknown[] = [], overlaps: unknown[] = []
   try {
     stage = performance.now()
     host.replaceChildren(...pages)
@@ -55,7 +63,7 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
     pages.forEach((svg, index) => {
       const box = svg.viewBox.baseVal, ink = staffInkBounds(svg)
       if (![box.width, box.height, ink.x, ink.y, ink.width, ink.height].every(Number.isFinite) || box.width <= 0 || box.height <= 0) throw new Error('Invalid staff SVG geometry')
-      for (const [row, system] of [...svg.querySelectorAll('g.system')].entries())
+      for (const [row, system] of [...svg.querySelectorAll<SVGGElement>('g.system')].entries())
         for (const collision of auditStaffInkCollisions(system).collisions) overlaps.push({ page: index + 1, row: row + 1, ...collision })
       for (const collision of auditStaffSystemCollisions(svg).collisions) overlaps.push({ page: index + 1, betweenSystems: true, ...collision })
       const tolerance = (box.width / width) * 2
@@ -64,7 +72,7 @@ export async function measureStaffWidth(score, width, settings = {}, signal, { a
     })
     timings.geometryMs = performance.now() - stage
     timings.totalMs = performance.now() - started
-    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: info.lines.length, outside, overlaps, lineDensityVariation, lastLineSlack, lineStretchPenalty, meanLineDensity,
+    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: 'lines' in info ? info.lines.length : info.rows, outside, overlaps,
       ...info.quality, timings }
   } finally { host.remove() }
 }

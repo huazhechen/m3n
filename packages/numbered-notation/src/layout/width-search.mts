@@ -1,7 +1,37 @@
+import type { ScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { exactScoreWidthPolicy } from './width-candidate-policy.js'
 export { exactScoreWidthPolicy }
 import { scoreNumberedFontCost, scorePageCost } from './quality.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
+
+export type WidthTimings = Record<string, number | Record<string, number>>
+export type WidthMeasurement = {
+  width: number; error?: undefined; pageCount: number; rows: number; outside: unknown[]; overlaps: unknown[]
+  minimumRowGap?: number; naturalHeight?: number; totalCost: number
+  lineDensityVariation?: number; meanLineDensity?: number; lineStretchPenalty?: number; lastLineSlack?: number
+  lineStretchCost?: number; lineUniformityCost?: number; layoutCost?: number; fontSizeCost?: number; verticalCost?: number
+  meanRhythmicGap?: number; spacingUnevenCost?: number; spacingMeanUnevenCost?: number; spacingCrampedCost?: number; spacingExpandedCost?: number; spacingCost?: number
+  timings?: WidthTimings
+}
+export type WidthFailure = { width: number; error: string } & Partial<Record<Exclude<keyof WidthMeasurement, 'width' | 'error'>, never>>
+export type WidthCandidate = WidthMeasurement | WidthFailure
+export type WidthSearchStats = {
+  strategy: string; requests: number; verifiedWidths: number; skippedWidths: number[]
+  preparedWidths?: number; refinedWidths?: number; preparationPilotRows?: number
+}
+export type WidthSearchResult = { candidates: WidthCandidate[]; renderCache: WidthSearchStats }
+type MaybePromise<T> = T | Promise<T>
+export type MeasureWidth = (width: number, best: WidthMeasurement | null, policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>
+export type PreparedWidthCandidate = {
+  rowCount?: number; horizontalLowerBound?: number; lowerBound: () => number
+  complete: (policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>; dispose?: () => void
+}
+export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<PreparedWidthCandidate>
+export type WidthSearchOptions = {
+  signal?: AbortSignal; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
+  verify?: (width: number, measurement: WidthMeasurement) => MaybePromise<Partial<WidthMeasurement>>
+}
+type PendingWidth = { width: number; plan?: PreparedWidthCandidate; lower: number; refined?: boolean; completed?: boolean }
 
 const config = scoreLayoutConfig.pageWidth
 
@@ -9,61 +39,61 @@ const config = scoreLayoutConfig.pageWidth
 export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum = config.unit * config.maximumMultiple, widthStep = config.unit
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
 export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-6-v110-exact-adaptive-plans`
-const safe = c => !c.error && c.pageCount > 0 && !c.outside.length && !c.overlaps.length
-export function numberedLayoutScore(candidate) {
+export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length
+export function numberedLayoutScore(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>) {
   return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount))
 }
 // Both notations combine paper, spacing and font costs.
-export const compareWidthMeasurements = (a, b) => numberedLayoutScore(b) - numberedLayoutScore(a) || a.width - b.width
+export const compareWidthMeasurements = (a: WidthMeasurement, b: WidthMeasurement) => numberedLayoutScore(b) - numberedLayoutScore(a) || a.width - b.width
 
-export class WidthSearchPruned extends Error {}
+export class WidthSearchPruned extends Error { timings?: WidthTimings }
 
 // Nonnegative spacing and paper costs give a safe font-plus-page lower bound.
-export function widthQualityUpperBound(width) {
+export function widthQualityUpperBound(width: number) {
   return 1 / (1 + scoreNumberedFontCost(width))
 }
-export function widthCannotWin(width, best, minimumPageCount = 1) {
+export function widthCannotWin(width: number, best: Pick<WidthMeasurement, 'totalCost' | 'pageCount'> | null, minimumPageCount = 1) {
   return Boolean(best && 1 / (1 / widthQualityUpperBound(width) + scorePageCost(minimumPageCount)) < numberedLayoutScore(best))
 }
 
-export function chooseBestWidth(candidates) {
+export function chooseBestWidth(candidates: WidthCandidate[]) {
   // Minimize the combined cost; width is the deterministic final tie breaker.
-  return candidates.filter(c => safe(c)).sort(compareWidthMeasurements)[0] ?? null
+  return candidates.filter(isSafeWidthMeasurement).sort(compareWidthMeasurements)[0] ?? null
 }
 
 /** Cover every 6px interval unless an exact bound proves it cannot win. */
-export async function probeWidthCandidates(measure, { verify, signal, prune = false, candidatePolicy, prepareCandidate } = {}) {
+export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure })
-  const candidates = []
-  const skippedWidths = []
+  const candidates: WidthCandidate[] = []
+  const skippedWidths: number[] = []
   let requests = 0
-  let best = null
+  let best: WidthMeasurement | null = null
   let verifiedWidths = 0
-  const measureCandidate=(width,incumbent)=>measure(width,null,
+  const measureCandidate=(width: number,incumbent: WidthMeasurement | null)=>measure(width,null,
     prune && !verify && incumbent && candidatePolicy === exactScoreWidthPolicy
       ? {...candidatePolicy,widthBound:{width:incumbent.width,quality:numberedLayoutScore(incumbent)}}
       : candidatePolicy)
-  const probe = async width => {
+  const probe = async (width: number) => {
     signal?.throwIfAborted()
     requests++
-    let result
+    let result: WidthCandidate
     try {
-      result = { width, ...await measureCandidate(width, best) }
-      if (verify && safe(result)) {
+      result = Object.assign({ width }, await measureCandidate(width, best))
+      if (verify && isSafeWidthMeasurement(result)) {
         verifiedWidths++
         result = { ...result, ...await verify(width, result) }
       }
     } catch (error) {
       signal?.throwIfAborted()
       if (prune && !verify && error instanceof WidthSearchPruned) { skippedWidths.push(width); return }
-      result = { width, error: error.message }
+      result = { width, error: error instanceof Error ? error.message : String(error) }
     }
     signal?.throwIfAborted()
     candidates.push(result)
-    if (safe(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
+    if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
   }
-  const consider = async width => {
+  const consider = async (width: number) => {
     signal?.throwIfAborted()
     // Audits intentionally visit every original candidate, including losers.
     if (prune && !verify && widthCannotWin(width, best)) skippedWidths.push(width)
@@ -86,32 +116,32 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
  * Heuristics choose order only; every omitted width needs its own proof. */
-async function probePreparedWidths(prepare, { signal, candidatePolicy, measure }) {
-  const pending = [], candidates = [], skippedWidths = []
-  let best = null, requests = 0
+async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure }: { signal?: AbortSignal; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth }): Promise<WidthSearchResult> {
+  const pending: PendingWidth[] = [], candidates: WidthCandidate[] = [], skippedWidths: number[] = []
+  let best: WidthMeasurement | null = null, requests = 0
   const bound = () => best ? { width: best.width, quality: numberedLayoutScore(best) } : undefined
-  const cannotWin = item => {
+  const cannotWin = (item: PendingWidth) => {
     if (!best || !Number.isFinite(item.lower)) return false
     const scale = Math.max(1, Math.abs(item.lower), 1 / numberedLayoutScore(best))
     const optimistic = 1 / (1 + item.lower - 64 * Number.EPSILON * scale)
     return optimistic < numberedLayoutScore(best)
       || optimistic === numberedLayoutScore(best) && item.width >= best.width
   }
-  const complete = async item => {
+  const complete = async (item: PendingWidth) => {
     try {
       signal?.throwIfAborted()
       if (cannotWin(item) || widthCannotWin(item.width, best)) { skippedWidths.push(item.width); return }
       requests++
       try {
         const incumbent = bound()
-        const result = { width: item.width, ...await item.plan.complete(incumbent ? { ...candidatePolicy, widthBound: incumbent } : candidatePolicy) }
+        const result = Object.assign({ width: item.width }, await item.plan!.complete(incumbent ? { ...candidatePolicy, widthBound: incumbent } : candidatePolicy))
         signal?.throwIfAborted()
         candidates.push(result)
-        if (safe(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
+        if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) best = result
       } catch (error) {
         signal?.throwIfAborted()
         if (error instanceof WidthSearchPruned) skippedWidths.push(item.width)
-        else candidates.push({ width: item.width, error: error.message })
+        else candidates.push({ width: item.width, error: error instanceof Error ? error.message : String(error) })
       }
     } finally {
       // Completed and proven-losing widths must not retain suspended rows
@@ -131,21 +161,21 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy, measure }
       catch {
         signal?.throwIfAborted()
         // Optional preflight failure is not a rejection certificate.
-        await complete({ width, lower: -Infinity, plan: { complete: policy => measure(width, null, policy) } })
+        await complete({ width, lower: -Infinity, plan: { lowerBound: () => -Infinity, complete: policy => measure(width, null, policy) } })
         continue
       }
-      const item = { width, plan, lower: -Infinity, refined: false, completed: false }
+      const item: PendingWidth = { width, plan, lower: -Infinity, refined: false, completed: false }
       pending.push(item)
       // Long plans amortize global preparation. Short plans keep the usual
       // eager order and reuse the minimum-width plan already prepared here.
-      if (width === widthMinimum && plan.rowCount <= 32) {
+      if (width === widthMinimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
         const result = await probeWidthCandidates((candidateWidth, incumbent, policy) => candidateWidth === widthMinimum
           ? plan.complete(policy) : measure(candidateWidth, incumbent, policy), { signal, prune: true, candidatePolicy })
         return { ...result, renderCache: { ...result.renderCache, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {
         item.refined = plan.horizontalLowerBound === undefined
-        item.lower = item.refined ? plan.lowerBound() : plan.horizontalLowerBound
+        item.lower = item.refined ? plan.lowerBound() : plan.horizontalLowerBound!
       } catch {
         signal?.throwIfAborted()
         // Complete the exact prepared plan when an initial bound is unavailable.
@@ -157,9 +187,9 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy, measure }
     while (queue.length) {
       signal?.throwIfAborted()
       queue.sort((a, b) => a.lower - b.lower || a.width - b.width)
-      const item = queue.shift()
+      const item = queue.shift()!
       if (!cannotWin(item) && !widthCannotWin(item.width, best) && !item.refined) {
-        try { item.lower = item.plan.lowerBound() }
+        try { item.lower = item.plan!.lowerBound() }
         catch {
           signal?.throwIfAborted()
           // A failed bound is not proof that the exact layout is invalid.
@@ -179,7 +209,7 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy, measure }
 }
 
 /** Run the common discrete width search and reject a score with no safe candidate. */
-export async function selectBestWidth(measure, options) {
+export async function selectBestWidth(measure: MeasureWidth, options?: WidthSearchOptions) {
   const result = await probeWidthCandidates(measure, options)
   const best = chooseBestWidth(result.candidates)
   if (!best) {

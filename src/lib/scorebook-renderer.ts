@@ -3,7 +3,8 @@ import { NumberedTextMeasurementCache, NumberedLayoutTask, renderSharedPreparedN
 import { fitSharedScorePage, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { a4SourcePageHeight } from '@m3n/score-renderer/view'
 import type { prepareStaffScore, StaffMeasurementTask } from '@m3n/score-renderer/staff'
-import { measureNumberedWidth, type WidthTimings } from '@m3n/numbered-notation/width-measurement'
+import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
+import type { WidthTimings } from '@m3n/numbered-notation/layout'
 import { compareWidthMeasurements, numberedLayoutScore, type WidthMeasurement } from '@m3n/numbered-notation/layout'
 import type { NotationMode } from './renderer-settings'
 

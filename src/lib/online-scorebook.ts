@@ -1,6 +1,6 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import plan from '../../config/scorebook/editorial-plan.json'
-import type { WidthTimings } from '@m3n/numbered-notation/width-measurement'
+import type { WidthTimings } from '@m3n/numbered-notation/layout'
 import { inspectScorePages } from '@m3n/numbered-notation/audit'
 import { parseM3NDocument } from '@m3n/notation'
 import { prepareNumberedNotationFonts } from '@m3n/numbered-notation'
