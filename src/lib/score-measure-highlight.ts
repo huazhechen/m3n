@@ -49,7 +49,10 @@ export function addMeasureHighlight(measure: SVGGElement, className: string) {
 export function addInvalidMeasureHighlights(paper: HTMLElement, invalidMeasureIds: readonly string[]) {
   const invalidIds = new Set(invalidMeasureIds)
   paper.querySelectorAll<SVGGElement>('g.measure[id]').forEach((measure) => {
-    if (!invalidIds.has(measure.dataset.m3nMeasureId ?? measure.id)) return
+    if (!invalidIds.has(measure.dataset.m3nMeasureId ?? measure.id)) {
+      measure.querySelector(':scope > .measure-error-highlight')?.remove()
+      return
+    }
     addMeasureHighlight(measure, 'measure-error-highlight')
   })
 }

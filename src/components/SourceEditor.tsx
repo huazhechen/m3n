@@ -6,7 +6,7 @@ import { StreamLanguage, syntaxHighlighting, defaultHighlightStyle, bracketMatch
 import { autocompletion, completionKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
 import { setDiagnostics } from '@codemirror/lint'
-import { formatScoreDiagnostic, m3nDirectiveCompletions, m3nDirectiveEnd, lyricGroupEnd, type ScoreDiagnostic } from '@m3n/notation'
+import { formatScoreDiagnostic, m3nDirectiveCompletions, m3nDirectiveEnd, lyricGroupEnd, type ScoreDiagnostic, type M3NSyntaxTree } from '@m3n/notation'
 
 export type SourceEditorHandle = { select: (start: number, end?: number, focus?: boolean, options?: { scrollIntoView?: boolean }) => void; selection: () => number }
 type SourceEditorProps = {
@@ -18,6 +18,7 @@ type SourceEditorProps = {
   editorRef?: RefObject<SourceEditorHandle | null>
   readOnly?: boolean
   diagnostics?: ScoreDiagnostic[]
+  syntaxTree?: M3NSyntaxTree
   onCompositionStart?: () => void
   onCompositionEnd?: () => void
 }
@@ -54,7 +55,7 @@ export function SourceEditor(props: SourceEditorProps) {
       autocompletion({ override: [context => {
         const word = context.matchBefore(/\{[^}\s]*/)
         if (!word) return null
-        return { from: word.from + 1, options: m3nDirectiveCompletions(context.state.doc.toString(), context.pos).map(item => ({
+        return { from: word.from + 1, options: m3nDirectiveCompletions(context.state.doc.toString(), context.pos, latest.current.syntaxTree).map(item => ({
           label: item.label, type: 'keyword',
           apply(view: EditorView, _completion: unknown, from: number, to: number) {
             const closing = view.state.doc.sliceString(to, to + 1) === '}' ? 1 : 0

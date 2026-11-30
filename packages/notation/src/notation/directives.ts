@@ -1,3 +1,5 @@
+import { parseHarmonySymbol } from './harmony-syntax.js'
+
 export type M3NDirectiveDefinition = {
   name: string
   category: 'information' | 'state' | 'position' | 'interval' | 'postfix' | 'navigation'
@@ -5,12 +7,13 @@ export type M3NDirectiveDefinition = {
   contexts: readonly ('header' | 'melody' | 'bass')[]
   examples: readonly string[]
   canonical?: string
+  attachment?: { position: 'before' | 'after'; targets: readonly ('note' | 'chord')[] }
 }
 
 export const M3N_TEXT_METADATA = ['title', 'subtitle', 'singer', 'composer', 'lyricist', 'arranger', 'origin', 'copyright', 'note'] as const
 const music = ['melody', 'bass'] as const
 const opening = ['header', 'melody'] as const
-const definition = (name: string, category: M3NDirectiveDefinition['category'], parameter: M3NDirectiveDefinition['parameter'], contexts: M3NDirectiveDefinition['contexts'], examples = [name], canonical?: string): M3NDirectiveDefinition => ({ name, category, parameter, contexts, examples, canonical })
+const definition = (name: string, category: M3NDirectiveDefinition['category'], parameter: M3NDirectiveDefinition['parameter'], contexts: M3NDirectiveDefinition['contexts'], examples = [name], canonical?: string, attachment?: M3NDirectiveDefinition['attachment']): M3NDirectiveDefinition => ({ name, category, parameter, contexts, examples, canonical, attachment })
 
 /** Vocabulary, parameter forms, scope and canonical aliases shared by all syntax consumers. */
 export const M3N_DIRECTIVE_DEFINITIONS: readonly M3NDirectiveDefinition[] = [
@@ -29,8 +32,8 @@ export const M3N_DIRECTIVE_DEFINITIONS: readonly M3NDirectiveDefinition[] = [
   ...['lg', '8va', '8vb', 'inst'].map(name => definition(name, 'interval', 'none', music)),
   ...['accel', 'rit'].map(name => definition(name, 'interval', 'positive-integer', ['melody'], [`${name}=${name === 'accel' ? 120 : 80}`])),
   ...['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'].map(name => definition(name, 'state', 'none', music)),
-  ...['arp', 'tr', 'prall', 'str', 'brk', 'tip', 'hold', 'fermata', 'breath', 'f1', 'f2', 'f3', 'f4', 'f5'].map(name => definition(name, 'postfix', 'none', music)),
-  definition('sfz', 'position', 'none', music),
+  ...['arp', 'tr', 'prall', 'str', 'brk', 'tip', 'hold', 'fermata', 'breath', 'f1', 'f2', 'f3', 'f4', 'f5'].map(name => definition(name, 'postfix', 'none', music, [name], undefined, { position: 'after', targets: name === 'arp' ? ['chord'] : ['note', 'chord'] })),
+  definition('sfz', 'position', 'none', music, ['sfz'], undefined, { position: 'before', targets: ['note', 'chord'] }),
   ...['segno', 'ds', 'dc', 'fine', 'tocoda', 'coda'].map(name => definition(name, 'navigation', 'none', ['melody'])),
 ]
 export const m3nDirectiveDefinitions = new Map(M3N_DIRECTIVE_DEFINITIONS.map(definition => [definition.name, definition]))
@@ -39,6 +42,23 @@ export const M3N_INFO_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(defi
 export const M3N_INTERVAL_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'interval').map(definition => definition.name))
 export const M3N_DYNAMIC_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'state' && definition.parameter === 'none').map(definition => definition.name))
 export const M3N_POSTFIX_DIRECTIVES = new Set(M3N_DIRECTIVE_DEFINITIONS.filter(definition => definition.category === 'postfix').map(definition => definition.name))
+
+/** Scalar parameter rules. Order entries and musical placement require domain validation. */
+export function isM3NDirectiveParameterValid(name: string, value: string | undefined): boolean {
+  const parameter = m3nDirectiveDefinitions.get(name)?.parameter
+  switch (parameter) {
+    case 'text': return !decodeM3NText(value ?? '').error
+    case 'integer': return /^-?\d+$/.test(value ?? '')
+    case 'positive-integer': return /^\d+$/.test(value ?? '') && Number.isSafeInteger(Number(value)) && Number(value) > 0
+    case 'boolean': return value === 'true' || value === 'false'
+    case 'key': return (value ?? '').split(',').every(key => /^([A-G](?:#|b)?)(dor|phr|lyd|mix|m|loc)?$/.test(key.trim()))
+    case 'chord': return !!parseHarmonySymbol(value ?? '')
+    case 'display': return value === undefined || value === 'text'
+    case 'none': return value === undefined
+    case 'order': return true // Names, visits and transposition depend on the section graph.
+    default: return false
+  }
+}
 
 export function decodeM3NText(raw: string): { value?: string; error?: string } {
   if (!raw.startsWith('"')) return { error: '文字值必须使用双引号' }

@@ -64,3 +64,47 @@ it.each([['{interlude} |', 1], ['{rest=3} |', 4]])('locates lyrics after %s with
   expect(diagnostic.message).toContain(`第 ${measure} 小节`)
   expect(formatScoreDiagnostic(diagnostic)).toBe(diagnostic.message)
 })
+
+it.each([
+  ['1 | 2 | 3 |||', String.raw`春 风 \q`, 3],
+  ['1~ | 1 | 2 |||', String.raw`春 \q`, 3],
+  ['1~ | 1 | 2 |||', String.raw`春 +\q 风`, 2],
+  ['1 | {inst}2{/inst} | 3 |||', String.raw`春 \q`, 3],
+  ['{rest=3} | 1 | 2 |||', String.raw`春 \q`, 5],
+  ['([1 2 3:2]) | 4 |||', String.raw`春 风 来 \q`, 2],
+])('locates unbarred lyric items using engraved targets: %s', (melody, lyric, measure) => {
+  const source = `{1/4}\nN: ${melody}\nL: ${lyric}`
+  const diagnostic = analyzeM3N(source).diagnostics.find(item => item.code === 'M3N_LYRIC_ESCAPE')!
+  expect(diagnostic.location?.measure).toBe(measure)
+})
+
+it('locates numbered repeat lyrics independently', () => {
+  const source = String.raw`{1/4}
+N: ||: 1 | 2 :|||
+L1: 春 \q
+L2: 风 \q`
+  const analysis = analyzeM3N(source)
+  expect(analysis.diagnostics.filter(item => item.code === 'M3N_LYRIC_ESCAPE').map(item => item.location?.measure)).toEqual([2, 2])
+})
+
+it('limits a barred alignment warning to the affected lyric measure', () => {
+  const source = '{1/4}\nN: 1 | 2 |||\nL: 春 | 风来'
+  const diagnostic = analyzeM3N(source).diagnostics.find(item => item.code === 'M3N_LYRIC_ALIGNMENT')!
+  expect(diagnostic.location?.measure).toBe(2)
+  expect(source.slice(diagnostic.range!.start, diagnostic.range!.end)).toBe('风来')
+})
+
+it('reports a range when an excess unbarred item has no musical target', () => {
+  const source = String.raw`{1/4}
+N: 1 | 2 |||
+L: 春 风 \q`
+  const diagnostic = analyzeM3N(source).diagnostics.find(item => item.code === 'M3N_LYRIC_ESCAPE')!
+  expect(diagnostic.location).toMatchObject({ measure: 1, measureEnd: 2 })
+})
+
+
+it('keeps a whole-phrase range when unbarred lyrics are missing items', () => {
+  const source = '{1/4}\nN: 1 | 2 | 3 |||\nL: 春 // missing two syllables'
+  const diagnostic = analyzeM3N(source).diagnostics.find(item => item.code === 'M3N_LYRIC_ALIGNMENT')!
+  expect(diagnostic.location).toMatchObject({ measure: 1, measureEnd: 3 })
+})

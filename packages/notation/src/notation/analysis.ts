@@ -24,13 +24,14 @@ export function analyzeM3N(source: string): M3NAnalysis {
   const syntaxTree = parseM3NSyntaxTree(source)
   const projection = projectM3NDocument(source, syntaxTree)
   const score = parseM3NDocument(source, projection)
-  const diagnostics = validateM3NDiagnostics(source, {}, score, { syntaxTree, projection })
+  const interaction = deriveScoreInteraction(score)
+  const diagnostics = validateM3NDiagnostics(source, {}, score, { syntaxTree, projection, interaction })
   return {
     source,
     syntaxTree,
     projection,
     score,
-    interaction: deriveScoreInteraction(score),
+    interaction,
     diagnostics,
     invalidMeasureIds: invalidMeasureIds(source, score, diagnostics),
   }

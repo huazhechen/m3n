@@ -148,6 +148,7 @@ export function NotationEditor({
       )}
       <EditorSplit source={<SourceEditor
           editorRef={textareaRef}
+          syntaxTree={analysis.syntaxTree}
           diagnostics={analysis.source === source ? analysis.diagnostics : undefined}
           value={source}
           ariaLabel="M3N source"

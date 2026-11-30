@@ -1,4 +1,4 @@
-import { decodeM3NText, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES, M3N_POSTFIX_DIRECTIVES, m3nDirectiveDefinitions } from './notation/directives.js'
+import { decodeM3NText, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES, M3N_POSTFIX_DIRECTIVES, m3nDirectiveDefinitions, isM3NDirectiveParameterValid } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { parseM3NGrace, parseM3NGroupPitches, parseM3NTupletPitches } from './notation/m3n-groups.js'
 import { durationInBeats, keyModeIntervals, parseKey, parseM3NNote } from './notation/m3n-primitives.js'
@@ -182,20 +182,17 @@ function parseBody(
         if (current.events.length === 0) current.breakBefore = true
         else current.breakAfter = true
       }
-      const [directiveName = '', directiveValue] = value.split('=')
+      const separator = value.indexOf('=')
+      const directiveName = separator < 0 ? value : value.slice(0, separator)
+      const directiveValue = separator < 0 ? undefined : value.slice(separator + 1)
       const intervalDefinition = m3nDirectiveDefinitions.get(directiveName)
-      if (M3N_INTERVAL_DIRECTIVES.has(directiveName) && (intervalDefinition?.parameter === 'positive-integer' ? /^\d+$/.test(directiveValue ?? '') : directiveValue === undefined || directiveValue === 'text')) {
-        const ramp = /^(accel|rit)=(\d+)$/.exec(value)
-        const [intervalName, display] = value.split('=')
-        const kind = intervalDefinition?.canonical ?? intervalName
+      if (M3N_INTERVAL_DIRECTIVES.has(directiveName) && isM3NDirectiveParameterValid(directiveName, directiveValue)) {
+        const kind = intervalDefinition?.canonical ?? directiveName
         const interval: ScoreInterval = { id: intervals.length + 1, staff, kind: kind as ScoreInterval['kind'] }
-        if (display === 'text') interval.display = 'text'
-        if (ramp) {
-          interval.kind = ramp[1] as 'accel' | 'rit'
-          interval.tempoTarget = Number(ramp[2])
-        }
+        if (directiveValue === 'text') interval.display = 'text'
+        if (intervalDefinition?.parameter === 'positive-integer') interval.tempoTarget = Number(directiveValue)
         intervals.push(interval)
-        structureStack.push({ name: intervalName!, interval })
+        structureStack.push({ name: directiveName, interval })
         lastEvent = undefined
       } else if (M3N_DYNAMIC_DIRECTIVES.has(value)) {
         currentDynamic = value

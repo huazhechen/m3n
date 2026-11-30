@@ -88,3 +88,28 @@ it('cancels a pending notation switch so its result cannot restore the discarded
   expect(paper.querySelectorAll('svg')).toHaveLength(1)
   expect(mocks.render).toHaveBeenCalledTimes(3)
 })
+
+it.each(['movable', 'staff'] as const)('updates diagnostic overlays without re-engraving %s notation', async notationMode => {
+  localStorage.setItem('m3n:notation-mode', notationMode)
+  const { score, interaction } = analyzeM3N('{1/4}\nN: 1 |||')
+  const show = (invalidMeasureIds: string[]) => root.render(createElement(ScoreRenderer, { scoreDocument: score, sourceMap: interaction.sourceMap, invalidMeasureIds }))
+  await act(async () => show([]))
+  const latest = pending.at(-1)!
+  // A diagnostic can arrive while engraving is still pending.
+  const calls = mocks.render.mock.calls.length
+  await act(async () => show(['m3n-measure-1-1']))
+  expect(latest.input.signal?.aborted).toBe(false)
+  expect(mocks.render).toHaveBeenCalledTimes(calls)
+  const finish = latest.finish
+  latest.finish = width => {
+    finish(width)
+    const paper = host.querySelector('.score-paper')!
+    paper.querySelector('svg')!.innerHTML = '<g class="measure" id="m3n-measure-1-1" data-m3n-ink-bounds="0 0 100 40"></g>'
+  }
+  await act(async () => latest.finish(600))
+  const measure = host.querySelector('g.measure')!
+  expect(measure.querySelector('.measure-error-highlight')).not.toBeNull()
+  await act(async () => show([]))
+  expect(measure.querySelector('.measure-error-highlight')).toBeNull()
+  expect(mocks.render).toHaveBeenCalledTimes(calls)
+})

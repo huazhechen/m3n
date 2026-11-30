@@ -1,5 +1,6 @@
+import type { ScoreInteraction } from './notation/score-interaction.js'
 import { locateScoreDiagnostics } from './notation/diagnostic-locations.js'
-import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText } from './notation/directives.js'
+import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText, isM3NDirectiveParameterValid, m3nDirectiveDefinitions } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { validateSectionOrder } from './notation/section-order.js'
 import { durationInBeats } from './notation/m3n-primitives.js' 
@@ -16,7 +17,7 @@ import type { ScoreDocument } from './notation/score-document.js'
 import { validateScoreDocument } from './notation/score-rules.js'
 import { validateM3NSyntaxTree } from './notation/syntax-rules.js'
 import { type M3NSyntaxTree } from './notation/syntax-tree.js'
-import { harmonyTokens, parseHarmonySymbol } from './notation/harmony-syntax.js'
+import { harmonyTokens } from './notation/harmony-syntax.js'
 
 type Meter = { beats: number; beatValue: number }
 type Settings = { key: string; meter: Meter; tempo: number | null }
@@ -47,8 +48,6 @@ type Block = {
 }
 
 const INTERVAL_FLAGS = new Set([...M3N_INTERVAL_DIRECTIVES].filter(name => name !== 'accel' && name !== 'rit'))
-
-const KEY_PATTERN = /^([A-G](?:#|b)?)(dor|phr|lyd|mix|m|loc)?$/
 
 function lineMessage(token: Token, message: string) {
   const content = token.content ?? token.raw
@@ -239,7 +238,8 @@ function validateBody(
     unit.currentHasAtom = true
     elapsedBeats += duration
 
-    const eligible = atom.kind === 'note' || atom.kind === 'harmony'
+    const eligible = m3nDirectiveDefinitions.get('sfz')?.attachment?.targets
+      .some(target => target === (atom.kind === 'harmony' ? 'chord' : atom.kind))
     if (pendingSfz) {
       if (!eligible) diagnostics.push(lineMessage(pendingSfz, 'sfz 后方第一个元素必须是有音高的普通音符或和音组'))
       pendingSfz = null
@@ -331,11 +331,12 @@ function validateBody(
         diagnostics.push(diagnostic)
       }
       const value = textValue ? textValue.value ?? '' : rawValue
+      const allowedInStaff = !bass || m3nDirectiveDefinitions.get(name)?.contexts.includes('bass')
       const isInfo = INFO_FIELDS.has(name)
       const isPostfix = POSTFIX_FLAGS.has(content) || /^(?:ac|ap)\(/.test(content)
       if (isPostfix) {
         if (!postfixTarget || (postfixTarget === 'tuplet' && !/^(?:ac|ap)\(/.test(content))) diagnostics.push(lineMessage(token, '后置指令必须紧跟有音高的普通音符、和音组或同目标的后置指令'))
-        else if (content === 'arp' && postfixTarget !== 'harmony') diagnostics.push(lineMessage(token, '琶音只能附在和音组之后'))
+        else if (!/^(?:ac|ap)\(/.test(content) && !m3nDirectiveDefinitions.get(name)?.attachment?.targets.some(target => target === (postfixTarget === 'harmony' ? 'chord' : postfixTarget))) diagnostics.push(lineMessage(token, '琶音只能附在和音组之后'))
       } else if (content === 'sfz') {
         invalidatePostfix()
         if (pendingSfz) diagnostics.push(lineMessage(token, 'sfz 不能连续叠加'))
@@ -345,26 +346,26 @@ function validateBody(
       }
 
       if (isInfo) {
-        if (bass) diagnostics.push(lineMessage(token, '低音谱表内不能声明乐谱信息'))
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能声明乐谱信息'))
         if (firstMusicSeen) diagnostics.push(lineMessage(token, '乐谱信息必须写在第一个音乐原子之前'))
         if (infoSeen.has(name)) diagnostics.push(lineMessage(token, `乐谱信息重复声明：${name}`))
         infoSeen.add(name)
         if (!textValue?.error && value.length === 0) diagnostics.push(lineMessage(token, `乐谱信息值不能为空：${name}`))
-        if (name === 'transpose' && !/^-?\d+$/.test(value)) diagnostics.push(lineMessage(token, 'transpose 必须是整数'))
+        if (name === 'transpose' && !isM3NDirectiveParameterValid(name, value)) diagnostics.push(lineMessage(token, 'transpose 必须是整数'))
         continue
       }
 
       if (name === 'key') {
         const keys = value.split(',').map(key => key.trim())
         if (keys.length > 1 && (unit.currentHasAtom || unit.multiRestPendingBar)) diagnostics.push(lineMessage(token, '分遍调号必须写在小节开头'))
-        if (!keys.every(key => KEY_PATTERN.test(key))) diagnostics.push(lineMessage(token, `调号格式非法：${value}`))
+        if (!isM3NDirectiveParameterValid(name, value)) diagnostics.push(lineMessage(token, `调号格式非法：${value}`))
         else {
           const changed = settings.key !== keys[0]
           settings.key = keys[0]!
           if (!firstMusicSeen) bodyInitial.key = keys[0]!
           if (!bass && changed) settingEvents.push({ beat: elapsedBeats, kind: 'key', value })
         }
-        if (bass) diagnostics.push(lineMessage(token, '低音谱表内不能声明调号'))
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能声明调号'))
         continue
       }
 
@@ -398,14 +399,14 @@ function validateBody(
 
       if (name === 'accel' || name === 'rit') {
         const tempo = Number(value)
-        const validTarget = /^\d+$/.test(value) && Number.isSafeInteger(tempo) && tempo > 0
-        if (bass) diagnostics.push(lineMessage(token, '低音谱表内不能声明渐快或渐慢'))
+        const validTarget = isM3NDirectiveParameterValid(name, value)
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能声明渐快或渐慢'))
         blocks.push({ name, line: token.line, tempoTarget: validTarget ? tempo : undefined })
         continue
       }
 
-      if (/^(?:segno|ds|dc|fine|tocoda|coda)$/.test(content)) {
-        if (bass) diagnostics.push(lineMessage(token, '低音谱表内不能使用反复导航标记'))
+      if (m3nDirectiveDefinitions.get(content)?.category === 'navigation') {
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能使用反复导航标记'))
         if (content === 'coda' && (unit.currentHasAtom || unit.multiRestPendingBar)) diagnostics.push(lineMessage(token, 'Coda 必须写在小节开头'))
         if (content === 'segno') segnoCount += 1
         if (content === 'ds' || content === 'dc') jumpCount += 1
@@ -415,15 +416,15 @@ function validateBody(
       }
 
       if (name === 'chord') {
-        if (!parseHarmonySymbol(value)) diagnostics.push(lineMessage(token, `和弦标记值非法：${value}`))
-        if (bass) diagnostics.push(lineMessage(token, '低音谱表内不能使用和弦标记'))
+        if (!isM3NDirectiveParameterValid(name, value)) diagnostics.push(lineMessage(token, `和弦标记值非法：${value}`))
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能使用和弦标记'))
         continue
       }
 
       if (name === 'interlude') {
         rejectPendingSfz(token)
         if (value || content !== 'interlude') diagnostics.push(lineMessage(token, 'interlude 不接受参数'))
-        if (bass) diagnostics.push(lineMessage(token, '不定长间奏只在旋律行声明，作用于所有声部'))
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '不定长间奏只在旋律行声明，作用于所有声部'))
         if (parens.length) diagnostics.push(lineMessage(token, '不定长间奏不能使用圆括号修饰'))
         if (blocks.length) diagnostics.push(lineMessage(token, '区间不能跨越不定长间奏'))
         if (unit.currentHasAtom) diagnostics.push(lineMessage(token, '不定长间奏必须独占一个小节位置'))
@@ -437,7 +438,7 @@ function validateBody(
         if (unit.interludePendingBar) diagnostics.push(lineMessage(token, '不定长间奏必须独占一个小节位置'))
         applyInheritedSettings()
         const count = Number(value)
-        if (!/^\d+$/.test(value) || !Number.isSafeInteger(count) || count <= 0) {
+        if (!isM3NDirectiveParameterValid(name, value)) {
           diagnostics.push(lineMessage(token, '多小节休止值必须是正整数'))
           continue
         }
@@ -453,7 +454,7 @@ function validateBody(
       }
 
       if (INTERVAL_FLAGS.has(name)) {
-        if (value && !((name === 'cresc' || name === 'decres' || name === 'dim') && value === 'text')) {
+        if (value && !isM3NDirectiveParameterValid(name, value)) {
           diagnostics.push(lineMessage(token, `区间指令 {${name}} 不支持参数：${value}`))
           continue
         }
@@ -482,7 +483,7 @@ function validateBody(
 
       if (POSTFIX_FLAGS.has(content) || DYNAMICS.has(content) || content === 'sfz') continue
       if (content === 'br') {
-        if (bass) diagnostics.push(lineMessage(token, '低音谱表内不能使用 br'))
+        if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能使用 br'))
         continue
       }
       if (name === 'text' || name === 'expression') {
@@ -622,8 +623,8 @@ function validateLyricMeasureAlignment(
     const targets = measureTargets[index] ?? []
     const items = parseLyricItems(measure.text, measure.start)
     const expected = targets.filter((target) => !target.tied).length + items.filter((item) => item.forceTiedTarget).length
-    if (items.length !== expected) diagnostics.push(phraseDiagnostic('M3N_LYRIC_ALIGNMENT', `第 ${phrase.line} 行：歌词第 ${index + 1} 小节对位数量不匹配：乐句第 ${pass} 遍需要 ${expected} 项，实际 ${items.length} 项`, lyric, 'warning'))
-    if (hasForcedLyricOutsideTiedTarget(items, targets)) diagnostics.push(phraseDiagnostic('M3N_LYRIC_ALIGNMENT', `第 ${phrase.line} 行：乐句第 ${pass} 遍歌词第 ${index + 1} 小节的 +歌词项不位于延音目标`, lyric, 'warning'))
+    if (items.length !== expected) diagnostics.push(phraseDiagnostic('M3N_LYRIC_ALIGNMENT', `第 ${phrase.line} 行：歌词第 ${index + 1} 小节对位数量不匹配：乐句第 ${pass} 遍需要 ${expected} 项，实际 ${items.length} 项`, measure, 'warning'))
+    if (hasForcedLyricOutsideTiedTarget(items, targets)) diagnostics.push(phraseDiagnostic('M3N_LYRIC_ALIGNMENT', `第 ${phrase.line} 行：乐句第 ${pass} 遍歌词第 ${index + 1} 小节的 +歌词项不位于延音目标`, measure, 'warning'))
   }
 }
 
@@ -913,7 +914,7 @@ function validateSourceRules(tree: M3NSyntaxTree, structure: M3NDocumentStructur
   }
   return [...new Map(diagnostics.map((diagnostic) => [`${diagnostic.code}:${diagnostic.message}`, diagnostic])).values()]
 }
-type ValidationContext = { document?: ScoreDocument; projection?: M3NDocumentProjection; syntaxTree?: M3NSyntaxTree }
+type ValidationContext = { interaction?: ScoreInteraction; document?: ScoreDocument; projection?: M3NDocumentProjection; syntaxTree?: M3NSyntaxTree }
 
 function validationResult(source: string, options: { skipBeatValidation?: boolean }, context: ValidationContext = {}) {
   const projected = context.projection ?? projectM3NDocument(source, context.syntaxTree)
@@ -946,7 +947,7 @@ function validationResult(source: string, options: { skipBeatValidation?: boolea
     ...harmonyDiagnostics,
     ...lyricDiagnostics,
   ]
-  return locateScoreDiagnostics([...projected.structure.diagnostics, ...sourceDiagnostics, ...escapeDiagnostics, ...syntaxDiagnostics, ...scoreDiagnostics.filter(diagnostic => !diagnostic.code.startsWith('M3N_METER_') || !causedByBrokenRow(diagnostic)), ...validateSectionOrder(parsed, projected)], source, parsed, projected)
+  return locateScoreDiagnostics([...projected.structure.diagnostics, ...sourceDiagnostics, ...escapeDiagnostics, ...syntaxDiagnostics, ...scoreDiagnostics.filter(diagnostic => !diagnostic.code.startsWith('M3N_METER_') || !causedByBrokenRow(diagnostic)), ...validateSectionOrder(parsed, projected)], source, parsed, projected, context.interaction)
 }
 
 export function validateM3NDiagnostics(source: string, options: { skipBeatValidation?: boolean } = {}, document?: ScoreDocument, context: Omit<ValidationContext, 'document'> = {}): ScoreDiagnostic[] {

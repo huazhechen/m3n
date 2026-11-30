@@ -49,6 +49,11 @@ export function useScoreLayout({ paperRef, scoreDocument, scoreId, fontScope, sy
       zoomRef.current = null
     }
   }, [scoreId])
+  const invalidMeasureIdsRef = useRef(invalidMeasureIds)
+  useLayoutEffect(() => {
+    invalidMeasureIdsRef.current = invalidMeasureIds
+    if (paperRef.current) addInvalidMeasureHighlights(paperRef.current, invalidMeasureIds)
+  }, [paperRef, invalidMeasureIds])
   const hasRenderedRef = useRef(false)
   const manualWidthRef = useRef(false)
   const autoWidthSelectionRef = useRef<{ scoreDocument: ScoreDocument; settings: string; width: number } | null>(null)
@@ -138,7 +143,7 @@ export function useScoreLayout({ paperRef, scoreDocument, scoreId, fontScope, sy
           area.setAttribute('pointer-events', 'all')
           measure.prepend(area)
         })
-        addInvalidMeasureHighlights(paper, invalidMeasureIds)
+        addInvalidMeasureHighlights(paper, invalidMeasureIdsRef.current)
         restoreAfterLayoutRef.current()
         setMessage(message)
         hasRenderedRef.current = true
@@ -157,7 +162,7 @@ export function useScoreLayout({ paperRef, scoreDocument, scoreId, fontScope, sy
     })()
 
     return () => controller.abort()
-  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, invalidMeasureIds, previewWidth, renderMode, requestedWidth, scoreDocument, measureNumbers, notationMode, playbackTranspose, tempoScale])
+  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, measureNumbers, notationMode, playbackTranspose, tempoScale])
 
   useEffect(() => {
     const paper = paperRef.current

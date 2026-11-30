@@ -2,9 +2,10 @@ import { formatScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js'
 import type { ScoreDocument, ScoreMeasure } from './score-document.js'
 import type { M3NDocumentProjection } from './m3n-document.js'
 import { lyricBarOffsets } from './lyrics.js'
+import { deriveScoreInteraction, type ScoreInteraction } from './score-interaction.js'
 
 /** Written measure numbers agree with engraving: rests advance N bars; interludes are unnumbered. */
-export function locateScoreDiagnostics(diagnostics: ScoreDiagnostic[], source: string, document: ScoreDocument, projection: M3NDocumentProjection): ScoreDiagnostic[] {
+export function locateScoreDiagnostics(diagnostics: ScoreDiagnostic[], source: string, document: ScoreDocument, projection: M3NDocumentProjection, interaction?: ScoreInteraction): ScoreDiagnostic[] {
   if (!diagnostics.length) return diagnostics
   const melody = document.parts.get('score')?.melody ?? []
   const numbers = new Map<ScoreMeasure, number>()
@@ -26,6 +27,18 @@ export function locateScoreDiagnostics(diagnostics: ScoreDiagnostic[], source: s
   }
   const phrasesByStart = new Map(projection.structure.sections.flatMap(section => section.phrases.flatMap(phrase =>
     [phrase.melody, phrase.bass, phrase.harmony, ...phrase.lyrics].flatMap(item => item ? [[item.start, phrase] as const] : []))))
+  let lyricLocations: Array<{ start: number; end: number; measure: number }> | undefined
+  const locateLyric = (start: number, end: number) => {
+    if (!lyricLocations) {
+      const lyricsByEvent = (interaction ??= deriveScoreInteraction(document)).lyricsByEvent
+      lyricLocations = melody.flatMap(measure => {
+        const number = numbers.get(measure)
+        return number === undefined ? [] : measure.events.flatMap(event => (lyricsByEvent.get(event) ?? [])
+          .map(lyric => ({ start: lyric.sourceStart, end: lyric.sourceEnd, measure: number })))
+      })
+    }
+    return lyricLocations.filter(item => item.start < end && start < item.end).map(item => item.measure)
+  }
   return diagnostics.map(diagnostic => {
     if (!diagnostic.range) return diagnostic
     const offset = diagnostic.range.start
@@ -42,6 +55,16 @@ export function locateScoreDiagnostics(diagnostics: ScoreDiagnostic[], source: s
         const local = bars.filter(bar => row.contentStart + bar < offset).length
         location.measure = numbers.get(targets[local]!)
         if (diagnostic.range.end >= row.end && targets.length > local + 1) location.measureEnd = numbers.get(targets.at(-1)!)
+        if (row.kind === 'lyrics' && !bars.length) {
+          const mapped = diagnostic.code === 'M3N_LYRIC_ALIGNMENT' ? [] : locateLyric(diagnostic.range.start, diagnostic.range.end)
+          if (mapped.length) {
+            location.measure = Math.min(...mapped)
+            location.measureEnd = Math.max(...mapped)
+          } else {
+            // An unassigned item has no unique target; report the phrase range.
+            location.measureEnd = numbers.get(targets.at(-1)!)
+          }
+        }
       } else {
         const staffMeasures = row.kind === 'bass' ? document.parts.get('score')?.bass ?? [] : melody
         const localMeasures = staffMeasures.filter(measure => measure.events.some(event => event.sourceStart >= row.contentStart && event.sourceStart < row.end)
@@ -51,7 +74,7 @@ export function locateScoreDiagnostics(diagnostics: ScoreDiagnostic[], source: s
       }
     }
     const related = diagnostic.related?.map(item => {
-      const located = locateScoreDiagnostics([{ code: 'M3N_RELATED', severity: 'error', message: item.message, range: item.range }], source, document, projection)[0]!
+      const located = locateScoreDiagnostics([{ code: 'M3N_RELATED', severity: 'error', message: item.message, range: item.range }], source, document, projection, interaction)[0]!
       return { ...item, message: formatScoreDiagnostic(located) }
     })
     const located: ScoreDiagnostic = { ...diagnostic, location, ...(related ? { related } : {}) }
