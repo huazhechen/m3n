@@ -42,9 +42,13 @@ it('keeps an entire accented bar looping without JS timers or animation callback
   expect(source.loop).toBe(true)
   expect(source.buffer.duration).toBe(1.5)
   const data = source.buffer.getChannelData()
-  for (const [offset, frequency] of [[0, 1500], [24000, 900], [48000, 1500]]) {
-    expect(data[offset! + 503]).toBeCloseTo(Math.sin(2 * Math.PI * frequency! * (503 / context.sampleRate)), 5)
-    expect(data[offset! + 5000]).toBe(0)
+  const energy = (offset: number) => data.slice(offset, offset + 7680).reduce((sum, sample) => sum + sample * sample, 0)
+  expect(energy(0)).toBeGreaterThan(1)
+  expect(energy(24000)).toBeGreaterThan(1)
+  expect(data.slice(0, 24000)).toEqual(data.slice(48000, 72000))
+  expect(data.slice(0, 7680)).not.toEqual(data.slice(24000, 31680))
+  for (const offset of [0, 24000, 48000]) {
+    expect(data.slice(offset + 7680, offset + 24000).every(sample => sample === 0)).toBe(true)
   }
   // Simulate a minute without any main-thread callback: audio keeps looping.
   context.currentTime = 60.03

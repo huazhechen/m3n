@@ -1,16 +1,16 @@
+import { metronomeSamples } from '@m3n/score-renderer/metronome-samples'
+
 export type BeatSound = 'strong' | 'weak' | 'silent'
 export type MetronomeSettings = { bpm: number; accents: BeatSound[] }
 
 export function fillMetronomeBar(data: Float32Array, settings: MetronomeSettings, sampleRate: number) {
   const beatFrames = Math.round(sampleRate * 60 / settings.bpm)
+  const samples = metronomeSamples(sampleRate)
   for (let beat = 0; beat < settings.accents.length; beat++) {
-    if (settings.accents[beat] === 'silent') continue
-    const frequency = settings.accents[beat] === 'strong' ? 1500 : 900
-    for (let frame = 0; frame < Math.min(beatFrames, Math.ceil(.085 * sampleRate)); frame++) {
-      const seconds = frame / sampleRate
-      const gain = seconds < .002 ? seconds / .002 : seconds < .02 ? 1 : Math.pow(.001, (Math.min(seconds, .08) - .02) / .06)
-      data[beat * beatFrames + frame] = Math.sin(2 * Math.PI * frequency * seconds) * gain
-    }
+    const accent = settings.accents[beat]
+    if (!accent || accent === 'silent') continue
+    const sample = samples[accent]
+    data.set(sample.subarray(0, Math.min(sample.length, beatFrames)), beat * beatFrames)
   }
 }
 

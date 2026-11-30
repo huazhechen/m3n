@@ -7,6 +7,10 @@
     "dist"
   ],
   "exports": {
+    "./metronome-samples": {
+      "types": "./dist/metronome-samples.d.ts",
+      "import": "./dist/metronome-samples.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

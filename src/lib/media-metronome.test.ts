@@ -42,12 +42,32 @@ it('encodes audible strong/weak beats and exactly silent beats in native PCM med
   expect(beatDuration).toBe(.5)
   expect(view.getUint32(24, true)).toBe(24000)
   expect(view.getUint32(40, true)).toBe(60 * 24000 * 2)
-  for (const [beat, frequency] of [[0, 1500], [1, 900]]) {
-    expect(view.getInt16(44 + (beat! * 12000 + 251) * 2, true)).toBe(Math.round(Math.sin(2 * Math.PI * frequency! * 251 / 24000) * 32767))
+  const peaks: number[] = []
+  for (const beat of [0, 1]) {
+    let energy = 0, peak = 0
+    for (let frame = 0; frame < 12000; frame++) {
+      const sample = view.getInt16(44 + (beat * 12000 + frame) * 2, true) / 32768
+      energy += sample * sample
+      peak = Math.max(peak, Math.abs(sample))
+      if (frame >= 3840) expect(sample).toBe(0)
+    }
+    expect(energy).toBeGreaterThan(1)
+    peaks.push(peak)
   }
+  expect(peaks[0]).toBeGreaterThan(peaks[1]!)
   for (let frame = 24000; frame < 36000; frame++) expect(view.getInt16(44 + frame * 2, true)).toBe(0)
   // Every bar repeats exactly, including the silent beat.
   for (let frame = 0; frame < 36000; frame += 113) expect(view.getInt16(44 + frame * 2, true)).toBe(view.getInt16(44 + (frame + 36000) * 2, true))
+})
+
+it('keeps silent beats empty at the maximum tempo without cutting the preceding hit', async () => {
+  const { blob, beatDuration } = metronomeWave({ bpm: 360, accents: ['strong', 'silent', 'weak'] })
+  const view = new DataView(await blob.arrayBuffer())
+  expect(beatDuration).toBe(1 / 6)
+  const sample = (frame: number) => view.getInt16(44 + frame * 2, true)
+  for (let frame = 4000; frame < 8000; frame++) expect(sample(frame)).toBe(0)
+  expect(Array.from({ length: 3840 }, (_, frame) => sample(frame)).some(value => value !== 0)).toBe(true)
+  expect(Array.from({ length: 3840 }, (_, frame) => sample(frame + 8000)).some(value => value !== 0)).toBe(true)
 })
 
 it.each([

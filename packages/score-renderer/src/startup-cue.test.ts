@@ -5,11 +5,10 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(0); vi.stubGlobal('windo
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 const setup = () => {
   const starts: number[] = []
-  const parameter = () => ({ setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} })
   const context = {
-    get currentTime() { return Date.now() / 1000 }, destination: {},
-    createOscillator: () => ({ frequency: parameter(), connect() {}, disconnect() {}, addEventListener() {}, start(at: number) { starts.push(at) }, stop() {} }),
-    createGain: () => ({ gain: parameter(), connect() {}, disconnect() {} }),
+    get currentTime() { return Date.now() / 1000 }, sampleRate: 48000, destination: {},
+    createBuffer: (_channels: number, length: number, rate: number) => ({ duration: length / rate, getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => ({ connect() {}, disconnect() {}, addEventListener() {}, start(at: number) { starts.push(at) }, stop() {} }),
   } as unknown as AudioContext
   return { cue: new StartupCue(context), starts }
 }

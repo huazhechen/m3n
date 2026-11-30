@@ -37,44 +37,61 @@ describe('metronome timeline', () => {
 // These tests observe scheduled Web Audio times rather than a second timer clock.
 describe('metronome audio scheduling', () => {
   const setup = () => {
-    const oscillators: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = []
-    const parameter = () => ({ setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() })
+    const sources: { buffer: { getChannelData: () => Float32Array } | null; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = []
     const context = {
-      currentTime: 10, destination: {},
-      createOscillator: () => {
-        const oscillator = { frequency: parameter(), start: vi.fn(), stop: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), addEventListener: vi.fn() }
-        oscillators.push(oscillator); return oscillator
+      currentTime: 10, sampleRate: 48000, destination: {},
+      createBuffer: (_channels: number, length: number, rate: number) => {
+        const data = new Float32Array(length)
+        return { duration: length / rate, getChannelData: () => data }
       },
-      createGain: () => ({ gain: parameter(), connect: vi.fn(), disconnect: vi.fn() }),
+      createBufferSource: () => {
+        const source = { buffer: null, start: vi.fn(), stop: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), addEventListener: vi.fn() }
+        sources.push(source); return source
+      },
     }
-    return { context, oscillators }
+    return { context, sources }
   }
   beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis) })
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
+  it('plays the woodblock accent and softer side stick through reusable buffers', () => {
+    const { context, sources } = setup()
+    const metronome = new Metronome(context as unknown as AudioContext, [
+      { time: 0, accent: true }, { time: .1, accent: false }, { time: .15, accent: true },
+    ])
+    metronome.start(0, 1)
+    expect(sources).toHaveLength(3)
+    expect(sources[0]!.buffer).toBe(sources[2]!.buffer)
+    expect(sources[0]!.buffer).not.toBe(sources[1]!.buffer)
+    const strong = sources[0]!.buffer!.getChannelData()
+    const weak = sources[1]!.buffer!.getChannelData()
+    expect(Math.max(...strong.map(Math.abs))).toBeGreaterThan(Math.max(...weak.map(Math.abs)))
+    metronome.stop()
+  })
+
   it('reads the sequencer audio clock on every scheduling pass', () => {
-    const { context, oscillators } = setup()
+    const { context, sources } = setup()
     let time = 0
     const metronome = new Metronome(context as unknown as AudioContext, [0, 0.5, 1].map(time => ({ time, accent: false })))
     metronome.start(0, 1, false, () => ({ time, rate: 1 }))
-    expect(oscillators[0]!.start).toHaveBeenCalledWith(10)
+    expect(sources[0]!.start).toHaveBeenCalledWith(10)
     context.currentTime = 10.35; time = 0.35; vi.advanceTimersByTime(25)
-    expect(oscillators[1]!.start).toHaveBeenCalledWith(10.5)
+    expect(sources[1]!.start).toHaveBeenCalledWith(10.5)
     context.currentTime = 10.8; time = 0.85; vi.advanceTimersByTime(25)
-    expect(oscillators[2]!.start.mock.calls[0]![0]).toBeCloseTo(10.95, 9)
+    expect(sources[2]!.start.mock.calls[0]![0]).toBeCloseTo(10.95, 9)
     metronome.stop()
-    expect(oscillators.every(oscillator => oscillator.stop.mock.calls.length === 2)).toBe(true)
+    expect(sources.every(source => source.stop.mock.calls.length === 2)).toBe(true)
   })
   it('starts at the next beat after a non-beat seek and applies the actual rate', () => {
-    const { context, oscillators } = setup()
+    const { context, sources } = setup()
     const metronome = new Metronome(context as unknown as AudioContext, [{ time: 5, accent: true }, { time: 5.5, accent: false }])
     metronome.start(5.2, 2, false, () => ({ time: 5.2, rate: 2 }))
-    expect(oscillators).toHaveLength(1)
-    expect(oscillators[0]!.start).toHaveBeenCalledWith(10.15)
+    expect(sources).toHaveLength(1)
+    expect(sources[0]!.start).toHaveBeenCalledWith(10.15)
     metronome.stop()
   })
   it('does not replay a beat that has just passed when enabled mid-playback', () => {
-    const { context, oscillators } = setup()
+    const { context, sources } = setup()
     const metronome = new Metronome(context as unknown as AudioContext, [
       { time: 5, accent: true }, { time: 5.5, accent: false },
     ])
@@ -83,20 +100,20 @@ describe('metronome audio scheduling', () => {
     context.currentTime = 10.1
     playbackTime = 5.202
     vi.advanceTimersByTime(25)
-    expect(oscillators).toHaveLength(1)
-    expect(oscillators[0]!.start.mock.calls[0]![0]).toBeCloseTo(10.249, 9)
+    expect(sources).toHaveLength(1)
+    expect(sources[0]!.start.mock.calls[0]![0]).toBeCloseTo(10.249, 9)
     metronome.stop()
   })
   it('does not let the count-in timer schedule song beats before MIDI actually starts', () => {
-    const { context, oscillators } = setup(); context.currentTime = 0
+    const { context, sources } = setup(); context.currentTime = 0
     const metronome = new Metronome(context as unknown as AudioContext, [{ time: 0, accent: true }], 2, 0.5)
     metronome.start(0, 1, true)
     context.currentTime = 0.4; vi.advanceTimersByTime(25)
     context.currentTime = 0.9; vi.advanceTimersByTime(25)
-    expect(oscillators.map(oscillator => oscillator.start.mock.calls[0]![0])).toEqual([0, 0.5])
+    expect(sources.map(source => source.start.mock.calls[0]![0])).toEqual([0, 0.5])
     context.currentTime = 1.2
     metronome.start(0, 1, false, () => ({ time: 0, rate: 1 }))
-    expect(oscillators[2]!.start).toHaveBeenCalledWith(1.2)
+    expect(sources[2]!.start).toHaveBeenCalledWith(1.2)
     metronome.stop()
   })
 })

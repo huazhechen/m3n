@@ -1,4 +1,5 @@
 import type { BasicMIDI } from 'spessasynth_core'
+import { metronomeSamples } from './metronome-samples.js'
 
 const LOOK_AHEAD_SECONDS = 0.16
 const SCHEDULER_INTERVAL_MILLISECONDS = 25
@@ -72,7 +73,7 @@ export function buildMetronomeBeats(midi: BasicMIDI): MetronomeBeat[] {
   return beats
 }
 
-/** Schedules synthetic clicks against an existing playback audio clock. */
+/** Schedules sampled percussion against an existing playback audio clock. */
 export class Metronome {
   private timer = 0
   private nextBeatIndex = 0
@@ -81,7 +82,8 @@ export class Metronome {
   private playbackRate = 1
   private readClock: (() => { time: number; rate: number }) | undefined
   private countInOnly = false
-  private readonly scheduled = new Set<OscillatorNode>()
+  private readonly scheduled = new Set<AudioBufferSourceNode>()
+  private readonly buffers = new Map<boolean, AudioBuffer>()
 
   constructor(
     private readonly context: AudioContext,
@@ -154,25 +156,23 @@ export class Metronome {
   }
 
   private click(accent: boolean, at: number) {
-    const oscillator = this.context.createOscillator()
-    const gain = this.context.createGain()
-    oscillator.type = 'sine'
-    oscillator.frequency.setValueAtTime(accent ? 1760 : 1175, at)
-    gain.gain.setValueAtTime(0.0001, at)
-    // A brief body makes clicks audible alongside sustained instrument notes.
-    const level = accent ? 0.9 : 0.65
-    gain.gain.linearRampToValueAtTime(level, at + 0.002)
-    gain.gain.setValueAtTime(level, at + 0.008)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.06)
-    oscillator.connect(gain)
-    gain.connect(this.destination)
-    oscillator.addEventListener('ended', () => {
-      this.scheduled.delete(oscillator)
-      oscillator.disconnect()
-      gain.disconnect()
+    let buffer = this.buffers.get(accent)
+    if (!buffer) {
+      const samples = metronomeSamples(this.context.sampleRate)
+      const data = accent ? samples.strong : samples.weak
+      buffer = this.context.createBuffer(1, data.length, this.context.sampleRate)
+      buffer.getChannelData(0).set(data)
+      this.buffers.set(accent, buffer)
+    }
+    const source = this.context.createBufferSource()
+    source.buffer = buffer
+    source.connect(this.destination)
+    source.addEventListener('ended', () => {
+      this.scheduled.delete(source)
+      source.disconnect()
     })
-    this.scheduled.add(oscillator)
-    oscillator.start(at)
-    oscillator.stop(at + 0.065)
+    this.scheduled.add(source)
+    source.start(at)
+    source.stop(at + buffer.duration)
   }
 }
