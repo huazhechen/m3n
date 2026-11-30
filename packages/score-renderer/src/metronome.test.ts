@@ -54,7 +54,7 @@ describe('metronome audio scheduling', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis) })
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-  it('plays the woodblock accent and softer side stick through reusable buffers', () => {
+  it('plays the woodblock accent and softer claves through reusable buffers', () => {
     const { context, sources } = setup()
     const metronome = new Metronome(context as unknown as AudioContext, [
       { time: 0, accent: true }, { time: .1, accent: false }, { time: .15, accent: true },

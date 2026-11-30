@@ -13,7 +13,7 @@ are retained. No recordings are taken from the modified FluidR3Mono bank.
 Rebuild: tools/measure-fluidr3-tones.mts, tools/prepare-fluidr3-playback.mts.
 
 Metronome hits are rendered from the original Standard drum kit: MIDI key 76
-(High Wood Block) for strong beats and key 37 (Side Stick) for weak beats.
+(High Wood Block) for strong beats and key 75 (Claves) for weak beats.
 They are bundled as mono 24 kHz PCM16 without reverb or chorus, with calibrated
 peaks and a 5 ms tail fade. No soundfont download is needed to start a metronome.
 Rebuild: node --import tsx tools/prepare-metronome-samples.mts
