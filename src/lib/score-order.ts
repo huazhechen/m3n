@@ -1,25 +1,15 @@
-import { pinyin } from 'pinyin-pro'
-
 const titleCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
-function titleSortKey(title: string) {
-  return pinyin(title, { toneType: 'none', separator: '' })
-    .normalize('NFKD')
-    .replace(/\p{M}|\p{P}|\p{Z}/gu, '')
-    .toLowerCase()
+type TitleOrder = { title: string; titleSortKey: string }
+
+/** Compare the catalog's precomputed pronunciation keys. */
+export function sortScoresByTitle<T extends TitleOrder>(scores: readonly T[]): T[] {
+  return [...scores].sort((a, b) => titleCollator.compare(a.titleSortKey, b.titleSortKey)
+    || a.title.localeCompare(b.title, 'zh-Hans-CN'))
 }
 
-/** Chinese titles and Latin titles share one A–Z ordering. */
-export function sortScoresByTitle<T extends { title: string }>(scores: readonly T[]): T[] {
-  return scores.map(score => ({ score, sortKey: titleSortKey(score.title) }))
-    .sort((a, b) => titleCollator.compare(a.sortKey, b.sortKey)
-      || a.score.title.localeCompare(b.score.title, 'zh-Hans-CN'))
-    .map(({ score }) => score)
-}
-
-/** Use the same normalized pinyin as sorting, including punctuation handling. */
-export function scoreTitleInitial(title: string): string {
-  const initial = titleSortKey(title).charAt(0).toUpperCase()
+export function scoreTitleInitial(titleSortKey: string): string {
+  const initial = titleSortKey.charAt(0).toUpperCase()
   return /^[A-Z]$/.test(initial) ? initial : '#'
 }
 
@@ -29,7 +19,7 @@ export function sortScoresByModifiedTime<T extends { modifiedAt: number }>(score
 }
 
 /** Follow the library's category order; uncategorized scores come last in title order. */
-export function sortScoresByCategory<T extends { title: string; category?: { order: number; itemOrder: number } }>(scores: readonly T[]): T[] {
+export function sortScoresByCategory<T extends TitleOrder & { category?: { order: number; itemOrder: number } }>(scores: readonly T[]): T[] {
   return sortScoresByTitle(scores).sort((a, b) =>
     (a.category?.order ?? Number.MAX_SAFE_INTEGER) - (b.category?.order ?? Number.MAX_SAFE_INTEGER)
     || (a.category?.itemOrder ?? Number.MAX_SAFE_INTEGER) - (b.category?.itemOrder ?? Number.MAX_SAFE_INTEGER))

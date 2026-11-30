@@ -7,8 +7,8 @@ import { NavActionContent, TopNav } from '../components/TopNav'
 import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '../lib/score-order'
 import { useScoreSource } from '../hooks/useScoreSource'
-import type { ScoreDisplaySettings } from '../lib/render-score'
-import { readRenderMode } from '../lib/renderer-settings'
+import { prepareScoreRendering, type ScoreDisplaySettings } from '../lib/render-score'
+import { readNotationMode, readRenderMode } from '../lib/renderer-settings'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 import { attachScoreSwipe } from '../lib/score-swipe'
 import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
@@ -16,6 +16,10 @@ import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
 export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
   const { slug } = useParams()
+  useEffect(() => {
+    // Covers client-side navigation; the initial URL also starts this at bootstrap.
+    void prepareScoreRendering(readNotationMode()).catch(() => {})
+  }, [])
   const navigate = useNavigate()
   const [readerMode, setReaderMode] = useState<'listen' | 'practice'>('listen')
   const practice = usePracticeMetronome()

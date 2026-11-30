@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { scoreMetadataFromSource } from '@m3n/notation'
 import { sortScoresByTitle } from '../src/lib/score-order.ts'
+import { scoreSortMetadata } from './score-sort.ts'
 
 /** Unlisted works have their own catalog; public library and book never consume it. */
 export function worksCatalogPlugin(): Plugin {
@@ -34,7 +35,8 @@ export function worksCatalogPlugin(): Plugin {
         const hash = createHash('sha256').update(source).digest('hex').slice(0, 16)
         const sourceUrl = `assets/${hash}-work.m3n`
         if (production) this.emitFile({ type: 'asset', fileName: sourceUrl, source })
-        return { ...scoreMetadataFromSource(slug, source), sourceUrl, sourcePath: file, modifiedAt: (await stat(path)).mtimeMs }
+        const metadata = scoreMetadataFromSource(slug, source)
+        return { ...metadata, ...scoreSortMetadata(metadata.title), sourceUrl, sourcePath: file, modifiedAt: (await stat(path)).mtimeMs }
       })))
       if (!production) return `
         const works = ${JSON.stringify(works)};
@@ -52,10 +54,17 @@ export function worksCatalogPlugin(): Plugin {
               return response.json();
             }).catch(error => { pending = undefined; throw error; });
         }
-        export async function loadWorkSource(work) {
-          const response = await fetch(${JSON.stringify(base)} + work.sourceUrl);
-          if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('乐谱加载失败，请重试。');
-          return response.text();
+        const sources = new Map();
+        export function loadWorkSource(work) {
+          let pending = sources.get(work.sourceUrl);
+          if (!pending) {
+            pending = fetch(${JSON.stringify(base)} + work.sourceUrl).then(response => {
+              if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('乐谱加载失败，请重试。');
+              return response.text();
+            }).catch(error => { sources.delete(work.sourceUrl); throw error; });
+            sources.set(work.sourceUrl, pending);
+          }
+          return pending;
         }
       `
     },

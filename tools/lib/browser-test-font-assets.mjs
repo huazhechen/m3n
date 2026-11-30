@@ -13,7 +13,7 @@ export function browserTestFontAssets(root, fixtureFont, { origin = 'http://scor
           (_, file) => JSON.stringify(`${origin}/font-assets/${file}`))
         if (fixtureFont && /\/font-resources\.[jt]s$/.test(id)) transformed += `\nCJK_FONTS.push(${JSON.stringify({
           file: 'fixture-font.ttf', characters: fixtureFont.characters, bytes: fixtureFont.bytes,
-          url: `${origin}/font-assets/fixture-font.ttf`, webUrl: `${origin}/font-assets/fixture-font.ttf`,
+          url: `${origin}/font-assets/fixture-font.ttf`,
         })});`
         return transformed
       },

@@ -102,6 +102,16 @@ function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
   return staffResourcesRequest
 }
 
+/** Start independent display resources while the score source is still loading. */
+export async function prepareScoreRendering(notationMode: NotationMode = 'movable') {
+  await Promise.all([
+    import('@m3n/numbered-notation/fonts').then(fonts => fonts.prepareNumberedNotationFonts(undefined, { systemCjk: true })),
+    ...(notationMode === 'staff'
+      ? [loadStaffResources(), import('@m3n/score-renderer/staff-measurement')]
+      : [import('@m3n/numbered-notation'), import('@m3n/numbered-notation/width-measurement')]),
+  ])
+}
+
 /** PNG uses the reader's system fonts and current width, as one continuous score. */
 export async function renderScoreImage(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
   signal.throwIfAborted()
@@ -138,11 +148,13 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
     return { message, width }
   }
   input.onPhase?.('loading-library')
-  if (input.notationMode === 'staff') {
-    const { prepareStaffScore } = await loadStaffResources(input.onPhase)
-    check(); input.onPhase?.('loading-fonts')
+  const fonts = async () => {
     const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
+    check(); input.onPhase?.('loading-fonts')
     await prepareNumberedNotationFonts(input.scoreDocument, input)
+  }
+  if (input.notationMode === 'staff') {
+    const [{ prepareStaffScore }] = await Promise.all([loadStaffResources(input.onPhase), fonts()])
     check(); input.onPhase?.('layout')
     await yieldToPaint()
     check()
@@ -152,9 +164,9 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
     const pages = render(input.paged)
     return publish(pages, width)
   }
-  const { NumberedNotationScore, prepareNumberedNotationFonts, NumberedTextMeasurementCache } = await import('@m3n/numbered-notation')
-  check(); input.onPhase?.('loading-fonts')
-  await prepareNumberedNotationFonts(input.scoreDocument, input)
+  const [{ NumberedNotationScore, NumberedTextMeasurementCache }] = await Promise.all([
+    import('@m3n/numbered-notation'), fonts(),
+  ])
   check(); input.onPhase?.('layout')
   await yieldToPaint()
   check()

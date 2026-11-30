@@ -1,5 +1,5 @@
-import { NUMBER_FONT_CSS } from './font-data.js'
+import { displayFontSources } from './display-font-data.js'
 import { SCORE_NUMBER_FONT } from './font-family.js'
 
-/** Standalone SVGs embed the original face under the same family as Canvas. */
-export const numberFontCss = NUMBER_FONT_CSS.replace(/font-family:\s*'[^']*'/, () => `font-family: '${SCORE_NUMBER_FONT}'`)
+/** Standalone SVGs reuse the same embedded web face as Canvas measurement. */
+export const numberFontCss = `@font-face{font-family: '${SCORE_NUMBER_FONT}';src:url(${displayFontSources['BarlowSemiCondensed-Medium.ttf']}) format('woff2');font-weight:500;font-style:normal;}`

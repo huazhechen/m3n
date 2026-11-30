@@ -45,7 +45,7 @@ it('selects each explicit collection even when all its text is shared', () => {
   for (const scope of ['library', 'works', 'examples'] as const) {
     const font = scoreCjkFont('演唱123', scope)
     expect(font.file).toBe(`NotoSansSC-${scope}.ttf`)
-    expect(font.webUrl).toBeUndefined()
+    expect(font.url).toContain(font.file)
   }
   expect(CJK_FONTS.map(font => font.scope)).toEqual(['library', 'works', 'examples'])
   expect(() => scoreCjkFont('龘', 'library')).toThrow(/未覆盖/)

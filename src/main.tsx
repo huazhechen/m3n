@@ -3,9 +3,26 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
-import { initializeCatalog } from './lib/samples'
+import { initializeCatalog, presetScores, preparePresetScores } from './lib/samples'
+import { readNotationMode } from './lib/renderer-settings'
 
-initializeCatalog().then(() => createRoot(document.getElementById('root')!).render(
+const catalogReady = initializeCatalog()
+const route = location.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, '').length)
+const reader = /^\/(scores|works)\/([^/]+)\/?$/.exec(route)
+if (reader) {
+  // Code, font installation and source downloads need no shared layout state.
+  void import('./pages/ScoreReaderPage').catch(() => {})
+  void import('./lib/render-score').then(module => module.prepareScoreRendering(readNotationMode())).catch(() => {})
+  if (reader[1] === 'works') {
+    void import('./lib/works').then(module => module.loadWorkScore(decodeURIComponent(reader[2]!))).catch(() => {})
+  } else {
+    void catalogReady.then(() => {
+      if (presetScores.some(score => score.slug === decodeURIComponent(reader[2]!))) return preparePresetScores({ sourcesOnly: true })
+    }).catch(() => {})
+  }
+}
+
+catalogReady.then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <App />

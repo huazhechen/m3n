@@ -54,6 +54,8 @@ test('home examples use system fonts without fontkit', async ({ page }) => {
 
 test('work display and direct PNG exports use system fonts in both notations', async ({ page }) => {
   const requests: string[] = []
+  const sources: string[] = []
+  page.on('request', request => { if (request.url().endsWith('font-scope-work.m3n')) sources.push(request.url()) })
   page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) requests.push(request.url()) })
   await page.route('**/works-catalog.json', route => route.fulfill({ json: [{
     slug: 'font-scope', title: '任意文字蝴蝶🦋', sourcePath: 'font-scope.m3n', sourceUrl: 'assets/font-scope-work.m3n', modifiedAt: 0,
@@ -77,4 +79,23 @@ test('work display and direct PNG exports use system fonts in both notations', a
 
   }
   expect(requests).toEqual([])
+  expect(sources).toHaveLength(1)
+})
+
+test('reader prepares rendering and embedded fonts before a slow source package finishes', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  await page.route('**/*-scores.json.gz', async route => { await held; await route.continue() })
+  try {
+    await page.goto('/scores/huan_le_song_01')
+    await expect.poll(() => page.evaluate(() =>
+      ['Barlow Semi Condensed', 'Bravura'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
+    )).toBe(true)
+    await expect.poll(() => requests.some(url => /width-measurement-.*\.js$/.test(url))).toBe(true)
+    await expect(page.locator('.score-paper svg')).toHaveCount(0)
+    expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)|score-fonts\.bin|fontkit/.test(url))).toEqual([])
+  } finally { release() }
+  await expect(page.locator('.score-paper svg').first()).toBeVisible()
 })

@@ -218,7 +218,7 @@ it('uses the native engine and embedded font with stable interactive measure str
     expect(root.querySelector('svg')?.getAttribute('data-engine')).toBe('m3n')
     expect(root.querySelector('g.system g.measure #m3n-e-1')).not.toBeNull()
     expect(root.querySelector('.measure')?.getAttribute('data-m3n-measure-start')).not.toBeNull()
-    expect(pages[0]).toContain('data:font/ttf;base64,')
+    expect(pages[0]).toContain('data:font/woff2;base64,')
     expect(pages[0]).not.toContain('shuzi_b_bian')
     expect(root.body.textContent).toContain('测试曲')
   })

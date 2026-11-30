@@ -22,6 +22,7 @@ type ScoreCardData = {
   category?: PresetScore['category']
   isLocal: boolean
   title: string
+  titleSortKey: string
   severity: ScoreDiagnosticSeverity
   keySignature: string
   timeSignature: string
@@ -121,6 +122,7 @@ function presetCardData(score: PresetScore): ScoreCardData {
     modifiedAt: score.modifiedAt,
     isLocal: false,
     title: score.title,
+    titleSortKey: score.titleSortKey,
     severity: score.diagnosticSeverity,
     keySignature: score.keySignature,
     timeSignature: score.timeSignature,
@@ -142,6 +144,7 @@ function localCardData(score: LocalScore, onDelete: () => void): ScoreCardData {
     modifiedAt: Date.parse(score.updatedAt ?? '') || Date.parse(score.createdAt) || 0,
     isLocal: true,
     title: metadata.title,
+    titleSortKey: '',
     severity: metadata.diagnosticSeverity,
     keySignature: metadata.keySignature,
     timeSignature: metadata.timeSignature,
@@ -189,7 +192,7 @@ export function ScoresPage() {
   const groups = useMemo(() => {
     const grouped = new Map<string, { initial: string; title: string; order: number; items: ScoreCardData[] }>()
     for (const card of scores) {
-      const initial = card.isLocal ? '☆' : categorized ? card.category?.id ?? 'other' : scoreTitleInitial(card.title)
+      const initial = card.isLocal ? '☆' : categorized ? card.category?.id ?? 'other' : scoreTitleInitial(card.titleSortKey)
       const title = card.isLocal ? '本地作品' : categorized ? card.category?.title ?? '其他曲目' : initial
       const order = card.isLocal ? -1 : card.category?.order ?? Number.MAX_SAFE_INTEGER
       const group = grouped.get(initial) ?? { initial, title, order, items: [] }

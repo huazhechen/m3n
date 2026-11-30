@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { sortScoresByTitle, sortScoresByModifiedTime, sortScoresByCategory, scoreTitleInitial } from './score-order'
 
+const keys: Record<string, string> = { '小星星': 'xiaoxingxing', '《小星星》': 'xiaoxingxing', Zulu: 'zulu',
+  '欢乐颂': 'huanlesong', '春天': 'chuntian', apple: 'apple', '爱尔兰画眉': 'aierlanhuamei',
+  'hello 10': 'hello10', 'Hello 2': 'hello2', '花海': 'huahai' }
+
 describe('score title ordering', () => {
   it('groups titles by the same normalized pinyin used for sorting', () => {
-    expect(['《小星星》', '爱尔兰画眉', 'Hello 2', 'Été', '123', ''].map(scoreTitleInitial))
+    expect(['xiaoxingxing', 'aierlanhuamei', 'hello2', 'ete', '123', ''].map(scoreTitleInitial))
       .toEqual(['X', 'A', 'H', 'E', '#', '#'])
   })
 
   it('interleaves Chinese pinyin and English titles alphabetically', () => {
-    const scores = ['小星星', 'Zulu', '欢乐颂', '春天', 'apple', '爱尔兰画眉'].map(title => ({ title }))
+    const scores = ['小星星', 'Zulu', '欢乐颂', '春天', 'apple', '爱尔兰画眉'].map(title => ({ title, titleSortKey: keys[title]! }))
     expect(sortScoresByTitle(scores).map(score => score.title)).toEqual([
       '爱尔兰画眉', 'apple', '春天', '欢乐颂', '小星星', 'Zulu',
     ])
@@ -16,7 +20,7 @@ describe('score title ordering', () => {
   })
 
   it('orders equal initials by the remaining title, ignoring case and title punctuation', () => {
-    const scores = ['《小星星》', '欢乐颂', 'hello 10', 'Hello 2', '花海'].map(title => ({ title }))
+    const scores = ['《小星星》', '欢乐颂', 'hello 10', 'Hello 2', '花海'].map(title => ({ title, titleSortKey: keys[title]! }))
     expect(sortScoresByTitle(scores).map(score => score.title)).toEqual([
       'Hello 2', 'hello 10', '花海', '欢乐颂', '《小星星》',
     ])
@@ -43,7 +47,7 @@ it('navigates in category and within-category order, then uncategorized title or
     { title: 'Z first song', category: { order: 0, itemOrder: 0 } },
     { title: 'Uncategorized A' },
   ]
-  expect(sortScoresByCategory(scores).map(score => score.title)).toEqual([
+  expect(sortScoresByCategory(scores.map(score => ({ ...score, titleSortKey: score.title.toLowerCase() }))).map(score => score.title)).toEqual([
     'Z first song', 'A second song', 'A second chapter', 'Uncategorized A', 'Uncategorized Z',
   ])
   expect(scores[0]!.title).toBe('A second chapter')

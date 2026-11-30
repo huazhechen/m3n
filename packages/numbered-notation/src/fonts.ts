@@ -1,17 +1,17 @@
 import { SCORE_MUSIC_FONT, SCORE_CJK_FONT, SCORE_LATIN_FONT } from './font-family.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 import { LATIN_FONTS, CJK_FONTS, BRAVURA_FONTS } from './font-resources.js'
+import { displayFontSources } from './display-font-data.js'
 import { prepareFontDesigns } from './font-design.js'
 
 export type ScoreFontScope = 'library' | 'works' | 'examples'
-export type ScoreFontResource = { scope?: ScoreFontScope; file: string; url: string; webUrl?: string; characters: string; weight?: number; style?: string }
-export const scoreDisplayFonts: readonly ScoreFontResource[] = [...LATIN_FONTS, BRAVURA_FONTS[0]]
+export type ScoreFontResource = { scope?: ScoreFontScope; file: string; url: string; characters: string; weight?: number; style?: string }
 const buffers = new Map<string, Promise<Uint8Array>>()
 const installed = new Map<string, Promise<void>>()
 const coverage = new Map<string, Set<string>>()
 const scopes = new WeakMap<object, ScoreFontScope>()
 
-/** Seed one shared download for screen installation, PNG outlines and PDF subsets. */
+/** Seed the archived fonts used for PDF layout and embedding. */
 export function registerScoreFontBundle(fonts: readonly (ScoreFontResource & { data: Uint8Array })[]): void {
   for (const font of fonts) {
     buffers.set(font.file, Promise.resolve(font.data))
@@ -79,7 +79,8 @@ function install(font: ScoreFontResource, family: string) {
   let promise = installed.get(key)
   if (!promise) {
     promise = (async () => {
-      const source = font.webUrl && !buffers.has(font.file) ? `url("${font.webUrl}")` : Uint8Array.from(await loadScoreFont(font))
+      const embedded = displayFontSources[font.file]
+      const source = embedded ? `url("${embedded}")` : Uint8Array.from(await loadScoreFont(font))
       const face = new FontFace(family, source, {
         weight: String(font.weight ?? scoreLayoutConfig.fonts.regularWeight), style: font.style ?? 'normal', unicodeRange: unicodeRange(font.characters),
       })

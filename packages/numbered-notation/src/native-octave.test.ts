@@ -25,8 +25,10 @@ describe('octave scopes are resolved once into pitch dots', () => {
       const sourceBefore = structuredClone(a)
       const performanceBefore = compileScorePerformance(a)
       const svg = NativeNumberedNotationScore.create(a).render(options).join('')
-      expect(svg).not.toMatch(/8v[ab]|stroke-dasharray/)
-      expect(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('g.note [data-m3n-role="music-dot"]').length).toBeGreaterThan(0)
+      const rendered = new DOMParser().parseFromString(svg, 'image/svg+xml')
+      for (const style of rendered.querySelectorAll('style')) style.remove()
+      expect(rendered.documentElement.outerHTML).not.toMatch(/8v[ab]|stroke-dasharray/)
+      expect(rendered.querySelectorAll('g.note [data-m3n-role="music-dot"]').length).toBeGreaterThan(0)
       expect(a).toEqual(sourceBefore)
       expect(compileScorePerformance(a)).toEqual(performanceBefore)
     }

@@ -125,7 +125,7 @@
     "src/scores/zui_chang_de_dian_ying_01.m3n": "6d019fd28ab5554fca8fbaf7966c80bf658be74b53b191b3e6581773b3d509f5",
     "src/works/snail-mushroom-waves.m3n": "eb788b366042f8cac75aa168b10b92dffdb30ab358107ac344d38ef3c4dfb682",
     "tools/fonts/NotoSansCJKsc-Regular.otf": "fb3b8d574150df2fb21d13554d20aae3dc316062e24d34fe3d1ae136d7b4f71f",
-    "tools/prepare-score-fonts.py": "1a46129e6e923e87247aaaf10c8285662d9f5c319be835df58e586862a8ec176",
+    "tools/prepare-score-fonts.py": "60e67765c2064f37352caf836b6199fa4ba5c1af35990d1d4d42198fe939989c",
     "tools/subset-builtin-pdf-font.py": "9eeb15df109bf568fb3188e7e4bb5220d971f68c30073537f19471d2ad17d10d"
   },
   "fonts": [

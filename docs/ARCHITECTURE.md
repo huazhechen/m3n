@@ -29,6 +29,6 @@ M3N 以乐谱领域模型为中心，浏览器应用负责编辑、阅读和功�
 
 ## 资源与运行
 
-网页所有入口使用 Canvas 度量，非西文文字使用系统字体；西文使用 Barlow，音乐符号使用 Bravura。归档字体与 fontkit 只在全量 PDF 导出时加载。资源格式见[共享资源](LIBRARY_RESOURCES.md)。
+网页所有入口使用 Canvas 度量，非西文文字使用系统字体；西文使用 Barlow，音乐符号使用 Bravura，两者的 WOFF2 在渲染库中内嵌一份。归档字体与 fontkit 只在全量 PDF 导出时加载。资源格式见[共享资源](LIBRARY_RESOURCES.md)。
 
-页面、谱源、音源和导出功能按需加载。构建发布、缓存及旧资源保留规则见[托管](HOSTING.md)。验证入口见[验证](VALIDATION.md)，乐谱与字体更新见[生成物](SCORE_ARTIFACTS.md)。
+目录提供构建时生成的拼音排序键，浏览器排序不依赖词典。阅读页按路由提前并行准备页面、渲染器、选宽模块和字体，谱源在目录就绪后立即下载；音源和 PDF 导出保持按需加载。构建发布、缓存及旧资源保留规则见[托管](HOSTING.md)。验证入口见[验证](VALIDATION.md)，乐谱与字体更新见[生成物](SCORE_ARTIFACTS.md)。

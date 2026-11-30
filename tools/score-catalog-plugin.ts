@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { scoreMetadataFromSource } from '@m3n/notation'
 import { sortScoresByTitle } from '../src/lib/score-order.ts'
+import { scoreSortMetadata } from './score-sort.ts'
 import { compressedSources, libraryFontBundle } from './library-bundles.ts'
 
 const execFileAsync = promisify(execFile)
@@ -75,7 +76,8 @@ export function scoreCatalogPlugin(): Plugin {
         const source = await readFile(filePath, 'utf8')
         const sourcePath = file.replaceAll('\\', '/')
         sources[sourcePath] = source
-        return { modifiedAt, ...scoreMetadataFromSource(slug, source), category: categories.get(file.split(/[\\/]/).at(-1)!), sourcePath }
+        const metadata = scoreMetadataFromSource(slug, source)
+        return { modifiedAt, ...metadata, ...scoreSortMetadata(metadata.title), category: categories.get(file.split(/[\\/]/).at(-1)!), sourcePath }
       }))
       if (new Set(scores.map(score => score.slug)).size !== scores.length) throw new Error('内置曲库包含重复的乐谱 ID。')
       if (testing) return `
