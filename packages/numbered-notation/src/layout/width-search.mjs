@@ -37,7 +37,6 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure })
   const candidates = []
   const skippedWidths = []
-  const estimatedSkippedWidths = []
   let requests = 0
   let best = null
   let verifiedWidths = 0
@@ -82,7 +81,7 @@ export async function probeWidthCandidates(measure, { verify, signal, prune = fa
   for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4)
     if (!measured.has(width)) await consider(width)
   return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
-    uniqueWidths: requests, tierRechecks: 0, hits: 0, verifiedWidths, skippedWidths, estimatedSkippedWidths } }
+    verifiedWidths, skippedWidths } }
 }
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
@@ -174,8 +173,8 @@ async function probePreparedWidths(prepare, { signal, candidatePolicy, measure }
       await complete(item)
     }
     return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
-      uniqueWidths: requests, tierRechecks: 0, hits: 0, verifiedWidths: 0, skippedWidths,
-      estimatedSkippedWidths: [], preparedWidths: pending.length, refinedWidths: pending.filter(item => item.refined).length, preparationPilotRows: 32 } }
+      verifiedWidths: 0, skippedWidths,
+      preparedWidths: pending.length, refinedWidths: pending.filter(item => item.refined).length, preparationPilotRows: 32 } }
   } finally { for (const item of pending) item.plan?.dispose?.() }
 }
 

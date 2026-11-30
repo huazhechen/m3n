@@ -48,5 +48,5 @@ export async function searchSpacing(source, auditLayout = false, prune = false) 
   const best = result.best ?? chooseBestWidth(result.candidates)
   if (!best) throw new Error('没有可用的五线谱排版候选。' + JSON.stringify(result.candidates))
   return { ...best, pages: best.pageCount, searchMs: result.searchMs,
-    totalMs: performance.now() - started, candidates: result.candidates, ...(result.verifiedCandidates ? { verifiedCandidates: result.verifiedCandidates, verificationFailures: result.verificationFailures } : {}), renderCache: result.renderCache }
+    totalMs: performance.now() - started, candidates: result.candidates, renderCache: result.renderCache }
 }

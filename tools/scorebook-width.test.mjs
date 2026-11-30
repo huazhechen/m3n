@@ -98,7 +98,7 @@ test('search selects a level across a page-count transition', async () => {
     return candidate(width, 100, width < 624 ? 2 : 1)
   })
   assert.deepEqual(measured, fullWidthOrder)
-  assert.equal(renderCache.uniqueWidths, 33)
+  assert.equal(renderCache.requests, 33)
   assert.equal(chooseBestWidth(candidates).width, 624)
 })
 
@@ -107,7 +107,7 @@ test('scoring checks every formal width and chooses the best composite score', a
     { totalCost: width === 648 ? .5 : 2 }))
   assert.deepEqual(result.candidates.map(item => item.width), fullWidthOrder)
   assert.equal(chooseBestWidth(result.candidates).width, 648)
-  assert.equal(result.renderCache.uniqueWidths, 33)
+  assert.equal(result.renderCache.requests, 33)
 })
 
 test('nonmonotone pagination is evaluated across the complete grid', async () => {
@@ -555,8 +555,6 @@ test('production candidates are exact and never repeat the winner measurement', 
   assert.equal(result.best.width, 528)
   assert.equal(widths.length, 33)
   assert.equal(new Set(widths).size, 33)
-  assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
-  assert.equal(result.renderCache.tierRechecks, 0)
   assert.equal(result.renderCache.finalExactRequests, undefined)
 })
 
@@ -596,7 +594,6 @@ test('prepared exact search retains distant nonmonotonic winners and disposes al
   assert.equal(new Set(completed.map(([width]) => width)).size, completed.length)
   assert.equal(completed[0][1], exactScoreWidthPolicy)
   assert(completed.slice(1).every(([,policy]) => policy.widthBound))
-  assert.deepEqual(actual.renderCache.estimatedSkippedWidths, [])
 })
 
 test('prepared exact search disposes completed and pending plans on cancellation', async () => {
@@ -633,7 +630,6 @@ test('prepared exact search establishes an incumbent before preparing dominated 
   assert.deepEqual(events, [['prepare', 528], ['complete', 528], ['dispose', 528]])
   assert.equal(result.renderCache.preparedWidths, 1)
   assert.equal(result.renderCache.skippedWidths.length, 32)
-  assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
 })
 
 
@@ -656,7 +652,6 @@ test('prepared exact search refines page bounds only for competitive horizontal 
   assert.deepEqual(refined, [624])
   assert.deepEqual(completed, [624])
   assert.equal(result.renderCache.refinedWidths, 1)
-  assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
 })
 
 
@@ -670,7 +665,6 @@ test('a failed page-bound refinement falls back to the exact candidate', async (
     }),
   })
   assert.equal(result.best.width, 624)
-  assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
 })
 
 test('short prepared plans reuse the pilot and retain eager exact search order', async () => {
@@ -694,7 +688,6 @@ test('short prepared plans reuse the pilot and retain eager exact search order',
   assert.deepEqual(prepared, [528])
   assert.deepEqual(completed, [528])
   assert.deepEqual(disposed, [528])
-  assert.deepEqual(actual.renderCache.estimatedSkippedWidths, [])
 })
 
 test('completed prepared widths release their plans before the next exact completion', async () => {
@@ -734,6 +727,5 @@ test('failed optional preparation and initial bounds retain the exact distant wi
     assert.equal(result.best.width, 570)
     assert.deepEqual(measured, failure === 'prepare' ? [570] : [])
     assert.equal(new Set(disposed).size, disposed.length)
-    assert.deepEqual(result.renderCache.estimatedSkippedWidths, [])
   }
 })
