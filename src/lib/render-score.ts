@@ -1,4 +1,4 @@
-import type { ScoreDocument } from '@m3n/notation'
+import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
@@ -8,6 +8,7 @@ import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
 export type ScoreRenderInput = {
+  semantics?: ScoreSemantics
   fontScope?: ScoreFontScope
   systemCjk?: boolean
   notationMode?: NotationMode
@@ -38,7 +39,7 @@ const yieldToPaint = () => new Promise<void>(resolve => {
   else setTimeout(resolve, 0)
 })
 
-type WidthSearchSettings = Pick<ScoreRenderInput, 'fontScope' | 'systemCjk' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers'>
+type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'fontScope' | 'systemCjk' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers'>
 
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
@@ -147,6 +148,8 @@ export async function renderScoreImage(scoreDocument: ScoreDocument, settings: S
 }
 
 export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInput) {
+  input = { ...input, semantics: input.semantics ?? prepareScoreSemantics(input.scoreDocument) }
+  assertScoreSemantics(input.scoreDocument, input.semantics)
   const check = () => input.signal?.throwIfAborted()
   check()
   if (input.autoWidth) delete target.dataset.selectedWidth
@@ -194,6 +197,6 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
   const width = selection?.width ?? input.width ?? DEFAULT_SCORE_WIDTH
   check()
   const score = NumberedNotationScore.create(input.scoreDocument)
-  const markup = (selection?.prepared ? input.paged ? selection.prepared.renderPaged(input.coreGap) : selection.prepared.renderContinuous(input.coreGap) : score.render({ width, systemCjk: input.systemCjk, paged: input.paged, includeBass: input.includeBass, measureNumbers: input.measureNumbers, fixedDo: input.notationMode === 'fixed', transpose: input.transpose, tempoScale: input.tempoScale, pageMargin: input.pageMargin ?? 0, coreGap: input.coreGap, textMeasurementCache, layoutTask: selection?.settings.layoutTask })).join('')
+  const markup = (selection?.prepared ? input.paged ? selection.prepared.renderPaged(input.coreGap) : selection.prepared.renderContinuous(input.coreGap) : score.render({ width, systemCjk: input.systemCjk, paged: input.paged, includeBass: input.includeBass, measureNumbers: input.measureNumbers, fixedDo: input.notationMode === 'fixed', transpose: input.transpose, tempoScale: input.tempoScale, pageMargin: input.pageMargin ?? 0, coreGap: input.coreGap, semantics: input.semantics, textMeasurementCache, layoutTask: selection?.settings.layoutTask })).join('')
   return publish(markup, width, [...new Set(score.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；'))
 }

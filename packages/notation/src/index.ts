@@ -35,3 +35,6 @@ export * from './notation/directives.js'
 export * from './notation/completions.js'
 export * from './notation/beat-fraction.js'
 export { lyricGroupEnd } from './notation/lyrics.js'
+
+export * from './notation/score-semantics.js'
+export * from './notation/source-range-index.js'

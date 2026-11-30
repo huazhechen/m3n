@@ -1,3 +1,4 @@
+import type { ScoreSemantics } from './notation/score-semantics.js'
 import type { ScoreInteraction } from './notation/score-interaction.js'
 import { locateScoreDiagnostics } from './notation/diagnostic-locations.js'
 import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText, isM3NDirectiveParameterValid, m3nDirectiveDefinitions } from './notation/directives.js'
@@ -914,13 +915,13 @@ function validateSourceRules(tree: M3NSyntaxTree, structure: M3NDocumentStructur
   }
   return [...new Map(diagnostics.map((diagnostic) => [`${diagnostic.code}:${diagnostic.message}`, diagnostic])).values()]
 }
-type ValidationContext = { interaction?: ScoreInteraction; document?: ScoreDocument; projection?: M3NDocumentProjection; syntaxTree?: M3NSyntaxTree }
+type ValidationContext = { semantics?: ScoreSemantics; interaction?: ScoreInteraction; document?: ScoreDocument; projection?: M3NDocumentProjection; syntaxTree?: M3NSyntaxTree }
 
 function validationResult(source: string, options: { skipBeatValidation?: boolean }, context: ValidationContext = {}) {
   const projected = context.projection ?? projectM3NDocument(source, context.syntaxTree)
   const parsed = context.document ?? parseM3NDocument(source, projected)
   const typedSourceRuleDiagnostics = validateSourceRules(projected.syntaxTree, projected.structure)
-  const playbackPasses = projected.structure.sections.length ? measurePlaybackPasses(parsed.parts.get('score')?.melody ?? []) : undefined
+  const playbackPasses = projected.structure.sections.length ? measurePlaybackPasses(parsed.parts.get('score')?.melody ?? [], context.semantics) : undefined
   const phraseDiagnostics = projected.structure.sections.length > 0
     ? validatePhrasePlaybackPasses(parsed, projected.structure, playbackPasses)
     : []

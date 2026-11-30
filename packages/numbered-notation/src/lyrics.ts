@@ -1,4 +1,4 @@
-import { measurePlaybackPasses, parsePassRange, type ScoreDocument, type ScoreEvent, type ScoreLyricBlock } from '@m3n/notation'
+import { measurePlaybackPasses, parsePassRange, scoreInstrumentalEvents, indexSourceRanges, sourceRangesWithin, type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreLyricBlock } from '@m3n/notation'
 import type { LyricWordSyllable } from './lyric-spacing.js'
 type LyricTarget = { event: ScoreEvent; slot: number; tie: boolean }
 type LyricPosition = { index: number; passage: number }
@@ -6,7 +6,6 @@ export type LyricRowData = { texts: string[]; passes: ReadonlySet<number> | unde
 export type LyricsByEvent = Map<ScoreEvent, Map<number, Map<number, LyricRowData>>>
 
 const phraseKey = (block: ScoreLyricBlock) => `${block.targetStart}:${block.targetEnd}`
-const inPhrase = (event: ScoreEvent, block: ScoreLyricBlock) => block.targetStart === undefined || block.targetEnd === undefined || (event.sourceStart >= block.targetStart && event.sourceEnd <= block.targetEnd)
 const lyricPasses = (block: ScoreLyricBlock) => {
   const range = block.sharedPasses || block.range || block.phrasePasses
   return range ? parsePassRange(range) : undefined
@@ -19,19 +18,12 @@ const lyricRow = (block: ScoreLyricBlock) => {
   return Math.max(0, Number(numbered?.[0] ?? pass?.[1] ?? 1) - 1)
 }
 
-export function lyricsByEvent(document: ScoreDocument): LyricsByEvent {
+export function lyricsByEvent(document: ScoreDocument, semantics?: ScoreSemantics): LyricsByEvent {
   // Rests hold horizontal space, but never consume a lyric syllable.
-  const isInstrumentalEvent = (event: ScoreEvent) => document.intervals.some((interval) => (
-    interval.kind === 'inst' &&
-    interval.staff === 'melody' &&
-    interval.start !== undefined &&
-    interval.end !== undefined &&
-    interval.start <= event.sourceStart &&
-    event.sourceEnd <= interval.end
-  ))
+  const instrumental = scoreInstrumentalEvents(document, semantics)
   const melodyEvents = [...document.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events))
   const targetEvents: LyricTarget[] = melodyEvents
-    .filter((event) => event.kind !== 'rest' && !isInstrumentalEvent(event))
+    .filter((event) => event.kind !== 'rest' && !instrumental.has(event))
     .flatMap((event) => event.kind === 'tuplet'
       ? event.pitches.flatMap((pitch, slot) => pitch === '0' ? [] : [{
           event,
@@ -46,7 +38,7 @@ export function lyricsByEvent(document: ScoreDocument): LyricsByEvent {
   let index = 0, passage = 0
   for (const part of document.parts.values()) {
     passage += 1
-    for (const [measure, passes] of measurePlaybackPasses(part.melody)) {
+    for (const [measure, passes] of measurePlaybackPasses(part.melody, semantics)) {
       if (measure.left === 'rptstart' || measure.multiRest) passage += 1
       const effective = passes.size > 0 ? passes : new Set([1])
       for (const event of measure.events) {
@@ -70,7 +62,17 @@ export function lyricsByEvent(document: ScoreDocument): LyricsByEvent {
     blocks.push(block)
     phrases.set(key, blocks)
   }
-  const annotatedPhrases = new Set([...phrases].filter(([, blocks]) => {
+  const eventIndex = indexSourceRanges(melodyEvents, event => ({ start: event.sourceStart, end: event.sourceEnd }))
+  const targetIndex = indexSourceRanges(targetEvents, target => ({ start: target.event.sourceStart, end: target.event.sourceEnd }))
+  const phraseEvents = new Map<string, ScoreEvent[]>()
+  const phraseTargets = new Map<string, LyricTarget[]>()
+  for (const [key, blocks] of phrases) {
+    const block = blocks[0]!
+    const start = block.targetStart, end = block.targetEnd
+    phraseEvents.set(key, start === undefined || end === undefined ? melodyEvents : sourceRangesWithin(eventIndex, start, end))
+    phraseTargets.set(key, start === undefined || end === undefined ? targetEvents : sourceRangesWithin(targetIndex, start, end))
+  }
+  const annotatedPhrases = new Set([...phrases].filter(([key, blocks]) => {
     if (!blocks.some(block => block.sharedPasses && parsePassRange(block.sharedPasses).size > 1
       // A generic lyric shared by an entire ordered house is already labeled
       // by the bracket; do not print the visit numbers again under the note.
@@ -81,8 +83,7 @@ export function lyricsByEvent(document: ScoreDocument): LyricsByEvent {
     // alternative lyric row. Playback metadata remains independent of labels.
     const block = blocks[0]!
     const passes = lyricPasses(block)!
-    return melodyEvents.some(event => inPhrase(event, block)
-      && [...(passesByEvent.get(event) ?? [1])].some(pass => !passes.has(pass)))
+    return phraseEvents.get(key)!.some(event => [...(passesByEvent.get(event) ?? [1])].some(pass => !passes.has(pass)))
   }).map(([key]) => key))
   // Adjacent phrases with the same row/pass mapping share the labels already
   // emitted. Include rests and instrumental events when checking adjacency so
@@ -90,7 +91,7 @@ export function lyricsByEvent(document: ScoreDocument): LyricsByEvent {
   const labeledRowsByPhrase = new Map<string, Set<number>>()
   let previous: { signature: string; end: LyricPosition | undefined; rows: Set<number> } | undefined
   for (const [key, blocks] of phrases) {
-    const events = melodyEvents.filter(event => inPhrase(event, blocks[0]!))
+    const events = phraseEvents.get(key)!
     const first = events[0], last = events.at(-1)
     const start = first && positions.get(first)
     const end = last && positions.get(last)
@@ -109,7 +110,7 @@ export function lyricsByEvent(document: ScoreDocument): LyricsByEvent {
     const annotation = annotatedPhrases.has(phraseKey(block))
       ? `${[...(blockPasses ?? [row + 1])].sort((a, b) => a - b).join('.')}.`
       : undefined
-    const targets = targetEvents.filter(({ event }) => inPhrase(event, block))
+    const targets = phraseTargets.get(phraseKey(block))!
     const consumed = new Set<LyricTarget>()
     const labeledRows = labeledRowsByPhrase.get(phraseKey(block))!
     let annotationPending = annotation !== undefined && !labeledRows.has(row)

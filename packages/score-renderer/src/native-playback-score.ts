@@ -1,4 +1,5 @@
-import { compileScorePerformance, type ScoreDocument } from '@m3n/notation'
+import { overlappingNoteEnds } from './performance-overlap.js'
+import { compileScorePerformance, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { MIDI_PPQ, performanceTick, writePerformanceMidi } from './midi-writer.js'
 
 export type TimedScoreElement = { xmlId: string; rendition: number; tupletSlot?: number; orderIndex?: number }
@@ -14,8 +15,8 @@ export class NativePlaybackScore {
   private readonly duration: number
   private destroyed = false
 
-  private constructor(document: ScoreDocument) {
-    this.performance = compileScorePerformance(document)
+  private constructor(document: ScoreDocument, semantics?: ScoreSemantics) {
+    this.performance = compileScorePerformance(document, semantics)
     const points: Array<{ tick: number; milliseconds: number; micros: number }> = []
     let tick = 0, milliseconds = 0, micros = 500_000
     for (const tempo of this.performance.tempos) {
@@ -34,10 +35,11 @@ export class NativePlaybackScore {
     this.spans = this.performance.elements.map(element => ({ ...element, start: time(element.start), end: time(element.end) }))
     this.duration = time(this.performance.beats)
     const melodyNotes = this.performance.notes.filter(note => note.channel === 0)
-    this.resumeSpans = this.performance.elements.filter(element => element.voice.endsWith(':melody')).map(element => {
-      const notes = melodyNotes.filter(note => note.start < element.end && note.end > element.start)
-      return { start: time(element.start), end: time(Math.max(element.end, ...notes.map(note => note.end))), sounding: notes.length > 0 }
-    })
+    const melodyElements = this.performance.elements.filter(element => element.voice.endsWith(':melody'))
+    const noteEnds = overlappingNoteEnds(melodyNotes, melodyElements)
+    this.resumeSpans = melodyElements.map((element, index) => ({
+      start: time(element.start), end: time(Math.max(element.end, noteEnds[index] ?? -Infinity)), sounding: noteEnds[index] !== undefined,
+    }))
     for (const [index, element] of this.performance.elements.entries()) {
       const spans = this.voices.get(element.voice) ?? []
       spans.push(this.spans[index]!); this.voices.set(element.voice, spans)
@@ -49,7 +51,7 @@ export class NativePlaybackScore {
     }
   }
 
-  static async create(document: ScoreDocument) { return new NativePlaybackScore(document) }
+  static async create(document: ScoreDocument, semantics?: ScoreSemantics) { return new NativePlaybackScore(document, semantics) }
 
   midi() {
     this.check()

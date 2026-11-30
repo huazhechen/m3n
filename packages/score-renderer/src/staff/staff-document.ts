@@ -1,7 +1,7 @@
 import { scoreSectionCoreGap } from '@m3n/numbered-notation/layout'
 import {
   incomingMeasureKeys, m3nChord, m3nPitch, parseKey, scoreEventIds, parseM3NGrace, parseM3NGroupPitches,
-  type ScoreDocument, type ScoreEvent, type ScoreEventLyric, type ScoreMeasure,
+  type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreEventLyric, type ScoreMeasure,
 } from '@m3n/notation'
 import { staffDisplayScore } from './display-score.js'
 import { mergeStaffTiedNotes } from './staff-tied-notes.js'
@@ -42,9 +42,10 @@ export function staffKey(raw: string) {
 }
 const accidentalNames: Record<string, string> = { s: '#', f: 'b', ss: '##', x: '##', ff: 'bb', n: 'n' }
 /** A typed display projection. No source parsing, serialization, or input mutation. */
-export function projectStaffDocument(input: ScoreDocument, transpose = 0, includeBass = true): StaffDocument {
-  const display = staffDisplayScore(input)
-  const ids = scoreEventIds(display.score)
+export function projectStaffDocument(input: ScoreDocument, transpose = 0, includeBass = true, semantics?: ScoreSemantics): StaffDocument {
+  const display = staffDisplayScore(input, semantics)
+  const displaySemantics = display.score === input ? semantics : semantics?.unfolded
+  const ids = scoreEventIds(display.score, displaySemantics)
   const incomingTies = new Set<ScoreEvent>()
   for (const part of display.score.parts.values()) for (const lane of ['melody', 'bass'] as const) {
     let tied = false
@@ -84,7 +85,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
     return { letter: nextLetter, octave: nextOctave, accidental: alteration > 0 ? '#'.repeat(alteration) : 'b'.repeat(-alteration) }
   }
   for (const [partIndex, part] of [...display.score.parts.values()].entries()) {
-    const incoming = incomingMeasureKeys(display.score, part.melody)
+    const incoming = incomingMeasureKeys(display.score, part.melody, displaySemantics)
     let previousKey = input.key
     let count = Math.max(part.melody.length, hasBass ? part.bass.length : 0)
     while (count > 1 && !part.melody[count - 1]?.events.length && !part.melody[count - 1]?.multiRest && !part.melody[count - 1]?.interlude && !part.bass[count - 1]?.events.length && !part.bass[count - 1]?.multiRest) count--

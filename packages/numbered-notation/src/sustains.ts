@@ -1,4 +1,4 @@
-import { resolveScorePitches, type ScoreDocument, type ScoreEvent } from '@m3n/notation'
+import { resolveScorePitches, type ScoreSemantics, type ScoreDocument, type ScoreEvent } from '@m3n/notation'
 import type { LyricsByEvent } from './lyrics.js'
 
 const whole = (value: number) => Math.abs(value - Math.round(value)) < 1e-7
@@ -7,14 +7,14 @@ const whole = (value: number) => Math.abs(value - Math.round(value)) < 1e-7
  * Keep every source event separate so timing, source selection and lyrics retain
  * their identities. Fractional rhythms and independently marked notes keep ties.
  */
-export function sustainContinuations(document: ScoreDocument, lyrics: LyricsByEvent): Map<ScoreEvent, ScoreEvent> {
+export function sustainContinuations(document: ScoreDocument, lyrics: LyricsByEvent, semantics?: ScoreSemantics): Map<ScoreEvent, ScoreEvent> {
   const result = new Map<ScoreEvent, ScoreEvent>()
   for (const part of document.parts.values()) for (const staff of ['melody', 'bass'] as const) {
     const tracks = [
       { measures: part[staff], intervals: document.intervals },
     ]
     for (const { measures, intervals } of tracks) {
-      const absolutePitches = resolveScorePitches(measures)
+      const absolutePitches = resolveScorePitches(measures, semantics)
       const pitches = (event: ScoreEvent) => [...(absolutePitches.get(event) ?? [])].sort().join(' ')
       for (const measure of measures) {
         let beat = 0

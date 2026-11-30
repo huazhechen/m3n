@@ -1,19 +1,19 @@
 import { type ScoreHeightEnvelope } from '@m3n/numbered-notation/layout'
 import { prepareNumberedNotationFonts, type ScoreFontScope } from '@m3n/numbered-notation'
-import type { ScoreDocument } from '@m3n/notation'
+import { prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { projectStaffDocument } from './staff-document.js'
 import type { StaffMeasure } from './staff-document.js'
 import { createStaffMeasureMinimum } from './line-layout.js'
 import { textMeasurer } from './layout-svg.js'
 import { createStaffPreparation } from './staff-engine.js'
 
-type ProjectionSettings = { fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
+type ProjectionSettings = { semantics?: ScoreSemantics; fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
 /** Created after font preparation for one immutable score and one selection task. */
 export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: AbortSignal) {
   await prepareNumberedNotationFonts(score, settings)
   signal?.throwIfAborted()
   const transpose = settings.transpose ?? 0, includeBass = settings.includeBass ?? true, tempoScale = settings.tempoScale ?? 1
-  const document = projectStaffDocument(score, settings.transpose, settings.includeBass)
+  const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
   document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))
   const measure = textMeasurer(settings.systemCjk)
   const preparation = createStaffPreparation(document)

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import type { ScoreSourceRange, ScoreDocument } from '@m3n/notation'
+import { useMemo, useRef, useState } from 'react'
+import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreSourceRange, type ScoreDocument } from '@m3n/notation'
 import type { ScoreDisplaySettings } from '../lib/render-score'
 import type { PracticeController } from '../hooks/usePracticeMetronome'
 import { useScorePlayback } from '../hooks/useScorePlayback'
@@ -15,6 +15,7 @@ type ScoreRendererProps = {
   practice?: PracticeController
   sourceMap: ScoreSourceRange[]
   scoreDocument: ScoreDocument
+  semantics?: ScoreSemantics
   fontScope?: import('@m3n/numbered-notation').ScoreFontScope
   systemCjk?: boolean
   scoreId?: string
@@ -45,6 +46,7 @@ export function ScoreRenderer({
   fontScope = 'library',
   systemCjk = true,
   scoreDocument,
+  semantics: suppliedSemantics,
   scoreId,
   compact = false,
   playbackOnly = false,
@@ -63,16 +65,20 @@ export function ScoreRenderer({
   onNoteClick,
   onPaperBlur,
 }: ScoreRendererProps) {
+  const semantics = useMemo(() => {
+    assertScoreSemantics(scoreDocument, suppliedSemantics)
+    return suppliedSemantics ?? prepareScoreSemantics(scoreDocument)
+  }, [scoreDocument, suppliedSemantics])
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const { remainingSeconds, playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
-    enabled: !practice, paperRef, scoreDocument, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
+    enabled: !practice, paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fixedDo, fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
-    paperRef, scoreDocument, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
+    paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
     playbackTranspose, tempoScale, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 
@@ -130,7 +136,7 @@ export function ScoreRenderer({
         onMetronomeChange={changeMetronomeEnabled}
         onResetBpm={resetBpm}
       />}
-      <ScoreAccessibleText score={scoreDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={tempoScale} />
+      <ScoreAccessibleText semantics={semantics} score={scoreDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={tempoScale} />
       <div
         ref={paperRef}
         className="score-paper"

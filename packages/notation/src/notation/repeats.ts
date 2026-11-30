@@ -1,3 +1,4 @@
+import type { ScoreSemantics } from './score-semantics.js'
 export type PlaybackNavigation = 'segno' | 'ds' | 'dc' | 'fine' | 'tocoda' | 'coda'
 
 export type PlaybackNode = {
@@ -39,7 +40,14 @@ export function parsePassRange(value: string) {
 }
 
 /** Expand local repeats and multi-measure alternate endings within one section. */
-export function playbackMeasureIndexes(measures: readonly PlaybackMeasure[]): number[] {
+export function playbackMeasureIndexes(measures: readonly PlaybackMeasure[], semantics?: ScoreSemantics): number[] {
+  const saved = semantics?.routes.get(measures)
+  if (saved) return saved
+  const result = computePlaybackMeasureIndexes(measures)
+  semantics?.routes.set(measures, result)
+  return result
+}
+function computePlaybackMeasureIndexes(measures: readonly PlaybackMeasure[]): number[] {
   const groups: number[][] = [], nodes: PlaybackNode[] = []
   for (let index = 0; index < measures.length;) {
     const first = measures[index]!, group = [index++]
@@ -66,11 +74,21 @@ export function sectionVisitMeasureIndexes(measures: readonly PlaybackMeasure[],
 }
 
 /** Resolve the itinerary once, preserving original indexes for all consumers. */
-export function orderedMeasureIndexes<T extends PlaybackMeasure & { sectionName?: string }>(measures: readonly T[], order: readonly string[]) {
-  return orderedMeasureVisits(measures, order).map(visit => visit.index)
+export function orderedMeasureIndexes<T extends PlaybackMeasure & { sectionName?: string }>(measures: readonly T[], order: readonly string[], semantics?: ScoreSemantics) {
+  return orderedMeasureVisits(measures, order, semantics).map(visit => visit.index)
 }
 
-export function orderedMeasureVisits<T extends PlaybackMeasure & { sectionName?: string }>(measures: readonly T[], order: readonly string[]) {
+export function orderedMeasureVisits<T extends PlaybackMeasure & { sectionName?: string }>(measures: readonly T[], order: readonly string[], semantics?: ScoreSemantics) {
+  const saved = semantics?.orderedRoutes.get(measures)?.get(order)
+  if (saved) return saved
+  const result = computeOrderedMeasureVisits(measures, order)
+  if (semantics) {
+    const routes = semantics.orderedRoutes.get(measures) ?? new Map()
+    routes.set(order, result); semantics.orderedRoutes.set(measures, routes)
+  }
+  return result
+}
+function computeOrderedMeasureVisits<T extends PlaybackMeasure & { sectionName?: string }>(measures: readonly T[], order: readonly string[]) {
   const visits = new Map<string, number>()
   return order.flatMap((name, orderIndex) => {
     const visit = (visits.get(name) ?? 0) + 1
@@ -81,11 +99,18 @@ export function orderedMeasureVisits<T extends PlaybackMeasure & { sectionName?:
 }
 
 /** Returns the playback passes in which each written measure occurs. */
-export function measurePlaybackPasses<T extends PlaybackMeasure>(measures: readonly T[]) {
+export function measurePlaybackPasses<T extends PlaybackMeasure>(measures: readonly T[], semantics?: ScoreSemantics): Map<T, Set<number>> {
+  const saved = semantics?.passes.get(measures)
+  if (saved) return saved as Map<T, Set<number>>
+  const result = computeMeasurePlaybackPasses(measures, semantics)
+  semantics?.passes.set(measures, result)
+  return result
+}
+function computeMeasurePlaybackPasses<T extends PlaybackMeasure>(measures: readonly T[], semantics?: ScoreSemantics) {
   if(measures.some(measure=>measure.orderPasses))return new Map<T,Set<number>>(measures.map(measure=>[measure,new Set(measure.orderPasses ?? [1])]))
   if (measures.some(measure => navigationOf(measure).some(value => value === 'ds' || value === 'dc' || value === 'tocoda'))) {
     const passes = new Map<T, Set<number>>(measures.map(measure => [measure, new Set()]))
-    for (const index of playbackMeasureIndexes(measures)) {
+    for (const index of playbackMeasureIndexes(measures, semantics)) {
       const measure = measures[index]!
       if (measure.ending) passes.set(measure, parsePassRange(measure.ending))
       else {

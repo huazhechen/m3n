@@ -1,3 +1,4 @@
+import { assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics } from './notation/score-semantics.js'
 import { beatBoundary } from './notation/beat-fraction.js'
 import { unfoldScorePerformance } from './notation/performance-order.js'
 import { parseM3NGrace, parseM3NGroupPitches } from './notation/m3n-groups.js'
@@ -35,11 +36,14 @@ function gracePitch(token: string, event: ScoreEvent) {
 }
 
 /** Compile the domain's itinerary once. No XML, third-party music engine or DOM. */
-export function compileScorePerformance(document: ScoreDocument): ScorePerformance {
+export function compileScorePerformance(document: ScoreDocument, semantics?: ScoreSemantics): ScorePerformance {
+  semantics ??= prepareScoreSemantics(document)
+  assertScoreSemantics(document, semantics)
+  if (semantics?.performance) return semantics.performance
   if (!Number.isFinite(document.tempo) || document.tempo <= 0) throw new Error('播放速度必须为正数。')
-  const unfolded = unfoldScorePerformance(document)
-  const ids = scoreEventIds(unfolded)
-  const writtenIds = scoreEventIds(document)
+  const unfolded = unfoldScorePerformance(document, semantics)
+  const ids = scoreEventIds(unfolded, semantics?.unfolded)
+  const writtenIds = scoreEventIds(document, semantics)
   const tieTargets = new Map<string, string>()
   for (const part of document.parts.values()) for (const staff of ['melody', 'bass'] as const) {
     const events = part[staff].flatMap(measure => measure.events)
@@ -66,8 +70,8 @@ export function compileScorePerformance(document: ScoreDocument): ScorePerforman
   let partStart = 0
   let firstMeasure = true
   for (const [partName, part] of unfolded.parts) {
-    const pitches = { melody: resolveScorePitches(part.melody), bass: resolveScorePitches(part.bass) }
-    const upperPitches = { melody: resolveScoreTrillPitches(part.melody), bass: resolveScoreTrillPitches(part.bass) }
+    const pitches = { melody: resolveScorePitches(part.melody, semantics?.unfolded), bass: resolveScorePitches(part.bass, semantics?.unfolded) }
+    const upperPitches = { melody: resolveScoreTrillPitches(part.melody, semantics?.unfolded), bass: resolveScoreTrillPitches(part.bass, semantics?.unfolded) }
     const pendingTies = { melody: new Map<number, { note: PerformanceNote; target: string | undefined }>(), bass: new Map<number, { note: PerformanceNote; target: string | undefined }>() }
     let measureStart = partStart
     for (let index = 0; index < Math.max(part.melody.length, part.bass.length); index++) {
@@ -205,5 +209,6 @@ export function compileScorePerformance(document: ScoreDocument): ScorePerforman
   result.beats = partStart
   result.notes.sort((a, b) => a.start - b.start || a.channel - b.channel || a.pitch - b.pitch)
   result.elements.sort((a, b) => a.start - b.start)
+  if (semantics) semantics.performance = result
   return result
 }

@@ -1,22 +1,22 @@
 import { useId, useMemo, useState } from 'react'
-import type { ScoreDocument } from '@m3n/notation'
+import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
 import { describeAccessibleScore } from '../lib/score-accessibility'
 import type { NotationMode } from '../lib/renderer-settings'
 
 const overviewSize = 8
 const measureName = (label: string) => label.split('，')[0]!
 
-export function ScoreAccessibleText({ score, notationMode, transpose, tempoScale }: { score: ScoreDocument; notationMode: NotationMode; transpose: number; tempoScale: number }) {
+export function ScoreAccessibleText({ score, semantics, notationMode, transpose, tempoScale }: { score: ScoreDocument; semantics?: ScoreSemantics; notationMode: NotationMode; transpose: number; tempoScale: number }) {
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
   const text = useMemo(() => {
     try {
-      return describeAccessibleScore(score, { notationMode, transpose, tempoScale, forDisplay: true })
+      return describeAccessibleScore(score, { notationMode, transpose, tempoScale, forDisplay: true, semantics })
     } catch {
       // Incomplete editor input must not break the page or announce stale music.
       return { title: `${score.title || '乐谱'}，无障碍读谱`, summary: '当前乐谱尚无法生成读屏文本，请检查乐谱内容。', measures: [] }
     }
-  }, [score, notationMode, transpose, tempoScale])
+  }, [score, semantics, notationMode, transpose, tempoScale])
   const groups = Array.from({ length: Math.ceil(text.measures.length / overviewSize) }, (_, index) => {
     const measures = text.measures.slice(index * overviewSize, (index + 1) * overviewSize)
     return { measures, range: `${measureName(measures[0]!.label)}至${measureName(measures.at(-1)!.label)}` }

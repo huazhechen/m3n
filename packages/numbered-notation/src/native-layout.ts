@@ -1,3 +1,4 @@
+import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics } from '@m3n/notation'
 import { WidthSearchPruned } from './layout/width-search-error.js'
 import { scoreTierDensityTarget } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
@@ -57,7 +58,7 @@ function validate(options: NativeRenderOptions) {
 }
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
-type NativeLayoutPreparation = { workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; expanded?: ReturnType<typeof keyedDisplayPerformance>; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
+type NativeLayoutPreparation = { semantics?: ScoreSemantics; workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; expanded?: ReturnType<typeof keyedDisplayPerformance>; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
   horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
   arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; fixedRowBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
 }
@@ -310,13 +311,15 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   validate(supplied)
   const headerDocument = document
+  const semantics = supplied.semantics ?? (preparation ? preparation.semantics ??= prepareScoreSemantics(document) : prepareScoreSemantics(document))
+  assertScoreSemantics(document, semantics)
   const expanded = preparation?.projection ? preparation.expanded
-    : supplied.fixedDo && (document.orderKeys?.some(Boolean) || hasPassKeys(document)) ? keyedDisplayPerformance(document) : undefined
+    : supplied.fixedDo && (document.orderKeys?.some(Boolean) || hasPassKeys(document)) ? keyedDisplayPerformance(document, semantics) : undefined
   if (expanded) document = expanded.document
   const minimumNoteGap = supplied.minimumNoteGap ?? nativeStyle.minimumNoteGap
   const minimumNoteGapFloor = supplied.minimumNoteGapFloor ?? 0
   if (!Number.isFinite(minimumNoteGapFloor) || minimumNoteGapFloor < 0 || minimumNoteGapFloor > minimumNoteGap) throw new Error('最小间距下限必须非负且不大于最小基础间距。')
-  const options = { ...supplied, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
+  const options = { ...supplied, semantics: expanded ? semantics.unfolded : semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
   const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.equalMeasures ?? false}`
   const measuredProjection = preparation?.measuredProjections?.get(horizontalKey)
   let measurer = options.textMeasurer
@@ -355,7 +358,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   } else {
     const measured = projectNativeScore(document, { ...options, textMeasurer: measurer, displayLyrics: expanded?.lyrics, expandedDisplay: Boolean(expanded) })
     if (timings) timings.projectionBuilds = (timings.projectionBuilds ?? 0) + 1
-    if (preparation) { preparation.projection = measured; preparation.expanded = expanded; projection = cloneNativeProjection(measured) }
+    if (preparation) { preparation.projection = measured; preparation.expanded = expanded; preparation.semantics = semantics; projection = cloneNativeProjection(measured) }
     else projection = measured
   }
   recordPart('scoreProjectionMs', projectionStarted)
@@ -486,7 +489,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       if (!canonical) {
         canonical = canonicalTrials?.get(key)
         if (!canonical) {
-          canonical = prepareNativeScoreAtGap(document,
+          canonical = prepareNativeScoreAtGap(headerDocument,
             { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition)
           canonicalTrials?.set(key, canonical)
         }

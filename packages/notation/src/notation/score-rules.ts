@@ -1,3 +1,4 @@
+import type { ScoreSemantics } from './score-semantics.js'
 import { createScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js' 
 import type { ScoreDocument, ScoreEvent, ScoreInterval, ScoreMeasure } from './score-document.js'
 import { m3nPitch } from '../m3n-direct.js'
@@ -221,13 +222,20 @@ function resolveScorePitchContext(measures: readonly ScoreMeasure[]) {
   return { resolved, upperNeighbors }
 }
 
-export function resolveScorePitches(measures: readonly ScoreMeasure[]) {
-  return resolveScorePitchContext(measures).resolved
+function preparedPitchContext(measures: readonly ScoreMeasure[], semantics?: ScoreSemantics) {
+  const saved = semantics?.pitches.get(measures)
+  if (saved) return saved
+  const result = resolveScorePitchContext(measures)
+  semantics?.pitches.set(measures, result)
+  return result
+}
+export function resolveScorePitches(measures: readonly ScoreMeasure[], semantics?: ScoreSemantics) {
+  return preparedPitchContext(measures, semantics).resolved
 }
 
 /** Diatonic upper neighbors, including the active measure accidentals. */
-export function resolveScoreTrillPitches(measures: readonly ScoreMeasure[]) {
-  return resolveScorePitchContext(measures).upperNeighbors
+export function resolveScoreTrillPitches(measures: readonly ScoreMeasure[], semantics?: ScoreSemantics) {
+  return preparedPitchContext(measures, semantics).upperNeighbors
 }
 
 function validateTies(measures: readonly ScoreMeasure[], source?: string) {

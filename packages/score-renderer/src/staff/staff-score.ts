@@ -24,7 +24,7 @@ const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
   fontScope?: ScoreFontScope
   systemCjk?: boolean
-  width?: number; transpose?: number; tempoScale?: number; measureNumbers?: boolean
+  semantics?: import('@m3n/notation').ScoreSemantics; width?: number; transpose?: number; tempoScale?: number; measureNumbers?: boolean
   includeBass?: boolean; pageMargin?: number; coreGap?: number
   /** Detached exports have no pointer/reading hit targets. */
   interactive?: boolean

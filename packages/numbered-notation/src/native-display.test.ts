@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { compileScorePerformance, parseM3NDocument, scoreEventIds } from '@m3n/notation'
+import { compileScorePerformance, parseM3NDocument, prepareScoreSemantics, scoreEventIds } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import { nativeHeaderGeometry } from './native-header.js'
 import { layoutNativeScore } from './native-layout.js'
@@ -41,6 +41,11 @@ describe('native display options',()=>{
     expect(visits.map(glyph=>glyph.passes)).toEqual([[1],[2]])
     expect(visits.map(glyph=>glyph.lyrics.get(0)!.texts.join(''))).toEqual(['春','花'])
     expect(layout.relations.filter(relation=>relation.kind==='slur')).toHaveLength(2)
+    const semantics = prepareScoreSemantics(document)
+    const performance = compileScorePerformance(document, semantics)
+    const preparedLayout = layoutNativeScore(document,{...variant,fixedDo:true,semantics})
+    expect(preparedLayout.projection).toEqual(layout.projection)
+    expect(compileScorePerformance(document, semantics)).toBe(performance)
     const svg = NativeNumberedNotationScore.create(document).render({...variant,fixedDo:true}).join('')
     const root = new DOMParser().parseFromString(svg,'text/html')
     expect([...root.querySelectorAll(`g.note[data-m3n-id="${id}"]`)].map(node=>node.getAttribute('data-m3n-passes'))).toEqual(['1','2'])

@@ -1,3 +1,4 @@
+import { prepareScoreSemantics, type ScoreSemantics } from './score-semantics.js'
 import { deriveScoreInteraction, type ScoreInteraction } from './score-interaction.js'
 import { parseM3NDocument } from '../m3n-direct.js' 
 import { projectM3NDocument } from './m3n-document.js'
@@ -15,6 +16,7 @@ export type M3NAnalysis = {
   projection: M3NDocumentProjection
   interaction: ScoreInteraction
   score: ScoreDocument
+  semantics: ScoreSemantics
   diagnostics: ScoreDiagnostic[]
   invalidMeasureIds: string[]
 }
@@ -24,13 +26,15 @@ export function analyzeM3N(source: string): M3NAnalysis {
   const syntaxTree = parseM3NSyntaxTree(source)
   const projection = projectM3NDocument(source, syntaxTree)
   const score = parseM3NDocument(source, projection)
-  const interaction = deriveScoreInteraction(score)
-  const diagnostics = validateM3NDiagnostics(source, {}, score, { syntaxTree, projection, interaction })
+  const semantics = prepareScoreSemantics(score)
+  const interaction = deriveScoreInteraction(score, semantics)
+  const diagnostics = validateM3NDiagnostics(source, {}, score, { syntaxTree, projection, interaction, semantics })
   return {
     source,
     syntaxTree,
     projection,
     score,
+    semantics,
     interaction,
     diagnostics,
     invalidMeasureIds: invalidMeasureIds(source, score, diagnostics),

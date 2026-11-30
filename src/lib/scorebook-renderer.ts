@@ -1,4 +1,4 @@
-import type { ScoreDocument } from '@m3n/notation'
+import { prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { NumberedTextMeasurementCache, NumberedLayoutTask, renderSharedPreparedNumberedNotationScores, PreparedNumberedNotationScore, type NumberedLayoutPlan } from '@m3n/numbered-notation'
 import { fitSharedScorePage, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { a4SourcePageHeight } from '@m3n/score-renderer/view'
@@ -64,7 +64,7 @@ export async function prepareScorebookRenderer(settings: ScorebookDisplaySetting
   // keep immutable inputs and shared text metrics, never a task holding every
   // measured song's geometry. Final engraving restores detached decisions when available.
   const numberedSettings = { fixedDo: settings.notationMode === 'fixed', measureNumbers: settings.measureNumbers,
-    textMeasurementCache: new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
+    textMeasurementCache: new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask(), semantics: undefined as ScoreSemantics | undefined }
   let numberedDocument: ScoreDocument | undefined
   const staff = settings.notationMode === 'staff' ? await import('@m3n/score-renderer/staff') : undefined
   const staffMeasure = staff ? await import('@m3n/score-renderer/staff-measurement') : undefined
@@ -101,6 +101,7 @@ export async function prepareScorebookRenderer(settings: ScorebookDisplaySetting
       if (numberedDocument === document) {
         numberedDocument = undefined
         numberedSettings.layoutTask = new NumberedLayoutTask()
+        numberedSettings.semantics = undefined
       }
     },
     async measure(document: ScoreDocument, width: number): Promise<{ candidate: WidthMeasurement & { timings: WidthTimings }; prepared: PreparedBookScore }> {
@@ -109,6 +110,7 @@ export async function prepareScorebookRenderer(settings: ScorebookDisplaySetting
         if (numberedDocument !== document) {
           numberedDocument = document
           numberedSettings.layoutTask = new NumberedLayoutTask()
+          numberedSettings.semantics = prepareScoreSemantics(document)
         }
         const measured = measureNumberedWidth(document, width, { signal, auditLayout, settings: numberedSettings })
         const plan = measured.prepared.detachPlan?.()

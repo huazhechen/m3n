@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { compileScorePerformance, type ScoreDocument, type ScoreSourceRange } from '@m3n/notation'
+import { compileScorePerformance, type ScoreSemantics, type ScoreDocument, type ScoreSourceRange } from '@m3n/notation'
 import type { PlaybackScore, SpessaPlayer } from '@m3n/score-renderer'
 import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-renderer/view'
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
@@ -14,6 +14,7 @@ type ScorePlaybackOptions = {
   enabled?: boolean
   paperRef: RefObject<HTMLDivElement | null>
   scoreDocument: ScoreDocument
+  semantics?: ScoreSemantics
   scoreId?: string
   compact: boolean
   playbackOnly: boolean
@@ -25,7 +26,7 @@ type ScorePlaybackOptions = {
 }
 
 /** Own the audio task, tone loading, transport and playback highlights. */
-export function useScorePlayback({ enabled = true, paperRef, scoreDocument, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage }: ScorePlaybackOptions) {
+export function useScorePlayback({ enabled = true, paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage }: ScorePlaybackOptions) {
   const documentGenerationRef = useRef(0)
   const scoreRef = useRef<PlaybackScore | null>(null)
   const playerRef = useRef<SpessaPlayer | null>(null)
@@ -66,11 +67,11 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, scor
   const [audioDuration, setAudioDuration] = useState<number | null>(null)
   const estimatedDuration = useMemo(() => {
     try {
-      const performance = compileScorePerformance(scoreDocument)
+      const performance = compileScorePerformance(scoreDocument, semantics)
       return performance.tempos.reduce((seconds, point, index) => seconds +
         (Math.min(performance.beats, performance.tempos[index + 1]?.beat ?? performance.beats) - point.beat) * 60 / point.qpm, 0)
     } catch { return null }
-  }, [scoreDocument])
+  }, [scoreDocument, semantics])
   const [bpmOverride, setBpmOverride] = useState<number | null>(null)
   const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
   const tempoScale = playbackBpm / (scoreDocument.tempo * scoreDocument.meterUnit / 4)
@@ -118,7 +119,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, scor
       highlightedElementsRef.current = []
       highlightedMeasuresRef.current = []
     }
-  }, [scoreDocument])
+  }, [scoreDocument, semantics])
 
   const clearPlaybackHighlight = () => {
     highlightedElementsRef.current.forEach((element) => {
@@ -239,7 +240,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, scor
       try {
         const scorePreparation = scoreRef.current ? Promise.resolve(scoreRef.current) : (async () => {
           const { PlaybackScore } = await import('@m3n/score-renderer/playback')
-          const score = await PlaybackScore.create(scoreDocument)
+          const score = await PlaybackScore.create(scoreDocument, semantics)
           if (generation !== documentGenerationRef.current) { score.destroy(); throw new Error('乐谱或音色已更新，请重新播放。') }
           scoreRef.current = score
           return score

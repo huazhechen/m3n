@@ -1,4 +1,4 @@
-import type { ScoreDocument } from '@m3n/notation'
+import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
 import type { NativeLayoutTask } from './native-layout.js'
 import type { NativeGlyph, NativeMeasure, NativeProjection } from './native-model.js'
 import type { NativeRelationLayout } from './native-relations.js'
@@ -7,6 +7,7 @@ import type { TextMeasurer, NumberedTextMeasurementCache } from './native-measur
 import type { prepareScorePagination, ScorePageBlock } from './layout/pagination.js'
 
 export type NativeRenderOptions = {
+  semantics?: ScoreSemantics
   systemCjk?: boolean
   fixedDo?: boolean; transpose?: number; tempoScale?: number
   paged: boolean; width: number; measureNumbers?: boolean; includeBass?: boolean; textMeasurer?: TextMeasurer

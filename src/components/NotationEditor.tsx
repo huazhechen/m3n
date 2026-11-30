@@ -160,7 +160,7 @@ export function NotationEditor({
           onCompositionEnd={() => setIsComposing(false)}
         />} preview={<ScoreRenderer
           scoreId={scoreId}
-          scoreDocument={analysis.score}
+          scoreDocument={analysis.score} semantics={analysis.semantics}
 
           sourceMap={result.sourceMap}
           compact={embedded}

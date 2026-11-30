@@ -1,3 +1,4 @@
+import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics } from '@m3n/notation'
 import {
   deriveScoreInteraction, incomingMeasureKeys, m3nPitch, parseKey, parseM3NGrace,
   parseM3NGroupPitches, resolveScorePitches, sectionVisitKey, scoreEventIds, unfoldScorePerformance,
@@ -46,10 +47,12 @@ export type AccessibleMeasure = { id: string; label: string; voices: { name: str
 export type AccessibleScore = { title: string; summary: string; measures: AccessibleMeasure[] }
 
 /** Semantic reading text, independent of SVG, pagination and audio scheduling. */
-export function describeAccessibleScore(source: ScoreDocument, options: { notationMode?: NotationMode; transpose?: number; tempoScale?: number; forDisplay?: boolean } = {}): AccessibleScore {
+export function describeAccessibleScore(source: ScoreDocument, options: { notationMode?: NotationMode; transpose?: number; tempoScale?: number; forDisplay?: boolean; semantics?: ScoreSemantics } = {}): AccessibleScore {
   const transpose = options.transpose ?? 0, tempoScale = options.tempoScale ?? 1
   let document = source
-  let { lyricsByEvent } = deriveScoreInteraction(source)
+  let semantics = options.semantics ?? prepareScoreSemantics(source)
+  assertScoreSemantics(source, semantics)
+  let { lyricsByEvent } = deriveScoreInteraction(source, semantics)
   const keyed = Boolean(source.orderKeys?.some(Boolean))
   const octaves = Boolean(source.orderKeyOctaves?.some(octave => octave !== undefined && octave !== 4))
   const expanded = options.forDisplay
@@ -72,10 +75,12 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
       bass: part.bass.map((measure, index) => project(measure, part.melody[index]?.sectionName)),
     }])) }
     lyricsByEvent = displayLyrics
+    semantics = prepareScoreSemantics(document)
   }
   if (expanded) {
-    const originals = new Map([...scoreEventIds(source)].map(([event, id]) => [id, event]))
-    document = unfoldScorePerformance(source)
+    const originals = new Map([...scoreEventIds(source, semantics)].map(([event, id]) => [id, event]))
+    document = unfoldScorePerformance(source, semantics)
+    semantics = semantics.unfolded!
     const displayed = new Map<ScoreEvent, ScoreEventLyric[]>()
     for (const part of document.parts.values()) for (const measure of part.melody) for (const event of measure.events) {
       const id = event.playbackId!, pass = Number(/-rend(\d+)$/.exec(id)?.[1] ?? 1)
@@ -85,15 +90,15 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
     lyricsByEvent = displayed
   }
   const measureDescriptions: AccessibleMeasure[] = []
-  const ids = scoreEventIds(document)
+  const ids = scoreEventIds(document, semantics)
   let partIndex = 0
   let measureNumber = 0
   for (const [partName, part] of document.parts) {
     partIndex++
-    const incoming = incomingMeasureKeys(document, part.melody)
-    const resolved = new Map([...resolveScorePitches(part.melody), ...resolveScorePitches(part.bass)])
+    const incoming = incomingMeasureKeys(document, part.melody, semantics)
+    const resolved = new Map([...resolveScorePitches(part.melody, semantics), ...resolveScorePitches(part.bass, semantics)])
     const tiedTargets = new Set<ScoreEvent>()
-    const sequence = document.order ? orderedMeasureIndexes(part.melody, document.order) : playbackMeasureIndexes(part.melody)
+    const sequence = document.order ? orderedMeasureIndexes(part.melody, document.order, semantics) : playbackMeasureIndexes(part.melody, semantics)
     for (const staff of [part.melody, part.bass]) {
       let tied = false
       for (const index of sequence) for (const event of staff[index]?.events ?? []) {

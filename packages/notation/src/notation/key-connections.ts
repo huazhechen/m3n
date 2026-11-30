@@ -1,13 +1,14 @@
+import type { ScoreSemantics } from './score-semantics.js'
 import type { ScoreDocument, ScoreMeasure } from './score-document.js'
 import { orderedMeasureVisits, playbackMeasureIndexes, parsePassRange } from './repeats.js'
 import { sectionEntryKey, sectionVisitKey } from './section-keys.js'
 
 /** Keys carried by actual incoming playback edges, including skipped endings and returns. */
-export function incomingMeasureKeys(document: ScoreDocument, measures: readonly ScoreMeasure[]) {
+export function incomingMeasureKeys(document: ScoreDocument, measures: readonly ScoreMeasure[], semantics?: ScoreSemantics) {
   const incoming = new Map<ScoreMeasure, Set<string>>()
   const visits = document.order
-    ? orderedMeasureVisits(measures, document.order)
-    : playbackMeasureIndexes(measures).map(index => ({ index, orderIndex: -1 }))
+    ? orderedMeasureVisits(measures, document.order, semantics)
+    : playbackMeasureIndexes(measures, semantics).map(index => ({ index, orderIndex: -1 }))
   const visitsByMeasure = new Map<ScoreMeasure, number>()
   let previous = document.key
   for (const { index, orderIndex } of visits) {

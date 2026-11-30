@@ -1,11 +1,14 @@
+import { assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics } from './score-semantics.js'
 import type { ScoreDocument, ScoreMeasure, ScoreEvent } from './score-document.js'
 import { playbackMeasureIndexes, orderedMeasureVisits, parsePassRange } from './repeats.js'
 import { sectionEntryKey, sectionVisitKey } from './section-keys.js'
 import { scoreEventIds } from '../score-event-ids.js'
 
 /** Unfold repeats, section-local houses and keyed visits for playback; the printed document stays compact. */
-export function unfoldScorePerformance(document: ScoreDocument): ScoreDocument {
-  const ids = scoreEventIds(document)
+export function unfoldScorePerformance(document: ScoreDocument, semantics?: ScoreSemantics): ScoreDocument {
+  assertScoreSemantics(document, semantics)
+  if (semantics?.unfolded) return semantics.unfolded.document
+  const ids = scoreEventIds(document, semantics)
 
   const intervals: ScoreDocument['intervals'] = []
   const copies: Array<{source:ScoreEvent;event:ScoreEvent;staff:'melody'|'bass'}> = []
@@ -13,8 +16,8 @@ export function unfoldScorePerformance(document: ScoreDocument): ScoreDocument {
   const sourceStride = Math.max(1, ...[...ids.keys()].map(event => event.sourceEnd)) + 1
   let occurrence = 0
   for (const [name,part] of document.parts) {
-    const itinerary = document.order ? orderedMeasureVisits(part.melody, document.order)
-      : playbackMeasureIndexes(part.melody).map(index => ({ index, orderIndex: -1 }))
+    const itinerary = document.order ? orderedMeasureVisits(part.melody, document.order, semantics)
+      : playbackMeasureIndexes(part.melody, semantics).map(index => ({ index, orderIndex: -1 }))
     const measureVisits = new Map<ScoreMeasure,number>()
     const output = {melody:[] as ScoreMeasure[],bass:[] as ScoreMeasure[]}
     for (const { index, orderIndex } of itinerary) {
@@ -54,5 +57,7 @@ export function unfoldScorePerformance(document: ScoreDocument): ScoreDocument {
   // Copy metadata without evaluating lazy fields such as a source getter.
   // Performance compilation consumes the semantic model only.
   const performance = Object.defineProperties({}, Object.getOwnPropertyDescriptors(document)) as ScoreDocument
-  return Object.assign(performance, {order:undefined,orderKeys:undefined,orderKeyOctaves:undefined,sections:undefined,parts,intervals,lyrics:[]})
+  Object.assign(performance, {order:undefined,orderKeys:undefined,orderKeyOctaves:undefined,sections:undefined,parts,intervals,lyrics:[]})
+  if (semantics) semantics.unfolded = prepareScoreSemantics(performance)
+  return performance
 }

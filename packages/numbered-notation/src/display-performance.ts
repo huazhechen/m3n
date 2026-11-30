@@ -1,11 +1,11 @@
-import { unfoldScorePerformance, scoreEventIds, type ScoreDocument } from '@m3n/notation'
+import { unfoldScorePerformance, scoreEventIds, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { lyricsByEvent, type LyricsByEvent, type LyricRowData } from './lyrics.js'
 
 /** Expand keyed visits for absolute-pitch display, retaining playback IDs and lyrics. */
-export function keyedDisplayPerformance(document: ScoreDocument) {
-  const originalLyrics = lyricsByEvent(document)
-  const originals = new Map([...scoreEventIds(document)].map(([event,id])=>[id,event]))
-  const performance = unfoldScorePerformance(document), lyrics: LyricsByEvent = new Map()
+export function keyedDisplayPerformance(document: ScoreDocument, semantics?: ScoreSemantics) {
+  const originalLyrics = lyricsByEvent(document, semantics)
+  const originals = new Map([...scoreEventIds(document, semantics)].map(([event,id])=>[id,event]))
+  const performance = unfoldScorePerformance(document, semantics), lyrics: LyricsByEvent = new Map()
   for (const part of performance.parts.values()) for (const event of part.melody.flatMap(measure=>measure.events)) {
     const id = event.playbackId!, pass = Number(/-rend(\d+)$/.exec(id)?.[1] ?? 1)
     const original = originals.get(id.replace(/-rend\d+$/,''))

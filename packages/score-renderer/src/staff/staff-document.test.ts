@@ -1,4 +1,4 @@
-import { analyzeM3N, deriveScoreInteraction } from '@m3n/notation'
+import { analyzeM3N, compileScorePerformance, deriveScoreInteraction, prepareScoreSemantics } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import { projectStaffDocument, staffKey } from './staff-document.js'
 
@@ -22,6 +22,10 @@ describe('direct staff display projection', () => {
     expect(second.pitches[0]!.key).toBe('d/5')
     expect(second.lyrics[0]!.text).toBe('山')
     expect(document.measures[1]!.key).toBe('D')
+    const semantics = prepareScoreSemantics(score)
+    const performance = compileScorePerformance(score, semantics)
+    expect(projectStaffDocument(score, 0, true, semantics)).toEqual(document)
+    expect(compileScorePerformance(score, semantics)).toBe(performance)
     expect(score).toEqual(before)
   })
   it('keeps ordinary repeats compact and expands numbered pass keys', () => {

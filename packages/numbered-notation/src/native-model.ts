@@ -9,7 +9,7 @@ import { measureNativeControl, measureNativeTempo } from './native-controls.js'
 import type { NativeTempoGeometry } from './native-tempo.js'
 import { NativeMusicPainter } from './native-music.js'
 import { unionNativeInk, type NativeInk } from './native-ink.js'
-import { incomingMeasureKeys, resolveScorePitches, sectionEntryKey, sectionKeyVisits, sectionVisitKey, parseM3NGrace, parseM3NGroupPitches, scoreEventIds, type ScoreDocument, type ScoreEvent, type ScoreMeasure } from '@m3n/notation'
+import { prepareScoreSemantics, incomingMeasureKeys, resolveScorePitches, type ScoreSemantics, sectionEntryKey, sectionKeyVisits, sectionVisitKey, parseM3NGrace, parseM3NGroupPitches, scoreEventIds, type ScoreDocument, type ScoreEvent, type ScoreMeasure } from '@m3n/notation'
 import { lyricsByEvent, type LyricsByEvent, type LyricRowData } from './lyrics.js'
 import { sustainContinuations } from './sustains.js'
 import type { TextMeasurer } from './native-measure.js'
@@ -45,7 +45,7 @@ export type NativeMeasure = {
   navigation?: NativeNavigation[]
 }
 export type NativeProjection = { measures: NativeMeasure[]; glyphs: NativeGlyph[]; diagnostics: NativeDiagnostic[]; hasBass: boolean }
-export type NativeModelOptions = { includeBass?: boolean; textMeasurer: TextMeasurer; fixedDo?: boolean; transpose?: number; tempoScale?: number; displayLyrics?: LyricsByEvent; expandedDisplay?: boolean; minimumNoteGap?: number }
+export type NativeModelOptions = { semantics?: ScoreSemantics; includeBass?: boolean; textMeasurer: TextMeasurer; fixedDo?: boolean; transpose?: number; tempoScale?: number; displayLyrics?: LyricsByEvent; expandedDisplay?: boolean; minimumNoteGap?: number }
 
 export function numberedPitch(token: string, shift = 0): NativePitch {
   const match = /^([0-7])([#b=]*)([ed]*)/.exec(token)
@@ -64,7 +64,8 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
   const painter = new NativeMusicPainter(options.textMeasurer)
   const noteMetrics = new Map<string,ReturnType<typeof nativeNoteMetrics>>()
   const musicTemplates = new Map<string,{marks:NativeMarkPlacement[];core:NativeInk[];music:NativeInk[];ink:NativeInk;tieTop:number}>()
-  const ids = scoreEventIds(document), lyrics = options.displayLyrics ?? lyricsByEvent(document), sustains = sustainContinuations(document, lyrics)
+  const semantics = options.semantics ?? prepareScoreSemantics(document)
+  const ids = scoreEventIds(document, semantics), lyrics = options.displayLyrics ?? lyricsByEvent(document, semantics), sustains = sustainContinuations(document, lyrics, semantics)
   const result: NativeProjection = { measures: [], glyphs: [], diagnostics: [], hasBass: options.includeBass !== false && [...document.parts.values()].some(part => part.bass.some(measure => measure.events.length || measure.multiRest)) }
   const textWidth = (text: string, size = nativeStyle.annotation, family = SCORE_TEXT_FONT) => options.textMeasurer.measureText(text, { fontSize: size, fontFamily: family }).w
   const known = new Set(['tr', 'prall', 'fermata', 'arp', 'str', 'tip', 'hold', 'brk', 'breath', 'sfz', 'f1', 'f2', 'f3', 'f4', 'f5'])
@@ -77,9 +78,9 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
     : document
   let partIndex = 0, measureNumber = 0
   for (const part of document.parts.values()) {
-    const incomingKeys = incomingMeasureKeys(displayDocument, part.melody)
+    const incomingKeys = incomingMeasureKeys(displayDocument, part.melody, semantics)
     const resolved = options.fixedDo ? new Map([
-      ...resolveScorePitches(part.melody), ...resolveScorePitches(part.bass),
+      ...resolveScorePitches(part.melody, semantics), ...resolveScorePitches(part.bass, semantics),
     ]) : undefined
     const keyLabel = (key:string) => transposedNumberedKeyLabel(key,options.transpose)
     const states = new Map<string, { key: string; tempo: number; meter: string; dynamic: string; passKeys?: readonly string[] }>()

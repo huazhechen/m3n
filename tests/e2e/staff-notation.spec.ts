@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { readFile } from 'node:fs/promises'
 import { openScoreSettings, selectNotationMode } from './score-settings'
+import { analyzeM3N, scoreEventIds } from '@m3n/notation'
 
 const widthConfig = scoreLayoutConfig.pageWidth
 
@@ -12,6 +13,8 @@ test('staff editor preserves width, locates source, highlights playback and keep
   await page.goto('/editor')
   await waitForEditor(page)
   const source = '{title="五线谱验证"}{key=D}{4/4}{60qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
+  const { score } = analyzeM3N(source)
+  const tupletId = scoreEventIds(score).get(score.parts.get('score')!.melody[0]!.events[0]!)!
   await page.getByLabel('M3N source').fill(source)
   const paper = page.locator('.score-paper')
   await expect(paper.locator('svg[data-engine="m3n"]').first()).toBeVisible()
@@ -27,17 +30,18 @@ test('staff editor preserves width, locates source, highlights playback and keep
   await expect(paper.locator(':scope > .score-page-sheet > svg, :scope > svg').first()).toHaveAttribute('width', '720')
   expect(wasm).toHaveLength(0)
   await page.keyboard.press('Escape')
-  await paper.locator('[id="m3n-e-2"] .notehead').first().click()
+  const tupletNotehead = paper.locator(`[id="${tupletId}-n1"] .notehead`)
+  await tupletNotehead.click()
   await expect.poll(() => selectionStart(page.getByLabel('M3N source'))).toBe(source.indexOf('[123:2]'))
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(paper.locator('g.note.is-playing, g.tuplet.is-playing, g.chord.is-playing').first()).toBeVisible({ timeout: 15_000 })
-  const originalNote = await paper.locator('[id="m3n-e-2"] .notehead').innerHTML()
+  const originalNote = await tupletNotehead.innerHTML()
   await openScoreSettings(page)
   await page.getByRole('button', { name: /^移调，当前/ }).click()
   await page.getByRole('dialog', { name: '选择调性' }).getByRole('button', { name: 'E大调', exact: true }).click()
   await expect(paper).not.toHaveAttribute('aria-busy', 'true')
-  expect(await paper.locator('[id="m3n-e-2"] .notehead').innerHTML()).not.toEqual(originalNote)
+  expect(await tupletNotehead.innerHTML()).not.toEqual(originalNote)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await selectNotationMode(page, '固定调')
   await expect(paper).toHaveAttribute('data-fixed-do', 'true')

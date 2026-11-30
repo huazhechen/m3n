@@ -128,7 +128,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           }}
           fitPagedToViewport
           scoreId={collection === 'works' ? `works:${slug}` : slug}
-          scoreDocument={analysis.score}
+          scoreDocument={analysis.score} semantics={analysis.semantics}
 
           sourceMap={result.sourceMap}
           invalidMeasureIds={invalidMeasures}
