@@ -120,6 +120,10 @@ describe('native engraving acceptance', () => {
     expect([...root.querySelectorAll('[data-m3n-role="instrument-parenthesis"]')].map(node => node.textContent)).toEqual(['(', ')'])
   })
 })
+it('renders complementary endpoints of a self-contained repeated segment', () => {
+    expect(render('{2/4}\nN: 1 | 2 3 | 4 :|||').score.diagnostics).toEqual([])
+  })
+
 it('renders full repeat measures with a one-time global pickup and rejects internal fragments', () => {
     const valid = render('{3/8}\nN: ((3e 2#e)) |\n---\nN: ||: ((3e 2#e 3e 7 2=e 1e)) |\n---V1\nN: 6 ((3e 2#e)) :||\n---V2\nN: 6 |||')
     expect(valid.score.diagnostics).toEqual([])

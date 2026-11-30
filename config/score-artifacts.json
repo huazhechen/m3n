@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "26eabcbd127096a7e96ea6c3490bcc849e50072ed934d3f119924b78bb479f90",
+  "rendererSha256": "b51c79c16100131ad814dd721e5e21ea1f60be6ff67a3228a6d78500dc42886d",
   "fontManifestSha256": "3dec6152beeb404f868ae59837803611ce57aa236196e73d2a131d52194ccee1",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -15,7 +15,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/ai_er_lan_hua_mei_01.m3n": {
-      "sourceSha256": "0c897709105f8543d99680c0738ad54666314dd88e375a207ada0d955c92257b",
+      "sourceSha256": "1c65de4898f0368676d48298b403bb35b4af168863812deecd843d4ea78d3071",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -55,7 +55,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/beer_barrel_polka_01.m3n": {
-      "sourceSha256": "83100fd8df3f71c86c06b36bc43693cba9358da1343abad31a0f7fc7d35bae34",
+      "sourceSha256": "90722b5e6b30adf19843a3257647b4ff47db796e03c52ec3dddd51dee2dab724",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -80,7 +80,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/castle_in_the_sky_01.m3n": {
-      "sourceSha256": "5c8717b3f69bc1ce224e90f1710d45c63dbf7c692561acbfdb5e925ce0676d44",
+      "sourceSha256": "c682cacd02246329e1733aea3e859ac476164a0cdeda4870a480178a49f0a1ab",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -90,7 +90,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/dan_huang_guan_bo_er_ka_01.m3n": {
-      "sourceSha256": "4912f87741dd82f8e879c318d999e0cdd16adeda01ea2412df23c56016423b94",
+      "sourceSha256": "d8b0ff2539afb35629503f806177df0764d8e8bdc538210340a6e65668d98b7f",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -130,7 +130,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/haydn_surprise_minuet_01.m3n": {
-      "sourceSha256": "0cf8f5cb7f3713c149ed15a8d314cd61d3c826177ce8b8876848808b32dd5b38",
+      "sourceSha256": "2621057455c1d984e84c6f3098264a56a5b4fd21af1e34a14150aa60e05bb9ca",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -350,7 +350,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/the_internationale_01.m3n": {
-      "sourceSha256": "55cd8e4203064e60a2ad8985b2d6699675d722e9448023d597efe57742fd4c5c",
+      "sourceSha256": "a3e4caa71ac6a6b3efe30550ba62dd058b97bd475734d832d78fc3d64984a597",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -375,7 +375,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/turkish_march_01.m3n": {
-      "sourceSha256": "939a8f48946827de333d4e77ba558e0a60fa93676c9fbbc50b360e1dcc48f6b2",
+      "sourceSha256": "311086ea87b724988590e85326eb18d523ad500666e65fe359dd587bf7426ec1",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
@@ -560,7 +560,7 @@
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },
     "src/scores/badinerie_bwv1067_01.m3n": {
-      "sourceSha256": "32d486169e82c85ea2d6296db4015a049f020de35e724090e9adfc0438c22a15",
+      "sourceSha256": "5dbadd91b0dc0cdd5b91916f8e222229348b6505218c61d46a6f710e158cf2dc",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "2a081484a3ab0215ec2cecf5e45819ec8c82f355ce6cb00d78187beb6ca72e48"
     },

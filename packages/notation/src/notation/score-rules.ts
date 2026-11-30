@@ -80,6 +80,40 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
     }
     return diagnostics
   }
+  // Only self-contained sections and plain repeat spans may close their own
+  // pickup. Never infer pairs from adjacency, navigation or house boundaries.
+  const paired = new Set<typeof values[number]>()
+  const invalidRepeatBoundary = new Set<typeof values[number]>()
+  const partial = (value: typeof values[number]) => value.actual > 0 && value.actual < value.expected && !equal(value.actual, value.expected)
+  const complement = (segment: typeof values) => {
+    const start = segment[0], end = segment.at(-1)
+    if (!start || !end || start === end) return false
+    if (segment.some(({ measure }) => measure.ending || measure.interlude
+      || measure.navigation?.length || measure.events.some(event => event.navigation.length))) return false
+    if (!partial(start) || !partial(end) || !equal(start.expected, end.expected)
+      || !equal(start.actual + end.actual, start.expected)) return false
+    paired.add(start)
+    paired.add(end)
+    return true
+  }
+  const segments = document.order
+    ? [...new Set(document.order)].map(name => values.filter(value => value.measure.sectionName === name))
+    : [values]
+  for (const segment of segments) {
+    if (document.order) complement(segment)
+    let repeatStart = 0
+    for (let index = 0; index < segment.length; index += 1) {
+      const value = segment[index]!
+      if (value.measure.left === 'rptstart') repeatStart = index
+      if (value.measure.right !== 'rptend') continue
+      if (!complement(segment.slice(repeatStart, index + 1))) {
+        for (const boundary of [segment[repeatStart], value]) {
+          if (boundary && partial(boundary)) invalidRepeatBoundary.add(boundary)
+        }
+      }
+    }
+  }
+  const independentlyClosed = (value: typeof values[number]) => paired.has(value) && !invalidRepeatBoundary.has(value)
   // With an itinerary, the printed last section may be revisited earlier.
   // Check the actual performance endpoints, not their physical page order.
   const ordered = document.order ? orderedMeasureIndexes(measures, document.order) : playbackMeasureIndexes(measures)
@@ -88,7 +122,8 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
   const last = timed.at(-1)
   const interior = new Set(timed.slice(1, -1))
   for (const value of values) {
-    if ((value === first || value === last) && !interior.has(value)) continue
+    if (independentlyClosed(value)) continue
+    if ((value === first || value === last) && !interior.has(value) && !invalidRepeatBoundary.has(value)) continue
     if (value.measure.multiRest || value.measure.interlude) continue
     if (!equal(value.actual, value.expected)) {
       report('M3N_METER_INCOMPLETE_MIDDLE', `第 ${value.index + 1} 小节：中间小节拍数不合规：期望 ${value.expected} 拍，实际 ${value.actual} 拍`, value.measure,
@@ -96,12 +131,14 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
     }
   }
   if (!first || !last) return diagnostics
-  if (equal(first.actual, first.expected)) {
-    if (!equal(last.actual, last.expected)) {
+  const firstActual = independentlyClosed(first) ? first.expected : first.actual
+  const lastActual = independentlyClosed(last) ? last.expected : last.actual
+  if (equal(firstActual, first.expected)) {
+    if (!equal(lastActual, last.expected)) {
       report('M3N_METER_INCOMPLETE_FINAL', `第 ${last.index + 1} 小节：没有弱起时末小节拍数必须满拍：期望 ${last.expected} 拍，实际 ${last.actual} 拍`, last.measure,
         { measure: last.index + 1, expected: last.expected, actual: last.actual })
     }
-  } else if (!equal(first.expected, last.expected) || !equal(first.actual + last.actual, first.expected)) {
+  } else if (!equal(first.expected, last.expected) || !equal(firstActual + lastActual, first.expected)) {
     report('M3N_METER_PICKUP_MISMATCH', `首末小节拍数不互补：首 ${first.actual} 拍 + 末 ${last.actual} 拍，完整小节为 ${first.expected} 拍`, first.measure,
       { first: first.actual, last: last.actual, expected: first.expected })
   }

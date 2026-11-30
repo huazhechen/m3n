@@ -71,10 +71,23 @@ describe('score document rules', () => {
   it.each([
     '{2/4}\nN: ||: 1 | 2 3 | 4 :||',
     '{2/4}{order=A,A}\n===A\nN: 1 | 2 3 | 4 |||',
-  ])('requires endpoint measures to be full when revisited inside the performance: %s', source => {
-    expect(validateScoreDocument(parseM3NDocument(source), { source })
-      .filter(d => d.code === 'M3N_METER_INCOMPLETE_MIDDLE')
-      .map(d => d.messageArgs?.measure)).toEqual([1, 3])
+  ])('accepts complementary endpoints of a self-contained repeat or named section: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+  })
+
+  it.each([
+    '{2/4}\nN: ||: (1) | 2 3 | 4 :||',
+    '{2/4}\nN: 1 2 | ||: (3) | 4 5 | 6 :|| | 7 1e |||',
+    '{2/4}{order=A,B}\n===A\nN: 1 | 2 3 ||\n===B\nN: 4 | 5 6 |||',
+    '{2/4}{order=A}\n===A\nN: ||: 1 | 2 3 :|| | 4 |||',
+    '{2/4}\nN: ||: 1 | (2) | (3) | 4 :||',
+  ])('does not let structural pickup pairs hide mismatches or incomplete interior bars: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source }).some(d => d.code.startsWith('M3N_METER_'))).toBe(true)
+  })
+
+  it('checks each of two independently repeated segments with different pickup lengths', () => {
+    const source = '{4/4}\nN: 1 | 2 3 4 5 | 6 7 1 :||\n---\nN: ||: 2 3 | 4 5 6 7 | 1 2 :|||'
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
   })
 
   it('reports mismatched bass measure counts with a source range', () => {

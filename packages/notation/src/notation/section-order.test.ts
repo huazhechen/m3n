@@ -102,6 +102,13 @@ it('resets full-bar local houses on every outer visit', () => {
   .toEqual([60,60,62,64,65,65,60,60,62,64,67,67,69,71,60,60,62,64,65,65,60,60,62,64,67,67])
 })
 
+it('validates each named section independently, including its local plain repeats', () => {
+ const input='{2/4}{order=A,B,A,C}\n===A\nN: ||: (1) | 2 3 | 4. :||\n---\nN: ||: 5 | 6 7 | 1e :||\n===B\nN: 2 | 3 4 | 5 ||\n===C\nN: 6 7 |||'
+ expect(analyzeM3N(input).diagnostics).toEqual([])
+ expect(analyzeM3N(input.replace('N: 2 | 3 4 | 5 ||','N: (2) | 3 4 | 5 ||')).diagnostics)
+  .toContainEqual(expect.objectContaining({code:'M3N_METER_INCOMPLETE_MIDDLE'}))
+})
+
 it('rejects a house whose repeat starts in another named section', () => {
  const result=analyzeM3N('{2/4}{order=A,B}\n===A\nN: ||: 1 2 |\n===B\n---V1\nN: 3 4 :||\n---V2\nN: 5 6 |||')
  expect(result.diagnostics).toContainEqual(expect.objectContaining({code:'M3N_SECTION_ORDER',message:expect.stringContaining('同一乐段')}))
