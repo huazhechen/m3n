@@ -10,7 +10,7 @@
 
 非 E2E 与 E2E 各有120秒预算。构建检查使用隔离输出目录，避免覆盖托管的 `dist/`。首次使用浏览器测试时运行 `npx playwright install chromium`；WebKit 场景另需安装对应浏览器及系统依赖。默认使用 Playwright 配套浏览器，可通过 `CHROMIUM_PATH` 指定已有 Chromium。
 
-项目所有构建、生成、测试和浏览器进程合计必须低于2 GB。重检查串行执行，使用一个测试 worker 和有界 Node 堆；单独执行重检查时通过 `python3 tools/run-low-memory.py <命令>` 启动聚合内存守护。
+项目所有构建、生成、测试和浏览器进程合计必须低于3 GB。字体生成、完整测试、浏览器审计和验证构建等重检查串行执行，使用一个测试 worker 和有界 Node 堆；单独执行重检查时通过 `python3 tools/run-low-memory.py <命令>` 启动聚合内存守护。守护默认在2700 MiB时停止任务，`M3N_MEMORY_LIMIT_MB`可设为256～2800 MiB，为3 GB上限预留余量。托管构建和发布可与验证并行，通过 `python3 tools/run-low-memory.py --hosted-build <命令>` 启动；该模式仍检查所有任务的聚合内存。不要同时向同一输出目录发布两个构建。
 
 功能测试使用人工构造的最小谱例。曲库、分类与字体的一致性检查可读取发布文件；实际乐曲的视觉审阅与功能测试分开，不固定歌曲内容作为功能断言。最终谱面检查见[布局验收](LAYOUT_VALIDATION.md)。
 

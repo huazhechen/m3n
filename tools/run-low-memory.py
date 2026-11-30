@@ -1,8 +1,9 @@
 """Run one verification command with a bounded Node heap and aggregate RSS guard.
 
 Counts Node, browser and font/test processes across worktrees. Stops its own
-process tree at 1700 MiB by default (1800 MiB maximum via
-M3N_MEMORY_LIMIT_MB), leaving headroom below this workspace's 2 GB ceiling.
+process tree at 2700 MiB by default (2800 MiB maximum via
+M3N_MEMORY_LIMIT_MB), leaving headroom below this workspace's 3 GB ceiling.
+Hosted builds may overlap verification with --hosted-build; both retain the guard.
 """
 import os
 import signal
@@ -12,12 +13,15 @@ import time
 
 env = {**os.environ, 'NODE_OPTIONS': '--max-old-space-size=512',
        'VITEST_MAX_WORKERS': '1'}
-limit_mib = int(os.environ.get('M3N_MEMORY_LIMIT_MB', '1700'))
-if not 256 <= limit_mib <= 1800:
-    sys.exit('M3N_MEMORY_LIMIT_MB must be between 256 and 1800, below the 2 GB ceiling.')
+limit_mib = int(os.environ.get('M3N_MEMORY_LIMIT_MB', '2700'))
+if not 256 <= limit_mib <= 2800:
+    sys.exit('M3N_MEMORY_LIMIT_MB must be between 256 and 2800, below the 3 GB ceiling.')
 command = sys.argv[1:]
+hosted_build = bool(command and command[0] == '--hosted-build')
+if hosted_build:
+    command = command[1:]
 if not command:
-    sys.exit('Usage: python3 tools/run-low-memory.py COMMAND [ARGS...]')
+    sys.exit('Usage: python3 tools/run-low-memory.py [--hosted-build] COMMAND [ARGS...]')
 # Do not overlap another worktree's build, test or browser job.
 def active_job(ignore=()):
     rows = []
@@ -28,7 +32,11 @@ def active_job(ignore=()):
     parents = {pid: parent for pid, parent, _, _ in rows}
     # Classify descendants from this same snapshot: a worker can be forked
     # between collect_children() and this check. It still belongs to our job.
-    excluded = {os.getpid(), *ignore}
+    # Exempt hosted drivers and their descendants from serialization only.
+    # Aggregate RSS below still includes them in every mode.
+    hosted = {pid for pid, _, comm, args in rows if 'python' in comm and
+              'run-low-memory.py --hosted-build ' in args}
+    excluded = {os.getpid(), *ignore, *hosted}
     while True:
         children = {pid for pid, parent, _, _ in rows if parent in excluded}
         if children <= excluded:
@@ -57,7 +65,7 @@ def active_job(ignore=()):
 
 deadline = time.monotonic() + 60
 reported = False
-while (active := active_job()):
+while not hosted_build and (active := active_job()):
     if not reported:
         print(f'Waiting for another project job (PID {active[0]}, {active[1]}).', flush=True)
         reported = True
@@ -80,7 +88,7 @@ def collect_children():
 try:
     while job.poll() is None:
         collect_children()
-        if (active := active_job(owned)):
+        if not hosted_build and (active := active_job(owned)):
             print(f'Concurrent project job started (PID {active[0]}, {active[1]}); stopping this job to keep heavy work serial.', flush=True)
             raise MemoryError()
         total = 0
