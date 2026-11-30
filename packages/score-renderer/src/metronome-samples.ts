@@ -1,4 +1,4 @@
-import { CLAVES, LOW_WOOD_BLOCK, SAMPLE_RATE } from './metronome-samples-data.js'
+import { CLAVES, HIGH_WOOD_BLOCK, SAMPLE_RATE } from './metronome-samples-data.js'
 
 const cache = new Map<number, { strong: Float32Array; weak: Float32Array }>()
 
@@ -19,7 +19,7 @@ export function metronomeSamples(sampleRate: number) {
     }
     return result
   }
-  const samples = { strong: decode(CLAVES), weak: decode(LOW_WOOD_BLOCK) }
+  const samples = { strong: decode(CLAVES), weak: decode(HIGH_WOOD_BLOCK) }
   cache.set(sampleRate, samples)
   return samples
 }
