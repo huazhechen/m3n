@@ -43,8 +43,9 @@ describe('unmeasured instrumental interludes', () => {
     expect(performance.tempos).toContainEqual({ beat: 4, qpm: 60 })
   })
 
-  it('accepts partial vocal phrases next to a free-time passage without disabling other meter checks', () => {
-    expect(validateM3NDiagnostics('{4/4}\nN: (1 2) | {interlude} | 3^ | {interlude} | 4 |||')).toEqual([])
+  it('requires full vocal bars beside a free-time passage', () => {
+    expect(validateM3NDiagnostics('{4/4}\nN: (1 2) | {interlude} | 3^ | {interlude} | 4 |||')).toContainEqual(expect.objectContaining({ code: 'M3N_METER_INCOMPLETE_MIDDLE' }))
+    expect(validateM3NDiagnostics('{4/4}\nN: {2/4}3^ | {interlude} | {4/4}4^^ |||')).toEqual([])
     const errors = validateM3NDiagnostics('{4/4}\nN: 1 2 3 4 | {interlude} | 1 2 3 4 | 1 2 | 1 2 3 4 |||')
     expect(errors.some(error => error.code === 'M3N_METER_INCOMPLETE_MIDDLE')).toBe(true)
     expect(validateM3NDiagnostics('{4/4}\nN: 1 2 3 4 5 | {interlude} | 1 2 3 4 |||')

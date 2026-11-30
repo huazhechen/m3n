@@ -22,7 +22,7 @@ describe('score document rules', () => {
       .map(diagnostic => diagnostic.messageArgs?.measure)).toEqual([2, 3])
   })
 
-  it.each(['', '||: '])('pairs a repeat pickup with each complementary alternate ending (start: %s)', start => {
+  it.each(['', '||: '])('rejects an interior partial house even when it complements the repeat pickup (start: %s)', start => {
     const source = [
       '{4/4}',
       `N: ${start}1 | 1 2 3 4 |`,
@@ -32,7 +32,9 @@ describe('score document rules', () => {
       'N: 4 5 6 :||{x4} |||',
     ].join('\n')
 
-    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toContainEqual(expect.objectContaining({
+      code: 'M3N_METER_INCOMPLETE_MIDDLE', messageArgs: expect.objectContaining({ measure: 3, actual: 3 }),
+    }))
   })
 
   it('does not pair incomplete measures across alternate endings', () => {
@@ -44,12 +46,35 @@ describe('score document rules', () => {
       messageArgs: expect.objectContaining({ measure: 2, actual: 3 }),
     }))
   })
-  it('validates complementary fragments on D.S. return and continuation into a tail', () => {
+  it('rejects complementary partial bars at D.S. and house boundaries', () => {
     const source = '{4/4}\nN: ||: 1 2 | 1 2 3 | {segno}1 | 1 2 3 4 |\n---V1\nN: 1 2 :||\n---V2\nN: 1 2 3 {ds} ||\n---V3\nN: 1 2 3 |\n---\nN: 1 | 1 2 3 4 | 1 2 |||'
-    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+    expect(validateScoreDocument(parseM3NDocument(source), { source }).filter(d => d.code === 'M3N_METER_INCOMPLETE_MIDDLE')).toHaveLength(7)
     const invalid = source.replace('1 2 3 {ds}', '1 2 {ds}')
     expect(validateScoreDocument(parseM3NDocument(invalid), { source: invalid }))
       .toContainEqual(expect.objectContaining({ code: 'M3N_METER_INCOMPLETE_MIDDLE' }))
+  })
+
+
+  it('accepts a repeat moved after its pickup with the next pickup inside the first house', () => {
+    const source = '{4/4}\nN: 1 |\n---\nN: ||: 2 3 4 5 |\n---V1\nN: 6 7 1 1 :||\n---V2\nN: 6 7 1 |||'
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+  })
+
+  it.each([
+    '{4/4}\nN: 1 2 3 |\n---\nN: {segno}4 | 1 2 3 4 {ds} |||',
+    '{4/4}\nN: 1 2 3 4 | {rest=2} | 1 2 | 1 2 3 4 |||',
+    '{4/4}\nN: 1 2 3 4 | {interlude} | 1 2 | 1 2 3 4 |||',
+  ])('does not suppress meter errors for navigation, multirests or free-time neighbors: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source }).some(d => d.code.startsWith('M3N_METER_'))).toBe(true)
+  })
+
+  it.each([
+    '{2/4}\nN: ||: 1 | 2 3 | 4 :||',
+    '{2/4}{order=A,A}\n===A\nN: 1 | 2 3 | 4 |||',
+  ])('requires endpoint measures to be full when revisited inside the performance: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source })
+      .filter(d => d.code === 'M3N_METER_INCOMPLETE_MIDDLE')
+      .map(d => d.messageArgs?.measure)).toEqual([1, 3])
   })
 
   it('reports mismatched bass measure counts with a source range', () => {

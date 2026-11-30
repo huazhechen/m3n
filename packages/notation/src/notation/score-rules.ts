@@ -4,7 +4,7 @@ import type { ScoreDocument, ScoreEvent, ScoreInterval, ScoreMeasure } from './s
 import { m3nPitch } from '../m3n-direct.js'
 import { parseM3NNote } from './m3n-primitives.js'
 import { parseM3NGrace, parseM3NGroupPitches } from './m3n-groups.js'
-import { measurePlaybackPasses, hasVisitEndings, orderedMeasureIndexes, playbackMeasureIndexes } from './repeats.js'
+import { measurePlaybackPasses, orderedMeasureIndexes, playbackMeasureIndexes } from './repeats.js'
 
 const EPSILON = 1e-9
 
@@ -48,7 +48,6 @@ function measureExpectedBeats(document: ScoreDocument, measure: ScoreMeasure) {
 
 function validateMeasureDurations(document: ScoreDocument, measures: readonly ScoreMeasure[], source?: string) {
   const diagnostics: ScoreDiagnostic[] = []
-  if (measures.some((measure) => measure.multiRest)) return diagnostics
   const report = (code: string, message: string, measure: ScoreMeasure, messageArgs: Record<string, number>) => {
     const range = measureRange(measure)
     const line = sourceLine(source, range?.start)
@@ -63,70 +62,12 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
   const values = measures.map((measure, index) => ({
     measure,
     index,
-    actual: measureBeats(measure),
+    actual: measure.multiRest ? measureExpectedBeats(document, measure) : measureBeats(measure),
     expected: measureExpectedBeats(document, measure),
   }))
   const equal = (left: number, right: number) => Math.abs(left - right) <= EPSILON
-  const complementary = new Set<number>()
-  const pickupBoundary = (left: ScoreMeasure, right: ScoreMeasure) =>
-    left.right === 'rptend' || right.left === 'rptstart'
-    || Boolean(left.ending && !right.ending)
-    || [...(right.navigation ?? []), ...(right.events[0]?.navigation ?? [])]
-      .some(value => value === 'segno' || value === 'coda')
-  const passesByMeasure = measurePlaybackPasses(measures)
-  // Ordinary phrase continuations have already been joined by the parser.
-  // Only structural pickup boundaries can complement distinct adjacent bars.
-  for (let index = 0; index < values.length - 1; index += 1) {
-    const left = values[index]!, right = values[index + 1]!
-    if (!pickupBoundary(left.measure, right.measure)
-      || left.actual >= left.expected || right.actual >= right.expected) continue
-    const rightPasses = passesByMeasure.get(right.measure)
-    if ([...(passesByMeasure.get(left.measure) ?? [])].some(pass => rightPasses?.has(pass))
-      && equal(left.expected, right.expected)
-      && equal(left.actual + right.actual, left.expected)) {
-      complementary.add(index)
-      complementary.add(index + 1)
-    }
-  }
-  // A navigation return may join a short ending to a pickup elsewhere in the
-  // source. Validate the actual neighbors at every occurrence of that bar.
-  if (measures.some(measure => [...(measure.navigation ?? []), ...measure.events.flatMap(event => event.navigation)]
-    .some(value => value === 'ds' || value === 'dc' || value === 'tocoda'))) {
-    const sequence = playbackMeasureIndexes(measures)
-    const occurrences = new Map<number, boolean[]>()
-    for (const [position, index] of sequence.entries()) {
-      const value = values[index]!
-      if (value.actual >= value.expected) continue
-      const matches = [sequence[position - 1], sequence[position + 1]].some(neighbor => {
-        const other = neighbor === undefined ? undefined : values[neighbor]
-        if (other && Math.abs(index - other.index) === 1) {
-          const left = index < other.index ? value : other
-          const right = index < other.index ? other : value
-          if (!pickupBoundary(left.measure, right.measure)) return false
-        }
-        return other && other.actual < other.expected && equal(value.expected, other.expected)
-          && equal(value.actual + other.actual, value.expected)
-      })
-      const visits = occurrences.get(index) ?? []
-      visits.push(matches)
-      occurrences.set(index, visits)
-    }
-    for (const [index, matches] of occurrences) if (matches.every(Boolean)) complementary.add(index)
-  }
-  // An unpaired repeat end returns to the beginning of the score.
-  let repeatStartIndex = 0
   for (const value of values) {
-    if (value.measure.left === 'rptstart') repeatStartIndex = value.index
-    if (value.measure.right !== 'rptend') continue
-    const pickup = values[repeatStartIndex]
-    if (!pickup || pickup.actual >= pickup.expected || value.actual >= value.expected) continue
-    if (equal(pickup.expected, value.expected) && equal(pickup.actual + value.actual, pickup.expected)) {
-      complementary.add(repeatStartIndex)
-      complementary.add(value.index)
-    }
-  }
-  for (const value of values) {
-    if (value.actual > value.expected && !equal(value.actual, value.expected)) {
+    if (!value.measure.multiRest && !value.measure.interlude && value.actual > value.expected && !equal(value.actual, value.expected)) {
       report('M3N_METER_OVERFULL', `第 ${value.index + 1} 小节拍数超出：期望 ${value.expected} 拍，实际 ${value.actual} 拍`, value.measure,
         { measure: value.index + 1, expected: value.expected, actual: value.actual })
     }
@@ -139,28 +80,22 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
     }
     return diagnostics
   }
-  for (const value of values.slice(1, -1)) {
-    if (complementary.has(value.index)) continue
-    if (document.order && value.measure.ending && hasVisitEndings(measures.filter(measure => measure.sectionName === value.measure.sectionName))
-      && measures[value.index + 1]?.ending !== value.measure.ending) continue
-    if (document.order && value.measure.sectionName && (measures[value.index - 1]?.sectionName !== value.measure.sectionName
-      || measures[value.index + 1]?.sectionName !== value.measure.sectionName)) continue
-    if (value.measure.interlude || measures[value.index - 1]?.interlude || measures[value.index + 1]?.interlude) continue
+  // With an itinerary, the printed last section may be revisited earlier.
+  // Check the actual performance endpoints, not their physical page order.
+  const ordered = document.order ? orderedMeasureIndexes(measures, document.order) : playbackMeasureIndexes(measures)
+  const timed = ordered.map(index => values[index]!).filter(value => !value.measure.interlude)
+  const first = timed[0]
+  const last = timed.at(-1)
+  const interior = new Set(timed.slice(1, -1))
+  for (const value of values) {
+    if ((value === first || value === last) && !interior.has(value)) continue
+    if (value.measure.multiRest || value.measure.interlude) continue
     if (!equal(value.actual, value.expected)) {
       report('M3N_METER_INCOMPLETE_MIDDLE', `第 ${value.index + 1} 小节：中间小节拍数不合规：期望 ${value.expected} 拍，实际 ${value.actual} 拍`, value.measure,
         { measure: value.index + 1, expected: value.expected, actual: value.actual })
     }
   }
-  // With an itinerary, the printed last section may be revisited earlier.
-  // Check the actual performance endpoints, not their physical page order.
-  const ordered = document.order ? orderedMeasureIndexes(measures, document.order) : undefined
-  const first = ordered ? values[ordered[0]!] : values[0]
-  const last = ordered ? values[ordered.at(-1)!] : values.at(-1)
   if (!first || !last) return diagnostics
-  // Free-time passages disconnect pickup accounting across the whole song.
-  // Interior bars still follow the ordinary rules unless adjacent to a marker.
-  if (measures.some(measure => measure.interlude)) return diagnostics
-  if (complementary.has(first.index) || complementary.has(last.index)) return diagnostics
   if (equal(first.actual, first.expected)) {
     if (!equal(last.actual, last.expected)) {
       report('M3N_METER_INCOMPLETE_FINAL', `第 ${last.index + 1} 小节：没有弱起时末小节拍数必须满拍：期望 ${last.expected} 拍，实际 ${last.actual} 拍`, last.measure,

@@ -14,10 +14,10 @@ describe('validateM3N', () => {
     expect(validateM3NDiagnostics(source)).toEqual([])
   })
 
-  it('accepts repeat pickup fragments closed by alternate endings', () => {
+  it('rejects a partial interior ending even when it complements the opening pickup', () => {
     const source = '{2/4}\nN: ||: 1 |\n---V1\nN: 2 :||\n---V2\nN: 2 |||'
 
-    expect(validateM3NDiagnostics(source)).toEqual([])
+    expect(validateM3NDiagnostics(source)).toContainEqual(expect.objectContaining({ code: 'M3N_METER_INCOMPLETE_MIDDLE' }))
   })
 
   it('requires an opening pickup to complement the final bar, including instrumental codas', () => {

@@ -120,8 +120,8 @@ describe('native engraving acceptance', () => {
     expect([...root.querySelectorAll('[data-m3n-role="instrument-parenthesis"]')].map(node => node.textContent)).toEqual(['(', ')'])
   })
 })
-it('accepts complementary pickups at repeats without hiding invalid meter', () => {
-    const valid = render('{3/8}\nN: ||: ((3e 2#e)) | ((3e 2#e 3e 7 2=e 1e)) |\n---V1\nN: 6 :||\n---V2\nN: 6 |||')
+it('renders full repeat measures with a one-time global pickup and rejects internal fragments', () => {
+    const valid = render('{3/8}\nN: ((3e 2#e)) |\n---\nN: ||: ((3e 2#e 3e 7 2=e 1e)) |\n---V1\nN: 6 ((3e 2#e)) :||\n---V2\nN: 6 |||')
     expect(valid.score.diagnostics).toEqual([])
     const invalid = render('{3/8}\nN: (1 2 3) | 4 | (5 6 7) |||')
     expect(invalid.score.diagnostics.map(item => item.code)).toContain('W_METER_MISMATCH')
