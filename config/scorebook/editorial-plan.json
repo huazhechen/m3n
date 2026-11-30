@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 118,
+  "sourceCount": 119,
   "sections": [
     {
       "id": "basics",
@@ -984,6 +984,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "密集十六分与附点、跨拍同音延音、两遍反复及F至升F调末段"
+    },
+    {
+      "id": "hui_hu_xi_de_tong",
+      "file": "hui_hu_xi_de_tong_01.m3n",
+      "title": "会呼吸的痛",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "G调、附点与十六分切分、跨小节延音、分遍歌词及D.S.返回副歌接尾声"
     }
   ],
   "edition": "第七十五版",
