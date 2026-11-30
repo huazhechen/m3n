@@ -37,7 +37,7 @@ describe('metronome timeline', () => {
 // These tests observe scheduled Web Audio times rather than a second timer clock.
 describe('metronome audio scheduling', () => {
   const setup = () => {
-    const sources: { buffer: { getChannelData: () => Float32Array } | null; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = []
+    const sources: { buffer: { getChannelData: () => Float32Array } | null; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[] = []
     const context = {
       currentTime: 10, sampleRate: 48000, destination: {},
       createBuffer: (_channels: number, length: number, rate: number) => {
@@ -81,6 +81,7 @@ describe('metronome audio scheduling', () => {
     expect(sources[2]!.start.mock.calls[0]![0]).toBeCloseTo(10.95, 9)
     metronome.stop()
     expect(sources.every(source => source.stop.mock.calls.length === 2)).toBe(true)
+    expect(sources.every(source => source.disconnect.mock.calls.length === 1)).toBe(true)
   })
   it('starts at the next beat after a non-beat seek and applies the actual rate', () => {
     const { context, sources } = setup()

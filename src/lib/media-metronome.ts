@@ -9,6 +9,7 @@ export class MediaMetronome {
   private stopped = false
   private changing = false
   private wanted = false
+  private priming = false
   private seconds = 0
   private countingAt: number | null = null
   private beatDuration = 0
@@ -19,10 +20,18 @@ export class MediaMetronome {
     this.settings = settings
     this.onBeat = onBeat
     this.onInterrupted = onInterrupted
+    this.audio.muted = true
     this.audio.loop = true
     this.audio.preload = 'auto'
     this.audio.setAttribute('playsinline', '')
-    this.audio.onplaying = () => { if (this.wanted && !this.stopped && this.countingAt === null) this.countingAt = performance.now() }
+    this.audio.onplaying = () => {
+      if (!this.wanted || this.stopped) {
+        this.audio.muted = true
+        if (!this.priming) this.audio.pause()
+        return
+      }
+      if (this.countingAt === null) this.countingAt = performance.now()
+    }
     this.audio.onwaiting = () => this.freezeTime()
     this.audio.onpause = () => {
       // A queued pause event from priming must not interrupt a subsequent play.
@@ -51,23 +60,25 @@ export class MediaMetronome {
   async prime() {
     this.prepare()
     this.audio.muted = true
+    this.priming = true
     try { await this.audio.play() }
-    finally { this.audio.pause(); this.audio.muted = false }
+    finally { this.priming = false; this.audio.muted = true; this.audio.pause() }
   }
   private seek(position: number) {
     const seek = () => { this.audio.currentTime = position }
     if (this.audio.readyState >= 1) seek()
     else this.audio.onloadedmetadata = seek
   }
-  async start(position = 0) {
+  async start(position = 0, muted = false) {
     if (this.stopped) return
     this.prepare()
+    this.audio.muted = muted
     this.changing = true
     this.wanted = true
     this.seek(position)
     try { await this.audio.play() }
     finally { this.changing = false }
-    if (this.stopped || !this.wanted) { this.audio.pause(); return }
+    if (this.stopped || !this.wanted) { this.audio.muted = true; this.audio.pause(); return }
     cancelAnimationFrame(this.animation)
     const animate = () => {
       this.onBeat(Math.floor(this.audio.currentTime / this.beatDuration) % this.settings.accents.length)
@@ -97,6 +108,7 @@ export class MediaMetronome {
   get running() { return !this.stopped && this.wanted && !this.audio.paused && !this.audio.error }
   pause() {
     this.wanted = false
+    this.audio.muted = true
     this.freezeTime()
     clearTimeout(this.changeTimer)
     cancelAnimationFrame(this.animation)

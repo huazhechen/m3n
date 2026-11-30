@@ -124,7 +124,10 @@ export class Metronome {
   stop() {
     window.clearTimeout(this.timer)
     this.timer = 0
-    this.scheduled.forEach((oscillator) => oscillator.stop())
+    this.scheduled.forEach((source) => {
+      source.disconnect()
+      source.stop()
+    })
     this.scheduled.clear()
   }
 

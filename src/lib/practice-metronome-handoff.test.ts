@@ -29,6 +29,8 @@ class FakeContext {
   sampleRate = 24000
   state = 'suspended'
   destination = {}
+  output = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }
+  createGain() { return this.output }
   onstatechange: (() => void) | null = null
   sources: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = []
   resume = vi.fn(async () => { this.state = 'running' })
@@ -173,4 +175,56 @@ it('converts a pending tempo edit by beat phase instead of treating old seconds 
   engine.update({ bpm: 240, accents: ['strong', 'weak', 'silent', 'weak'] })
   await visibility(true)
   expect(FakeAudio.latest.currentTime).toBeCloseTo(.375)
+})
+
+it('coalesces repeated start requests into one audio loop', async () => {
+  const engine = create()
+  await Promise.all([engine.start(), engine.start()])
+  expect(FakeContext.latest.sources).toHaveLength(1)
+  expect(FakeAudio.latest.play).toHaveBeenCalledOnce()
+})
+
+it('leaves primed and paused native media muted even if the browser resumes the element', async () => {
+  const engine = create()
+  await engine.start()
+  const audio = FakeAudio.latest
+  expect(audio.paused).toBe(true)
+  expect(audio.muted).toBe(true)
+  // Some browsers deliver a late playing event after a previous play/pause.
+  audio.paused = false
+  audio.onplaying!()
+  expect(audio.muted).toBe(true)
+  expect(audio.paused).toBe(true)
+})
+
+it('keeps the candidate muted until the previous transport has been silenced', async () => {
+  const engine = create()
+  await engine.start()
+  const audio = FakeAudio.latest, context = FakeContext.latest
+  let finish!: () => void
+  audio.play.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+  await visibility(true)
+  expect(audio.muted).toBe(true)
+  expect(context.output.gain.value).toBe(1)
+  // Native playback becoming ready must not sound alongside Web Audio.
+  audio.paused = false
+  audio.onplaying!()
+  expect(audio.muted).toBe(true)
+  finish()
+  await visibility(true)
+  expect(audio.muted).toBe(false)
+  expect(context.output.gain.value).toBe(0)
+  context.resume.mockImplementationOnce(() => new Promise<void>(resolve => {
+    finish = () => { context.state = 'running'; resolve() }
+  }))
+  await visibility(false)
+  expect(audio.muted).toBe(false)
+  expect(context.output.gain.value).toBe(0)
+  finish()
+  await visibility(false)
+  expect(audio.muted).toBe(true)
+  expect(context.output.gain.value).toBe(1)
+  engine.stop()
+  expect(audio.muted).toBe(true)
+  expect(context.output.gain.value).toBe(0)
 })

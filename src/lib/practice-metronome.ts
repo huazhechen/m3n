@@ -6,6 +6,8 @@ type Loop = { source: AudioBufferSourceNode; time: number; beatDuration: number;
 /** The audio thread loops a whole bar, even when background JS timers are throttled. */
 class WebAudioMetronome {
   private context: AudioContext
+  private output: GainNode
+  private playRequest = 0
   private animation = 0
   private startedAt: number | null = null
   private stopped = false
@@ -17,13 +19,17 @@ class WebAudioMetronome {
     this.settings = settings
     this.onBeat = onBeat
     this.context = new AudioContext()
+    this.output = this.context.createGain()
+    this.output.gain.value = 0
+    this.output.connect(this.context.destination)
     this.context.onstatechange = () => {
       if (this.startedAt !== null && !this.stopped && this.context.state !== 'running') onInterrupted()
     }
   }
   async start(position = 0) {
+    const request = ++this.playRequest
     await this.context.resume()
-    if (this.stopped) return
+    if (this.stopped || request !== this.playRequest) return
     if (this.context.state !== 'running') throw new Error('音频未能启动，请再次点击开始。')
     this.startedAt = this.context.currentTime + .03
     const beatDuration = Math.round(this.context.sampleRate * 60 / this.settings.bpm) / this.context.sampleRate
@@ -68,7 +74,7 @@ class WebAudioMetronome {
     const source = this.context.createBufferSource()
     source.buffer = buffer
     source.loop = true
-    source.connect(this.context.destination)
+    source.connect(this.output)
     source.onended = () => source.disconnect()
     const beatDuration = beatFrames / sampleRate
     source.start(time, firstBeat * beatDuration + offset)
@@ -82,9 +88,12 @@ class WebAudioMetronome {
   }
   get beats() { return this.currentLoop()?.beats ?? this.settings.accents.length }
   get beatDurationSeconds() { return this.currentLoop()?.beatDuration ?? Math.round(this.context.sampleRate * 60 / this.settings.bpm) / this.context.sampleRate }
+  set muted(value: boolean) { this.output.gain.value = value ? 0 : 1 }
   prepare(settings: MetronomeSettings) { this.settings = settings }
   get running() { return !this.stopped && this.startedAt !== null && this.context.state === 'running' }
   pause() {
+    ++this.playRequest
+    this.muted = true
     this.seconds = this.elapsedSeconds
     this.startedAt = null
     cancelAnimationFrame(this.animation)
@@ -96,6 +105,7 @@ class WebAudioMetronome {
     this.pause()
     this.stopped = true
     this.context.onstatechange = null
+    this.output.disconnect()
     void this.context.close().catch(() => {})
   }
 }
@@ -112,6 +122,7 @@ export class PracticeMetronome {
   private transitioning = false
   private seconds = 0
   private baseline = 0
+  private startPromise: Promise<void> | null = null
   private primed: Promise<void> = Promise.resolve()
   constructor(settings: MetronomeSettings, onBeat: (beat: number) => void, onInterrupted: () => void = () => {}) {
     this.settings = settings
@@ -133,10 +144,16 @@ export class PracticeMetronome {
     this.player = player
   }
   private visibilityChanged = () => { void this.reconcile() }
-  async start() {
+  start() {
+    // Repeated clicks or callers share the same startup, never another looping source.
+    if (this.stopped) return Promise.resolve()
+    this.startPromise ??= this.beginStart()
+    return this.startPromise
+  }
+  private async beginStart() {
     // Both permission requests originate in the initial click, before any await.
     if (this.web && this.media) this.primed = this.media.prime().catch(() => {})
-    const starting = this.player.start()
+    const starting = this.player === this.media ? this.media.start(0, true) : this.player.start()
     try {
       await starting
       await this.primed
@@ -150,9 +167,13 @@ export class PracticeMetronome {
       await this.primed
       this.web?.pause()
       this.player = this.media
-      await this.media.start()
+      await this.media.start(0, true)
     }
     if (this.stopped) return
+    // Only the selected transport may become audible, including native fallback.
+    if (this.player !== this.web) this.web?.pause()
+    if (this.player !== this.media) this.media?.pause()
+    this.player.muted = false
     this.started = true
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.visibilityChanged)
     await this.reconcile()
@@ -173,8 +194,8 @@ export class PracticeMetronome {
           if (target === this.media) await this.primed
           if (this.stopped) return
           target.prepare(this.settings)
-          if (target === this.media) this.media.muted = true
-          await target.start(position())
+          if (target === this.media) await this.media.start(position(), true)
+          else await target.start(position())
           if (this.stopped) { target.pause(); return }
         } catch {
           target.pause()
@@ -185,7 +206,7 @@ export class PracticeMetronome {
         this.seconds = this.elapsedSeconds
         if (target === this.media) this.media.align(position())
         previous.pause()
-        if (target === this.media) this.media.muted = false
+        target.muted = false
         this.player = target
         this.baseline = target.elapsedSeconds
         target.update(this.settings)

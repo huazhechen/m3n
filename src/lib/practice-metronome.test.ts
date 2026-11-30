@@ -15,6 +15,8 @@ class FakeContext {
   sampleRate = 48000
   state = 'suspended'
   destination = {}
+  output = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }
+  createGain() { return this.output }
   sources: FakeSource[] = []
   onstatechange: (() => void) | null = null
   constructor() { FakeContext.latest = this }

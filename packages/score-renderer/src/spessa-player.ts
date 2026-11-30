@@ -52,6 +52,7 @@ export class SpessaPlayer {
   private readonly listener: PlayerListener
   private readonly metronome: Metronome
   private metronomeEnabled = false
+  private metronomePlaying = false
   private playToken = 0
   private toneVersion = 0
   private destroyed = false
@@ -89,7 +90,7 @@ export class SpessaPlayer {
     })
     this.sequencer.eventHandler.addEvent('songEnded', 'm3n-player', () => {
       this.stopProgressLoop()
-      this.metronome.stop()
+      this.stopMetronome()
       this.listener.onTime(this.sequencer.duration, this.sequencer.duration)
       this.listener.onEnded()
     })
@@ -175,7 +176,7 @@ export class SpessaPlayer {
     if (!this.startup.active && !this.sequencer.paused) this.resumeFromNextEvent = true
     this.playToken += 1
     this.startup.cancel()
-    this.metronome.stop()
+    this.stopMetronome()
     this.sequencer.pause()
     this.stopProgressLoop()
   }
@@ -184,7 +185,7 @@ export class SpessaPlayer {
     if (this.destroyed) return
     this.resumeFromNextEvent = false
     this.startup.cancel()
-    this.metronome.stop()
+    this.stopMetronome()
     this.requestedSeek = seekTimeAtProgress(this.sequencer.duration, progress)
     if (this.inFlightSeek === undefined) this.dispatchSeek()
     this.emitProgress()
@@ -199,10 +200,19 @@ export class SpessaPlayer {
     return this.requestedSeek === undefined ? Promise.resolve() : new Promise<void>(resolve => this.seekWaiters.add(resolve))
   }
 
+  private stopMetronome() {
+    this.metronomePlaying = false
+    this.metronome.stop()
+  }
+
   private syncMetronome() {
     if (this.destroyed || this.requestedSeek !== undefined || !this.metronomeEnabled || this.sequencer.paused) {
-      this.metronome.stop(); return
+      this.stopMetronome(); return
     }
+    // Clock notifications do not begin a new transport session. Restarting at
+    // the same beat can replay its attack; the scheduler already reads this clock.
+    if (this.metronomePlaying) return
+    this.metronomePlaying = true
     this.metronome.start(this.sequencer.currentTime, this.sequencer.playbackRate, false,
       () => ({ time: this.sequencer.currentTime, rate: this.sequencer.playbackRate }))
   }
@@ -238,7 +248,9 @@ export class SpessaPlayer {
   }
 
   setTempo(bpm: number) {
-    this.sequencer.playbackRate = playbackRateAtBpm(bpm, this.initialBpm)
+    const rate = playbackRateAtBpm(bpm, this.initialBpm)
+    if (rate !== this.sequencer.playbackRate) this.stopMetronome()
+    this.sequencer.playbackRate = rate
     this.startup.setTempo(this.initialBpm * this.sequencer.playbackRate)
     this.syncMetronome()
   }
@@ -257,7 +269,7 @@ export class SpessaPlayer {
     for (const resolve of this.seekWaiters) resolve()
     this.seekWaiters.clear()
     this.stopProgressLoop()
-    this.metronome.stop()
+    this.stopMetronome()
     this.sequencer.pause()
     this.synth.destroy()
     void this.context.close()

@@ -99,6 +99,24 @@ describe('audio-thread-confirmed transport and metronome synchronization', () =>
     expect(close).toHaveBeenCalledOnce()
   })
 
+  it('keeps one beat schedule through repeated clock notifications and redundant toggles', async () => {
+    const { player, sequence, metronome } = await create()
+    // The worklet can report the play position before play() finishes.
+    sequence.play.mockImplementationOnce(() => { sequence.paused = false; sequence.acknowledge(0) })
+    await player.play()
+    sequence.acknowledge(0)
+    sequence.acknowledge(0.5)
+    player.setMetronomeEnabled(true)
+    expect(metronome.start).toHaveBeenCalledOnce()
+    player.setTempo(240)
+    expect(metronome.start).toHaveBeenCalledTimes(2)
+    expect(metronome.start).toHaveBeenLastCalledWith(0.5, 2, false, expect.any(Function))
+    player.setMetronomeEnabled(false)
+    player.setMetronomeEnabled(true)
+    expect(metronome.start).toHaveBeenCalledTimes(3)
+    player.destroy()
+  })
+
   it('silences old clicks immediately and waits for the new audio position', async () => {
     const { player, sequence, metronome, listener } = await create()
     await player.play()
