@@ -71,10 +71,13 @@ test('multipage PDF downloads with the same pages in continuous and paged modes'
   await page.addInitScript(() => localStorage.setItem('m3n:render-mode', 'continuous'))
   await page.goto('/editor')
   await waitForEditor(page)
-  await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title=中文验证}{4/4}\nN: ${Array.from({ length: 16 }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(16)}`)
+  // Keep enough forced rows to exercise multiple pages at the compact
+  // production spacing, including the narrowest allowed paper width.
+  const rows = 32, lastEvent = `m3n-e-${rows * 4}`
+  await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title=中文验证}{4/4}\nN: ${Array.from({ length: rows }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(rows)}`)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
-  await expect(page.locator('.score-paper [data-m3n-id="m3n-e-64"]').first()).toBeAttached()
+  await expect(page.locator(`.score-paper [data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
   let expectedPages = 0
   for (const paged of [false, true]) {
     await openScoreSettings(page)
@@ -89,7 +92,7 @@ test('multipage PDF downloads with the same pages in continuous and paged modes'
     const dialog = page.locator('.export-dialog')
     // A newly opened dialog briefly starts with aria-busy=false before its
     // effect begins. Wait for real preview content before reading pagination.
-    await expect(dialog.locator('[data-m3n-id="m3n-e-64"]').first()).toBeAttached()
+    await expect(dialog.locator(`[data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
     await expect(dialog.locator('.export-preview')).toHaveAttribute('aria-busy', 'false')
     await expect(dialog.locator('.export-preview-page')).toHaveCount(paged ? expectedPages : 0)
     const started = Date.now()
