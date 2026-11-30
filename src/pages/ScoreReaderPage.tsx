@@ -12,11 +12,14 @@ import type { ScoreDisplaySettings } from '../lib/render-score'
 import { readRenderMode } from '../lib/renderer-settings'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 import { attachScoreSwipe } from '../lib/score-swipe'
+import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
 import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
 export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const [readerMode, setReaderMode] = useState<'listen' | 'practice'>('listen')
+  const practice = usePracticeMetronome()
   const [immersive, setImmersive] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
   const [works, setWorks] = useState<typeof presetScores>([])
@@ -59,6 +62,10 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   return (
     <main ref={readerRef} data-reader-immersive={immersive || undefined}>
       <TopNav {...navProps} actions={<div className="score-reader-actions">
+        <button type="button" className="action-button reader-mode-toggle" aria-label="听谱 / 练谱切换" aria-pressed={readerMode === 'practice'} title={readerMode === 'listen' ? '切换到练谱' : '切换到听谱'} onClick={() => {
+          practice.stop()
+          setReaderMode(mode => mode === 'listen' ? 'practice' : 'listen')
+        }}><span data-selected={readerMode === 'listen'}>听谱</span><span aria-hidden="true">/</span><span data-selected={readerMode === 'practice'}>练谱</span></button>
         <div className="score-reader-tools" role="group" aria-label="乐谱操作">
           <button
             type="button"
@@ -76,6 +83,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
       </div>} />
       <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
         <ScoreRenderer
+          practice={readerMode === 'practice' ? practice : undefined}
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           onImmersiveChange={() => {

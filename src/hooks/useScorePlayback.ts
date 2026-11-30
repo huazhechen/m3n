@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type { ScoreDocument, ScoreSourceRange } from '@m3n/notation'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { compileScorePerformance, type ScoreDocument, type ScoreSourceRange } from '@m3n/notation'
 import type { PlaybackScore, SpessaPlayer } from '@m3n/score-renderer'
 import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-renderer/view'
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
@@ -11,6 +11,7 @@ import { measureSeekProgress } from '../lib/score-measure-click'
 import { DEFAULT_PLAYBACK_TRANSPOSE, METRONOME_ENABLED_KEY, clampPlaybackBpm, PLAYBACK_TRANSPOSE_MIN, PLAYBACK_TRANSPOSE_MAX, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 
 type ScorePlaybackOptions = {
+  enabled?: boolean
   paperRef: RefObject<HTMLDivElement | null>
   scoreDocument: ScoreDocument
   scoreId?: string
@@ -24,7 +25,7 @@ type ScorePlaybackOptions = {
 }
 
 /** Own the audio task, tone loading, transport and playback highlights. */
-export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage }: ScorePlaybackOptions) {
+export function useScorePlayback({ enabled = true, paperRef, scoreDocument, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage }: ScorePlaybackOptions) {
   const documentGenerationRef = useRef(0)
   const scoreRef = useRef<PlaybackScore | null>(null)
   const playerRef = useRef<SpessaPlayer | null>(null)
@@ -62,6 +63,14 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
   const playRequestRef = useRef(0)
   const [isPlayRequest, setIsPlayRequest] = useState(false)
   const [playbackProgress, setPlaybackProgress] = useState(0)
+  const [audioDuration, setAudioDuration] = useState<number | null>(null)
+  const estimatedDuration = useMemo(() => {
+    try {
+      const performance = compileScorePerformance(scoreDocument)
+      return performance.tempos.reduce((seconds, point, index) => seconds +
+        (Math.min(performance.beats, performance.tempos[index + 1]?.beat ?? performance.beats) - point.beat) * 60 / point.qpm, 0)
+    } catch { return null }
+  }, [scoreDocument])
   const [bpmOverride, setBpmOverride] = useState<number | null>(null)
   const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
   const tempoScale = playbackBpm / (scoreDocument.tempo * scoreDocument.meterUnit / 4)
@@ -87,6 +96,7 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
     playbackProgressRef.current = 0
     measureSeekTimeRef.current = null
     setPlaybackProgress(0)
+    setAudioDuration(null)
     setIsPlayRequest(false)
     setToneLoading(false)
     setIsPlaying(false)
@@ -136,6 +146,14 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
     restorePlaybackHighlightRef.current()
     scorePlaybackCoordinator.release(playbackLeaseRef.current)
   }
+
+  const pausePlayback = useCallback(() => {
+    ++playRequestRef.current
+    setIsPlayRequest(false)
+    setToneLoading(false)
+    stopPlaybackRef.current()
+  }, [])
+  useEffect(() => { if (!enabled) pausePlayback() }, [enabled, pausePlayback])
 
   const showStartupBeat = (beat: 1 | 2 | 3 | null, seconds: number) => {
     startupPositionRef.current = seconds
@@ -194,6 +212,7 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
   }
 
   const onPlayerTime = (seconds: number, duration: number) => {
+    setAudioDuration(duration)
     if (!isSeekingRef.current && startupBeatRef.current === null) {
       // The player clamps a seek to the end just before its final MIDI event.
       const atEnd = playbackProgressRef.current === 1 && duration - seconds <= 0.00101
@@ -243,6 +262,7 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
         player.setTempo(bpmRef.current)
         player.setMetronomeEnabled(metronomeEnabled)
         playerRef.current = player
+        setAudioDuration(player.duration)
         return player
       } finally {
         if (generation === documentGenerationRef.current) setIsPlayerLoading(false)
@@ -287,6 +307,7 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
   }, [playbackTone, toneRetry])
 
   const togglePlayback = async () => {
+    if (!enabled) return
     if (isPlaying || (playerRef.current && !playerRef.current.paused)) {
       ++playRequestRef.current
       setIsPlayRequest(false)
@@ -443,7 +464,8 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
     bpmRef.current = bpm
     playerRef.current?.setTempo(bpm)
   }
-  return { playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  const remainingSeconds = (audioDuration ?? estimatedDuration) === null ? null : Math.max(0, (audioDuration ?? estimatedDuration)! * (1 - playbackProgress) / tempoScale)
+  return { remainingSeconds, pausePlayback, playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm }
 }

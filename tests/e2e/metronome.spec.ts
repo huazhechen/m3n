@@ -93,3 +93,41 @@ test('iPad desktop mode plays a native audible loop without Web Audio', async ({
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   expect((await nativeState()).paused).toBe(true)
 })
+
+test('metronome transfers real audio to native media in background and back to Web Audio', async ({ page }) => {
+  await page.addInitScript(() => {
+    const contexts: AudioContext[] = []
+    Object.assign(window, { metronomeContexts: contexts, metronomeHidden: false })
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => (window as unknown as { metronomeHidden: boolean }).metronomeHidden })
+    const NativeContext = AudioContext
+    window.AudioContext = class extends NativeContext { constructor(options?: AudioContextOptions) { super(options); contexts.push(this) } }
+    const original = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      Object.assign(window, { metronomeAudio: this })
+      return original.call(this)
+    }
+  })
+  await page.goto('/tools/metronome')
+  await page.getByRole('button', { name: '开始', exact: true }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  const mediaPaused = () => page.evaluate(() => (window as unknown as { metronomeAudio: HTMLAudioElement }).metronomeAudio.paused)
+  await expect.poll(mediaPaused).toBe(true)
+  await page.evaluate(async () => {
+    const state = window as unknown as { metronomeHidden: boolean; metronomeContexts: AudioContext[] }
+    state.metronomeHidden = true
+    document.dispatchEvent(new Event('visibilitychange'))
+    await state.metronomeContexts[0]!.suspend()
+  })
+  await expect.poll(mediaPaused).toBe(false)
+  await page.waitForTimeout(1200)
+  await expect(page.getByLabel('今日练习时长')).not.toHaveText('00:00:00')
+  await page.evaluate(() => {
+    Object.assign(window, { metronomeHidden: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect.poll(mediaPaused).toBe(true)
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { metronomeContexts: AudioContext[] }).metronomeContexts[0]!.state)).toBe('running')
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+  await expect(page.getByRole('button', { name: '开始', exact: true })).toBeVisible()
+})

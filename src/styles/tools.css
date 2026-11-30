@@ -69,3 +69,5 @@
 .practice-history summary { cursor: pointer; min-height: var(--ui-control-size); color: #285b5c; }
 .practice-history ol { padding: 0; list-style: none; margin-bottom: 0; }
 .practice-history li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .4rem; font-variant-numeric: tabular-nums; }
+
+.metronome-panel { display: flex; flex-direction: column; flex: 1; min-width: 0; }
