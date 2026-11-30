@@ -27,7 +27,6 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
       if (identity === undefined) { identity = nextIdentity++; memberIdentities.set(member, identity) }
       return identity
     },
-    feasibilityWitnesses: new Map<number,{ends?:number[]}>(),
     lowerEnvelopes: new WeakMap<StaffMeasure, ScoreHeightEnvelope>(),
     fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number; directions: { width: number; height: number }[]; tuplets: { below: boolean; height: number }[] }>(),
     document, measure, preparation, minimum,

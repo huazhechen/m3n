@@ -1,3 +1,4 @@
+import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 // @vitest-environment jsdom
 import { analyzeM3N } from '@m3n/notation'
@@ -72,7 +73,7 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
   const reject = async () => {
     const candidate = await prepareStaffScore(score, { width: 564 })
     expect(() => withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo()))
-      .toThrow(expect.objectContaining({ code: 'M3N_WIDTH_QUALITY_PRUNED' }))
+      .toThrow(WidthSearchPruned)
   }
   try {
     await reject()
@@ -277,28 +278,20 @@ describe('staff page packing', () => {
       expect(count).toBeGreaterThan(0)
       expect(prepared.layoutInfo(width).pages).toHaveLength(count)
       expect(prepared.pageCount(true, width)).toBe(count)
-      const quality = 1 / (1 + prepared.layoutInfo(width).quality.totalCost)
-      for (const pages of [1, 2, count]) for (const threshold of [0, .5, 1.01]) {
-        if (!prepared.canBeatPageQuality(pages, threshold, width))
-          expect(count > pages || count === pages && quality < threshold).toBe(true)
-      }
+
     }
     expect((await prepareStaffScore(score, { width: 550 })).layoutInfo()).toEqual(prepared.layoutInfo(550))
     expect(score).toEqual(before)
   }, 120_000)
 })
 
-it('screens horizontal quality without changing a completed staff layout', async () => {
+it('publishes measurement metadata without changing a completed staff layout', async () => {
   const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
   for (const width of [528, 624, 768]) {
     const render = await prepareStaffScore(score, { width })
-    expect(render.canExceedQuality(0)).toBe(true)
-    expect(render.canExceedQuality(1.01)).toBe(false)
     const actual = render.layoutInfo()
     expect(render.measurementInfo()).toEqual({ quality: actual.quality, rows: actual.lines.length, pageCount: actual.pageCount })
-    expect(render.qualityUpperBound()).toBeGreaterThanOrEqual(1 / (1 + actual.quality.totalCost))
     expect(actual).toEqual((await prepareStaffScore(score, { width })).layoutInfo())
-    expect(render.canExceedQuality(1 / (1 + actual.quality.totalCost))).toBe(true)
   }
 })
 it('avoids an isolated final system at fixed width', async () => {
@@ -348,7 +341,7 @@ it('publishes a complete staff candidate or rejects its entire width under exact
     withScoreWidthCandidatePolicy({widthBound:{width:528,quality:1}}, () => rejected.measurementInfo())
     throw new Error('Expected certified rejection')
   } catch (error) {
-    expect(error).toHaveProperty('code', 'M3N_WIDTH_QUALITY_PRUNED')
+    expect(error).toBeInstanceOf(WidthSearchPruned)
   }
 })
 

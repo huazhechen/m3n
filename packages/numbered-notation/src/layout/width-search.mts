@@ -4,7 +4,8 @@ export { exactScoreWidthPolicy }
 import { scoreNumberedFontCost, scorePageCost } from './quality.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
-export type WidthTimings = Record<string, number | Record<string, number>>
+import { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
+export { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
 export type WidthMeasurement = {
   width: number; error?: undefined; pageCount: number; rows: number; outside: unknown[]; overlaps: unknown[]
   minimumRowGap?: number; naturalHeight?: number; totalCost: number
@@ -45,8 +46,6 @@ export function scoreWidthQuality(candidate: Pick<WidthMeasurement, 'totalCost' 
 }
 // Both notations combine paper, spacing and font costs.
 export const compareWidthMeasurements = (a: WidthMeasurement, b: WidthMeasurement) => scoreWidthQuality(b) - scoreWidthQuality(a) || a.width - b.width
-
-export class WidthSearchPruned extends Error { timings?: WidthTimings }
 
 // Nonnegative spacing and paper costs give a safe font-plus-page lower bound.
 export function widthQualityUpperBound(width: number) {

@@ -3,7 +3,7 @@ import type { NativeRenderOptions } from './native-layout-model.js'
 import type { ScoreWidthCandidatePolicy, WidthMeasurement, WidthTimings, PreparedWidthCandidate } from './layout/index.js'
 export type NumberedWidthOptions = {
   auditLayout?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; detailedTimings?: boolean
-  minimumQuality?: number; maximumPageCount?: number; signal?: AbortSignal; paged?: boolean
+  signal?: AbortSignal; paged?: boolean
   settings?: Partial<NativeRenderOptions>; host?: HTMLElement; afterMount?: (host: HTMLElement) => void
 }
 type NumberedMeasurement = { candidate: WidthMeasurement & { timings: WidthTimings }; prepared: PreparedNumberedNotationScore }
@@ -33,48 +33,46 @@ export function prepareNumberedWidth(documentScore: ScoreDocument, width: number
     lowerBound: () => withScoreWidthCandidatePolicy(options.candidatePolicy, deferred.lowerBound),
     dispose: deferred.dispose,
     complete: candidatePolicy => withScoreWidthCandidatePolicy(candidatePolicy, () => {
-      try {
-        const preparedCandidate = deferred.complete()
-        return measureNumberedWidthScoped(documentScore, width, { ...options, preparedCandidate }).candidate
-      } catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'M3N_WIDTH_QUALITY_PRUNED') throw new WidthSearchPruned()
-        throw error
-      }
+      const preparedCandidate = deferred.complete()
+      return measureNumberedWidthScoped(documentScore, width, { ...options, preparedCandidate }).candidate
     }),
   }
 }
-function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number, { settings = {}, host, afterMount, paged = true, signal, auditLayout = false, detailedTimings = auditLayout, minimumQuality, maximumPageCount, preparedCandidate }: NumberedWidthOptions & { preparedCandidate?: PreparedNumberedNotationScore } = {}): NumberedMeasurement {
+function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number, { settings = {}, host, afterMount, paged = true, signal, auditLayout = false, detailedTimings = auditLayout, preparedCandidate }: NumberedWidthOptions & { preparedCandidate?: PreparedNumberedNotationScore } = {}): NumberedMeasurement {
   signal?.throwIfAborted()
   const started = performance.now(), timings: Record<string, number> = {}
   let prepared
   try {
     const options = { ...settings, width, pageMargin: settings.pageMargin ?? 0 }
-    const qualityBound = auditLayout ? undefined : minimumQuality
-    const pageBound = auditLayout ? undefined : maximumPageCount
     const layoutTimings = detailedTimings ? timings : undefined
     prepared = preparedCandidate ?? (auditLayout
-      ? new PreparedNumberedNotationScore(documentScore, options, layoutTimings, qualityBound, pageBound)
-      : PreparedNumberedNotationScore.measure(documentScore, options, layoutTimings, qualityBound, pageBound))
+      ? new PreparedNumberedNotationScore(documentScore, options, layoutTimings)
+      : PreparedNumberedNotationScore.measure(documentScore, options, layoutTimings))
   }
   catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'M3N_WIDTH_QUALITY_PRUNED') {
+    if (error instanceof WidthSearchPruned) {
       timings.layoutMs = performance.now() - started
       timings.totalMs = timings.layoutMs
-      const pruned = new WidthSearchPruned()
-      pruned.timings = { ...timings }
-      throw pruned
+      error.timings = { ...error.timings, ...timings }
     }
     throw error
   }
   signal?.throwIfAborted()
   timings.layoutMs = performance.now() - started
   const quality = prepared.quality
+  const metadata = {
+    width, minimumRowGap: prepared.minimumCoreGap, lineDensityVariation: quality.lineDensityVariation,
+    meanRhythmicGap: quality.meanRhythmicGap, spacingUnevenCost: quality.spacingUnevenCost,
+    spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost,
+    spacingExpandedCost: quality.spacingExpandedCost, spacingCost: quality.spacingCost,
+    lineStretchCost: quality.lineStretchCost, lineUniformityCost: quality.lineUniformityCost,
+    layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost,
+    totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack,
+    lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity,
+  }
   if (!auditLayout) {
-    const candidate: WidthMeasurement & { timings?: WidthTimings } = { width, minimumRowGap: prepared.minimumCoreGap, pageCount: paged ? prepared.pageCount : 1, rows: prepared.systemCount,
-      outside: [], overlaps: [], lineDensityVariation: quality.lineDensityVariation,
-      meanRhythmicGap: quality.meanRhythmicGap, spacingUnevenCost: quality.spacingUnevenCost, spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost, spacingExpandedCost: quality.spacingExpandedCost, spacingCost: quality.spacingCost,
-      lineStretchCost: quality.lineStretchCost, lineUniformityCost: quality.lineUniformityCost,
-      layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack, lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity }
+    const candidate: WidthMeasurement & { timings?: WidthTimings } = { ...metadata, pageCount: paged ? prepared.pageCount : 1, rows: prepared.systemCount,
+      outside: [], overlaps: [] }
     if (!paged || prepared.pageCount === 1) {
       const heightStarted = performance.now()
       candidate.naturalHeight = prepared.continuousHeight(settings.coreGap)
@@ -102,12 +100,9 @@ function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number,
     timings.svgRenderMs = performance.now() - stage
     const mounted = mount(markup), pages = mounted.pages
     timings.svgMountMs = mounted.ms
-    const candidate: WidthMeasurement & { timings: WidthTimings } = { width, minimumRowGap: prepared.minimumCoreGap, timings, pageCount: pages.length,
+    const candidate: WidthMeasurement & { timings: WidthTimings } = { ...metadata, timings, pageCount: pages.length,
       rows: pages.reduce((sum, svg) => sum + svg.querySelectorAll('g.system').length, 0),
-      ...inspectScorePages(pages, timings), lineDensityVariation: quality.lineDensityVariation,
-      meanRhythmicGap: quality.meanRhythmicGap, spacingUnevenCost: quality.spacingUnevenCost, spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost, spacingExpandedCost: quality.spacingExpandedCost, spacingCost: quality.spacingCost,
-      lineStretchCost: quality.lineStretchCost, lineUniformityCost: quality.lineUniformityCost,
-      layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack, lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity }
+      ...inspectScorePages(pages, timings) }
     if (!paged && pages.length === 1) candidate.naturalHeight = pages[0]!.viewBox.baseVal.height
     if (paged && pages.length === 1 && !candidate.outside.length && !candidate.overlaps.length) {
       stage = performance.now()

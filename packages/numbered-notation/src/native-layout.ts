@@ -1,3 +1,4 @@
+import { WidthSearchPruned } from './layout/width-search-error.js'
 import { scoreTierDensityTarget } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
@@ -39,7 +40,7 @@ import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, ty
 import { nativeLanePieces } from './native-lanes.js'
 import { placedNativeControlInk } from './native-controls.js'
 import { nativeCoreInkBox } from './native-core.js'
-import { scoreCorePageCostCanWin, scoreCorePageLowerBound, scorePageFeasibility } from './layout/height-feasibility.js'
+import { scoreCorePageCostCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
 export type { NativeRenderOptions, NativeRelation, NativeLane, NativeSystem, NativePage, NativeLayout } from './native-layout-model.js'
@@ -57,7 +58,7 @@ function validate(options: NativeRenderOptions) {
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
 type NativeLayoutPreparation = { workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; expanded?: ReturnType<typeof keyedDisplayPerformance>; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
-  feasibilityWitnesses?:Map<string,{ends?:number[]}>; horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
+  horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
   arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; fixedRowBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
 }
 
@@ -97,30 +98,27 @@ export class NativeLayoutTask {
   }
 }
 
-export function layoutNativeScore(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, minimumQuality?: number, maximumPageCount?: number): NativeLayout {
-  return selectNativeLayout(document, supplied, timings, minimumQuality, maximumPageCount, false)
+export function layoutNativeScore(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>): NativeLayout {
+  return selectNativeLayout(document, supplied, timings, false)
 }
 
 /** Measurement publishes detached geometry and metadata, never arena glyphs. */
-export function measureNativeLayout(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, minimumQuality?: number, maximumPageCount?: number) {
-  const layout = selectNativeLayout(document, supplied, timings, minimumQuality, maximumPageCount, true)
+export function measureNativeLayout(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>) {
+  const layout = selectNativeLayout(document, supplied, timings, true)
   return { quality: nativeLayoutQuality(layout), pageCount: layout.pages.length, systemCount: layout.systems.length,
     width: layout.options.width, margin: layout.margin, pagination: layout.pagination }
 }
 
 function selectNativeLayout(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined,
-  minimumQuality: number | undefined, maximumPageCount: number | undefined, measurement: boolean): NativeLayout {
-  const prepared = prepareNativeLayoutSelection(document, supplied, timings, minimumQuality, maximumPageCount, measurement)
+  measurement: boolean): NativeLayout {
+  const prepared = prepareNativeLayoutSelection(document, supplied, timings, measurement)
   try { return prepared.complete() } finally { prepared.dispose() }
 }
 
 /** Horizontal plans retain unplaced immutable projections until completed. */
 function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined,
-  minimumQuality: number | undefined, maximumPageCount: number | undefined, measurement: boolean) {
+  measurement: boolean) {
   validate(supplied)
-  // Every component of totalCost is nonnegative, so no layout can exceed 1.
-  if (minimumQuality !== undefined && minimumQuality > 1)
-    throw Object.assign(new Error('Width cannot improve the horizontal total cost'), {code: 'M3N_WIDTH_QUALITY_PRUNED'})
   const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
   if (cache.synchronizeFonts() && timings) timings.textMeasureCacheResets = (timings.textMeasureCacheResets ?? 0) + 1
   supplied = { ...supplied, textMeasurementCache: cache }
@@ -150,19 +148,6 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     lowerBound: () => Math.min(...trials.map(({trial}) => trial.tierTotalCost + scorePageCost(trial.fixedPageFloor()))),
     dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
     complete: (): NativeLayout => {
-  if(maximumPageCount!==undefined) {
-    const fontCannotWin=minimumQuality!==undefined && 1/(1+scoreNumberedFontCost(supplied.width))<minimumQuality
-    if(trials.every(({trial})=>trial.pageFloor>maximumPageCount || fontCannotWin && trial.pageFloor>=maximumPageCount))
-      throw Object.assign(new Error('Page and font lower bounds cannot improve the winner'),{code:'M3N_WIDTH_QUALITY_PRUNED'})
-    const ceiling=maximumPageCount-(fontCannotWin ? 1 : 0)
-    const since=timings ? performance.now() : 0
-    const impossible=trials.every(({trial})=>trial.canFitPageCeiling?.(ceiling)===false)
-    if(timings)timings.pageFeasibilityMs=(timings.pageFeasibilityMs ?? 0)+performance.now()-since
-    if(impossible) {
-      if(timings)timings.pageFeasibilityPrunes=(timings.pageFeasibilityPrunes ?? 0)+1
-      throw Object.assign(new Error('Optimistic row graph cannot reach the incumbent page ceiling'),{code:'M3N_WIDTH_QUALITY_PRUNED'})
-    }
-  }
   const widthBound = scoreWidthPolicyState().widthBound
   let selected: NativeLayout | undefined, selectedCost = Infinity, selectedTotalCost = Infinity, selectedSpacing = 0
   const completed: ({ candidate: NativeLayout; quality: ReturnType<typeof nativeLayoutQuality> } | undefined)[] = []
@@ -236,7 +221,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     }
   }
   if (widthBound && (!selected || !scoreWidthCandidateCanWin(supplied.width, selectedTotalCost, selected.pages.length, widthBound)))
-    throw Object.assign(new Error('Exact total-cost bound cannot improve the incumbent'), { code: 'M3N_WIDTH_QUALITY_PRUNED' })
+    throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent', timings)
   if (!selected) {
     if (!supplied.paged && oversized) {
       const canonical = supplied.minimumNoteGap === undefined
@@ -262,7 +247,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
 }
 
 export function prepareNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>) {
-  const prepared = prepareNativeLayoutSelection(document, supplied, timings, undefined, undefined, true)
+  const prepared = prepareNativeLayoutSelection(document, supplied, timings, true)
   return {
     lowerBound: prepared.lowerBound,
     horizontalLowerBound: prepared.horizontalLowerBound,
@@ -485,8 +470,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     return { partition, get pageFloor() { return resolve().pageFloor }, fixedPageFloor: (ceiling, cost) => resolve().fixedPageFloor(ceiling, cost),
       get score() { return resolve().score }, get tierTotalCost() { return resolve().tierTotalCost }, get tierCost() { return resolve().tierCost },
-      systemCount: lines.length, complete: (cache, ceiling) => resolve().complete(cache, ceiling),
-      canFitPageCeiling: ceiling => resolve().canFitPageCeiling?.(ceiling) ?? true }
+      systemCount: lines.length, complete: (cache, ceiling) => resolve().complete(cache, ceiling) }
   }
   const rhythmicGapFor=(measures:NativeMeasure[])=>{
     const width=available-arcLeading(measures)
@@ -709,17 +693,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       if (timings && pageCeiling !== undefined && strengthened > pageCeiling)
         timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
       return remember(strengthened)
-    },
-    canFitPageCeiling: ceiling=>{
-      const headers=header.blocks.map(block=>({height:block.height,ink:block.ink}))
-      preparation ??= {header:new Map()}
-      preparation.feasibilityWitnesses ??= new Map()
-      let witnessCache=preparation.feasibilityWitnesses.get(horizontalKey)
-      if(!witnessCache)preparation.feasibilityWitnesses.set(horizontalKey,witnessCache={})
-      return scorePageFeasibility(linePlan.candidates,fixedCoreLowerBound,headers,{
-        pageHeight:Math.floor(options.width*A4_CONTENT_ASPECT_RATIO),margin,
-        gap:options.coreGap ?? scoreVerticalSpacing().minimum,vertical:options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap),headerGap:nativeHeaderGap(),witnessCache,
-      })(linePlan.candidates,ceiling)
     },
     score: 1 / (1 + quality.totalCost), tierTotalCost: quality.totalCost, tierCost: quality.spacingCost + quality.overflowCost, systemCount: systems.length, complete: (rowCache, pageLimit) => {
   // Preparation and completion can be interleaved across spacing trials.

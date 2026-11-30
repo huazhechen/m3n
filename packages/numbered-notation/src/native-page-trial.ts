@@ -18,7 +18,6 @@ export type NativePageTrialCache = {
 
 export type NativeGapTrial = {
   readonly partition: readonly (readonly NativeMeasure[])[]
-  canFitPageCeiling?: (ceiling: number) => boolean
   readonly pageFloor: number
   /** A supplied cost budget may certify a loss and return Infinity. */
   fixedPageFloor: (pageCeiling?: number, maximumCost?: number) => number

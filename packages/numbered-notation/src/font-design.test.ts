@@ -1,3 +1,4 @@
+import { WidthSearchPruned } from './layout/width-search-error.js'
 import { parseM3NDocument } from '@m3n/notation'
 import fontkit from '@pdf-lib/fontkit'
 import { readFileSync } from 'node:fs'
@@ -189,7 +190,7 @@ it('rejects losing fixed plans before engraving while preserving exact width can
       expect(measured.pageCount).toBe(exact.pageCount)
       expect(measured.systemCount).toBe(exact.systemCount)
     } catch (error) {
-      expect(error).toMatchObject({ code: 'M3N_WIDTH_QUALITY_PRUNED' })
+      expect(error).toBeInstanceOf(WidthSearchPruned)
       expect(quality).toBeLessThanOrEqual(bound.quality)
       pruned++
     }

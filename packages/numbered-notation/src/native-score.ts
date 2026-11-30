@@ -42,28 +42,28 @@ export class PreparedNumberedNotationScore {
   }
   /** Width selection may retain this handle without retaining mutable arena
    * glyphs. Rendering materializes one independently owned layout on demand. */
-  static measure(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, minimumQuality?: number, maximumPageCount?: number) {
-    return new PreparedNumberedNotationScore(document, options, timings, minimumQuality, maximumPageCount, true)
+  static measure(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
+    return new PreparedNumberedNotationScore(document, options, timings, true)
   }
   static prepareMeasurement(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
     const prepared = prepareNativeMeasurement(document, { ...options, paged: true }, timings)
     return { lowerBound: prepared.lowerBound, horizontalLowerBound: prepared.horizontalLowerBound, rowCount: prepared.rowCount, dispose: prepared.dispose,
-      complete: () => new PreparedNumberedNotationScore(document, options, timings, undefined, undefined, true, prepared.complete()) }
+      complete: () => new PreparedNumberedNotationScore(document, options, timings, true, prepared.complete()) }
   }
   readonly pageCount: number
   readonly systemCount: number
   readonly quality: ReturnType<typeof numberedLayoutQuality>
   readonly width: number
   readonly minimumCoreGap: number
-  constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, minimumQuality?: number, maximumPageCount?:number, measurementOnly = false, preparedMeasurement?: ReturnType<typeof measureNativeLayout>) {
+  constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, measurementOnly = false, preparedMeasurement?: ReturnType<typeof measureNativeLayout>) {
     this.document = document; this.options = { ...options }
     if (measurementOnly) {
-      const result = this.measurement = preparedMeasurement ?? measureNativeLayout(document, { ...options, paged: true }, timings, minimumQuality, maximumPageCount)
+      const result = this.measurement = preparedMeasurement ?? measureNativeLayout(document, { ...options, paged: true }, timings)
       this.pageCount = result.pageCount; this.systemCount = result.systemCount; this.quality = result.quality; this.width = result.width
       this.minimumCoreGap = scoreVerticalSpacing().minimum
       return
     }
-    this.placedLayout = layoutNativeScore(document, { ...options, paged: true }, timings, minimumQuality, maximumPageCount)
+    this.placedLayout = layoutNativeScore(document, { ...options, paged: true }, timings)
     this.pageCount = this.layout.pages.length
     this.systemCount = this.layout.systems.length
     this.quality = nativeLayoutQuality(this.layout)

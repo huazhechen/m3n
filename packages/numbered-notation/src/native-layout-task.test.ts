@@ -1,6 +1,7 @@
 import { parseM3NDocument } from '@m3n/notation'
 import { afterEach, expect, it, vi } from 'vitest'
 import { exactScoreWidthPolicy, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
+import { WidthSearchPruned } from './layout/width-search-error.js'
 import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
 import { DefaultTextMeasurer, NumberedTextMeasurementCache } from './native-measure.js'
 import { PreparedNumberedNotationScore } from './native-score.js'
@@ -37,8 +38,9 @@ it('detaches borrowed glyphs, controls and split columns without changing prepar
   const preparation = layoutTask.preparationFor(document, options, textMeasurementCache)
   const measured = structuredClone(preparation.measuredProjections)
   const rejected: Record<string, number> = {}
-  expect(() => layoutNativeScore(document, { ...options, width: 534, layoutTask, textMeasurementCache }, rejected, 1.01, 1))
-    .toThrow('cannot improve')
+  expect(() => withScoreWidthCandidatePolicy({ widthBound: { width: 534, quality: 1 } },
+    () => layoutNativeScore(document, { ...options, width: 534, layoutTask, textMeasurementCache }, rejected)))
+    .toThrow(WidthSearchPruned)
   expect(rejected.deferredGlyphCopyMs).toBeUndefined()
   expect(preparation.measuredProjections).toEqual(measured)
   const saved: Array<{ layout: ReturnType<typeof layoutNativeScore>; svg: string[] }> = []
@@ -105,9 +107,11 @@ it('horizontal screening preserves complete engraving and rejects only certified
   for (const width of [528, 624, 768]) {
     const options = { width, paged: true, pageMargin: 0, layoutTask, textMeasurementCache }
     const reference = layoutNativeScore(document, options)
-    const screened = layoutNativeScore(document, options, undefined, 0)
+    const screened = withScoreWidthCandidatePolicy({ widthBound: { width, quality: 0 } },
+      () => layoutNativeScore(document, options))
     expect(renderNativePages(screened)).toEqual(renderNativePages(reference))
-    expect(() => layoutNativeScore(document, options, undefined, 1.01)).toThrow('cannot improve')
+    expect(() => withScoreWidthCandidatePolicy({ widthBound: { width, quality: 1 } },
+      () => layoutNativeScore(document, options))).toThrow(WidthSearchPruned)
   }
 }, 60000)
 

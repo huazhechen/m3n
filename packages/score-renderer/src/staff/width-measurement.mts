@@ -5,14 +5,13 @@ type StaffRender = Awaited<ReturnType<typeof prepareStaffScore>>
 type StaffSettings = Omit<Parameters<typeof prepareStaffScore>[1], 'width'>
 type StaffWidthOptions = {
   auditLayout?: boolean; task?: StaffMeasurementTask; onPrepared?: (render: StaffRender) => void
-  minimumQuality?: number; maximumPageCount?: number; candidatePolicy?: ScoreWidthCandidatePolicy; preparedRender?: StaffRender
+  candidatePolicy?: ScoreWidthCandidatePolicy; preparedRender?: StaffRender
 }
-import { withScoreWidthCandidatePolicy, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
+import { withScoreWidthCandidatePolicy, scoreVerticalSpacing, WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
 import { a4SourcePageHeight } from '@m3n/score-renderer'
 import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } from './ink-audit.mjs'
-import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */
@@ -23,23 +22,25 @@ export async function prepareStaffWidth(score: ScoreDocument, width: number, set
     complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender }) }
 }
 
-export async function measureStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { auditLayout = false, task, onPrepared, minimumQuality, maximumPageCount = 1, candidatePolicy, preparedRender }: StaffWidthOptions = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
+export async function measureStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { auditLayout = false, task, onPrepared, candidatePolicy, preparedRender }: StaffWidthOptions = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
   const started = performance.now(), timings: Record<string, number> = {}
   const render = preparedRender ?? await prepareStaffScore(score, { ...settings, width }, signal, task)
   onPrepared?.(render)
   let measured
-  try { measured=withScoreWidthCandidatePolicy(candidatePolicy,()=>{
-    // Font preparation above may yield; only numeric engraving holds a policy.
-    if (!auditLayout && minimumQuality !== undefined && !render.canBeatPageQuality(maximumPageCount, minimumQuality)) throw new WidthSearchPruned()
-    const info=auditLayout ? render.layoutInfo() : render.measurementInfo()
-    const pageCount=render.pageCount(true)
-    return {info,pageCount}
-  })
+  try {
+    measured = withScoreWidthCandidatePolicy(candidatePolicy, () => {
+      // Font preparation above may yield; only numeric engraving holds a policy.
+      const info = auditLayout ? render.layoutInfo() : render.measurementInfo()
+      return { info, pageCount: render.pageCount(true) }
+    })
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'M3N_WIDTH_QUALITY_PRUNED') throw new WidthSearchPruned()
+    if (error instanceof WidthSearchPruned) {
+      const layoutMs = performance.now() - started
+      error.timings = { ...error.timings, layoutMs, totalMs: layoutMs }
+    }
     throw error
   }
-  const {info,pageCount}=measured
+  const { info, pageCount } = measured
   timings.layoutMs = performance.now() - started
   if (!auditLayout) {
     timings.totalMs = performance.now() - started

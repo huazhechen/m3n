@@ -63,12 +63,12 @@ describe('one staff measurement task', () => {
   it('reuses invariant measure bounds across widths and preserves exact layouts', async () => {
     const score = analyzeM3N(source).score, task = await prepareStaffMeasurementTask(score)
     const first = await prepareStaffScore(score, { width: 528 }, undefined, task)
-    first.canBeatPageQuality(2, 0)
+    expect(first.prepareMeasurement().lowerBound).toBeGreaterThanOrEqual(0)
     const bounds = task.document.measures.map(measure => task.lowerEnvelopes.get(measure)!)
     expect(bounds.every(Boolean)).toBe(true)
     for (const width of [624, 768, 552]) {
       const next = await prepareStaffScore(score, { width }, undefined, task)
-      next.canBeatPageQuality(2, 0)
+      expect(next.prepareMeasurement().lowerBound).toBeGreaterThanOrEqual(0)
       expect(next.measurementInfo()).toEqual((await prepareStaffScore(score, { width })).measurementInfo())
       for (const [index, measure] of task.document.measures.entries()) {
         const envelope = task.lowerEnvelopes.get(measure)!

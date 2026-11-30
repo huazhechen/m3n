@@ -33,6 +33,7 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
   const stopPlaybackRef = useRef<() => void>(() => undefined)
   const playbackLeaseRef = useRef<PlaybackLease>({ stop: () => stopPlaybackRef.current() })
   const midiRef = useRef<ArrayBuffer | null>(null)
+  const seekRequestRef = useRef(0)
   const isSeekingRef = useRef(false)
   const pendingSeekProgressRef = useRef(0)
   const playbackProgressRef = useRef(0)
@@ -93,6 +94,10 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
     return () => {
       documentGenerationRef.current += 1
       playRequestRef.current += 1
+      seekRequestRef.current += 1
+      isSeekingRef.current = false
+      pendingSeekProgressRef.current = 0
+      startupBeatRef.current = null
       scorePlaybackCoordinator.release(playbackLease)
       if (!playerRef.current && audioContextRef.current?.state !== 'closed') void audioContextRef.current?.close()
       playerRef.current?.destroy(); playerRef.current = null
@@ -339,18 +344,30 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
     }
   }
 
+  // Only the latest positioning request may publish into this document.
+  const seekWithPlayer = async (seek: (player: SpessaPlayer) => void) => {
+    const generation = documentGenerationRef.current
+    const request = ++seekRequestRef.current
+    const isCurrent = () => generation === documentGenerationRef.current && request === seekRequestRef.current
+    try {
+      activateAudio()
+      const player = playerRef.current ?? await getPlayer('synth')
+      if (isCurrent()) seek(player)
+    } catch (error) {
+      if (isCurrent()) setMessage(error instanceof Error ? error.message : '当前浏览器无法初始化音频。')
+    }
+  }
+
   const beginSeek = () => {
     if (isSeekingRef.current) return
     isSeekingRef.current = true
     measureSeekTimeRef.current = null
     pendingSeekProgressRef.current = playbackProgress
-    void (async () => { activateAudio(); return getPlayer('synth') })().then((player) => {
+    void seekWithPlayer(player => {
       const progress = pendingSeekProgressRef.current
       const playbackSeconds = progress * player.duration
       updatePlaybackHighlight(playbackSeconds, player.duration, false)
       if (!isSeekingRef.current) player.seek(progress)
-    }).catch((error: unknown) => {
-      setMessage(error instanceof Error ? error.message : '当前浏览器无法初始化音频。')
     })
   }
 
@@ -400,20 +417,13 @@ export function useScorePlayback({ paperRef, scoreDocument, scoreId, compact, pl
   }
   // Position with the built-in synth without downloading a sampled tone or playing.
   const seekToMeasure = (playbackId: string) => {
-    const seek = (player: SpessaPlayer) => {
+    void seekWithPlayer(player => {
       const milliseconds = scoreRef.current?.timeForElement(playbackId) ?? -1
       if (milliseconds < 0 || player.duration <= 0) return
       measureSeekTimeRef.current = milliseconds
       player.seek(measureSeekProgress(milliseconds, player.duration))
       restorePlaybackHighlightRef.current()
-    }
-    if (playerRef.current) seek(playerRef.current)
-    else {
-      activateAudio()
-      void getPlayer('synth').then(seek).catch((error: unknown) => {
-        setMessage(error instanceof Error ? error.message : '当前浏览器无法初始化音频。')
-      })
-    }
+    })
   }
   const cancelTone = () => {
     ++playRequestRef.current

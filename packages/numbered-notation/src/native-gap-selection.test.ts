@@ -1,3 +1,4 @@
+import { WidthSearchPruned } from './layout/width-search-error.js'
 import { parseM3NDocument } from '@m3n/notation'
 import { expect, it } from 'vitest'
 import { scorePageCost } from './layout/quality.js'
@@ -104,6 +105,6 @@ it('returns complete exact geometry or rejects the entire width under a combined
     withScoreWidthCandidatePolicy({widthBound:{width:528,quality:1}}, () => layoutNativeScore(document, options))
     throw new Error('Expected certified rejection')
   } catch (error) {
-    expect(error).toHaveProperty('code', 'M3N_WIDTH_QUALITY_PRUNED')
+    expect(error).toBeInstanceOf(WidthSearchPruned)
   }
 })

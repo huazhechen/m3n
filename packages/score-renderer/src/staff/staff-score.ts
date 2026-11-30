@@ -1,6 +1,7 @@
+import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffLineInk } from './staff-glyph-primitive.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scorePageFeasibility, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -157,31 +158,6 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     measurements.fixedMusicExtents.set(item, { top: musicTop, bottom: musicBottom, directions, tuplets })
     lowerEnvelopes.set(item, saved)
     return saved
-  }
-  const canFitLower = (candidateWidth: number, ceiling: number) => {
-    const gutter = projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter
-    const musicWidth = candidateWidth - 2 * margin - gutter - scoreLayoutConfig.staff.rightGutter
-    const header = staffHeader(score, candidateWidth - 2 * margin, measure, settings.transpose)
-    for (const spacing of scoreLayoutConfig.staff.noteGapCandidates) {
-      const graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum)
-      const envelopes = graph.measured.map(({ measure }) => lowerEnvelopeFor(measure))
-      let witnessCache=measurements.feasibilityWitnesses.get(spacing)
-      if(!witnessCache)measurements.feasibilityWitnesses.set(spacing,witnessCache={})
-      const feasible = scorePageFeasibility(graph.candidates, (start, end) => {
-        const members = envelopes.slice(start, end)
-        const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
-        const envelope = { coreAbove, coreBelow,
-          extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
-          extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
-          hasLyrics: members.some(e => e.hasLyrics) }
-        return { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), resolvedInk: false,
-          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1,
-          coreGapBefore: graph.measured[start]!.measure.coreGapBefore }
-      }, [staffHeaderBlock(header)], { pageHeight: a4SourcePageHeight(candidateWidth) - 2 * margin,
-        margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, witnessCache })
-      if (feasible(graph.candidates, ceiling)) return true
-    }
-    return false
   }
   let proofLyricCount = 0, proofTextCount = 0
   const denseLyrics = projected.measures.some(member => member.melody.some(entry => {
@@ -468,7 +444,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       const trials = ordered.flatMap(({ trial: complete, index }) => complete().map(trial => ({ trial, index })))
         .sort((a, b) => a.index - b.index).map(({ trial }) => trial)
     if (!trials.length && widthBound)
-      throw Object.assign(new Error('Exact total-cost bound cannot improve the incumbent'), { code: 'M3N_WIDTH_QUALITY_PRUNED' })
+      throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')
     if (!trials.length) throw new Error('五线谱间距候选为空。')
     const trial = trials.reduce((best, candidate) => compareScoreSpacingTrials(
       { pages: candidate.pages, cost: candidate.quality.spacingCost + candidate.quality.overflowCost + candidate.quality.verticalCost, spacing: candidate.spacing },
@@ -476,7 +452,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     // Candidate rows are already measured and cached at their actual width.
     // Reuse the chosen row nodes for output as well as numeric pagination.
     if (widthBound && !scoreWidthCandidateCanWin(candidateWidth, trial.quality.totalCost, trial.pages, widthBound))
-      throw Object.assign(new Error('Exact total-cost bound cannot improve the incumbent'), { code: 'M3N_WIDTH_QUALITY_PRUNED' })
+      throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')
     const systems = trial.proxies
     let pages: StaffPage[] = [], paginationError: Error | undefined
     try { pages = trial.placement ? staffPagesFromPlacement(systems, trial.placement)
@@ -594,17 +570,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       return svg
     })
   }
-  const qualityUpperBound = (candidateWidth: number) => 1 / (1 + scoreLayoutCosts(candidateWidth, []).fontSizeCost)
   return Object.assign(render, {
-    qualityUpperBound(candidateWidth = width) { return qualityUpperBound(candidateWidth) },
-    canExceedQuality(minimum: number, candidateWidth = width) { return qualityUpperBound(candidateWidth) >= minimum },
-    canBeatPageQuality(pageCount: number, quality: number, candidateWidth = width) {
-      if (pageCount === 1) return qualityUpperBound(candidateWidth) >= quality
-      // Pages rank before quality. Exclude only when every tier is unable to
-      // reach the winner's pages, or cannot save a page and loses on font alone.
-      const ceiling = qualityUpperBound(candidateWidth) < quality ? pageCount - 1 : pageCount
-      return canFitLower(candidateWidth, ceiling)
-    },
     /** Continuous geometry without generating or mounting an SVG candidate. */
     continuousHeight(coreGap = settings.coreGap) {
       return outputPages(layout(width), false, width, coreGap)[0]!.height + 2 * margin

@@ -22,8 +22,9 @@ function Harness({ score }: { score: ScoreDocument }) {
 }
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
-  return { promise, resolve }
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail })
+  return { promise, resolve, reject }
 }
 const score = () => parseM3NDocument('{4/4}\nN: 1 2 3 4 |')
 const playback = () => ({ destroy: vi.fn(), midi: vi.fn(() => new ArrayBuffer(0)) })
@@ -71,4 +72,56 @@ it('destroys a player that finishes initializing after unmount', async () => {
   expect(compiled.destroy).toHaveBeenCalledOnce()
   expect(contextClose).toHaveBeenCalledOnce()
   expect(message).not.toHaveBeenCalled()
+})
+
+it.each(['drag', 'measure'] as const)('ignores a late %s initialization failure after switching documents', async mode => {
+  const pending = deferred<ReturnType<typeof playback>>()
+  mocks.compile.mockReturnValue(pending.promise)
+  await act(async () => root.render(createElement(Harness, { score: score() })))
+  act(() => { if (mode === 'drag') state.beginSeek(); else state.seekToMeasure('note') })
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce())
+  await act(async () => root.render(createElement(Harness, { score: score() })))
+  await act(async () => { pending.reject(new Error('Old document failed')) })
+  expect(message).not.toHaveBeenCalled()
+  expect(state.playbackProgress).toBe(0)
+})
+
+it.each(['drag', 'measure'] as const)('ignores a late %s initialization failure after unmount', async mode => {
+  const pending = deferred<ReturnType<typeof playback>>()
+  mocks.compile.mockReturnValue(pending.promise)
+  await act(async () => root.render(createElement(Harness, { score: score() })))
+  act(() => { if (mode === 'drag') state.beginSeek(); else state.seekToMeasure('note') })
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce())
+  await act(async () => root.render(createElement('div')))
+  await act(async () => { pending.reject(new Error('Unmounted document failed')) })
+  expect(message).not.toHaveBeenCalled()
+})
+
+it('uses only the latest measure click while the player is initializing', async () => {
+  const pending = deferred<ReturnType<typeof playback>>()
+  const compiled = { ...playback(), timeForElement: vi.fn(() => 1000), elementsAtTime: () => [] }
+  const player = { destroy: vi.fn(), seek: vi.fn(), duration: 4, paused: true,
+    setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn() }
+  mocks.compile.mockReturnValue(pending.promise)
+  mocks.player.mockResolvedValue(player)
+  await act(async () => root.render(createElement(Harness, { score: score() })))
+  act(() => { state.seekToMeasure('first'); state.seekToMeasure('second') })
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce())
+  await act(async () => { pending.resolve(compiled) })
+  expect(compiled.timeForElement.mock.calls).toEqual([['second']])
+  expect(player.seek).toHaveBeenCalledOnce()
+  expect(message).not.toHaveBeenCalled()
+})
+
+it('allows a fresh drag after switching documents during initialization', async () => {
+  const old = deferred<ReturnType<typeof playback>>(), next = deferred<ReturnType<typeof playback>>()
+  mocks.compile.mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise)
+  await act(async () => root.render(createElement(Harness, { score: score() })))
+  act(() => state.beginSeek())
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce())
+  await act(async () => root.render(createElement(Harness, { score: score() })))
+  act(() => state.beginSeek())
+  await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledTimes(2))
+  await act(async () => { old.reject(new Error('Old drag failed')); next.reject(new Error('Current drag failed')) })
+  expect(message.mock.calls).toEqual([['Current drag failed']])
 })
