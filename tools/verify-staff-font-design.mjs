@@ -16,7 +16,6 @@ import { search, measure } from ${JSON.stringify(resolve('tools/staff-width-layo
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
 export async function parity(source) {
-  globalThis.__m3nProductionWidthPolicy = true
   const original = CanvasRenderingContext2D.prototype.measureText
   let result, geometry
   CanvasRenderingContext2D.prototype.measureText = () => { throw new Error('Staff search consulted Canvas') }

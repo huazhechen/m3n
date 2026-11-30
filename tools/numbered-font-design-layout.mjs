@@ -1,6 +1,6 @@
 import { analyzeM3N } from '@m3n/notation'
 import { NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
-import { selectBestWidth, numberedLayoutScore } from '@m3n/numbered-notation/layout'
+import { selectBestWidth } from '@m3n/numbered-notation/layout'
 import { search } from './numbered-spacing-layout.mjs'
 import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 export { initialize } from './numbered-spacing-layout.mjs'
@@ -19,11 +19,10 @@ export async function exportStyle() {
 }
 
 export async function parity(source) {
-  const result = await search(source, false, true, false, true)
+  const result = await search(source, false, true)
   const score = analyzeM3N(source).score
   const settings = { measureNumbers: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
-  const visibleSearch = await selectBestWidth((width, best) => measureNumberedWidth(score, width, { settings,
-    maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined }).candidate, { prune: true })
+  const visibleSearch = await selectBestWidth(width => measureNumberedWidth(score, width, { settings }).candidate, { prune: true })
   const { candidate, prepared } = measureNumberedWidth(score, result.width, { auditLayout: true })
   const visible = measureNumberedWidth(score, result.width, { settings: { measureNumbers: true } }).prepared
   return { width: result.width, pages: result.pages, rows: result.rows, quality: prepared.quality,

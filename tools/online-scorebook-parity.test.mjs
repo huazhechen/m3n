@@ -79,20 +79,23 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         links: staffScores.map(svg => svg.querySelector('a')?.getAttribute('href')),
         measureNumbers: staffScores.map(svg => svg.querySelectorAll('g.mNum').length),
         fits: staffMusic.every(svg => [...svg.querySelectorAll(':scope > svg')].every(score => Number(score.getAttribute('y')) + Number(score.getAttribute('height')) <= 1123)) }
-      const readerWidths = [], benchmarkWidths = [], staffWidths = []
+      const readerWidths = [], benchmarkWidths = [], staffWidths = [], numberedExhaustiveWidths = []
       for (const source of sources) {
         const document = api.parseM3NDocument(source)
         readerWidths.push(await api.chooseNumberedScoreWidth(document, { paged: true }))
-        const benchmark = await api.benchmarkNumberedSearch(source, false, true)
+        const benchmark = await api.benchmarkNumberedSearch(source)
         benchmarkWidths.push(benchmark.width)
+        const exhaustiveNumbered = await api.benchmarkNumberedSearch(source, false, false)
+        numberedExhaustiveWidths.push(exhaustiveNumbered.width)
 
         // Compare the pruned reader with a reference that measures every grid candidate.
         const full = await api.staffSearch(source, { prune: false })
         const best = api.chooseBestWidth(full.candidates)
-        staffWidths.push({ full: best?.width, reader: await api.chooseStaffScoreWidth(document, { paged: true }),
+        const production = await api.staffSearch(source)
+        staffWidths.push({ full: best?.width, production: production.best.width, reader: await api.chooseStaffScoreWidth(document, { paged: true }),
           candidates: full.candidates.map(candidate => candidate.width) })
       }
-      return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
+      return { staffExport, cacheLifecycle, productionCandidates: entries.map(entry => { const { timings: _timings, ...candidate } = entry.candidates[0]; return candidate }), auditedEntries, readerWidths, benchmarkWidths, numberedExhaustiveWidths, staffWidths, sharedLocal, sharedOnline, soloLocal, soloOnline, sharedPages: online.sharedPages, soloSharedPages: solo.sharedPages }
     }, { sources, plan })
     assert.equal(comparison.staffExport.sharedPages, 1)
     assert.equal(comparison.staffExport.count, 2)
@@ -109,8 +112,10 @@ test('reader, online and local PDF paths share safe width selection; staff reade
     assert.deepEqual(comparison.sharedOnline, comparison.sharedLocal.map(group => Array(group.end - group.start).fill(group.width)))
     assert.deepEqual(comparison.readerWidths, comparison.soloLocal.map(group => group.width))
     assert.deepEqual(comparison.benchmarkWidths, comparison.readerWidths)
+    assert.deepEqual(comparison.benchmarkWidths, comparison.numberedExhaustiveWidths)
     for (const staff of comparison.staffWidths) {
       assert.equal(staff.reader, staff.full)
+      assert.equal(staff.production, staff.full)
       assert.deepEqual(staff.candidates.filter(width => width % 24 === 0), Array.from({ length: 9 }, (_, i) => 528 + i * 24))
       assert(staff.candidates.every(width => width >= 528 && width <= 720 && width % 6 === 0))
       assert.equal(staff.candidates.length, 33)

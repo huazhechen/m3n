@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { scorePageCost, scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
-import { chooseBestWidth, exactScoreWidthPolicy, numberedLayoutScore, WidthSearchPruned, widthCandidates, widthQualityUpperBound, probeWidthCandidates, selectBestWidth } from '@m3n/numbered-notation/layout'
+import { chooseBestWidth, exactScoreWidthPolicy, scoreWidthQuality, WidthSearchPruned, widthCandidates, widthQualityUpperBound, probeWidthCandidates, selectBestWidth } from '@m3n/numbered-notation/layout'
 import { packScorebook, optimizeScorebook, reorderForSharing, sharedPreferredWidth, sharedScoreGap, sharedWidthMaximum, sharedWidthCandidates, refineSharedWidths } from '@m3n/numbered-notation/layout'
 
 const fullWidthOrder = [...widthCandidates, ...Array.from({ length: 33 }, (_, index) => 528 + index * 6).filter(width => !widthCandidates.includes(width))]
@@ -93,12 +93,12 @@ test('section boundaries, explicit breaks, opt-outs and long works stay on separ
 
 test('search selects a level across a page-count transition', async () => {
   const measured = []
-  const { candidates, renderCache } = await probeWidthCandidates(async width => {
+  const { candidates, searchStats } = await probeWidthCandidates(async width => {
     measured.push(width)
     return candidate(width, 100, width < 624 ? 2 : 1)
   })
   assert.deepEqual(measured, fullWidthOrder)
-  assert.equal(renderCache.requests, 33)
+  assert.equal(searchStats.requests, 33)
   assert.equal(chooseBestWidth(candidates).width, 624)
 })
 
@@ -107,7 +107,7 @@ test('scoring checks every formal width and chooses the best composite score', a
     { totalCost: width === 648 ? .5 : 2 }))
   assert.deepEqual(result.candidates.map(item => item.width), fullWidthOrder)
   assert.equal(chooseBestWidth(result.candidates).width, 648)
-  assert.equal(result.renderCache.requests, 33)
+  assert.equal(result.searchStats.requests, 33)
 })
 
 test('nonmonotone pagination is evaluated across the complete grid', async () => {
@@ -230,7 +230,7 @@ test('search visits coarse levels once before filling the complete fine grid', a
   })
   assert.deepEqual(measured, fullWidthOrder)
   assert.equal(result.best.width, 648)
-  assert.equal(result.renderCache.requests, 33)
+  assert.equal(result.searchStats.requests, 33)
 })
 
 test('cancellation between levels stops further measurements', async () => {
@@ -347,9 +347,9 @@ test('quality bounds prune only certified losers, including nonmonotonic paginat
     const exhaustive = await selectBestWidth(measure)
     const pruned = await selectBestWidth(measure, { prune: true })
     assert.deepEqual(pruned.best, exhaustive.best)
-    assert(pruned.renderCache.requests <= exhaustive.renderCache.requests)
-    for (const width of pruned.renderCache.skippedWidths) {
-      assert(widthQualityUpperBound(width) < numberedLayoutScore(pruned.best))
+    assert(pruned.searchStats.requests <= exhaustive.searchStats.requests)
+    for (const width of pruned.searchStats.skippedWidths) {
+      assert(widthQualityUpperBound(width) < scoreWidthQuality(pruned.best))
     }
   }
   // One-page incumbents cannot certify a wider width with an equal upper bound.
@@ -357,15 +357,15 @@ test('quality bounds prune only certified losers, including nonmonotonic paginat
     { totalCost: scoreNumberedFontCost(width === 528 ? 552 : width) }), { prune: true })
   assert(ties.candidates.some(c => c.width === 552))
   const multi = await selectBestWidth(async width => candidate(width, undefined, 2), { prune: true })
-  assert.equal(multi.renderCache.skippedWidths.length, 0)
+  assert.equal(multi.searchStats.skippedWidths.length, 0)
 })
 
 test('audited search retains all candidates even when pruning was requested', async () => {
   const result = await probeWidthCandidates(async width => candidate(width, 200), {
     prune: true, verify: async () => ({}),
   })
-  assert.equal(result.renderCache.requests, 33)
-  assert.deepEqual(result.renderCache.skippedWidths, [])
+  assert.equal(result.searchStats.requests, 33)
+  assert.deepEqual(result.searchStats.skippedWidths, [])
 })
 
 test('hierarchical search fills the original 24px grid before 6px refinement, retaining isolated winners', async () => {
@@ -426,7 +426,7 @@ test('measurement rejection preserves request counts and cancellation', async ()
   }, { prune: true })
   assert.equal(result.best.width, 528)
   assert.equal(result.candidates.length, 2)
-  assert(result.renderCache.requests > result.candidates.length)
+  assert(result.searchStats.requests > result.candidates.length)
   const controller = new AbortController()
   await assert.rejects(selectBestWidth(async () => {
     controller.abort(); throw new WidthSearchPruned()
@@ -443,7 +443,7 @@ test('numbered additive cost includes paper and scans every 6px interval', async
   assert.equal(exhaustive.best.pageCount, 1)
   assert.equal(pruned.best.width, 654)
   assert.equal(exhaustive.candidates.length, 33)
-  assert.ok(pruned.renderCache.skippedWidths.length > 0)
+  assert.ok(pruned.searchStats.skippedWidths.length > 0)
 })
 
 test('numbered additive score includes paper cost and retains width tie breaking', () => {
@@ -460,7 +460,7 @@ test('numbered pruning uses the normalized font curve and preserves a 552px winn
   const pruned = await selectBestWidth(measure, { prune: true })
   assert.equal(exhaustive.best.width, 552)
   assert.deepEqual(pruned.best, exhaustive.best)
-  assert(pruned.renderCache.skippedWidths.includes(720))
+  assert(pruned.searchStats.skippedWidths.includes(720))
 })
 
 
@@ -471,7 +471,7 @@ test('full search finds an isolated safe fine width when every coarse render fai
       return candidate(width, 100, 1, { totalCost: 1 })
     }, { prune })
     assert.equal(result.best.width, 618)
-    assert.equal(result.renderCache.requests + result.renderCache.skippedWidths.length, 33)
+    assert.equal(result.searchStats.requests + result.searchStats.skippedWidths.length, 33)
   }
 })
 
@@ -535,8 +535,7 @@ test('additional pages can win on total cost and are not capped by the incumbent
   const item = (width, pageCount, totalCost) => ({width,pageCount,totalCost,outside:[],overlaps:[]})
   assert.equal(chooseBestWidth([item(720,1,firstExtraPageCost + .1),item(552,2,0)]).width,552)
   assert.equal(chooseBestWidth([item(720,1,firstExtraPageCost - .1),item(552,2,0)]).width,720)
-  const {best}=await selectBestWidth((width, incumbent) => {
-    assert.equal(incumbent,null)
+  const {best}=await selectBestWidth((width) => {
     return width===552 ? item(width,2,0) : item(width,1,firstExtraPageCost + .1)
   },{prune:true})
   assert.equal(best.width,552)
@@ -547,7 +546,7 @@ test('additional pages can win on total cost and are not capped by the incumbent
 test('production candidates are exact and never repeat the winner measurement', async () => {
   const { exactScoreWidthPolicy } = await import('@m3n/numbered-notation/layout')
   const widths = []
-  const result = await selectBestWidth(async (width, incumbent, policy) => {
+  const result = await selectBestWidth(async (width, policy) => {
     assert.equal(policy, exactScoreWidthPolicy)
     widths.push(width)
     return { width, pageCount: 1, rows: 4, totalCost: 0, outside: [], overlaps: [] }
@@ -555,18 +554,16 @@ test('production candidates are exact and never repeat the winner measurement', 
   assert.equal(result.best.width, 528)
   assert.equal(widths.length, 33)
   assert.equal(new Set(widths).size, 33)
-  assert.equal(result.renderCache.finalExactRequests, undefined)
 })
 
-test('exact search passes combined-score bounds without reviving legacy page ceilings', async () => {
+test('exact search passes combined-score bounds while allowing additional pages', async () => {
   const { exactScoreWidthPolicy } = await import('@m3n/numbered-notation/layout')
   let incumbent
-  const result = await selectBestWidth((width, legacy, policy) => {
-    assert.equal(legacy, null)
-    assert.deepEqual(policy.widthBound, incumbent && {width:incumbent.width,quality:numberedLayoutScore(incumbent)})
+  const result = await selectBestWidth((width, policy) => {
+    assert.deepEqual(policy.widthBound, incumbent && {width:incumbent.width,quality:scoreWidthQuality(incumbent)})
     const candidate = {width,pageCount:width===552 ? 2 : 1,totalCost:width===552 ? 0 : 2.1,rows:4,outside:[],overlaps:[]}
-    if (!incumbent || numberedLayoutScore(candidate)>numberedLayoutScore(incumbent)
-      || numberedLayoutScore(candidate)===numberedLayoutScore(incumbent) && width<incumbent.width) incumbent=candidate
+    if (!incumbent || scoreWidthQuality(candidate)>scoreWidthQuality(incumbent)
+      || scoreWidthQuality(candidate)===scoreWidthQuality(incumbent) && width<incumbent.width) incumbent=candidate
     return candidate
   },{prune:true,candidatePolicy:exactScoreWidthPolicy})
   assert.equal(result.best.width,552)
@@ -628,8 +625,8 @@ test('prepared exact search establishes an incumbent before preparing dominated 
   })
   assert.equal(result.best.width, 528)
   assert.deepEqual(events, [['prepare', 528], ['complete', 528], ['dispose', 528]])
-  assert.equal(result.renderCache.preparedWidths, 1)
-  assert.equal(result.renderCache.skippedWidths.length, 32)
+  assert.equal(result.searchStats.preparedWidths, 1)
+  assert.equal(result.searchStats.skippedWidths.length, 32)
 })
 
 
@@ -651,7 +648,7 @@ test('prepared exact search refines page bounds only for competitive horizontal 
   assert.equal(result.best.width, 624)
   assert.deepEqual(refined, [624])
   assert.deepEqual(completed, [624])
-  assert.equal(result.renderCache.refinedWidths, 1)
+  assert.equal(result.searchStats.refinedWidths, 1)
 })
 
 

@@ -5,7 +5,7 @@ import { a4SourcePageHeight } from '@m3n/score-renderer/view'
 import type { prepareStaffScore, StaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 import type { WidthTimings } from '@m3n/numbered-notation/layout'
-import { compareWidthMeasurements, numberedLayoutScore, type WidthMeasurement } from '@m3n/numbered-notation/layout'
+import { compareWidthMeasurements, type WidthMeasurement } from '@m3n/numbered-notation/layout'
 import type { NotationMode } from './renderer-settings'
 
 export type ScorebookDisplaySettings = { notationMode: NotationMode; measureNumbers: boolean }
@@ -88,19 +88,19 @@ export async function prepareScorebookRenderer(settings: ScorebookDisplaySetting
         numberedSettings.layoutTask = new NumberedLayoutTask()
       }
     },
-    async measure(document: ScoreDocument, width: number, best?: WidthMeasurement | null): Promise<{ candidate: WidthMeasurement & { timings: WidthTimings }; prepared: PreparedBookScore }> {
+    async measure(document: ScoreDocument, width: number): Promise<{ candidate: WidthMeasurement & { timings: WidthTimings }; prepared: PreparedBookScore }> {
       signal.throwIfAborted()
       if (!staff || !staffMeasure) {
         if (numberedDocument !== document) {
           numberedDocument = document
           numberedSettings.layoutTask = new NumberedLayoutTask()
         }
-        const measured = measureNumberedWidth(document, width, { signal, auditLayout, settings: numberedSettings, maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined })
+        const measured = measureNumberedWidth(document, width, { signal, auditLayout, settings: numberedSettings })
         return { candidate: measured.candidate, prepared: deferredNumberedScore(document, { ...numberedSettings, layoutTask: undefined, width, pageMargin: 0 }, signal) }
       }
       const task = await staffTask(document)
       let render!: StaffRender
-      const candidate = await staffMeasure.measureStaffWidth(document, width, { ...settings, interactive: false }, signal, { auditLayout, task, maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined, onPrepared(value) { render = value } })
+      const candidate = await staffMeasure.measureStaffWidth(document, width, { ...settings, interactive: false }, signal, { auditLayout, task, onPrepared(value) { render = value } })
       if (candidate.pageCount === 1) candidate.naturalHeight = render.continuousHeight()
       const previous = winners.get(document)?.candidate
       if (!sealed.has(document) && !candidate.error && !candidate.outside?.length && !candidate.overlaps?.length

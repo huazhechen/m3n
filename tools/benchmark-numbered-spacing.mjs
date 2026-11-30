@@ -21,7 +21,7 @@ writeFileSync(join(bundle, 'entry.ts'), staffMode
   ? `export { initialize, searchSpacing as search } from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\n`
   : `export * from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\n`)
 // Package exports resolve dist/. Always rebuild before bundling so a source
-// experiment cannot silently benchmark yesterday's implementation.
+// change cannot silently benchmark an outdated implementation.
 execFileSync('npm', ['run', 'build:packages'], { cwd: root, stdio: 'inherit' })
 const bundleFlags = ['--external-fonts', '--minify'].filter(flag => process.argv.includes(flag))
 execFileSync(process.execPath, [join(root, 'tools/build-numbered-audit-bundle.mjs'), bundle, ...bundleFlags], { stdio: 'inherit' })
@@ -30,12 +30,8 @@ const scores = ['scores', 'works', 'examples'].flatMap(scope => readdirSync(join
   .filter(file => !argument('score') || file.includes(argument('score')))
 assert(scores.length, 'No scores selected')
 const rendererHash = createHash('sha256').update(readFileSync(join(bundle, 'bundle/bundle.js'))).digest('hex')
-const productionPolicy=process.argv.includes('--production-policy')
-const preparedWidthSearch = productionPolicy && !process.argv.includes('--eager-search')
-assert(!process.argv.includes('--prepared-search') || !process.argv.includes('--eager-search'), 'Choose one preparation strategy')
-assert(!process.argv.includes('--prepared-search') || productionPolicy, '--prepared-search requires --production-policy so prepared candidates are actually used')
 const auditLayout = process.argv.includes('--audit')
-const prune = process.argv.includes('--prune')
+const prune = !auditLayout && !process.argv.includes('--no-prune')
 const coldEachScore=process.argv.includes('--cold-each-score')
 const warmupIterations = Number(argument('warmup') ?? 0)
 assert(Number.isInteger(warmupIterations) && warmupIterations >= 0 && warmupIterations <= 10, 'Invalid warmup count')
@@ -45,13 +41,11 @@ const checkpoint = process.argv.includes('--resume') && existsSync(output) ? JSO
 if (checkpoint) {
   assert.deepEqual(checkpoint.diagnosticProfiles ?? [], diagnosticProfiles, 'Cannot resume with different profiling')
   assert.equal(checkpoint.profileScore, argument('profile-score'), 'Cannot resume with a different profiling score')
-  assert.equal(Boolean(checkpoint.productionPolicy),productionPolicy,'Cannot resume with a different production policy')
   assert.equal(checkpoint.notation ?? 'numbered', staffMode ? 'staff' : 'numbered', 'Cannot resume with a different notation')
   assert.equal(checkpoint.sourceRoot, sourceRoot, 'Cannot resume against a different source root')
   assert.equal(checkpoint.rendererHash, rendererHash, 'Cannot resume after changing the renderer')
   assert.equal(checkpoint.auditLayout, auditLayout, 'Cannot resume with a different ink audit setting')
   assert.equal(checkpoint.prune, prune, 'Cannot resume with a different pruning setting')
-  assert.equal(Boolean(checkpoint.preparedWidthSearch),preparedWidthSearch,'Cannot resume with a different preparation strategy')
   assert.equal(checkpoint.warmupIterations ?? 0, warmupIterations, 'Cannot resume with a different warmup count')
   assert.equal(Boolean(checkpoint.coldEachScore),coldEachScore,'Cannot resume with a different browser reuse policy')
   assert.equal(Boolean(checkpoint.detailedTimings), auditLayout || process.argv.includes('--detailed-timings'), 'Cannot resume with different timing collection')
@@ -63,8 +57,6 @@ if (diagnosticProfiles.length) report.diagnosticProfiles = diagnosticProfiles
 if (argument('profile-score')) report.profileScore = argument('profile-score')
 report.bundleFlags = bundleFlags
 report.detailedTimings = auditLayout || process.argv.includes('--detailed-timings')
-report.productionPolicy=productionPolicy
-report.preparedWidthSearch=preparedWidthSearch
 if(coldEachScore)report.coldEachScore=true
 report.browserReuse=coldEachScore ? 'fresh-browser-per-score' : 'single-page-shared-fonts-and-metrics'
 report.fontPreparationMs=checkpoint?.fontPreparationMs ?? 0
@@ -100,8 +92,6 @@ const openBrowser=async()=>{
   await page.evaluate(fonts => m3n.initialize(fonts), fonts.map(font => ({ ...font, url: origin + '/fonts/' + font.file })))
   latestFontPreparationMs = performance.now() - fontStarted
   report.fontPreparationMs=(report.fontPreparationMs ?? 0)+latestFontPreparationMs
-  await page.evaluate(enabled=>{globalThis.__m3nProductionWidthPolicy=enabled},productionPolicy)
-  await page.evaluate(enabled=>{globalThis.__m3nPreparedWidthSearch=enabled},preparedWidthSearch)
   await page.evaluate(enabled => { globalThis.__m3nTraceWidths = enabled }, process.argv.includes('--trace-widths'))
   await page.evaluate(enabled => { globalThis.__m3nDetailedLayoutTimings = enabled }, process.argv.includes('--detailed-timings'))
 }

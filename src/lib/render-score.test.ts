@@ -254,6 +254,26 @@ describe('staff automatic width range', () => {
 })
 
 
+describe('automatic width cancellation', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([chooseNumberedScoreWidth, chooseStaffScoreWidth])('stops before measuring when aborted during the browser yield (%#)', async chooseWidth => {
+    numberedQuality.mockClear()
+    staffTaskUses.mockClear()
+    const controller = new AbortController()
+    let resume: (() => void) | undefined
+    vi.stubGlobal('requestIdleCallback', (callback: () => void) => { resume = callback; return 1 })
+    const result = chooseWidth({} as ScoreDocument, { paged: true }, controller.signal)
+    const rejected = expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    await vi.waitFor(() => expect(resume).toBeDefined())
+    controller.abort()
+    resume!()
+    await rejected
+    expect(numberedQuality).not.toHaveBeenCalled()
+    expect(staffTaskUses).not.toHaveBeenCalled()
+  })
+})
+
 describe('first render at the selected width', () => {
   afterEach(() => vi.unstubAllGlobals())
 

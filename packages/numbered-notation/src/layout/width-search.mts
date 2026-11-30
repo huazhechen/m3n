@@ -19,9 +19,9 @@ export type WidthSearchStats = {
   strategy: string; requests: number; verifiedWidths: number; skippedWidths: number[]
   preparedWidths?: number; refinedWidths?: number; preparationPilotRows?: number
 }
-export type WidthSearchResult = { candidates: WidthCandidate[]; renderCache: WidthSearchStats }
+export type WidthSearchResult = { candidates: WidthCandidate[]; searchStats: WidthSearchStats }
 type MaybePromise<T> = T | Promise<T>
-export type MeasureWidth = (width: number, best: WidthMeasurement | null, policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>
+export type MeasureWidth = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>
 export type PreparedWidthCandidate = {
   rowCount?: number; horizontalLowerBound?: number; lowerBound: () => number
   complete: (policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>; dispose?: () => void
@@ -40,11 +40,11 @@ export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum =
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
 export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-6-v110-exact-adaptive-plans`
 export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length
-export function numberedLayoutScore(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>) {
+export function scoreWidthQuality(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>) {
   return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount))
 }
 // Both notations combine paper, spacing and font costs.
-export const compareWidthMeasurements = (a: WidthMeasurement, b: WidthMeasurement) => numberedLayoutScore(b) - numberedLayoutScore(a) || a.width - b.width
+export const compareWidthMeasurements = (a: WidthMeasurement, b: WidthMeasurement) => scoreWidthQuality(b) - scoreWidthQuality(a) || a.width - b.width
 
 export class WidthSearchPruned extends Error { timings?: WidthTimings }
 
@@ -53,7 +53,7 @@ export function widthQualityUpperBound(width: number) {
   return 1 / (1 + scoreNumberedFontCost(width))
 }
 export function widthCannotWin(width: number, best: Pick<WidthMeasurement, 'totalCost' | 'pageCount'> | null, minimumPageCount = 1) {
-  return Boolean(best && 1 / (1 / widthQualityUpperBound(width) + scorePageCost(minimumPageCount)) < numberedLayoutScore(best))
+  return Boolean(best && 1 / (1 / widthQualityUpperBound(width) + scorePageCost(minimumPageCount)) < scoreWidthQuality(best))
 }
 
 export function chooseBestWidth(candidates: WidthCandidate[]) {
@@ -70,9 +70,9 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
   let requests = 0
   let best: WidthMeasurement | null = null
   let verifiedWidths = 0
-  const measureCandidate=(width: number,incumbent: WidthMeasurement | null)=>measure(width,null,
+  const measureCandidate = (width: number, incumbent: WidthMeasurement | null) => measure(width,
     prune && !verify && incumbent && candidatePolicy === exactScoreWidthPolicy
-      ? {...candidatePolicy,widthBound:{width:incumbent.width,quality:numberedLayoutScore(incumbent)}}
+      ? { ...candidatePolicy, widthBound: { width: incumbent.width, quality: scoreWidthQuality(incumbent) } }
       : candidatePolicy)
   const probe = async (width: number) => {
     signal?.throwIfAborted()
@@ -110,7 +110,7 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
   const measured = new Set([...candidates.map(candidate => candidate.width), ...skippedWidths])
   for (let width = widthMinimum; width <= widthMaximum; width += widthStep / 4)
     if (!measured.has(width)) await consider(width)
-  return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
+  return { candidates, searchStats: { strategy: widthSearchStrategy, requests,
     verifiedWidths, skippedWidths } }
 }
 
@@ -119,13 +119,13 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
 async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure }: { signal?: AbortSignal; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth }): Promise<WidthSearchResult> {
   const pending: PendingWidth[] = [], candidates: WidthCandidate[] = [], skippedWidths: number[] = []
   let best: WidthMeasurement | null = null, requests = 0
-  const bound = () => best ? { width: best.width, quality: numberedLayoutScore(best) } : undefined
+  const bound = () => best ? { width: best.width, quality: scoreWidthQuality(best) } : undefined
   const cannotWin = (item: PendingWidth) => {
     if (!best || !Number.isFinite(item.lower)) return false
-    const scale = Math.max(1, Math.abs(item.lower), 1 / numberedLayoutScore(best))
+    const scale = Math.max(1, Math.abs(item.lower), 1 / scoreWidthQuality(best))
     const optimistic = 1 / (1 + item.lower - 64 * Number.EPSILON * scale)
-    return optimistic < numberedLayoutScore(best)
-      || optimistic === numberedLayoutScore(best) && item.width >= best.width
+    return optimistic < scoreWidthQuality(best)
+      || optimistic === scoreWidthQuality(best) && item.width >= best.width
   }
   const complete = async (item: PendingWidth) => {
     try {
@@ -161,7 +161,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       catch {
         signal?.throwIfAborted()
         // Optional preflight failure is not a rejection certificate.
-        await complete({ width, lower: -Infinity, plan: { lowerBound: () => -Infinity, complete: policy => measure(width, null, policy) } })
+        await complete({ width, lower: -Infinity, plan: { lowerBound: () => -Infinity, complete: policy => measure(width, policy) } })
         continue
       }
       const item: PendingWidth = { width, plan, lower: -Infinity, refined: false, completed: false }
@@ -169,9 +169,9 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       // Long plans amortize global preparation. Short plans keep the usual
       // eager order and reuse the minimum-width plan already prepared here.
       if (width === widthMinimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
-        const result = await probeWidthCandidates((candidateWidth, incumbent, policy) => candidateWidth === widthMinimum
-          ? plan.complete(policy) : measure(candidateWidth, incumbent, policy), { signal, prune: true, candidatePolicy })
-        return { ...result, renderCache: { ...result.renderCache, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
+        const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === widthMinimum
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy })
+        return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {
         item.refined = plan.horizontalLowerBound === undefined
@@ -202,7 +202,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       }
       await complete(item)
     }
-    return { candidates, renderCache: { strategy: widthSearchStrategy, requests,
+    return { candidates, searchStats: { strategy: widthSearchStrategy, requests,
       verifiedWidths: 0, skippedWidths,
       preparedWidths: pending.length, refinedWidths: pending.filter(item => item.refined).length, preparationPilotRows: 32 } }
   } finally { for (const item of pending) item.plan?.dispose?.() }

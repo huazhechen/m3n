@@ -139,13 +139,13 @@ export async function buildOnlineScorebook(signal: AbortSignal, onProgress: (pro
         measurementTimings.scores.push(scoreTiming)
         const prepared = new Map<number, PreparedBookScore>()
         let completedWidths = 0
-        const { candidates, best } = await selectBestWidth(async (width, best) => {
+        const { candidates, best } = await selectBestWidth(async width => {
           await pause()
           signal.throwIfAborted()
           const widthStarted = performance.now()
           let timings: WidthTimings = {}
           try {
-            const measured = await renderer.measure(document, width, pruneSearch && !auditLayout ? best : undefined)
+            const measured = await renderer.measure(document, width)
             prepared.set(width, measured.prepared)
             timings = measured.candidate.timings
             return measured.candidate

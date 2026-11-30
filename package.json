@@ -34,8 +34,8 @@
     "prepare": "node tools/install-git-hooks.mjs",
     "prepare:scores": "node tools/score-artifacts.mjs",
     "check:score-artifacts": "node tools/score-artifacts.mjs --check",
-    "test:staff-spacing-regression": "npm run build:packages && node tools/benchmark-numbered-spacing.mjs --staff --check --prune",
-    "test:spacing-regression": "npm run build:packages && node tools/benchmark-numbered-spacing.mjs --check --prune",
+    "test:staff-spacing-regression": "npm run build:packages && node tools/benchmark-numbered-spacing.mjs --staff --check",
+    "test:spacing-regression": "npm run build:packages && node tools/benchmark-numbered-spacing.mjs --check",
     "test:tools": "node tools/verify-project.mjs tools",
     "check:ci": "python3 tools/run-low-memory.py node tools/verify-project.mjs ci",
     "check:non-e2e": "python3 tools/run-low-memory.py node tools/verify-project.mjs non-e2e"

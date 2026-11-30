@@ -8,7 +8,7 @@ import { availableParallelism, cpus } from 'node:os'
 import { resolve, join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { build } from 'vite'
-import { chooseBestWidth, numberedLayoutScore, probeWidthCandidates, widthSearchStrategy, widthMinimum, widthMaximum, widthStep } from '@m3n/numbered-notation/layout'
+import { chooseBestWidth, probeWidthCandidates, widthSearchStrategy, widthMinimum, widthMaximum, widthStep } from '@m3n/numbered-notation/layout'
 import { summarizeMeasurements } from './lib/scorebook-timing.mjs'
 import { optimizeScorebook, refineSharedWidths, packingPolicy, sharedScoreGap, sharedPreferredWidth, sharedWidthMaximum } from '@m3n/numbered-notation/layout'
 
@@ -66,14 +66,14 @@ try {
   for (const [index, entry] of plan.entries.entries()) {
     const scoreStarted = performance.now()
     const source = sources.get(entry.id)
-    const cached = reused?.entries.find(item => item.file === entry.file && item.sourceSha256 === hash(source) && item.renderCache?.strategy === widthSearchStrategy)
-    const { candidates, renderCache } = cached ?? await probeWidthCandidates((width, best) => page.evaluate(async ({ source, width, auditLayout, minimumQuality }) => {
-      try { return await window.scorebook.measure(source, width, true, undefined, undefined, auditLayout, minimumQuality) }
+    const cached = reused?.entries.find(item => item.file === entry.file && item.sourceSha256 === hash(source) && item.searchStats?.strategy === widthSearchStrategy)
+    const { candidates, searchStats } = cached ?? await probeWidthCandidates(width => page.evaluate(async ({ source, width, auditLayout }) => {
+      try { return await window.scorebook.measure(source, width, true, undefined, undefined, auditLayout) }
       catch (error) { return { width, error: error.message } }
-    }, { source, width, auditLayout, minimumQuality: !auditLayout && best?.pageCount === 1 ? numberedLayoutScore(best) : undefined }), { prune: !auditLayout })
+    }, { source, width, auditLayout }), { prune: !auditLayout })
     const best = chooseBestWidth(candidates)
     assert(best, `${entry.title}: no safe web layout: ${JSON.stringify(candidates)}`)
-    records.push({ ...entry, width: best.width, sourceSha256: hash(source), systems: best.rows, pageCount: best.pageCount, candidates, renderCache, measurement: { wallMs: performance.now() - scoreStarted, reused: Boolean(cached) } })
+    records.push({ ...entry, width: best.width, sourceSha256: hash(source), systems: best.rows, pageCount: best.pageCount, candidates, searchStats, measurement: { wallMs: performance.now() - scoreStarted, reused: Boolean(cached) } })
     writeFileSync(join(temp, 'width-probes.json.tmp'), JSON.stringify({ rendererSha256, auditLayout, entries: records }))
     renameSync(join(temp, 'width-probes.json.tmp'), join(temp, 'width-probes.json'))
     console.log(`${index + 1}/${plan.entries.length} ${entry.title}: ${best.width}px, ${best.pageCount} pages${cached ? ' (reused)' : ''}`)

@@ -4,7 +4,7 @@ import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
-import { numberedLayoutScore, selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
+import { selectBestWidth, exactScoreWidthPolicy, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
 import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
@@ -51,22 +51,11 @@ async function searchNumberedScoreWidth(scoreDocument: ScoreDocument, settings: 
   const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   await prepareNumberedNotationFonts(scoreDocument, settings)
   const taskSettings = { ...settings, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
-  const { best } = await selectBestWidth(async (width, best, candidatePolicy) => {
-    await yieldToBrowser()
-    signal?.throwIfAborted()
-    return measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined }).candidate
-  }, { signal, prune: true, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: async (width, candidatePolicy) => {
-      await yieldToBrowser()
-      signal?.throwIfAborted()
-      const plan = prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy })
-      return { ...plan, complete: async policy => {
-        await yieldToBrowser()
-        signal?.throwIfAborted()
-        return plan.complete(policy)
-      } }
-    } })
-  return best.width
+  return searchScoreWidth(
+    (width, candidatePolicy) => measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy }).candidate,
+    (width, candidatePolicy) => prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy }),
+    signal,
+  )
 }
 
 export function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSettings, signal?: AbortSignal) {
@@ -77,21 +66,33 @@ async function searchStaffScoreWidth(scoreDocument: ScoreDocument, settings: Wid
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
   const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
-  const { best } = await selectBestWidth(async (width, best, candidatePolicy) => {
+  return searchScoreWidth(
+    (width, candidatePolicy) => measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy }),
+    (width, candidatePolicy) => prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy }),
+    signal,
+  )
+}
+
+/** Keep scheduling and cancellation identical for both notation adapters. */
+async function searchScoreWidth(measure: MeasureWidth, prepare: PrepareWidthCandidate, signal?: AbortSignal) {
+  const yieldForCandidate = async () => {
     await yieldToBrowser()
     signal?.throwIfAborted()
-    return measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, maximumPageCount: best?.pageCount, minimumQuality: best ? numberedLayoutScore(best) : undefined })
-  }, { signal, prune: true, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: async (width, candidatePolicy) => {
-      await yieldToBrowser()
-      signal?.throwIfAborted()
-      const plan = await prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy })
-      return { ...plan, complete: async policy => {
-        await yieldToBrowser()
-        signal?.throwIfAborted()
-        return plan.complete(policy)
+  }
+  const { best } = await selectBestWidth(async (width, policy) => {
+    await yieldForCandidate()
+    return measure(width, policy)
+  }, {
+    signal, prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: async (width, policy) => {
+      await yieldForCandidate()
+      const plan = await prepare(width, policy)
+      return { ...plan, complete: async completionPolicy => {
+        await yieldForCandidate()
+        return plan.complete(completionPolicy)
       } }
-    } })
+    },
+  })
   return best.width
 }
 

@@ -15,6 +15,6 @@
 
 `node tools/compare-optimal-notation-pages.mjs` 检查两种谱式各自选宽后的页数与墨迹。跨浏览器字体检查使用 `tools/verify-numbered-font-design.mjs` 和 `tools/verify-staff-font-design.mjs`，覆盖 Chromium 与 WebKit。
 
-性能诊断统一使用 `tools/benchmark-numbered-spacing.mjs --production-policy --prune`，五线谱加 `--staff`。报告与图像输出到 `.tmp/`，不提交 Git。
+性能诊断统一使用 `tools/benchmark-numbered-spacing.mjs`，五线谱加 `--staff`。默认使用生产选宽与安全剪枝；`--no-prune` 完整测量所有候选，用于穷举对照。报告与图像输出到 `.tmp/`，不提交 Git。
 
 所有浏览器与生成检查串行执行，使用单 worker、受限 Node 堆及聚合内存守护，见[验证](VALIDATION.md)。浏览器默认使用 Playwright 配套版本，`CHROMIUM_PATH` 可指定 Chromium。

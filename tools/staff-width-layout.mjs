@@ -2,7 +2,7 @@ import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffResources, prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
-import { probeWidthCandidates, selectBestWidth, exactScoreWidthPolicy, chooseBestWidth, numberedLayoutScore } from '@m3n/numbered-notation/layout'
+import { selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
 
 export async function prepare() {
   await prepareStaffResources()
@@ -18,12 +18,11 @@ export async function search(source, { auditLayout = false, prune = !auditLayout
   const started = performance.now()
   const score = readScore(source)
   const task = await prepareStaffMeasurementTask(score)
-  const select=globalThis.__m3nProductionWidthPolicy ? selectBestWidth : probeWidthCandidates
-  const result = await select((width, best, candidatePolicy) => {
+  const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)
-    return measureStaffWidth(score, width, {}, undefined, { auditLayout, task, candidatePolicy, minimumQuality: prune && !auditLayout && best ? numberedLayoutScore(best) : undefined, maximumPageCount: best?.pageCount })
-  }, { prune: prune && !auditLayout, candidatePolicy:globalThis.__m3nProductionWidthPolicy ? exactScoreWidthPolicy : undefined,
-    prepareCandidate: globalThis.__m3nPreparedWidthSearch ? (width, candidatePolicy) => prepareStaffWidth(score, width, {}, undefined, { task, candidatePolicy }) : undefined })
+    return measureStaffWidth(score, width, {}, undefined, { auditLayout, task, candidatePolicy })
+  }, { prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: (width, candidatePolicy) => prepareStaffWidth(score, width, {}, undefined, { task, candidatePolicy }) })
   const searchMs = performance.now() - started
   return { ...result, searchMs }
 }
@@ -42,11 +41,10 @@ export async function preview(source,width,settings = {}) {
 
 /** Shared all-score benchmark adapter; one browser and font cache per batch. */
 export { initialize } from './numbered-spacing-layout.mjs'
-export async function searchSpacing(source, auditLayout = false, prune = false) {
+export async function searchSpacing(source, auditLayout = false, prune = !auditLayout) {
   const started = performance.now()
   const result = await search(source, { auditLayout, prune })
-  const best = result.best ?? chooseBestWidth(result.candidates)
-  if (!best) throw new Error('没有可用的五线谱排版候选。' + JSON.stringify(result.candidates))
+  const { best } = result
   return { ...best, pages: best.pageCount, searchMs: result.searchMs,
-    totalMs: performance.now() - started, candidates: result.candidates, renderCache: result.renderCache }
+    totalMs: performance.now() - started, candidates: result.candidates, searchStats: result.searchStats }
 }

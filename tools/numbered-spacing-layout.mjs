@@ -1,6 +1,6 @@
 import { analyzeM3N } from '@m3n/notation'
 import { prepareNumberedNotationFonts, registerScoreFontBundle, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
-import { selectBestWidth, exactScoreWidthPolicy, numberedLayoutScore } from '@m3n/numbered-notation/layout'
+import { selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
 import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 
 const textMeasurementCache = new NumberedTextMeasurementCache()
@@ -14,7 +14,7 @@ export async function initialize(fonts) {
   textMeasurementCache.synchronizeFonts()
 }
 
-export async function search(source, auditLayout = false, prune = false) {
+export async function search(source, auditLayout = false, prune = !auditLayout) {
   const started = performance.now()
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
@@ -28,24 +28,22 @@ export async function search(source, auditLayout = false, prune = false) {
     for (const [key, value] of Object.entries(partial ?? {}))
       if (typeof value === 'number') timings[key] = key.includes('Maximum') ? Math.max(timings[key] ?? 0, value) : (timings[key] ?? 0) + value
   }
-  const result = await selectBestWidth((width, best, candidatePolicy) => {
+  const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start ' + width)
     try {
-      const measured = measureNumberedWidth(score, width, { settings, detailedTimings, candidatePolicy,
-        maximumPageCount: prune && !auditLayout ? best?.pageCount : undefined,
-        minimumQuality: prune && !auditLayout && best ? numberedLayoutScore(best) : undefined })
+      const measured = measureNumberedWidth(score, width, { settings, detailedTimings, candidatePolicy })
       accumulate(measured.candidate.timings)
       if (globalThis.__m3nTraceWidths) console.log('width-done ' + JSON.stringify({width,pages:measured.candidate.pageCount,rows:measured.candidate.rows,ms:measured.candidate.timings.totalMs}))
       return measured.candidate
     } catch (error) { accumulate(error.timings); throw error }
-  }, { prune: prune && !auditLayout, candidatePolicy:globalThis.__m3nProductionWidthPolicy ? exactScoreWidthPolicy : undefined,
-    prepareCandidate: globalThis.__m3nPreparedWidthSearch ? (width, candidatePolicy) => {
+  }, { prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: (width, candidatePolicy) => {
       const prepared = prepareNumberedWidth(score, width, { settings, candidatePolicy, detailedTimings })
       return { ...prepared, dispose: () => { try { prepared.dispose() } finally { accumulate(prepared.timings) } } }
-    } : undefined })
+    } })
   const searchMs = performance.now() - searchStarted
   const best = (auditLayout ? measureNumberedWidth(score, result.best.width, { settings, auditLayout: true }).candidate : result.best)
-  return { timings, renderCache: { ...result.renderCache, strategy: result.renderCache.strategy }, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
+  return { timings, searchStats: result.searchStats, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
     textMeasureCacheHits: detailedTimings ? timings.textMeasureCacheHits ?? 0 : undefined,
     searchMs, totalMs: performance.now() - started, width: best.width, pages: best.pageCount, rows: best.rows,
     meanRhythmicGap: best.meanRhythmicGap, spacingUnevenCost: best.spacingUnevenCost, spacingMeanUnevenCost: best.spacingMeanUnevenCost, spacingCrampedCost: best.spacingCrampedCost, spacingExpandedCost: best.spacingExpandedCost, spacingCost: best.spacingCost,
