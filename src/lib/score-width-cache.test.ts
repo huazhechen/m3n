@@ -122,3 +122,31 @@ describe('persistent optimal widths', () => {
     expect(localStorage.getItem(storageKey)).toBeNull()
   })
 })
+
+describe('published optimal widths', () => {
+  it('uses generated defaults for all three modes without searching or writing local storage', async () => {
+    const { createHash } = await import('node:crypto')
+    const { serializeScoreWidth } = await import('./score-width-key')
+    // resetModules above can create another module instance; register with the
+    // same freshly imported cache used in this scenario.
+    const { registerPrecomputedScoreWidths } = await import('./precomputed-score-widths')
+    const { cachedScoreWidth: cached } = await import('./score-width-cache')
+    const document = score()
+    const modes = [
+      { notation: 'numbered' as const, settings, width: 570 },
+      { notation: 'numbered' as const, settings: { ...settings, fixedDo: true }, width: 600 },
+      { notation: 'staff' as const, settings, width: 630 },
+    ]
+    registerPrecomputedScoreWidths({ version: 'code-and-fonts-a', entries: modes.map(mode => [
+      createHash('sha256').update(serializeScoreWidth(document, mode.settings, mode.notation)).digest('hex'), mode.width,
+    ]) })
+    const search = vi.fn(async () => 660)
+    for (const mode of modes) expect(await cached(score(), mode.settings, mode.notation, search)).toBe(mode.width)
+    expect(search).not.toHaveBeenCalled()
+    expect(localStorage.getItem(storageKey)).toBeNull()
+    // A changed document or geometry setting must still search.
+    expect(await cached(analyzeM3N('{4/4}\nN: 4 3 2 1 |||').score, settings, 'numbered', search)).toBe(660)
+    expect(await cached(score(), { ...settings, transpose: 2 }, 'numbered', search)).toBe(660)
+    expect(search).toHaveBeenCalledTimes(2)
+  })
+})

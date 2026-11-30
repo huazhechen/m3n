@@ -1,0 +1,2045 @@
+{
+  "version": "91c8959342d3b5f7251599213c07f24996ce53f2187892594a3f7dff4313453d",
+  "entries": {
+    "src/examples/huan_le_song.m3n": {
+      "sourceSha256": "3270b44fd9299bc72f9eb58ab7261235ab6287e312b68047e905e3d6c470dc94",
+      "widths": {
+        "movable": {
+          "key": "7f8bb4820d22c181db753addeddcb18850ced673f43d610c199372ae3c2af0df",
+          "width": 534
+        },
+        "fixed": {
+          "key": "5c1ecf24b85160f73492b556ec7623021b067a95ca1351757dd994e994286266",
+          "width": 540
+        },
+        "staff": {
+          "key": "2c18bcad66cd987808dcfa32cae7560a40ac26b9409d7ca9a14a46bc2dc8a8ab",
+          "width": 552
+        }
+      }
+    },
+    "src/scores/ai_de_li_zan_01.m3n": {
+      "sourceSha256": "ed52d30f12eaa9f37f0ad707f86945b4896d204fe9c5c6c2e26fe9dc03fc26de",
+      "widths": {
+        "movable": {
+          "key": "873bcb59f3736d44de1297a3988f1b7e4ce63d38d65b60d9e723b28d335d31b6",
+          "width": 558
+        },
+        "fixed": {
+          "key": "f41400f854cf868cb902016a6fd0304e4fbebdd40865132d17ce314045cbad31",
+          "width": 570
+        },
+        "staff": {
+          "key": "da430b3b4288af1a0ca3ce370dbe949f2a2e14fabfa8b9c4d8c2432ac1f1cf92",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/ai_er_lan_hua_mei_01.m3n": {
+      "sourceSha256": "89fbf23d13776cfc46d518defe84cb33ce6407b6a8d113b03ae60d433de04251",
+      "widths": {
+        "movable": {
+          "key": "81edcd5d28a86568f3f8c8c280f9eba9ddb1e02d362f409e0af8cac059afda61",
+          "width": 528
+        },
+        "fixed": {
+          "key": "8c6fb355bb585afb57a3a0842c6b8687d7d42d50820ea0782c54d66f7e53b5b7",
+          "width": 528
+        },
+        "staff": {
+          "key": "f6e593fce7fa3892debeedb001f37a159c6750d79504d528332524f8e4c9f125",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/ai_ru_chao_shui_01.m3n": {
+      "sourceSha256": "228df4e4ac82cf0c8ee9f4876bbe271c9adc24b4cf2926845d236f421e809bd8",
+      "widths": {
+        "movable": {
+          "key": "f96c5900e1ef0ef8948493507cddccbfeaf0b727bc4bc5405b07b10d3562ab35",
+          "width": 636
+        },
+        "fixed": {
+          "key": "8b2bb187a0f4052a2ef2006e6666357ccb0cef68ec85bff528c511259d20094b",
+          "width": 708
+        },
+        "staff": {
+          "key": "45590256ebd331bdfe4764eb3dddeba159bccea77f2904c0bf6b6dfe9b3ad1d8",
+          "width": 678
+        }
+      }
+    },
+    "src/scores/an_xiang_01.m3n": {
+      "sourceSha256": "533db364bf4aee46c413a5eb338174431fa397f3fc7661825e10a249a8ba3479",
+      "widths": {
+        "movable": {
+          "key": "04057e441b75f36d0a190618ae40fd5208e12185a2417f6dd9aeca6bba057cd3",
+          "width": 552
+        },
+        "fixed": {
+          "key": "feba15d92f801bedeb49c917a7e340b2a5ae94185b746ee7c019e762d5fc342f",
+          "width": 558
+        },
+        "staff": {
+          "key": "46d242aa4a0b43ff83bcab40b4cff0fb0ba55e117d7ffd81f125c73bcb3370d5",
+          "width": 564
+        }
+      }
+    },
+    "src/scores/annie_01.m3n": {
+      "sourceSha256": "7bf3af121ee30b2f72c793d33a33320e8959b22b187a75dc1dd83e87fa4f830f",
+      "widths": {
+        "movable": {
+          "key": "7a7ca6f635685d79ce5a615d7178f6ea3a76510a795a3f510b350e7e98134f95",
+          "width": 576
+        },
+        "fixed": {
+          "key": "1a5ed9321c62cb4d9dd41e4c4eda6b4b868ebb8cd839b30622e2ae3534ef2e07",
+          "width": 576
+        },
+        "staff": {
+          "key": "4c1333175cc27bdaacf2a241dfdfdaaaa9bf28a703e42e166266f938a29d1a70",
+          "width": 558
+        }
+      }
+    },
+    "src/scores/auld_lang_syne_01.m3n": {
+      "sourceSha256": "7e78bf442828d47e2c9725af99a0d7ead64191153e99e4b6bf49da5014802a4d",
+      "widths": {
+        "movable": {
+          "key": "47c7dde540b0237e7f7f8163ebded3ac9afc4d264ac0708a35a5e2b4a5bf376f",
+          "width": 558
+        },
+        "fixed": {
+          "key": "2b15a1c6f521ca4576f76f7e9a58c30bffa770475a7af1175fee17ff584ee2b4",
+          "width": 558
+        },
+        "staff": {
+          "key": "abd343e7cf8c3429fbd2e10db866a3a559bfa887ba4e17f43917fdc30c53c706",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/autumn_leaves_01.m3n": {
+      "sourceSha256": "07e7b7e72f44fcec4f36e98c55596be4b134c9ee74c395031ba7ce9983d2bfd2",
+      "widths": {
+        "movable": {
+          "key": "0cf184b7a7aa9dd23ced6680d8caeb49e6c6b37a6d2bb1b698313e57529f5aed",
+          "width": 528
+        },
+        "fixed": {
+          "key": "7354fb184405cfeba38ff480337d7edda3d75a434ffc8093c388dfe1fcfa4239",
+          "width": 528
+        },
+        "staff": {
+          "key": "6087dc84d70e42beb23de440d8598236da6d98d9d97cc99d03a7830c68bd617e",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/badinerie_bwv1067_01.m3n": {
+      "sourceSha256": "222aad56b2b0ff0a9dd5a634f01af69f11a901a56d3b17d840f7e26ee5be335f",
+      "widths": {
+        "movable": {
+          "key": "d81669328c1d0196e3b893acb0f68a1667358177e9721d6a07d2dcc8b260eb15",
+          "width": 570
+        },
+        "fixed": {
+          "key": "dc8dd4e5b3ae17ac60f41b073ce23ec87c5649ed4f76a62018044db623c39098",
+          "width": 612
+        },
+        "staff": {
+          "key": "018683da01f537974138640909b5f970d52ec8930e75c587ecf10acc9d65fa94",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/bai_hua_lin_01.m3n": {
+      "sourceSha256": "31ae4ede4b59bda76314156715b604af823e45b0bcf91220a22c3c6abb353d5c",
+      "widths": {
+        "movable": {
+          "key": "b8b94bca7ce9d3b39060978f9b95717c7f733110dd41b98231fdf4d9fe841d83",
+          "width": 564
+        },
+        "fixed": {
+          "key": "41d887b98548462f2b50b3ad1ede8ecef28f953e83164f7e961a55a684aacfd1",
+          "width": 570
+        },
+        "staff": {
+          "key": "f8c379f637675cfa442edd81d78a91038ad9a22ca0c8ba9ca917da7b4a0e1f2e",
+          "width": 630
+        }
+      }
+    },
+    "src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n": {
+      "sourceSha256": "067cc256012e7042df501d9d7ed1ebaeea94fa36842fefe6a2d68c6648791e1c",
+      "widths": {
+        "movable": {
+          "key": "74716a7bfaa474e76ba94a826e33233b62edde8189c09d292512b1d25545b5bb",
+          "width": 642
+        },
+        "fixed": {
+          "key": "b20f93baf35faa12af23d8d03e54675b5e9c3167879e3debbd4e5d9f292c2aa3",
+          "width": 642
+        },
+        "staff": {
+          "key": "66bc835551cd114bc90ccc0c14a6f6e47016f06a9a866263015f5f1c9d7bc3f0",
+          "width": 648
+        }
+      }
+    },
+    "src/scores/beer_barrel_polka_01.m3n": {
+      "sourceSha256": "0c701d40c6e07d08b46b5a443fa6178da549a6c6ebeb5e919f7d44e39e6a1862",
+      "widths": {
+        "movable": {
+          "key": "1e4188627cbcbd168f5e3dd905bcf086421381b7701f2158223118e3a124198c",
+          "width": 552
+        },
+        "fixed": {
+          "key": "a9f3dd0a69d673454b21e5045aecf80f9b78583e3aba14e4f53768f558985e27",
+          "width": 546
+        },
+        "staff": {
+          "key": "1f0b91c7208f538d0d9b39a6c3eab27565e7c70b0a014e765ed1a670ecaf298a",
+          "width": 564
+        }
+      }
+    },
+    "src/scores/bei_jia_er_hu_pan_01.m3n": {
+      "sourceSha256": "9eb7dfcbf1e964d3ccfdb13dcf063ec807015f55468df4b518811cb1d779dafe",
+      "widths": {
+        "movable": {
+          "key": "1bb49f5178dcc3deabee8abf45f6c49b1d4780cf64db8362cb14fe60ecaa3e35",
+          "width": 600
+        },
+        "fixed": {
+          "key": "dd2b3034e5a20b6e2925ff1552bdaefb98beef8744cc4cf0ec1b425075daa3af",
+          "width": 600
+        },
+        "staff": {
+          "key": "b772000538b1e9bd3bfb5006cae9a3248b1239af088bdf7423a155fb1955ce75",
+          "width": 594
+        }
+      }
+    },
+    "src/scores/besame_mucho_01.m3n": {
+      "sourceSha256": "826f714cfe6d6705e9f3caa35f2024a748e37edd59e5384787b11b399a7a41df",
+      "widths": {
+        "movable": {
+          "key": "682a7ea28afd619def6769006965e3a116e6798b7614b93e7ba118f84068d172",
+          "width": 594
+        },
+        "fixed": {
+          "key": "8b7c36d7ab35cf3b587d8f0cf16675cefa493aa587023d6add98ba27fc40449b",
+          "width": 594
+        },
+        "staff": {
+          "key": "9e7dfdc6f9ddd5d7de1f4ea657c09309c8758900b0b7dd60ace92283668c5f2d",
+          "width": 618
+        }
+      }
+    },
+    "src/scores/butter_fly_01.m3n": {
+      "sourceSha256": "c90a931db054459308dd90015e10c08c4b27b5f96628db1be311166feef24472",
+      "widths": {
+        "movable": {
+          "key": "34568f10e9625a9b7ba5ee10fa6ff6dccaad589433206f37ec3b37813eec3511",
+          "width": 540
+        },
+        "fixed": {
+          "key": "281d4dd771b3bf2bf00e28c82301e8c48262da75ccdecfdfb969433d51e91f68",
+          "width": 564
+        },
+        "staff": {
+          "key": "c65be4b80d605688c0bbf052184733f8faf4c8e888455dd7848f6c428098b5d9",
+          "width": 552
+        }
+      }
+    },
+    "src/scores/cai_yun_zhui_yue_01.m3n": {
+      "sourceSha256": "49c92e85cc61a0f0cf5caa458965d758b0409682823feec2a6b1cdb39bf11f65",
+      "widths": {
+        "movable": {
+          "key": "27cb5be340246a719998031abf08d695a40daf91d9e5ae6f2e8f2a0a06551ce6",
+          "width": 528
+        },
+        "fixed": {
+          "key": "13df44a4d77897f490370bfeacbf6002ab725688141920a005772f8620c5754f",
+          "width": 528
+        },
+        "staff": {
+          "key": "9bf2a0c67611e4bfcdd8bd059a2a116b93a4e0b9896534017078eb28f7197518",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/canon_01.m3n": {
+      "sourceSha256": "44ac1d774c3c9ce951cc5f40496143edab956bf511694199f9016f947385d454",
+      "widths": {
+        "movable": {
+          "key": "d73d2ccdc19c0181bd288ab1a80eed0cd31675dbef25afae6d1a053e5a250460",
+          "width": 660
+        },
+        "fixed": {
+          "key": "2ff4aa087da1ff24fa8b41d5cfbc8fc927767dec48ea238090832c19d290d111",
+          "width": 660
+        },
+        "staff": {
+          "key": "2f156530dd0bcf249a3ccf1c77f77787fcf092e85867747b7b9265a0b18174e9",
+          "width": 630
+        }
+      }
+    },
+    "src/scores/castle_in_the_sky_01.m3n": {
+      "sourceSha256": "c00e3f65ee74de9eb9a33c2f147de2b240b3d1e2128628ef40bdb0bff986b873",
+      "widths": {
+        "movable": {
+          "key": "1f811e6c7e978206ba2244ef8d9aca48bc98a05f72ec7b90597b60d7398fe759",
+          "width": 528
+        },
+        "fixed": {
+          "key": "4bfc1998c64b9576930bf993066fb5b18ac0faa5fdcaa8ac8f724437c7f89501",
+          "width": 528
+        },
+        "staff": {
+          "key": "a4ad42e9a9e8d44795c00701aef50b323f12ef34ca96688b76dd95dbcf7ef835",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/cha_er_da_shi_01.m3n": {
+      "sourceSha256": "e8a5edb2224a8c496af2f2b9f71533185f2d9f4a971426421582121e31a8de19",
+      "widths": {
+        "movable": {
+          "key": "4e0e406d27eab4ace0514d9d265c24abcfe7df88a3da3eb425a923ad4bb844bc",
+          "width": 606
+        },
+        "fixed": {
+          "key": "0784207d0409d7481afffb1459b800556d46449e91d35c7ba3cc85eee42b1eea",
+          "width": 630
+        },
+        "staff": {
+          "key": "5c5fe47132bbf726579a5f0310f80dbc1c4065e2de4f01efa5e72d1ac500f757",
+          "width": 630
+        }
+      }
+    },
+    "src/scores/chong_er_fei_01.m3n": {
+      "sourceSha256": "b51aeee1ce2b6f16397ec1b07c610fca6818534a014337b42b1200d9845cb8d3",
+      "widths": {
+        "movable": {
+          "key": "3dbb32e5c39a7b39adec924960ca64324e57656a0a7ea76688903234a2fea15d",
+          "width": 564
+        },
+        "fixed": {
+          "key": "80492461b7dc3a213370550ba3fdec70ae9108cccf9204d5e1120ecf00e04e4f",
+          "width": 528
+        },
+        "staff": {
+          "key": "6520da8dd390a487b010504cbdbd204ada166c3ba48a40a66f6b1e0166ba2ace",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/circus_rag_01.m3n": {
+      "sourceSha256": "ba7532120930fea7f566c0b838f053a83a842eb9ef95cebbe9666decf6f89480",
+      "widths": {
+        "movable": {
+          "key": "1be5a1e90d8875a211c837d93e9d21c4ee72a2705abf2a01838e8bbddd278c04",
+          "width": 534
+        },
+        "fixed": {
+          "key": "80db69aa6e2913d58ff9e061ae3c6eb251883f65480a970ff6bb839e719b0c0d",
+          "width": 534
+        },
+        "staff": {
+          "key": "234f813e9d94e5248ccf972e46ce3e8d62d415663d314760ec3745ff4b4dbb78",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/dan_huang_guan_bo_er_ka_01.m3n": {
+      "sourceSha256": "6248ad0436897c0947c099761e9a9b528e16dd8e3562a6617f88d5974b12b7c2",
+      "widths": {
+        "movable": {
+          "key": "4e3843d8608e5f7443c84f3f11d530a8944d40a52dac55fb0b618208c3217a8f",
+          "width": 606
+        },
+        "fixed": {
+          "key": "25d32974d65eb0deb3bcdd176d1428b66efa2b5e5eff2fcf5c9b68c3665207f5",
+          "width": 630
+        },
+        "staff": {
+          "key": "7f06f4a13d62ae06acc038056cb37ec16044e1e785f5fb76a8112a3454aed26c",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/dang_nian_qing_01.m3n": {
+      "sourceSha256": "ec91c50c0920332de3883f4d1c4092ab0153cd77a84b8eda142e0a32ec9d043c",
+      "widths": {
+        "movable": {
+          "key": "e7b4e40c8164e5dec7f8dad937d8a73d7e04bf9fef9d1072042991c843e87969",
+          "width": 540
+        },
+        "fixed": {
+          "key": "78523073c3cd7fe33a6349975aa9716da097e7e7cf5d4d4fd74d26a30d773abb",
+          "width": 558
+        },
+        "staff": {
+          "key": "2a7935d67efbfe57cf1ec545f4b3bb9c3ee6edbf42ddde610f39d353d4facac4",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/duo_lai_mi_01.m3n": {
+      "sourceSha256": "d486bf345e0260f1a5c0d106352ec860d33dd2b48f8b5280656a55fdbb78e991",
+      "widths": {
+        "movable": {
+          "key": "34cc1cb8b60a960ba08ea54d8ec18ac02a68d1a9fc6c6e092fbd70bdf1767c10",
+          "width": 528
+        },
+        "fixed": {
+          "key": "5e45e956db4baebc42bedf453c43a5028585502dbf2523262c96ef0774b3263d",
+          "width": 528
+        },
+        "staff": {
+          "key": "499385005adb16a998810c654bd0e5257f6a6d88ba8d8d95589ddb5f75543417",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/feng_01.m3n": {
+      "sourceSha256": "e6e8061ce8e174d352316a9317ef0da25201205e267f030989d3572b0c520f8a",
+      "widths": {
+        "movable": {
+          "key": "ccb4ccf8417aad2cf8b461bcf9a17b35ace0b12981fc192e0a4984e038503327",
+          "width": 588
+        },
+        "fixed": {
+          "key": "82f061e8c08c71c5627d730a179600bdd65f792c8f7b21d6471e257d7d3246a6",
+          "width": 594
+        },
+        "staff": {
+          "key": "014300fec9773ef2e180fc790e1ef1b94625f074da8a8eb4c2726cf3eb148056",
+          "width": 564
+        }
+      }
+    },
+    "src/scores/flower_dance_01.m3n": {
+      "sourceSha256": "a2f0fdb3d4d611ea3ed4318a2aba1fd5650959b9ddb1a525b229e62528dd2b57",
+      "widths": {
+        "movable": {
+          "key": "6648be86a69814dd7f4b58b72d9d122b35021bb64f6b9657db05bdab4d80bff3",
+          "width": 618
+        },
+        "fixed": {
+          "key": "76a323963a340df1e88ec50fec6c512ebb5933bacb421f386779c25e5153d5e6",
+          "width": 618
+        },
+        "staff": {
+          "key": "0360bbeddbf9b9de65b41ea0d65a1f618e65d682998f36bcc63327dc2af712e0",
+          "width": 690
+        }
+      }
+    },
+    "src/scores/fly_me_to_the_moon_01.m3n": {
+      "sourceSha256": "56a9674ef4171d3c14081a86f95fb646172b841b99183659c209f6fd9478b36c",
+      "widths": {
+        "movable": {
+          "key": "2e3165f0aa67fc39ea68368505c908810bddf4584e8f5796371ba932effca8ed",
+          "width": 528
+        },
+        "fixed": {
+          "key": "d71576ec1eb1eb3c26a04b5fd0dad4111e2466ad712bac08d04e8623ec741d16",
+          "width": 528
+        },
+        "staff": {
+          "key": "10e6bc911ebda88c4528090cfc0fa82e6eee231c9a17e507d0de8d9ef859f55e",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/g_xian_shang_de_yong_tan_diao_01.m3n": {
+      "sourceSha256": "9616f292ba1871c132708778c031497e82a9e5a78083a005c9d14509aede6e4d",
+      "widths": {
+        "movable": {
+          "key": "ae786ffac53a9f773cfbe3a7b496e316607136cc6a48f1ab5457674357dd8237",
+          "width": 528
+        },
+        "fixed": {
+          "key": "84954a85e62373659eccfdcb7eac7ac2082adfa4ca3ebb8566d78b205092a262",
+          "width": 528
+        },
+        "staff": {
+          "key": "54beb622d50c75fa5fcc87b106197531ed276e0111b5a9c38b7051f3b952e45f",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/ge_qian_01.m3n": {
+      "sourceSha256": "07ee43344ef64c56d9f0911842cf54980282624d2555953c599965717dbc26a4",
+      "widths": {
+        "movable": {
+          "key": "0ac1f91a7597f6931cecb9af3a763acb33a5f72238ba49bb094e9e8799d14102",
+          "width": 594
+        },
+        "fixed": {
+          "key": "cebac0cf852275b83048130c0f28c1e5de21d1ccecfd22c17d72462b39a458f2",
+          "width": 600
+        },
+        "staff": {
+          "key": "02b46d7971bd00135488439a66433483beb41511f6dc4724ceff58a058ce7603",
+          "width": 576
+        }
+      }
+    },
+    "src/scores/guang_yin_de_gu_shi_01.m3n": {
+      "sourceSha256": "b967a70281643e36295af72dcd85f92e2003a361060554a4ba0eda0b2757e97c",
+      "widths": {
+        "movable": {
+          "key": "9ed4c86518977f9b1ac15796c56231c52a20187fd547bbf09da98ca916d3b733",
+          "width": 528
+        },
+        "fixed": {
+          "key": "dd69850470a95493b4cc4ebbb32a215f60d55eaa932e727eb37fa9cbcbc8aecd",
+          "width": 528
+        },
+        "staff": {
+          "key": "acafb836471802c43479f93a4325fc012248fdc44eb3cc4e80da9756aa3400c6",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/guo_huo_01.m3n": {
+      "sourceSha256": "2c621894842c0319a16cead414a0bbd2037065fc1dbb183533c3466d26335a01",
+      "widths": {
+        "movable": {
+          "key": "c8282c77062cf973f998e20d0dcafafd54f6332e4f53917458e28a0f0205bb6d",
+          "width": 552
+        },
+        "fixed": {
+          "key": "7552bfc58633cba936c94d81df6a1075bfe626347cb9143f1e6577969e153e3f",
+          "width": 588
+        },
+        "staff": {
+          "key": "5d517decadc86ea298bfc8363a584edc0b3a977d6dc0924f7b6b71ade1ad733a",
+          "width": 606
+        }
+      }
+    },
+    "src/scores/haydn_surprise_minuet_01.m3n": {
+      "sourceSha256": "cf8d8de90014a64d9afc2ebbc855fbad14ebcb49b334479527b2624b2f794d3a",
+      "widths": {
+        "movable": {
+          "key": "fd7fb1f5c679d01fb80329588cf98e2d84e958de500906de9cb2f0ab1e8efcce",
+          "width": 528
+        },
+        "fixed": {
+          "key": "2319cee916eaa211470801c7b761818aaf4b44ce8c4920a700dee1b9941f9a29",
+          "width": 540
+        },
+        "staff": {
+          "key": "73599df7a422418c33cac020a3ab8fa605f27b5a6f3ad9079249078d114fd224",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/hei_se_you_mo_01.m3n": {
+      "sourceSha256": "94e2a13531eaaf1506a5b4bfcc3e8e92e70c21adb0c736afa282fef3f5542a0e",
+      "widths": {
+        "movable": {
+          "key": "ce7e4cfc5bc85fb8964de4159d579e2fe833734407faf7dbaad01158f750b0c1",
+          "width": 564
+        },
+        "fixed": {
+          "key": "207ab205cc589e3b56ed78d2021f75c58db589a5264b83f89a56bd93fad64f84",
+          "width": 558
+        },
+        "staff": {
+          "key": "e1b1f4cb07d53fc2ac7555cd9482351134ca8ac0198a033568fd27249fe9cc47",
+          "width": 558
+        }
+      }
+    },
+    "src/scores/hong_he_gu_01.m3n": {
+      "sourceSha256": "b3284876129808280db036cb3ea0f9707dd6b14072abd40af91ec4fb4a3401a0",
+      "widths": {
+        "movable": {
+          "key": "01d573c5cda2449dda89001550b50b7632d3a2dbbff50ca375e5935fe04ff1b1",
+          "width": 528
+        },
+        "fixed": {
+          "key": "92a3e1ad6a1f9d0ce4f67a9930886d9534bdc88298504a3a073b22be0a8a5196",
+          "width": 528
+        },
+        "staff": {
+          "key": "7b119e8697126993df32fa4ea61b32251563f983c1a059a81b3dc2dc5bfe3d38",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/hong_mei_hua_er_kai_01.m3n": {
+      "sourceSha256": "9070158237bbb60de16dac5479e22bdf2b4b7879bc877b393a23b9dba987982a",
+      "widths": {
+        "movable": {
+          "key": "5b3aa450c98a976432c56397ebe5208f40c075503bd7ac1042e1fb3ee9b63e3b",
+          "width": 528
+        },
+        "fixed": {
+          "key": "1b4d0699bb5902e6cedbe89f78ef35af4918dacd8736465f25be23c8ddfeab96",
+          "width": 528
+        },
+        "staff": {
+          "key": "7afd740f5c2909e0582884e30ab9eed77ed95bb4746fcb44d18dff12e1526e33",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/hou_hui_wu_qi_01.m3n": {
+      "sourceSha256": "8e5ff3368d64db474abc9a17f0599f9d0e7f0eae12eb8b7a5724cc19be719cda",
+      "widths": {
+        "movable": {
+          "key": "20f0a6b2fa11cc40d0330c22e546c031d64bf6aa28e4384b0d1bfa3ce68151eb",
+          "width": 654
+        },
+        "fixed": {
+          "key": "39b1052017464c493e132d7731eb8d1909bfb35f79f3bdbe99cb1ee4ad55acd5",
+          "width": 672
+        },
+        "staff": {
+          "key": "92d8fbc9f69c265f05c933d9f9e879b176f92101bab485479c81bfec3a5d1fa0",
+          "width": 654
+        }
+      }
+    },
+    "src/scores/hou_lai_01.m3n": {
+      "sourceSha256": "285986dc9be4ca87121a9394fdaf9b8f43d573d990299be77253b0af1f6528e8",
+      "widths": {
+        "movable": {
+          "key": "e86f23c7a22bf20b4fa73f2ed7652002dce5583e213dccabf107e9342726f1fa",
+          "width": 696
+        },
+        "fixed": {
+          "key": "21bef4424bc39b9d23c8edcccbca9017fc8a0f19873cd9574a67d5b61e0ed2cd",
+          "width": 576
+        },
+        "staff": {
+          "key": "711afdd577b7cd569a14a4a0bd1650e16b36585a677ff4372b8db3cc0c52d2ff",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/huan_le_song_01.m3n": {
+      "sourceSha256": "4429c7b30d14a858bdd585c244a2a49e302bd847df9ba98fa2ee77369b777fef",
+      "widths": {
+        "movable": {
+          "key": "1e47592f0bc2431d6f735537ded56245a585ac923e29dd99efd4e6f1f891bcfe",
+          "width": 528
+        },
+        "fixed": {
+          "key": "83adaabd06cec8f89b51b63061845f3527986d8234e41c48a99b345613d931ad",
+          "width": 528
+        },
+        "staff": {
+          "key": "ff1306c11007e72a4f50599644411eae3e554ee25b74433dcdca43d82618b93b",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/huang_hun_01.m3n": {
+      "sourceSha256": "3d41f0f7e2746b312962c0140738f4e6ca8d70556d56d6a8679080bc17fc017f",
+      "widths": {
+        "movable": {
+          "key": "50db9aed84b78d16a80520225c4bb9ed217e76056a0fcab0559d75e04ce1ee44",
+          "width": 558
+        },
+        "fixed": {
+          "key": "0357161bd1bd1441d00076f209e49ac1dec08225178c84696d1412711f3834f9",
+          "width": 564
+        },
+        "staff": {
+          "key": "38a6336df864f625d9250d6e78713a2a4757273e5e1fefda149e6907a36e227f",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/jiu_er_01.m3n": {
+      "sourceSha256": "1b5332a8ebb62e919dc2af4647b1807991d19491abd071a2c8108b2db34918f7",
+      "widths": {
+        "movable": {
+          "key": "ddcf5dc994c2a5a3f7ed029f0f12cfb25d354c5011a4b557c4e019eec8cd157f",
+          "width": 540
+        },
+        "fixed": {
+          "key": "5890a496da03d9b5c1b486acd83d77281a827bd0b3799f234c0ee90d095126eb",
+          "width": 534
+        },
+        "staff": {
+          "key": "cf88c0c8afb7c03ea2e239dfc5f61e49f28129265937628e6f484be48b580cf3",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/katyusha_01.m3n": {
+      "sourceSha256": "dc7db813a61f6ee350f5294e59c5c232f7e18b73e59d38c3f0dc184c386a424c",
+      "widths": {
+        "movable": {
+          "key": "79f8074e84336c72c56c476851478172ad98f1e913e5b7c54f17bb0e69b049d0",
+          "width": 528
+        },
+        "fixed": {
+          "key": "d79bae303f4e4d453bf33fbc92cf6f50c9de7d3a2b1f78a61f170a0f328a51ba",
+          "width": 540
+        },
+        "staff": {
+          "key": "6be885400c41ce6efe3001f0a76ca72e11fa030ddd73ef3f3c66338a70c7c1d0",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/lao_nan_hai_01.m3n": {
+      "sourceSha256": "f657668e87910de663f527f58ee29fc951eb115b066a8daa733ad6ddd03a5b5b",
+      "widths": {
+        "movable": {
+          "key": "e8786664d6266f7e539d583a8c8db859d0bab0fa366f08b233f4f39a8ea8748e",
+          "width": 660
+        },
+        "fixed": {
+          "key": "1dc84dbf3dcd92e8e7c1c91b23217241b1056189840302b7b99bca3211ef34da",
+          "width": 660
+        },
+        "staff": {
+          "key": "be767581de42c4448804f7a78c6a460cea0181c846878ccf08e6a85c78d00590",
+          "width": 636
+        }
+      }
+    },
+    "src/scores/li_hua_you_kai_fang_01.m3n": {
+      "sourceSha256": "d1eb956a84d688a0d1447b6125e890a03ebe33a3f002749aa6d288bdd04293fe",
+      "widths": {
+        "movable": {
+          "key": "c7c401ea1c4274a0cce36bc27a5abb82dfd0a585720910202fa0e054531c70b8",
+          "width": 552
+        },
+        "fixed": {
+          "key": "c964b5ece034fa9e9132a84359443b9b6708e32a50c5536d1837ced768516a3d",
+          "width": 552
+        },
+        "staff": {
+          "key": "1b91f233e2cf221bb247562da9f71aa565a7df99af32264f6015c1f20e74f4d0",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/liang_liang_01.m3n": {
+      "sourceSha256": "c93ba1e43fe6f18163a772ff69d4ef0a8ee02035c7a866fcc5f08756d5138fa7",
+      "widths": {
+        "movable": {
+          "key": "d186f5dddb7a3b18e5b24b428ba1db92c0a4b093d7c2de730d35a7a6794e8159",
+          "width": 594
+        },
+        "fixed": {
+          "key": "5e58b207c03b1917f17725ae3c0b2f35ee75503968480762e368b68411b5fc26",
+          "width": 606
+        },
+        "staff": {
+          "key": "eb642987d94340c3530c8834ac42b012ef1558aeefc71904d74c137ba48ea916",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/liang_zhu_01.m3n": {
+      "sourceSha256": "fe556833608e1ecadd766fcd18d1ee279df7055d1c94343815f322fa3c082b6c",
+      "widths": {
+        "movable": {
+          "key": "9392e7e305483485316c379b63e1a75a9eb567e38591527ade458926699c06ac",
+          "width": 528
+        },
+        "fixed": {
+          "key": "ea91479bbc3bb5baefeb1461e300ca78d360114aced3b9a46299940728b15bf0",
+          "width": 528
+        },
+        "staff": {
+          "key": "3f85e2bfe956bbd01a9100cb082dfa71aafc2125cc2a06e27eb168b4c02c20d3",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/long_long_ago_01.m3n": {
+      "sourceSha256": "daaff824c8d0fc1d1a3cb88b4fa7b2f98c7c1fe029ea550315a587e2e24767de",
+      "widths": {
+        "movable": {
+          "key": "91b1d0c52dff7bd8e63d1ae483f65992fb10d7c540e0d3c960c63655a87a5734",
+          "width": 558
+        },
+        "fixed": {
+          "key": "8fc4d178f67641f2ccbb706eb480354b2a87ab63ccd05474650a08fafddf69d9",
+          "width": 558
+        },
+        "staff": {
+          "key": "cd7391ebacde29ea6c155c81d6d927949f9df8e4cf23517df2786cc98905478a",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/ma_li_you_zhi_xiao_gao_yang_01.m3n": {
+      "sourceSha256": "85714203ca902df062d610cb36d4d2ec3f84ae6af708478969d8dbfcb574548f",
+      "widths": {
+        "movable": {
+          "key": "86a3985c973166fafae81e1bc230b6bbce090b34be417dd125d8ac63d20912a3",
+          "width": 528
+        },
+        "fixed": {
+          "key": "4e83a95bd1d67dcd8ba90d133b239d49dc041a9d3e6ce3182922b2634f30f7a6",
+          "width": 528
+        },
+        "staff": {
+          "key": "d64a38e61f6f5cd260e9cac33fc4da13c40a4a8ecac5387a50ae7e3e374d81d8",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/man_bu_ren_sheng_lu_01.m3n": {
+      "sourceSha256": "9749038c067c9fb34bbcee1cb21d37f72827058ad0ecd3d1d49091caca0f08b5",
+      "widths": {
+        "movable": {
+          "key": "bc41e6df4773034581bb5abf5d1f3c4a72d460126495269da8a09b52b1042011",
+          "width": 534
+        },
+        "fixed": {
+          "key": "8612d4a09873d820f309aa424761f8e02986114f88404fc2334e862de11550ba",
+          "width": 582
+        },
+        "staff": {
+          "key": "683e6eafd5d95197a13f277d93e0f684c8376daaa5fe9116542fe4d8a3fccfb1",
+          "width": 552
+        }
+      }
+    },
+    "src/scores/man_man_xi_huan_ni_01.m3n": {
+      "sourceSha256": "dd1883093d259037f544ee966da6fd5bc94de019f509cb0027354d21b6f70295",
+      "widths": {
+        "movable": {
+          "key": "6f5c25b7dc9e6fe136f8da2c6296dd7e3bd966a32b8b981c0b40ea9472204140",
+          "width": 582
+        },
+        "fixed": {
+          "key": "690eed9e1fde36ffafb4114fc6e1e8886d6022f90369ef4afca58d78a54f15fc",
+          "width": 588
+        },
+        "staff": {
+          "key": "b0c50bea81373f62c24b71b8749c88b0f133b9b64a5d33709c1fba52bb8bb6e5",
+          "width": 600
+        }
+      }
+    },
+    "src/scores/mei_li_de_shen_hua_01.m3n": {
+      "sourceSha256": "57cbee344afe5f7c7c3dce47533d629e0cc59dbee78e0f320bd9445515f886b0",
+      "widths": {
+        "movable": {
+          "key": "ae93110d984588b5a3a82a2196b67fd922b971c1190b4b2299602c67106586be",
+          "width": 570
+        },
+        "fixed": {
+          "key": "aa22dca1cfb45eaab57ed86b6a81e3abdd00a16e4c3b9d82ccaf7b6a647d0b7c",
+          "width": 582
+        },
+        "staff": {
+          "key": "be6f143a6b2f3f2947e9eda674462047baca139b8b3bc66c9e2677292e6aba29",
+          "width": 576
+        }
+      }
+    },
+    "src/scores/meng_huan_qu_01.m3n": {
+      "sourceSha256": "da3ff14faa70378b38b3640630bbf46229855b887d05fecda82131d6a709aedc",
+      "widths": {
+        "movable": {
+          "key": "ff67dbed86f2a2f71a33a94197a4c51c6825758e3f4f6e5ebef8db1252fd5fdd",
+          "width": 534
+        },
+        "fixed": {
+          "key": "447aca588e7b9a02b8ff04e7746962168a0e413036e9d5766d938a3a17ff0bb1",
+          "width": 534
+        },
+        "staff": {
+          "key": "2a083ec064073d909bc72baae46442ded270994110784fadae28b6b8b402b076",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/ming_tian_hui_geng_hao_01.m3n": {
+      "sourceSha256": "f236b15fbe9d762f83f320d8d93a867b4b217d1fed3f418e238c44419d85c35a",
+      "widths": {
+        "movable": {
+          "key": "db2ddf5f8e5ed467ad6da8cd78aa8d7da4df9fa633031184c6c5b83b7b636567",
+          "width": 588
+        },
+        "fixed": {
+          "key": "527622c851469ffba8b0eb2025bb7fda5f4c9cab9c5bc8cb905d42c4201d5ef2",
+          "width": 588
+        },
+        "staff": {
+          "key": "f5eaffc9f73b02a3c97aa19ecdb027d5f22fe7e16dffef5bbea7bfceab003f65",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/mo_li_hua_01.m3n": {
+      "sourceSha256": "71a43a863938783620c8866c46b3ca15e3e36d1b2c5739810da6d91c124fc58c",
+      "widths": {
+        "movable": {
+          "key": "91fb5150f6422fc14c4a839f301d1539df437830b1804c0adc004e2605f54eec",
+          "width": 546
+        },
+        "fixed": {
+          "key": "e27fe5d27b531e04e26c78f10e56976cd088c34ab89df80b1a093bf66aa0eddd",
+          "width": 528
+        },
+        "staff": {
+          "key": "8fcfa0a6fa82e41635bcfbdb5dc704183314431ed2559bdb151aa833684370f4",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/mo_si_ke_jiao_wai_de_wan_shang_01.m3n": {
+      "sourceSha256": "a91f51c4081f4a5cf25b84fc566ecd071f5217e4801e77cc7e31838d9e1ef0af",
+      "widths": {
+        "movable": {
+          "key": "134a6c9145d5e0cbe94569120a9ec4177070ee524d2fcd501e403a9ab2c82c73",
+          "width": 528
+        },
+        "fixed": {
+          "key": "27be4c20b4062d6d8aa4725d796dfa25e4f549a05c9232077e4ce42f54a93bcd",
+          "width": 528
+        },
+        "staff": {
+          "key": "f2d33df2629c21bdc5f2a13f2c0bfc93262da0edbaef75ffce292816cfefa189",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/moon_river_01.m3n": {
+      "sourceSha256": "8dc759dcd1d90b136394e590094fef6828526ea2ca6f97a3f5837c1d99609620",
+      "widths": {
+        "movable": {
+          "key": "4e1b0b3d7e5fdbfb30f4f34ed6ce4f76a56665bef13259bd04baff6770c8db1e",
+          "width": 528
+        },
+        "fixed": {
+          "key": "96321c4a83b6a06a89220c3e6b83637c65b14c0a08389314b1cdc9dffa08d739",
+          "width": 528
+        },
+        "staff": {
+          "key": "b6254c9ce6a921d8dd2fbeae1d4c5df8770d30f3bbf10525eef14d1fec3f45a6",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/mozart_k545_01.m3n": {
+      "sourceSha256": "d35d7c2d8f0dd54542312f22cb70915a3845e09333b16187be874b2fb699b946",
+      "widths": {
+        "movable": {
+          "key": "bfa558913c06da4dae8191e739002a78b3c30794b5752cc7c178fd9bf1d9bf09",
+          "width": 606
+        },
+        "fixed": {
+          "key": "8b0dab2b8aa3184cb69e1fc61001e0b69bf8b806f7fdf053ac27af41e3aab605",
+          "width": 606
+        },
+        "staff": {
+          "key": "23a4b80d6dbd6f2eb0a5bd4ad691ce414b251287b92200a4007ae388e055383c",
+          "width": 624
+        }
+      }
+    },
+    "src/scores/na_xie_nian_01.m3n": {
+      "sourceSha256": "df9fbdb297a42b6217978748e525d726de6d2918aa56458086c8fa62317970ae",
+      "widths": {
+        "movable": {
+          "key": "26006934b5ea17c529544e8f1cac8ba9b5ddcb31b7f076591122037a60559ac0",
+          "width": 636
+        },
+        "fixed": {
+          "key": "303cacdab4ffec1f8e72c3caaacfdcc00502c7fbcf1ba4ed9ea161ad20b9913a",
+          "width": 666
+        },
+        "staff": {
+          "key": "12187159c71ced7005628b7222d444e17b994584cd64daa61e4b3721372916d8",
+          "width": 636
+        }
+      }
+    },
+    "src/scores/ni_shi_wo_xin_ai_de_gu_niang_01.m3n": {
+      "sourceSha256": "d903dcd670dd8aafb182a5769a66aa2749cfa79e676592f7dffd7d7d8db9d09b",
+      "widths": {
+        "movable": {
+          "key": "db11efb54da1a13da8749a1ce89debf55361c0d845b10335bbd5e227e0143e63",
+          "width": 636
+        },
+        "fixed": {
+          "key": "7856e236feea991ec398ad58cd9d9edda740ce748f0a36a8ef78e4d666ff9073",
+          "width": 660
+        },
+        "staff": {
+          "key": "a48222c099c25609130f58d43d91f6a3678974958433d2f068d2f3d07707f07d",
+          "width": 612
+        }
+      }
+    },
+    "src/scores/over_the_rainbow_01.m3n": {
+      "sourceSha256": "0c4b5cc0dfd981f9daa447cf21e795c8b083887e4882e68a4d7c26c9cadbe96e",
+      "widths": {
+        "movable": {
+          "key": "b5f73aeb04011f0a25660c0f61662ca97291059558f27d355d6d5fe9496cb159",
+          "width": 528
+        },
+        "fixed": {
+          "key": "fffa9ce575bf181bacf20a0520d33eaadcc9c129d1d1018f674094c50bcf511d",
+          "width": 528
+        },
+        "staff": {
+          "key": "9c0fcd432d39e3e9d7e2118a200aa1c2ecc8ed521e082cfa1bd912573153eff3",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/por_una_cabeza_01.m3n": {
+      "sourceSha256": "cca9707b8c2188c7fabdecfdea3d3628759e735d9af32136d1b2f895a202a3b8",
+      "widths": {
+        "movable": {
+          "key": "87aee864d9f535ba99d033f157fdf5a1a82d42e6de41bd74a2a354b01695b685",
+          "width": 552
+        },
+        "fixed": {
+          "key": "3b5b5950404aba8ec962c9db6c45c3e6f77bdcdd69497ce04ad712ecb0485fbd",
+          "width": 558
+        },
+        "staff": {
+          "key": "feb7f27b790d1f6c250e306def1254a58b1db049d402e2f2fd819f97a083528d",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/qian_nv_you_hun_01.m3n": {
+      "sourceSha256": "fc7bdc0a8f5a871f84d330e46f9415c6508339b98fd66890b0dab09eddf19736",
+      "widths": {
+        "movable": {
+          "key": "51aef38a3d56eef0c83ae7b6fdff5d0ed0569b3bf1ecb1dbf56b89e5772eedd7",
+          "width": 552
+        },
+        "fixed": {
+          "key": "6b1bf29872ecc59fe81c9e44bea0b5b2570448d268f669544caca09ee1624829",
+          "width": 558
+        },
+        "staff": {
+          "key": "721fc67c25c790eda4125f2921af6f731f22f480d1b26d4abe86f5d22b22c31f",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/qian_si_xi_01.m3n": {
+      "sourceSha256": "8dc0e71ffd8133022f33e9eaa63baea39cfaea11472beccbc20dfbc2b82be674",
+      "widths": {
+        "movable": {
+          "key": "7f369f2606533ec4f42366ef832cc3e5178eeb00a2d073f3ad18db301b2427bd",
+          "width": 606
+        },
+        "fixed": {
+          "key": "5ff0c8cfcb6abc6e0aed521334a27d796f9a83e552af64869ce6838171fa63de",
+          "width": 618
+        },
+        "staff": {
+          "key": "165c4aead80665bc07843c05258305345d2de319ed9a8691433eb2431d501964",
+          "width": 624
+        }
+      }
+    },
+    "src/scores/qing_niao_01.m3n": {
+      "sourceSha256": "775aed4b1a0cf20cbc01053780ab1135d284809a1ea2e96b0f31a75cc4e22bb4",
+      "widths": {
+        "movable": {
+          "key": "c8cec73d0db0cb880b6442844c927d04c4b23e27f237ec4952738d1f3f2f7196",
+          "width": 612
+        },
+        "fixed": {
+          "key": "7185d0a8ec3af1b4c072519041e7c4bd8bfbc5f127f235734591fef7107163c1",
+          "width": 660
+        },
+        "staff": {
+          "key": "5f24673637f8ac2c1b3b34c73a1a815dc41d71b421fe249e5be74ea24672c5ba",
+          "width": 666
+        }
+      }
+    },
+    "src/scores/qiu_ying_01.m3n": {
+      "sourceSha256": "6cda086641fd2545c45bdcc8eb4c60c9c7959c0764519a21be8e76baab46cfb5",
+      "widths": {
+        "movable": {
+          "key": "bce612a0baefcc3850b07326c5ca33cf9677fb6fb665f84c464f82aaa8b6e5af",
+          "width": 612
+        },
+        "fixed": {
+          "key": "8c8d2744f92523f7d4d9924aad624d1d8e14e08708e4b7e38472a3ee731c2def",
+          "width": 654
+        },
+        "staff": {
+          "key": "9f9bb6adfdea9f1e49ccdd6995bc2ef55f9583b7cbd078dababd52f3649cd2ed",
+          "width": 612
+        }
+      }
+    },
+    "src/scores/rang_wo_men_dang_qi_shuang_jiang_01.m3n": {
+      "sourceSha256": "6b0b591ebea9fa8c8954c6e7e15a37308a54fe312d39fe597a6d6248fd5b777d",
+      "widths": {
+        "movable": {
+          "key": "ddaeae3395a16e0078867b960fa1fe7b763579a587ac1a9f70b731a4b7e213dd",
+          "width": 528
+        },
+        "fixed": {
+          "key": "c5c1e4c683a6bf6844143d9cfd1f4a162e1b4cbc0a9e810555909dab2b56d064",
+          "width": 528
+        },
+        "staff": {
+          "key": "9d0e289f1358b7a7d3ca5638557a4ab0177263ec31fa5ab928eae99a550e18e9",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/ren_shi_jian_01.m3n": {
+      "sourceSha256": "3a99cb213c35459b94dbc6dacf263d978e4c23ba904feab32afbfd21557a0881",
+      "widths": {
+        "movable": {
+          "key": "1496b2a51d4bfbd05dcd3e7d322768f038e607126960bc23679cd36368765264",
+          "width": 588
+        },
+        "fixed": {
+          "key": "8c2f3b33cebda8ccf77212e0fb9666e47eb0f15b82d56725411358f7e350f611",
+          "width": 630
+        },
+        "staff": {
+          "key": "5f800d079eeacbb2a53d8fc92fe1559ed16af3e4035e3ab0a734328818ae95b7",
+          "width": 600
+        }
+      }
+    },
+    "src/scores/ru_guo_you_ni_zai_01.m3n": {
+      "sourceSha256": "f231b357a30b31d2260fb584e453efdca8cec88ba5b6e53481fa42e6521638f4",
+      "widths": {
+        "movable": {
+          "key": "443ade67d3fc828aca9a07c4f5c77e837a8e3af775898362965b940c74374bb2",
+          "width": 528
+        },
+        "fixed": {
+          "key": "d0403da69ab58ade1a3564d04b992a5c1ba9656c071a7e2f9eda273977510a1c",
+          "width": 528
+        },
+        "staff": {
+          "key": "88d71c2dcffe8b6d06e76488b481d1a6eb7243eba48f99dbaba1e33cdee73f93",
+          "width": 558
+        }
+      }
+    },
+    "src/scores/ru_yuan_01.m3n": {
+      "sourceSha256": "367cae007a2428a18365422756ff15a50e2557ac6233de15b24b8dcc4eabeafe",
+      "widths": {
+        "movable": {
+          "key": "ad14a916890cc213c8d48d989fcd4b3816e2334152b67edf7aac01a691115820",
+          "width": 654
+        },
+        "fixed": {
+          "key": "c29dd050c2b0f3100f0f9953ee6fc911758b89e035c5d36c25ef46d1aca837a8",
+          "width": 708
+        },
+        "staff": {
+          "key": "99778bc99e3966a7d06e7686dcf8912b6845880d9a3f07301c3eaf07717fc043",
+          "width": 690
+        }
+      }
+    },
+    "src/scores/san_bu_01.m3n": {
+      "sourceSha256": "fad3bae07c732dbc0c0cb91a1572c9b14d0077cd2217a656e7ec11d49d5c7946",
+      "widths": {
+        "movable": {
+          "key": "fe1d2463c4e4d6b65eb35fd17e3a68c3ad936f439682ef9709c4af750ca1fdbf",
+          "width": 534
+        },
+        "fixed": {
+          "key": "7a55c071692606e53877e097bb249390b088b6994b1184cad673c8672693ddc6",
+          "width": 564
+        },
+        "staff": {
+          "key": "1f74639d2c735a7a0604f06e8935a03312a4688a66bd41374e028681d726af17",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/san_tao_che_01.m3n": {
+      "sourceSha256": "da4071d5479c4f193b13374461f9e5050a36342327c0498225f5897dc4b048b8",
+      "widths": {
+        "movable": {
+          "key": "bad0b0e0c16b36fbe8bfdebd024bbd4d733ed118489fc8fbde7d1a3e4e8ee78e",
+          "width": 558
+        },
+        "fixed": {
+          "key": "3189ecea82a078983a2dffdbd9f406a239da0180775801a45d6e69a47ce1681e",
+          "width": 576
+        },
+        "staff": {
+          "key": "991ed7337039cea592e7d7f999ba09b50ffd75275308057b1c441ee5f412a093",
+          "width": 552
+        }
+      }
+    },
+    "src/scores/scarborough_fair_01.m3n": {
+      "sourceSha256": "1844ef88bc5ec5ebdf516c968f60841b7a0e3af7f4d168d700815c48d9191260",
+      "widths": {
+        "movable": {
+          "key": "6064e47193f24f768027b0a480cb40cdee9a40f5043512039b1b653b46cc8f3a",
+          "width": 528
+        },
+        "fixed": {
+          "key": "05b5b4b21238b3fd49281a275db9efc09195ae0f259bd85f0d0ff4b2747580ec",
+          "width": 528
+        },
+        "staff": {
+          "key": "1c7618befeeca6b6faa7b1f6a6a3d69fa6889f3d479e87c50f225fec809883f9",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/sea_horses_01.m3n": {
+      "sourceSha256": "0db62cad2e312433f7a3a1d27c6474b65aac1396379dbd09ae5a29a434bd43cf",
+      "widths": {
+        "movable": {
+          "key": "24e4744b1a36e81ac5bd6824074357876890ae54dec388e4ad431bd953baaf13",
+          "width": 552
+        },
+        "fixed": {
+          "key": "d9657dce52a0c89ee88974c98811635d94a5a8c0e591daec28fa2122379a22cd",
+          "width": 534
+        },
+        "staff": {
+          "key": "7747b7b717f77531ce2ecf4945053e642453ffefee0e241b3f1a42ca0eb9cfa2",
+          "width": 546
+        }
+      }
+    },
+    "src/scores/second_waltz_01.m3n": {
+      "sourceSha256": "656add15db75f29e2d559ace8ad9e7736ef55ccd192ab9f43aed2ee7676d2568",
+      "widths": {
+        "movable": {
+          "key": "fce0960b6c59ceece5977b174a82adee4f3483fe86c84c4a575bf5365585797c",
+          "width": 570
+        },
+        "fixed": {
+          "key": "e3568f2daf3575f5daec37766851c2465be67e6ae555aead108999070b8cd750",
+          "width": 582
+        },
+        "staff": {
+          "key": "9d58c34172bc0ec68fa00cfe13360f5a5ec4ce33bfb31a8128fec6eec3fda304",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/shi_fei_ti_01.m3n": {
+      "sourceSha256": "32f81fa0bfb0859456c6596591518906aa1ada47987c269868d197e318421c8e",
+      "widths": {
+        "movable": {
+          "key": "0b8b8537e401abc48e7167f618e3bc9dd7d2ca10bdc5fa06d38e7679a11a62d2",
+          "width": 618
+        },
+        "fixed": {
+          "key": "aaae7e823fe928f6b2ff696f680f07f0464010f3209d1b689c366600b4e643ea",
+          "width": 642
+        },
+        "staff": {
+          "key": "38714ba0fa754663433a8b26409a04a9c13d16975407fffe1a332e2c7c27b076",
+          "width": 636
+        }
+      }
+    },
+    "src/scores/shi_jie_zeng_yu_wo_de_01.m3n": {
+      "sourceSha256": "818a268b880fff46b166be61e652a394fe70f6cb3bf1eaee0f3278d86999a0bb",
+      "widths": {
+        "movable": {
+          "key": "2d7978f9f0c055e61263ccb432fb7438d6993fa49468741febcd56be72fcbe29",
+          "width": 636
+        },
+        "fixed": {
+          "key": "6560e0adbff4e0e9bd3e5345077aecc692785e6cd48fd0a7dccb62dee1383374",
+          "width": 642
+        },
+        "staff": {
+          "key": "2865cf834cce158319b7e312309e596adfed8fc346adf53a6f2069e9e251f301",
+          "width": 624
+        }
+      }
+    },
+    "src/scores/si_le_dou_yao_ai_01.m3n": {
+      "sourceSha256": "a43a1645fc0235126aba82607505aecde62f68053251d15fc704662f72360b6a",
+      "widths": {
+        "movable": {
+          "key": "b78c7fc8f561ce06ad5af8fdfbf8d2d050e9f6d395b1f2e42454b194428b4fca",
+          "width": 612
+        },
+        "fixed": {
+          "key": "a13e299c34f05cba2e5ee57f82cb58bd47e254340019e6e2c8e10a5b6b738aca",
+          "width": 612
+        },
+        "staff": {
+          "key": "0a3329a0a4933bf28d8867e9ae69be09811fdc0af3f085c9a14d6e132f0431e4",
+          "width": 636
+        }
+      }
+    },
+    "src/scores/song_bie_01.m3n": {
+      "sourceSha256": "7d49734b6eb93e17a7c0de95a91235c7597a9362b4481df99a8fb58e3495fd26",
+      "widths": {
+        "movable": {
+          "key": "f325b1a4e0583a1be596b84347a63ee94407e8da87ccfe572da19d279226190d",
+          "width": 528
+        },
+        "fixed": {
+          "key": "7e9099106dd477665fcd27e421a2291a9b36e0dfcde8c80cee73e895625bb48a",
+          "width": 528
+        },
+        "staff": {
+          "key": "caf3ee175230bfd9a632671084e3f8c452ef720a8ac1cf540f397e48d238d959",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/sound_of_silence_01.m3n": {
+      "sourceSha256": "64152825d3f594d36499b823428a639ccd2d55891f90258165a79a53037ca827",
+      "widths": {
+        "movable": {
+          "key": "d6b6f7dc2dbc1c6624c5fcd50d38b5d8b247cfdd6e42ae560b3aeea733663503",
+          "width": 546
+        },
+        "fixed": {
+          "key": "744a873f7091cf3a2de449aa5a2119540cfc1917338397a7a2aa94b8eab949fd",
+          "width": 528
+        },
+        "staff": {
+          "key": "88511a27148fa27e3566319dd03b6c274ed93b09ef554524f37d63afba5d54b1",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/su_shan_na_01.m3n": {
+      "sourceSha256": "9f1b55f42a9d734b3923b46aed298f769346f5283fc7b2f0d6d54edb50ce23bb",
+      "widths": {
+        "movable": {
+          "key": "e911bc7934a13300fc658d605dbd8503a6228ca9c664499521660abf5882bb5d",
+          "width": 558
+        },
+        "fixed": {
+          "key": "76e01dd74470cd5100d2a14ae9368a8a573ac6c0c62bbeacb8af297218dd69ff",
+          "width": 558
+        },
+        "staff": {
+          "key": "03ea66352c54ca34dde67823c1d371bcf77978108017032f91143a1c47446afd",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/ta_shuo_01.m3n": {
+      "sourceSha256": "fe75c93c94ba9e9424aa135ebeadf7336cd6eeace399399e4fa9e3d2f9d71eef",
+      "widths": {
+        "movable": {
+          "key": "a6b701adf7faeeaad60e89f85494bef54b04a994714c8fb5a98dce0f6bbefefb",
+          "width": 672
+        },
+        "fixed": {
+          "key": "13960d3b914ed4829ebe3c4852274272abc041d62fed39a91ae6cb2cf2ced955",
+          "width": 672
+        },
+        "staff": {
+          "key": "90bcd748b4d22e92b4bc1e738e64be830c806031f0eac0132608e4de904e3747",
+          "width": 648
+        }
+      }
+    },
+    "src/scores/tai_yang_zhao_chang_sheng_qi_01.m3n": {
+      "sourceSha256": "ba68eef17fdbd66b4b1c8de59095ecedf59f2ac9e33b04047cadf537a2698a45",
+      "widths": {
+        "movable": {
+          "key": "3b16a35f2e00142e0fd4c486064405e7490eb091557d7dfbf556f2d16997f192",
+          "width": 528
+        },
+        "fixed": {
+          "key": "1973c6990565300a5c12212bf9917671dedf413afa11650d0d40b25f7296f14f",
+          "width": 528
+        },
+        "staff": {
+          "key": "343b54193726fe65f427f8aaf4edaf5b917c38c98b0c6abfa23b1e52951f1df4",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/the_internationale_01.m3n": {
+      "sourceSha256": "51bbc17ff332966534fbc5053e2ab880a82bc72dc9c274396cbe7e188a01452a",
+      "widths": {
+        "movable": {
+          "key": "c6ba8fc81c3fd44d3fa73d157e19c6e47410881f257f8cf55862f5a767ac1ad3",
+          "width": 564
+        },
+        "fixed": {
+          "key": "02c13cd1758be2f77efbbb57c3dcc16ba5bd1ff12a7cb5bc1a3b20a3f2f7802d",
+          "width": 564
+        },
+        "staff": {
+          "key": "1d7ba0fe22ed6e0ed655c55b5de21617b7a4b3b2b7212084b7d19783296d9a6e",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/tian_hei_hei_01.m3n": {
+      "sourceSha256": "df4eb0c8942c312dd4a5b29c9f209ce846a80d043bcc10c82ab4339f3025282d",
+      "widths": {
+        "movable": {
+          "key": "dbbd90d269ff4c7f6887b3b0a55410b09dc513be0279e259bf3ad8d8270117dc",
+          "width": 606
+        },
+        "fixed": {
+          "key": "2aa1f53be442a5b54cf7f37b42fa0926c8701b96b28827d6e47e2c89290542b6",
+          "width": 654
+        },
+        "staff": {
+          "key": "b2be6ba8d074cfc0a2809c6a6e8f4c38e5cc2961517b33cadd0c5f36ef2c3f76",
+          "width": 660
+        }
+      }
+    },
+    "src/scores/tie_xue_dan_xin_01.m3n": {
+      "sourceSha256": "532c6ec85e3192fc9af12723ad182f66d2b3151f92c1d0d72e46f5aeb811b53d",
+      "widths": {
+        "movable": {
+          "key": "f2ebc97d0b868f733a52caa2f19d8736ca39a278a876747caa7df112bd9f9a3c",
+          "width": 534
+        },
+        "fixed": {
+          "key": "9e4ae11ec574f0480068ad445f8e9a1617346eae2681bd3d4f4a0d20effaee01",
+          "width": 540
+        },
+        "staff": {
+          "key": "854bf4dfce0c01a6c843aa06e97601780386b96c37faf7b5469f6d92223dac51",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/ting_hai_01.m3n": {
+      "sourceSha256": "9baa442a4d0ebd5ec9ada6b760a7fa6ae93db295dd504e35457c2f80158c59cd",
+      "widths": {
+        "movable": {
+          "key": "96c64fbdc1c0ef629295624df9f7ae9562bedcfc522869e79e4ab804232e2117",
+          "width": 600
+        },
+        "fixed": {
+          "key": "fe8995c0f3cd579a16b853ca0d680c52c91bb87848b857a123b56947828ea61e",
+          "width": 654
+        },
+        "staff": {
+          "key": "2d88cde1c7648559cdf361c1eab851e4769a0b3adda2bbb9eeb2d040dc056998",
+          "width": 618
+        }
+      }
+    },
+    "src/scores/tong_hua_zhen_01.m3n": {
+      "sourceSha256": "15dd4055d862e1288ca59d04601e4306de899b7f94e46ed98e41e6ea5e70b992",
+      "widths": {
+        "movable": {
+          "key": "bfd7714c6094262d2c03f15384844b058f5e0a7aefbba5e730c7622c5bce7354",
+          "width": 660
+        },
+        "fixed": {
+          "key": "db45d2b01757531c27735a4377db61231b566154801925050167866832b35b03",
+          "width": 654
+        },
+        "staff": {
+          "key": "36f0c70e8dac0c19f3aa3a5d943d5e972a3d480ab966d1d9b87a1d2f156dff93",
+          "width": 666
+        }
+      }
+    },
+    "src/scores/tong_zhuo_de_ni_01.m3n": {
+      "sourceSha256": "0effa3f48becdbcbb6124b84f164fa3868003eba7de4aff189b92b47fe51b18f",
+      "widths": {
+        "movable": {
+          "key": "4fa199943594a0932a1cb31d8ca19c16eecfe3715ce110abc073d553f1884966",
+          "width": 528
+        },
+        "fixed": {
+          "key": "2240471298cae46dfcfd11045720d0bf5b7d61c9245ca132495e074a210f64e2",
+          "width": 546
+        },
+        "staff": {
+          "key": "f137d46faa485317ab1b4c320a74a66de8c6690a68b997e54120e5e170e9cde2",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/tu_ran_hao_xiang_ni_01.m3n": {
+      "sourceSha256": "077b8cc7da9627b05793c472d31daeec6eb68fec9d08c113d3aebb7769cb524e",
+      "widths": {
+        "movable": {
+          "key": "b087a72276313ff331adf2a3589fe1f8711dcf26d1383b408ea3274cba7d7288",
+          "width": 678
+        },
+        "fixed": {
+          "key": "e4e93f1ab0bb75b60cab493ed56aa9fb6d6f8fda67643b1e693804037c229480",
+          "width": 678
+        },
+        "staff": {
+          "key": "04f43d3504d31699a269f1d9ac77bb7de083dc2cbe291e73a71dfbdd74ad49f7",
+          "width": 534
+        }
+      }
+    },
+    "src/scores/turkish_march_01.m3n": {
+      "sourceSha256": "c7eb931f549fb457ae6f69f5aadcfd9fd00d5cb87a6881c477084e841a7e2dd7",
+      "widths": {
+        "movable": {
+          "key": "b964aa950dcd24283ba4ee88f7b54e8516a026d1410f59b61540aa5df2dd5bae",
+          "width": 546
+        },
+        "fixed": {
+          "key": "1c880683b989a80d5a762c13b6d595ac5fac3048d3a7cf308ffb59b84c6461f2",
+          "width": 558
+        },
+        "staff": {
+          "key": "c20bb00d56f7c93a3134361c73c87f4a77d557cb5cd48a02292af1771cf84271",
+          "width": 576
+        }
+      }
+    },
+    "src/scores/valsentino_01.m3n": {
+      "sourceSha256": "92d179ec2f6a8e0231e71071b757e42f6b874f3299bfb3008626947429302262",
+      "widths": {
+        "movable": {
+          "key": "d580c3b0cd982af3dc8efa7767738b42f83ab7b035246c335a90114fd4cec270",
+          "width": 582
+        },
+        "fixed": {
+          "key": "206229d07bd6f59c2f3e10d51a39f30b5cc832de47451d7b014e8a3124ed4907",
+          "width": 594
+        },
+        "staff": {
+          "key": "c7f18e2e7d2efb1d33002e437a0469ca968d5bec537a53c030e9422abef00227",
+          "width": 612
+        }
+      }
+    },
+    "src/scores/wen_rou_de_qing_su_01.m3n": {
+      "sourceSha256": "a48225f5a195b08b8c533e4a893a7ed7e2a0d90a0bb42a6cd8831e7df5c73c78",
+      "widths": {
+        "movable": {
+          "key": "b965ce9a833ad64924c30c500af8b9993ef6a38f369b61116fe8247f3966e49f",
+          "width": 528
+        },
+        "fixed": {
+          "key": "8b4cbd487a52323a0ff4e35e192044ea882baae4ba570aedf1de0bdf45118624",
+          "width": 540
+        },
+        "staff": {
+          "key": "1fa65f415f5f3115209c249b1c17a883c924bc6e3830f2040661c1d4f490bd4e",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/what_a_wonderful_world_01.m3n": {
+      "sourceSha256": "03383b78cf630032874c83e0a150c80823c3aa95f38a9629baf78583e8cea628",
+      "widths": {
+        "movable": {
+          "key": "021dd8fdc2e3b7704c033daf696daed112cb4c22f7619f1fd2ad93967d97b6b3",
+          "width": 528
+        },
+        "fixed": {
+          "key": "049a3b5275b6d9ee9ecca292d2ba9d7981803e9bc6cb38547e0e487d03ab88dd",
+          "width": 528
+        },
+        "staff": {
+          "key": "8222a3215485d2fe330e508824dc238c99b4f05110a6d25764e8e44c20cbde1f",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/wo_de_zu_guo_01.m3n": {
+      "sourceSha256": "5dc36c94a61c1fd85a0f32eaea27da8244fe8836b8b2c3d2ba5e3742ef3d2e94",
+      "widths": {
+        "movable": {
+          "key": "6751eab06d1b590bff1397c81e99c17c55444c08697e4bd96f20982d6044489d",
+          "width": 540
+        },
+        "fixed": {
+          "key": "a27be062d8158c8a70e0097b8256848fda9a0556b09df192434b56267dd2cf68",
+          "width": 540
+        },
+        "staff": {
+          "key": "2ec17d699a3dc46c4178cc2e25e04af3b6731c12060cc8815575b57e4ca6aa06",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/wo_he_ni_01.m3n": {
+      "sourceSha256": "944cf8c3ba6e623bb81aaa6c3de198989ef73caec2039019ab0a37c312e933b2",
+      "widths": {
+        "movable": {
+          "key": "3062e0388e9cd5ae5aded207159174fd6f3db6bc45394a850562e9d172b8be8a",
+          "width": 528
+        },
+        "fixed": {
+          "key": "c1c08333dbdbd16288939aeb419059d7eeb613c5cfaa1e076e9ae5d99a3d5e7b",
+          "width": 528
+        },
+        "staff": {
+          "key": "90a5d188b69f5aa2825277627ed34a5ed4dbad7f1406d7c231124e505f2fe1da",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/wo_he_wo_de_zu_guo_01.m3n": {
+      "sourceSha256": "9c375b701c2df99a6204ce1cc169348ccaa8296a0bd04091d4b9d762a6b27d5d",
+      "widths": {
+        "movable": {
+          "key": "092d6055e8f26e521cdf6e5d9897e80d5210c552ccda40b66b0d803911d3a7f5",
+          "width": 540
+        },
+        "fixed": {
+          "key": "4cdf1bd37920c939b33dfda3d4e3d49f3e42c1ee8b4d885864c32bd83d498355",
+          "width": 546
+        },
+        "staff": {
+          "key": "f37e31fdab2f54a31d70594890ea0c556f1c02b1f85b4c236fa7bda6a4c98368",
+          "width": 570
+        }
+      }
+    },
+    "src/scores/wo_niu_yu_huang_li_niao_01.m3n": {
+      "sourceSha256": "72c4d8eeb3b9d963681e08d785c39f00c73580d4d13819435256fe5aab60bd01",
+      "widths": {
+        "movable": {
+          "key": "2759537f32b18679319d35aa3adad5e86bd227ab23ee2547eaa74e50a63752ea",
+          "width": 528
+        },
+        "fixed": {
+          "key": "0eddfd0d8eb2c002c91dfd064c5bfde2a25ba794aea4452b919233afebecbdf6",
+          "width": 582
+        },
+        "staff": {
+          "key": "d1eba1c65ce2cf6dc916caf029edaa1079f7cd7a84b88d07cb8780a94dc6f1c8",
+          "width": 546
+        }
+      }
+    },
+    "src/scores/wo_yao_ni_01.m3n": {
+      "sourceSha256": "cddb903dca5569a6ba6ba3106bd73b6c8195779b04d0a903178a109eb7781c01",
+      "widths": {
+        "movable": {
+          "key": "c17272c754c1ad4132d4cf401aee517a0dabb3c2bff2b1da76d6835c497a0bd1",
+          "width": 552
+        },
+        "fixed": {
+          "key": "b0cf6872193a5247dcd32120b39e1c549f53f9e33cba56ed50ba3146c87d575b",
+          "width": 528
+        },
+        "staff": {
+          "key": "973cf944daf44472c934727315debd3933689d83ad0a3d923e8486a0eca58351",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/wo_zhi_zai_hu_ni_01.m3n": {
+      "sourceSha256": "d5bfc1f993756d10bcaf9303573f1c478c1cdd4e8a88d6b57f77aed1878d561b",
+      "widths": {
+        "movable": {
+          "key": "034f96331991c8ab126b73188307757ee50e02b336dfe99d336a9ee923017479",
+          "width": 570
+        },
+        "fixed": {
+          "key": "426edde13f2ae459150d065197843e01ab65a58ad4c05464ba95dc393eeb15f9",
+          "width": 570
+        },
+        "staff": {
+          "key": "586d2142baa52c00d67b1057ebe3f49abd2febb78bad347abc7fbb1797b5140b",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/xi_huan_ni_01.m3n": {
+      "sourceSha256": "82c9b13972dcf0ce64eed4f57e0a2e40fcd5ba2beb53cb07748795def4120304",
+      "widths": {
+        "movable": {
+          "key": "9eb0ca48ad4fabb99b16c9aac4b6556fc047eb4a9132076f1e2448ea242d2e41",
+          "width": 546
+        },
+        "fixed": {
+          "key": "341f99e0ca155726a9a939d58ba509c5e4f1dd3d2a554c2278b679a143472a2d",
+          "width": 546
+        },
+        "staff": {
+          "key": "06e840dd59b6757c793b95f1c5bc7b2820c5a1a2020ebb8b277bffdfdc41dc6b",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/xia_yu_de_shi_hou_01.m3n": {
+      "sourceSha256": "dc601aa2f9c6cbffef8449311eeb64227e27f6caf7e5b178b6b5620a44fcc3bf",
+      "widths": {
+        "movable": {
+          "key": "bbdb5c76c7a978878259797877be38328c54cc5ffba48925c8d2709f06692552",
+          "width": 552
+        },
+        "fixed": {
+          "key": "4a548bbbe3b7e3dbefc0d38b8ecaf63bc74b47d28999b7accc3a4009a3b67b8f",
+          "width": 546
+        },
+        "staff": {
+          "key": "3c8366b192d9101fea5cd0eef086cf904a7f5f69b3a5506e2e258421b3bd48b1",
+          "width": 546
+        }
+      }
+    },
+    "src/scores/xiang_si_01.m3n": {
+      "sourceSha256": "029b39a29806783d201fe9e4975d2a420771bb3ee9897a90bf762c0abe752655",
+      "widths": {
+        "movable": {
+          "key": "b9a0e2e1fe1135c8394f78a5cde5feb9cc115f40a4278fb277485d45984e828c",
+          "width": 552
+        },
+        "fixed": {
+          "key": "3b49c34c2e819395dbdc7a9ddebe2885180ab13463c3b442dccd012325c942ef",
+          "width": 552
+        },
+        "staff": {
+          "key": "6d468301501c0bbd4178ca47803cae1b50e77bb7c9bc2f6fd9d79565df62c53b",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/xiao_hong_mao_01.m3n": {
+      "sourceSha256": "ff72215c9d4a872b431236c9520361d263813becb4897fafb8a84877a1a07c00",
+      "widths": {
+        "movable": {
+          "key": "ddd7b68d8452ed4fdbf8b0678f08af3422d5cd5749daae25848c73c9655d9fc4",
+          "width": 546
+        },
+        "fixed": {
+          "key": "9d570d3650ae0a27f05fa2f9d5c8359748562cf6a8a102f16fb6d76631af8e43",
+          "width": 546
+        },
+        "staff": {
+          "key": "b1ea4c44189a4f3c8d38e75c8d7b0db228900aaf12e99200511c87fe47061210",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/xiao_xing_xing_01.m3n": {
+      "sourceSha256": "ffe475f215ca7ffc72349a72db22a7828ef9f2f07cc68c31f45c0edfff0af754",
+      "widths": {
+        "movable": {
+          "key": "33459cf90198a2c387f30bf7acd2f2478de10302513cf05c42e1fd8826d35358",
+          "width": 528
+        },
+        "fixed": {
+          "key": "faf30ca83d9c72411d083074b6e2fbe1ba9e7c4b05788e170a2b3ad7c4d5011c",
+          "width": 528
+        },
+        "staff": {
+          "key": "1372863046c2bb0bd232338d693a100fbe6f03d9a341565d942ae425e94861a5",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/xiao_ye_qu_01.m3n": {
+      "sourceSha256": "bae1e33b95d6534f1b28ad5f215e7f9b67ce80eeb98e26ee752d0e4aea1f6a12",
+      "widths": {
+        "movable": {
+          "key": "0ad61eab42ccd213fd967bae4c767cce8f04ccf916e882099108c91fdce648d9",
+          "width": 540
+        },
+        "fixed": {
+          "key": "10ad1faf750d8bbeee909d828a7bbdfa82ad2aae5be7daec8849c5112389e879",
+          "width": 546
+        },
+        "staff": {
+          "key": "3bb70bed10c5756558f314c43100fb5a80d6b63ea06c088c6678894df4f9b204",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/xin_bu_liao_qing_01.m3n": {
+      "sourceSha256": "88e151c624fb63672a85e43c54635c7bf3382d5c07e334843e8b4341f930e23e",
+      "widths": {
+        "movable": {
+          "key": "593fb2208521679bb93ba75ea39cbf802eee02dc55b2178c9d246114ac1c5645",
+          "width": 540
+        },
+        "fixed": {
+          "key": "a0f8c46cbd6e6d5c9a338ca8f8c3c4cd0a1b98d50fd3dd7cee60bc18accf1b58",
+          "width": 552
+        },
+        "staff": {
+          "key": "13d0bc0496ddd7f7b5f2368967c69cb4a84a76ba7608e71e73db99ef5680bb9f",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/xing_xing_dian_deng_01.m3n": {
+      "sourceSha256": "c805a5a524b3ca07b97f4a803b0338d065b96f308274e2684ffbe3503c337786",
+      "widths": {
+        "movable": {
+          "key": "a1d5d87991558017a558bdb6f4be901441c66138494c7957f6c85b461d4f2bf5",
+          "width": 570
+        },
+        "fixed": {
+          "key": "8d715127305ee754f3f3cf52ae6323c6abae338d315ed547f0fe4dbc65750810",
+          "width": 594
+        },
+        "staff": {
+          "key": "21b9a78cac81b64bec5b8ab7f4c61c9733d6851c8bb250dff4dc8e926cbb5a53",
+          "width": 576
+        }
+      }
+    },
+    "src/scores/yan_hua_yi_leng_01.m3n": {
+      "sourceSha256": "093450e7562bece849056d47335189f426ba077d0baa9f6d59215be46aa0fc63",
+      "widths": {
+        "movable": {
+          "key": "49f1e04f457d48d33718dc1166e22fa8c4a350eb90f2413dcdf515c487872e93",
+          "width": 600
+        },
+        "fixed": {
+          "key": "ee1bb1302b64a0b9fa3893a2ee52fd8082c01430cf54c60d500ad32ee54d3d51",
+          "width": 600
+        },
+        "staff": {
+          "key": "6da6f53d9a3d58ecf0420860ca639c1d085c42aae2aaecbac0421a83d0092729",
+          "width": 588
+        }
+      }
+    },
+    "src/scores/yang_cong_01.m3n": {
+      "sourceSha256": "c3a4cce8163a92e4a56235db0cfe26d715e6a91ef380b7789069051d90a5bbc2",
+      "widths": {
+        "movable": {
+          "key": "8ca8df61ad31bf931deb2aa578c44ee45ff884edef716eeb2a8aef352a80aa9b",
+          "width": 612
+        },
+        "fixed": {
+          "key": "e04520d23e435dbcb0611887c70f694fc64d363f8c7b13a60ed798e027238726",
+          "width": 612
+        },
+        "staff": {
+          "key": "2967c3dce44518bc536afb25f933a0bfb5c5a351f4fcb0af27322489adc83fa1",
+          "width": 612
+        }
+      }
+    },
+    "src/scores/yi_qian_ge_shang_xin_de_li_you_01.m3n": {
+      "sourceSha256": "f9153332b8391634f12be51a448e3c4742bee6f44f9a301b3c237a03bfa5c75d",
+      "widths": {
+        "movable": {
+          "key": "d5b9f8185675a204c53e59defa6e858f668b6ea51b55ec098f51562685d16244",
+          "width": 612
+        },
+        "fixed": {
+          "key": "67d392c5a063cf84116a09a1f1555056343b6a164abed53ce23bb73511af96d0",
+          "width": 618
+        },
+        "staff": {
+          "key": "d69f95898f9963f0e61f34f5e3c020eb951123ed7bc18ef762ddefcefea4a165",
+          "width": 618
+        }
+      }
+    },
+    "src/scores/yong_yuan_tong_zai_01.m3n": {
+      "sourceSha256": "f541b6dd020fa0afae53390448c3686fe504ab56b92e7feb830c0db64f410448",
+      "widths": {
+        "movable": {
+          "key": "d28604d8b0163355a90df92cf072edd5425abbe0ef53ad8ee95da80cf47d691d",
+          "width": 558
+        },
+        "fixed": {
+          "key": "d079b196df2e5837602518c3f7bbc8f6b4b6a4c762f29c3a97630c2554842620",
+          "width": 540
+        },
+        "staff": {
+          "key": "0dadba2be3af114366658b6dd0e5d1b954076144b3042eb8a10bfad8bf8d9d51",
+          "width": 540
+        }
+      }
+    },
+    "src/scores/you_raise_me_up_01.m3n": {
+      "sourceSha256": "dd30de6f3020310badbb060eb661549140d9acfe3a88b8102f0d2144f4875113",
+      "widths": {
+        "movable": {
+          "key": "9692cfe638cd7189d8f8518ddd739abc7a5b3c688eb6a83bb38f77bbfcce1165",
+          "width": 528
+        },
+        "fixed": {
+          "key": "618c3ef48707183afd0b121135eded9f098096c714ed4ff6897d94931c5999d1",
+          "width": 618
+        },
+        "staff": {
+          "key": "9c4e420ea499303450201f6a08db994bb88d37a6ffdc7fb62ae3da3304db5850",
+          "width": 630
+        }
+      }
+    },
+    "src/scores/yu_jian_01.m3n": {
+      "sourceSha256": "84096477404296165e6d848a50946fccf8f6d7aee3c8150ba651dc659a3f10f7",
+      "widths": {
+        "movable": {
+          "key": "1533281040168907145bded40c457084fa2e49ca202842385970bacf0c0d1f25",
+          "width": 558
+        },
+        "fixed": {
+          "key": "8918b6dffc687b54ab58a06ab0f8395cb31cbbd5f5d97be8372002418ec62332",
+          "width": 582
+        },
+        "staff": {
+          "key": "6c9bdb87190d93e95c0e194998dabfbcbc40d858490480ec3273ec00b1a48e7a",
+          "width": 570
+        }
+      }
+    },
+    "src/scores/yue_ban_xiao_ye_qu_01.m3n": {
+      "sourceSha256": "0a4a4bfbe7ce992d9f54f254671ce19c13d0f87251297f0bc6a2551eb41cc551",
+      "widths": {
+        "movable": {
+          "key": "e8985fb01a1feacc86052f9709e0fbb3c2eacf23b616695673dc86d235bcbf79",
+          "width": 636
+        },
+        "fixed": {
+          "key": "38cec6cdf80de3936039a5b362e62b2d1a00e6e396e4a09566510b625b1f3b42",
+          "width": 654
+        },
+        "staff": {
+          "key": "e68d37659c1f0a1ecb61b955d7ebb8b8c1982cdfa92d330889b3e63ff46b3881",
+          "width": 654
+        }
+      }
+    },
+    "src/scores/yue_ding_01.m3n": {
+      "sourceSha256": "390438ba00f01603b125d4cedba49430fe499b9ef1ef973eb587b4bc8a77e651",
+      "widths": {
+        "movable": {
+          "key": "fa4ad48373dd2ba027b02420ddf9343be75dcdc1842cd55fa34f0854614604c7",
+          "width": 540
+        },
+        "fixed": {
+          "key": "f8f950b1068051e4536f27858b2136effe0dfa229f15a71a4369f6b41b29d1f9",
+          "width": 546
+        },
+        "staff": {
+          "key": "9ba183ddab63ed0769ddd794410492b8465b2e5a7fc47b4dff16c28b70802cf9",
+          "width": 576
+        }
+      }
+    },
+    "src/scores/yue_liang_dai_biao_wo_de_xin_01.m3n": {
+      "sourceSha256": "09b9b879ce8bbbb548adcd01f88086877952e8ceaee3e67288cd8e17bae10001",
+      "widths": {
+        "movable": {
+          "key": "fc0379511405e6fb18bd1177a0d12285d0c502781305dc52f194d5aa93885347",
+          "width": 546
+        },
+        "fixed": {
+          "key": "415ae7cd2b61124b3432c144b68c1286943a99f1dab01d9a9d1686099d367c81",
+          "width": 546
+        },
+        "staff": {
+          "key": "a080c052455e586e39af63e544e3a56360c14dbd15b7343d00afa2d92b5aa2d2",
+          "width": 582
+        }
+      }
+    },
+    "src/scores/zhi_ai_li_si_01.m3n": {
+      "sourceSha256": "096bee0dbc3346fea86cd26c6a94a2c4fbbf116277010e11be39c51caca78732",
+      "widths": {
+        "movable": {
+          "key": "7cfe639ffe6520c11a5d93ca3f068537446089112d6482e02ea33cd6f82f07af",
+          "width": 618
+        },
+        "fixed": {
+          "key": "c159b3f75391a0c660e8d4197718e6c5be69a22379e016bbb15abcb3e8061664",
+          "width": 618
+        },
+        "staff": {
+          "key": "73d8f7c48b0b4a686578ae90858e62aa5470c2a2b0822f7e5d3cd73ad4640561",
+          "width": 612
+        }
+      }
+    },
+    "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {
+      "sourceSha256": "6222dedf4f4ec6549496bfa23d0782e3795d4f4ed0e56762e705c26221bed426",
+      "widths": {
+        "movable": {
+          "key": "e2c423466032d24fe0d8cdb1ba25af37b143417e54989b19a422b0a90ae2bf5d",
+          "width": 600
+        },
+        "fixed": {
+          "key": "21bce2797b0129b57be1f16beee096cf0a685fbff345d41b200695b28573d35c",
+          "width": 600
+        },
+        "staff": {
+          "key": "025266db7d041ff2ad9349224a572b0e2cad80f5199d02809f8e390fac714a60",
+          "width": 606
+        }
+      }
+    },
+    "src/scores/zhui_meng_ren_01.m3n": {
+      "sourceSha256": "5867a580929d4470bdfc4884c636e4ef299df9aff3dbc3be4be53a23a3e8ec47",
+      "widths": {
+        "movable": {
+          "key": "0a041eb168e9e654fe1afc824f6fa3dc2e1b128ab7207a26b71412683448a180",
+          "width": 528
+        },
+        "fixed": {
+          "key": "eb5e17b6c6a49c5110a0190f4c96bc94f433527c02f23c7038ef643a461847ee",
+          "width": 528
+        },
+        "staff": {
+          "key": "1040a8734940014e0cd635b76a70e26e438f937596bc4dbdf747e1aba6f70e0a",
+          "width": 528
+        }
+      }
+    },
+    "src/scores/zui_chang_de_dian_ying_01.m3n": {
+      "sourceSha256": "6d019fd28ab5554fca8fbaf7966c80bf658be74b53b191b3e6581773b3d509f5",
+      "widths": {
+        "movable": {
+          "key": "a0d96ad8c17c3580c5481c2e866e6b3d86d57f1fd7470a4ad8e90d46ef9ebe8e",
+          "width": 582
+        },
+        "fixed": {
+          "key": "acb10b1a5ed80217ceb264cbcc88a08ec281c8d11b9da3566cb904d6f9be35e2",
+          "width": 582
+        },
+        "staff": {
+          "key": "83c83cf76c306dedc460db8f84aa4ba8d52a8d091c4e3db5865d8822d05feab1",
+          "width": 546
+        }
+      }
+    },
+    "src/works/snail-mushroom-waves.m3n": {
+      "sourceSha256": "eb788b366042f8cac75aa168b10b92dffdb30ab358107ac344d38ef3c4dfb682",
+      "widths": {
+        "movable": {
+          "key": "710fe0cd603b4a0e5117d1ce0030cfefa8dc98cf9cd96e05ccff8df51f9736e5",
+          "width": 606
+        },
+        "fixed": {
+          "key": "e51c174079f1b84a9a4215906984f19dd5f8bbaec736c84a823e86a8676073d5",
+          "width": 678
+        },
+        "staff": {
+          "key": "f074ef7fdaa0617cd59c35930df07818b45c68a81ebaf314117365fd9967f725",
+          "width": 702
+        }
+      }
+    }
+  }
+}
