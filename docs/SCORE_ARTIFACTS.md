@@ -1,35 +1,41 @@
-# 乐谱生成结果与提交检查
+# 乐谱生成物维护
 
-`src/scores/`、`src/works/`、`src/examples/` 分别维护一份共享思源黑体 TTF，共三份。各类字体同时覆盖渲染器生成的固定谱头文字，包括“演奏顺序：”和五线谱的“编曲”；未显示的顺序栏不测量文字。浏览器简谱与五线谱阅读器均在1～9档（528～720px，每步24px）共用同一选宽流程，两种谱式均先粗搜再补齐528～720px全范围6px网格并安全剪枝，逐候选执行完整布局及内部避让，再以增页、逐间隔舒适区、纵向与字体合计代价择优，同分取较窄版宽；SVG独立越界及碰撞验收只在测试模式启用；不将选宽结果写回谱源。字体只使用 Barlow Semi Condensed、Bravura、思源黑体。
+修改谱源、装订配置、字体或排版依赖后，运行 `npm run prepare:scores`，并提交生成结果。生成过程离线执行，不启动浏览器，不执行选宽；宽度和页数不写入谱源或生成物。
 
-五线谱使用原生Bravura字符与数值几何引擎。五线谱和简谱都由浏览器按当前排版实时搜索宽度，不在源文件中保存宽度字段；`npm run prepare:scores` 更新谱源摘要、字体子集及从分发Bravura提取的五线谱字形度量，不执行选宽。
+## 环境与命令
 
-安装依赖时，`npm run prepare` 自动将 Git 的 `core.hooksPath` 设置为 `.githooks`。提交前钩子运行 `node tools/score-artifacts.mjs --staged`：检测谱源或排版依赖变化，重新生成过期结果，并将结果加入本次提交。存在未完整暂存的相关改动时停止提交，避免把工作区中其他改动带进提交。
-
-首次生成只需 Python 的 `fonttools==4.68.0`，不启动浏览器：
+首次准备 Python 环境：
 
 ```sh
 python3 -m venv .tmp/font-subset-env
-.tmp/font-subset-env/bin/pip install fonttools==4.68.0 brotli==1.2.1
+.tmp/font-subset-env/bin/pip install -r tools/requirements-fonts.txt
 npm run prepare:scores
 ```
 
-可通过 `M3N_FONT_PYTHON` 指定 Python，通过 `CHROMIUM_PATH` 指定 Chromium。本地及CI默认使用Playwright配套浏览器。宽度测量在浏览器和PDF构建时执行，字体生成不执行选宽。
+依赖版本由 `tools/requirements-fonts.txt` 锁定。生成器依次使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python。保留已安装的虚拟环境；中文字体使用仓库中的 `tools/fonts/NotoSansCJKsc-Regular.otf`，不下载字体，转换中间文件仅缓存在 `.tmp/`。
 
-`config/score-artifacts.json` 记录源文件、排版依赖和所选字体的 SHA-256；宽度和页数不存入生成物。修改谱源更新其所属类别的共享字体及受影响摘要；修改影响排版的代码、字体或引擎则更新全部乐谱；五线谱 `src/staff/` 及字形提取脚本也纳入摘要。新增、删除乐谱也会触发生成。CI 执行 `npm run check:score-artifacts`，只校验、不修改文件；绕过本地钩子造成的过期结果会令 CI 失败。
+生成与检查须遵守[验证](VALIDATION.md)中的内存限制。
 
-网页乐谱库提供整本简谱谱集导出，使用与页面相同的1～9档（528～720px、24px步长）实时选宽和排版规则及三字体策略；打开弹窗一次完成PDF生成，准备好后点击直接下载。曲库、独立作品、首页谱例分别使用固定的共享中文 TTF；编辑预览中文默认使用系统字体，只加载西文和音乐字体；阅读与导出遇到字体未覆盖的文字时报错，不下载完整中文字体。PNG 使用相同字形轮廓，PDF 嵌入实际使用的字体子集。整册合页完整搜索528～624px间的17个6px档位，在章节内允许重排，联合选择曲目组合与共同宽度；单曲仍搜索第1～9档。本地 `npm run build:scorebook` 和 `npm run export:score-pdfs` 可生成导出文件，离线发布脚本复用归档的 library TTF。
+## 提交的结果
 
-`npm run prepare:scores` 统一维护三类中文 TTF、西文和音乐 TTF 及清单。线上进入 `/scores` 后并行下载全量谱源包与曲库三字体包，排版、PNG、PDF 共用字体字节；全部字体安装完成后才开始测量。独立作品和首页谱例加载各自类别的 TTF。共享字体输入／输出摘要由 CI 和构建校验，修改谱源或装订配置后自动刷新。详见[共享资源](LIBRARY_RESOURCES.md)。
+`packages/numbered-notation/src/font-assets/` 保存以下五份 TTF 和 `manifest.json`：
 
-## 验证范围与内存
+| 文件 | 用途 |
+| --- | --- |
+| `NotoSansSC-library.ttf` | 曲库、封面和目录。 |
+| `NotoSansSC-works.ttf` | 独立作品。 |
+| `NotoSansSC-examples.ttf` | 首页谱例。 |
+| `BarlowSemiCondensed-Medium.ttf` | 共用西文和数字。 |
+| `Bravura.ttf` | 共用音乐字形。 |
 
-`npm test` 的常规验证不启动 Chromium。`npm run test:scorebook` 在 Node 中验证粗搜与细搜选宽、合页容量／分组、评分和统计；`npm run test:pdf-font` 使用三类共享中文 TTF校验PDF子集字形，避免默认遍历完整中文字体的全部字形。
+中文字体覆盖所属类别的谱源及固定谱头文字。清单记录谱源、装订配置、生成器及上游字体的输入摘要，以及输出字符覆盖、长度和 SHA-256。西文及音乐字体同时保留同源 WOFF2。
 
-只有需要真实字体度量、SVG边界和Canvas输出的谱集端到端回归使用 `npm run test:scorebook:browser`。浏览器回归串行运行，临时Vite打包在独立子进程完成并退出后才启动浏览器。合成文字使用从原始TrueType轮廓生成的测试专用小子集，字体通过URL读取，不经Base64传输；测试使用独立的合成文字字体。测试字体保存在临时目录，不进入前端或曲库生成物。
+`prepare:scores` 同时更新从分发 Bravura 提取的五线谱字形度量，以及 `config/score-artifacts.json` 中的谱源、排版依赖和字体摘要。新增、删除或修改乐谱会更新受影响结果；影响排版的代码或字体变化会刷新全部乐谱摘要。
 
-三类共享中文字体的全部字形按256字形分批验收；Bravura全部已用符号逐字形验证。该检查无需浏览器。完整 `npm run check` 包含生成物校验、领域与资源一致性、合成谱例的双谱式真实字体密度、浏览器回归、字体子集验收和核心页面端到端检查，并自带聚合内存守卫。`npm run check:non-e2e` 和 `npm run test:e2e` 分别按120秒硬预算验收，完整入口逐段检查预算。`npm run check:ci` 与 GitHub 工作流共用生成物、检测器和密度检查步骤。首次运行浏览器检查需执行 `npx playwright install chromium` 安装与Playwright匹配的Chromium；可通过 `CHROMIUM_PATH` 指定现有可用版本。单独执行其他重检查仍需单worker、受限Node堆和总进程内存监控，遵守本工作区2GB上限。
+以上生成物均提交 Git。曲库资源包与离线谱集工具直接复用归档 TTF。普通网页构建仅校验摘要并打包，无需 Python；资源格式和字体加载行为见[共享资源](LIBRARY_RESOURCES.md)，导出见[谱集](SCOREBOOK.md)。
 
-CI中的真实字体密度回归保留 `.tmp/notation-density/report.json` 与完整运行日志为 `notation-density-report` 构建附件，即使失败也上传。失败日志末尾同时写入工作流错误注解，墨迹检查会输出曲目、宽度、谱式及具体碰撞／越界，便于从通知追查；生成物摘要校验与密度门禁是不同步骤。
+## 提交与 CI
 
-密度回归每份输入使用独立上下文，每四份释放浏览器及原生字体缓存，限制渲染进程数及JS堆。本地及CI默认使用已安装的Playwright配套浏览器，`CHROMIUM_PATH` 可显式覆盖。浏览器崩溃与排版断言失败均保留失败状态，不以重试或放宽密度／碰撞阈值掩盖。
+`npm run prepare` 安装 `.githooks`。提交前钩子运行 `node tools/score-artifacts.mjs --staged`，刷新过期结果并加入提交；相关输入必须完整暂存，部分暂存会阻止提交。不要绕过失败的钩子。
+
+`npm run check:score-artifacts` 只校验、不修改文件；CI 和生产构建拒绝过期结果。测试与浏览器验收入口统一见[验证](VALIDATION.md)。

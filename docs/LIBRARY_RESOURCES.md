@@ -12,25 +12,11 @@ PDF 导出分为三个阶段，单根进度条在阶段切换时重置：下载�
 
 标题栏按钮恢复打印图标表示共享谱源和字体已就绪，尚未生成整册PDF。此时打开弹窗直接显示加载排版模块，复用资源时跳过下载阶段；随后仍需解析全册、搜索版宽、合页与生成PDF。PDF模块在后台预加载，不阻塞排版启动；只有实际下载或安装共享资源时才显示第一阶段。
 
-## 生成与归档
+## 字体与导出
 
-运行 `npm run prepare:scores`，统一生成 `packages/numbered-notation/src/font-assets/` 中的五份 TTF 和 `manifest.json`：
+中文仅发布曲库、独立作品和首页谱例三类共享 TTF，不生成逐曲字体或中文 WOFF／WOFF2，不提供完整中文回退字体。页面显式指定类别，PNG／PDF 沿用 SVG 上记录的类别；缺字报错。编辑器中文使用系统字体。
 
-- `NotoSansSC-library.ttf`：曲库与封面目录。
-- `NotoSansSC-works.ttf`：独立作品。
-- `NotoSansSC-examples.ttf`：首页谱例。
-- `BarlowSemiCondensed-Medium.ttf`：共用西文与数字。
-- `Bravura.ttf`：共用音乐字形。
-
-中文仅发布这三份 TTF，不生成逐曲字体、中文 WOFF／WOFF2 或完整中文回退字体。页面显式指定类别，PNG／PDF 沿用 SVG 上记录的类别。缺字报错。编辑器中文仍使用系统字体。西文及音乐字体保留同源 WOFF2。
-
-生成器使用仓库中的 `tools/fonts/NotoSansCJKsc-Regular.otf` 离线源；TrueType 转换中间文件仅缓存在 `.tmp/`。使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python，需要 `tools/requirements-fonts.txt` 中锁定的版本，不下载字体。清单记录谱源、装订配置、生成器和上游字体输入摘要，以及输出字符覆盖、长度和 SHA-256。
-
-五份 TTF 和清单提交 Git。曲库包只归档其中的 library、西文和音乐 TTF，不复制另一套文件；独立作品和首页直接引用各自 TTF。离线谱集工具也读取同一目录。普通网页构建只验证输入／输出摘要并压缩打包，不要求 Python/fonttools。提交钩子自动刷新字体，`npm run check:score-artifacts` 和生产构建拒绝过期结果。
-
-## 导出与验证
-
-整册 PDF 的封面和目录不添加导出页脚；正文保留网站页脚。封面显示版本号，下载文件名为 `<谱集标题>-<short hash>.pdf`，版本号取应用构建时最后一次 Git 提交的 `git rev-parse --short HEAD`。本地谱集工具在生成排版时读取同样的版本号并记录到布局报告，后续 PDF 打包沿用该版本及文件名。
+字体生成、归档及提交检查见[生成物维护](SCORE_ARTIFACTS.md)。谱集版面、版本号及下载文件名规则见[谱集](SCOREBOOK.md)。
 
 ## 统一加载反馈
 
