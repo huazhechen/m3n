@@ -4,7 +4,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ui-space);
   width: min(var(--ui-transport-width), calc(100vw - var(--ui-space) * 4));
 }
-.control-transport { display: grid; grid-template-columns: var(--ui-control-size) minmax(0, 1fr) var(--ui-control-size); align-items: center; gap: var(--ui-space); padding: var(--ui-transport-padding-y) var(--ui-transport-padding); border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; box-shadow: 0 3px 16px rgb(31 35 38 / 14%); }
+.control-transport { display: grid; grid-template-columns: var(--ui-control-size) minmax(0, 1fr) var(--ui-control-size); align-items: center; gap: var(--ui-space); padding: var(--ui-transport-padding-y) var(--ui-transport-padding); border: 0; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px #d3dfd9, 0 3px 16px rgb(31 35 38 / 14%); }
 .score-renderer:has(> .contained-controls) { display: flex; flex-direction: column; overflow: clip; }
 .contained-controls {
   position: sticky; order: 1; left: auto; transform: none; flex-shrink: 0;
@@ -109,7 +109,7 @@ body:has(> .floating-controls) main { padding-bottom: var(--ui-controls-reserve)
 
 .audio-controls[data-immersive]:not([data-revealed]) .control-transport { visibility: hidden; pointer-events: none; }
 body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-transport-bottom); }
-.control-transport .settings-toggle { border-radius: 6px; box-shadow: none; }
+.control-transport .settings-toggle, .control-transport .metronome-toggle { border-radius: 0 999px 999px 0; box-shadow: none; }
 @media (pointer: coarse) {
   .control-options .control-button { min-height: max(44px, var(--ui-control-size)); }
 }
@@ -134,7 +134,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 .audio-controls[data-reader-controls] .control-settings-popover {
   width: min(var(--ui-transport-width), calc(100vw - 32px)); padding: 10px;
   left: 50%; right: auto; transform: translateX(-50%);
-  bottom: calc(var(--ui-transport-bottom) + var(--ui-control-size) + var(--ui-transport-padding-y) * 2 + 10px);
+  bottom: calc(var(--ui-transport-bottom) + var(--ui-control-size) + var(--ui-transport-padding-y) * 2 + 8px);
   border-radius: 10px;
 }
 .playback-options {
@@ -179,3 +179,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 }
 .immersive-playback-accessible:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .immersive-playback-accessible:focus { position: fixed; bottom: calc(var(--ui-transport-bottom) + 80px); left: 50%; transform: translateX(-50%); z-index: 21; }
+
+/* The play control forms the capsule end, with no inner frame or inset. */
+.control-transport .playback-toggle { align-self: stretch; border: 0; border-radius: 999px 0 0 999px; }
+.control-transport .control-button:focus-visible { outline-offset: -3px; }

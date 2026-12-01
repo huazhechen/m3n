@@ -12,12 +12,12 @@
   --ui-safe-top: env(safe-area-inset-top, 0px);
   --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ui-page-top: max(var(--ui-space), var(--ui-safe-top));
-  --ui-transport-padding: 12px;
-  --ui-transport-padding-y: 4px;
+  --ui-transport-padding: 0px;
+  --ui-transport-padding-y: 0px;
   --ui-transport-bottom: max(calc(var(--ui-space) * 2), var(--ui-safe-bottom));
   --ui-transport-width: max(640px, calc(var(--ui-control-size) * 6));
   --ui-toolbar-height: calc(var(--ui-control-size) + var(--ui-space) * 2);
-  --ui-controls-reserve: calc(var(--ui-control-size) + var(--ui-transport-padding-y) * 2 + var(--ui-transport-bottom) + var(--ui-space) * 2 + 2px);
+  --ui-controls-reserve: calc(var(--ui-control-size) + var(--ui-transport-padding-y) * 2 + var(--ui-transport-bottom) + var(--ui-space) * 2);
   color: #232629;
   background: #f5f6f0;
   font-family: system-ui, sans-serif;

@@ -162,7 +162,11 @@ test.describe('touch reader', () => {
       const header = (await page.locator('.reader-top-nav').boundingBox())!
       expect(header.height).toBeLessThanOrEqual(46)
       const bar = (await page.locator('.control-transport').boundingBox())!
-      expect(bar.height).toBeLessThanOrEqual(60)
+      expect(bar.height).toBeLessThanOrEqual(48)
+      const play = (await page.locator('.control-transport .playback-toggle').boundingBox())!
+      expect(Math.abs(play.x - bar.x)).toBeLessThan(1)
+      expect(Math.abs(play.y - bar.y)).toBeLessThan(1)
+      expect(Math.abs(play.height - bar.height)).toBeLessThan(1)
       for (const target of await page.locator('.control-transport button, .control-transport input:not(.playback-progress-accessible)').all()) {
         const bounds = (await target.boundingBox())!
         expect(bounds.width).toBeGreaterThanOrEqual(44)
