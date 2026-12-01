@@ -23,13 +23,15 @@ type MarkdownBookProps = {
 }
 
 const DocumentScoreWidth = createContext(800)
+const DocumentCornerPlayback = createContext(false)
 
 function MarkdownCode(props: ComponentPropsWithoutRef<'code'>) {
   const previewWidth = useContext(DocumentScoreWidth)
+  const cornerPlayback = useContext(DocumentCornerPlayback)
   const className = props.className ?? ''
   const value = String(props.children ?? '').replace(/\n$/, '')
   if (className.includes('language-m3n')) {
-    return <div className="document-example"><NotationEditor embedded playbackOnly previewWidth={previewWidth} initialSource={value} /><Link className="action-button" to="/editor" state={{ exampleSource: value }}>在编辑器试改</Link></div>
+    return <div className="document-example"><NotationEditor embedded playbackOnly cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={value} /><Link className="action-button" to="/editor" state={{ exampleSource: value }}>在编辑器试改</Link></div>
   }
   return <code className={className}>{props.children}</code>
 }
@@ -320,12 +322,14 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
       </aside>
       <article ref={articleRef} className="markdown-panel">
           <DocumentScoreWidth.Provider value={scoreWidth}>
+          <DocumentCornerPlayback.Provider value={activeDocument.id === 'guide'}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={markdownComponents}
           >
             {escapeTableCodePipes(activeDocument.source)}
           </ReactMarkdown>
+          </DocumentCornerPlayback.Provider>
           </DocumentScoreWidth.Provider>
         <button
           ref={tocToggleRef}

@@ -40,7 +40,7 @@
   .scale-key-picker { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .harmonica-diagram-frame { margin: .125rem 0; }
 }
-.tools-page.metronome-page { display: flex; flex-direction: column; width: calc(100% - 18px); min-height: 100dvh; padding-bottom: max(var(--ui-space), env(safe-area-inset-bottom)); }
+.tools-page.metronome-page { display: flex; flex-direction: column; width: calc(100% - 18px); min-height: 100dvh; padding-bottom: max(var(--ui-space), var(--ui-safe-bottom)); }
 .metronome-tool { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 1.25rem; background: white; border: 1px solid #d7ddd3; border-radius: 12px; }
 .metronome-tool h1 { margin: 0; color: #163f45; font-size: 1.6rem; }
 .metronome-tempo { display: flex; flex: 1; min-height: 10rem; align-items: center; justify-content: center; gap: .6rem; margin: .7rem 0; color: #285b5c; }
@@ -70,8 +70,8 @@
 
 /* Reader popover uses compact controls; the standalone tool keeps its scale. */
 .reader-metronome-popover {
-  inset: calc(var(--ui-control-size) + var(--ui-space) + 8px) max(9px, calc((100vw - var(--ui-content-width)) / 2)) auto auto;
-  width: min(280px, calc(100vw - 18px)); max-height: calc(100dvh - var(--ui-control-size) - 40px);
+  inset: calc(var(--ui-page-top) + var(--ui-control-size) + 8px) max(9px, calc((100vw - var(--ui-content-width)) / 2)) auto auto;
+  width: min(280px, calc(100vw - 18px)); max-height: calc(100dvh - var(--ui-safe-top) - var(--ui-safe-bottom) - var(--ui-control-size) - 40px);
   margin: 0; overflow: auto; padding: 12px; border: 1px solid #d3dfd9; border-radius: 10px;
   background: #fff; color: #285b5c; box-shadow: 0 6px 24px rgb(31 35 38 / 14%); font: inherit;
 }

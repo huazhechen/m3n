@@ -8,11 +8,14 @@
   --ui-icon-ratio: .6;
   --ui-icon-size: calc(var(--ui-control-size) * var(--ui-icon-ratio));
   --ui-content-width: calc(var(--ui-text) * 90);
+  --ui-safe-top: env(safe-area-inset-top, 0px);
+  --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ui-page-top: max(var(--ui-space), var(--ui-safe-top));
   --ui-transport-padding: 12px;
-  --ui-transport-bottom: calc(var(--ui-space) * 2);
+  --ui-transport-bottom: max(calc(var(--ui-space) * 2), var(--ui-safe-bottom));
   --ui-transport-width: max(640px, calc(var(--ui-control-size) * 6));
   --ui-toolbar-height: calc(var(--ui-control-size) + var(--ui-space) * 2);
-  --ui-controls-reserve: calc(var(--ui-control-size) + var(--ui-transport-padding) * 2 + var(--ui-space) * 4 + 2px);
+  --ui-controls-reserve: calc(var(--ui-control-size) + var(--ui-transport-padding) * 2 + var(--ui-transport-bottom) + var(--ui-space) * 2 + 2px);
   color: #232629;
   background: #f5f6f0;
   font-family: system-ui, sans-serif;
@@ -42,6 +45,9 @@ body {
   margin: 0;
 }
 
+/* Keep scrolling content out of the system status area in standalone windows. */
+body::before { content: ''; position: fixed; inset: 0 0 auto; height: var(--ui-safe-top); background: #f5f6f0; z-index: 30; pointer-events: none; }
+
 button,
 input,
 select,
@@ -67,7 +73,7 @@ textarea {
 main {
   width: min(var(--ui-content-width), calc(100vw - 18px));
   margin: 0 auto;
-  padding: var(--ui-space) 0 48px;
+  padding: var(--ui-page-top) 0 max(48px, var(--ui-safe-bottom));
 }
 
 main.editor-page {

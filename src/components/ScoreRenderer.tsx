@@ -5,6 +5,7 @@ import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { measureClickTarget } from '../lib/score-measure-click'
 import { CONTINUOUS_READER_WIDTH, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
 import { PlaybackLoadingDialog } from './PlaybackLoadingDialog'
@@ -19,6 +20,7 @@ type ScoreRendererProps = {
   scoreId?: string
   compact?: boolean
   playbackOnly?: boolean
+  cornerPlayback?: boolean
   containedControls?: boolean
   previewWidth?: number
   /** Disable for editable sources so content changes preserve the chosen width. */
@@ -47,6 +49,7 @@ export function ScoreRenderer({
   scoreId,
   compact = false,
   playbackOnly = false,
+  cornerPlayback = false,
   containedControls = false,
   previewWidth,
   autoSearchWidth = true,
@@ -79,8 +82,9 @@ export function ScoreRenderer({
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 
+  const cornerLoading = isPlayerLoading || isPlayRequest || isSourceUpdating
   return (
-    <section className={compact ? 'score-card score-renderer compact' : 'score-card score-renderer'}>
+    <section className={`score-card score-renderer${compact ? ' compact' : ''}${cornerPlayback ? ' has-corner-playback' : ''}`}>
       <ResourceLoadingDialog
         active={isRendering && renderPhase !== null && renderPhase !== 'layout'}
         title={notationMode === 'staff' ? '准备五线谱' : '准备简谱'}
@@ -92,7 +96,12 @@ export function ScoreRenderer({
         progress={toneProgress}
         onCancelTone={cancelTone}
       />}
-      {hasAudioControls && <ScoreControls
+      {hasAudioControls && cornerPlayback && <div className="score-example-corner-controls">
+        <button type="button" className="reader-immersion-toggle score-example-playback" aria-label={isPlaying ? '暂停' : '播放'} title={isPlaying ? '暂停' : '播放'} aria-busy={cornerLoading || undefined} aria-disabled={cornerLoading || undefined} onClick={() => { if (!cornerLoading) togglePlayback() }}>
+          <ScoreControlIcon name={isPlaying ? 'pause' : 'play'} />
+        </button>
+      </div>}
+      {hasAudioControls && !cornerPlayback && <ScoreControls
         immersive={immersive}
         readingControlsTarget={readingControlsTarget}
         playbackOnly={playbackOnly}

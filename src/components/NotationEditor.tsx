@@ -22,6 +22,7 @@ type NotationEditorProps = {
   initialSource: string
   embedded?: boolean
   playbackOnly?: boolean
+  cornerPlayback?: boolean
   previewWidth?: number
   draftScope?: string
   scoreId?: string
@@ -33,6 +34,7 @@ export function NotationEditor({
   initialSource,
   embedded = false,
   playbackOnly = false,
+  cornerPlayback = false,
   previewWidth,
   scoreId,
   draftScope,
@@ -165,6 +167,7 @@ export function NotationEditor({
           sourceMap={result.sourceMap}
           compact={embedded}
           playbackOnly={playbackOnly}
+          cornerPlayback={cornerPlayback}
           previewWidth={previewWidth}
           autoSearchWidth={embedded}
           isSourceUpdating={isAnalyzing || isComposing}

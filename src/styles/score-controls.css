@@ -12,7 +12,7 @@
 }
 .control-transport .control-button, .audio-controls .settings-toggle { padding: 0; }
 .control-transport .playback-toggle span, .control-transport .metronome-toggle span { display: none; }
-.playback-only { position: sticky; top: 0; z-index: 2; margin-bottom: var(--ui-space); }
+.playback-only { position: sticky; top: var(--ui-safe-top); z-index: 2; margin-bottom: var(--ui-space); }
 .score-renderer:has(> .playback-only), .markdown-panel:has(.playback-only) { overflow: clip; }
 .control-button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-space);
