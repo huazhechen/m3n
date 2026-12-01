@@ -187,10 +187,27 @@ test('home and library share the flat navigation style and side margins', async 
         expect(style.border).toBe('rgba(0, 0, 0, 0)')
       }
       const bounds = (await header.boundingBox())!
+      const content = (await page.locator(path === '/' ? '.hero' : '.score-library').boundingBox())!
+      expect(Math.abs(bounds.x - content.x)).toBeLessThan(1)
+      expect(Math.abs(bounds.width - content.width)).toBeLessThan(1)
       expect(bounds.x).toBeGreaterThanOrEqual(9)
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 9)
       await page.screenshot({ path: info.outputPath(`${path === '/' ? 'home' : 'library'}-header-${width}.png`) })
     }
+  }
+})
+
+test('desktop playback settings align with the bar when a scrollbar gutter is reserved', async ({ page }) => {
+  await page.addStyleTag({ content: 'html { scrollbar-gutter: stable; } body { min-height: 200vh; }' })
+  for (const width of [960, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await openScoreSettings(page, 'playback')
+    const bar = (await page.locator('.control-transport').boundingBox())!
+    const popup = (await page.getByRole('dialog', { name: '播放设置', exact: true }).boundingBox())!
+    expect(Math.abs(popup.x - bar.x)).toBeLessThan(1)
+    expect(Math.abs(popup.width - bar.width)).toBeLessThan(1)
+    expect(popup.y + popup.height).toBeLessThan(bar.y)
+    await page.keyboard.press('Escape')
   }
 })
 

@@ -19,7 +19,7 @@ export function HomePage() {
   const isReading = documentId === 'guide' || documentId === 'manual'
 
   return (
-    <main className="home-page">
+    <main className={isReading ? 'home-page' : 'home-page home-landing-page'}>
       <TopNav showTools />
       {!isReading && <section className="hero">
         <div className="hero-copy">
