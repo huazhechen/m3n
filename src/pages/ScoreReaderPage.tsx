@@ -110,7 +110,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
       <TopNav {...navProps} readerTitle={result.title || score?.title || '乐谱'} actions={<div className="score-reader-actions">
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" title="节拍器" onClick={() => metronomeDialogRef.current?.showModal()}><NavActionContent action="metronome" /></button>
-        <button type="button" className="action-button reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /><span className="nav-action-label">沉浸</span></button>
+
         <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
       <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
@@ -123,6 +123,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <MetronomePanel controller={practice} onStarted={() => metronomeDialogRef.current?.close()} />
       </dialog>
       <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
+        <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}

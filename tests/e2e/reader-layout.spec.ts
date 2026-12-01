@@ -18,7 +18,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
   await expect(header.getByRole('link', { name: '返回乐谱库', exact: true })).toHaveAttribute('href', '/scores')
-  await expect(header.getByRole('button')).toHaveCount(3)
+  await expect(header.getByRole('button')).toHaveCount(2)
   expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   for (const button of await header.getByRole('button').all()) expect(await button.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   await expect(header.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
@@ -70,16 +70,18 @@ test('reader groups navigation, reading settings and playback without overlap', 
     }
     const playerBounds = (await transport.boundingBox())!
     expect(844 - playerBounds.y - playerBounds.height).toBeGreaterThanOrEqual(16)
-    const immersion = header.getByRole('button', { name: '沉浸浏览', exact: true })
+    const immersion = page.locator('.score-reader').getByRole('button', { name: '沉浸浏览', exact: true })
     const before = (await immersion.boundingBox())!
     await immersion.click()
     await expect(transport).not.toBeVisible()
     await expect(header.getByRole('button', { name: '更多', exact: true })).not.toBeVisible()
-    const exit = header.getByRole('button', { name: '退出沉浸浏览', exact: true })
+    const exit = page.locator('.score-reader').getByRole('button', { name: '退出沉浸浏览', exact: true })
     await expect(exit).toBeVisible()
     const after = (await exit.boundingBox())!
     expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1)
+    expect(after.y).toBeGreaterThanOrEqual(16)
+    await exit.hover()
+    expect(await exit.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, opacity: getComputedStyle(element).opacity, iconOpacity: getComputedStyle(element.querySelector('svg')!).opacity }))).toEqual({ background: 'rgba(0, 0, 0, 0)', opacity: '1', iconOpacity: '1' })
     await page.screenshot({ path: info.outputPath(`reader-immersive-${width}.png`) })
     await exit.click()
     await expect(transport).toBeVisible()
@@ -91,7 +93,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
 test.describe('touch targets', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
   test('keeps 44px targets and a visible title on a narrow phone', async ({ page }, info) => {
-    const buttons = page.locator('.reader-top-nav button, .reader-back, .control-transport button')
+    const buttons = page.locator('.reader-top-nav button, .reader-back, .reader-immersion-toggle, .control-transport button')
     for (const button of await buttons.all()) {
       const bounds = (await button.boundingBox())!
       expect(bounds.width).toBeGreaterThanOrEqual(44)
@@ -100,6 +102,7 @@ test.describe('touch targets', () => {
     const title = (await page.locator('.reader-title').boundingBox())!
     const actions = (await page.locator('.score-reader-actions').boundingBox())!
     expect(title.width).toBeGreaterThan(40)
+    expect(await page.locator('.score-reader-actions').evaluate(element => getComputedStyle(element).gap)).toBe('0px')
     expect(title.x + title.width).toBeLessThanOrEqual(actions.x)
     await openScoreSettings(page)
     const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })

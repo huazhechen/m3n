@@ -58,7 +58,7 @@
   .top-nav { gap: var(--ui-space); }
   .top-nav > nav { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
   .top-nav nav,
-  .top-nav .score-reader-actions { gap: var(--ui-space); }
+  .top-nav .score-reader-actions { gap: 0; }
   .top-nav nav a,
   .top-nav .action-button { width: var(--ui-control-size); height: var(--ui-control-size); min-width: var(--ui-control-size); padding: 0; }
   .top-nav .nav-action-label { display: none; }
@@ -1756,13 +1756,18 @@ a.action-button {
 .reader-more-popover button:hover, .reader-more-popover a:hover { background: #edf2ee; }
 .reader-more-popover svg { width: 20px; height: 20px; flex-shrink: 0; }
 .reader-more-popover button:disabled { opacity: .5; cursor: default; }
-main[data-reader-immersive] > .reader-top-nav {
-  visibility: hidden; height: 0; min-height: 0; margin-bottom: 0; padding-block: 0; border: 0; background: transparent;
-  align-items: flex-start; pointer-events: none;
+main[data-reader-immersive] > .reader-top-nav { display: none; }
+.reader-corner-controls { position: sticky; top: calc(var(--ui-control-size) + 24px); z-index: 10; height: 0; display: flex; justify-content: flex-end; pointer-events: none; }
+.reader-immersion-toggle {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: max(44px, var(--ui-control-size)); height: max(44px, var(--ui-control-size)); padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: #315b5d; opacity: 1; box-shadow: none;
+  pointer-events: auto; cursor: pointer;
 }
-main[data-reader-immersive] .reader-immersion-toggle { visibility: visible; pointer-events: auto; opacity: .5; background: #f5f6f0; }
-main[data-reader-immersive] .reader-immersion-toggle:hover, main[data-reader-immersive] .reader-immersion-toggle:focus-visible { opacity: 1; }
-main[data-reader-immersive] .score-reader-actions { transform: translateY(6px); }
+.reader-immersion-toggle svg { width: 22px; height: 22px; opacity: 1; }
+.reader-immersion-toggle:hover, .reader-immersion-toggle[aria-pressed="true"] { background: transparent; opacity: 1; }
+.reader-immersion-toggle:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
+main[data-reader-immersive] .reader-corner-controls { top: 16px; }
 
 main.score-reader-page,
 main.score-library-page,
@@ -1809,4 +1814,8 @@ main.score-reader-page:not([data-reader-immersive]) {
   .reader-width-input { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .reader-more-popover .reader-notation-row button { min-width: 44px; }
   .reader-more-popover .reader-width-input button, .reader-width-input input, .reader-more-popover .reader-notation-row button { min-height: 44px; }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (hover: none) {
+  .top-nav nav, .top-nav .score-reader-actions { gap: 0; }
 }
