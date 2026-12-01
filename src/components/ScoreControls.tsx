@@ -144,7 +144,7 @@ export function ScoreControls(props: ScoreControlsProps) {
         </div>
         <div className={`control-options${readerControls ? ' playback-options' : ''}`}>
           <button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
-          <ScoreControlIcon name="metronome" /><span>随谱节拍器</span>{readerControls && <span className="playback-switch-track" aria-hidden="true" />}
+          <ScoreControlIcon name="metronome" /><span>节拍器</span>{readerControls && <span className="playback-switch-track" aria-hidden="true" />}
         </button>
       <button type="button" aria-label={`选择音色，当前${selectedTone.label}`} aria-haspopup="dialog" aria-busy={props.toneLoading || undefined} title="选择音色" className="control-button tone-selector" onClick={() => {
         toneDialogRef.current?.showModal()
