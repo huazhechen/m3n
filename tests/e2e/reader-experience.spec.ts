@@ -4,20 +4,23 @@ const source = '{title="阅读交互谱例"}{key=C}{4/4}{96qpm}\n' + Array.from(
   `N: 1 2 3 4 ${index === 11 ? '|||' : '|'}\nL: 春风花开`).join('\n---\n')
 const scrollSource = '{title="滚动谱例"}{4/4}{60qpm}\nN: '
   + Array.from({ length: 16 }, (_, index) => `1^^ ${index === 15 ? '|||' : '|{br}'}`).join(' ')
+const autoScrollSource = '{title="自动滚动谱例"}{4/4}{240qpm}\nN: '
+  + Array.from({ length: 32 }, (_, index) => `1^^ ${index === 31 ? '|||' : '|{br}'}`).join(' ')
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(({ source, scrollSource }) => {
+  await page.addInitScript(({ source, scrollSource, autoScrollSource }) => {
     localStorage.setItem('m3n:local-scores', JSON.stringify([
       { id: 'local-reader-test', source, createdAt: '2026-01-01' },
       { id: 'local-reader-other', source: '{title="另一谱例"}{4/4}\nN: 1 2 3 4 |||\nL: 春风花开', createdAt: '2026-01-01' },
       { id: 'local-reader-instrumental', source: '{4/4}\nN: 1 2 3 4 |||', createdAt: '2026-01-01' },
       { id: 'local-reader-scroll', source: scrollSource, createdAt: '2026-01-01' },
+      { id: 'local-reader-auto-scroll', source: autoScrollSource, createdAt: '2026-01-01' },
     ]))
     localStorage.setItem('m3n:render-mode', 'paged')
     localStorage.setItem('m3n:notation-mode', 'movable')
     localStorage.setItem('m3n:show-lyrics', '0')
     localStorage.setItem('m3n:playback-tone', 'synth')
-  }, { source, scrollSource })
+  }, { source, scrollSource, autoScrollSource })
 })
 
 async function ready(page: import('@playwright/test').Page) {
@@ -166,6 +169,36 @@ test('manual scrolling offers return only outside the playing position and hides
   await expect(resume).toHaveCount(0)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
 })
+
+for (const notation of ['movable', 'staff']) {
+  test(`follows row exits after gestures and waits for playback to catch a scrolled viewport (${notation})`, async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 400 })
+    await page.goto('/scores/local-reader-auto-scroll')
+    await ready(page)
+    await toggleReading(page, '分页')
+    if (notation === 'staff') await page.getByRole('button', { name: '谱式，当前简谱' }).click()
+    await ready(page)
+    await page.getByRole('button', { name: '播放', exact: true }).click()
+    await expect(page.locator('.note.is-playing').first()).toBeVisible({ timeout: 10000 })
+    await page.mouse.move(200, 180)
+    await page.mouse.wheel(0, 16)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    const initial = await page.evaluate(() => window.scrollY)
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000 }).toBeGreaterThan(initial + 20)
+    // Moving the current row above the viewport must not pull the reader back.
+    await page.evaluate(() => {
+      const row = document.querySelector('g.is-playing-measure')!.closest('g.system')!
+      window.scrollBy(0, row.getBoundingClientRect().bottom + 24)
+    })
+    const ahead = await page.evaluate(() => window.scrollY)
+    await expect(page.getByRole('button', { name: '回到播放位置', exact: true })).toBeVisible()
+    await page.waitForTimeout(1200)
+    expect(await page.evaluate(() => window.scrollY)).toBe(ahead)
+    // Natural playback enters the visible rows, then scrolls again on a later exit.
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000 }).toBeGreaterThan(ahead + 10)
+    await page.getByRole('button', { name: '暂停', exact: true }).click()
+  })
+}
 
 test('only counts in from the beginning, not from a selected measure or a mid-score resume', async ({ page }) => {
   await page.goto('/scores/local-reader-test')

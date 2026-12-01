@@ -6,7 +6,6 @@ import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLo
 import { usePlaybackTone } from './usePlaybackTone'
 import { queryPlaybackElements } from '../lib/score-playback-elements'
 import { usePlaybackFollow } from './usePlaybackFollow'
-import { followPlayingMeasure } from '../lib/score-playback-follow'
 import { addMeasureHighlight, drawStartupBeat } from '../lib/score-measure-highlight'
 import { measureSeekProgress } from '../lib/score-measure-click'
 import { DEFAULT_PLAYBACK_TRANSPOSE, METRONOME_ENABLED_KEY, clampPlaybackBpm, PLAYBACK_TRANSPOSE_MIN, PLAYBACK_TRANSPOSE_MAX, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
@@ -76,7 +75,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const transposeRef = useRef(playbackTranspose)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
-  const { followingRef, showResumeFollow, updateVisibility, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
+  const { showResumeFollow, advancePlayback, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
   useEffect(() => {
     transposeRef.current = DEFAULT_PLAYBACK_TRANSPOSE
     setPlaybackTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
@@ -192,11 +191,8 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       }
     })
     measures.forEach(highlightMeasure)
-    if (followingRef.current && fitPagedToViewport && playerRef.current && !playerRef.current.paused && measures[0]) {
-      followPlayingMeasure(measures[0])
-    }
+    advancePlayback(measures[0], fitPagedToViewport && !!playerRef.current && !playerRef.current.paused)
     highlightedMeasuresRef.current = measures
-    updateVisibility()
     onActiveXmlId?.(timedElements.map((element) => element.xmlId).find((id) => sourceMap.some((range) => range.xmlId === id)) ?? null)
   }
 

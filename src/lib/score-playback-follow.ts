@@ -23,22 +23,24 @@ function playbackViewport(bounds: DOMRect) {
 export function playbackPositionIsOffscreen(paper: HTMLElement) {
   const targets = [...new Set([...paper.querySelectorAll('g.is-playing-measure')]
     .map(measure => measure.closest('g.system') ?? measure))]
-  return targets.length > 0 && !targets.some(target => {
-    const bounds = target.getBoundingClientRect()
-    if (!bounds.width || !bounds.height) return false
-    const viewport = playbackViewport(bounds)
-    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
-      const style = getComputedStyle(parent)
-      const clipY = /(auto|scroll|hidden|clip)/.test(style.overflowY)
-      const clipX = /(auto|scroll|hidden|clip)/.test(style.overflowX)
-      if (!clipY && !clipX) continue
-      const rect = parent.getBoundingClientRect()
-      if (clipY) { viewport.top = Math.max(viewport.top, rect.top); viewport.bottom = Math.min(viewport.bottom, rect.bottom) }
-      if (clipX) { viewport.left = Math.max(viewport.left, rect.left); viewport.right = Math.min(viewport.right, rect.right) }
-    }
-    return bounds.bottom > viewport.top && bounds.top < viewport.bottom
-      && bounds.right > viewport.left && bounds.left < viewport.right
-  })
+  return targets.length > 0 && targets.every(playbackRowIsOffscreen)
+}
+
+export function playbackRowIsOffscreen(target: Element) {
+  const bounds = target.getBoundingClientRect()
+  if (!bounds.width || !bounds.height) return true
+  const viewport = playbackViewport(bounds)
+  for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent)
+    const clipY = /(auto|scroll|hidden|clip)/.test(style.overflowY)
+    const clipX = /(auto|scroll|hidden|clip)/.test(style.overflowX)
+    if (!clipY && !clipX) continue
+    const rect = parent.getBoundingClientRect()
+    if (clipY) { viewport.top = Math.max(viewport.top, rect.top); viewport.bottom = Math.min(viewport.bottom, rect.bottom) }
+    if (clipX) { viewport.left = Math.max(viewport.left, rect.left); viewport.right = Math.min(viewport.right, rect.right) }
+  }
+  return !(bounds.bottom > viewport.top && bounds.top < viewport.bottom
+    && bounds.right > viewport.left && bounds.left < viewport.right)
 }
 
 /** Reader playback follows engraved row bounds without moving focus or editor selections. */

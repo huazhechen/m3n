@@ -55,56 +55,76 @@ it('reveals immersive transport on tap and waits for gestures and settings befor
   expect(transport.visible).toBe(false)
 })
 
-it('ignores programmatic scroll and control input, detaches on wheel, and resumes at the highlighted measure', () => {
+function readingRows() {
   act(() => root.render(createElement(Follow, {})))
+  const svg = host.querySelector('svg')!
+  svg.innerHTML = Array.from({ length: 4 }, () => '<g class="system"><g class="measure"></g><g class="measure"></g></g>').join('')
+  const rows = [...svg.querySelectorAll('g.system')]
+  const positions = [100, 900, 1000, 1100]
+  rows.forEach((row, i) => vi.spyOn(row, 'getBoundingClientRect').mockImplementation(() => new DOMRect(20, positions[i], 200, 50)))
+  const measure = (index: number) => rows[index]!.querySelector<SVGGElement>('g.measure')!
+  return { rows, positions, measure }
+}
+
+it('scrolls on visible-to-offscreen row transitions, independently of wheel gestures', () => {
+  const { rows, positions, measure } = readingRows()
+  act(() => playback.advancePlayback(measure(0), true))
+  expect(follow).not.toHaveBeenCalled()
+  act(() => host.querySelector('section')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, bubbles: true })))
+  // No scrolling within the same row, even if a gesture clipped the active note.
+  act(() => playback.advancePlayback(rows[0]!.lastElementChild as SVGGElement, true))
+  expect(follow).not.toHaveBeenCalled()
+  act(() => playback.advancePlayback(measure(1), true))
+  expect(follow).toHaveBeenCalledExactlyOnceWith(measure(1))
+  positions[1] = 200
+  act(() => playback.advancePlayback(measure(2), true))
+  expect(follow).toHaveBeenCalledTimes(2)
+})
+
+it('leaves an offscreen current row alone and resumes automatically after playback enters the viewport', () => {
+  const { positions, measure } = readingRows()
+  act(() => playback.advancePlayback(measure(0), true))
+  positions[0] = -100
   act(() => window.dispatchEvent(new Event('scroll')))
-  act(() => host.querySelector('input')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, bubbles: true })))
-  expect(playback.detached).toBe(false)
-  act(() => host.querySelector('section')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, bubbles: true })))
-  expect(playback.detached).toBe(true)
-  expect(playback.followingRef.current).toBe(false)
-  act(() => playback.resumeFollow())
-  expect(playback.detached).toBe(false)
-  expect(follow).toHaveBeenCalledWith(host.querySelector('g'))
-  act(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true })))
-  expect(playback.detached).toBe(true)
+  act(() => playback.advancePlayback(measure(0), true))
+  act(() => playback.advancePlayback(measure(1), true))
+  expect(follow).not.toHaveBeenCalled()
+  positions[2] = 200
+  act(() => playback.advancePlayback(measure(2), true))
+  expect(follow).not.toHaveBeenCalled()
+  act(() => playback.advancePlayback(measure(3), true))
+  expect(follow).toHaveBeenCalledExactlyOnceWith(measure(3))
+})
+
+it('does not scroll for paused selections, score changes or replaced layout rows', () => {
+  const { rows, measure } = readingRows()
+  act(() => playback.advancePlayback(measure(0), false))
+  act(() => playback.advancePlayback(measure(1), false))
+  expect(follow).not.toHaveBeenCalled()
+  act(() => playback.advancePlayback(measure(0), true))
+  rows[0]!.remove()
+  act(() => playback.advancePlayback(measure(2), true))
+  expect(follow).not.toHaveBeenCalled()
   act(() => root.render(createElement(Follow, { scoreId: 'another-synthetic' })))
-  expect(playback.detached).toBe(false)
+  act(() => playback.advancePlayback(measure(3), true))
+  expect(follow).not.toHaveBeenCalled()
 })
 
-it('detaches on a touch drag but leaves taps and paused reading alone', () => {
+it('offers return whenever the playing row leaves view and hides it on scrolling back or pausing', () => {
   act(() => root.render(createElement(Follow, {})))
-  const touch = (type: string, y: number) => {
-    const event = new Event(type, { bubbles: true })
-    Object.defineProperty(event, 'touches', { value: [{ clientX: 100, clientY: y }] })
-    act(() => host.querySelector('svg')!.dispatchEvent(event))
-  }
-  touch('touchstart', 100); touch('touchmove', 102)
-  expect(playback.detached).toBe(false)
-  touch('touchmove', 150)
-  expect(playback.detached).toBe(true)
-  act(() => playback.resumeFollow())
-  act(() => root.render(createElement(Follow, { playing: false })))
-  touch('touchstart', 100); touch('touchmove', 200)
-  expect(playback.detached).toBe(false)
-})
-
-it('offers return only after the playing position leaves view and hides it on scrolling back', () => {
-  act(() => root.render(createElement(Follow, {})))
-  const measure = host.querySelector('g')!
+  const measure = host.querySelector<SVGGElement>('g')!
   let top = 100
   vi.spyOn(measure, 'getBoundingClientRect').mockImplementation(() => new DOMRect(20, top, 120, 40))
-  act(() => host.querySelector('section')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, bubbles: true })))
-  expect(playback.detached).toBe(true)
+  act(() => playback.updateVisibility())
   expect(playback.showResumeFollow).toBe(false)
   top = -100
   act(() => window.dispatchEvent(new Event('scroll')))
   expect(playback.showResumeFollow).toBe(true)
+  act(() => playback.resumeFollow())
+  expect(follow).toHaveBeenCalledWith(measure)
   top = 100
   act(() => host.querySelector('section')!.dispatchEvent(new Event('scroll', { bubbles: false })))
   expect(playback.showResumeFollow).toBe(false)
-  expect(playback.followingRef.current).toBe(false)
-  // Playback can move to another row even when the reader stops scrolling.
   top = window.innerHeight + 20
   act(() => playback.updateVisibility())
   expect(playback.showResumeFollow).toBe(true)
