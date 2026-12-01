@@ -48,6 +48,7 @@ export type NativeProjection = { measures: NativeMeasure[]; glyphs: NativeGlyph[
 export type NativeModelOptions = { semantics?: ScoreSemantics; includeBass?: boolean; textMeasurer: TextMeasurer; fixedDo?: boolean; transpose?: number; tempoScale?: number; displayLyrics?: LyricsByEvent; expandedDisplay?: boolean; minimumNoteGap?: number }
 
 export function numberedPitch(token: string, shift = 0): NativePitch {
+  if (token === 'X') return { degree: 'X', accidental: '', octave: 0 }
   const match = /^([0-7])([#b=]*)([ed]*)/.exec(token)
   return { degree: match?.[1] ?? '0', accidental: (match?.[2] ?? '').replaceAll('#', '♯').replaceAll('b', '♭').replaceAll('=', '♮'), octave: match?.[1] === '0' ? 0 : [...(match?.[3] ?? '')].reduce((value, char) => value + (char === 'e' ? 1 : -1), shift) }
 }
@@ -151,7 +152,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
         }
         const append = (tokens: string[], beats: number, writtenBeats: number, slot: number, segment: number, sustain: boolean) => {
           const pitches = tokens.map((token,index) => {
-            if (options.fixedDo && !token.startsWith('0')) {
+            if (options.fixedDo && token !== 'X' && !token.startsWith('0')) {
               const absolute = resolved!.get(event)![event.kind === 'tuplet' ? slot : index]!
               return nativeDisplayPitch(fixedDoPitch(absolute,options.transpose))
             }
@@ -169,7 +170,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
           const glyphMarks = segment === 0 && slot === 0 ? marks : []
           const glyphGraces = segment === 0 && slot === 0 ? graces : []
           const glyphAnnotations = segment === 0 && slot === 0 ? [event.chord, event.text, event.expression, event.sectionLabelBreakAfter ? event.sectionLabel : undefined].filter((value): value is string => Boolean(value)) : []
-          const pitchWidth = sustain ? 2 * (nativeStyle.music * .2) + (nativeStyle.music * .09) : textWidth('0', nativeStyle.music, SCORE_NUMBER_FONT)
+          const pitchWidth = sustain ? 2 * (nativeStyle.music * .2) + (nativeStyle.music * .09) : textWidth(event.unpitched ? 'X' : '0', nativeStyle.music, SCORE_NUMBER_FONT)
           const accidentalWidth = sustain ? 0 : Math.max(0, ...pitches.map(pitch => nativeAccidentalAdvance(pitch.accidental, nativeStyle.music, options.textMeasurer)))
           const durationBase = 2 ** Math.floor(Math.log2(writtenBeats))
           const dotCount = Math.max(0, [1, 1.5, 1.75, 1.875].findIndex(ratio => Math.abs(writtenBeats / durationBase - ratio) < 1e-7))
@@ -248,7 +249,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
             let beats = Math.min(1, remaining)
             const fraction = remaining % 1
             if (segment === 0 && remaining >= 1 && event.kind !== 'rest' && [0.5, 0.75, 0.875].some(value => Math.abs(value - fraction) < 1e-7)) beats = 1 + fraction
-            append(event.pitches.length ? event.pitches : ['0'], beats, beats, 0, segment, event.kind !== 'rest' && (segment > 0 || sustains.has(event)))
+            append(event.unpitched ? ['X'] : event.pitches.length ? event.pitches : ['0'], beats, beats, 0, segment, event.kind !== 'rest' && (segment > 0 || sustains.has(event)))
             remaining -= beats; segment++
           }
         }

@@ -231,7 +231,7 @@ function validateBody(
     return token
   }
 
-  const addAtom = (token: Token, duration: number, atom: { kind: 'note' | 'rest' | 'harmony' | 'tuplet' }) => {
+  const addAtom = (token: Token, duration: number, atom: { kind: 'note' | 'rest' | 'unpitched' | 'harmony' | 'tuplet' }) => {
     firstMusicSeen = true
     for (const paren of parens) paren.atoms += 1
     if (unit.interludePendingBar) diagnostics.push(lineMessage(token, '不定长间奏必须独占一个小节位置'))
@@ -246,7 +246,7 @@ function validateBody(
       pendingSfz = null
     }
 
-    postfixTarget = atom.kind === 'rest' ? false : atom.kind
+    postfixTarget = atom.kind === 'rest' || atom.kind === 'unpitched' ? false : atom.kind
   }
 
   const handleBar = (token: Token) => {
@@ -499,7 +499,7 @@ function validateBody(
 
     if (token.kind === 'note') {
       applyInheritedSettings()
-      const match = /^(0|[1-7])([#b=]*)([ed]*)(\^*)(\.*)(~?)$/.exec(token.raw)
+      const match = /^(0|X|[1-7])([#b=]*)([ed]*)(\^*)(\.*)(~?)$/.exec(token.raw)
       if (!match) {
         rejectPendingSfz(token)
         diagnostics.push(lineMessage(token, `音符或时值后缀格式非法：${token.raw}`))
@@ -509,6 +509,9 @@ function validateBody(
       if (degree === '0') {
         if (accidental || octave || tie) diagnostics.push(lineMessage(token, '休止符不能使用音高修饰或延音'))
         addAtom(token, durationInBeats(parens.length, carets.length, dots.length), { kind: 'rest' })
+      } else if (degree === 'X') {
+        if (accidental || octave || tie) diagnostics.push(lineMessage(token, 'X 无固定音高，不能使用变音、八度或延音'))
+        addAtom(token, durationInBeats(parens.length, carets.length, dots.length), { kind: 'unpitched' })
       } else {
         const parsed = parsePitch(`${degree}${accidental}${octave}`)
         if (!parsed.pitch) {

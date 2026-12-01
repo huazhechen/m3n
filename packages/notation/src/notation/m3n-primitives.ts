@@ -48,7 +48,7 @@ export function durationInBeats(depth: number, carets: number, dots: number) {
 }
 
 export function parseM3NNote(token: string): ParsedM3NNote | null {
-  const match = /^(0|[1-7])([#b=]*)([ed]*)(\^*)(\.*)(~?)$/.exec(token)
+  const match = /^(0|X|[1-7])([#b=]*)([ed]*)(\^*)(\.*)(~?)$/.exec(token)
   if (!match) {
     return null
   }
@@ -59,7 +59,7 @@ export function parseM3NNote(token: string): ParsedM3NNote | null {
   const carets = match[4] ?? ''
   const dots = match[5] ?? ''
   const tie = match[6] ?? ''
-  if (degreeRaw === '0' && (accidentals || octave || tie)) return null
+  if ((degreeRaw === '0' || degreeRaw === 'X') && (accidentals || octave || tie)) return null
   if ((accidentals.includes('#') && accidentals.includes('b')) || (accidentals.includes('=') && accidentals !== '=')) return null
   if (accidentals.length > 2) return null
   if (octave.includes('e') && octave.includes('d')) return null

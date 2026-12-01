@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 119,
+  "sourceCount": 122,
   "sections": [
     {
       "id": "basics",
@@ -416,6 +416,22 @@
       "section": "instrumental",
       "group": "巴洛克快板与装饰音",
       "reason": "b小调高音旋律、十六分及三十二分音符、跨小节延音与两段反复"
+    },
+    {
+      "id": "sheng_mu_song",
+      "file": "sheng_mu_song_01.m3n",
+      "title": "圣母颂",
+      "section": "instrumental",
+      "group": "歌唱性旋律",
+      "reason": "古诺旋律图片节选、长音气息、附点及高低音区衔接"
+    },
+    {
+      "id": "tian_e",
+      "file": "tian_e_01.m3n",
+      "title": "天鹅",
+      "section": "instrumental",
+      "group": "歌唱性旋律",
+      "reason": "六拍子长线条、半音变化、连奏与渐强渐弱"
     },
     {
       "id": "cha_er_da_shi",
@@ -992,6 +1008,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "G调、附点与十六分切分、跨小节延音、分遍歌词及D.S.返回副歌接尾声"
+    },
+    {
+      "id": "fa_ru_xue",
+      "file": "fa_ru_xue_01.m3n",
+      "title": "发如雪",
+      "section": "pop",
+      "group": "当代流行歌曲",
+      "reason": "附点与密集节奏、低音区跳进、分遍结尾及说唱"
     }
   ],
   "edition": "第七十五版",

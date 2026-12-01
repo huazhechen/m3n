@@ -623,3 +623,27 @@ it.each(['tr', 'prall', 'fermata', 'breath'])('keeps upper %s ornaments clear of
     }
   }
 })
+
+it('engraves X on the middle line in either clef, independent of key or transposition', () => {
+  const { score } = analyzeM3N('{key=B}{4/4}\nN: X. (X) ((X X X X)) 1 | X^ X^ | X^^ |||\nB: X^^ | X^^ | X^^ |\nL: 甲乙丙丁戊己庚 | 辛壬 | 癸')
+  for (const transpose of [0, 5]) {
+    const projected = projectStaffDocument(score, transpose)
+    for (const measure of projected.measures) {
+      const model = createStaffMeasure(measure, true, true, measureText, .25)
+      const drawing = drawStaffMeasure(model, model.minimum + 80, 0)
+      const unpitched = model.entries.flatMap(lane => lane.flatMap(entry => entry.notes)).filter(note => note.prepared.item.event.unpitched)
+      expect(unpitched.length).toBeGreaterThan(0)
+      for (const note of unpitched) {
+        expect(note.prepared.head).toBe('noteheadXBlack')
+        expect(note.prepared.heads.map(head => head.y)).toEqual([staffMusicSize() * 1.5])
+        expect(note.prepared.symbols.filter(symbol => symbol.glyph.startsWith('accidental'))).toEqual([])
+      }
+      const geometry = new SvgGeometry(drawing, measureText)
+      for (const head of findAll(drawing, node => node.attributes.class === 'notehead')) {
+        const box = geometry.ink(head)
+        expect([box.left, box.right, box.top, box.bottom].every(Number.isFinite)).toBe(true)
+        expect(box.right).toBeGreaterThan(box.left)
+      }
+    }
+  }
+})

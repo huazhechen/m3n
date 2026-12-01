@@ -40,6 +40,7 @@ export function staffKey(raw: string) {
   while (fifths < -7) fifths += 12
   return ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'][fifths + 7]!
 }
+const unpitchedStaffKey = (staff: 'melody' | 'bass') => staff === 'bass' ? 'd/3' : 'b/4'
 const accidentalNames: Record<string, string> = { s: '#', f: 'b', ss: '##', x: '##', ff: 'bb', n: 'n' }
 /** A typed display projection. No source parsing, serialization, or input mutation. */
 export function projectStaffDocument(input: ScoreDocument, transpose = 0, includeBass = true, semantics?: ScoreSemantics): StaffDocument {
@@ -131,7 +132,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
             return transposed.letter.toUpperCase() + transposed.accidental
           }
           const chord = chordSymbol?.replace(/^[A-G][#b]*/, transposeChordNote).replace(/\/([A-G][#b]*)$/, (_, bass: string) => `/${transposeChordNote(bass)}`)
-          const item: StaffEvent = { id, event, pitches: event.pitches.map(p => pitch(p, event)), lyrics, onset, beats: event.beats, key: transposeKey(event.key), previousKey: transposeKey(previous), graces, chord }
+          const item: StaffEvent = { id, event, pitches: event.unpitched ? [{ key: unpitchedStaffKey(staff), accidental: '', explicit: false }] : event.pitches.map(p => pitch(p, event)), lyrics, onset, beats: event.beats, key: transposeKey(event.key), previousKey: transposeKey(previous), graces, chord }
           if (event.kind === 'tuplet' && event.tuplet) {
             const sung = new Map<number, number>()
             const byVerse = new Map<number, ScoreEventLyric[]>()

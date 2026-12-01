@@ -33,7 +33,7 @@ const m3nLanguage = StreamLanguage.define({
     if (stream.sol() && stream.match(/(?:N|B|C|L\d*):/)) return 'keyword'
     if (stream.peek() === '{') { stream.pos = m3nDirectiveEnd(stream.string, stream.pos); return 'attributeName' }
     if (stream.match(/\|+|:\|+|\|+:/)) return 'operator'
-    if (stream.match(/[0-7][#b=ed^.~]*/)) return 'number'
+    if (stream.match(/[0-7X][#b=ed^.~]*/)) return 'number'
     if (stream.match(/[()[\]{}]/)) return 'bracket'
     stream.next(); return null
   },

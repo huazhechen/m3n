@@ -120,3 +120,14 @@ it('announces an unmeasured interlude without adding a numbered bar', () => {
   expect(all(text)).toContain('间奏，小节数不定，播放跳过')
   expect(text.measures[2]!.label).toContain('第2小节')
 })
+
+it('announces unpitched X attacks and lyrics without inventing a pitch', () => {
+  for (const notationMode of ['movable', 'fixed', 'staff'] as const) {
+    const text = read('{key=F#}{4/4}\nN: X. (X) X^ |||\nL: 甲乙丙', { notationMode, transpose: 5 })
+    expect(text.measures[0]!.voices[0]!.compact).toBe('X X X')
+    const events = all(text)
+    expect(events.match(/无固定音高/g)).toHaveLength(3)
+    expect(events).toContain('歌词“甲”')
+    expect(events).not.toMatch(/音级|音高[A-G]|undefined|NaN/)
+  }
+})

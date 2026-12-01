@@ -127,7 +127,7 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
           const difference = absolute ? absoluteNumber(absolute) - absoluteNumber(`${base.pname}:${base.oct + event.octaveShift}:${base.accidGes ?? base.accid}`) : 0
           return `${difference > 0 ? '升'.repeat(difference) : '降'.repeat(-difference)}${degree}`
         })
-        compact.push(event.kind === 'rest' ? '0' : event.kind === 'chord' ? `（${digits.join('、')}）` : digits.join(' '))
+        compact.push(event.unpitched ? 'X' : event.kind === 'rest' ? '0' : event.kind === 'chord' ? `（${digits.join('、')}）` : digits.join(' '))
         const unit = event.meterUnit ?? document.meterUnit
         const previous = previousEvents.get(name)
         const info: string[] = [`第${number(offset * unit / 4 + 1)}拍`]
@@ -151,7 +151,8 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
         }
         const lyricRows = new Map<number, ScoreEventLyric[]>()
         for (const lyric of lyricsByEvent.get(event) ?? []) lyricRows.set(lyric.verseIndex, [...lyricRows.get(lyric.verseIndex) ?? [], lyric])
-        if (event.kind === 'rest') info.push('休止', duration(event.beats, unit).replace('音符', '休止符'))
+        if (event.unpitched) info.push('无固定音高', duration(event.beats, unit))
+        else if (event.kind === 'rest') info.push('休止', duration(event.beats, unit).replace('音符', '休止符'))
         else if (event.kind === 'tuplet') {
           let lyricSlot = 0
           info.push(`${event.tuplet?.num ?? event.pitches.length}连音，总时值${number(event.beats * unit / 4)}拍`, ...event.pitches.map((token, slot) => {

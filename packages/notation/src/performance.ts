@@ -142,7 +142,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
             markOrnament(tied.note)
             if (outgoing) next.set(pitch, { note: tied.note, target: tieTargets.get(xmlId) })
           }
-          if (event.kind !== 'rest') {
+          if (event.kind !== 'rest' && !event.unpitched) {
             // Preserve the old renderer's on-beat grace convention: short
             // acciaccaturas steal 1/16 quarter beat, appoggiaturas half the host.
             const graces = event.postfixes.flatMap(mark => {

@@ -13,6 +13,7 @@ font = TTFont(root / 'packages/numbered-notation/src/font-assets/Bravura.woff2')
 glyphs, cmap, units = font.getGlyphSet(), font.getBestCmap(), font['head'].unitsPerEm
 codes = {
     'gClef': 0xE050, 'fClef': 0xE062, 'brace': 0xE000,
+    'noteheadXBlack': 0xE0A9,
     'noteheadWhole': 0xE0A2, 'noteheadHalf': 0xE0A3, 'noteheadBlack': 0xE0A4,
     'accidentalFlat': 0xE260, 'accidentalNatural': 0xE261, 'accidentalSharp': 0xE262,
     'accidentalDoubleSharp': 0xE263, 'accidentalDoubleFlat': 0xE264,

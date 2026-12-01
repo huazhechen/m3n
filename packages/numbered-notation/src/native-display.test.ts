@@ -118,3 +118,19 @@ describe('native display options',()=>{
     expect(()=>layoutNativeScore(parseM3NDocument('N: 1 2 3 4 |'),{...options,...extra})).toThrow()
   })
 })
+
+it('engraves unpitched attacks as X with lyrics at every pitch display setting', () => {
+  const source = '{key=F#}{4/4}\nN: {8va}X. (X){/} ((X X X X)) 1 | X^^ |||\nL: 甲乙丙丁戊己庚 | 辛'
+  const document = parseM3NDocument(source)
+  for (const extra of [{}, { fixedDo: true, transpose: 7 }]) {
+    const layout = layoutNativeScore(document, { ...options, ...extra })
+    const attacks = layout.projection.glyphs.filter(glyph => glyph.event?.unpitched && !glyph.sustain)
+    expect(attacks).toHaveLength(7)
+    expect(attacks.every(glyph => glyph.pitches[0]?.degree === 'X' && glyph.pitches[0].octave === 0 && !glyph.pitches[0].accidental)).toBe(true)
+    expect(attacks.map(glyph => glyph.lyrics.get(0)?.texts.join(''))).toEqual(['甲', '乙', '丙', '丁', '戊', '己', '辛'])
+    expect(layout.projection.diagnostics).toEqual([])
+    const svg = NativeNumberedNotationScore.create(document).render({ ...options, ...extra }).join('')
+    const root = new DOMParser().parseFromString(svg, 'text/html')
+    expect([...root.querySelectorAll('g.note')].filter(node => node.textContent?.includes('X'))).toHaveLength(7)
+  }
+})

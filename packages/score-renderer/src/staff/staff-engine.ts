@@ -266,7 +266,7 @@ function prepareNote(item: StaffEvent, bass: boolean, accidentalState: Map<strin
   const { dur, dots } = staffDuration(item.beats), rest = item.event.kind === 'rest'
   const ys = rest ? [(staffMusicSize() * 1.5)] : item.pitches.map(p => staffPitchY(p.key, bass))
   const direction = grace || rest ? 1 : stemDirection(ys, hasLyrics)
-  const head: StaffGlyph = rest ? `rest${dur}` as StaffGlyph : dur === 1 ? 'noteheadWhole' : dur === 2 ? 'noteheadHalf' : 'noteheadBlack'
+  const head: StaffGlyph = rest ? `rest${dur}` as StaffGlyph : item.event.unpitched ? 'noteheadXBlack' : dur === 1 ? 'noteheadWhole' : dur === 2 ? 'noteheadHalf' : 'noteheadBlack'
   const size = (grace ? (style.music * style.graceRatio) : style.music) / STAFF_SCALE, headWidth = staffGlyphMetrics(head, size).right - staffGlyphMetrics(head, size).left
   const ordered = ys.map((y, index) => ({ y, index })).sort((a, b) => direction * (b.y - a.y))
   const heads: Head[] = ys.map(y => ({ x: 0, y }))
@@ -287,7 +287,7 @@ function prepareNote(item: StaffEvent, bass: boolean, accidentalState: Map<strin
   let left = Math.max(0, -Math.min(...heads.map(h => h.x)))
   let after = Math.max(...heads.map(h => h.x)) + headWidth
   const accidentalColumns: Array<{ x: number; top: number; bottom: number }> = []
-  if (!rest) for (const { y, index } of ordered) {
+  if (!rest && !item.event.unpitched) for (const { y, index } of ordered) {
     const pitch = item.pitches[index]!, identity = `${pitch.key[0]}/${pitch.key.split('/')[1]}`
     const defaultValue = alterations(key).includes(pitch.key[0]!) ? fifths(key) < 0 ? 'b' : '#' : ''
     const current = accidentalState.get(identity) ?? defaultValue, actual = pitch.accidental === 'n' ? '' : pitch.accidental

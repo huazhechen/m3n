@@ -6,6 +6,8 @@ export type ScoreEvent = {
   sourceStart: number
   sourceEnd: number
   kind: 'note' | 'chord' | 'rest' | 'tuplet'
+  /** Unpitched rhythmic attack: no pitches, but participates in lyric alignment. */
+  unpitched?: true
   pitches: string[]
   key: string
   /** Absolute key for each numbered playback pass, inherited until the next key directive. */

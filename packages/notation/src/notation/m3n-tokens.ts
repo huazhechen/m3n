@@ -22,7 +22,7 @@ export type M3NToken = {
 }
 
 const BAR_PATTERN = /^(?::\|\|\||:\|\|:|:\|\||\|\|:|\|\|\||\|\||\|)/
-const NOTE_PATTERN = /^[0-7][#b=ed^.~]*/
+const NOTE_PATTERN = /^[0-7X][#b=ed^.~]*/
 
 /** Tokenize source without assigning syntactic or musical meaning to tokens. */
 export function tokenizeM3N(source: string): M3NToken[] {
