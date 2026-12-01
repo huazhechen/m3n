@@ -22,7 +22,7 @@ describe('score document rules', () => {
       .map(diagnostic => diagnostic.messageArgs?.measure)).toEqual([2, 3])
   })
 
-  it.each(['', '||: '])('rejects an interior partial house even when it complements the repeat pickup (start: %s)', start => {
+  it.each(['', '||: '])('accepts partial houses that complement every repeat return and the final endpoint (start: %s)', start => {
     const source = [
       '{4/4}',
       `N: ${start}1 | 1 2 3 4 |`,
@@ -32,9 +32,7 @@ describe('score document rules', () => {
       'N: 4 5 6 :||{x4} |||',
     ].join('\n')
 
-    expect(validateScoreDocument(parseM3NDocument(source), { source })).toContainEqual(expect.objectContaining({
-      code: 'M3N_METER_INCOMPLETE_MIDDLE', messageArgs: expect.objectContaining({ measure: 3, actual: 3 }),
-    }))
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
   })
 
   it('does not pair incomplete measures across alternate endings', () => {
@@ -48,7 +46,9 @@ describe('score document rules', () => {
   })
   it('rejects complementary partial bars at D.S. and house boundaries', () => {
     const source = '{4/4}\nN: ||: 1 2 | 1 2 3 | {segno}1 | 1 2 3 4 |\n---V1\nN: 1 2 :||\n---V2\nN: 1 2 3 {ds} ||\n---V3\nN: 1 2 3 |\n---\nN: 1 | 1 2 3 4 | 1 2 |||'
-    expect(validateScoreDocument(parseM3NDocument(source), { source }).filter(d => d.code === 'M3N_METER_INCOMPLETE_MIDDLE')).toHaveLength(7)
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toContainEqual(expect.objectContaining({
+      code: 'M3N_METER_INCOMPLETE_MIDDLE', messageArgs: expect.objectContaining({ measure: 3, actual: 1 }),
+    }))
     const invalid = source.replace('1 2 3 {ds}', '1 2 {ds}')
     expect(validateScoreDocument(parseM3NDocument(invalid), { source: invalid }))
       .toContainEqual(expect.objectContaining({ code: 'M3N_METER_INCOMPLETE_MIDDLE' }))
@@ -58,6 +58,35 @@ describe('score document rules', () => {
   it('accepts a repeat moved after its pickup with the next pickup inside the first house', () => {
     const source = '{4/4}\nN: 1 |\n---\nN: ||: 2 3 4 5 |\n---V1\nN: 6 7 1 1 :||\n---V2\nN: 6 7 1 |||'
     expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+  })
+
+  it.each([
+    // Prelude into a pickup repeat, then a full-measure coda.
+    '{4/4}\nN: 1 2 3 4 | 1 2 3 ||\n---\nN: ||: 4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 4 |||',
+    // A globally complementary pickup survives independently closed repeats.
+    '{4/4}\nN: 1 | 1 2 3 4 | 1 2 3 ||\n---\nN: ||: 4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 4 | 1 2 3 |||',
+    // Different endings join the return pickup and the outgoing pickup.
+    '{4/4}\nN: 1 2 3 4 | 1 2 3 ||\n---\nN: ||: 4 | 1 2 3 4 |\n---V1\nN: 1 2 3 :||\n---V2\nN: 1 2 3 :||\n---\nN: 4 | 1 2 3 4 |||',
+    '{4/4}{order=A,A}\n===A\nN: 1 2 3 4 | 1 2 3 ||\n---\nN: ||: 4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 4 |||',
+    // Navigation sharing a repeat bar uses the same actual-visit check.
+    '{4/4}\nN: 1 2 | 1 2 3 4 | 1 2 {fine} :||\n---\nN: ||: 3 4 | 1 2 3 4 | 1 2 {dc} :|||',
+  ])('accepts complementary fragments on actual repeat entrances, returns and exits: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+  })
+
+  it.each([
+    // A valid return cannot excuse an incompatible exit.
+    '{4/4}\nN: 1 2 3 4 | 1 2 3 ||\n---\nN: ||: 4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 5 | 1 2 3 4 |||',
+    // Equal total beat lengths do not excuse different time signatures.
+    '{4/4}\nN: 1 2 3 4 | 1 2 3 ||\n---\nN: ||: {8/8}4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 4 |||',
+    // Two neighboring partials without a repeat boundary remain separate.
+    '{4/4}\nN: ||: 1 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 | 4 | 1 2 3 4 |||',
+    // A free-time interlude cannot be skipped when joining fragments.
+    '{4/4}\nN: 1 2 3 4 | 1 2 3 | {interlude} |\n---\nN: ||: 4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 4 |||',
+    // Named section boundaries do not join even when the next section repeats.
+    '{4/4}{order=A,B}\n===A\nN: 1 2 3 4 | 1 2 3 ||\n===B\nN: ||: 4 | 1 2 3 4 | 1 2 3 :||\n---\nN: 4 | 1 2 3 4 |||',
+  ])('rejects unmatched visits, meter changes and unrelated boundaries: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source }).some(d => d.code.startsWith('M3N_METER_'))).toBe(true)
   })
 
   it.each([

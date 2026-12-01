@@ -82,7 +82,8 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
   }
   // Only self-contained sections and plain repeat spans may close their own
   // pickup. A non-repeated prelude before a closed repeat may also close its own
-  // pickup. Never infer pairs from ordinary adjacency, navigation or houses.
+  // pickup. Additional joins at repeat boundaries are checked per visit below;
+  // ordinary adjacency, navigation or houses alone do not establish a pair.
   const paired = new Set<typeof values[number]>()
   const invalidRepeatBoundary = new Set<typeof values[number]>()
   const partial = (value: typeof values[number]) => value.actual > 0 && value.actual < value.expected && !equal(value.actual, value.expected)
@@ -117,13 +118,38 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
       }
     }
   }
-  const independentlyClosed = (value: typeof values[number]) => paired.has(value) && !invalidRepeatBoundary.has(value)
+  const structurallyClosed = (value: typeof values[number]) => paired.has(value) && !invalidRepeatBoundary.has(value)
   // With an itinerary, the printed last section may be revisited earlier.
   // Check the actual performance endpoints, not their physical page order.
   const ordered = document.order ? orderedMeasureIndexes(measures, document.order) : playbackMeasureIndexes(measures)
   const timed = ordered.map(index => values[index]!).filter(value => !value.measure.interlude)
   const first = timed[0]
   const last = timed.at(-1)
+  const endpointComplement = first && last && first !== last && partial(first) && partial(last)
+    && equal(first.expected, last.expected) && equal(first.actual + last.actual, first.expected)
+  // Split bars may join across a repeat entrance, return or exit. Check each
+  // actual visit: a valid return must not hide an incompatible final exit.
+  const joined = new Set<number>()
+  for (let position = 0; position + 1 < ordered.length; position += 1) {
+    const left = values[ordered[position]!]!, right = values[ordered[position + 1]!]!
+    if (joined.has(position) || left.measure.interlude || right.measure.interlude) continue
+    if (left.measure.right !== 'rptend' && right.measure.left !== 'rptstart') continue
+    if (document.order && left.measure.sectionName !== right.measure.sectionName) continue
+    const leftEvent = left.measure.events[0], rightEvent = right.measure.events[0]
+    if ((leftEvent?.meterCount ?? document.meterCount) !== (rightEvent?.meterCount ?? document.meterCount)
+      || (leftEvent?.meterUnit ?? document.meterUnit) !== (rightEvent?.meterUnit ?? document.meterUnit)) continue
+    if (!partial(left) || !partial(right) || !equal(left.actual + right.actual, left.expected)) continue
+    joined.add(position)
+    joined.add(position + 1)
+  }
+  const routeClosed = new Set(timed.filter(partial))
+  for (const [position, index] of ordered.entries()) {
+    const value = values[index]!
+    if (joined.has(position) || structurallyClosed(value)) continue
+    if (endpointComplement && (position === 0 || position === ordered.length - 1)) continue
+    routeClosed.delete(value)
+  }
+  const independentlyClosed = (value: typeof values[number]) => structurallyClosed(value) || routeClosed.has(value)
   const interior = new Set(timed.slice(1, -1))
   for (const value of values) {
     if (independentlyClosed(value)) continue

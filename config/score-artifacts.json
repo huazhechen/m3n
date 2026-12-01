@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "983ffecb9c77e45c82e748eeb4b9875e0e99b7615a9af8795b409f59dc6b68ba",
+  "rendererSha256": "f8b63b10ecea7fafcdd7a9e6f3e5da3f00f1fb368ec081ebe5601065bfaf7f0e",
   "fontManifestSha256": "45c91c3b26c5a4f8fdd60d59166bb0128319c492cd55593d5a81d23f47dab740",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -285,7 +285,7 @@
       "fontSha256": "552e84135cad6d428859c524e0fb11fa7c2d4681012ba9c9705245b913753944"
     },
     "src/scores/ren_shi_jian_01.m3n": {
-      "sourceSha256": "1297484bbbffdcbf5c9ccc480460fc20b118c46cc6800e9128bff251f5778e92",
+      "sourceSha256": "52abdb1b109e2612a29cc4696b114c35d607f53d11bc0561fcee4ac0d9e929be",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "552e84135cad6d428859c524e0fb11fa7c2d4681012ba9c9705245b913753944"
     },
@@ -365,7 +365,7 @@
       "fontSha256": "552e84135cad6d428859c524e0fb11fa7c2d4681012ba9c9705245b913753944"
     },
     "src/scores/tong_hua_zhen_01.m3n": {
-      "sourceSha256": "4374382136fc6fcb90489085e7e2fb72f22797bd19a49309e4ae4b28ed46517a",
+      "sourceSha256": "a440a125008aba4c18c6d2b648d5649cd05324186a16a937f58fae19892f3b89",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "552e84135cad6d428859c524e0fb11fa7c2d4681012ba9c9705245b913753944"
     },
