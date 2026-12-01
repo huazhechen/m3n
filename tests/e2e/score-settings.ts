@@ -1,11 +1,12 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { waitForEditor } from './editor-state'
 
 export async function openScoreSettings(page: Page, kind: 'reading' | 'playback' = 'reading') {
   const loading = page.getByRole('button', { name: '后台加载', exact: true })
   if (await loading.isVisible()) await page.keyboard.press('Escape')
   await waitForEditor(page, true)
-  const reader = await page.locator('.reader-top-nav').count() > 0
+  const reader = /\/(?:scores|works)\/[^/]+\/?$/.test(new URL(page.url()).pathname)
+  if (reader) await expect(page.locator('.reader-top-nav')).toBeVisible()
   const label = reader ? (kind === 'reading' ? '更多乐谱操作' : '播放设置') : '乐谱设置'
   const panel = page.getByRole('dialog', { name: label, exact: true })
   if (!await panel.isVisible()) {

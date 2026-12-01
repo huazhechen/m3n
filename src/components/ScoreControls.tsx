@@ -16,6 +16,7 @@ type ScoreControlsProps = {
   contained?: boolean
   immersive?: boolean
   readingControlsTarget?: HTMLElement | null
+  pagingControlTarget?: HTMLElement | null
   isPlaying: boolean
   isLoading: boolean
   progress: number
@@ -136,7 +137,7 @@ export function ScoreControls(props: ScoreControlsProps) {
     </div>
     {!props.playbackOnly && <>
       <div ref={settingsRef} id={settingsId} popover="auto" role="dialog" aria-label={settingsLabel} className="control-settings-popover" onToggle={event => setSettingsOpen(event.newState === 'open')}>
-        <div className="control-settings-header"><strong>{settingsLabel}</strong><button type="button" className="control-button" aria-label={`关闭${settingsLabel}`} onClick={() => settingsRef.current?.hidePopover()}>×</button></div>
+        {!readerControls && <div className="control-settings-header"><strong>{settingsLabel}</strong><button type="button" className="control-button" aria-label={`关闭${settingsLabel}`} onClick={() => settingsRef.current?.hidePopover()}>×</button></div>}
         <div className="control-sliders">
       <PlaybackSpeedControl bpm={props.bpm} onChange={props.onBpmChange} onReset={props.onResetBpm} />
       {!readerControls && <ScoreWidthControl width={props.width} onChange={props.onWidthChange} onReset={props.onResetWidth} />}
@@ -144,19 +145,19 @@ export function ScoreControls(props: ScoreControlsProps) {
         </div>
         <div className={`control-options${readerControls ? ' playback-options' : ''}`}>
           <button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
-          <ScoreControlIcon name="metronome" /><span>节拍器</span>
+          <ScoreControlIcon name="metronome" /><span>随谱节拍器</span>{readerControls && <span className="playback-switch-track" aria-hidden="true" />}
         </button>
       <button type="button" aria-label={`选择音色，当前${selectedTone.label}`} aria-haspopup="dialog" aria-busy={props.toneLoading || undefined} title="选择音色" className="control-button tone-selector" onClick={() => {
         toneDialogRef.current?.showModal()
         toneDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
       }}>
-        <ScoreControlIcon name={props.tone} /><span>{selectedTone.label}</span>
+        <ScoreControlIcon name={props.tone} />{readerControls && <span>音色</span>}<span className={readerControls ? "playback-option-value" : undefined}>{selectedTone.label}</span>
       </button>
       {!readerControls && readingOptions}
       <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading} onClick={() => {
         keyDialogRef.current?.showModal()
         keyDialogRef.current?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
-      }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>调号</span></button>
+      }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>调号</span>{readerControls && <span className="playback-option-value">{selectedKeyLabel} 调</span>}</button>
         </div>
     {(props.toneLoading || props.toneError) && <div className="control-tone-status" role="status">{props.toneError || `正在加载${selectedTone.label}音色…`}{props.toneError && <button type="button" className="control-button" onClick={props.onToneRetry}>重试加载音色</button>}</div>}
         {!readerControls && notationDialog}
@@ -168,9 +169,12 @@ export function ScoreControls(props: ScoreControlsProps) {
   </div>
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
+    {props.pagingControlTarget && createPortal(<button type="button" className="action-button reader-paging-toggle" role="switch" aria-label="分页" aria-checked={props.paged} title={props.paged ? '切换为连续浏览' : '切换为分页浏览'} onClick={() => props.onPagedChange(!props.paged)}>
+      {props.paged ? <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M5 2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM7 6v2h6V6ZM7 10v2h6v-2ZM7 14v2h4v-2Z" /><path d="M18 6h3v16H7v-1" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg> : <ScoreControlIcon name="paged" />}
+      <span className="nav-action-label">分页</span>
+    </button>, props.pagingControlTarget)}
     {props.readingControlsTarget && createPortal(<ReaderSettings
       width={props.width} onWidthChange={props.onWidthChange}
-      paged={props.paged} onPagedChange={props.onPagedChange}
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
     />, props.readingControlsTarget)}

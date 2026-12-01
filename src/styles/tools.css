@@ -71,3 +71,24 @@
 .practice-history li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .4rem; font-variant-numeric: tabular-nums; }
 
 .metronome-panel { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+
+/* Reader dialog uses compact controls; the standalone tool keeps its scale. */
+.reader-metronome-dialog { width: min(340px, calc(100vw - 32px)); padding: 12px; background: #fff; font-size: var(--ui-text); }
+.reader-metronome-dialog .transpose-dialog-header { margin-bottom: 4px; }
+.reader-metronome-dialog .transpose-dialog-header h2 { font-size: 1em; }
+.reader-metronome-dialog .metronome-tempo { flex: none; min-height: 0; gap: 12px; margin: 8px 0; }
+.reader-metronome-dialog .metronome-tempo output { font-size: 2.5em; }
+.reader-metronome-dialog .metronome-tempo-value span { font-size: .75em; }
+.reader-metronome-dialog .metronome-tempo-step { flex: none; align-self: center; width: var(--ui-control-size); min-width: var(--ui-control-size); height: var(--ui-control-size); min-height: var(--ui-control-size); border: 1px solid #d3dfd9; border-radius: 6px; font-size: 1.3em; }
+.reader-metronome-dialog .metronome-slider { gap: 0; font-size: 1em; font-weight: 500; }
+.reader-metronome-dialog .metronome-slider input { height: var(--ui-control-size); }
+.reader-metronome-dialog .metronome-meters { gap: 4px; margin: 4px 0; }
+.reader-metronome-dialog .metronome-meters button { min-height: var(--ui-control-size); border-radius: 6px; }
+.reader-metronome-dialog .metronome-beats { gap: 4px; margin: 6px 0; }
+.reader-metronome-dialog .metronome-beats button { min-height: var(--ui-control-size); padding: 4px 0; font-size: 1em; border-radius: 6px; }
+.reader-metronome-dialog .metronome-beats button span { display: inline; margin-left: 4px; font-size: .85em; }
+.reader-metronome-dialog .metronome-start { min-height: var(--ui-control-size); margin: 6px 0; font-size: 1em; border-radius: 6px; }
+.reader-metronome-dialog .practice-totals { gap: 12px; padding-top: 8px; margin-top: 6px; font-size: .85em; }
+.reader-metronome-dialog .practice-totals strong { font-size: 1.25em; }
+.reader-metronome-dialog .practice-history { margin-top: 6px; font-size: .85em; }
+.reader-metronome-dialog .practice-history summary { line-height: var(--ui-control-size); }

@@ -1485,7 +1485,7 @@ a.action-button {
 
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
   main {
-    width: min(100vw - 32px, var(--ui-content-width));
+    width: min(100vw - 18px, var(--ui-content-width));
     padding-top: var(--ui-space);
   }
 
@@ -1772,7 +1772,7 @@ main[data-reader-immersive] .reader-corner-controls { top: 16px; }
 main.score-reader-page,
 main.score-library-page,
 main.score-reader-page:has(> .score-reader .score-paper[data-viewport-paged="true"]) {
-  width: min(var(--ui-content-width), calc(100vw - 32px));
+  width: min(var(--ui-content-width), calc(100vw - 18px));
 }
 main.score-reader-page:not([data-reader-immersive]) {
   padding-bottom: calc(var(--ui-control-size) + var(--ui-space) * 2 + 24px + env(safe-area-inset-bottom));
@@ -1819,3 +1819,14 @@ main.score-reader-page:not([data-reader-immersive]) {
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
   .top-nav nav, .top-nav .score-reader-actions { gap: 0; }
 }
+
+.reader-paging-action { display: flex; }
+.reader-top-nav .reader-paging-toggle[aria-checked="true"] { color: #176e6e; }
+
+/* Navigation gutters do not reduce the score's available drawing width. */
+.top-nav { margin-inline: 7px; }
+.library-page-header .library-toolbar { margin-inline: 7px; }
+.home-page .top-nav nav a, .home-page .top-nav .action-button {
+  border-color: #cfd3ca; background: #fff;
+}
+.home-page .top-nav nav { gap: var(--ui-space); }

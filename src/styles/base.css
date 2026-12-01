@@ -63,7 +63,7 @@ textarea {
 }
 
 main {
-  width: min(var(--ui-content-width), calc(100vw - 32px));
+  width: min(var(--ui-content-width), calc(100vw - 18px));
   margin: 0 auto;
   padding: var(--ui-space) 0 48px;
 }

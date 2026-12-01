@@ -118,10 +118,6 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 .export-content > .resource-loading-progress { margin: 8px 20px; }
 
 .transport-slider { min-width: 0; }
-.reader-metronome-dialog .metronome-tempo { min-height: 7rem; }
-.reader-metronome-dialog .metronome-tempo output { font-size: clamp(3rem, 12vmin, 5rem); }
-.reader-metronome-dialog .practice-totals strong { font-size: 1.25rem; }
-
 .audio-controls[data-reader-controls] {
   --ui-transport-width: 460px;
   width: min(var(--ui-transport-width), calc(100vw - 32px));
@@ -129,9 +125,31 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 }
 .playback-options {
   --option-scale: 1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 @media (pointer: coarse) {
   .audio-controls[data-reader-controls], .score-reader-page { --ui-control-size: clamp(44px, calc(100vmin / 16), 48px); }
 }
+
+.audio-controls[data-reader-controls] .control-settings-popover {
+  width: min(320px, calc(100vw - 32px)); padding: 10px;
+  right: max(16px, calc((100vw - 460px) / 2));
+  bottom: calc(24px + var(--ui-control-size) + var(--ui-space) * 2 + env(safe-area-inset-bottom));
+  border-radius: 10px;
+}
+.playback-options {
+  grid-template-columns: minmax(0, 1fr); gap: 2px;
+  padding-top: 8px; border-top: 1px solid #e2e7df;
+}
+.playback-options .control-button {
+  flex-direction: row; justify-content: flex-start; gap: 10px;
+  padding: 4px 8px; min-height: var(--ui-control-size); font-size: var(--ui-text); line-height: 1.4;
+  border-color: transparent; background: transparent; font-weight: 500;
+}
+.playback-options .control-button:hover { background: #edf2ee; }
+.playback-option-value { margin-left: auto; color: #627b74; }
+.audio-controls .playback-options [role="switch"][aria-checked="true"] { background: transparent; color: #315b5d; border-color: transparent; }
+.playback-switch-track { position: relative; width: 30px; height: 18px; margin-left: auto; border-radius: 9px; background: #cdd8d0; }
+.playback-switch-track::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+[aria-checked="true"] .playback-switch-track { background: #176e6e; }
+[aria-checked="true"] .playback-switch-track::after { left: 14px; }

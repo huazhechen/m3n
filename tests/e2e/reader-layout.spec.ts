@@ -18,11 +18,18 @@ test('reader groups navigation, reading settings and playback without overlap', 
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
   await expect(header.getByRole('link', { name: '返回乐谱库', exact: true })).toHaveAttribute('href', '/scores')
-  await expect(header.getByRole('button')).toHaveCount(2)
+  await expect(header.locator('button')).toHaveCount(3)
   expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   for (const button of await header.getByRole('button').all()) expect(await button.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   await expect(header.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
   await expect(transport.getByRole('button', { name: '沉浸浏览', exact: true })).toHaveCount(0)
+  const pagination = header.getByRole('switch', { name: '分页', exact: true })
+  await expect(pagination).toHaveAttribute('aria-checked', 'false')
+  await pagination.click()
+  await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', 'paged')
+  await expect(pagination).toHaveAttribute('aria-checked', 'true')
+  await pagination.click()
+  await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', 'continuous')
   await page.getByRole('button', { name: '更多', exact: true }).click()
   const more = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(more.getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
@@ -32,7 +39,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await openScoreSettings(page)
   const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toBeVisible()
-  await expect(reading.getByRole('switch', { name: '分页', exact: true })).toBeVisible()
+  await expect(reading.getByRole('switch', { name: '分页', exact: true })).toHaveCount(0)
   await expect(reading.getByRole('button', { name: /^选择音色/ })).toHaveCount(0)
   await expect(more).toBeVisible()
   await expect(page.getByRole('dialog', { name: '阅读设置', exact: true })).toHaveCount(0)
@@ -59,7 +66,9 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await expect(playback.getByRole('switch', { name: '节拍器', exact: true })).toBeVisible()
   await expect(playback.getByRole('slider', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(playback.getByRole('switch', { name: '分页', exact: true })).toHaveCount(0)
-  await playback.getByRole('button', { name: '关闭播放设置', exact: true }).click()
+  await expect(playback.locator('.control-settings-header')).toHaveCount(0)
+  expect((await playback.boundingBox())!.height).toBeLessThan(240)
+  await page.keyboard.press('Escape')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -67,6 +76,11 @@ test('reader groups navigation, reading settings and playback without overlap', 
       const bounds = (await bar.boundingBox())!
       expect(bounds.x).toBeGreaterThanOrEqual(16)
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 16)
+    }
+    if (width === 320 || width === 390) {
+      const scoreBounds = (await page.locator('.score-reader').boundingBox())!
+      expect(scoreBounds.x).toBe(9)
+      expect(scoreBounds.width).toBe(width - 18)
     }
     const playerBounds = (await transport.boundingBox())!
     expect(844 - playerBounds.y - playerBounds.height).toBeGreaterThanOrEqual(16)
@@ -124,12 +138,35 @@ test('home and library share the flat navigation style and side margins', async 
       expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
       for (const action of await header.locator('nav a, nav button').all()) {
         const style = await action.evaluate(element => ({ shadow: getComputedStyle(element).boxShadow, border: getComputedStyle(element).borderTopColor }))
-        expect(style).toEqual({ shadow: 'none', border: 'rgba(0, 0, 0, 0)' })
+        expect(style.shadow).toBe('none')
+        expect(style.border).toBe(path === '/' ? 'rgb(207, 211, 202)' : 'rgba(0, 0, 0, 0)')
       }
       const bounds = (await header.boundingBox())!
       expect(bounds.x).toBeGreaterThanOrEqual(16)
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 16)
       await page.screenshot({ path: info.outputPath(`${path === '/' ? 'home' : 'library'}-header-${width}.png`) })
     }
+  }
+})
+
+
+test('reader metronome dialog stays compact at desktop and phone sizes', async ({ page }, info) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.getByRole('button', { name: '节拍器', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: '节拍器设置', exact: true })
+    const bounds = (await dialog.boundingBox())!
+    expect(bounds.width).toBeLessThanOrEqual(340)
+    expect(bounds.height).toBeLessThan(540)
+    const step = (await dialog.getByRole('button', { name: '速度增加 1 BPM', exact: true }).boundingBox())!
+    expect(step.height).toBeLessThanOrEqual(48)
+    const bpm = Number(await dialog.getByLabel('当前速度').textContent())
+    await dialog.getByRole('button', { name: '速度增加 1 BPM', exact: true }).click()
+    await expect(dialog.getByLabel('当前速度')).toHaveText(String(bpm + 1))
+    await page.screenshot({ path: info.outputPath(`compact-metronome-${width}.png`) })
+    await page.keyboard.press('Escape')
+    await openScoreSettings(page, 'playback')
+    await page.screenshot({ path: info.outputPath(`compact-playback-${width}.png`) })
+    await page.keyboard.press('Escape')
   }
 })

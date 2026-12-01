@@ -26,6 +26,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const metronomeDialogRef = useRef<HTMLDialogElement>(null)
   const metronomeTitleId = useId()
   const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
+  const [pagingControlTarget, setPagingControlTarget] = useState<HTMLDivElement | null>(null)
   const moreId = useId()
   const moreRef = useRef<HTMLDivElement>(null)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -111,6 +112,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
       <TopNav {...navProps} readerTitle={result.title || score?.title || '乐谱'} actions={<div className="score-reader-actions">
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" title="节拍器" onClick={() => metronomeDialogRef.current?.showModal()}><NavActionContent action="metronome" /></button>
 
+        <div ref={setPagingControlTarget} className="reader-paging-action" />
         <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
       <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
@@ -128,6 +130,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           readingControlsTarget={readingControlsTarget}
+          pagingControlTarget={pagingControlTarget}
           fitPagedToViewport
           scoreId={collection === 'works' ? `works:${slug}` : slug}
           scoreDocument={analysis.score} semantics={analysis.semantics}
