@@ -67,7 +67,13 @@ describe('native painted geometry', () => {
     for (const system of layout.systems) {
       const node = root.querySelector(`#m3n-system-${system.page + 1}-${system.index}`)!
       const ink = nativeSvgInk(node.outerHTML, measured)
-      expect(ink.top).toBeGreaterThanOrEqual(system.top - 0.001)
+      // Measure numbers reserve page-boundary ink separately from the row body.
+      const block = layout.verticalBlocks[layout.headerBlocks.length + system.index]!
+      const pageTop = system.top + Math.min(0, ...(block.boundaryInk ?? []).map(piece => piece.top))
+      expect(Number(node.getAttribute('data-m3n-top'))).toBeCloseTo(pageTop, 5)
+      expect(ink.top).toBeGreaterThanOrEqual(pageTop - 0.001)
+      for (const label of node.querySelectorAll('[data-m3n-role="measure-number"]')) label.parentElement!.parentElement!.remove()
+      expect(nativeSvgInk(node.outerHTML, measured).top).toBeGreaterThanOrEqual(system.top - 0.001)
       expect(ink.bottom).toBeLessThanOrEqual(system.bottom + 0.001)
     }
   })
