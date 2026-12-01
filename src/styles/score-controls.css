@@ -182,4 +182,6 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 
 /* The play control forms the capsule end, with no inner frame or inset. */
 .control-transport .playback-toggle { align-self: stretch; border: 0; border-radius: 999px 0 0 999px; }
+.control-transport .playback-toggle svg { transform: translateX(2px); }
+.control-transport .settings-toggle svg, .control-transport .metronome-toggle svg { transform: translateX(-2px); }
 .control-transport .control-button:focus-visible { outline-offset: -3px; }
