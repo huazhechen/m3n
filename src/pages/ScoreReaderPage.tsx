@@ -111,16 +111,16 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
       <TopNav {...navProps} readerTitle={result.title || score?.title || '乐谱'} actions={<div className="score-reader-actions">
+        <div ref={setReadingControlsTarget} className="reader-reading-controls" />
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
 
         <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
       <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
-        <div ref={setReadingControlsTarget} className="reader-menu-settings" />
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
-        <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>
         <Link to={basePath} aria-label="回到谱集"><NavActionIcon action="library" /><span>回到谱集</span></Link>
+        <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>
       </div>
       <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
         <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />

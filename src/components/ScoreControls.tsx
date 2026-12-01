@@ -156,7 +156,7 @@ export function ScoreControls(props: ScoreControlsProps) {
       <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading} onClick={() => {
         keyDialogRef.current?.showModal()
         keyDialogRef.current?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
-      }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>调号</span></button>
+      }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>移调</span></button>
         </div>
     {(props.toneLoading || props.toneError) && <div className="control-tone-status" role="status">{props.toneError || `正在加载${selectedTone.label}音色…`}{props.toneError && <button type="button" className="control-button" onClick={props.onToneRetry}>重试加载音色</button>}</div>}
         {!readerControls && notationDialog}

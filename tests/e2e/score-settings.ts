@@ -15,11 +15,14 @@ export async function openScoreSettings(page: Page, kind: 'reading' | 'playback'
 }
 
 export async function selectNotationMode(page: Page, label: '简谱' | '五线谱') {
-  await openScoreSettings(page)
+  await waitForEditor(page, true)
   if (await page.locator('.reader-top-nav').count()) {
-    await page.getByRole('group', { name: '记谱方式', exact: true }).getByRole('button', { name: label, exact: true }).click()
+    await page.keyboard.press('Escape')
+    const button = page.locator('.reader-top-nav').getByRole('button', { name: /^谱式，当前/ })
+    if (await button.getAttribute('aria-label') !== `谱式，当前${label}`) await button.click()
     return
   }
+  await openScoreSettings(page)
   await page.getByRole('button', { name: /^选择记谱方式，当前/ }).click()
   await page.getByRole('dialog', { name: '选择记谱方式', exact: true }).getByRole('button', { name: label, exact: true }).click()
 }
