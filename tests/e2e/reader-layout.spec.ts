@@ -78,6 +78,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
     expect(844 - playerBounds.y - playerBounds.height).toBeGreaterThanOrEqual(16)
     const immersion = page.locator('.score-reader').getByRole('button', { name: '沉浸浏览', exact: true })
     const before = (await immersion.boundingBox())!
+    const paperBefore = (await page.locator('.score-paper').boundingBox())!
     await immersion.click()
     await expect(transport).not.toBeVisible()
     await expect(header.getByRole('button', { name: '更多', exact: true })).not.toBeVisible()
@@ -85,7 +86,8 @@ test('reader groups navigation, reading settings and playback without overlap', 
     await expect(exit).toBeVisible()
     const after = (await exit.boundingBox())!
     expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1)
-    expect(after.y).toBeGreaterThanOrEqual(16)
+    const paperAfter = (await page.locator('.score-paper').boundingBox())!
+    expect(Math.abs((after.y - paperAfter.y) - (before.y - paperBefore.y))).toBeLessThanOrEqual(1)
     await exit.hover()
     expect(await exit.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, opacity: getComputedStyle(element).opacity, iconOpacity: getComputedStyle(element.querySelector('svg')!).opacity }))).toEqual({ background: 'rgba(0, 0, 0, 0)', opacity: '1', iconOpacity: '1' })
     await page.screenshot({ path: info.outputPath(`reader-immersive-${width}.png`) })
@@ -172,3 +174,32 @@ test('reader metronome dropdown stays compact and switches cleanly with More', a
     await page.keyboard.press('Escape')
   }
 })
+
+for (const touch of [false, true]) {
+  test.describe(`immersion alignment (${touch ? 'touch' : 'mouse'})`, () => {
+    test.use({ hasTouch: touch, isMobile: touch, viewport: { width: 390, height: 844 } })
+    test('keeps the corner control aligned with the score in both reading modes', async ({ page }) => {
+      const offset = () => page.evaluate(() => {
+        const button = document.querySelector('.reader-immersion-toggle')!.getBoundingClientRect()
+        const paper = document.querySelector('.score-paper')!.getBoundingClientRect()
+        return button.top - paper.top
+      })
+      for (const paged of [false, true]) {
+        if (paged) {
+          await openScoreSettings(page)
+          await page.getByRole('switch', { name: '分页', exact: true }).click()
+          await page.keyboard.press('Escape')
+          await expect(page.locator('.score-paper')).toHaveAttribute('data-viewport-paged', 'true')
+        }
+        await page.evaluate(() => scrollTo(0, 0))
+        await expect.poll(offset).toBeCloseTo(0, 0)
+        for (let cycle = 0; cycle < 2; cycle++) {
+          await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
+          await expect.poll(offset).toBeCloseTo(0, 0)
+          await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
+          await expect.poll(offset).toBeCloseTo(0, 0)
+        }
+      }
+    })
+  })
+}
