@@ -330,7 +330,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           const cls = `ending voltaBracket id-m3n-ending-${range.index}`
           const hookTop = staffMusicSize() / 4 * .5
           const labelInk = measureText(`${ending}.`, style.voltaLabel / scale)
-          const { hook: hookSize, inset: labelInset } = scoreVoltaLabelGeometry((labelInk.ascent + labelInk.descent) * scale, 'staff')
+          const { hook: hookSize, inset: labelInset } = scoreVoltaLabelGeometry((labelInk.ascent + labelInk.descent) * scale, 'staff', first)
           const hookLength = hookSize / scale
           node.children.push(element('g', { class: cls }, [
             ...(first ? [element('path', { class: 'm3n-ending-start-hook', d: `M${left} ${(hookTop + hookLength)} V${hookTop}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' })] : []),

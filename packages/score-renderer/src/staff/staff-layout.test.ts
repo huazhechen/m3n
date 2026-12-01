@@ -293,6 +293,28 @@ describe('staff layout contract', () => {
     })
     expect(system.edgePieces.every(piece => piece.gap === scoreLayoutConfig.staff.attachmentGap)).toBe(true)
   })
+  it('uses short unlabelled ending continuations while retaining music clearance', () => {
+    const score = analyzeM3N('{4/4}\nN: ||: 1 2 3 4 |\n---V1\nN: 1 2 3 4 :||{br}\n---V2\nN: 1 2 3 4 |{br}1e~ 1e 3e 4e |||').score
+    const document = projectStaffDocument(score), measure = textMeasurer()
+    const lines = planStaffLines(document, 640, false, measure, .25)
+    const systems = engraveStaffSystems(document, lines, 640, measure, .25, false)
+    const lengths: { labelled: boolean; length: number }[] = []
+    for (const system of systems) {
+      const geometry = new SvgGeometry(system.node, measure)
+      const music = findAll(system.node, n => hasClass(n, 'staff')).flatMap(n => geometry.pieces(n))
+      for (const ending of findAll(system.node, n => n.tagName === 'g' && hasClass(n, 'voltaBracket'))) {
+        const labelled = findAll(ending, n => hasClass(n, 'm3n-ending-start-hook')).length > 0
+        const closing = ending.children.find(n => n.tagName === 'path' && /M\S+ \S+ V/.test(n.attributes.d ?? '') && !hasClass(n, 'm3n-ending-start-hook'))!
+        const hook = geometry.ink(closing)
+        lengths.push({ labelled, length: hook.bottom - hook.top })
+        for (const a of geometry.pieces(ending)) for (const b of music) if (overlapsX(a, b))
+          expect(a.bottom).toBeLessThanOrEqual(b.top - scoreLayoutConfig.staff.attachmentGap / STAFF_SCALE + .001)
+      }
+    }
+    const continued = lengths.filter(h => !h.labelled)
+    expect(continued).toHaveLength(1)
+    expect(continued[0]!.length).toBeLessThan(Math.min(...lengths.filter(h => h.labelled).map(h => h.length)))
+  })
   it('keeps half the local lyric core gap between lyrics and the next row ending strokes', async () => {
     const score = analyzeM3N("{2/4}\nN: ||: 1 2 | {br}3 4 |\nL1: 春天花开\nL2: 秋天叶落\n---V1\nN: 5 6 :||\nL: 天空\n---V2\nN: 6 7 |||\nL: 大地").score
     const info = (await prepareStaffScore(score, { width: 720 })).layoutInfo()

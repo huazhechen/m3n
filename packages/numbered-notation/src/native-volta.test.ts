@@ -110,6 +110,33 @@ N: 1 2 3 4 |||`), { width: 640, paged, measureNumbers: true, textMeasurer: measu
     expect(middle[0]!.bottom - middle[0]!.top).toBeCloseTo(1.32, 4)
   })
 
+  it('uses a shorter closing hook on an unlabelled continuation and still clears its bar', () => {
+    const score = layoutNativeScore(parseM3NDocument('{4/4}\nN: ||: 1 2 3 4 |{br}\n---V1\nN: 1 2 3 4 |{br}1 2 3 4 :||{br}\n---V2\nN: 1 2 3 4 |||'), { width: 800, paged: false, textMeasurer: measurer })
+    const fragments = score.systems.flatMap(system => system.voltas ?? []).filter(v => v.ending === '1')
+    const opening = nativeSvgPieces(fragments[0]!.svg, measurer)
+    const closing = nativeSvgPieces(fragments[1]!.svg, measurer)
+    expect(closing).toHaveLength(2)
+    expect(closing[1]!.bottom - closing[1]!.top).toBeLessThan(opening[1]!.bottom - opening[1]!.top)
+    expect(fragments[1]!.top).toBeLessThan(fragments[0]!.top)
+    const system = score.systems.find(s => s.voltas?.includes(fragments[1]!))!
+    const index = system.measures.findIndex(m => m.source.ending === '1')
+    const bar = nativeMeasureBarPositions(system.measures, index).at(-1)!
+    expect(nativeBarInk(bar.kind, bar.x, 0, measurer).top - closing[1]!.bottom).toBeGreaterThanOrEqual(2 - .001)
+  })
+
+  it('raises a short continuation above high notes and their ties', () => {
+    const score = layout('1 2 3 4 | {br}(1eee~ 1eee) 3 4 5')
+    const system = score.systems.find(s => s.voltas?.some(v => v.ending === '1' && !v.svg.includes('<text')))!
+    const ending = nativeSvgPieces(system.voltas!.find(v => v.ending === '1')!.svg, measurer)
+    for (const relation of system.relationLayout!.values()) for (const a of ending)
+      for (const b of nativeSvgPieces(relation.svg, measurer)) {
+        if (a.right <= b.left || a.left >= b.right) continue
+        expect(a.bottom).toBeLessThanOrEqual(b.top - 2 + .001)
+      }
+    const high = system.measures[0]!.columns[0]!.glyphs[0]!
+    expect(ending[0]!.bottom).toBeLessThanOrEqual(-high.musicTop! - 2 + .001)
+  })
+
   it('anchors continuation fragments to the music body independently of lyric width', () => {
     const score = layoutNativeScore(parseM3NDocument('{4/4}\nN: ||: 1 2 3 4 |\n---V1\nN: 1 2 3 4 | {br}1 2 3 4 :||\nL: (春春)春春春 | (春春)春春春\n---V2\nN: 1 2 3 4 |||'), { width: 800, paged: false, textMeasurer: measurer })
     const system = score.systems.find(system => system.index > 0 && system.voltas?.some(fragment => fragment.ending === '1'))!

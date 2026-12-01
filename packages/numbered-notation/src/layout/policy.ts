@@ -75,8 +75,9 @@ export function scoreFixedVerticalSpacing(gap: number): ScoreVerticalSpacing {
   return { minimum: gap, comfortable: gap, maximum: gap }
 }
 
-/** Center label ink below the roof stroke, with explicit inner clearance. */
-export function scoreVoltaLabelGeometry(height: number, notation: 'numbered' | 'staff') {
+/** Labelled openings fit their ink; unlabelled continuations use a short hook. */
+export function scoreVoltaLabelGeometry(height: number, notation: 'numbered' | 'staff', labelled = true) {
+  if (!labelled) return { inset: 0, hook: scoreLayoutConfig.numbered.music / 4 }
   const style = scoreLayoutConfig[notation]
   const inset = Math.max(height * (style.voltaHookRatio - 1) / 2,
     style.voltaStroke / 2 + scoreLayoutConfig.page.symbolInnerGap)
