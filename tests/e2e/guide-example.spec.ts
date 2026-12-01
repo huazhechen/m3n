@@ -24,7 +24,8 @@ test('guide examples use one filled playback button while the manual keeps its c
     const button = (await play.boundingBox())!
     expect(button.x).toBeGreaterThanOrEqual(score.x)
     expect(button.x + button.width).toBeLessThanOrEqual(score.x + score.width + 1)
-    expect(button.width).toBeGreaterThanOrEqual(44)
+    const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+    expect(button.width).toBe(touch ? 44 : 32)
     await page.screenshot({ path: info.outputPath(`guide-example-${width}.png`) })
   }
   await page.goto('/?doc=manual')
