@@ -28,6 +28,10 @@
   -webkit-font-smoothing: antialiased;
 }
 
+:root[data-ios-standalone] {
+  --ui-safe-top: max(env(safe-area-inset-top, 0px), 24px);
+}
+
 @media (hover: hover) and (pointer: fine) {
   :root { --ui-control-min: 24px; --ui-control-max: 36px; }
 }

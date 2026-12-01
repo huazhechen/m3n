@@ -5,7 +5,9 @@ import './index.css'
 import App from './App.tsx'
 import { initializeCatalog, presetScores, preparePresetScores } from './lib/samples'
 import { readNotationMode } from './lib/renderer-settings'
+import { initializeStandaloneSafeArea } from './lib/standalone-safe-area'
 
+initializeStandaloneSafeArea()
 const catalogReady = initializeCatalog()
 const route = location.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, '').length)
 const reader = /^\/(scores|works)\/([^/]+)\/?$/.exec(route)

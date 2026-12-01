@@ -7,6 +7,7 @@ import { documentSections, searchForDocument, slugify } from '../lib/docs-naviga
 import { escapeTableCodePipes } from '../lib/markdown-table'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
 import { NotationEditor } from './NotationEditor'
+import { NavActionIcon } from './TopNav'
 
 type DocumentSource = {
   id: string
@@ -361,7 +362,7 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
           title="目录"
           onClick={() => setIsTocOpen((open) => !open)}
         >
-          ☰
+          <NavActionIcon action="more" />
         </button>
       </article>
     </div>

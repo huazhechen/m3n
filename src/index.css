@@ -1410,6 +1410,7 @@ a.action-button {
   z-index: 21;
   width: var(--ui-control-size);
   height: var(--ui-control-size);
+  padding: 0;
   border: 1px solid rgb(255 255 255 / 58%);
   border-radius: 50%;
   color: #ffffff;
@@ -1420,6 +1421,8 @@ a.action-button {
   place-items: center;
   backdrop-filter: blur(6px);
 }
+
+.doc-toc-toggle svg { display: block; width: var(--ui-icon-size); height: var(--ui-icon-size); }
 
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
   .book-layout {

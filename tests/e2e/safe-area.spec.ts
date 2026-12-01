@@ -3,6 +3,43 @@ import { openScoreSettings } from './score-settings'
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 1133, height: 744 } })
 
+for (const mode of ['ios-legacy', 'ios-display-mode', 'ios-browser', 'other-standalone'] as const) {
+  test(`status bar fallback is scoped to iOS home-screen windows (${mode})`, async ({ page }) => {
+    await page.addInitScript(mode => {
+      Object.defineProperty(navigator, 'userAgent', { value: mode === 'other-standalone' ? 'Android' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)' })
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 })
+      Object.defineProperty(navigator, 'standalone', { value: mode === 'ios-legacy' })
+      const original = window.matchMedia.bind(window)
+      window.matchMedia = query => {
+        const result = original(query)
+        if (query === '(display-mode: standalone)') Object.defineProperty(result, 'matches', { value: mode === 'ios-display-mode' || mode === 'other-standalone' })
+        return result
+      }
+    }, mode)
+    await page.goto('/')
+    const standalone = mode === 'ios-legacy' || mode === 'ios-display-mode'
+    expect(await page.locator('html').getAttribute('data-ios-standalone') !== null).toBe(standalone)
+    const safeTop = await page.evaluate(() => getComputedStyle(document.body, '::before').height)
+    expect(safeTop).toBe(standalone ? '24px' : '0px')
+    const header = page.locator('.top-nav')
+    if (standalone) {
+      expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual(24)
+      await page.evaluate(() => scrollTo(0, 500))
+      await expect.poll(async () => (await header.boundingBox())!.y).toBe(24)
+    }
+    if (mode === 'ios-legacy') {
+      await page.goto('/?doc=guide')
+      const toggle = page.getByRole('button', { name: '目录', exact: true })
+      const button = (await toggle.boundingBox())!
+      const icon = (await toggle.locator('svg').boundingBox())!
+      expect(Math.abs(icon.x + icon.width / 2 - button.x - button.width / 2)).toBeLessThan(.5)
+      expect(Math.abs(icon.y + icon.height / 2 - button.y - button.height / 2)).toBeLessThan(.5)
+      await toggle.click()
+      await expect(page.locator('#docs-toc')).toBeVisible()
+    }
+  })
+}
+
 test('safe areas keep navigation, menus and playback clear without adding both margins', async ({ page }) => {
   await page.addInitScript(() => {
     // Chromium has no device status bar. Exercise the same CSS variables with
