@@ -95,6 +95,7 @@ test('reader prepares rendering and embedded fonts before a slow source package 
       ['Barlow Semi Condensed', 'Bravura'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
     )).toBe(true)
     await expect.poll(() => requests.some(url => /width-measurement-.*\.js$/.test(url))).toBe(true)
+    await expect.poll(() => requests.some(url => /staff-score-.*\.js$/.test(url))).toBe(true)
     await expect(page.locator('.score-paper svg')).toHaveCount(0)
     expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)|score-fonts\.bin|fontkit/.test(url))).toEqual([])
   } finally { release() }

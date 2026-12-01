@@ -120,3 +120,28 @@ test('a failed staff module permits numbered notation and recovers after reload'
   await expect(page.locator('.score-paper g.staff').first()).toBeVisible()
   await expect(page.locator('.render-message')).toHaveCount(0)
 })
+
+
+test('preloads staff in the editor without delaying numbered rendering or repeating the download', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const staffModules = /\/(?:staff-score|staff-engine)[^/]*\.js$/
+  const requests: string[] = []
+  page.on('request', request => { if (staffModules.test(request.url())) requests.push(request.url()) })
+  await page.route(staffModules, async route => { await held; await route.continue() })
+  try {
+    await page.goto('/editor')
+    await waitForEditor(page)
+    await page.getByLabel('M3N source').fill('{title="预加载验证"}{4/4}\nN: 1 2 3 4 |||')
+    await expect(page.locator('.score-paper g.note')).toHaveCount(4)
+    await expect.poll(() => requests.length).toBe(1)
+    await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)
+    const response = page.waitForResponse(staffModules)
+    release()
+    await (await response).finished()
+    await selectNotationMode(page, '五线谱')
+    await expect(page.locator('.score-paper g.staff').first()).toBeVisible()
+    expect(requests).toHaveLength(1)
+    await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)
+  } finally { release() }
+})

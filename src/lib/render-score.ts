@@ -118,13 +118,18 @@ function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
   return staffResourcesRequest
 }
 
-/** Start independent display resources while the score source is still loading. */
+function prepareStaffResources() {
+  return Promise.all([loadStaffResources(), import('@m3n/score-renderer/staff-measurement')])
+}
+
+/** Prepare both notations early without making numbered display wait for staff. */
 export async function prepareScoreRendering(notationMode: NotationMode = 'movable') {
+  const staff = prepareStaffResources()
+  const selected = notationMode === 'staff' ? staff : Promise.all([import('@m3n/numbered-notation'), import('@m3n/numbered-notation/width-measurement')])
+  if (notationMode !== 'staff') void staff.catch(() => {})
   await Promise.all([
     import('@m3n/numbered-notation/fonts').then(fonts => fonts.prepareNumberedNotationFonts(undefined, { systemCjk: true })),
-    ...(notationMode === 'staff'
-      ? [loadStaffResources(), import('@m3n/score-renderer/staff-measurement')]
-      : [import('@m3n/numbered-notation'), import('@m3n/numbered-notation/width-measurement')]),
+    selected,
   ])
 }
 
@@ -165,6 +170,8 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
     if (input.autoWidth) target.dataset.selectedWidth = String(width)
     return { message, width }
   }
+  // Also cover editors and embedded scores that do not use reader-route preparation.
+  if (input.notationMode !== 'staff') void prepareStaffResources().catch(() => {})
   input.onPhase?.('loading-library')
   const fonts = async () => {
     const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
