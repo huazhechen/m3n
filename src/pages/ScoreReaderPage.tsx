@@ -119,6 +119,8 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <div ref={setReadingControlsTarget} className="reader-menu-settings" />
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
+        <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>
+        <Link to={basePath} aria-label="回到谱集"><NavActionIcon action="library" /><span>回到谱集</span></Link>
       </div>
       <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
         <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />

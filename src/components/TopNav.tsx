@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { buildVersion } from '../lib/build-version'
 
 const navActions = {
+  home: { label: '主页', path: 'm3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7' },
   more: { label: '更多', path: 'M4 6h16M4 12h16M4 18h16' },
   reading: { label: '阅读设置', path: 'M4 5h7v15H4ZM14 5h6v15h-6M7 9h1m-1 4h1m9-4h1m-1 4h1' },
   metronome: { label: '节拍器', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },

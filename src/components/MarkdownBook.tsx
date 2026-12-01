@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { documentSections, searchForDocument, slugify } from '../lib/docs-navigation'
 import { escapeTableCodePipes } from '../lib/markdown-table'
+import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
 import { NotationEditor } from './NotationEditor'
 
 type DocumentSource = {
@@ -24,14 +25,21 @@ type MarkdownBookProps = {
 
 const DocumentScoreWidth = createContext(800)
 const DocumentCornerPlayback = createContext(false)
+const DocumentNotation = createContext<{ mode: NotationMode; onChange: (mode: NotationMode) => void }>({ mode: 'movable', onChange: () => {} })
+
+function MarkdownTitle(props: ComponentPropsWithoutRef<'h1'>) {
+  const { mode: selected, onChange } = useContext(DocumentNotation)
+  return <div className="document-title-row"><h1 {...props} /><div className="document-notation-selector" role="group" aria-label="文档示例谱式">{NOTATION_MODES.map(mode => <button key={mode.value} type="button" aria-pressed={selected === mode.value} onClick={() => onChange(mode.value)}>{mode.label}</button>)}</div></div>
+}
 
 function MarkdownCode(props: ComponentPropsWithoutRef<'code'>) {
   const previewWidth = useContext(DocumentScoreWidth)
   const cornerPlayback = useContext(DocumentCornerPlayback)
+  const { mode: notationMode } = useContext(DocumentNotation)
   const className = props.className ?? ''
   const value = String(props.children ?? '').replace(/\n$/, '')
   if (className.includes('language-m3n')) {
-    return <div className="document-example"><NotationEditor embedded playbackOnly cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={value} /><Link className="action-button" to="/editor" state={{ exampleSource: value }}>在编辑器试改</Link></div>
+    return <div className="document-example"><NotationEditor embedded playbackOnly notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={value} /><Link className="action-button" to="/editor" state={{ exampleSource: value }}>在编辑器试改</Link></div>
   }
   return <code className={className}>{props.children}</code>
 }
@@ -55,6 +63,15 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
   const activeHeadingIdRef = useRef('')
   const articleRef = useRef<HTMLElement>(null)
   const [scoreWidth, setScoreWidth] = useState(800)
+  const [notationMode, setNotationMode] = useState<NotationMode>(() => {
+    try { return localStorage.getItem('m3n:document-notation-mode') === 'staff' ? 'staff' : 'movable' }
+    catch { return 'movable' }
+  })
+  const changeNotationMode = useCallback((mode: NotationMode) => {
+    setNotationMode(mode)
+    try { localStorage.setItem('m3n:document-notation-mode', mode) } catch { /* Storage is optional. */ }
+  }, [])
+  const notationSettings = useMemo(() => ({ mode: notationMode, onChange: changeNotationMode }), [notationMode, changeNotationMode])
   useEffect(() => {
     const article = articleRef.current
     if (!article) return
@@ -221,6 +238,7 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
   }, [documentGroups, selectDocument])
 
   const markdownComponents = useMemo(() => ({
+    h1: MarkdownTitle,
     h2(props: ComponentPropsWithoutRef<'h2'>) {
       const title = String(props.children ?? '')
       const heading = activeDocumentHeadings.find((candidate) => candidate.title === title)
@@ -321,6 +339,7 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
         </nav>
       </aside>
       <article ref={articleRef} className="markdown-panel">
+          <DocumentNotation.Provider value={notationSettings}>
           <DocumentScoreWidth.Provider value={scoreWidth}>
           <DocumentCornerPlayback.Provider value={activeDocument.id === 'guide'}>
           <ReactMarkdown
@@ -331,6 +350,7 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
           </ReactMarkdown>
           </DocumentCornerPlayback.Provider>
           </DocumentScoreWidth.Provider>
+          </DocumentNotation.Provider>
         <button
           ref={tocToggleRef}
           type="button"

@@ -1,3 +1,4 @@
+import type { NotationMode } from '../lib/renderer-settings'
 import { EditorSplit } from './EditorSplit'
 import { MOBILE_LAYOUT_QUERY } from '../lib/responsive-layout'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -23,6 +24,7 @@ type NotationEditorProps = {
   embedded?: boolean
   playbackOnly?: boolean
   cornerPlayback?: boolean
+  notationMode?: NotationMode
   previewWidth?: number
   draftScope?: string
   scoreId?: string
@@ -35,6 +37,7 @@ export function NotationEditor({
   embedded = false,
   playbackOnly = false,
   cornerPlayback = false,
+  notationMode,
   previewWidth,
   scoreId,
   draftScope,
@@ -168,6 +171,7 @@ export function NotationEditor({
           compact={embedded}
           playbackOnly={playbackOnly}
           cornerPlayback={cornerPlayback}
+          notationMode={notationMode}
           previewWidth={previewWidth}
           autoSearchWidth={embedded}
           isSourceUpdating={isAnalyzing || isComposing}

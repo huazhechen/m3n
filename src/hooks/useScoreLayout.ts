@@ -16,6 +16,7 @@ type ScoreLayoutOptions = {
   systemCjk: boolean
   compact: boolean
   playbackOnly: boolean
+  notationMode?: NotationMode
   previewWidth?: number
   autoSearchWidth: boolean
   fitPagedToViewport: boolean
@@ -35,7 +36,7 @@ function queryScoreElement(paper: HTMLElement | null, xmlId: string) {
 }
 
 /** Own one displayed score and discard stale async render results. */
-export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
+export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
   const zoomRef = useRef<ReturnType<typeof attachScoreZoom> | null>(null)
   const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
@@ -57,7 +58,8 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
   const hasRenderedRef = useRef(false)
   const manualWidthRef = useRef(false)
   const autoWidthSelectionRef = useRef<{ scoreDocument: ScoreDocument; settings: string; width: number } | null>(null)
-  const [notationMode, setNotationMode] = useState<NotationMode>(() => playbackOnly ? 'movable' : readNotationMode())
+  const [storedNotationMode, setNotationMode] = useState<NotationMode>(() => playbackOnly ? 'movable' : readNotationMode())
+  const notationMode = suppliedNotationMode ?? storedNotationMode
   const defaultWidth = DEFAULT_SCORE_WIDTH
   const [layoutWidth, setLayoutWidth] = useState(defaultWidth)
   const [renderMode, setRenderMode] = useState<RenderMode>(compact ? 'continuous' : readRenderMode())

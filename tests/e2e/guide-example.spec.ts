@@ -30,3 +30,35 @@ test('guide examples use one filled playback button while the manual keeps its c
   await page.goto('/?doc=manual')
   await expect(page.locator('.document-example').first().locator('.control-transport')).toBeVisible()
 })
+
+
+test('one notation choice updates all document examples and persists across guide and manual', async ({ page }, info) => {
+  await page.goto('/?doc=guide')
+  const selector = page.getByRole('group', { name: '文档示例谱式', exact: true })
+  const papers = page.locator('.document-example .score-paper')
+  await expect(selector.getByRole('button', { name: '简谱', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(papers.first().locator('svg').first()).toBeAttached()
+  const source = await page.locator('.document-example').first().getByLabel('M3N source').textContent()
+  await selector.getByRole('button', { name: '五线谱', exact: true }).click()
+  await expect.poll(() => papers.evaluateAll(elements => elements.length > 1 && elements.every(element => (element as HTMLElement).dataset.notation === 'staff'))).toBe(true)
+  await expect(papers.first().locator('g.staff').first()).toBeAttached()
+  expect(await page.locator('.document-example').first().getByLabel('M3N source').textContent()).toBe(source)
+  await page.getByRole('link', { name: 'M3N 手册', exact: true }).first().click()
+  await expect(page).toHaveURL(/doc=manual/)
+  await expect(selector.getByRole('button', { name: '五线谱', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(papers.first().locator('g.staff').first()).toBeAttached()
+  await page.reload()
+  await expect(selector.getByRole('button', { name: '五线谱', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(papers.first().locator('g.staff').first()).toBeAttached()
+  await selector.getByRole('button', { name: '简谱', exact: true }).click()
+  await expect.poll(() => papers.evaluateAll(elements => elements.length > 1 && elements.every(element => (element as HTMLElement).dataset.notation === 'numbered'))).toBe(true)
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await selector.scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const heading = (await page.locator('.document-title-row h1').boundingBox())!
+    const buttons = (await selector.boundingBox())!
+    expect(buttons.x >= heading.x + heading.width || buttons.y >= heading.y + heading.height).toBe(true)
+    await page.screenshot({ path: info.outputPath(`document-notation-${width}.png`) })
+  }
+})

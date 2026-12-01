@@ -4,7 +4,7 @@ import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { CONTINUOUS_READER_WIDTH, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { CONTINUOUS_READER_WIDTH, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
@@ -21,6 +21,7 @@ type ScoreRendererProps = {
   compact?: boolean
   playbackOnly?: boolean
   cornerPlayback?: boolean
+  notationMode?: NotationMode
   containedControls?: boolean
   previewWidth?: number
   /** Disable for editable sources so content changes preserve the chosen width. */
@@ -50,6 +51,7 @@ export function ScoreRenderer({
   compact = false,
   playbackOnly = false,
   cornerPlayback = false,
+  notationMode: suppliedNotationMode,
   containedControls = false,
   previewWidth,
   autoSearchWidth = true,
@@ -78,7 +80,7 @@ export function ScoreRenderer({
   })
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
-    paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
+    paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 

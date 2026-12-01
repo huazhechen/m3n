@@ -34,6 +34,8 @@ test('reader groups navigation, reading settings and playback without overlap', 
   const more = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(more.getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
   await expect(more.getByRole('link', { name: '编辑', exact: true })).toHaveAttribute('href', '/editor/local-reader-layout')
+  await expect(more.getByRole('link', { name: '回到主页', exact: true })).toHaveAttribute('href', '/')
+  await expect(more.getByRole('link', { name: '回到谱集', exact: true })).toHaveAttribute('href', '/scores')
   await page.keyboard.press('Escape')
   await expect(more).not.toBeVisible()
   await openScoreSettings(page)
@@ -295,4 +297,15 @@ test('playback speed preserves the original tempo and never redraws either notat
       await page.keyboard.press('Escape')
     }
   }
+})
+
+
+test('reader More links return to the collection and homepage', async ({ page }) => {
+  await openScoreSettings(page)
+  await page.getByRole('link', { name: '回到谱集', exact: true }).click()
+  await expect(page).toHaveURL(/\/scores$/)
+  await page.goto('/scores/local-reader-layout')
+  await openScoreSettings(page)
+  await page.getByRole('link', { name: '回到主页', exact: true }).click()
+  await expect(page).toHaveURL('/')
 })
