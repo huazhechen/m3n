@@ -181,30 +181,30 @@ export function ScoresPage() {
   const scores = useMemo(
     () => {
       const matching = cards.filter(card => matchesScoreSearch(card, query))
-      return view === 'alphabetical' ? favoriteFirst(matching, favorites) : matching
+      return favoriteFirst(matching, favorites)
     },
-    [cards, query, view, favorites],
+    [cards, query, favorites],
   )
   const groups = useMemo(() => {
     const grouped = new Map<string, { initial: string; title: string; order: number; items: ScoreCardData[] }>()
     for (const card of scores) {
-      const isFavoriteGroup = view === 'alphabetical' && favorites.has(card.key)
+      const isFavoriteGroup = favorites.has(card.key)
       const initial = isFavoriteGroup ? '★' : card.isLocal ? '☆' : categorized ? card.category?.id ?? 'other' : scoreTitleInitial(card.titleSortKey)
       const title = isFavoriteGroup ? '收藏' : card.isLocal ? '本地作品' : categorized ? card.category?.title ?? '其他曲目' : initial
-      const order = card.isLocal ? -1 : card.category?.order ?? Number.MAX_SAFE_INTEGER
+      const order = isFavoriteGroup ? -2 : card.isLocal ? -1 : card.category?.order ?? Number.MAX_SAFE_INTEGER
       const group = grouped.get(initial) ?? { initial, title, order, items: [] }
       group.items.push(card)
       grouped.set(initial, group)
     }
     const result = [...grouped.values()]
     if (categorized) {
-      for (const group of result) if (group.initial !== '☆') {
+      for (const group of result) if (group.initial !== '☆' && group.initial !== '★') {
         group.items.sort((a, b) => (a.category?.itemOrder ?? Number.MAX_SAFE_INTEGER) - (b.category?.itemOrder ?? Number.MAX_SAFE_INTEGER))
       }
       result.sort((a, b) => a.order - b.order)
     }
     return result
-  }, [scores, categorized, view, favorites])
+  }, [scores, categorized, favorites])
   const showIndex = view === 'alphabetical' && groups.length >= 3 && scores.length >= 12
   useEffect(() => {
     setLocalScores(listLocalScores())
