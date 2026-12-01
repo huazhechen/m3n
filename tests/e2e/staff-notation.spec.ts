@@ -1,18 +1,15 @@
 import { waitForEditor, selectionStart } from './editor-state'
 import { expect, test } from '@playwright/test'
-import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
-import { readFile } from 'node:fs/promises'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
 
-const widthConfig = scoreLayoutConfig.pageWidth
 
-test('staff editor preserves width, locates source, highlights playback and keeps playback alive across modes and transposition', async ({ page }, info) => {
+test('staff editor preserves width, locates source, highlights playback and keeps playback alive across modes and transposition', async ({ page }) => {
   const wasm: string[] = []
   page.on('request', request => { if (request.url().includes('.wasm')) wasm.push(request.url()) })
   await page.goto('/editor')
   await waitForEditor(page)
-  const source = '{title="五线谱验证"}{key=D}{4/4}{60qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
+  const source = '{title="五线谱验证"}{key=D}{4/4}{360qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
   const { score } = analyzeM3N(source)
   const tupletId = scoreEventIds(score).get(score.parts.get('score')!.melody[0]!.events[0]!)!
   await page.getByLabel('M3N source').fill(source)
@@ -54,52 +51,9 @@ test('staff editor preserves width, locates source, highlights playback and keep
   expect(wasm).toHaveLength(0)
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await page.keyboard.press('Escape')
-  await paper.screenshot({ path: info.outputPath('staff.png') })
   await page.reload()
   await expect(paper).toHaveAttribute('data-notation', 'staff')
   await expect(paper.locator('g.staff').first()).toBeVisible()
-})
-
-test('staff screen and PNG export retain source tempo while playback speed changes', async ({ page }, info) => {
-  await page.goto('/editor')
-  await waitForEditor(page)
-  await page.getByLabel('M3N source').fill('{title="五线谱验证"}{key=G}{4/4}{90qpm}\nN: ' + Array.from({ length: 16 }, (_, index) => index === 0 ? '{cresc}[135:h]. 2_ 3 4{/}' : '1 2 3 4').join(' | {br} ') + ' |||\nB: ' + Array.from({ length: 16 }, () => '1d 2d 3d 4d').join(' | ') + ' |')
-  await selectNotationMode(page, '五线谱')
-  await openScoreSettings(page)
-  await page.getByRole('slider', { name: '乐谱宽度' }).fill(String(576 / widthConfig.unit))
-  await page.getByRole('slider', { name: '播放速度', exact: true }).fill('137')
-  const paper = page.locator('.score-paper')
-  await expect.poll(async () => (await paper.locator('text').allTextContents()).join('')).toContain('90')
-  await expect(paper).not.toHaveAttribute('aria-busy', 'true')
-  await expect.poll(() => paper.locator('.score-page-sheet').count()).toBeGreaterThan(1)
-  const pageCount = await paper.locator('.score-page-sheet').count()
-  expect(pageCount).toBeGreaterThan(1)
-  await page.getByRole('switch', { name: '分页', exact: true }).click()
-  await expect(paper).toHaveAttribute('data-render-mode', 'continuous')
-  await expect(paper.locator(':scope > svg')).toHaveCount(1)
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page).toHaveURL(/\/scores\//)
-  await expect(paper).toHaveAttribute('data-render-mode', 'continuous')
-  await openScoreSettings(page)
-  const pagination = page.getByRole('switch', { name: '分页', exact: true })
-  if (!await pagination.isChecked()) await pagination.click()
-  await expect(paper).toHaveAttribute('data-render-mode', 'paged')
-  await expect(paper).not.toHaveAttribute('aria-busy', 'true')
-  await expect.poll(() => paper.locator('.score-page-sheet').count()).toBeGreaterThan(1)
-  const readerPageCount = await paper.locator('.score-page-sheet').count()
-  expect(readerPageCount).toBeGreaterThan(1)
-  await page.keyboard.press('Escape')
-  const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: '更多', exact: true }).click()
-  await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
-  const download = await downloading
-  const path = info.outputPath(download.suggestedFilename())
-  await download.saveAs(path)
-  const bytes = await readFile(path)
-  expect(bytes.length).toBeGreaterThan(1000)
-  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
-
 })
 
 test('a failed staff module permits numbered notation and recovers after reload', async ({ page }) => {

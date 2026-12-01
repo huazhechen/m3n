@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('library search and sorting stay above group headings after scrolling and resizing', async ({ page }, info) => {
+test('library search and sorting stay above group headings after scrolling and resizing', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('m3n:library-view', 'category')
     localStorage.setItem('m3n:local-scores', JSON.stringify(Array.from({ length: 40 }, (_, index) => ({
@@ -11,7 +11,7 @@ test('library search and sorting stay above group headings after scrolling and r
   await page.goto('/scores')
   const search = page.getByRole('searchbox', { name: '搜索乐谱', exact: true })
   const header = page.locator('.library-page-header')
-  for (const width of [390, 1280, 320]) {
+  for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 844 })
     await search.fill('置顶测试')
     await expect(page.locator('.is-local-card')).toHaveCount(40)
@@ -29,24 +29,22 @@ test('library search and sorting stay above group headings after scrolling and r
     expect(input.y + input.height).toBeLessThanOrEqual(band.y + band.height)
     const visibleHeading = page.locator('.library-group-heading').first()
     expect((await visibleHeading.boundingBox())!.y).toBeGreaterThanOrEqual(band.y + band.height)
-    await page.screenshot({ path: info.outputPath(`library-sticky-${width}.png`) })
     await search.fill('置顶测试 01')
     await expect(page.locator('.is-local-card')).toHaveCount(1)
     await expect(search).toBeInViewport()
     await page.getByRole('button', { name: '切换曲库展示方式', exact: true }).click()
     await expect(search).toHaveValue('置顶测试 01')
     await expect(page.locator('.is-local-card')).toHaveCount(1)
-    // Restore grouped browsing before the next viewport audit.
-    await page.evaluate(() => localStorage.setItem('m3n:library-view', 'category'))
-    await page.reload()
+    // Restore grouped browsing through the same control without reloading the catalog.
+    await page.getByRole('button', { name: '切换曲库展示方式', exact: true }).click()
   }
 })
 
 test.describe('tablet library', () => {
   test.use({ hasTouch: true, isMobile: true })
-  test('keeps the title visible and the search controls aligned right on touch screens', async ({ page }, info) => {
+  test('keeps the title visible and the search controls aligned right on touch screens', async ({ page }) => {
     await page.goto('/scores')
-    for (const width of [768, 1024, 1180, 390, 320]) {
+    for (const width of [1180, 320]) {
       await page.setViewportSize({ width, height: 820 })
       const header = page.locator('.library-page-header')
       const title = (await header.getByRole('heading', { name: '乐谱库', exact: true }).boundingBox())!
@@ -61,7 +59,6 @@ test.describe('tablet library', () => {
       expect(Math.abs(search.x + search.width + 8 - sort.x)).toBeLessThan(1)
       expect(title.x + title.width <= actions.x || title.y + title.height <= actions.y).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await page.screenshot({ path: info.outputPath(`library-touch-${width}.png`) })
     }
   })
 })

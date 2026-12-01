@@ -13,7 +13,7 @@ async function ready(page: Page) {
   await expect(page.locator('.control-tone-status')).toHaveCount(0)
 }
 
-test('download has progress, cancellation and retry on a narrow screen', async ({ page }, info) => {
+test('download has progress, cancellation and retry on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/scores/huan_le_song_01')
   // Hold the selected sample download before its response headers arrive.
@@ -26,7 +26,6 @@ test('download has progress, cancellation and retry on a narrow screen', async (
   const dialog = page.getByRole('dialog', { name: '加载钢琴音色', exact: true })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('progressbar', { name: '音色下载进度' })).not.toHaveAttribute('value')
-  await dialog.screenshot({ path: info.outputPath('tone-download-mobile.png') })
   await dialog.getByRole('button', { name: '取消加载' }).click()
   await ready(page)
   release()
@@ -48,7 +47,7 @@ test('download has progress, cancellation and retry on a narrow screen', async (
 async function auditFinalOutput(page: Page) {
   await page.addInitScript(() => {
     const NativeNode = window.AudioWorkletNode
-    const audit = { peak: 0, rms: 0, limiters: 0 }
+    const audit = { peak: 0, rms: 0, limiters: 0, samples: 0 }
     Object.assign(window, { loudnessAudit: audit })
     window.AudioWorkletNode = class extends NativeNode {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
@@ -62,6 +61,7 @@ async function auditFinalOutput(page: Page) {
         const timer = window.setInterval(() => {
           if (context.state === 'closed') { clearInterval(timer); return }
           analyser.getFloatTimeDomainData(samples)
+          audit.samples++
           audit.peak = Math.max(audit.peak, ...samples.map(Math.abs))
           audit.rms = Math.max(audit.rms, Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length))
         }, 10)
@@ -75,7 +75,7 @@ async function startAuditedPlayback(page: Page) {
   await expect(page.locator('.score-paper .is-playing-measure').first()).toBeAttached()
   await page.evaluate(() => {
     const audit = Reflect.get(window, 'loudnessAudit')
-    audit.peak = 0; audit.rms = 0
+    audit.peak = 0; audit.rms = 0; audit.samples = 0
   })
 }
 
@@ -84,31 +84,18 @@ for (const label of ['合成', '钢琴']) {
     await auditFinalOutput(page)
     await page.goto('/editor')
     await waitForEditor(page)
-    await page.getByLabel('M3N source').fill('{title="音频输出"}{key=C}{4/4}{180qpm}\nN: 1^^ | 1^^ |||')
-    await expect(page.locator('.score-paper')).toContainText('音频输出')
+    await page.getByLabel('M3N source').fill('{title="密集和弦"}{key=C}{4/4}{360qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |')
     await waitForEditor(page)
+    await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
     await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
     if (label !== '合成') { await selectTone(page, label); await ready(page) }
     await startAuditedPlayback(page)
-    await expect.poll(() => page.evaluate(() => (window as Window & { loudnessAudit?: { rms: number } }).loudnessAudit!.rms)).toBeGreaterThan(0.005)
-    const audit = await page.evaluate(() => (window as Window & { loudnessAudit?: { peak: number; limiters: number } }).loudnessAudit!)
-    console.log(`${label} output`, JSON.stringify(audit))
-    expect(audit.limiters).toBe(1)
-    expect(audit.peak).toBeLessThanOrEqual(0.941)
-    {
-      // Exercise both the synthesized and sampled output paths.
-      await page.getByRole('button', { name: '暂停', exact: true }).click()
-      await page.getByLabel('M3N source').fill('{title="密集和弦"}{key=C}{4/4}{180qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |')
-      await waitForEditor(page)
-      await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
-      await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
-      await startAuditedPlayback(page)
-      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.005)
-      await page.waitForTimeout(1500)
-      const dense = await page.evaluate(() => Reflect.get(window, 'loudnessAudit'))
-      console.log(`${label} dense output`, JSON.stringify(dense))
-      expect(dense.peak).toBeLessThanOrEqual(0.941)
-      await page.getByRole('button', { name: '暂停', exact: true }).click()
-    }
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.005)
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').samples)).toBeGreaterThanOrEqual(25)
+    const dense = await page.evaluate(() => Reflect.get(window, 'loudnessAudit'))
+    console.log(`${label} dense output`, JSON.stringify(dense))
+    expect(dense.limiters).toBe(1)
+    expect(dense.peak).toBeLessThanOrEqual(0.941)
+    await page.getByRole('button', { name: '暂停', exact: true }).click()
   })
 }

@@ -79,15 +79,18 @@ if (mode === 'offline') {
     const buildEnv = { VITE_BASE_URL: '/' }
     if (process.env.M3N_E2E_PACKAGES_READY === '1') {
       run(process.execPath, ['tools/build-web.mjs', '--outDir', `.tmp/playwright-dist-${port}`], buildEnv)
-    } else npm('build', ['--', '--outDir', `.tmp/playwright-dist-${port}`], buildEnv)
+    } else {
+      npm('build:packages')
+      run(process.execPath, ['tools/build-web.mjs', '--outDir', `.tmp/playwright-dist-${port}`], buildEnv)
+    }
   }
   const playwright = args => run(process.execPath,
     [fileURLToPath(import.meta.resolve('@playwright/test/cli')), 'test', ...args], env)
   // Bound native font caches without restarting Chromium and the static
   // preview for every tiny file. Each batch still uses fresh test contexts.
   const files = readdirSync(resolve(root, 'tests/e2e')).filter(file => file.endsWith('.spec.ts')).sort()
-  for (let index = 0; index < files.length; index += 3) {
-    playwright([...files.slice(index, index + 3).map(file => `tests/e2e/${file}`), '--workers=1'])
+  for (let index = 0; index < files.length; index += 6) {
+    playwright([...files.slice(index, index + 6).map(file => `tests/e2e/${file}`), '--workers=1'])
   }
 } else if (mode === 'integration') {
   const port = process.env.M3N_E2E_PORT ?? '4173'

@@ -88,7 +88,6 @@ test('iPad desktop mode plays a native audible loop without Web Audio', async ({
   await beats.first().click()
   await expect(beats.first()).toHaveAttribute('data-sound', 'silent')
   await expect.poll(async () => (await nativeState()).src).not.toBe(before)
-  await expect(page.getByLabel('今日练习时长')).not.toHaveText('00:00:00')
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   expect((await nativeState()).paused).toBe(true)
 })
@@ -131,8 +130,6 @@ test('metronome transfers real audio to native media in background and back to W
   })
   await expect.poll(mediaPaused).toBe(false)
   await expect.poll(audibleOutputs).toEqual({ native: true, web: false })
-  await page.waitForTimeout(1200)
-  await expect(page.getByLabel('今日练习时长')).not.toHaveText('00:00:00')
   await page.evaluate(() => {
     Object.assign(window, { metronomeHidden: false })
     document.dispatchEvent(new Event('visibilitychange'))

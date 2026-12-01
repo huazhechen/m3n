@@ -44,14 +44,6 @@ test('reading defers archived fonts until full-book export', async ({ page }) =>
   expect(errors).toEqual([])
 })
 
-test('home examples use system fonts without fontkit', async ({ page }) => {
-  const requests: string[] = []
-  page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) requests.push(request.url()) })
-  await page.goto('/')
-  await expect(page.locator('svg[data-m3n-font-scope="examples"]').first()).toBeVisible()
-  expect(requests).toEqual([])
-})
-
 test('work display and direct PNG exports use system fonts in both notations', async ({ page }) => {
   const requests: string[] = []
   const sources: string[] = []

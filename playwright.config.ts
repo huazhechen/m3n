@@ -17,6 +17,7 @@ export default defineConfig({
     browserName,
     launchOptions: browserName === 'chromium' ? chromiumLaunchOptions({ heapMb: lowMemory ? 192 : 384, lowMemory }) : undefined,
     headless: true,
+    screenshot: 'only-on-failure',
   },
   webServer: {
     command: `${process.env.M3N_E2E_SKIP_BUILD === '1' ? '' : `VITE_BASE_URL=/ npm run build -- --outDir ${previewOutput} && `}node tools/serve-built-web.mjs --root=${previewOutput} --port=${previewPort}`,

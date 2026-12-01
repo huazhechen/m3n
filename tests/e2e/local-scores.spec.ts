@@ -37,7 +37,7 @@ test('recovers the latest draft after reload without file actions or a save noti
   await expect(page.getByRole('status', { name: '草稿保存状态' })).toHaveCount(0)
   await expect(page.locator('.editor-header-right button')).toHaveText(['还原原谱', '格式化', '保存', '分享'])
   await expect(page.getByLabel('导入 M3N 文件')).toHaveCount(0)
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 844 })
     for (const name of ['还原原谱', '格式化', '保存', '分享']) {
       const button = page.getByRole('button', { name, exact: true })

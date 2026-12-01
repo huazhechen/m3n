@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 
-test('editor provides highlighting, completions, diagnostic navigation and keyboard resizing', async ({ page }, info) => {
+test('editor provides highlighting, completions, diagnostic navigation and keyboard resizing', async ({ page }) => {
   await page.goto('/editor')
   await waitForEditor(page)
   const editor = page.getByRole('textbox', { name: 'M3N source', exact: true })
@@ -31,10 +31,9 @@ test('editor provides highlighting, completions, diagnostic navigation and keybo
   await editor.press('Home')
   for (let index = 0; index < 4; index++) await editor.press('ArrowRight')
   await expect(page.locator('.cm-matchingBracket')).toHaveCount(2)
-  await page.screenshot({ path: info.outputPath('editor-desktop.png') })
 })
 
-test('mobile editor switches panes without losing input; catalog fills and filters the viewport', async ({ page }, info) => {
+test('mobile editor switches panes without losing input; catalog fills and filters the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/editor')
   await waitForEditor(page)
@@ -50,7 +49,6 @@ test('mobile editor switches panes without losing input; catalog fills and filte
     expect(bounds?.width).toBeGreaterThan(290)
     expect(bounds?.width).toBeLessThan(390)
   }).toPass()
-  await page.screenshot({ path: info.outputPath('editor-mobile.png') })
   await page.getByRole('tab', { name: '源码', exact: true }).click()
   await expect(editor).toHaveText('{title="手机试改"}{4/4}\nN: 1 2 3 4 |||', { useInnerText: true })
   await page.goto('/scores')
@@ -63,7 +61,6 @@ test('mobile editor switches panes without losing input; catalog fills and filte
   await expect(page.locator('.score-list .score-card').first()).toContainText('6/8')
   await expect(page.getByRole('button', { name: '紧凑列表' })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: info.outputPath('library-mobile.png') })
 })
 
 test('continuous PNG downloads from continuous and paged reading modes', async ({ page }, info) => {

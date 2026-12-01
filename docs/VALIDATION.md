@@ -8,7 +8,7 @@
 | `npm run check` | 串行执行上述两段完整检查。 |
 | `npm run check:ci` | CI 生成物、检测器及合成密度门禁。 |
 
-非 E2E 与 E2E 各有120秒预算。构建检查使用隔离输出目录，避免覆盖托管的 `dist/`。首次使用浏览器测试时运行 `npx playwright install chromium`；WebKit 场景另需安装对应浏览器及系统依赖。默认使用 Playwright 配套浏览器，可通过 `CHROMIUM_PATH` 指定已有 Chromium。
+非 E2E 与 E2E 各有120秒预算。类型检查由非 E2E 阶段执行；端到端单独构建包与隔离网页，不重复执行类型检查。构建检查使用隔离输出目录，避免覆盖托管的 `dist/`。首次使用浏览器测试时运行 `npx playwright install chromium`；WebKit 场景另需安装对应浏览器及系统依赖。默认使用 Playwright 配套浏览器，可通过 `CHROMIUM_PATH` 指定已有 Chromium。
 
 项目所有构建、生成、测试和浏览器进程合计必须低于3 GB。字体生成、完整测试、浏览器审计和验证构建等重检查串行执行，使用一个测试 worker 和有界 Node 堆；单独执行重检查时通过 `python3 tools/run-low-memory.py <命令>` 启动聚合内存守护。守护默认在2700 MiB时停止任务，`M3N_MEMORY_LIMIT_MB`可设为256～2800 MiB，为3 GB上限预留余量。托管构建和发布可与验证并行，通过 `python3 tools/run-low-memory.py --hosted-build <命令>` 启动；该模式仍检查所有任务的聚合内存。不要同时向同一输出目录发布两个构建。
 
@@ -21,3 +21,20 @@
 `npm run test:scorebook` 验证选宽、合页与评分；`npm run test:pdf-font` 按批检查三类中文 TTF 和已用 Bravura 字形的 PDF 子集，不启动浏览器。`npm run test:scorebook:browser` 使用合成谱例及独立的测试字体，验证真实度量、SVG 边界和 Canvas 输出；临时打包完成后才启动浏览器，测试字体不进入发布资源。
 
 双谱式真实字体密度回归输出 `.tmp/notation-density/report.json` 和完整日志，CI 即使失败也上传 `notation-density-report` 附件。碰撞与越界报告包含输入、宽度、谱式和具体位置。浏览器上下文及字体缓存分批释放；浏览器崩溃与排版断言均保留失败状态。
+
+## 端到端范围与预算
+
+端到端用例保留真实浏览器才有意义的关键路径：编辑与输入法、保存和分享失败恢复、资源延迟与重试、谱式切换、PNG 文字像素、真实音频输出、用户手势解锁、原生音频回退、播放跟随，以及触屏／安全区布局。单 worker 串行运行，按六个文件分批释放浏览器缓存；每批仍使用独立测试上下文，聚合内存守护始终生效。
+
+避免对共享逻辑做谱式、分页、宽度、鼠标／触屏的完整笛卡尔积。页面适配选桌面、窄屏和关键触屏边界；简谱与五线谱保留各自渲染和播放检查，共用的滚动跟随状态机只运行一条完整浏览器流程。暂停选段、播放中跳转与返回播放位置合并到已有流程，文档播放与谱式偏好合并测试。成功截图不参与断言，只在失败时自动截图。
+
+精确数值断言放在对应层级：
+
+| 检查 | 覆盖位置 |
+| --- | --- |
+| 预备拍及小节高亮的行边界、小节线、重复插入 | `src/lib/score-measure-highlight.test.ts`，合成谱例直接渲染并检查 DOM；端到端仍检查实际高亮与预备拍触发条件。 |
+| X 的时值、采样能量、关节拍器后的调度及重同步 | `packages/notation/src/unpitched.test.ts`、`packages/score-renderer/src/metronome.test.ts`、`metronome-samples.test.ts`、`spessa-player-sync.test.ts`；不在浏览器重复逐个采样值和精确时间断言。 |
+| 行可见性、延音横线、滚动后重新接续 | `src/lib/score-playback-follow.test.ts`、`src/hooks/reader-interactions.test.ts`，配合一条真实播放滚动流程。 |
+| 工具栏延时自动隐藏 | 浏览器虚拟时间与 hook 定时器测试；音频与自然播放滚动继续使用真实时间。 |
+
+音色输出检查保留合成与钢琴，使用同一密集和弦谱例检查可听音量及限幅，并等待足够的实际采样次数。手势解锁选择需要延迟加载采样的钢琴路径，不按音色重复相同解锁状态机。不得通过加重试、忽略失败或提高120秒预算通过检查。
