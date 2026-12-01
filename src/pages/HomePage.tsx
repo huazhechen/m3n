@@ -51,9 +51,9 @@ export function HomePage() {
           <section className="home-feature" aria-labelledby="home-reading">
             <div><span className="eyebrow">02 / 看谱</span><h2 id="home-reading">让谱面合你的习惯</h2></div>
             <div className="home-feature-copy">
-              <p>调不合适，可以换个调；习惯固定调，也能切换显示。打开小节号，排练时更方便找到同一句。</p>
+              <p>调不合适，可以换个调；习惯不同谱式，可以切换简谱或五线谱。打开小节号，排练时更方便找到同一句。</p>
               <ul className="home-feature-details">
-                <li><strong>移调与固定调</strong>：打开 <ControlHint icon="settings" label="设置" /> → <ControlHint musicalKey label="调号" /> 选择调性，谱面与播放一起移调；用 <ControlHint icon="movableDo" label="记谱方式" /> 选择首调、固定调或五线谱。</li>
+                <li><strong>移调与谱式</strong>：打开 <ControlHint icon="settings" label="设置" /> → <ControlHint musicalKey label="调号" /> 选择调性，谱面与播放一起移调；用 <ControlHint icon="movableDo" label="记谱方式" /> 选择简谱或五线谱。</li>
                 <li><strong>分页与页面宽度</strong>：在 <ControlHint icon="settings" label="设置" /> 中用 <ControlHint icon="paged" label="分页" /> 切换连续或分页阅读，拖动 <ControlHint slider label="宽度" /> 滑条，让每行乐谱疏密合宜。</li>
                 <li><strong>小节号</strong>：打开 <ControlHint icon="settings" label="设置" /> → <ControlHint icon="measureNumbers" label="小节号" />，定位乐句、一起排练时就能对上位置。</li>
               </ul>
@@ -69,7 +69,7 @@ export function HomePage() {
           <section className="home-feature" aria-labelledby="home-print">
             <div><span className="eyebrow">04 / 打印与导出</span><h2 id="home-print">把调好的谱，带到谱架上</h2></div>
             <div className="home-feature-copy">
-              <p>选好调、排好版，点击 <span className="home-control-hint"><NavActionIcon action="print" />打印</span> 打开预览，图片与 PDF 沿用当前的移调、固定调、小节号、页面宽度与分页设置。</p>
+              <p>选好调、排好版，点击 <span className="home-control-hint"><NavActionIcon action="print" />打印</span> 打开预览，图片与 PDF 沿用当前的移调、谱式、小节号、页面宽度与分页设置。</p>
               <p><strong>PNG</strong> 保存为连续长图，方便分享；<strong>PDF</strong> 自动分页，直接下载高清 A4 文件。打印出来，排练时随手就能翻看。</p>
             </div>
           </section>

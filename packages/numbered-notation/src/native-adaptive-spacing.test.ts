@@ -83,10 +83,10 @@ describe('tight 8px and loose 16px note spacing', () => {
   })
 })
 
-it.each([{fixedDo:false,width:480}, {fixedDo:true,width:640}, {fixedDo:false,width:720}])('isolates projection state between independent layouts ($width, fixedDo=$fixedDo)', ({width,fixedDo}) => {
+it.each([{width:480}, {width:640}, {width:720}])('isolates projection state between independent layouts ($width)', ({width}) => {
   const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16)
   const document = parseM3NDocument(source), before = structuredClone(document)
-  const settings = {width,pageMargin:0,paged:true,fixedDo}, timings: Record<string,number> = {}
+  const settings = {width,pageMargin:0,paged:true}, timings: Record<string,number> = {}
   const automatic = layoutNativeScore(document,settings,timings)
   const reference = layoutNativeScore(document, {
     ...settings, coreGap:scoreVerticalSpacing().minimum, lineBreakMinimumNoteGap:automatic.breakSpacing,

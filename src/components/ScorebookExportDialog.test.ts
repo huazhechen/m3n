@@ -16,7 +16,7 @@ const host = document.createElement('div')
 let root: ReturnType<typeof createRoot>
 afterEach(() => { act(() => root?.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); vi.resetAllMocks(); vi.unstubAllGlobals() })
 
-it.each([['staff', '简谱', 'movable'], ['fixed', '五线谱', 'staff']] as const)('uses the export choice independently of saved %s notation and shows progress', async (savedMode, choice, mode) => {
+it.each([['staff', '简谱', 'movable'], ['movable', '五线谱', 'staff']] as const)('uses the export choice independently of saved %s notation and shows progress', async (savedMode, choice, mode) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'm3n:notation-mode' ? savedMode : key === 'm3n:measure-numbers' ? '1' : null })
   let report!: (value: ScorebookProgress) => void

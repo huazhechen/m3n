@@ -14,7 +14,7 @@ export async function openScoreSettings(page: Page, kind: 'reading' | 'playback'
   }
 }
 
-export async function selectNotationMode(page: Page, label: '首调' | '固定调' | '五线谱') {
+export async function selectNotationMode(page: Page, label: '简谱' | '五线谱') {
   await openScoreSettings(page)
   if (await page.locator('.reader-top-nav').count()) {
     await page.getByRole('group', { name: '记谱方式', exact: true }).getByRole('button', { name: label, exact: true }).click()

@@ -7,7 +7,7 @@ import { readdir, mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 const root = resolve(process.argv[2]), mode = process.argv[3] ?? 'movable'
-assert(['movable', 'staff', 'fixed'].includes(mode))
+assert(['movable', 'staff'].includes(mode))
 const output = resolve(process.argv[4] ?? `.tmp/search-parity-${mode}`)
 await mkdir(output, { recursive: true })
 const module = (await readdir(resolve(root, 'assets'))).find(file => /^online-scorebook-.*\.js$/.test(file))

@@ -159,4 +159,6 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
   border-color: transparent; background: transparent; color: #315b5d; box-shadow: none;
 }
 .control-transport .settings-toggle[aria-expanded="true"] { color: #176e6e; }
-.control-transport .control-button svg { width: 20px; height: 20px; }
+.control-transport .control-button svg { width: 24px; height: 24px; }
+
+.notation-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }

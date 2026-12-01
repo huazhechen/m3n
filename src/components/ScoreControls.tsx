@@ -79,14 +79,14 @@ export function ScoreControls(props: ScoreControlsProps) {
       <button type="button" aria-label={`选择记谱方式，当前${notationLabel}`} aria-haspopup="dialog" className="control-button notation-selector" onClick={() => {
         notationDialogRef.current?.showModal()
         notationDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
-      }}><ScoreControlIcon name={props.notationMode === 'staff' ? 'staff' : props.notationMode === 'fixed' ? 'fixedDo' : 'movableDo'} /><span>{notationLabel}</span></button>
+      }}><ScoreControlIcon name={props.notationMode === 'staff' ? 'staff' : 'movableDo'} /><span>{notationLabel}</span></button>
       <button type="button" role="switch" aria-label="小节号" aria-checked={props.measureNumbers} title="显示小节号" className="control-button" onClick={() => props.onMeasureNumbersChange(!props.measureNumbers)}>
           <ScoreControlIcon name="measureNumbers" /><span>小节号</span>
         </button>
   </>
   const notationDialog = <dialog ref={notationDialogRef} className="transpose-dialog" aria-labelledby={notationTitleId}>
       <div className="transpose-dialog-header"><h2 id={notationTitleId}>选择记谱方式</h2><button type="button" className="control-button" aria-label="关闭记谱方式选择" onClick={() => notationDialogRef.current?.close()}>×</button></div>
-      <div className="tone-options">
+      <div className="tone-options notation-options">
         {NOTATION_MODES.map(mode => <button key={mode.value} type="button" className="control-button" aria-pressed={mode.value === props.notationMode} onClick={() => {
           props.onNotationModeChange(mode.value)
           notationDialogRef.current?.close()

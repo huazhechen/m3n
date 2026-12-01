@@ -65,7 +65,7 @@ test('work display and direct PNG exports use system fonts in both notations', a
   }))
   await page.goto('/works/font-scope')
   const { selectNotationMode } = await import('./score-settings')
-  for (const mode of ['首调', '五线谱'] as const) {
+  for (const mode of ['简谱', '五线谱'] as const) {
     await selectNotationMode(page, mode)
     await page.keyboard.press('Escape')
     await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()

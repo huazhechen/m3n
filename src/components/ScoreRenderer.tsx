@@ -74,7 +74,7 @@ export function ScoreRenderer({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
-    fixedDo, fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
+    fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
     paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
@@ -138,7 +138,6 @@ export function ScoreRenderer({
         data-render-phase={renderPhase ?? undefined}
         data-reading-fit={fitWidth}
         data-render-mode={renderMode}
-        data-fixed-do={fixedDo}
         data-measure-numbers={measureNumbers}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}
         aria-busy={isRendering || isSourceUpdating || undefined}

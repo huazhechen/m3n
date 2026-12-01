@@ -82,7 +82,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
       // A final drawing must remain byte-identical after all losing widths
       // have touched the shared task, including changed notation/settings.
       const drawingParity = []
-      for (const notationMode of ['movable', 'fixed', 'staff']) {
+      for (const notationMode of ['movable', 'staff']) {
         const host = window.document.createElement('div')
         const reference = window.document.createElement('div')
         window.document.body.append(host, reference)

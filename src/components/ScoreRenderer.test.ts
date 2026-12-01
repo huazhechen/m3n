@@ -60,7 +60,7 @@ async function openScore() {
 it('clears each previous notation before starting width selection and draws once at the selected width', async () => {
   await openScore()
   const paper = host.querySelector<HTMLElement>('.score-paper')!
-  for (const [index, mode, width] of [[1, 'staff', 648], [2, 'fixed', 576], [3, 'movable', 612]] as const) {
+  for (const [index, mode, width] of [[1, 'staff', 648], [2, 'movable', 612]] as const) {
     expect(paper.querySelector('svg')).not.toBeNull()
     await act(async () => controls().onNotationModeChange(mode))
     expect(paper.innerHTML).toBe('')
@@ -77,14 +77,14 @@ it('clears each previous notation before starting width selection and draws once
 it('cancels a pending notation switch so its result cannot restore the discarded drawing or width', async () => {
   await openScore()
   await act(async () => controls().onNotationModeChange('staff'))
-  await act(async () => controls().onNotationModeChange('fixed'))
+  await act(async () => controls().onNotationModeChange('movable'))
   expect(pending[1].input.signal?.aborted).toBe(true)
   await act(async () => pending[1].finish(720))
   const paper = host.querySelector<HTMLElement>('.score-paper')!
   expect(paper.innerHTML).toBe('')
   expect(controls().width).toBe(600)
-  await act(async () => pending[2].finish(576))
-  expect(controls().width).toBe(576)
+  await act(async () => pending[2].finish(600))
+  expect(controls().width).toBe(600)
   expect(paper.querySelectorAll('svg')).toHaveLength(1)
   expect(mocks.render).toHaveBeenCalledTimes(3)
 })

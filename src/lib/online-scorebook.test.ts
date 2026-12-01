@@ -119,10 +119,10 @@ describe('online scorebook with per-run layout reuse', () => {
     expect(result.pages[1].textContent).toBe('目录第一章<第一曲>3第二曲4')
   })
 
-  it('applies fixed-do and measure-number preferences to every candidate and shared score', async () => {
+  it('applies measure-number preferences to every candidate and shared score', async () => {
     layouts()
-    await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'fixed', measureNumbers: true })
-    expect(mocks.prepared.mock.calls.every(([, options]) => options.fixedDo === true && options.measureNumbers === true)).toBe(true)
+    await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable', measureNumbers: true })
+    expect(mocks.prepared.mock.calls.every(([, options]) => options.measureNumbers === true)).toBe(true)
     expect(mocks.shared).toHaveBeenCalledOnce()
   })
 

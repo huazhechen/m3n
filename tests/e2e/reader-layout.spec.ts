@@ -41,11 +41,11 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(reading.locator('.reader-notation-row > span > svg')).toBeVisible()
   await expect(reading.getByRole('switch', { name: '分页', exact: true })).toBeVisible()
-  expect(await reading.locator('.reader-menu-settings').evaluate(element => Array.from(element.children).map(child => child.textContent?.trim()).slice(0, 3))).toEqual(['谱式首调固定调五线谱', '分页', '小节号'])
+  expect(await reading.locator('.reader-menu-settings').evaluate(element => Array.from(element.children).map(child => child.textContent?.trim()).slice(0, 3))).toEqual(['谱式简谱五线谱', '分页', '小节号'])
   await expect(reading.getByRole('button', { name: /^选择音色/ })).toHaveCount(0)
   await expect(more).toBeVisible()
   await expect(page.getByRole('dialog', { name: '阅读设置', exact: true })).toHaveCount(0)
-  for (const notation of ['五线谱', '首调'] as const) {
+  for (const notation of ['五线谱', '简谱'] as const) {
     await selectNotationMode(page, notation)
     await expect(page.locator('.score-paper')).toHaveAttribute('data-notation', notation === '五线谱' ? 'staff' : 'numbered')
     await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
@@ -254,7 +254,7 @@ for (const touch of [false, true]) {
 
 test('playback speed preserves the original tempo and never redraws either notation', async ({ page }) => {
   const paper = page.locator('.score-paper')
-  for (const notation of ['首调', '五线谱'] as const) {
+  for (const notation of ['简谱', '五线谱'] as const) {
     await selectNotationMode(page, notation)
     for (const paged of [false, true]) {
       await openScoreSettings(page)

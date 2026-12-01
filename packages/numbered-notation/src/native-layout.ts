@@ -16,9 +16,7 @@ import { SCORE_NUMBER_FONT } from './font-family.js'
 import { scoreNumberedFontCost, scorePageCost } from './layout/quality.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignMeasurer } from './font-design.js'
-import { hasPassKeys } from '@m3n/notation'
 import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
-import { keyedDisplayPerformance } from './display-performance.js'
 import { nativeBarInk, nativeLaneBarPositions } from './native-bars.js'
 import { nativeHeaderGap, nativeStyle } from './native-style.js'
 import { placeNativeNavigation, placeNativeBarLabels } from './native-system-labels.js'
@@ -58,7 +56,7 @@ function validate(options: NativeRenderOptions) {
 }
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
-type NativeLayoutPreparation = { semantics?: ScoreSemantics; workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; expanded?: ReturnType<typeof keyedDisplayPerformance>; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
+type NativeLayoutPreparation = { semantics?: ScoreSemantics; workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
   horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
   arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; fixedRowBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
 }
@@ -75,7 +73,7 @@ export class NativeLayoutTask {
   preparationFor(document: ScoreDocument, options: NativeRenderOptions, cache: NumberedTextMeasurementCache): NativeLayoutPreparation {
     let variants = this.scores.get(document)
     if (!variants) { variants = new Map(); this.scores.set(document, variants) }
-    const key = JSON.stringify([options.systemCjk ?? false, options.fixedDo ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true])
+    const key = JSON.stringify([options.systemCjk ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true])
     let entry = variants.get(key)
     if (!entry || entry.cache !== cache || entry.revision !== cache.revision || entry.measurer !== options.textMeasurer) {
       entry = { cache, revision: cache.revision, measurer: options.textMeasurer, preparation: { header: new Map() }, headers: new Map() }
@@ -313,13 +311,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const headerDocument = document
   const semantics = supplied.semantics ?? (preparation ? preparation.semantics ??= prepareScoreSemantics(document) : prepareScoreSemantics(document))
   assertScoreSemantics(document, semantics)
-  const expanded = preparation?.projection ? preparation.expanded
-    : supplied.fixedDo && (document.orderKeys?.some(Boolean) || hasPassKeys(document)) ? keyedDisplayPerformance(document, semantics) : undefined
-  if (expanded) document = expanded.document
   const minimumNoteGap = supplied.minimumNoteGap ?? nativeStyle.minimumNoteGap
   const minimumNoteGapFloor = supplied.minimumNoteGapFloor ?? 0
   if (!Number.isFinite(minimumNoteGapFloor) || minimumNoteGapFloor < 0 || minimumNoteGapFloor > minimumNoteGap) throw new Error('最小间距下限必须非负且不大于最小基础间距。')
-  const options = { ...supplied, semantics: expanded ? semantics.unfolded : semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
+  const options = { ...supplied, semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
   const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.equalMeasures ?? false}`
   const measuredProjection = preparation?.measuredProjections?.get(horizontalKey)
   let measurer = options.textMeasurer
@@ -356,9 +351,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     if (timings) timings.projectionReuses = (timings.projectionReuses ?? 0) + 1
   } else {
-    const measured = projectNativeScore(document, { ...options, textMeasurer: measurer, displayLyrics: expanded?.lyrics, expandedDisplay: Boolean(expanded) })
+    const measured = projectNativeScore(document, { ...options, textMeasurer: measurer })
     if (timings) timings.projectionBuilds = (timings.projectionBuilds ?? 0) + 1
-    if (preparation) { preparation.projection = measured; preparation.expanded = expanded; preparation.semantics = semantics; projection = cloneNativeProjection(measured) }
+    if (preparation) { preparation.projection = measured; preparation.semantics = semantics; projection = cloneNativeProjection(measured) }
     else projection = measured
   }
   recordPart('scoreProjectionMs', projectionStarted)

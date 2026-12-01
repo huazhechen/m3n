@@ -9,7 +9,7 @@ import { measureNativeControl, measureNativeTempo } from './native-controls.js'
 import type { NativeTempoGeometry } from './native-tempo.js'
 import { NativeMusicPainter } from './native-music.js'
 import { unionNativeInk, type NativeInk } from './native-ink.js'
-import { prepareScoreSemantics, incomingMeasureKeys, resolveScorePitches, type ScoreSemantics, sectionEntryKey, sectionKeyVisits, sectionVisitKey, parseM3NGrace, parseM3NGroupPitches, scoreEventIds, type ScoreDocument, type ScoreEvent, type ScoreMeasure } from '@m3n/notation'
+import { prepareScoreSemantics, incomingMeasureKeys, type ScoreSemantics, sectionEntryKey, sectionKeyVisits, sectionVisitKey, parseM3NGrace, parseM3NGroupPitches, scoreEventIds, type ScoreDocument, type ScoreEvent, type ScoreMeasure } from '@m3n/notation'
 import { lyricsByEvent, type LyricsByEvent, type LyricRowData } from './lyrics.js'
 import { sustainContinuations } from './sustains.js'
 import type { TextMeasurer } from './native-measure.js'
@@ -18,7 +18,7 @@ import { nativeNoteMetrics } from './native-note-metrics.js'
 import { nativeAccidentalAdvance } from './native-accidentals.js'
 import { nativeGlyphMarkStack, nativeInnerMark, type NativeMarkPlacement } from './native-marks.js'
 import type { NativeKeyRow } from './native-key.js'
-import { fixedDoPitch, fixedDoGrace, transposedNumberedKeyLabel } from './fixed-do.js'
+import { transposedNumberedKeyLabel } from './numbered-pitch.js'
 
 export type NativeDiagnostic = { code: string; message: string; severity: 'warning' | 'error'; sourceStart?: number; sourceEnd?: number }
 export type NativePitch = { degree: string; accidental: string; octave: number }
@@ -45,7 +45,7 @@ export type NativeMeasure = {
   navigation?: NativeNavigation[]
 }
 export type NativeProjection = { measures: NativeMeasure[]; glyphs: NativeGlyph[]; diagnostics: NativeDiagnostic[]; hasBass: boolean }
-export type NativeModelOptions = { semantics?: ScoreSemantics; includeBass?: boolean; textMeasurer: TextMeasurer; fixedDo?: boolean; transpose?: number; tempoScale?: number; displayLyrics?: LyricsByEvent; expandedDisplay?: boolean; minimumNoteGap?: number }
+export type NativeModelOptions = { semantics?: ScoreSemantics; includeBass?: boolean; textMeasurer: TextMeasurer; transpose?: number; tempoScale?: number; displayLyrics?: LyricsByEvent; minimumNoteGap?: number }
 
 export function numberedPitch(token: string, shift = 0): NativePitch {
   if (token === 'X') return { degree: 'X', accidental: '', octave: 0 }
@@ -80,9 +80,6 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
   let partIndex = 0, measureNumber = 0
   for (const part of document.parts.values()) {
     const incomingKeys = incomingMeasureKeys(displayDocument, part.melody, semantics)
-    const resolved = options.fixedDo ? new Map([
-      ...resolveScorePitches(part.melody, semantics), ...resolveScorePitches(part.bass, semantics),
-    ]) : undefined
     const keyLabel = (key:string) => transposedNumberedKeyLabel(key,options.transpose)
     const states = new Map<string, { key: string; tempo: number; meter: string; dynamic: string; passKeys?: readonly string[] }>()
     const projectMeasure = (measure: ScoreMeasure, staff: 'melody' | 'bass', lane: string, host: NativeMeasure) => {
@@ -97,7 +94,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
       const settingsControls = (settings: Pick<ScoreEvent, 'key' | 'keyPasses' | 'meterCount' | 'meterUnit' | 'tempo'>) => {
         const controls: NativeControl[] = []
         const control = (kind: NativeControl['kind'], text: string) => controls.push(measureNativeControl(kind, text, options.textMeasurer))
-        if (!options.fixedDo && settings.keyPasses && settings.keyPasses !== state.passKeys) {
+        if (settings.keyPasses && settings.keyPasses !== state.passKeys) {
           const groups = new Map<string,number[]>()
           settings.keyPasses.forEach((key,index) => groups.set(key,[...(groups.get(key) ?? []),index+1]))
           const rows = [...groups].map(([key,passes]) => ({key:keyLabel(key),label:passes.join(',')}))
@@ -105,7 +102,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
           state.key = settings.key; accidentals.clear()
         }
         state.passKeys = settings.keyPasses
-        if (!options.fixedDo && settings.key !== state.key) { control('key', keyLabel(settings.key)); state.key = settings.key; accidentals.clear() }
+        if (settings.key !== state.key) { control('key', keyLabel(settings.key)); state.key = settings.key; accidentals.clear() }
         const meter = `${settings.meterCount ?? document.meterCount}/${settings.meterUnit ?? document.meterUnit}`
         if (meter !== state.meter) { control('meter', meter); state.meter = meter }
         if (settings.tempo !== undefined && settings.tempo !== state.tempo) {
@@ -128,7 +125,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
         const visits = keys?.visits ?? []
         const entry = keys?.entry ?? event.key
         const displayKey = visits[0] ? sectionVisitKey(event.key,entry,visits[0]) : event.key
-        if (!options.fixedDo && new Set(visits).size > 1 && (event.sectionLabel || displayKey !== state.key)) {
+        if (new Set(visits).size > 1 && (event.sectionLabel || displayKey !== state.key)) {
           const groups = new Map<string,number[]>()
           visits.forEach((key,index) => {
             const current = sectionVisitKey(event.key,entry,key)
@@ -141,7 +138,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
         controls.push(...settingsControls({...event,key:displayKey}))
         const tempoIndex = event.expression ? controls.findIndex(control => control.kind === 'tempo') : -1
         const tempoAnnotation = tempoIndex >= 0 ? controls.splice(tempoIndex, 1)[0]!.text : undefined
-        const graces = event.postfixes.flatMap(mark => { const grace = parseM3NGrace(mark); return grace ? (parseM3NGroupPitches(grace.pitchSource) ?? []).map(pitch => ({ ...(options.fixedDo ? nativeDisplayPitch(fixedDoGrace(pitch,event.key,event.octaveShift,options.transpose)) : numberedPitch(pitch,event.octaveShift)), writtenBeats: 1 / 2 ** (grace.depth + 1) })) : [] })
+        const graces = event.postfixes.flatMap(mark => { const grace = parseM3NGrace(mark); return grace ? (parseM3NGroupPitches(grace.pitchSource) ?? []).map(pitch => ({ ...numberedPitch(pitch,event.octaveShift), writtenBeats: 1 / 2 ** (grace.depth + 1) })) : [] })
         for (const mark of event.postfixes) if (!known.has(mark) && !parseM3NGrace(mark)) result.diagnostics.push({ code: 'NUMBERED_UNSUPPORTED_MARK', message: `简谱尚不支持标记 ${mark}`, severity: 'warning', sourceStart: event.sourceStart, sourceEnd: event.sourceEnd })
         const marks = event.postfixes.filter(mark => known.has(mark) && mark !== 'arp')
         if (event.dynamic && event.dynamic !== state.dynamic) { marks.push(event.dynamic); state.dynamic = event.dynamic }
@@ -151,11 +148,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
           if (interval.kind === 'accel' || interval.kind === 'rit') marks.push(`${interval.kind}. → ${interval.tempoTarget}`)
         }
         const append = (tokens: string[], beats: number, writtenBeats: number, slot: number, segment: number, sustain: boolean) => {
-          const pitches = tokens.map((token,index) => {
-            if (options.fixedDo && token !== 'X' && !token.startsWith('0')) {
-              const absolute = resolved!.get(event)![event.kind === 'tuplet' ? slot : index]!
-              return nativeDisplayPitch(fixedDoPitch(absolute,options.transpose))
-            }
+          const pitches = tokens.map(token => {
             const pitch = numberedPitch(token, event.octaveShift)
             const key = `${pitch.degree}:${pitch.octave}`
             if (pitch.accidental) {
@@ -196,7 +189,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
           const bottom = Math.max(metrics.bottom, ...glyphControls.map(control => control.bottom))
           const id = ids.get(event)!
           const suffix = event.kind === 'tuplet' ? `-n${slot + 1}` : segment ? event.kind === 'rest' ? `-rest${segment + 1}` : `-sustain${segment + 1}` : ''
-          const glyph: NativeGlyph = { event, id: id + suffix, xmlId: options.expandedDisplay ? id.replace(/-rend\d+$/, '') : id, measureId: host.id, staff, lane, slot, time, beats, writtenBeats, sustain, pitches, pitchOffsets: metrics.offsets, graces: glyphGraces, lyrics: rows, passes: options.expandedDisplay ? [Number(/-rend(\d+)$/.exec(id)?.[1] ?? 1)] : undefined, controls: glyphControls, marks: glyphMarks, annotations: glyphAnnotations, tempoAnnotation: segment === 0 && slot === 0 ? tempoAnnotation : undefined, graceLayout, musicLeft, musicRight, musicTop, lyricLeft, lyricRight, lyricTiers, left, right, top, bottom, x: 0, y: 0, paragraph: `${partIndex}:${document.paragraphs?.find(paragraph => paragraph.start <= event.sourceStart && event.sourceStart < paragraph.end)?.id ?? '0'}` }
+          const glyph: NativeGlyph = { event, id: id + suffix, xmlId: id, measureId: host.id, staff, lane, slot, time, beats, writtenBeats, sustain, pitches, pitchOffsets: metrics.offsets, graces: glyphGraces, lyrics: rows, controls: glyphControls, marks: glyphMarks, annotations: glyphAnnotations, tempoAnnotation: segment === 0 && slot === 0 ? tempoAnnotation : undefined, graceLayout, musicLeft, musicRight, musicTop, lyricLeft, lyricRight, lyricTiers, left, right, top, bottom, x: 0, y: 0, paragraph: `${partIndex}:${document.paragraphs?.find(paragraph => paragraph.start <= event.sourceStart && event.sourceStart < paragraph.end)?.id ?? '0'}` }
           if (event.postfixes.includes('arp') && event.kind === 'chord' && !sustain) {
             const body = unionNativeInk(painter.bodyPieces(glyph))
             glyph.arpeggioLayout = nativeArpeggioGeometry(body, options.textMeasurer)

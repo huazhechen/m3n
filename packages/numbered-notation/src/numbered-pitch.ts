@@ -12,20 +12,6 @@ export function absoluteSemitones(absolute: string) {
   return Number(octave) * 12 + naturals[letter!]! + alterations[accidental]!
 }
 
-/** C-based numbered spelling of an absolute pitch, with sharps only. */
-export function fixedDoPitch(absolute: string, transpose = 0) {
-  const semitones = absoluteSemitones(absolute) + transpose
-  const chroma = ((semitones % 12) + 12) % 12
-  const spelling = ['n1', '#1', 'n2', '#2', 'n3', 'n4', '#4', 'n5', '#5', 'n6', '#6', 'n7'][chroma]!
-  const shift = Math.floor(semitones / 12) - 4
-  return spelling + (shift > 0 ? "'".repeat(shift) : ','.repeat(-shift))
-}
-
-export function fixedDoGrace(token: string, key: string, shift: number, transpose = 0) {
-  const pitch = m3nPitch(token, key)
-  return fixedDoPitch(`${pitch.pname}:${pitch.oct + shift}:${pitch.accidGes ?? pitch.accid}`, transpose)
-}
-
 /** Transpose numbered 1 (the relative major in minor), preserving its octave. */
 export function transposedKey(key: string, transpose = 0) {
   const pitch = m3nPitch('1', key)

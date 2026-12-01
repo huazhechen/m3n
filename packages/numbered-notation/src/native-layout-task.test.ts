@@ -62,7 +62,7 @@ it('shares unplaced preparation across widths and settings without sharing place
   // isolates each cache boundary, including returning to the original width.
   const document = parseM3NDocument('{title="缓存边界"}{key=G}{4/4}\nN: '+ '1 2 3 4 | 5 6 7 1e |{br} '.repeat(4) + '\nL: '+ '缓 存 边 界 宽 度 回 返 '.repeat(4) + '\nB: '+ '1d 3d 5d 1 | 5d 7d 2 5 | '.repeat(4))
   const before = structuredClone(document), layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-  const variants = [{}, { fixedDo: true }, { includeBass: false }, { transpose: 5 }, { tempoScale: 1.2 }, { measureNumbers: true, equalMeasures: true }]
+  const variants = [{}, { includeBass: false }, { transpose: 5 }, { tempoScale: 1.2 }, { measureNumbers: true, equalMeasures: true }]
   for (const variant of variants) for (const width of [480, 720, 480]) {
     const options = { width, pageMargin: 0, paged: true, ...variant }
     const timings: Record<string, number> = {}

@@ -93,16 +93,15 @@ export function writeRenderMode(mode: RenderMode) {
   }
 }
 
-export type NotationMode = 'movable' | 'fixed' | 'staff'
+export type NotationMode = 'movable' | 'staff'
 export const NOTATION_MODES = [
-  { value: 'movable', label: '首调' },
-  { value: 'fixed', label: '固定调' },
+  { value: 'movable', label: '简谱' },
   { value: 'staff', label: '五线谱' },
 ] as const
 export function readNotationMode(): NotationMode {
   try {
     const mode = localStorage.getItem('m3n:notation-mode')
-    if (mode === 'movable' || mode === 'fixed' || mode === 'staff') return mode
+    if (mode === 'movable' || mode === 'staff') return mode
     return 'movable'
   } catch { return 'movable' }
 }

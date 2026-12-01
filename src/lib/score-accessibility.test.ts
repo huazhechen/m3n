@@ -26,11 +26,11 @@ describe('front-end accessible score descriptions', () => {
     expect(all(compact)).toContain('音高升C4')
     expect(compact.measures[0]!.voices[1]!.events[0]).toContain('音高升C3')
     expect(all(compact)).toContain('歌词“春”')
-    const fixed = read(source, { notationMode: 'fixed', forDisplay: true })
-    expect(fixed.measures).toHaveLength(2)
-    expect(fixed.measures[1]!.voices[0]!.eventIds[0]).toMatch(/-rend2$/)
-    expect(fixed.measures[1]!.voices[0]!.events[0]).toContain('音高C4')
-    expect(fixed.measures[1]!.voices[0]!.events[0]).toContain('歌词“秋”')
+    const staff = read(source, { notationMode: 'staff', forDisplay: true })
+    expect(staff.measures).toHaveLength(2)
+    expect(staff.measures[1]!.voices[0]!.eventIds[0]).toMatch(/-rend2$/)
+    expect(staff.measures[1]!.voices[0]!.events[0]).toContain('；C4；')
+    expect(staff.measures[1]!.voices[0]!.events[0]).toContain('歌词“秋”')
   })
   it('announces pickup subdivisions and the entire following second beat', () => {
     const source = '{2/4}\nN: ((7 6 5# 6)) | (1 0) ((2 1 7 1)) | (3 0) ((4 3 2# 3)) | 1 |||'
@@ -46,7 +46,6 @@ describe('front-end accessible score descriptions', () => {
     const text = read('{4/4}\nN: (2#e 2e 2=e 2e) [135:h] 0 |||')
     expect(text.measures[0]!.voices[0]!.compact).toBe('升2 升2 2 2 （1、3、5） 0')
     expect(read('{2/4}\nN: 2## 3bb |||').measures[0]!.voices[0]!.compact).toBe('升升2 降降3')
-    expect(read('{key=D}{2/4}\nN: 1 2 |||', { notationMode: 'fixed', transpose: 1 }).measures[0]!.voices[0]!.compact).toBe('降3 4')
   })
   it('describes pitches, octave, duration, rests, lyrics and tied continuations', () => {
     const text = read('{title="试唱"}{key=C}{4/4}\nN: 1e (2#d 0) 3~ 3 |||\nL: 春夏天')
@@ -65,8 +64,7 @@ describe('front-end accessible score descriptions', () => {
     expect(all(text)).toContain('哆，音级1，音高升C5')
     expect(score).toEqual(before)
   })
-  it('uses fixed solfege or staff pitch without changing the semantic score', () => {
-    expect(all(read('{key=D}{2/4}\nN: 1 2 |||', { notationMode: 'fixed' }))).toContain('固定唱名来，音高D4')
+  it('uses staff pitch without changing the semantic score', () => {
     expect(all(read('{key=D}{2/4}\nN: 1 2 |||', { notationMode: 'staff' }))).not.toContain('音级')
   })
   it('reads compound-meter beat units, dotted notes and bass separately', () => {
@@ -122,7 +120,7 @@ it('announces an unmeasured interlude without adding a numbered bar', () => {
 })
 
 it('announces unpitched X attacks and lyrics without inventing a pitch', () => {
-  for (const notationMode of ['movable', 'fixed', 'staff'] as const) {
+  for (const notationMode of ['movable', 'staff'] as const) {
     const text = read('{key=F#}{4/4}\nN: X. (X) X^ |||\nL: 甲乙丙', { notationMode, transpose: 5 })
     expect(text.measures[0]!.voices[0]!.compact).toBe('X X X')
     const events = all(text)

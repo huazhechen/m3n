@@ -5,7 +5,7 @@ import { NumberedNotationScore,type NumberedNotationRenderOptions } from './inde
 it('uses the native engine at the public entry without a reference engine', () => {
     const document = parseM3NDocument('{key=D}{2/4}\nN: ||: 1 2 | 3 4 :|||\nL: 甲乙丙丁');
     const before = structuredClone(document);
-    const options: NumberedNotationRenderOptions = { width: 320, paged: true, fixedDo: true, transpose: 1, measureNumbers: true };
+    const options: NumberedNotationRenderOptions = { width: 320, paged: true, transpose: 1, measureNumbers: true };
     const score = NumberedNotationScore.create(document);
     const pages = score.render(options);
     expect(pages.length).toBeGreaterThan(0);

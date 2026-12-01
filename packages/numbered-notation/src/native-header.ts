@@ -8,7 +8,7 @@ import { nativeSvgInk, nativeSvgPieces, translateNativeInk, unionNativeInk } fro
 import { measureNativeControl, measureNativeTempo } from './native-controls.js'
 import { nativeDisplayPitch } from './native-model.js'
 import { numberedPitchRange } from './pitch-range.js'
-import { transposedNumberedKeyLabel } from './fixed-do.js'
+import { transposedNumberedKeyLabel } from './numbered-pitch.js'
 import { sectionOrderLabels, type ScoreDocument } from '@m3n/notation'
 import type { TextMeasurer } from './native-measure.js'
 import { numberedOrderLines } from './order-lines.js'
@@ -20,7 +20,7 @@ export { wrapNativeText }
 export type NativeHeaderPreparation = Map<string, unknown>
 
 /** Shared measured geometry for header painting and the first system's position. */
-export function nativeHeaderGeometry(document: ScoreDocument, width: number, margin: number, measurer: TextMeasurer, minimumCoreGap = nativeHeaderGap(), options: {fixedDo?:boolean;transpose?:number;tempoScale?:number;minimumNoteGap?:number} = {}, preparation?: NativeHeaderPreparation, commonPreparation?: NativeHeaderPreparation) {
+export function nativeHeaderGeometry(document: ScoreDocument, width: number, margin: number, measurer: TextMeasurer, minimumCoreGap = nativeHeaderGap(), options: {transpose?:number;tempoScale?:number;minimumNoteGap?:number} = {}, preparation?: NativeHeaderPreparation, commonPreparation?: NativeHeaderPreparation) {
   const h = minimumCoreGap / 4
   const once = <T>(key: string, create: () => T): T => {
     if (!preparation) return create()
@@ -75,7 +75,7 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   }).join('')
   const creditsHeight = creditBottom
   const signatures = common('signatures', () => {
-    const signatures = [measureNativeControl('key', options.fixedDo ? '1=C' : transposedNumberedKeyLabel(document.key,options.transpose), measurer), measureNativeControl('meter', `${document.meterCount}/${document.meterUnit}`, measurer)]
+    const signatures = [measureNativeControl('key', transposedNumberedKeyLabel(document.key,options.transpose), measurer), measureNativeControl('meter', `${document.meterCount}/${document.meterUnit}`, measurer)]
   if (document.hasExplicitTempo) {
     signatures.push(measureNativeTempo({ unit: document.meterUnit, bpm: document.tempo * document.meterUnit / 4 * (options.tempoScale ?? 1) }, measurer))
   }
@@ -84,7 +84,7 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   let signatureX = margin
   const signaturePieces = signatures.map(control => { const raw = once(`signature:${signatureX}`, () => painter.control(control, signatureX)); signatureX += control.width + nativeStyle.signatureItemGap; return raw })
   const signaturePainted = signaturePieces.flatMap(piece => once(`signature-ink:${piece}`, () => pieces(piece)))
-  const range = common('pitch-range', () => numberedPitchRange(document,options))
+  const range = common('pitch-range', () => numberedPitchRange(document))
   if (range) {
     const preparedRange = once(`range:${options.minimumNoteGap ?? nativeStyle.minimumNoteGap}`, () => {
       const size = nativeStyle.text

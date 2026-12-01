@@ -108,9 +108,9 @@ vi.mock('@m3n/score-renderer/staff-measurement', () => {
 })
 
 describe('numbered automatic width margins', () => {
-  it.each([['movable', 660], ['fixed', 600]] as const)('searches using the selected %s notation', async (notationMode, expected) => {
+  it.each([['movable', 660]] as const)('searches using the selected %s notation', async (notationMode, expected) => {
     numberedQuality.mockReset()
-    numberedQuality.mockImplementation((_document, { width, fixedDo }) => ({ pageCount: 1, totalCost: 100 + ((width - (fixedDo ? 600 : 660)) / 10) ** 2 }))
+    numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: 1, totalCost: 100 + ((width - 660) / 10) ** 2 }))
     expect(await chooseNumberedScoreWidth({} as ScoreDocument, { notationMode })).toBe(expected)
   })
 
@@ -286,7 +286,7 @@ describe('automatic width cancellation', () => {
 describe('first render at the selected width', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it.each(['movable', 'fixed', 'staff'] as const)('mounts only the optimal-width %s score', async notationMode => {
+  it.each(['movable', 'staff'] as const)('mounts only the optimal-width %s score', async notationMode => {
     numberedQuality.mockClear()
     prepareStaffTask.mockClear()
     prepareStaff.mockClear()
@@ -325,7 +325,7 @@ describe('first render at the selected width', () => {
     expect(render).toHaveBeenCalledOnce()
     if (notationMode !== 'staff') {
       const settings = render.mock.calls[0][0]
-      expect(settings).toMatchObject({ width: 600, fixedDo: notationMode === 'fixed' })
+      expect(settings).toMatchObject({ width: 600 })
       const measured = numberedQuality.mock.calls[0][1]
       expect(settings).toMatchObject({ layoutTask: measured.layoutTask, textMeasurementCache: measured.textMeasurementCache })
       expect(measured.layoutTask).toBeDefined()
@@ -357,13 +357,13 @@ describe('first render at the selected width', () => {
 
 describe('numbered PNG notation', () => {
   afterEach(() => { prepareNumbered.mockReset(); prepareFonts.mockReset() })
-  it.each(['movable', 'fixed'] as const)('derives %s display and export from the same mode', async notationMode => {
+  it.each(['movable'] as const)('derives %s display and export from the same mode', async notationMode => {
     const continuous = vi.fn(() => ['<svg data-page="continuous"></svg>'])
     prepareFonts.mockResolvedValue(undefined)
     prepareNumbered.mockReturnValue({ renderContinuous: continuous })
     const score = {} as ScoreDocument
     const pages = await renderScoreImage(score, { fontScope: 'works', width: 600, paged: true, notationMode }, new AbortController().signal)
-    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, fixedDo: notationMode === 'fixed', systemCjk: true }))
+    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: true }))
     expect(pages[0]?.dataset.page).toBe('continuous')
     expect(prepareFonts).toHaveBeenCalledWith(score, { systemCjk: true })
     expect(prepareNumbered).toHaveBeenCalledOnce()

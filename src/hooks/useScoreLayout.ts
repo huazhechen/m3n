@@ -66,7 +66,6 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
     if (fitPagedToViewport && renderMode === 'paged') zoomRef.current?.reset()
   }, [immersive, fitPagedToViewport, renderMode])
   const [fitWidth, setFitWidth] = useState(compact && !playbackOnly)
-  const fixedDo = notationMode === 'fixed'
   const [measureNumbers, setMeasureNumbers] = useState(() => !playbackOnly && readRendererSetting('m3n:measure-numbers', 0, 0, 1) === 1)
   const autoWidthSettings = JSON.stringify([fontScope, systemCjk, notationMode, playbackTranspose])
   const [contentWidth, setContentWidth] = useState(0)
@@ -202,5 +201,5 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
     onLayoutWidthChange?.(width)
   }
   return { zoomed, resetZoom: () => zoomRef.current?.reset(), notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
-    fixedDo, fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth }
+    fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth }
 }

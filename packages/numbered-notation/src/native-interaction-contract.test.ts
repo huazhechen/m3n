@@ -35,10 +35,8 @@ it.each([false, true])('keeps an opening repeat as its own interaction boundary,
 })
 
 it.each([
-  { fixedDo: false, transpose: 0, low: '1', high: '7', dots: 1 },
-  { fixedDo: true, transpose: 0, low: '2', high: '1', dots: 2 },
-  { fixedDo: true, transpose: -2, low: '1', high: '7', dots: 1 },
-])('exposes both range endpoints for fixed=$fixedDo, transpose=$transpose', options => {
+  { transpose: 0, low: '1', high: '7', dots: 1 },
+])('exposes both range endpoints for transpose=$transpose', options => {
   const root = render('{key=D}{4/4}\nN: 1d 2 3 7e |||\nB: 1dd^ 1dd^ |', options)
   const low = root.querySelector('[data-m3n-role="pitch-range-low"]')!
   const high = root.querySelector('[data-m3n-role="pitch-range-high"]')!

@@ -1803,7 +1803,7 @@ main.score-reader-page:not([data-reader-immersive]) {
 .reader-switch-track::after { content: ''; position: absolute; width: 14px; height: 14px; top: 2px; left: 2px; border-radius: 50%; background: #fff; }
 .reader-menu-switch[aria-checked="true"] .reader-switch-track { background: #176e6e; }
 .reader-menu-switch[aria-checked="true"] .reader-switch-track::after { left: 14px; }
-.reader-notation-row > div { display: flex; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
+.reader-notation-row > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
 .reader-more-popover .reader-notation-row button { justify-content: center; width: auto; min-height: 36px; padding: 4px 8px; font-size: .9em; white-space: nowrap; }
 .reader-notation-row button[aria-pressed="true"] { color: #fff; background: #176e6e; }
 @media (pointer: coarse) {

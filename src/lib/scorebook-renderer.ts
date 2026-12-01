@@ -63,7 +63,7 @@ export async function prepareScorebookRenderer(settings: ScorebookDisplaySetting
   // Only the current song needs cross-width preparations. Deferred winners
   // keep immutable inputs and shared text metrics, never a task holding every
   // measured song's geometry. Final engraving restores detached decisions when available.
-  const numberedSettings = { fixedDo: settings.notationMode === 'fixed', measureNumbers: settings.measureNumbers,
+  const numberedSettings = { measureNumbers: settings.measureNumbers,
     textMeasurementCache: new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask(), semantics: undefined as ScoreSemantics | undefined }
   let numberedDocument: ScoreDocument | undefined
   const staff = settings.notationMode === 'staff' ? await import('@m3n/score-renderer/staff') : undefined

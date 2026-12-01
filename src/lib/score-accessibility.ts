@@ -56,9 +56,9 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
   const keyed = Boolean(source.orderKeys?.some(Boolean))
   const octaves = Boolean(source.orderKeyOctaves?.some(octave => octave !== undefined && octave !== 4))
   const expanded = options.forDisplay
-    ? options.notationMode === 'staff' ? hasPassKeys(source) || keyed || octaves : options.notationMode === 'fixed' && (hasPassKeys(source) || keyed)
+    ? options.notationMode === 'staff' && (hasPassKeys(source) || keyed || octaves)
     : keyed || octaves
-  if (options.forDisplay && !expanded && keyed && options.notationMode !== 'fixed' && options.notationMode !== 'staff') {
+  if (options.forDisplay && !expanded && keyed && options.notationMode !== 'staff') {
     const displayLyrics = new Map<ScoreEvent, ScoreEventLyric[]>()
     const project = (measure: ScoreMeasure, section = measure.sectionName) => {
       const entry = section ? sectionEntryKey(source, section) : undefined
@@ -118,10 +118,6 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
         const digits = event.pitches.map((token, slot) => {
           if (token === '0') return '0'
           const absolute = resolved.get(event)?.[slot]
-          if (options.notationMode === 'fixed' && absolute) {
-            const pc = ((absoluteNumber(absolute) + transpose) % 12 + 12) % 12
-            return ['1', '升1', '2', '降3', '3', '4', '升4', '5', '降6', '6', '降7', '7'][pc]!
-          }
           const degree = /[1-7]/.exec(token)?.[0] ?? token
           const base = m3nPitch(token.replace(/[#b=]/g, ''), event.key)
           const difference = absolute ? absoluteNumber(absolute) - absoluteNumber(`${base.pname}:${base.oct + event.octaveShift}:${base.accidGes ?? base.accid}`) : 0
@@ -140,11 +136,6 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
           const absolute = resolved.get(event)?.[slot]
           const actual = absolute ? absoluteText(absolute, transpose) : token
           if (options.notationMode === 'staff') return actual
-          if (options.notationMode === 'fixed' && absolute) {
-            const value = absoluteNumber(absolute) + transpose, degree = [1, 1, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7][((value % 12) + 12) % 12]!
-            const alteration = ['', '升', '', '降', '', '', '升', '', '降', '', '降', ''][((value % 12) + 12) % 12]
-            return `固定唱名${alteration}${solfege[degree]}，音高${actual}`
-          }
           const degree = /[1-7]/.exec(token)?.[0]
           const accidental = token.includes('#') ? '升' : token.includes('b') ? '降' : token.includes('=') ? '还原' : ''
           return `${accidental}${solfege[Number(degree)] ?? token}，音级${degree ?? token}，音高${actual}`

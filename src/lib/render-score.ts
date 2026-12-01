@@ -45,7 +45,7 @@ async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings:
   const { prepareNumberedNotationFonts, NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
   const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   await prepareNumberedNotationFonts(scoreDocument, settings)
-  const taskSettings = { ...settings, pageMargin: settings.pageMargin ?? 0, fixedDo: settings.notationMode === 'fixed', textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
+  const taskSettings = { ...settings, pageMargin: settings.pageMargin ?? 0, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
   let current: import('@m3n/numbered-notation').PreparedNumberedNotationScore | undefined
   let winner: typeof current
   const onPrepared = (prepared: NonNullable<typeof current>) => { current = prepared }
@@ -141,7 +141,7 @@ export async function renderScoreImage(scoreDocument: ScoreDocument, settings: S
   }
   const { PreparedNumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
-  const score = new PreparedNumberedNotationScore(scoreDocument, { ...settings, fixedDo: settings.notationMode === 'fixed', systemCjk: true, pageMargin: 0 })
+  const score = new PreparedNumberedNotationScore(scoreDocument, { ...settings, systemCjk: true, pageMargin: 0 })
   const host = document.createElement('div')
   host.innerHTML = score.renderContinuous().join('')
   return [...host.querySelectorAll<SVGSVGElement>(':scope > svg')]
@@ -197,6 +197,6 @@ export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInp
   const width = selection?.width ?? input.width ?? DEFAULT_SCORE_WIDTH
   check()
   const score = NumberedNotationScore.create(input.scoreDocument)
-  const markup = (selection?.prepared ? input.paged ? selection.prepared.renderPaged(input.coreGap) : selection.prepared.renderContinuous(input.coreGap) : score.render({ width, systemCjk: input.systemCjk, paged: input.paged, includeBass: input.includeBass, measureNumbers: input.measureNumbers, fixedDo: input.notationMode === 'fixed', transpose: input.transpose, tempoScale: input.tempoScale, pageMargin: input.pageMargin ?? 0, coreGap: input.coreGap, semantics: input.semantics, textMeasurementCache, layoutTask: selection?.settings.layoutTask })).join('')
+  const markup = (selection?.prepared ? input.paged ? selection.prepared.renderPaged(input.coreGap) : selection.prepared.renderContinuous(input.coreGap) : score.render({ width, systemCjk: input.systemCjk, paged: input.paged, includeBass: input.includeBass, measureNumbers: input.measureNumbers, transpose: input.transpose, tempoScale: input.tempoScale, pageMargin: input.pageMargin ?? 0, coreGap: input.coreGap, semantics: input.semantics, textMeasurementCache, layoutTask: selection?.settings.layoutTask })).join('')
   return publish(markup, width, [...new Set(score.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；'))
 }
