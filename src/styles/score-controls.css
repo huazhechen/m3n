@@ -4,7 +4,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ui-space);
   width: min(var(--ui-transport-width), calc(100vw - var(--ui-space) * 4));
 }
-.control-transport { display: grid; grid-template-columns: var(--ui-control-size) minmax(0, 1fr) var(--ui-control-size); align-items: center; gap: var(--ui-space); padding: var(--ui-transport-padding); border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; box-shadow: 0 3px 16px rgb(31 35 38 / 14%); }
+.control-transport { display: grid; grid-template-columns: var(--ui-control-size) minmax(0, 1fr) var(--ui-control-size); align-items: center; gap: var(--ui-space); padding: var(--ui-transport-padding-y) var(--ui-transport-padding); border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; box-shadow: 0 3px 16px rgb(31 35 38 / 14%); }
 .score-renderer:has(> .contained-controls) { display: flex; flex-direction: column; overflow: clip; }
 .contained-controls {
   position: sticky; order: 1; left: auto; transform: none; flex-shrink: 0;
@@ -134,7 +134,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 .audio-controls[data-reader-controls] .control-settings-popover {
   width: min(var(--ui-transport-width), calc(100vw - 32px)); padding: 10px;
   left: 50%; right: auto; transform: translateX(-50%);
-  bottom: calc(var(--ui-transport-bottom) + var(--ui-control-size) + var(--ui-transport-padding) * 2 + 10px);
+  bottom: calc(var(--ui-transport-bottom) + var(--ui-control-size) + var(--ui-transport-padding-y) * 2 + 10px);
   border-radius: 10px;
 }
 .playback-options {

@@ -161,6 +161,15 @@ test.describe('touch reader', () => {
       await expect(page.locator('.reader-title')).toHaveCount(0)
       const header = (await page.locator('.reader-top-nav').boundingBox())!
       expect(header.height).toBeLessThanOrEqual(46)
+      const bar = (await page.locator('.control-transport').boundingBox())!
+      expect(bar.height).toBeLessThanOrEqual(60)
+      for (const target of await page.locator('.control-transport button, .control-transport input:not(.playback-progress-accessible)').all()) {
+        const bounds = (await target.boundingBox())!
+        expect(bounds.width).toBeGreaterThanOrEqual(44)
+        expect(bounds.height).toBeGreaterThanOrEqual(44)
+        expect(bounds.y).toBeGreaterThanOrEqual(bar.y)
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(bar.y + bar.height)
+      }
       await expect(page.locator('.reader-top-nav button')).toHaveCount(3)
       await expect(page.locator('.reader-top-nav [role="switch"]')).toHaveCount(0)
       await page.getByRole('button', { name: '更多', exact: true }).click()
