@@ -74,20 +74,20 @@ test('lyrics are temporary for each score and ignore the former global preferenc
   await expect(toggle).toHaveCount(0)
 })
 
-test('immersive taps reveal playback without seeking; settings stay open and the bar auto hides', async ({ page }) => {
+test('immersive blank taps reveal controls; settings stay open and the bar auto hides', async ({ page }) => {
   await page.goto('/scores/local-reader-test')
   await ready(page)
   await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
   const bar = page.locator('.control-transport')
   await expect(bar).toBeHidden()
-  await page.locator('.score-paper').click({ position: { x: 50, y: 80 } })
+  await page.locator('.score-paper').click({ position: { x: 5, y: 5 } })
   await expect(bar).toBeVisible()
   await page.getByRole('button', { name: '播放设置', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '播放设置' })).toBeVisible()
   await page.waitForTimeout(3800)
   await expect(bar).toBeVisible()
   await page.getByRole('button', { name: '播放设置', exact: true }).click()
-  await page.locator('.score-paper').click({ position: { x: 50, y: 80 } })
+  await page.locator('.score-paper').click({ position: { x: 5, y: 5 } })
   await expect(bar).toBeHidden({ timeout: 6000 })
   await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
   await expect(bar).toBeVisible()
@@ -107,6 +107,32 @@ test('clicking a measure during immersive playback still seeks without leaving i
   await expect(page.getByRole('button', { name: '退出沉浸浏览', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
 })
+
+for (const notation of ['movable', 'staff'] as const) {
+  test(`paused immersive ${notation} reading seeks to clicked measures and resumes there`, async ({ page }) => {
+    await page.goto('/scores/local-reader-test')
+    await ready(page)
+    if (notation === 'staff') {
+      await page.getByRole('button', { name: '谱式，当前简谱' }).click()
+      await ready(page)
+    }
+    await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
+    for (const index of [5, 2]) {
+      const destination = page.locator('.score-paper g.measure').nth(index)
+      const id = await destination.getAttribute('id')
+      await destination.click()
+      await expect(page.locator('.control-transport')).toBeVisible()
+      await expect(page.locator(`g[id="${id}"]`)).toHaveClass(/is-playing-measure/)
+      await expect(page.getByRole('button', { name: '播放', exact: true })).toBeVisible()
+      await expect.poll(async () => Number(await page.getByRole('slider', { name: '播放位置', exact: true }).inputValue())).toBeGreaterThan(0)
+      await page.getByRole('button', { name: '播放', exact: true }).click()
+      await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+      await expect(page.locator(`g[id="${id}"]`)).toHaveClass(/is-playing-measure/)
+      await page.getByRole('button', { name: '暂停', exact: true }).click()
+    }
+    await expect(page.getByRole('button', { name: '退出沉浸浏览', exact: true })).toBeVisible()
+  })
+}
 
 test('manual scrolling detaches playback until explicitly resumed', async ({ page }) => {
   await page.goto('/scores/local-reader-test')

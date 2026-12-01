@@ -177,7 +177,6 @@ export function ScoreRenderer({
         onClick={(event) => {
           if (immersive) {
             setImmersiveReveal(value => value + 1)
-            if (!isPlaying) return
           }
           const target = measureClickTarget(event.currentTarget, event.target as Element)
           if (!target) return
