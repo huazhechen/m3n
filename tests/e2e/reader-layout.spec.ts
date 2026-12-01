@@ -130,10 +130,11 @@ test('home and library share the flat navigation style and side margins', async 
       const header = page.locator('.top-nav')
       await expect(header).toBeVisible()
       expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
+      expect(await header.evaluate(element => element.getBoundingClientRect().height - parseFloat(getComputedStyle(element.querySelector('nav a, nav button')!).minHeight))).toBeLessThanOrEqual(1)
       for (const action of await header.locator('nav a, nav button').all()) {
         const style = await action.evaluate(element => ({ shadow: getComputedStyle(element).boxShadow, border: getComputedStyle(element).borderTopColor }))
         expect(style.shadow).toBe('none')
-        expect(['rgb(207, 211, 202)', 'rgb(168, 194, 181)']).toContain(style.border)
+        expect(style.border).toBe('rgba(0, 0, 0, 0)')
       }
       const bounds = (await header.boundingBox())!
       expect(bounds.x).toBeGreaterThanOrEqual(16)
@@ -154,6 +155,7 @@ test('reader metronome dropdown stays compact and switches cleanly with More', a
     expect(bounds.y).toBeLessThan(100)
     expect(bounds.x).toBeGreaterThanOrEqual(16)
     await expect(dialog).toHaveAttribute('popover', 'auto')
+    await expect(dialog.locator('.metronome-slider')).toHaveText('')
     expect(bounds.height).toBeLessThan(540)
     const step = (await dialog.getByRole('button', { name: '速度增加 1 BPM', exact: true }).boundingBox())!
     expect(step.height).toBeLessThanOrEqual(48)
