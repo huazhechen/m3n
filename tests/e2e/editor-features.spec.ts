@@ -72,7 +72,7 @@ test('continuous PNG downloads from continuous and paged reading modes', async (
   await page.goto('/editor')
   await waitForEditor(page)
   // Keep enough forced rows to exercise multiple pages at the compact
-  // production spacing, including the narrowest allowed paper width.
+  // production spacing with automatic reader width selection.
   const rows = 32, lastEvent = `m3n-e-${rows * 4}`
   await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title="中文验证"}{4/4}\nN: ${Array.from({ length: rows }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(rows)}`)
   await page.getByRole('button', { name: '保存', exact: true }).click()
@@ -80,13 +80,12 @@ test('continuous PNG downloads from continuous and paged reading modes', async (
   await expect(page.locator(`.score-paper [data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
   for (const paged of [false, true]) {
     await openScoreSettings(page)
-    await page.getByRole('slider', { name: '乐谱宽度' }).fill('25')
-    await openScoreSettings(page)
     const pagination = page.getByRole('switch', { name: '分页', exact: true })
     if (await pagination.isChecked() !== paged) await pagination.click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', paged ? 'paged' : 'continuous')
     await waitForEditor(page)
+    await openScoreSettings(page)
     const downloading = page.waitForEvent('download')
     await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
     const download = await downloading
@@ -123,6 +122,7 @@ test('mobile PNG preserves text without SVG image fonts or Chinese downloads', a
       return serialize.call(this, copy)
     }
   })
+  await openScoreSettings(page)
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
   const download = await downloading
