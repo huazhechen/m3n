@@ -1,0 +1,94 @@
+import { expect, test } from '@playwright/test'
+
+const source = '{title="阅读交互谱例"}{key=C}{4/4}{96qpm}\n' + Array.from({ length: 12 }, (_, index) =>
+  `N: 1 2 3 4 ${index === 11 ? '|||' : '|'}\nL: 春风花开`).join('\n---\n')
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(source => {
+    localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-reader-test', source, createdAt: '2026-01-01' }]))
+    localStorage.setItem('m3n:render-mode', 'paged')
+    localStorage.setItem('m3n:notation-mode', 'movable')
+    localStorage.setItem('m3n:show-lyrics', '1')
+    localStorage.setItem('m3n:playback-tone', 'synth')
+  }, source)
+})
+
+async function ready(page: import('@playwright/test').Page) {
+  await expect(page.locator('.score-paper svg').first()).toBeVisible()
+  await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
+}
+
+test('lyrics toggle redraws both notations and preserves running playback', async ({ page }) => {
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  for (const notation of ['movable', 'staff']) {
+    if (notation === 'staff') { await page.getByRole('button', { name: '谱式，当前简谱' }).click(); await ready(page) }
+    await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse').first()).toBeVisible()
+    await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-old-drawing', 'true'))
+    await page.getByRole('switch', { name: '歌词', exact: true }).click()
+    await ready(page)
+    await expect(page.locator('.score-paper [data-old-drawing]')).toHaveCount(0)
+    await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse')).toHaveCount(0)
+    await expect(page.getByRole('switch', { name: '歌词', exact: true })).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+    await page.getByRole('switch', { name: '歌词', exact: true }).click()
+    await ready(page)
+  }
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+})
+
+test('immersive taps reveal playback without seeking; settings stay open and the bar auto hides', async ({ page }) => {
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
+  const bar = page.locator('.control-transport')
+  await expect(bar).toBeHidden()
+  await page.locator('.score-paper').click({ position: { x: 50, y: 80 } })
+  await expect(bar).toBeVisible()
+  await page.getByRole('button', { name: '播放设置', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '播放设置' })).toBeVisible()
+  await page.waitForTimeout(3800)
+  await expect(bar).toBeVisible()
+  await page.getByRole('button', { name: '播放设置', exact: true }).click()
+  await page.locator('.score-paper').click({ position: { x: 50, y: 80 } })
+  await expect(bar).toBeHidden({ timeout: 6000 })
+  await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
+  await expect(bar).toBeVisible()
+})
+
+test('manual scrolling detaches playback until explicitly resumed', async ({ page }) => {
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  await page.getByRole('switch', { name: '分页', exact: true }).click()
+  await ready(page)
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await expect(page.locator('.is-playing-measure').first()).toBeVisible({ timeout: 10000 })
+  await page.mouse.move(200, 250)
+  await page.mouse.wheel(0, 150)
+  const resume = page.getByRole('button', { name: '回到播放位置', exact: true })
+  await expect(resume).toBeVisible()
+  await resume.click()
+  await expect(resume).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+})
+
+test.describe('touch reader', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('keeps all header actions reachable with the new lyrics button', async ({ page }) => {
+    await page.goto('/scores/local-reader-test')
+    await ready(page)
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      const toggle = page.getByRole('switch', { name: '歌词', exact: true })
+      await expect(toggle).toBeVisible()
+      const box = (await toggle.boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
+    await page.screenshot({ path: '.tmp/reader-mobile.png' })
+  })
+})

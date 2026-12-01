@@ -107,7 +107,7 @@ body:has(> .floating-controls) main { padding-bottom: var(--ui-controls-reserve)
 
 .notation-selector span { white-space: normal; line-height: 1.1; }
 
-.audio-controls[data-immersive] .control-transport { visibility: hidden; pointer-events: none; }
+.audio-controls[data-immersive]:not([data-revealed]) .control-transport { visibility: hidden; pointer-events: none; }
 body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-transport-bottom); }
 .control-transport .settings-toggle { border-radius: 6px; box-shadow: none; }
 @media (pointer: coarse) {
@@ -163,3 +163,19 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 .control-transport .playback-toggle svg { width: min(28px, calc(var(--ui-control-size) - 6px)); height: min(28px, calc(var(--ui-control-size) - 6px)); }
 
 .notation-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.playback-resume-follow {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 8px 16px;
+  white-space: nowrap;
+  background: #f8faf7;
+  border: 1px solid #d3dfd9;
+  border-radius: 24px;
+  box-shadow: 0 2px 8px #1f232614;
+}
+.immersive-playback-accessible:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.immersive-playback-accessible:focus { position: fixed; bottom: calc(var(--ui-transport-bottom) + 80px); left: 50%; transform: translateX(-50%); z-index: 21; }

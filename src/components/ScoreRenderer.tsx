@@ -3,8 +3,9 @@ import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type 
 import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
+import { scoreDisplayDocument } from '../lib/score-display-document'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { CONTINUOUS_READER_WIDTH, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { CONTINUOUS_READER_WIDTH, type NotationMode, readRendererSetting, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
@@ -71,16 +72,20 @@ export function ScoreRenderer({
     assertScoreSemantics(scoreDocument, suppliedSemantics)
     return suppliedSemantics ?? prepareScoreSemantics(scoreDocument)
   }, [scoreDocument, suppliedSemantics])
+  const [showLyrics, setShowLyrics] = useState(() => !fitPagedToViewport || readRendererSetting('m3n:show-lyrics', 1, 0, 1) === 1)
+  const displayDocument = useMemo(() => scoreDisplayDocument(scoreDocument, showLyrics), [scoreDocument, showLyrics])
+  const displaySemantics = useMemo(() => displayDocument === scoreDocument ? semantics : prepareScoreSemantics(displayDocument), [displayDocument, scoreDocument, semantics])
+  const [immersiveReveal, setImmersiveReveal] = useState(0)
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
-  const { playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  const { detached, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
-    paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
+    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 
@@ -105,6 +110,11 @@ export function ScoreRenderer({
       </div>}
       {hasAudioControls && !cornerPlayback && <ScoreControls
         immersive={immersive}
+        immersiveReveal={immersiveReveal}
+        followDetached={isPlaying && detached}
+        onResumeFollow={resumeFollow}
+        showLyrics={showLyrics}
+        onShowLyricsChange={value => { setShowLyrics(value); writeRendererSetting('m3n:show-lyrics', value ? 1 : 0) }}
         readingControlsTarget={readingControlsTarget}
         playbackOnly={playbackOnly}
         contained={containedControls}
@@ -142,7 +152,8 @@ export function ScoreRenderer({
         onMetronomeChange={changeMetronomeEnabled}
         onResetBpm={resetBpm}
       />}
-      <ScoreAccessibleText semantics={semantics} score={scoreDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={1} />
+      <ScoreAccessibleText semantics={displaySemantics} score={displayDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={1} />
+      {immersive && <button type="button" className="immersive-playback-accessible control-button" onClick={() => setImmersiveReveal(value => value + 1)}>显示播放控件</button>}
       <div
         ref={paperRef}
         className="score-paper"
@@ -152,10 +163,12 @@ export function ScoreRenderer({
         style={fitPagedToViewport ? { '--reader-continuous-width': `${CONTINUOUS_READER_WIDTH}px` } as CSSProperties : undefined}
         data-render-mode={renderMode}
         data-measure-numbers={measureNumbers}
+        data-show-lyrics={showLyrics}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}
         aria-busy={isRendering || isSourceUpdating || undefined}
         aria-hidden="true"
         onClick={(event) => {
+          if (immersive) { setImmersiveReveal(value => value + 1); return }
           const target = measureClickTarget(event.currentTarget, event.target as Element)
           if (!target) return
           const { xmlId, playbackId } = target

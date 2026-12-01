@@ -113,3 +113,24 @@ it.each(['movable', 'staff'] as const)('updates diagnostic overlays without re-e
   expect(measure.querySelector('.measure-error-highlight')).toBeNull()
   expect(mocks.render).toHaveBeenCalledTimes(calls)
 })
+
+it.each(['movable', 'staff'] as const)('reselects %s width without lyrics while retaining the source and restores lyrics on demand', async notationMode => {
+  localStorage.setItem('m3n:notation-mode', notationMode)
+  const analysis = analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春风吹来 山花绽放')
+  await act(async () => root.render(createElement(ScoreRenderer, {
+    scoreDocument: analysis.score, semantics: analysis.semantics, sourceMap: analysis.interaction.sourceMap, fitPagedToViewport: true,
+  })))
+  await act(async () => pending[0].finish(620))
+  await act(async () => controls().onShowLyricsChange!(false))
+  expect(pending[1].input.autoWidth).toBe(true)
+  expect(pending[1].input.scoreDocument.lyrics).toEqual([])
+  expect(pending[1].input.scoreDocument.parts).toBe(analysis.score.parts)
+  expect(analysis.score.lyrics).not.toHaveLength(0)
+  expect(pending[1].input.semantics).not.toBe(analysis.semantics)
+  await act(async () => pending[1].finish(580))
+  expect(controls().width).toBe(580)
+  await act(async () => controls().onShowLyricsChange!(true))
+  expect(pending[2].input.autoWidth).toBe(true)
+  expect(pending[2].input.scoreDocument).toBe(analysis.score)
+  await act(async () => pending[2].finish(620))
+})

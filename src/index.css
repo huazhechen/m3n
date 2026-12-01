@@ -1799,7 +1799,7 @@ main.score-reader-page:not([data-reader-immersive]) {
 .reader-top-nav .reader-reading-toggle::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; transform: translateX(-50%); opacity: 0; }
 .reader-top-nav .reader-reading-toggle[aria-checked="true"], .reader-top-nav .reader-reading-toggle[aria-checked="true"]:hover { color: #176e6e; }
 .reader-top-nav .reader-reading-toggle[aria-checked="true"]::after { opacity: 1; }
-@media (max-width: 360px) and (pointer: coarse) {
+@media (max-width: 480px) and (pointer: coarse) {
   .score-reader-page { --reader-toolbar-height: calc(var(--ui-control-size) * 2 + 2px); }
   .reader-top-nav { flex-wrap: wrap; gap: 2px; }
   .reader-top-nav .reader-heading { flex-basis: 100%; }

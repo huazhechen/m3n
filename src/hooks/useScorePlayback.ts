@@ -5,6 +5,7 @@ import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-rendere
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { usePlaybackTone } from './usePlaybackTone'
 import { queryPlaybackElements } from '../lib/score-playback-elements'
+import { usePlaybackFollow } from './usePlaybackFollow'
 import { followPlayingMeasure } from '../lib/score-playback-follow'
 import { addMeasureHighlight, drawStartupBeat } from '../lib/score-measure-highlight'
 import { measureSeekProgress } from '../lib/score-measure-click'
@@ -75,6 +76,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const transposeRef = useRef(playbackTranspose)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
+  const { followingRef, detached, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
   useEffect(() => {
     transposeRef.current = DEFAULT_PLAYBACK_TRANSPOSE
     setPlaybackTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
@@ -190,7 +192,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       }
     })
     measures.forEach(highlightMeasure)
-    if (fitPagedToViewport && playerRef.current && !playerRef.current.paused && measures[0]) {
+    if (followingRef.current && fitPagedToViewport && playerRef.current && !playerRef.current.paused && measures[0]) {
       followPlayingMeasure(measures[0])
     }
     highlightedMeasuresRef.current = measures
@@ -454,7 +456,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     bpmRef.current = bpm
     playerRef.current?.setTempo(bpm)
   }
-  return { pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  return { detached, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm }
 }

@@ -9,12 +9,18 @@ import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
 import { ReaderSettings } from './ReaderSettings'
+import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
 
 type ScoreControlsProps = {
   playbackOnly?: boolean
   contained?: boolean
   immersive?: boolean
+  immersiveReveal?: number
+  followDetached?: boolean
+  onResumeFollow?: () => void
+  showLyrics?: boolean
+  onShowLyricsChange?: (enabled: boolean) => void
   readingControlsTarget?: HTMLElement | null
   isPlaying: boolean
   isLoading: boolean
@@ -64,6 +70,7 @@ export function ScoreControls(props: ScoreControlsProps) {
     }
   }, [props.immersive])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const transport = useImmersiveTransport(!!props.immersive, props.immersiveReveal ?? 0, settingsOpen)
   const selectedKey = currentKeyIndex(props.originalKey, props.transpose)
   const selectedKeyLabel = isMinorKey(props.originalKey)
     ? CIRCLE_OF_FIFTHS.find(([, minor]) => keyPitchClass(minor) === selectedKey)![1]
@@ -119,7 +126,11 @@ export function ScoreControls(props: ScoreControlsProps) {
         keyDialogRef.current?.close()
       }} />
     </dialog>
-  const controls = <div className={props.playbackOnly ? 'audio-controls playback-only' : `audio-controls floating-controls${props.contained ? ' contained-controls' : ''}`} data-immersive={props.immersive || undefined} data-reader-controls={!!readerControls || undefined} role="group" aria-label="乐谱控制">
+  const controls = <div className={props.playbackOnly ? 'audio-controls playback-only' : `audio-controls floating-controls${props.contained ? ' contained-controls' : ''}`} data-immersive={props.immersive || undefined} data-revealed={transport.visible || undefined}
+    onPointerDown={transport.hold} onPointerMove={transport.touch} onPointerUp={transport.release} onPointerCancel={transport.release}
+    onFocusCapture={event => { if (event.target.matches(':focus-visible')) transport.hold() }}
+    onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) transport.release() }} data-reader-controls={!!readerControls || undefined} role="group" aria-label="乐谱控制">
+    {props.followDetached && <button type="button" className="control-button playback-resume-follow" onClick={props.onResumeFollow}>回到播放位置</button>}
     <div className="control-transport">
         <button type="button" className="control-button playback-toggle" aria-label={playLabel} title={playLoading ? '加载中' : playLabel} aria-busy={playLoading || undefined} aria-disabled={playLoading || undefined} onClick={() => { if (!playLoading) props.onTogglePlayback() }}>
           <ScoreControlIcon name={props.isPlaying ? 'pause' : 'play'} /><span>{playLoading ? '加载中' : playLabel}</span>
@@ -169,6 +180,7 @@ export function ScoreControls(props: ScoreControlsProps) {
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
     {props.readingControlsTarget && createPortal(<ReaderSettings
+      showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}

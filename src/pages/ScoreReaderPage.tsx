@@ -8,12 +8,13 @@ import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '../lib/score-order'
 import { useScoreSource } from '../hooks/useScoreSource'
 import { prepareScoreRendering, type ScoreDisplaySettings } from '../lib/render-score'
-import { readNotationMode, readRenderMode } from '../lib/renderer-settings'
+import { readNotationMode, readRenderMode, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 import { attachScoreSwipe } from '../lib/score-swipe'
 import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
 import { ScoreControlIcon } from '../components/ScoreControlIcon'
 import { MetronomePanel } from '../components/MetronomePanel'
+import { useScreenWakeLock } from '../hooks/useScreenWakeLock'
 import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
 export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
@@ -39,6 +40,8 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const orderedScores = useMemo(() => collection === 'works' ? works : sortScoresByCategory(presetScores), [collection, works])
   const score = orderedScores.find((item) => item.slug === slug)
   const { source: scoreSource, status, error, retry, progress } = useScoreSource(slug, collection)
+  const [keepAwake, setKeepAwake] = useState(() => readRendererSetting('m3n:keep-awake', 1, 0, 1) === 1)
+  const wakeLock = useScreenWakeLock(keepAwake && status === 'ready')
   useEffect(() => {
     if (collection !== 'works') return
     let cancelled = false
@@ -118,6 +121,10 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
       </div>} />
       <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
+        <button type="button" role="switch" aria-label="屏幕常亮" aria-checked={keepAwake && wakeLock.supported}
+          disabled={!wakeLock.supported} onClick={() => { const value = !keepAwake; setKeepAwake(value); writeRendererSetting('m3n:keep-awake', value ? 1 : 0) }}>
+          <ScoreControlIcon name="sun" /><span>屏幕常亮{!wakeLock.supported ? '（不支持）' : keepAwake ? wakeLock.active ? '（已开启）' : '（等待系统允许）' : '（已关闭）'}</span>
+        </button>
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
         <Link to={basePath} aria-label="回到谱集"><NavActionIcon action="library" /><span>回到谱集</span></Link>
         <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>

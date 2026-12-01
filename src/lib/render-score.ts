@@ -1,4 +1,5 @@
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
+import { scoreDisplayDocument } from './score-display-document'
 import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
@@ -104,7 +105,7 @@ async function searchScoreWidth(measure: MeasureWidth, prepare: PrepareWidthCand
 }
 
 /** Screen and PNG downloads share the selected notation and settings. */
-export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap'> & { width: number }
+export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap'> & { width: number; showLyrics?: boolean }
 
 function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged' | 'coreGap'>) {
   const defaults = scoreDisplaySpacing(settings.notationMode === 'staff' ? 'staff' : 'numbered', settings.paged)
@@ -141,6 +142,7 @@ export async function prepareScoreRendering(notationMode: NotationMode = 'movabl
 /** PNG uses the reader's system fonts and current width, as one continuous score. */
 export async function renderScoreImage(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
   const spacing = displaySpacing(settings)
+  scoreDocument = scoreDisplayDocument(scoreDocument, settings.showLyrics !== false)
   signal.throwIfAborted()
   const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
   await prepareNumberedNotationFonts(scoreDocument, { systemCjk: true })

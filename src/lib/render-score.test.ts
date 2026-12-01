@@ -418,3 +418,17 @@ it.each(['movable', 'staff'] as const)('renders the retained winning %s candidat
     measuredNumbered.mockReset(); measuredStaff.mockReset(); vi.unstubAllGlobals()
   }
 })
+
+it.each(['movable', 'staff'] as const)('omits lyrics from %s PNG geometry without modifying its source', async notationMode => {
+  const { parseM3NDocument } = await import('@m3n/notation')
+  const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 |||\nL: 春风花开')
+  prepareFonts.mockResolvedValue(undefined)
+  const render = vi.fn(() => ['<svg></svg>'])
+  createScore.mockReset().mockReturnValue({ render })
+  prepareStaff.mockReset().mockReturnValue(() => [document.createElementNS('http://www.w3.org/2000/svg', 'svg')])
+  await renderScoreImage(score, { width: 640, paged: false, notationMode, showLyrics: false }, new AbortController().signal)
+  const displayed = (notationMode === 'staff' ? prepareStaff : createScore).mock.lastCall![0] as ScoreDocument
+  expect(displayed.lyrics).toEqual([])
+  expect(displayed.parts).toBe(score.parts)
+  expect(score.lyrics).toHaveLength(1)
+})
