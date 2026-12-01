@@ -26,6 +26,9 @@ export type StaffSettings = {
   systemCjk?: boolean
   semantics?: import('@m3n/notation').ScoreSemantics; width?: number; transpose?: number; tempoScale?: number; measureNumbers?: boolean
   includeBass?: boolean; pageMargin?: number; coreGap?: number
+  /** Plan continuous reading without A4 bounds or paper costs. */
+  paged?: boolean
+  lineBreakMinimumNoteGap?: number
   /** Detached exports have no pointer/reading hit targets. */
   interactive?: boolean
 }
@@ -35,7 +38,8 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
   signal?.throwIfAborted()
   const width = settings.width ?? DEFAULT_PREFERRED_WIDTH
   const vertical = scoreVerticalSpacing('staff')
-  const minimumGap = vertical.minimum
+  const planningPaged = settings.paged ?? true
+  const minimumGap = planningPaged ? vertical.minimum : settings.coreGap ?? vertical.comfortable
   const headerGap = scoreHeaderGap(minimumGap)
   const outputGap = settings.coreGap ?? minimumGap
   const margin = settings.pageMargin ?? 0
@@ -44,6 +48,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
       throw new Error('五线谱版宽、页边距或行距无效。')
   }
   validate(width)
+  if (settings.lineBreakMinimumNoteGap !== undefined && !scoreLayoutConfig.staff.noteGapCandidates.includes(settings.lineBreakMinimumNoteGap)) throw new Error('五线谱断行档位无效。')
   const projected = measurements.document
   const expanded = needsStaffExpansion(score)
   const tempoScale = settings.tempoScale ?? 1
@@ -176,7 +181,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     const gutter = projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter
     const musicWidth = innerWidth - gutter - scoreLayoutConfig.staff.rightGutter
     const header = staffHeader(score, innerWidth, measure, settings.transpose)
-    const height = a4SourcePageHeight(candidateWidth) - 2 * margin
+    const height = planningPaged ? a4SourcePageHeight(candidateWidth) - 2 * margin : Infinity
     let bestPageCount = Infinity
     let incumbent: { pages: number; cost: number; spacing: number } | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
@@ -228,7 +233,8 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     }
     const completionCosts: number[] = []
     let reorderedTrials = 1
-    const completions = scoreLayoutConfig.staff.noteGapCandidates.map(spacing => {
+    const tiers = settings.lineBreakMinimumNoteGap === undefined ? scoreLayoutConfig.staff.noteGapCandidates : [settings.lineBreakMinimumNoteGap]
+    const completions = tiers.map(spacing => {
       const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, undefined, { candidatesOnly: true })
       const chosenEnds = planScoreTier(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
       if (!chosenEnds) throw new Error('换行候选无法覆盖完整内容。')
@@ -260,7 +266,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
         return [{ ...saved, spacing }]
       }
-      const widthBound = scoreWidthPolicyState().widthBound
+      const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
       const rowCache = new Map<string, StaffSystem>()
       const stagedRows = new Map<string, PreparedStaffSystem>()
       const sharedRows = new Map<string, { context: string; coordinates: number[] }>()
@@ -344,7 +350,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
         signal?.throwIfAborted()
         const lines = linesFor(ends)
         const horizontal = lines === preparedLines ? planHorizontal : qualityFor(candidateWidth, lines, 0)
-        const localCeiling = scoreSpacingTrialPageCeiling(horizontal.spacingCost + horizontal.overflowCost, spacing, incumbent, ends.length + 1, reorderedTrials)
+        const localCeiling = planningPaged ? scoreSpacingTrialPageCeiling(horizontal.spacingCost + horizontal.overflowCost, spacing, incumbent, ends.length + 1, reorderedTrials) : undefined
         const globalCeiling = scoreWidthCandidatePageCeiling(candidateWidth, horizontal.totalCost, ends.length + 1, widthBound)
         const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
         const ceiling = Number.isFinite(limit) ? limit : undefined
@@ -405,7 +411,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
           return () => staffRowBlock(rowFor(first, end, lines[index]!), index, minimumGap)
         })]
         try {
-          const result = paginateStaffBlocks(blocks, height, minimumGap, true, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
+          const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
           const cost = horizontal.spacingCost + horizontal.overflowCost + (result.verticalCost ?? 0)
           const candidate = { pages: result.heights.length, cost, spacing }
           if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
@@ -434,7 +440,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     })
     return { get lowerBound() { return lowerBound ??= Math.min(...lowerCosts.map(lower => lower())) }, horizontalLowerBound, rowCount,
       complete: (): Layout => {
-      const widthBound = scoreWidthPolicyState().widthBound
+      const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
       // Finish promising plans first, then restore the original reduction order.
       const ordered = orderScoreSpacingTrials(completions, (_, index) => completionCosts[index]!)
       reorderedTrials = ordered.some((trial, index) => trial.index !== index) ? completions.length : 1
@@ -453,7 +459,7 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     const systems = trial.proxies
     let pages: StaffPage[] = [], paginationError: Error | undefined
     try { pages = trial.placement ? staffPagesFromPlacement(systems, trial.placement)
-      : paginateStaff(systems, height, header, minimumGap, true, vertical?.maximum ?? minimumGap, headerGap, vertical) }
+      : paginateStaff(systems, height, header, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical) }
     catch (error) {
       if (!(error instanceof Error) || !error.message.includes('单个谱行')) throw error
       paginationError = new Error('单个五线谱谱行无法放入A4页面。')

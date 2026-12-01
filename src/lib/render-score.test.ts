@@ -370,6 +370,21 @@ describe('numbered PNG notation', () => {
   })
 })
 
+it.each(['movable', 'staff'] as const)('keeps continuous %s PNG spacing consistent with screen defaults', async notationMode => {
+  const continuous = vi.fn(() => ['<svg></svg>'])
+  createScore.mockReturnValue({ render: continuous })
+  prepareFonts.mockResolvedValue(undefined)
+  prepareNumbered.mockReset().mockReturnValue({ renderContinuous: continuous })
+  prepareStaff.mockReset().mockReturnValue(() => [document.createElementNS('http://www.w3.org/2000/svg', 'svg')])
+  const score = {} as ScoreDocument
+  await renderScoreImage(score, { width: 628, paged: false, notationMode }, new AbortController().signal)
+  if (notationMode === 'staff') {
+    expect(prepareStaff).toHaveBeenCalledWith(score, expect.objectContaining({ paged: false, coreGap: 22.5 }), expect.any(AbortSignal))
+  } else {
+    expect(continuous).toHaveBeenCalledWith(expect.objectContaining({ paged: false, coreGap: 27 }))
+  }
+})
+
 
 it.each(['movable', 'staff'] as const)('renders the retained winning %s candidate after later losing candidates', async notationMode => {
   const host = document.createElement('div')

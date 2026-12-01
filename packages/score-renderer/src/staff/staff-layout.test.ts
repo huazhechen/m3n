@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
+import { scoreLayoutConfig, scoreVerticalSpacing, scoreDisplaySpacing } from '@m3n/numbered-notation/layout'
 import { staffMusicSize } from './staff-music-font.js'
 // @vitest-environment jsdom
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
@@ -20,6 +20,19 @@ async function prepare(source: string, width = 720) {
   return prepareStaffScore(analysis.score, { width })
 }
 describe('staff layout contract', () => {
+  it('compares every continuous tier without paper cost at the comfortable core gap', async () => {
+    const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(12) + '1 2 3 4 |||').score
+    const settings = { width: 628, paged: false, ...scoreDisplaySpacing('staff', false) }
+    const continuous = await prepareStaffScore(score, settings)
+    for (const lineBreakMinimumNoteGap of [.8, 1.6, 2.4]) {
+      const candidate = await prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap })
+      expect(continuous.layoutInfo().quality.totalCost).toBeLessThanOrEqual(candidate.layoutInfo().quality.totalCost + 1e-12)
+    }
+    const pages = continuous(false)
+    expect(pages).toHaveLength(1)
+    expect(pages[0]!.getAttribute('data-m3n-core-gap')).toBe('22.5')
+    expect(scoreDisplaySpacing('staff', true)).toEqual({})
+  })
   it('keeps header bounds at title ink while pagination owns the row clearance', () => {
     const score = analyzeM3N('{title="标题"}{4/4}{120qpm}\nN: 1 2 3 4 |||').score
     const measure = textMeasurer()

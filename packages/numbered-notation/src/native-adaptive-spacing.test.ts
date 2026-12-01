@@ -62,17 +62,16 @@ describe('tight 8px and loose 16px note spacing', () => {
     expect(document).toEqual(before)
   })
 
-  it('preserves continuous, paged and prepared layout agreement independently of vertical gaps', () => {
+  it('selects continuous geometry without paper cost while prepared exports retain the paged plan', () => {
     const document = parseM3NDocument('{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(31))
     const settings = { ...options, width: 540 }
     const automatic = layoutNativeScore(document, settings)
     expect([8, 12, 16]).toContain(automatic.options.minimumNoteGap)
-    for (const coreGap of [undefined, 32]) {
-      const continuous = layoutNativeScore(document, { ...settings, paged: false, coreGap })
-      expect(rows(continuous)).toEqual(rows(automatic))
-    }
+    const continuous = layoutNativeScore(document, { ...settings, paged: false })
+    expect(rows(continuous)).not.toEqual(rows(automatic))
+    expect(rows(layoutNativeScore(document, { ...settings, paged: false, coreGap: 32 }))).toEqual(rows(continuous))
     const prepared = new PreparedNumberedNotationScore(document, settings)
-    expect(prepared.renderContinuous()).toEqual(NativeNumberedNotationScore.create(document).render({ ...settings, paged: false }))
+    expect(prepared.renderContinuous()).toEqual(NativeNumberedNotationScore.create(document).render({ ...settings, paged: false, lineBreakMinimumNoteGap: automatic.breakSpacing }))
     expect(prepared.renderPaged()).toEqual(NativeNumberedNotationScore.create(document).render(settings))
   })
 

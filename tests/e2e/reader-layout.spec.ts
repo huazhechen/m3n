@@ -48,11 +48,12 @@ test('reader groups navigation, reading settings and playback without overlap', 
   for (const toggle of [pagination, header.getByRole('switch', { name: '小节号', exact: true })]) {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(await toggle.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(23, 110, 110)')
+    expect(await toggle.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, color: getComputedStyle(element).color, line: getComputedStyle(element, '::after').opacity }))).toEqual({ background: 'rgba(0, 0, 0, 0)', color: 'rgb(23, 110, 110)', line: '1' })
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await page.mouse.move(0, 0)
     expect(await toggle.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+    expect(await toggle.evaluate(element => getComputedStyle(element, '::after').opacity)).toBe('0')
   }
   await openScoreSettings(page)
   await expect(reading.getByRole('button', { name: /^选择音色/ })).toHaveCount(0)

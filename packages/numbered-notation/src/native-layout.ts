@@ -153,7 +153,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   if (timings) timings.taskPreparationMs = (timings.taskPreparationMs ?? 0) + performance.now() - taskPreparationStarted
   try {
   // Three tiers propose partitions; canonical page bounds can skip engraving.
-  // Paper and spacing costs are combined; continuous and paged modes agree.
+  // Continuous trials use their actual unbounded canvas; paged trials include paper cost.
   const gaps = supplied.minimumNoteGap !== undefined ? [supplied.minimumNoteGap]
     : supplied.lineBreakMinimumNoteGap !== undefined ? [supplied.lineBreakMinimumNoteGap] : nativeStyle.noteGapCandidates
   const canonicalTrials = new ScoreBreakPlanCache<NativeGapTrial>()
@@ -161,7 +161,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     const lineDensityTarget = supplied.lineDensityTarget ?? (supplied.minimumNoteGap === undefined
       ? scoreTierDensityTarget(minimumNoteGap, nativeStyle.noteGapCandidates) : undefined)
     return {minimumNoteGap, trial: prepareNativeScoreAtGap(document,
-      {...supplied, paged: true, coreGap: undefined, minimumNoteGap, lineDensityTarget}, timings, preparation, measurement,
+      {...supplied, coreGap: supplied.paged ? undefined : supplied.coreGap, minimumNoteGap, lineDensityTarget}, timings, preparation, measurement,
       supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonicalTrials)}
   })
   // Plans are prepared for every tier before any row is engraved. Cache only
@@ -171,18 +171,18 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   return {
     rowCount: Math.min(...trials.map(({trial}) => trial.systemCount)),
     horizontalLowerBound: Math.min(...trials.map(({trial}) => trial.tierTotalCost)),
-    lowerBound: () => Math.min(...trials.map(({trial}) => trial.tierTotalCost + scorePageCost(trial.fixedPageFloor()))),
+    lowerBound: () => Math.min(...trials.map(({trial}) => trial.tierTotalCost + (supplied.paged ? scorePageCost(trial.fixedPageFloor()) : 0))),
     dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
     complete: (): NativeLayout => {
-  const widthBound = scoreWidthPolicyState().widthBound
+  const widthBound = supplied.paged ? scoreWidthPolicyState().widthBound : undefined
   let selected: NativeLayout | undefined, selectedCost = Infinity, selectedTotalCost = Infinity, selectedSpacing = 0
   const completed: ({ candidate: NativeLayout; quality: ReturnType<typeof nativeLayoutQuality> } | undefined)[] = []
   let oversized: { index: number; error: Error; minimumNoteGap: number; partition: NativeGapTrial['partition'] } | undefined
   const trialOrder = orderScoreSpacingTrials(trials, item => item.trial.tierCost)
   const reorderedTrials = trialOrder.some((trial, index) => trial.index !== index) ? trials.length : 1
   for (const { trial: { minimumNoteGap, trial }, index } of trialOrder) {
-    const localCeiling = scoreSpacingTrialPageCeiling(trial.tierCost, minimumNoteGap, selected
-      ? { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing } : undefined, trial.systemCount + 1, reorderedTrials)
+    const localCeiling = supplied.paged ? scoreSpacingTrialPageCeiling(trial.tierCost, minimumNoteGap, selected
+      ? { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing } : undefined, trial.systemCount + 1, reorderedTrials) : undefined
     const globalCeiling = scoreWidthCandidatePageCeiling(supplied.width, trial.tierTotalCost, trial.systemCount + 1, widthBound)
     const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
     const ceiling = Number.isFinite(limit) ? limit : undefined

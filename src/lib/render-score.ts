@@ -3,7 +3,7 @@ import { DEFAULT_SCORE_WIDTH, type NotationMode } from './renderer-settings'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
-import { selectBestWidth, exactScoreWidthPolicy, type MeasureWidth, type PrepareWidthCandidate, type WidthMeasurement } from '@m3n/numbered-notation/layout'
+import { selectBestWidth, exactScoreWidthPolicy, scoreDisplaySpacing, type MeasureWidth, type PrepareWidthCandidate, type WidthMeasurement } from '@m3n/numbered-notation/layout'
 import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
@@ -104,7 +104,12 @@ async function searchScoreWidth(measure: MeasureWidth, prepare: PrepareWidthCand
 }
 
 /** Screen and PNG downloads share the selected notation and settings. */
-export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale'> & { width: number }
+export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap'> & { width: number }
+
+function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged' | 'coreGap'>) {
+  const defaults = scoreDisplaySpacing(settings.notationMode === 'staff' ? 'staff' : 'numbered', settings.paged)
+  return { coreGap: settings.coreGap ?? defaults.coreGap }
+}
 
 let staffResourcesReady = false
 let staffResourcesRequest: Promise<typeof import('@m3n/score-renderer/staff')> | undefined
@@ -135,25 +140,29 @@ export async function prepareScoreRendering(notationMode: NotationMode = 'movabl
 
 /** PNG uses the reader's system fonts and current width, as one continuous score. */
 export async function renderScoreImage(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
+  const spacing = displaySpacing(settings)
   signal.throwIfAborted()
   const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
   await prepareNumberedNotationFonts(scoreDocument, { systemCjk: true })
   signal.throwIfAborted()
   if (settings.notationMode === 'staff') {
     const { prepareStaffScore } = await loadStaffResources()
-    const render = await prepareStaffScore(scoreDocument, { ...settings, systemCjk: true, interactive: false }, signal)
+    const render = await prepareStaffScore(scoreDocument, { ...settings, ...spacing, systemCjk: true, interactive: false }, signal)
     return render(false)
   }
-  const { PreparedNumberedNotationScore } = await import('@m3n/numbered-notation')
+  const { PreparedNumberedNotationScore, NumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
-  const score = new PreparedNumberedNotationScore(scoreDocument, { ...settings, systemCjk: true, pageMargin: 0 })
+  const options = { ...settings, ...spacing, systemCjk: true, pageMargin: 0 }
+  const markup = settings.paged
+    ? new PreparedNumberedNotationScore(scoreDocument, options).renderContinuous(spacing.coreGap)
+    : NumberedNotationScore.create(scoreDocument).render({ ...options, paged: false })
   const host = document.createElement('div')
-  host.innerHTML = score.renderContinuous().join('')
+  host.innerHTML = markup.join('')
   return [...host.querySelectorAll<SVGSVGElement>(':scope > svg')]
 }
 
 export async function renderScoreInto(target: HTMLElement, input: ScoreRenderInput) {
-  input = { ...input, semantics: input.semantics ?? prepareScoreSemantics(input.scoreDocument) }
+  input = { ...input, ...displaySpacing(input), semantics: input.semantics ?? prepareScoreSemantics(input.scoreDocument) }
   assertScoreSemantics(input.scoreDocument, input.semantics)
   const check = () => input.signal?.throwIfAborted()
   check()

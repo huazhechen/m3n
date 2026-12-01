@@ -58,6 +58,12 @@ export function scoreVerticalSpacing(notation: 'numbered' | 'staff' = 'numbered'
   const minimum = scoreLayoutConfig.numbered.music * scoreLayoutConfig.numbered.minimumRowGapEm
   return { minimum, comfortable: minimum * 1.5, maximum: minimum * 2 }
 }
+
+/** Continuous screen reading has no paper budget to trade against comfort. */
+export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boolean): { coreGap?: number } {
+  if (paged) return {}
+  return { coreGap: scoreVerticalSpacing(notation).comfortable }
+}
 /** Crowding of the fitted shared row parameter; spacing above comfort is free. */
 export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {
   if (spacing.maximum <= spacing.minimum) return 0
