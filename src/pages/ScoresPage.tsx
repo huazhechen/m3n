@@ -1,5 +1,5 @@
 import { ResourceLoadingDialog } from '../components/ResourceLoadingDialog'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { scoreMetadataFromSource, type ScoreDiagnosticSeverity } from '@m3n/notation'
 import { NavActionIcon, TopNav } from '../components/TopNav'
@@ -8,6 +8,7 @@ import { presetScores, preparePresetScores, type PresetScore } from '../lib/samp
 import { sortScoresByTitle, sortScoresByModifiedTime, scoreTitleInitial } from '../lib/score-order'
 import { LibraryIndex } from '../components/LibraryIndex'
 import { matchesScoreSearch } from '../lib/score-search'
+import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
 
 const ScorebookExportDialog = lazy(() => import('../components/ScorebookExportDialog').then(module => ({ default: module.ScorebookExportDialog })))
 
@@ -51,8 +52,9 @@ function ScoreCard({
   origin,
   to,
   onDelete,
-}: ScoreCardData) {
-  const navigate = useNavigate()
+  favorite,
+  onToggleFavorite,
+}: ScoreCardData & { favorite: boolean; onToggleFavorite: () => void }) {
   const hasDiagnostics = severity !== 'none'
   const diagnosticLabel = severity === 'lyric' ? '仅包含歌词对位问题' : '包含乐谱语法或结构错误'
   const className = `score-card${isLocal ? ' is-local-card' : ''}${hasDiagnostics ? ` is-${severity}-score` : ''}`
@@ -74,45 +76,22 @@ function ScoreCard({
       </div>}
     </>
   )
-  return isLocal
-    ? (
-      <div
-        className={className}
-        role="link"
-        tabIndex={0}
-        onClick={() => navigate(to)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            navigate(to)
-          }
-        }}
-        aria-label={hasDiagnostics ? `${title}，${diagnosticLabel}` : `${title}，查看乐谱`}
-      >
-        {content}
-        {onDelete && (
-          <button
-            type="button"
-            className="score-card-delete"
-            onClick={(event) => {
-              event.stopPropagation()
-              onDelete()
-            }}
-          >
-            删除
-          </button>
-        )}
-      </div>
-    )
-    : (
-      <Link
-        className={className}
-        to={to}
-        aria-label={hasDiagnostics ? `${title}，${diagnosticLabel}` : undefined}
-      >
+  return (
+    <div className={className}>
+      <Link className="score-card-content" to={to}
+        aria-label={hasDiagnostics ? `${title}，${diagnosticLabel}` : `${title}，查看乐谱`}>
         {content}
       </Link>
-    )
+      <button type="button" className="score-card-favorite" aria-label={`收藏《${title}》`}
+        aria-pressed={favorite} title={favorite ? '取消收藏' : '收藏'} onClick={onToggleFavorite}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill={favorite ? 'currentColor' : 'none'}
+          stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.93 1.06-6.2L3 9.54l6.22-.91Z" />
+        </svg>
+      </button>
+      {onDelete && <button type="button" className="score-card-delete" onClick={onDelete}>删除</button>}
+    </div>
+  )
 }
 
 function presetCardData(score: PresetScore): ScoreCardData {
@@ -182,6 +161,15 @@ export function ScoresPage() {
       return stored === 'alphabetical' || stored === 'modified' ? stored : 'category'
     } catch { return 'category' }
   })
+  const [favorites, setFavorites] = useState(readScoreFavorites)
+  const [favoriteError, setFavoriteError] = useState('')
+  const toggleFavorite = (key: string) => {
+    const next = new Set(favorites)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    setFavorites(next)
+    setFavoriteError(writeScoreFavorites(next) ? '' : '收藏暂存于本次页面，浏览器未能保存。')
+  }
   const categorized = view === 'category'
   const [localScores, setLocalScores] = useState<LocalScore[]>(() => listLocalScores())
   const cards = useMemo(() => {
@@ -196,15 +184,17 @@ export function ScoresPage() {
   const scores = useMemo(
     () => {
       const matching = cards.filter(card => matchesScoreSearch(card, query))
-      return view === 'modified' ? sortScoresByModifiedTime(matching) : matching
+      return view === 'modified' ? sortScoresByModifiedTime(matching)
+        : view === 'alphabetical' ? favoriteFirst(matching, favorites) : matching
     },
-    [cards, query, view],
+    [cards, query, view, favorites],
   )
   const groups = useMemo(() => {
     const grouped = new Map<string, { initial: string; title: string; order: number; items: ScoreCardData[] }>()
     for (const card of scores) {
-      const initial = card.isLocal ? '☆' : categorized ? card.category?.id ?? 'other' : scoreTitleInitial(card.titleSortKey)
-      const title = card.isLocal ? '本地作品' : categorized ? card.category?.title ?? '其他曲目' : initial
+      const isFavoriteGroup = view === 'alphabetical' && favorites.has(card.key)
+      const initial = isFavoriteGroup ? '★' : card.isLocal ? '☆' : categorized ? card.category?.id ?? 'other' : scoreTitleInitial(card.titleSortKey)
+      const title = isFavoriteGroup ? '收藏' : card.isLocal ? '本地作品' : categorized ? card.category?.title ?? '其他曲目' : initial
       const order = card.isLocal ? -1 : card.category?.order ?? Number.MAX_SAFE_INTEGER
       const group = grouped.get(initial) ?? { initial, title, order, items: [] }
       group.items.push(card)
@@ -218,7 +208,7 @@ export function ScoresPage() {
       result.sort((a, b) => a.order - b.order)
     }
     return result
-  }, [scores, categorized])
+  }, [scores, categorized, view, favorites])
   const showIndex = view === 'alphabetical' && groups.length >= 3 && scores.length >= 12
   useEffect(() => {
     setLocalScores(listLocalScores())
@@ -272,6 +262,7 @@ export function ScoresPage() {
         </section>
       </div>
       {exportingBook && <Suspense fallback={<ResourceLoadingDialog title="准备导出谱集" description="正在加载谱集导出模块…" progressLabel="导出模块加载进度" onCancel={() => setExportingBook(false)} />}><ScorebookExportDialog onClose={() => setExportingBook(false)} /></Suspense>}
+      {favoriteError && <p className="render-message" role="status">{favoriteError}</p>}
       <div className={`score-library${showIndex ? ' has-letter-index' : ''}`}>
         <div className="library-groups">
           <p className="library-sort-label" role="status" aria-label="当前排序方式">{viewLabel[view]}</p>
@@ -280,7 +271,7 @@ export function ScoresPage() {
           )}
           {view === 'modified' && scores.length > 0 ? (
             <div className="score-list">
-              {scores.map(({ key, ...cardProps }) => <ScoreCard key={key} {...cardProps} />)}
+              {scores.map(({ key, ...cardProps }) => <ScoreCard key={key} {...cardProps} favorite={favorites.has(key)} onToggleFavorite={() => toggleFavorite(key)} />)}
             </div>
           ) : groups.map(({ initial, title, items }) => (
             <section className="library-group" id={`library-group-${initial}`} data-library-initial={initial} key={initial} aria-labelledby={`library-heading-${initial}`}>
@@ -288,7 +279,7 @@ export function ScoresPage() {
                 {title}
               </h2>
               <div className="score-list">
-                {items.map(({ key, ...cardProps }) => <ScoreCard key={key} {...cardProps} />)}
+                {items.map(({ key, ...cardProps }) => <ScoreCard key={key} {...cardProps} favorite={favorites.has(key)} onToggleFavorite={() => toggleFavorite(key)} />)}
               </div>
             </section>
           ))}

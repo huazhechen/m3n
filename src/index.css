@@ -601,6 +601,7 @@ textarea::selection {
 }
 
 .score-list .score-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -638,7 +639,7 @@ textarea::selection {
   background: #fff3cf;
 }
 
-.score-list .score-card > div:first-child {
+.score-list .score-card-content > div:first-child {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1577,7 +1578,7 @@ a.action-button {
 .score-list .score-card { max-width: none; }
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
   .score-list .score-card { height: auto; min-height: 80px; align-items: center; }
-  .score-list .score-card > div:first-child { width: 100%; }
+  .score-list .score-card-content > div:first-child { width: 100%; }
   .score-list .score-card-footer { display: none; }
 }
 .home-sample { max-width: 900px; margin: 32px auto; }
@@ -1836,3 +1837,39 @@ main.score-reader-page:not([data-reader-immersive]) {
 .document-notation-selector button[aria-pressed="true"] { background: #176e6e; color: #fff; }
 .document-notation-selector button:focus-visible { outline: 2px solid #176e6e; outline-offset: 1px; }
 @media (pointer: coarse) { .document-notation-selector button { min-height: 36px; } }
+
+.score-card-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  color: inherit;
+}
+.score-list .score-card-content > div:first-child { padding-inline: 24px; }
+.score-card-favorite {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #6a7d72;
+  background: transparent;
+  cursor: pointer;
+}
+.score-card-favorite[aria-pressed="true"] { color: #9a6a05; }
+.score-card-favorite:hover { background: #42675b12; }
+.score-card-favorite:focus-visible { outline: 2px solid #2f6f73; outline-offset: -4px; }
+.score-card.is-local-card .score-card-delete { top: auto; bottom: 8px; right: 8px; }
+.score-card.is-local-card .score-card-footer { padding-right: 56px; }
+
+.score-card-content::after { content: ''; position: absolute; inset: 0; }
+.score-card-content:focus-visible { outline: none; }
+.score-card-content:focus-visible::after { outline: 2px solid #2f6f73; outline-offset: -3px; }
+.score-card-favorite, .score-card-delete { z-index: 1; }

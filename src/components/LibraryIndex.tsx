@@ -59,7 +59,7 @@ export function LibraryIndex({ initials }: { initials: string[] }) {
       onPointerMove={event => { if (dragging.current === event.pointerId) track(event) }}
       onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
       {initials.map(initial => <button type="button" key={initial} data-initial={initial}
-        aria-label={initial === '☆' ? '跳至本地作品' : `跳至 ${initial} 组`}
+        aria-label={initial === '★' ? '跳至收藏' : initial === '☆' ? '跳至本地作品' : `跳至 ${initial} 组`}
         aria-current={active === initial ? 'location' : undefined}
         onClick={() => { if (dragging.current === null) jump(initial) }}>
         {initial}
