@@ -1729,7 +1729,7 @@ a.action-button {
 /* Reader navigation groups tools separately from playback. */
 .reader-top-nav {
   align-items: flex-start; gap: 8px; padding-block: 0; margin-bottom: 6px;
-  background: transparent; border-bottom: 1px solid #dfe5dd; box-shadow: none;
+  background: #f5f6f0; border-bottom: 1px solid #dfe5dd; box-shadow: none;
 }
 .reader-heading { display: flex; align-items: center; gap: var(--ui-space); min-width: 0; }
 .reader-back { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: var(--ui-control-size); min-height: var(--ui-control-size); color: #285b5c; border: 1px solid transparent; border-radius: 4px; }

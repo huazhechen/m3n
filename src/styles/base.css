@@ -8,8 +8,8 @@
   --ui-icon-ratio: .6;
   --ui-icon-size: calc(var(--ui-control-size) * var(--ui-icon-ratio));
   --ui-content-width: calc(var(--ui-text) * 90);
-  --ui-transport-padding: 8px;
-  --ui-transport-width: max(680px, calc(var(--ui-control-size) * 6));
+  --ui-transport-padding: 12px;
+  --ui-transport-width: max(640px, calc(var(--ui-control-size) * 6));
   --ui-toolbar-height: calc(var(--ui-control-size) + var(--ui-space) * 2);
   --ui-controls-reserve: calc(var(--ui-control-size) + var(--ui-transport-padding) * 2 + var(--ui-space) * 4 + 2px);
   color: #232629;
