@@ -90,6 +90,19 @@ describe('score document rules', () => {
     expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
   })
 
+  it('accepts a complementary prelude followed by a separately complementary repeat', () => {
+    const source = '{4/4}\nN: 1 | 2 3 4 5 | 6 7 1 ||\n---\nN: ||: 2 | 3 4 5 6 | 7 1 2 :||{x3} |||'
+    expect(validateScoreDocument(parseM3NDocument(source), { source })).toEqual([])
+  })
+
+  it.each([
+    '{4/4}\nN: 1 | 2 3 4 5 | 6 7 ||\n---\nN: ||: 2 | 3 4 5 6 | 7 1 2 :||{x3} |||',
+    '{4/4}\nN: 1 | 2 3 | 6 7 1 ||\n---\nN: ||: 2 | 3 4 5 6 | 7 1 2 :||{x3} |||',
+    '{4/4}\nN: 1 | 2 3 4 5 | 6 7 1 ||\n---\nN: ||: 2 | 3 4 5 6 | 7 1 :||{x3} |||',
+  ])('still rejects incomplete prelude interiors or mismatched structural endpoints: %s', source => {
+    expect(validateScoreDocument(parseM3NDocument(source), { source }).some(d => d.code.startsWith('M3N_METER_'))).toBe(true)
+  })
+
   it('reports mismatched bass measure counts with a source range', () => {
     const source = '{2/4}\nN: 1 2 | 3 4 |||\nB: 1d 2d |||'
     expect(validateScoreDocument(parseM3NDocument(source))).toContainEqual(expect.objectContaining({

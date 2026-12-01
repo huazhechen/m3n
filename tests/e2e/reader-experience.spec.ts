@@ -58,6 +58,21 @@ test('immersive taps reveal playback without seeking; settings stay open and the
   await expect(bar).toBeVisible()
 })
 
+test('clicking a measure during immersive playback still seeks without leaving immersion', async ({ page }) => {
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect(page.locator('.is-playing-measure').first()).toBeVisible({ timeout: 10000 })
+  await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
+  const destination = page.locator('.score-paper g.measure').nth(5)
+  const id = await destination.getAttribute('id')
+  await destination.click()
+  await expect(page.locator('.control-transport')).toBeVisible()
+  await expect(page.locator(`g[id="${id}"]`)).toHaveClass(/is-playing-measure/)
+  await expect(page.getByRole('button', { name: '退出沉浸浏览', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+})
+
 test('manual scrolling detaches playback until explicitly resumed', async ({ page }) => {
   await page.goto('/scores/local-reader-test')
   await ready(page)
@@ -82,6 +97,9 @@ test.describe('touch reader', () => {
     await ready(page)
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 })
+      await expect(page.locator('.reader-title')).toHaveCount(0)
+      const header = (await page.locator('.reader-top-nav').boundingBox())!
+      expect(header.height).toBeLessThanOrEqual(46)
       const toggle = page.getByRole('switch', { name: '歌词', exact: true })
       await expect(toggle).toBeVisible()
       const box = (await toggle.boundingBox())!

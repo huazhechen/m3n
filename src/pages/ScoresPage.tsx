@@ -5,20 +5,19 @@ import { scoreMetadataFromSource, type ScoreDiagnosticSeverity } from '@m3n/nota
 import { NavActionIcon, TopNav } from '../components/TopNav'
 import { deleteLocalScore, listLocalScores, type LocalScore } from '../lib/local-scores'
 import { presetScores, preparePresetScores, type PresetScore } from '../lib/samples'
-import { sortScoresByTitle, sortScoresByModifiedTime, scoreTitleInitial } from '../lib/score-order'
+import { sortScoresByTitle, scoreTitleInitial } from '../lib/score-order'
 import { LibraryIndex } from '../components/LibraryIndex'
 import { matchesScoreSearch } from '../lib/score-search'
 import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
 
 const ScorebookExportDialog = lazy(() => import('../components/ScorebookExportDialog').then(module => ({ default: module.ScorebookExportDialog })))
 
-type LibraryView = 'alphabetical' | 'category' | 'modified'
-const nextLibraryView: Record<LibraryView, LibraryView> = { alphabetical: 'category', category: 'modified', modified: 'alphabetical' }
-const viewTitle: Record<LibraryView, string> = { alphabetical: '切换为分类展示', category: '切换为最后修改时间', modified: '切换为字母顺序' }
-const viewLabel: Record<LibraryView, string> = { alphabetical: '首字母', category: '音乐类型', modified: '编辑时间' }
+type LibraryView = 'alphabetical' | 'category'
+const nextLibraryView: Record<LibraryView, LibraryView> = { alphabetical: 'category', category: 'alphabetical' }
+const viewTitle: Record<LibraryView, string> = { alphabetical: '当前首字母排序，点击切换为分类', category: '当前分类展示，点击切换为首字母' }
+const viewLabel: Record<LibraryView, string> = { alphabetical: '首字母', category: '音乐类型' }
 
 type ScoreCardData = {
-  modifiedAt: number
   key: string
   category?: PresetScore['category']
   isLocal: boolean
@@ -98,7 +97,6 @@ function presetCardData(score: PresetScore): ScoreCardData {
   return {
     key: `preset:${score.slug}`,
     category: score.category,
-    modifiedAt: score.modifiedAt,
     isLocal: false,
     title: score.title,
     titleSortKey: score.titleSortKey,
@@ -120,7 +118,6 @@ function localCardData(score: LocalScore, onDelete: () => void): ScoreCardData {
   const metadata = scoreMetadataFromSource(score.id, score.source)
   return {
     key: `local:${score.id}`,
-    modifiedAt: Date.parse(score.updatedAt ?? '') || Date.parse(score.createdAt) || 0,
     isLocal: true,
     title: metadata.title,
     titleSortKey: '',
@@ -158,7 +155,7 @@ export function ScoresPage() {
   const [view, setView] = useState<LibraryView>(() => {
     try {
       const stored = localStorage.getItem('m3n:library-view')
-      return stored === 'alphabetical' || stored === 'modified' ? stored : 'category'
+      return stored === 'alphabetical' ? stored : 'category'
     } catch { return 'category' }
   })
   const [favorites, setFavorites] = useState(readScoreFavorites)
@@ -184,8 +181,7 @@ export function ScoresPage() {
   const scores = useMemo(
     () => {
       const matching = cards.filter(card => matchesScoreSearch(card, query))
-      return view === 'modified' ? sortScoresByModifiedTime(matching)
-        : view === 'alphabetical' ? favoriteFirst(matching, favorites) : matching
+      return view === 'alphabetical' ? favoriteFirst(matching, favorites) : matching
     },
     [cards, query, view, favorites],
   )
@@ -257,7 +253,7 @@ export function ScoresPage() {
               const next = nextLibraryView[view]
               setView(next)
               try { localStorage.setItem('m3n:library-view', next) } catch { /* Browsing still works without storage. */ }
-            }}><NavActionIcon action="sort" /></button>
+            }}><NavActionIcon action={view} /></button>
           </div>
         </section>
       </div>
@@ -269,11 +265,7 @@ export function ScoresPage() {
           {scores.length === 0 && (
             <p className="search-empty">没有找到匹配的乐谱。</p>
           )}
-          {view === 'modified' && scores.length > 0 ? (
-            <div className="score-list">
-              {scores.map(({ key, ...cardProps }) => <ScoreCard key={key} {...cardProps} favorite={favorites.has(key)} onToggleFavorite={() => toggleFavorite(key)} />)}
-            </div>
-          ) : groups.map(({ initial, title, items }) => (
+          {groups.map(({ initial, title, items }) => (
             <section className="library-group" id={`library-group-${initial}`} data-library-initial={initial} key={initial} aria-labelledby={`library-heading-${initial}`}>
               <h2 className="library-group-heading" id={`library-heading-${initial}`}>
                 {title}

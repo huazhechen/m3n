@@ -60,19 +60,29 @@ it('toggles a separate star without navigation, persists favorites, and regroups
   expect(host.querySelector('#location')!.textContent).toBe('/scores/synthetic-0')
 })
 
-it('retains category and modified ordering when stars change', async () => {
+it('switches directly between category and alphabetical modes with distinct current-mode icons', async () => {
   localStorage.setItem('m3n:library-view', 'category')
   await mount()
+  const toggle = () => host.querySelector<HTMLButtonElement>('.library-view-toggle')!
+  const categoryIcon = toggle().querySelector('path')!.getAttribute('d')
+  expect(toggle().title).toContain('当前分类')
   act(() => favorite('Bravo').click())
   expect(groups()).toEqual(['合成谱例'])
   expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie'])
-  act(() => host.querySelector<HTMLButtonElement>('.library-view-toggle')!.click())
-  expect(titles()).toEqual(['Charlie', 'Bravo', 'Alpha'])
-  act(() => favorite('Alpha').click())
-  expect(titles()).toEqual(['Charlie', 'Bravo', 'Alpha'])
-  act(() => host.querySelector<HTMLButtonElement>('.library-view-toggle')!.click())
-  expect(groups()).toEqual(['收藏', 'C'])
-  expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  act(() => toggle().click())
+  expect(groups()).toEqual(['收藏', 'A', 'C'])
+  expect(titles()).toEqual(['Bravo', 'Alpha', 'Charlie'])
+  expect(toggle().title).toContain('当前首字母')
+  expect(toggle().querySelector('path')!.getAttribute('d')).not.toBe(categoryIcon)
+  act(() => toggle().click())
+  expect(groups()).toEqual(['合成谱例'])
+  expect(toggle().querySelector('path')!.getAttribute('d')).toBe(categoryIcon)
+})
+
+it('opens the category view when an obsolete modified-order preference is stored', async () => {
+  localStorage.setItem('m3n:library-view', 'modified')
+  await mount()
+  expect(groups()).toEqual(['合成谱例'])
 })
 
 it('keeps toggles usable and reports a persistence failure', async () => {

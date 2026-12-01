@@ -168,7 +168,10 @@ export function ScoreRenderer({
         aria-busy={isRendering || isSourceUpdating || undefined}
         aria-hidden="true"
         onClick={(event) => {
-          if (immersive) { setImmersiveReveal(value => value + 1); return }
+          if (immersive) {
+            setImmersiveReveal(value => value + 1)
+            if (!isPlaying) return
+          }
           const target = measureClickTarget(event.currentTarget, event.target as Element)
           if (!target) return
           const { xmlId, playbackId } = target

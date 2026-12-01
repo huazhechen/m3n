@@ -81,7 +81,8 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
     return diagnostics
   }
   // Only self-contained sections and plain repeat spans may close their own
-  // pickup. Never infer pairs from adjacency, navigation or house boundaries.
+  // pickup. A non-repeated prelude before a closed repeat may also close its own
+  // pickup. Never infer pairs from ordinary adjacency, navigation or houses.
   const paired = new Set<typeof values[number]>()
   const invalidRepeatBoundary = new Set<typeof values[number]>()
   const partial = (value: typeof values[number]) => value.actual > 0 && value.actual < value.expected && !equal(value.actual, value.expected)
@@ -106,7 +107,10 @@ function validateMeasureDurations(document: ScoreDocument, measures: readonly Sc
       const value = segment[index]!
       if (value.measure.left === 'rptstart') repeatStart = index
       if (value.measure.right !== 'rptend') continue
-      if (!complement(segment.slice(repeatStart, index + 1))) {
+      if (complement(segment.slice(repeatStart, index + 1))) {
+        const prelude = segment.slice(0, repeatStart)
+        if (!prelude.some(({ measure }) => measure.left === 'rptstart' || measure.right === 'rptend')) complement(prelude)
+      } else {
         for (const boundary of [segment[repeatStart], value]) {
           if (boundary && partial(boundary)) invalidRepeatBoundary.add(boundary)
         }

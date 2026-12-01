@@ -10,6 +10,8 @@ const navActions = {
   loading: { label: '加载中', path: 'M12 3a9 9 0 1 1-9 9' },
   retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },
   tools: { label: '练琴工具', path: 'M9 7V4h6v3M4 7h16v13H4ZM4 12h6m4 0h6M10 11h4v3h-4Z' },
+  alphabetical: { label: '首字母排序', path: 'm3 15 3-10 3 10M4 12h4M12 5h6l-6 10h6M21 4v16m-2-2 2 2 2-2' },
+  category: { label: '分类展示', path: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z' },
   sort: { label: '排序', path: 'M4 6h12M4 12h8M4 18h4M18 10v10m-3-3 3 3 3-3' },
   print: { label: '打印', path: 'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7ZM16 11h1' },
   edit: { label: '编辑', path: 'm15 4 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14ZM4 20h16' },
@@ -29,7 +31,7 @@ export function NavActionContent({ action }: { action: keyof typeof navActions }
 export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false, showLibrary = true, readerTitle }: { readerTitle?: string; showTools?: boolean; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
     <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
-      {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink><span className="reader-title" title={readerTitle}>{readerTitle}</span></div> : <>
+      {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink></div> : <>
       <NavLink to="/" className="brand-mark">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="28" height="28" alt="" aria-hidden="true" />
         <span>M3N</span>
