@@ -19,10 +19,10 @@ function playbackViewport(bounds: DOMRect) {
   return { top, bottom, left: 0, right: window.innerWidth }
 }
 
-/** Any visible part of an active note/rest is enough to keep the return button hidden. */
+/** Visibility follows the whole playing row, independent of its current note or sustain. */
 export function playbackPositionIsOffscreen(paper: HTMLElement) {
-  let targets = [...paper.querySelectorAll('.is-playing')].filter(target => target.closest('g.measure, g.is-playing-measure'))
-  if (!targets.length) targets = [...paper.querySelectorAll('g.is-playing-measure')]
+  const targets = [...new Set([...paper.querySelectorAll('g.is-playing-measure')]
+    .map(measure => measure.closest('g.system') ?? measure))]
   return targets.length > 0 && !targets.some(target => {
     const bounds = target.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return false

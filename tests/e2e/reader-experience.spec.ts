@@ -151,6 +151,11 @@ test('manual scrolling offers return only outside the playing position and hides
   const resume = page.getByRole('button', { name: '回到播放位置', exact: true })
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY)
   await expect(resume).toHaveCount(0)
+  // The second beat of this synthetic whole note is a horizontal sustain stroke.
+  await expect.poll(() => page.locator('.score-paper .note.is-playing').evaluateAll(nodes =>
+    nodes.some(node => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.height === 0 }),
+  ), { timeout: 10000 }).toBe(true)
+  await expect(resume).toHaveCount(0)
   await page.mouse.wheel(0, 600)
   await expect(resume).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 0))
