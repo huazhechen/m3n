@@ -5,7 +5,7 @@ import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { scoreDisplayDocument } from '../lib/score-display-document'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { CONTINUOUS_READER_WIDTH, type NotationMode, readRendererSetting, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { CONTINUOUS_READER_WIDTH, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
@@ -76,7 +76,7 @@ export function ScoreRenderer({
     assertScoreSemantics(scoreDocument, suppliedSemantics)
     return suppliedSemantics ?? prepareScoreSemantics(scoreDocument)
   }, [scoreDocument, suppliedSemantics])
-  const [showLyrics, setShowLyrics] = useState(() => !fitPagedToViewport || readRendererSetting('m3n:show-lyrics', 1, 0, 1) === 1)
+  const [showLyrics, setShowLyrics] = useState(true)
   const displayDocument = useMemo(() => scoreDisplayDocument(scoreDocument, showLyrics), [scoreDocument, showLyrics])
   const displaySemantics = useMemo(() => displayDocument === scoreDocument ? semantics : prepareScoreSemantics(displayDocument), [displayDocument, scoreDocument, semantics])
   const [immersiveReveal, setImmersiveReveal] = useState(0)
@@ -119,7 +119,7 @@ export function ScoreRenderer({
         onResumeFollow={resumeFollow}
         hasLyrics={scoreDocument.lyrics.length > 0}
         showLyrics={showLyrics}
-        onShowLyricsChange={value => { setShowLyrics(value); writeRendererSetting('m3n:show-lyrics', value ? 1 : 0) }}
+        onShowLyricsChange={setShowLyrics}
         readingControlsTarget={readingControlsTarget}
         readingMenuTarget={readingMenuTarget}
         wakeLockControl={wakeLockControl}

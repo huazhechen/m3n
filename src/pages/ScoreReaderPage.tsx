@@ -141,6 +141,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
       <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
+          key={`${collection}:${slug}`}
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           readingControlsTarget={readingControlsTarget}

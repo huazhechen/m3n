@@ -8,7 +8,7 @@ import { CircleOfFifths } from './CircleOfFifths'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
-import { ReaderNotationControl, ReaderSettings } from './ReaderSettings'
+import { ReaderHeaderControls, ReaderSettings } from './ReaderSettings'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
 
@@ -182,12 +182,12 @@ export function ScoreControls(props: ScoreControlsProps) {
   </div>
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
-    {props.readingControlsTarget && createPortal(<ReaderNotationControl
+    {props.readingControlsTarget && createPortal(<ReaderHeaderControls
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
+      hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
     />, props.readingControlsTarget)}
     {props.readingMenuTarget && createPortal(<ReaderSettings
       wakeLockControl={props.wakeLockControl}
-      hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
     />, props.readingMenuTarget)}

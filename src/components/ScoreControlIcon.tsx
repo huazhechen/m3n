@@ -18,7 +18,7 @@ export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
     staff: <><path d="M2 5h20M2 9h20M2 13h20M2 17h20M2 21h20M15 15V3" /><ellipse cx="12" cy="16" rx="3" ry="2" fill="currentColor" /></>,
     movableDo: <path d="m2 9 3-2v10m-2 0h4M10 9c0-3 5-3 5 0 0 2-5 5-5 8h5M18 7h2a2 2 0 0 1 0 5h-1m1 0a2.5 2.5 0 0 1 0 5h-2" />,
     measureNumbers: <path d="M4 4v16M20 4v16M4 8h16M4 16h16M10 10h2v4m-2 0h4" />,
-    lyrics: <><path d="M4 5h16M4 10h10M4 15h16M4 20h10" /></>,
+    lyrics: <><rect x="2" y="2" width="20" height="20" rx="3" /><text x="12" y="17.5" textAnchor="middle" fontFamily="sans-serif" fontSize="16" fill="currentColor" stroke="none">词</text></>,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
     reset: <path d="M9 4 5 8l4 4M5 8h8a7 7 0 1 1-6.5 9.6" />,
   }

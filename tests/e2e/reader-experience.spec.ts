@@ -5,10 +5,14 @@ const source = '{title="阅读交互谱例"}{key=C}{4/4}{96qpm}\n' + Array.from(
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(source => {
-    localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-reader-test', source, createdAt: '2026-01-01' }]))
+    localStorage.setItem('m3n:local-scores', JSON.stringify([
+      { id: 'local-reader-test', source, createdAt: '2026-01-01' },
+      { id: 'local-reader-other', source: '{title="另一谱例"}{4/4}\nN: 1 2 3 4 |||\nL: 春风花开', createdAt: '2026-01-01' },
+      { id: 'local-reader-instrumental', source: '{4/4}\nN: 1 2 3 4 |||', createdAt: '2026-01-01' },
+    ]))
     localStorage.setItem('m3n:render-mode', 'paged')
     localStorage.setItem('m3n:notation-mode', 'movable')
-    localStorage.setItem('m3n:show-lyrics', '1')
+    localStorage.setItem('m3n:show-lyrics', '0')
     localStorage.setItem('m3n:playback-tone', 'synth')
   }, source)
 })
@@ -33,16 +37,42 @@ test('lyrics toggle redraws both notations and preserves running playback', asyn
     if (notation === 'staff') { await page.getByRole('button', { name: '谱式，当前简谱' }).click(); await ready(page) }
     await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse').first()).toBeVisible()
     await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-old-drawing', 'true'))
-    await toggleReading(page, '歌词')
+    await page.getByRole('switch', { name: '歌词', exact: true }).click()
     await ready(page)
     await expect(page.locator('.score-paper [data-old-drawing]')).toHaveCount(0)
     await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse')).toHaveCount(0)
     await expect(page.locator('button[role="switch"][aria-label="歌词"]')).toHaveAttribute('aria-checked', 'false')
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-    await toggleReading(page, '歌词')
+    await page.getByRole('switch', { name: '歌词', exact: true }).click()
     await ready(page)
   }
   await page.getByRole('button', { name: '暂停', exact: true }).click()
+})
+
+test('lyrics are temporary for each score and ignore the former global preference', async ({ page }) => {
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  const toggle = page.getByRole('switch', { name: '歌词', exact: true })
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(toggle.locator('svg text')).toHaveText('词')
+  await toggle.click()
+  await ready(page)
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  expect(await page.evaluate(() => localStorage.getItem('m3n:show-lyrics'))).toBe('0')
+  await page.goto('/scores/local-reader-other')
+  await ready(page)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await toggle.click()
+  await ready(page)
+  await page.reload()
+  await ready(page)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.goto('/scores/local-reader-instrumental')
+  await ready(page)
+  await expect(toggle).toHaveCount(0)
 })
 
 test('immersive taps reveal playback without seeking; settings stay open and the bar auto hides', async ({ page }) => {
@@ -98,7 +128,7 @@ test('manual scrolling detaches playback until explicitly resumed', async ({ pag
 
 test.describe('touch reader', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-  test('keeps the header compact and groups reading switches in the More menu', async ({ page }) => {
+  test('keeps lyrics in the compact header and the remaining reading switches in More', async ({ page }) => {
     await page.goto('/scores/local-reader-test')
     await ready(page)
     for (const width of [390, 320]) {
@@ -106,12 +136,12 @@ test.describe('touch reader', () => {
       await expect(page.locator('.reader-title')).toHaveCount(0)
       const header = (await page.locator('.reader-top-nav').boundingBox())!
       expect(header.height).toBeLessThanOrEqual(46)
-      await expect(page.locator('.reader-top-nav button')).toHaveCount(3)
-      await expect(page.locator('.reader-top-nav [role="switch"]')).toHaveCount(0)
+      await expect(page.locator('.reader-top-nav button')).toHaveCount(4)
+      await expect(page.locator('.reader-top-nav [role="switch"]')).toHaveCount(1)
       await page.getByRole('button', { name: '更多', exact: true }).click()
       const menu = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
       await expect(menu.locator('hr')).toHaveCount(1)
-      expect(await menu.locator('[role="switch"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '小节号', '歌词'])
+      expect(await menu.locator('[role="switch"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '小节号'])
       const toggle = page.getByRole('switch', { name: '歌词', exact: true })
       await expect(toggle).toBeVisible()
       const box = (await toggle.boundingBox())!
