@@ -1,7 +1,7 @@
 .audio-controls { color: #244e50; font-size: var(--ui-text); min-width: 0; }
 .floating-controls {
   position: fixed; z-index: 20; left: 50%; bottom: calc(var(--ui-space) * 2 + env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: grid; grid-template-columns: minmax(0, 1fr) var(--ui-control-size); align-items: center; gap: var(--ui-space);
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ui-space);
   width: min(var(--ui-transport-width), calc(100vw - var(--ui-space) * 4));
 }
 .control-transport { display: grid; grid-template-columns: var(--ui-control-size) minmax(0, 1fr) var(--ui-control-size); align-items: center; gap: var(--ui-space); padding: var(--ui-space); border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; box-shadow: 0 3px 16px rgb(31 35 38 / 14%); }
@@ -107,12 +107,7 @@ body:has(> .floating-controls) main { padding-bottom: calc(var(--ui-controls-res
 
 .notation-selector span { white-space: normal; line-height: 1.1; }
 
-/* Keep the escape button in the same grid cell in both reading modes. */
-.floating-controls:not([data-has-immersion]) { grid-template-columns: minmax(0, 1fr); }
-.immersion-toggle { grid-column: 2; grid-row: 1; height: var(--ui-control-size); padding: 0; border-radius: 6px; color: #fff; background: #176e6e; border-color: #176e6e; box-shadow: 0 3px 16px rgb(31 35 38 / 14%); }
-.immersion-toggle[aria-pressed="true"] { color: #176e6e; background: transparent; border-color: #176e6e; box-shadow: none; }
 .audio-controls[data-immersive] .control-transport { visibility: hidden; pointer-events: none; }
-main[data-reader-immersive] > .top-nav { display: none; }
 body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(--ui-space) * 2 + env(safe-area-inset-bottom)); }
 .control-transport .settings-toggle { border-radius: 6px; box-shadow: none; }
 @media (pointer: coarse) {
@@ -126,3 +121,17 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 .reader-metronome-dialog .metronome-tempo { min-height: 7rem; }
 .reader-metronome-dialog .metronome-tempo output { font-size: clamp(3rem, 12vmin, 5rem); }
 .reader-metronome-dialog .practice-totals strong { font-size: 1.25rem; }
+
+.audio-controls[data-reader-controls] {
+  --ui-transport-width: 460px;
+  width: min(var(--ui-transport-width), calc(100vw - 32px));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.playback-options {
+  --option-scale: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (pointer: coarse) {
+  .audio-controls[data-reader-controls], .score-reader-page { --ui-control-size: clamp(44px, calc(100vmin / 16), 48px); }
+}

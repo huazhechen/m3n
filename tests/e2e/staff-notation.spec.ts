@@ -94,6 +94,7 @@ test('staff pagination, tempo and transposition are shared by screen and direct 
   expect(readerPageCount).toBeGreaterThan(1)
   await page.keyboard.press('Escape')
   const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: '更多', exact: true }).click()
   await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
   const download = await downloading
   const path = info.outputPath(download.suggestedFilename())

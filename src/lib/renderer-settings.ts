@@ -12,9 +12,9 @@ export const SCORE_WIDTH_MULTIPLE_MIN = widthConfig.manualMinimumMultiple
 export const SCORE_WIDTH_MULTIPLE_MAX = widthConfig.manualMaximumMultiple
 export const DEFAULT_SCORE_WIDTH = widthConfig.unit * widthConfig.defaultMultiple
 
-export function clampScoreWidth(width: number) {
+export function clampScoreWidth(width: number, snapToStep = true) {
   if (!Number.isFinite(width)) return DEFAULT_SCORE_WIDTH
-  return Math.max(SCORE_WIDTH_MIN, Math.min(SCORE_WIDTH_MAX, Math.round(width / SCORE_WIDTH_STEP) * SCORE_WIDTH_STEP))
+  return Math.max(SCORE_WIDTH_MIN, Math.min(SCORE_WIDTH_MAX, (snapToStep ? Math.round(width / SCORE_WIDTH_STEP) * SCORE_WIDTH_STEP : width)))
 }
 
 export function scoreWidthMultiple(width: number) {

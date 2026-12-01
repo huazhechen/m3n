@@ -1,16 +1,24 @@
 import type { Page } from '@playwright/test'
 import { waitForEditor } from './editor-state'
 
-export async function openScoreSettings(page: Page) {
+export async function openScoreSettings(page: Page, kind: 'reading' | 'playback' = 'reading') {
   const loading = page.getByRole('button', { name: '后台加载', exact: true })
   if (await loading.isVisible()) await page.keyboard.press('Escape')
   await waitForEditor(page, true)
-  const panel = page.getByRole('dialog', { name: '乐谱设置', exact: true })
-  if (!await panel.isVisible()) await page.getByRole('button', { name: '乐谱设置', exact: true }).click()
+  const reader = await page.locator('.reader-top-nav').count() > 0
+  const label = reader ? (kind === 'reading' ? '更多乐谱操作' : '播放设置') : '乐谱设置'
+  const panel = page.getByRole('dialog', { name: label, exact: true })
+  if (!await panel.isVisible()) {
+    await page.getByRole('button', { name: reader && kind === 'reading' ? '更多' : label, exact: true }).click()
+  }
 }
 
 export async function selectNotationMode(page: Page, label: '首调' | '固定调' | '五线谱') {
   await openScoreSettings(page)
+  if (await page.locator('.reader-top-nav').count()) {
+    await page.getByRole('group', { name: '记谱方式', exact: true }).getByRole('button', { name: label, exact: true }).click()
+    return
+  }
   await page.getByRole('button', { name: /^选择记谱方式，当前/ }).click()
   await page.getByRole('dialog', { name: '选择记谱方式', exact: true }).getByRole('button', { name: label, exact: true }).click()
 }

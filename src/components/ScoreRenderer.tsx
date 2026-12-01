@@ -25,7 +25,7 @@ type ScoreRendererProps = {
   autoSearchWidth?: boolean
   fitPagedToViewport?: boolean
   immersive?: boolean
-  onImmersiveChange?: () => void
+  readingControlsTarget?: HTMLElement | null
   isSourceUpdating?: boolean
   activeXmlId?: string | null
   invalidMeasureIds?: string[]
@@ -52,7 +52,7 @@ export function ScoreRenderer({
   autoSearchWidth = true,
   fitPagedToViewport = false,
   immersive = false,
-  onImmersiveChange,
+  readingControlsTarget,
   isSourceUpdating = false,
   activeXmlId,
   invalidMeasureIds = EMPTY_INVALID_MEASURE_IDS,
@@ -94,14 +94,14 @@ export function ScoreRenderer({
       />}
       {hasAudioControls && <ScoreControls
         immersive={immersive}
-        onImmersiveChange={onImmersiveChange}
+        readingControlsTarget={readingControlsTarget}
         playbackOnly={playbackOnly}
         contained={containedControls}
         isPlaying={isPlaying}
         isLoading={isPlayerLoading || isPlayRequest || isSourceUpdating}
         progress={playbackProgress}
         bpm={playbackBpm}
-        width={Math.round(renderWidth)}
+        width={renderWidth}
         paged={renderMode === 'paged'}
         onPagedChange={paged => {
           const mode = paged ? 'paged' : 'continuous'

@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
-import { NavActionContent, TopNav } from '../components/TopNav'
+import { NavActionContent, NavActionIcon, TopNav } from '../components/TopNav'
 import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '../lib/score-order'
 import { useScoreSource } from '../hooks/useScoreSource'
@@ -12,6 +12,7 @@ import { readNotationMode, readRenderMode } from '../lib/renderer-settings'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 import { attachScoreSwipe } from '../lib/score-swipe'
 import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
+import { ScoreControlIcon } from '../components/ScoreControlIcon'
 import { MetronomePanel } from '../components/MetronomePanel'
 import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
@@ -24,6 +25,10 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const navigate = useNavigate()
   const metronomeDialogRef = useRef<HTMLDialogElement>(null)
   const metronomeTitleId = useId()
+  const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
+  const moreId = useId()
+  const moreRef = useRef<HTMLDivElement>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const practice = usePracticeMetronome()
   const [immersive, setImmersive] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
@@ -83,29 +88,36 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     return () => { stopSwipe(); stopKeyboard() }
   }, [status, basePath, previousScore, nextScore, navigate])
 
+  const toggleImmersive = () => {
+    const paper = readerRef.current?.querySelector('.score-paper')
+    const paged = paper?.getAttribute('data-render-mode') === 'paged'
+    const selector = paged ? '.score-page-sheet' : 'g.measure'
+    const anchor = [...paper?.querySelectorAll(selector) ?? []].find(element => element.getBoundingClientRect().bottom > 100)
+    const top = anchor?.getBoundingClientRect().top
+    moreRef.current?.hidePopover()
+    setImmersive(value => !value)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const targetTop = paged && paper
+        ? paper.getBoundingClientRect().top + window.scrollY
+        : top
+      if (anchor && targetTop !== undefined) window.scrollBy({ top: anchor.getBoundingClientRect().top - targetTop, behavior: 'instant' })
+    }))
+  }
+
   if (status !== 'ready') return <main><TopNav {...navProps} /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
-    <main ref={readerRef} data-reader-immersive={immersive || undefined}>
-      <TopNav {...navProps} actions={<div className="score-reader-actions">
+    <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
+      <TopNav {...navProps} readerTitle={result.title || score?.title || '乐谱'} actions={<div className="score-reader-actions">
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" title="节拍器" onClick={() => metronomeDialogRef.current?.showModal()}><NavActionContent action="metronome" /></button>
-        <div className="score-reader-tools" role="group" aria-label="乐谱操作">
-          <button
-            type="button"
-            className="action-button"
-            aria-label="导出 PNG"
-            title="导出 PNG"
-            aria-busy={exporting}
-            disabled={exporting}
-            onClick={() => void exportPng()}
-          >
-            <NavActionContent action={exporting ? "loading" : "print"} />
-          </button>
-          <Link className="action-button" aria-label="编辑" title="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}>
-            <NavActionContent action="edit" />
-          </Link>
-        </div>
+        <button type="button" className="action-button reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /><span className="nav-action-label">沉浸</span></button>
+        <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
+      <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
+        <div ref={setReadingControlsTarget} className="reader-menu-settings" />
+        <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
+        <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
+      </div>
       <dialog ref={metronomeDialogRef} className="transpose-dialog reader-metronome-dialog" aria-labelledby={metronomeTitleId}>
         <div className="transpose-dialog-header"><h2 id={metronomeTitleId}>节拍器设置</h2><button type="button" className="control-button" aria-label="关闭节拍器设置" onClick={() => metronomeDialogRef.current?.close()}>×</button></div>
         <MetronomePanel controller={practice} onStarted={() => metronomeDialogRef.current?.close()} />
@@ -114,20 +126,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <ScoreRenderer
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
-          onImmersiveChange={() => {
-            const paper = readerRef.current?.querySelector('.score-paper')
-            const paged = paper?.getAttribute('data-render-mode') === 'paged'
-            const selector = paged ? '.score-page-sheet' : 'g.measure'
-            const anchor = [...paper?.querySelectorAll(selector) ?? []].find(element => element.getBoundingClientRect().bottom > 100)
-            const top = anchor?.getBoundingClientRect().top
-            setImmersive(value => !value)
-            requestAnimationFrame(() => requestAnimationFrame(() => {
-              const targetTop = paged && paper
-                ? paper.getBoundingClientRect().top + window.scrollY
-                : top
-              if (anchor && targetTop !== undefined) window.scrollBy({ top: anchor.getBoundingClientRect().top - targetTop, behavior: 'instant' })
-            }))
-          }}
+          readingControlsTarget={readingControlsTarget}
           fitPagedToViewport
           scoreId={collection === 'works' ? `works:${slug}` : slug}
           scoreDocument={analysis.score} semantics={analysis.semantics}

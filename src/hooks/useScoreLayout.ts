@@ -186,7 +186,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
   }, [activeXmlId, isRendering, selectedXmlId, onNoteClick])
 
   const changeLayoutWidth = (value: number) => {
-    const width = clampScoreWidth(value)
+    const width = clampScoreWidth(value, false)
     manualWidthRef.current = true
     // Cancel pending automatic refinement when the reader chooses a width.
     setFitWidth(false)

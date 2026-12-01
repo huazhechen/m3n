@@ -11,7 +11,8 @@ export function LibraryIndex({ initials }: { initials: string[] }) {
     const update = () => {
       const groups = [...document.querySelectorAll<HTMLElement>('[data-library-initial]')]
       const atBottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-      const current = atBottom ? groups.at(-1) : groups.filter(group => group.getBoundingClientRect().top <= 100).at(-1) ?? groups[0]
+      const headerBottom = document.querySelector('.library-page-header')?.getBoundingClientRect().bottom ?? 100
+      const current = atBottom ? groups.at(-1) : groups.filter(group => group.getBoundingClientRect().top <= headerBottom + 8).at(-1) ?? groups[0]
       if (current) setActive(current.dataset.libraryInitial!)
     }
     const onScroll = () => {

@@ -27,7 +27,7 @@ test('reader opens metronome settings without replacing playback and keeps audio
   await settings.getByRole('button', { name: '开始', exact: true }).click()
   await expect(settings).not.toBeVisible()
   await expect(transport.getByRole('button', { name: '播放', exact: true })).toBeVisible()
-  await expect(transport.getByRole('button', { name: '乐谱设置', exact: true })).toBeVisible()
+  await expect(transport.getByRole('button', { name: '播放设置', exact: true })).toBeVisible()
   await expect(transport.getByRole('slider', { name: '播放位置', exact: true })).toHaveCount(1)
   await metronome.click()
   await expect(settings.getByRole('button', { name: '暂停', exact: true })).toBeVisible()

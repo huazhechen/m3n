@@ -3,7 +3,7 @@ import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 
 async function selectTone(page: Page, label: string) {
-  await openScoreSettings(page)
+  await openScoreSettings(page, 'playback')
   await page.getByRole('button', { name: /^选择音色，当前/ }).click()
   await page.getByRole('dialog', { name: '选择音色', exact: true }).getByRole('button', { name: label, exact: true }).click()
 }
@@ -31,17 +31,17 @@ test('download has progress, cancellation and retry on a narrow screen', async (
   await ready(page)
   release()
   await page.unroute('**/*FluidR3-piano-q3-*.sf3')
-  await openScoreSettings(page)
+  await openScoreSettings(page, 'playback')
   await expect(page.getByRole('button', { name: '选择音色，当前合成', exact: true })).toBeVisible()
   await page.route('**/*FluidR3-piano-q3-*.sf3', route => route.abort())
   await selectTone(page, '钢琴')
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.locator('.control-tone-status')).toContainText('无法加载音色')
   await page.unroute('**/*FluidR3-piano-q3-*.sf3')
-  await openScoreSettings(page)
+  await openScoreSettings(page, 'playback')
   await page.getByRole('button', { name: '重试加载音色' }).click()
   await ready(page)
-  await openScoreSettings(page)
+  await openScoreSettings(page, 'playback')
   await expect(page.getByRole('button', { name: '选择音色，当前钢琴', exact: true })).toBeVisible()
 })
 

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { buildVersion } from '../lib/build-version'
 
 const navActions = {
+  more: { label: '更多', path: 'M5 12h.01M12 12h.01M19 12h.01' },
+  reading: { label: '阅读设置', path: 'M4 5h7v15H4ZM14 5h6v15h-6M7 9h1m-1 4h1m9-4h1m-1 4h1' },
   metronome: { label: '节拍器', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },
   loading: { label: '加载中', path: 'M12 3a9 9 0 1 1-9 9' },
   retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },
@@ -23,18 +25,20 @@ export function NavActionContent({ action }: { action: keyof typeof navActions }
   return <><NavActionIcon action={action} /><span className="nav-action-label">{navActions[action].label}</span></>
 }
 
-export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false }: { showTools?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
+export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false, readerTitle }: { readerTitle?: string; showTools?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
-    <header className="top-nav">
+    <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
+      {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink><span className="reader-title" title={readerTitle}>{readerTitle}</span></div> : <>
       <NavLink to="/" className="brand-mark">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="28" height="28" alt="" aria-hidden="true" />
         <span>M3N</span>
         <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>
       </NavLink>
+      </>}
       <nav aria-label="主导航">
         {actions}
         {showTools && <NavLink to="/tools" aria-label="练琴工具" title="练琴工具"><NavActionContent action="tools" /></NavLink>}
-        <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>
+        {readerTitle === undefined && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
       </nav>
     </header>
   )

@@ -15,6 +15,7 @@
 ## Completion Workflow
 
 - When a task is complete and verification is finished, create a Git commit immediately. Do not wait for a separate request to commit.
+- After verification and committing each completed change, automatically rebuild the Code Shell hosted site at `/score/` for user review. Follow `docs/HOSTING.md`; use `M3N_MEMORY_LIMIT_MB=1800 python3 tools/run-low-memory.py env VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`, serially with other heavy jobs.
 - Do not start a development server for the user unless the user explicitly asks for one.
 
 ## Functional Tests

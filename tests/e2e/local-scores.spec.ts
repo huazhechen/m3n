@@ -12,6 +12,7 @@ test('browse saves locally and edit reuses the score id', async ({ page }) => {
   await expect(page).toHaveURL(/\/scores\/local-/)
   await expect(page.locator('.score-reader svg').first()).toBeVisible({ timeout: 30_000 })
 
+  await page.getByRole('button', { name: '更多', exact: true }).click()
   await page.getByRole('link', { name: '编辑' }).click()
   await expect(page).toHaveURL(/\/editor\/local-/)
   await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })

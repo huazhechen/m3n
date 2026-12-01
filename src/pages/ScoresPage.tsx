@@ -1,6 +1,6 @@
 import { ResourceLoadingDialog } from '../components/ResourceLoadingDialog'
 import { Link, useNavigate } from 'react-router-dom'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { scoreMetadataFromSource, type ScoreDiagnosticSeverity } from '@m3n/notation'
 import { NavActionIcon, TopNav } from '../components/TopNav'
 import { deleteLocalScore, listLocalScores, type LocalScore } from '../lib/local-scores'
@@ -161,6 +161,17 @@ function localCardData(score: LocalScore, onDelete: () => void): ScoreCardData {
 }
 
 export function ScoresPage() {
+  const headerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const header = headerRef.current
+    if (!header) return
+    const update = () => header.parentElement?.style.setProperty('--library-header-height', `${header.getBoundingClientRect().height}px`)
+    update()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(header)
+    window.addEventListener('resize', update)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', update) }
+  }, [])
   const [exportingBook, setExportingBook] = useState(false)
   const [resourceState, setResourceState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [resourceAttempt, setResourceAttempt] = useState(0)
@@ -224,7 +235,8 @@ export function ScoresPage() {
   }, [resourceAttempt])
   const resourceLabel = resourceState === 'loading' ? '正在加载乐谱' : resourceState === 'error' ? '加载失败，点击重试' : '导出全量谱集'
   return (
-    <main>
+    <main className="score-library-page">
+      <div ref={headerRef} className="library-page-header">
       <TopNav showTools actions={<button
         type="button"
         className="action-button"
@@ -239,8 +251,6 @@ export function ScoresPage() {
           } else setExportingBook(true)
         }}
       ><NavActionIcon action={resourceState === 'loading' ? 'loading' : resourceState === 'error' ? 'retry' : 'print'} /><span className="nav-action-label">{resourceState === 'loading' ? '加载中' : resourceState === 'error' ? '重试加载' : '导出谱集'}</span></button>} />
-      {exportingBook && <Suspense fallback={<ResourceLoadingDialog title="准备导出谱集" description="正在加载谱集导出模块…" progressLabel="导出模块加载进度" onCancel={() => setExportingBook(false)} />}><ScorebookExportDialog onClose={() => setExportingBook(false)} /></Suspense>}
-      <div className={`score-library${showIndex ? ' has-letter-index' : ''}`}>
         <section className="library-toolbar">
           <h1>乐谱库</h1>
           <div className="library-search-actions">
@@ -260,6 +270,9 @@ export function ScoresPage() {
             }}><NavActionIcon action="sort" /></button>
           </div>
         </section>
+      </div>
+      {exportingBook && <Suspense fallback={<ResourceLoadingDialog title="准备导出谱集" description="正在加载谱集导出模块…" progressLabel="导出模块加载进度" onCancel={() => setExportingBook(false)} />}><ScorebookExportDialog onClose={() => setExportingBook(false)} /></Suspense>}
+      <div className={`score-library${showIndex ? ' has-letter-index' : ''}`}>
         <div className="library-groups">
           <p className="library-sort-label" role="status" aria-label="当前排序方式">{viewLabel[view]}</p>
           {scores.length === 0 && (

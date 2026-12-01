@@ -71,6 +71,7 @@ test('work display and direct PNG exports use system fonts in both notations', a
     await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
     await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
     const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: '更多', exact: true }).click()
     await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
     const download = await downloading
     expect(await download.failure()).toBeNull()
