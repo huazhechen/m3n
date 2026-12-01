@@ -93,7 +93,10 @@ test('reader groups navigation, reading settings and playback without overlap', 
     expect(Math.max(...boxes.map(box => box!.height))).toBeLessThanOrEqual(48)
     await page.screenshot({ path: info.outputPath(`reader-playback-menu-${width}.png`) })
     await page.keyboard.press('Escape')
-    expect(844 - playerBounds.y - playerBounds.height).toBeGreaterThanOrEqual(16)
+    const bottomMargin = await transport.evaluate(element => parseFloat(getComputedStyle(element.parentElement!).bottom))
+    expect(Math.abs(844 - playerBounds.y - playerBounds.height - bottomMargin)).toBeLessThanOrEqual(1)
+    expect(bottomMargin).toBeGreaterThanOrEqual(6)
+    expect(bottomMargin).toBeLessThanOrEqual(12)
     const immersion = page.locator('.score-reader').getByRole('button', { name: '沉浸浏览', exact: true })
     const before = (await immersion.boundingBox())!
     const paperBefore = (await page.locator('.score-paper').boundingBox())!

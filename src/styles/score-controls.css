@@ -1,6 +1,6 @@
 .audio-controls { color: #244e50; font-size: var(--ui-text); min-width: 0; }
 .floating-controls {
-  position: fixed; z-index: 20; left: 50%; bottom: calc(var(--ui-space) * 2 + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; z-index: 20; left: 50%; bottom: var(--ui-transport-bottom); transform: translateX(-50%);
   display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ui-space);
   width: min(var(--ui-transport-width), calc(100vw - var(--ui-space) * 4));
 }
@@ -38,8 +38,8 @@
 .settings-toggle { height: var(--ui-control-size); border-radius: 50%; box-shadow: 0 3px 16px rgb(31 35 38 / 14%); }
 .settings-toggle[aria-expanded="true"] { color: #fff; border-color: #176e6e; background: #176e6e; }
 .control-settings-popover {
-  inset: auto max(calc(var(--ui-space) * 2), calc((100vw - var(--ui-transport-width)) / 2)) calc(var(--ui-controls-reserve) + env(safe-area-inset-bottom)) auto;
-  width: min(max(320px, calc(var(--ui-unit) * 20), calc(var(--ui-icon-size) * 5 + var(--ui-space) * 8 + 12px)), calc(100vw - var(--ui-space) * 4)); max-height: calc(100dvh - var(--ui-controls-reserve) - var(--ui-space) * 4 - env(safe-area-inset-bottom));
+  inset: auto max(calc(var(--ui-space) * 2), calc((100vw - var(--ui-transport-width)) / 2)) var(--ui-controls-reserve) auto;
+  width: min(max(320px, calc(var(--ui-unit) * 20), calc(var(--ui-icon-size) * 5 + var(--ui-space) * 8 + 12px)), calc(100vw - var(--ui-space) * 4)); max-height: calc(100dvh - var(--ui-controls-reserve) - var(--ui-space) * 4);
   height: auto; min-height: 0;
   box-sizing: border-box; overflow: auto; margin: 0; padding: calc(var(--ui-space) * 2); border: 1px solid #d3dfd9; border-radius: 12px;
   color: #244e50; background: #fff; box-shadow: 0 6px 24px rgb(31 35 38 / 18%); font: inherit;
@@ -67,7 +67,7 @@
 .transpose-key-icon { display: inline-flex; align-items: center; justify-content: center; height: var(--ui-icon-size); font-size: var(--ui-icon-size); line-height: 1; }
 .control-tone-status { font-size: var(--ui-text); overflow-wrap: anywhere; }
 .control-tone-status button { margin-left: var(--ui-space); }
-body:has(> .floating-controls) main { padding-bottom: calc(var(--ui-controls-reserve) + env(safe-area-inset-bottom)); }
+body:has(> .floating-controls) main { padding-bottom: var(--ui-controls-reserve); }
 
 .transpose-dialog { width: min(max(320px, calc(var(--ui-unit) * 20), calc(var(--ui-icon-size) * 5 + var(--ui-space) * 8 + 12px)), calc(100vw - var(--ui-space) * 4)); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: calc(var(--ui-space) * 2); border: 1px solid #d3dfd9; border-radius: 14px; color: #244e50; background: #f8faf7; }
 .transpose-dialog::backdrop { background: rgb(0 0 0 / 35%); }
@@ -108,7 +108,7 @@ body:has(> .floating-controls) main { padding-bottom: calc(var(--ui-controls-res
 .notation-selector span { white-space: normal; line-height: 1.1; }
 
 .audio-controls[data-immersive] .control-transport { visibility: hidden; pointer-events: none; }
-body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(--ui-space) * 2 + env(safe-area-inset-bottom)); }
+body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-transport-bottom); }
 .control-transport .settings-toggle { border-radius: 6px; box-shadow: none; }
 @media (pointer: coarse) {
   .control-options .control-button { min-height: max(44px, var(--ui-control-size)); }
@@ -121,7 +121,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 .audio-controls[data-reader-controls] {
   --ui-transport-width: 420px;
   width: min(var(--ui-transport-width), calc(100vw - 32px));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: var(--ui-transport-bottom);
 }
 .playback-options {
   --option-scale: 1;
@@ -134,7 +134,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 .audio-controls[data-reader-controls] .control-settings-popover {
   width: min(var(--ui-transport-width), calc(100vw - 32px)); padding: 10px;
   right: max(16px, calc((100vw - var(--ui-transport-width)) / 2));
-  bottom: calc(24px + var(--ui-control-size) + var(--ui-transport-padding) * 2 + env(safe-area-inset-bottom));
+  bottom: calc(var(--ui-transport-bottom) + var(--ui-control-size) + var(--ui-transport-padding) * 2 + 10px);
   border-radius: 10px;
 }
 .playback-options {

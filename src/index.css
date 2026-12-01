@@ -1776,7 +1776,7 @@ main.score-reader-page:has(> .score-reader .score-paper[data-viewport-paged="tru
   width: min(var(--ui-content-width), calc(100vw - 18px));
 }
 main.score-reader-page:not([data-reader-immersive]) {
-  padding-bottom: calc(var(--ui-control-size) + var(--ui-transport-padding) * 2 + 24px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--ui-control-size) + var(--ui-transport-padding) * 2 + var(--ui-transport-bottom) + 10px);
 }
 
 .library-page-header { position: sticky; top: 0; z-index: 12; margin-bottom: 16px; background: #f5f6f0; border-bottom: 1px solid #dfe5dd; }
