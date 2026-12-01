@@ -20,7 +20,7 @@ const controls = () => mocks.controls.mock.lastCall![0] as ComponentProps<typeof
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
-  const storage = new Map<string, string>()
+  const storage = new Map<string, string>([['m3n:notation-mode', 'movable']])
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),

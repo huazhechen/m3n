@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('unlocks audio before lazy piano loading and after interruption', async ({ page }) => {
   await page.addInitScript((tone) => {

@@ -1,6 +1,6 @@
 import { capturePngTextRegions, assertPngTextPixels } from './png-text'
 import { readFile } from 'node:fs/promises'
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 

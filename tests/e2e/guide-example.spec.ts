@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('guide examples play inline and share a persistent notation choice with the manual', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('m3n:playback-tone', 'synth'))

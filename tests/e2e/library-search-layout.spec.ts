@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('library search and sorting stay above group headings after scrolling and resizing', async ({ page }) => {
   await page.addInitScript(() => {

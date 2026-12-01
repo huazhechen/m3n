@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('analyzes edits in a worker and waits for composition to finish', async ({ page }) => {
   await page.goto('/editor')

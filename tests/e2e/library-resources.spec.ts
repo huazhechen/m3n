@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('library retries a failed package before enabling export', async ({ page }) => {
   let sources = 0, fonts = 0

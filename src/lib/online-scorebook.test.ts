@@ -64,7 +64,7 @@ afterEach(() => { vi.resetAllMocks(); mocks.plan.entries[0].sharePage = true; do
 describe('online scorebook with per-run layout reuse', () => {
   it('uses current automatic and shared widths, sharing complete scores with the same contents page', async () => {
     layouts()
-    const result = await buildOnlineScorebook(new AbortController().signal, () => {})
+    const result = await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(mocks.prepared).toHaveBeenCalledTimes(44)
     expect(new Set(mocks.prepared.mock.calls.map(call => call[1].width))).toEqual(new Set(Array.from({ length: 21 }, (_, index) => 540 + index * 5)))
     for (const title of ['first', 'second']) {
@@ -100,7 +100,7 @@ describe('online scorebook with per-run layout reuse', () => {
       expect(mocks.prepare.mock.calls.slice(1).map(([score]) => score.title)).toEqual(['first', 'second'])
       expect(progress.filter(value => value.phase === 'preparing').at(-1)).toMatchObject({ completed: 2, total: 2 })
     })
-    const result = await buildOnlineScorebook(new AbortController().signal, value => progress.push(value))
+    const result = await buildOnlineScorebook(new AbortController().signal, value => progress.push(value), { notationMode: 'movable' })
     expect(progress.filter(value => value.phase === 'preparing').map(value => value.completed)).toEqual([0, 0, 1, 1, 2])
     expect(progress.find(value => value.phase === 'measuring')).toMatchObject({ completed: 0, total: 2, title: '<第一曲>' })
     const measured = progress.filter(value => value.phase === 'measuring')
@@ -111,7 +111,7 @@ describe('online scorebook with per-run layout reuse', () => {
 
   it('honors no-sharing anchors and keeps the automatic solo width', async () => {
     layouts(); mocks.plan.entries[0].sharePage = false
-    const result = await buildOnlineScorebook(new AbortController().signal, () => {})
+    const result = await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(result.sharedPages).toBe(0)
     expect(result.pages).toHaveLength(4)
     expect(mocks.shared).not.toHaveBeenCalled()
@@ -129,36 +129,36 @@ describe('online scorebook with per-run layout reuse', () => {
   it('uses the same quality winner for solo and shared pages, and excludes unsafe candidates', async () => {
     layouts()
     mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1, totalCost: scoreNumberedFontCost(width) + (width === 600 ? 0 : 1) }))
-    await buildOnlineScorebook(new AbortController().signal, () => {})
+    await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(mocks.shared).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ width: 600 })]))
     mocks.plan.entries[0].sharePage = false
     mocks.solo.mockClear()
-    await buildOnlineScorebook(new AbortController().signal, () => {})
+    await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(mocks.solo).toHaveBeenLastCalledWith('second', 600)
     mocks.inspect.mockImplementation(() => ({ outside: ['ink'], overlaps: [] }))
-    await expect(buildOnlineScorebook(new AbortController().signal, () => {}, { auditLayout: true })).rejects.toThrow('排版候选')
+    await expect(buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable', auditLayout: true })).rejects.toThrow('排版候选')
   })
 
   it('measures the full shared grid independently from each solo winner', async () => {
     layouts()
     mocks.quality.mockImplementation((_doc, { width }) => ({ pageCount: 1,
       totalCost: width === 720 ? 1 : width === 605 ? 1.5 : width === 600 ? 2 : 3 }))
-    const result = await buildOnlineScorebook(new AbortController().signal, () => {})
+    const result = await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(mocks.shared).toHaveBeenCalledWith(expect.arrayContaining([
       expect.objectContaining({ title: 'first', width: 605 }), expect.objectContaining({ title: 'second', width: 605 }),
     ]))
     const requests = result.measurementTimings.scores.flatMap(score => score.candidates.map(candidate => `${score.file}:${candidate.width}`))
     expect(new Set(requests).size).toBe(requests.length)
     mocks.plan.entries[0].sharePage = false
-    await buildOnlineScorebook(new AbortController().signal, () => {})
+    await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(mocks.solo).toHaveBeenCalledWith('first', 720)
     expect(mocks.solo).toHaveBeenCalledWith('second', 720)
   })
 
   it('starts from fresh sources and layouts on every export', async () => {
     layouts()
-    await buildOnlineScorebook(new AbortController().signal, () => {})
-    const result = await buildOnlineScorebook(new AbortController().signal, () => {})
+    await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
+    const result = await buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })
     expect(mocks.load).toHaveBeenCalledTimes(4)
     expect(mocks.prepared).toHaveBeenCalledTimes(88)
     expect(mocks.prepared.mock.calls[0][1].textMeasurementCache).not.toBe(mocks.prepared.mock.calls[44][1].textMeasurementCache)
@@ -170,7 +170,7 @@ describe('online scorebook with per-run layout reuse', () => {
     layouts()
     const controller = new AbortController()
     mocks.prepared.mockImplementation(() => controller.abort())
-    await expect(buildOnlineScorebook(controller.signal, () => {})).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(buildOnlineScorebook(controller.signal, () => {}, { notationMode: 'movable' })).rejects.toMatchObject({ name: 'AbortError' })
     expect(mocks.shared).not.toHaveBeenCalled()
     expect(mocks.solo).not.toHaveBeenCalled()
   })
@@ -178,7 +178,7 @@ describe('online scorebook with per-run layout reuse', () => {
   it('reports engine errors without returning an incomplete book', async () => {
     layouts()
     mocks.prepared.mockImplementation(() => { throw new Error('单个谱行高于页面') })
-    await expect(buildOnlineScorebook(new AbortController().signal, () => {})).rejects.toThrow('《<第一曲>》生成失败：没有可用的排版候选。')
+    await expect(buildOnlineScorebook(new AbortController().signal, () => {}, { notationMode: 'movable' })).rejects.toThrow('《<第一曲>》生成失败：没有可用的排版候选。')
     expect(mocks.shared).not.toHaveBeenCalled()
   })
 })

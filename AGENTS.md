@@ -42,5 +42,5 @@
 ## Memory Limit
 
 - All project build, generation, test, and browser processes together must stay below 3 GB of memory.
-- Run memory-intensive verification jobs serially (font generation, full tests, browser audits, and verification builds). Hosted builds and deployment may overlap verification when aggregate memory remains below 3 GB; use `python3 tools/run-low-memory.py --hosted-build <command>` to retain the aggregate memory watchdog. Never publish two builds to the same output directory concurrently.
+- Full verification may run two coordinator-owned lanes after one shared package build: one Playwright lane and one serial lane for unit/tool tests, type checks and layout audits. Keep one worker per test runner, bounded Node heaps, and the aggregate memory watchdog at 2700 MiB or lower. Do not run independent verification coordinators together. Font generation and writes to shared build outputs must not overlap other writers. Hosted deployment remains serial with full verification; never publish two builds to the same output directory concurrently.
 - Use one test worker and bounded Node heaps for verification. Monitor aggregate process memory and stop work before the limit is reached.

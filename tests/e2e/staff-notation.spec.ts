@@ -1,5 +1,5 @@
 import { waitForEditor, selectionStart } from './editor-state'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
 

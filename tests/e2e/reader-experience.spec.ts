@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const source = '{title="阅读交互谱例"}{key=C}{4/4}{360qpm}\n' + Array.from({ length: 12 }, (_, index) =>
   `N: 1 2 3 4 ${index === 11 ? '|||' : '|'}\nL: 春风花开`).join('\n---\n')

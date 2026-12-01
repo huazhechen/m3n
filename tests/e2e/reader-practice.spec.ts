@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('reader opens metronome settings without replacing playback and keeps audio mutually exclusive', async ({ page }) => {
   await page.addInitScript(() => {

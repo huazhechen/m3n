@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('metronome adjusts tempo, meter and accents during playback', async ({ page }) => {
   await page.addInitScript(() => {

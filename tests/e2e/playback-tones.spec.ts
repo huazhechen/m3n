@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 

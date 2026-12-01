@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { waitForEditor } from './editor-state'
 
 const source = '{title="Local test"}\n{key=C} {4/4} {120qpm}\nN: 1 2 3 4 |||'
