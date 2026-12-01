@@ -8,6 +8,7 @@
   --ui-icon-ratio: .6;
   --ui-icon-size: calc(var(--ui-control-size) * var(--ui-icon-ratio));
   --ui-content-width: calc(var(--ui-text) * 90);
+  --ui-content-gutter: clamp(7px, 3vw, 32px);
   --ui-safe-top: env(safe-area-inset-top, 0px);
   --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ui-page-top: max(var(--ui-space), var(--ui-safe-top));
