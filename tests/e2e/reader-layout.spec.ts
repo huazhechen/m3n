@@ -150,6 +150,19 @@ test.describe('touch targets', () => {
       expect(box.width).toBeGreaterThanOrEqual(44)
     }
     await page.screenshot({ path: info.outputPath('reader-playback-phone.png') })
+    await page.getByRole('button', { name: '节拍器', exact: true }).click()
+    const metronome = page.getByRole('dialog', { name: '节拍器设置', exact: true })
+    expect((await metronome.boundingBox())!.width).toBeLessThanOrEqual(280)
+    await metronome.getByRole('button', { name: '6 拍', exact: true }).click()
+    const beats = await metronome.getByRole('group', { name: '每拍声音设置' }).getByRole('button').all()
+    expect(beats).toHaveLength(6)
+    const beatBoxes = await Promise.all(beats.map(beat => beat.boundingBox()))
+    for (const box of beatBoxes) {
+      expect(box!.width).toBeGreaterThanOrEqual(44)
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(beatBoxes[3]!.y).toBeGreaterThan(beatBoxes[0]!.y)
+    await page.screenshot({ path: info.outputPath('reader-metronome-six-phone.png') })
   })
 })
 
@@ -183,10 +196,11 @@ test('reader metronome dropdown stays compact and switches cleanly with More', a
     await page.getByRole('button', { name: '节拍器', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '节拍器设置', exact: true })
     const bounds = (await dialog.boundingBox())!
-    expect(bounds.width).toBeLessThanOrEqual(320)
+    expect(bounds.width).toBeLessThanOrEqual(280)
     expect(bounds.y).toBeLessThan(100)
     expect(bounds.x).toBeGreaterThanOrEqual(9)
     await expect(dialog).toHaveAttribute('popover', 'auto')
+    await expect(dialog.getByText('每日记录', { exact: true })).toHaveCount(0)
     await expect(dialog.locator('.metronome-slider')).toHaveText('')
     expect(bounds.height).toBeLessThan(540)
     const step = (await dialog.getByRole('button', { name: '速度增加 1 BPM', exact: true }).boundingBox())!

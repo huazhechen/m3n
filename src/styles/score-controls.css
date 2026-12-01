@@ -154,3 +154,9 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 }
 
 .audio-controls .speed-reset { border-color: transparent; background: transparent; }
+
+.control-transport .playback-toggle, .control-transport .settings-toggle {
+  border-color: transparent; background: transparent; color: #315b5d; box-shadow: none;
+}
+.control-transport .settings-toggle[aria-expanded="true"] { color: #176e6e; }
+.control-transport .control-button svg { width: 20px; height: 20px; }

@@ -57,8 +57,7 @@ test('metronome adjusts tempo, meter and accents during playback', async ({ page
   await page.reload()
   expect(await page.evaluate(() => localStorage.getItem('m3n:metronome-practice-v1'))).toBe(saved)
   await expect(page.getByLabel('累计练习时长')).not.toHaveText('00:00:00')
-  await page.getByText('每日记录', { exact: true }).click()
-  await expect(page.locator('.practice-history li')).toHaveCount(1)
+  await expect(page.getByText('每日记录', { exact: true })).toHaveCount(0)
 })
 
 test('iPad desktop mode plays a native audible loop without Web Audio', async ({ page }) => {
