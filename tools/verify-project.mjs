@@ -9,7 +9,7 @@ const browserTests = ['native-ink-collisions', 'online-scorebook-parity', 'score
 const mode = process.argv[2] ?? 'full'
 if (!['full', 'ci', 'tools', 'browser', 'e2e', 'integration', 'non-e2e', 'offline'].includes(mode)) throw new Error(`Unknown verification mode: ${mode}`)
 
-const target = ['full', 'integration'].includes(mode) ? 240 : 120
+const target = 120
 const started = performance.now()
 const stages = []
 let complete = false
@@ -44,7 +44,7 @@ async function toolChecks() {
 async function offlineChecks(buildPackages = true) {
   if (buildPackages) await npm('build:packages')
   // One worker reuses the full Vite graph; the aggregate guard also covers E2E.
-  await run(process.execPath, ['--max-old-space-size=768', 'node_modules/vitest/vitest.mjs', 'run'])
+  await run(process.execPath, ['--max-old-space-size=1024', 'node_modules/vitest/vitest.mjs', 'run'])
   await toolChecks()
   await nodeTests(['tools/builtin-pdf-font.test.mjs'])
 }
@@ -61,20 +61,20 @@ async function integrationChecks() {
   await browserChecks()
   await run(process.execPath, ['tools/compare-notation-density.mjs', '--regression'])
 }
-async function e2eChecks({ packagesReady = process.env.M3N_E2E_PACKAGES_READY === '1',
+const e2eFiles = () => readdirSync(resolve(root, 'tests/e2e')).filter(file => file.endsWith('.spec.ts')).sort()
+async function e2eChecks({ files = e2eFiles(), port = process.env.M3N_E2E_PORT ?? '4173',
+  output = `.tmp/playwright-dist-${port}`, packagesReady = process.env.M3N_E2E_PACKAGES_READY === '1',
   skipBuild = process.env.M3N_E2E_SKIP_BUILD === '1' } = {}) {
-  const env = { M3N_E2E_SKIP_BUILD: '1', M3N_E2E_LOW_MEMORY: '1' }
-  const port = process.env.M3N_E2E_PORT ?? '4173'
+  if (!files.length) return
+  const env = { M3N_E2E_SKIP_BUILD: '1', M3N_E2E_LOW_MEMORY: '1',
+    M3N_E2E_PORT: String(port), M3N_E2E_OUTPUT_DIR: output }
   if (!skipBuild) {
     if (!packagesReady) await npm('build:packages')
-    await run(process.execPath, ['tools/build-web.mjs', '--outDir', `.tmp/playwright-dist-${port}`], { VITE_BASE_URL: '/' })
+    await run(process.execPath, ['tools/build-web.mjs', '--outDir', output], { VITE_BASE_URL: '/' })
   }
-  // Bound native font caches; each test still gets a fresh browser context.
-  const files = readdirSync(resolve(root, 'tests/e2e')).filter(file => file.endsWith('.spec.ts')).sort()
-  for (let index = 0; index < files.length; index += 6) {
-    await run(process.execPath, [fileURLToPath(import.meta.resolve('@playwright/test/cli')), 'test',
-      ...files.slice(index, index + 6).map(file => `tests/e2e/${file}`), '--workers=1'], env)
-  }
+  // One worker, fresh contexts; the 3 GB aggregate guard covers native caches.
+  await run(process.execPath, [fileURLToPath(import.meta.resolve('@playwright/test/cli')), 'test',
+    ...files.map(file => `tests/e2e/${file}`), '--workers=1'], env)
 }
 async function basicChecks() {
   await npm('check:boundaries')
@@ -94,8 +94,7 @@ async function verify() {
       const port = process.env.M3N_E2E_PORT ?? '4173'
       await run(process.execPath, ['tools/build-web.mjs', '--outDir', `.tmp/playwright-dist-${port}`], { VITE_BASE_URL: '/' })
     }
-    await integrationChecks()
-    await e2eChecks({ skipBuild: true })
+    await parallel([integrationChecks, () => e2eChecks({ skipBuild: true })])
   } else if (mode === 'ci') {
     await npm('build:packages')
     await nodeTests(['tools/score-artifacts.test.mjs', 'tools/chromium-options.test.mjs', 'tools/density-regression.test.mjs'])
@@ -103,16 +102,28 @@ async function verify() {
     await nodeTests(['tools/native-ink-collisions.test.mjs'])
     await run(process.execPath, ['tools/compare-notation-density.mjs', '--regression'])
   } else if (mode === 'full') {
-    await basicChecks()
-    // Build mutable package outputs once, before either lane reads them.
-    await npm('build:packages')
+    // Read-only static checks can overlap the sole writer of package outputs.
+    await parallel([basicChecks, () => npm('build:packages')])
+    // Both test lanes start only after package outputs and static checks pass.
+    const port = process.env.M3N_E2E_PORT ?? '4173'
+    const output = `.tmp/playwright-dist-${port}`
+    const files = e2eFiles()
+    // Publish one immutable preview. Both browser queues await its completion.
+    const webReady = run(process.execPath, ['tools/build-web.mjs', '--outDir', output], { VITE_BASE_URL: '/' })
+    const documents = file => file === 'guide-example.spec.ts'
     await parallel([
       async () => {
-        await offlineChecks(false)
-        await typecheck()
+        // Type checking finishes during the low-memory start of the unit run.
+        await parallel([() => offlineChecks(false), typecheck])
         await integrationChecks()
+        await webReady
+        // The unit worker is gone before a second Playwright browser starts.
+        await e2eChecks({ files: files.filter(documents), port: Number(port) + 1, output, skipBuild: true })
       },
-      () => e2eChecks({ packagesReady: true, skipBuild: false }),
+      async () => {
+        await webReady
+        await e2eChecks({ files: files.filter(file => !documents(file)), port, output, skipBuild: true })
+      },
     ])
   } else {
     await basicChecks()

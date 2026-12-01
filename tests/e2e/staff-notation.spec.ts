@@ -1,4 +1,4 @@
-import { waitForEditor, selectionStart } from './editor-state'
+import { waitForEditor } from './editor-state'
 import { expect, test } from './fixtures'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
@@ -29,7 +29,13 @@ test('staff editor preserves width, locates source, highlights playback and keep
   await page.keyboard.press('Escape')
   const tupletNotehead = paper.locator(`[id="${tupletId}-n1"] .notehead`)
   await tupletNotehead.click()
-  await expect.poll(() => selectionStart(page.getByLabel('M3N source'))).toBe(source.indexOf('[123:2]'))
+  // Seeking may collapse the selected source range during player setup.
+  // Both states must retain the exact token endpoint and score association.
+  const editor = page.getByLabel('M3N source')
+  await expect.poll(() => editor.evaluate(element => Reflect.get(element, 'cmTile').root.view.state.selection.main.head as number))
+    .toBe(source.indexOf('[123:2]') + '[123:2]'.length)
+  await expect(editor).toBeFocused()
+  await expect(paper.locator(`[id="${tupletId}"].is-cursor-active, [id="${tupletId}"] .is-cursor-active`)).toHaveCount(1)
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(paper.locator('g.note.is-playing, g.tuplet.is-playing, g.chord.is-playing').first()).toBeVisible({ timeout: 15_000 })

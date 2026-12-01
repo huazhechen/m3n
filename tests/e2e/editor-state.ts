@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 export async function waitForEditor(page: Page, allowRenderError = false) {
   const paper = page.locator('.score-paper')
@@ -6,8 +6,4 @@ export async function waitForEditor(page: Page, allowRenderError = false) {
   await expect(page.getByRole('status', { name: '乐谱分析状态' })).toHaveCount(0)
   await expect(paper).not.toHaveAttribute('aria-busy', 'true')
   await expect(page.locator('.playback-loading-dialog[open]')).toHaveCount(0)
-}
-
-export async function selectionStart(editor: Locator) {
-  return editor.evaluate(element => Reflect.get(element, 'cmTile').root.view.state.selection.main.from as number)
 }

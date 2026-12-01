@@ -64,16 +64,6 @@ for (const mode of ['ios-legacy', 'ios-display-mode', 'ios-browser', 'other-stan
       await page.evaluate(() => scrollTo(0, 500))
       await expect.poll(async () => (await header.boundingBox())!.y).toBe(24)
     }
-    if (mode === 'ios-legacy') {
-      await page.goto('/?doc=guide')
-      const toggle = page.getByRole('button', { name: '目录', exact: true })
-      const button = (await toggle.boundingBox())!
-      const icon = (await toggle.locator('svg').boundingBox())!
-      expect(Math.abs(icon.x + icon.width / 2 - button.x - button.width / 2)).toBeLessThan(.5)
-      expect(Math.abs(icon.y + icon.height / 2 - button.y - button.height / 2)).toBeLessThan(.5)
-      await toggle.click()
-      await expect(page.locator('#docs-toc')).toBeVisible()
-    }
   })
 }
 

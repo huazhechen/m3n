@@ -6,6 +6,14 @@ test('guide examples play inline and share a persistent notation choice with the
   const archiveRequests: string[] = []
   page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) archiveRequests.push(request.url()) })
   await page.goto('/?doc=guide')
+  const toggle = page.getByRole('button', { name: '目录', exact: true })
+  const toggleBounds = (await toggle.boundingBox())!
+  const icon = (await toggle.locator('svg').boundingBox())!
+  expect(Math.abs(icon.x + icon.width / 2 - toggleBounds.x - toggleBounds.width / 2)).toBeLessThan(.5)
+  expect(Math.abs(icon.y + icon.height / 2 - toggleBounds.y - toggleBounds.height / 2)).toBeLessThan(.5)
+  await toggle.click()
+  await expect(page.locator('#docs-toc')).toBeVisible()
+  await toggle.click()
   const selector = page.getByRole('group', { name: '文档示例谱式', exact: true })
   const example = page.locator('.document-example').first()
   await example.scrollIntoViewIfNeeded()

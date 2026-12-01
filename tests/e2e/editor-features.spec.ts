@@ -4,7 +4,7 @@ import { test, expect } from './fixtures'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 
-test('editor provides highlighting, completions, diagnostic navigation and keyboard resizing', async ({ page }) => {
+test('editor provides highlighting, completions, diagnostic navigation, keyboard resizing and worker analysis across IME composition', async ({ page }) => {
   await page.goto('/editor')
   await waitForEditor(page)
   const editor = page.getByRole('textbox', { name: 'M3N source', exact: true })
@@ -31,6 +31,41 @@ test('editor provides highlighting, completions, diagnostic navigation and keybo
   await editor.press('Home')
   for (let index = 0; index < 4; index++) await editor.press('ArrowRight')
   await expect(page.locator('.cm-matchingBracket')).toHaveCount(2)
+
+  const input = page.getByLabel('M3N source')
+  const paper = page.locator('.score-paper')
+  await expect(paper.locator('svg').first()).toBeVisible()
+  await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+  await expect(page.locator('.playback-loading-dialog[open]')).toHaveCount(0)
+  const source = '{title="后台分析"}{4/4}\nN: 1 2 3 4 |||'
+  await input.fill(source)
+  await expect.poll(() => page.workers().length).toBe(1)
+  expect(page.workers()[0]!.url()).toMatch(/^blob:/)
+  await expect(paper).toContainText('后台分析')
+  await expect(paper.locator('svg').first()).toHaveAttribute('width', '720')
+  await paper.locator('svg').first().evaluate(svg => svg.setAttribute('data-composition-preserved', 'true'))
+
+  await input.dispatchEvent('compositionstart')
+  await input.evaluate((editor, range) => {
+    // Dispatch a document edit through CodeMirror while the IME is active.
+    const view = Reflect.get(editor, 'cmTile').root.view as {
+      dispatch: (transaction: { changes: { from: number; to: number; insert: string } }) => void
+    }
+    view.dispatch({ changes: { ...range, insert: '完成输入' } })
+  }, { from: source.indexOf('后台分析'), to: source.indexOf('后台分析') + '后台分析'.length })
+  await expect(page.getByRole('status', { name: '乐谱分析状态' })).toHaveText('正在输入…')
+  await expect(page.getByRole('button', { name: '播放', exact: true })).toBeDisabled()
+  // This negative assertion must outlast the 80 ms edit debounce.
+  await page.waitForTimeout(160)
+  await expect(paper).toContainText('后台分析')
+  await expect(paper).not.toContainText('完成输入')
+  await expect(paper.locator('svg[data-composition-preserved]')).toHaveCount(1)
+  await input.dispatchEvent('compositionend')
+  await expect(input).toContainText('{title="完成输入"}')
+  await expect(paper).toContainText('完成输入')
+  await expect(page.getByRole('status', { name: '乐谱分析状态' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled()
+  expect(page.workers()).toHaveLength(1)
 })
 
 test('mobile editor switches panes without losing input; catalog fills and filters the viewport', async ({ page }) => {
@@ -63,52 +98,22 @@ test('mobile editor switches panes without losing input; catalog fills and filte
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('continuous PNG downloads from continuous and paged reading modes', async ({ page }, info) => {
+test('mobile PNG keeps text pixels and system fonts across continuous and paged reading modes', async ({ page }, info) => {
   test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
   await page.addInitScript(() => localStorage.setItem('m3n:render-mode', 'continuous'))
   await page.goto('/editor')
   await waitForEditor(page)
   // Keep enough forced rows to exercise multiple pages at the compact
   // production spacing with automatic reader width selection.
-  const rows = 32, lastEvent = `m3n-e-${rows * 4}`
+  const rows = 24, lastEvent = `m3n-e-${rows * 4}`
   await page.getByRole('textbox', { name: 'M3N source' }).fill(`{title="中文验证"}{4/4}\nN: ${Array.from({ length: rows }, () => '1 2 3 4 |').join(' {br} ')}||\nL: ${'春天来了'.repeat(rows)}`)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
   await expect(page.locator(`.score-paper [data-m3n-id="${lastEvent}"]`).first()).toBeAttached()
-  for (const paged of [false, true]) {
-    await openScoreSettings(page)
-    const pagination = page.getByRole('switch', { name: '分页', exact: true })
-    if (await pagination.isChecked() !== paged) await pagination.click()
-    await page.keyboard.press('Escape')
-    await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', paged ? 'paged' : 'continuous')
-    await waitForEditor(page)
-    await openScoreSettings(page)
-    const downloading = page.waitForEvent('download')
-    await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
-    const download = await downloading
-    expect(download.suggestedFilename()).toMatch(/\.png$/)
-    const path = info.outputPath(`system-fonts-${paged}.png`)
-    await download.saveAs(path)
-    const bytes = await readFile(path)
-    expect(bytes.subarray(1, 4).toString()).toBe('PNG')
-    expect(bytes.readUInt32BE(20)).toBeGreaterThan(bytes.readUInt32BE(16))
-
-  }
-})
-
-
-test('mobile PNG preserves text without SVG image fonts or Chinese downloads', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('m3n:render-mode', 'continuous'))
-  await page.setViewportSize({ width: 390, height: 844 })
-  const requests: string[] = []
-  page.on('request', request => requests.push(request.url()))
-  await page.goto('/editor')
-  await waitForEditor(page)
-  await page.getByRole('textbox', { name: 'M3N source' }).fill('{title="手机保存"}{4/4}\nN: 1 2 3 4 |||\nL: 春天来了')
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page).toHaveURL(/\/scores\/local-/)
-  await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
-  const expectedText = await capturePngTextRegions(page, ['手机保存', '春', '1'])
+  const expectedText = await capturePngTextRegions(page, ['中文验证', '春', '1'])
   // Simulate an SVG image decoder that cannot paint any native text.
   // Exported pixels must already contain titles, lyrics and note numbers.
   await page.evaluate(() => {
@@ -119,15 +124,26 @@ test('mobile PNG preserves text without SVG image fonts or Chinese downloads', a
       return serialize.call(this, copy)
     }
   })
-  await openScoreSettings(page)
-  const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
-  const download = await downloading
-  const path = info.outputPath('mobile.png')
-  await download.saveAs(path)
-  const bytes = await readFile(path)
-  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
-  await assertPngTextPixels(page, bytes, expectedText)
+  for (const paged of [false, true]) {
+    await openScoreSettings(page)
+    const pagination = page.getByRole('switch', { name: '分页', exact: true })
+    if (await pagination.isChecked() !== paged) await pagination.click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', paged ? 'paged' : 'continuous')
+    await waitForEditor(page)
+    if (paged) expect(await page.locator('.score-page-sheet').count()).toBeGreaterThan(1)
+    await openScoreSettings(page)
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toMatch(/\.png$/)
+    const path = info.outputPath(`system-fonts-${paged}.png`)
+    await download.saveAs(path)
+    const bytes = await readFile(path)
+    expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+    expect(bytes.readUInt32BE(20)).toBeGreaterThan(bytes.readUInt32BE(16))
+    if (!paged) await assertPngTextPixels(page, bytes, expectedText)
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+  }
   expect(requests.filter(url => /NotoSansSC|fontkit|score-fonts\.bin/.test(url))).toEqual([])
-  await expect(page.locator('dialog[open]')).toHaveCount(0)
 })
