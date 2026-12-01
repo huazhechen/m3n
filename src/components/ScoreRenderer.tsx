@@ -68,7 +68,7 @@ export function ScoreRenderer({
   }, [scoreDocument, suppliedSemantics])
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
-  const { playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  const { playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
@@ -76,7 +76,7 @@ export function ScoreRenderer({
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fixedDo, fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
     paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
-    playbackTranspose, tempoScale, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
+    playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 
   return (
@@ -131,7 +131,7 @@ export function ScoreRenderer({
         onMetronomeChange={changeMetronomeEnabled}
         onResetBpm={resetBpm}
       />}
-      <ScoreAccessibleText semantics={semantics} score={scoreDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={tempoScale} />
+      <ScoreAccessibleText semantics={semantics} score={scoreDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={1} />
       <div
         ref={paperRef}
         className="score-paper"

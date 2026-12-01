@@ -66,7 +66,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const [playbackProgress, setPlaybackProgress] = useState(0)
   const [bpmOverride, setBpmOverride] = useState<number | null>(null)
   const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
-  const tempoScale = playbackBpm / (scoreDocument.tempo * scoreDocument.meterUnit / 4)
   const [playbackTranspose, setPlaybackTranspose] = useState(DEFAULT_PLAYBACK_TRANSPOSE)
   const [metronomeEnabled, setMetronomeEnabled] = useState(() => (
     !compact && readRendererSetting(METRONOME_ENABLED_KEY, 1, 0, 1) === 1
@@ -455,7 +454,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     bpmRef.current = bpm
     playerRef.current?.setTempo(bpm)
   }
-  return { pausePlayback, playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  return { pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm }
 }

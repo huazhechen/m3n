@@ -29,9 +29,9 @@ export function PlaybackSpeedControl({ bpm, onChange, onReset }: Props) {
         if (!dragging.current) { onChange(next); return }
         setDraft(next)
         pending.current = next
-        // Score layout is synchronous; commit only after the drag finishes.
+        // Apply the playback tempo once the drag finishes.
       }}
       onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onBlur={finish} />
-    <button type="button" className="control-button" aria-label="还原速度" title="还原乐谱原速" onClick={() => { finish(); onReset() }}><ScoreControlIcon name="reset" /></button>
+    <button type="button" className="control-button speed-reset" aria-label="还原速度" title="还原乐谱原速" onClick={() => { finish(); onReset() }}><ScoreControlIcon name="reset" /></button>
   </div>
 }

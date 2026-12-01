@@ -21,7 +21,6 @@ type ScoreLayoutOptions = {
   fitPagedToViewport: boolean
   immersive: boolean
   playbackTranspose: number
-  tempoScale: number
   invalidMeasureIds: string[]
   activeXmlId?: string | null
   onNoteClick?: (xmlId: string) => void
@@ -36,7 +35,7 @@ function queryScoreElement(paper: HTMLElement | null, xmlId: string) {
 }
 
 /** Own one displayed score and discard stale async render results. */
-export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive, playbackTranspose, tempoScale, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
+export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fontScope, systemCjk, compact, playbackOnly, previewWidth, autoSearchWidth, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
   const zoomRef = useRef<ReturnType<typeof attachScoreZoom> | null>(null)
   const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
@@ -69,7 +68,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
   const [fitWidth, setFitWidth] = useState(compact && !playbackOnly)
   const fixedDo = notationMode === 'fixed'
   const [measureNumbers, setMeasureNumbers] = useState(() => !playbackOnly && readRendererSetting('m3n:measure-numbers', 0, 0, 1) === 1)
-  const autoWidthSettings = JSON.stringify([fontScope, systemCjk, notationMode, playbackTranspose, tempoScale])
+  const autoWidthSettings = JSON.stringify([fontScope, systemCjk, notationMode, playbackTranspose])
   const [contentWidth, setContentWidth] = useState(0)
   const [hasAudioControls, setHasAudioControls] = useState(false)
   const [isRendering, setIsRendering] = useState(false)
@@ -94,8 +93,8 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
     setFitWidth(compact && !playbackOnly)
   }, [scoreId, compact, playbackOnly])
   useEffect(() => {
-    onDisplaySettingsChange?.({ fontScope, width: renderWidth, paged: renderMode === 'paged', notationMode, measureNumbers, transpose: playbackTranspose, tempoScale })
-  }, [fontScope, renderWidth, renderMode, notationMode, measureNumbers, playbackTranspose, tempoScale, onDisplaySettingsChange])
+    onDisplaySettingsChange?.({ fontScope, width: renderWidth, paged: renderMode === 'paged', notationMode, measureNumbers, transpose: playbackTranspose })
+  }, [fontScope, renderWidth, renderMode, notationMode, measureNumbers, playbackTranspose, onDisplaySettingsChange])
   useEffect(() => { setSelectedXmlId(null) }, [scoreDocument])
   useEffect(() => {
     const paper = paperRef.current
@@ -124,7 +123,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
         const selectedWidth = autoWidthSelectionRef.current
         const autoWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth && (selectedWidth?.scoreDocument !== scoreDocument || selectedWidth.settings !== autoWidthSettings)
         const { message, width } = await renderScoreInto(paper, {
-          scoreDocument, semantics, fontScope, systemCjk, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, transpose: playbackTranspose, tempoScale,
+          scoreDocument, semantics, fontScope, systemCjk, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, transpose: playbackTranspose,
           sheetClass: 'score-page-sheet', signal: controller.signal,
           onPhase: phase => { if (!controller.signal.aborted) setRenderPhase(phase) },
         })
@@ -163,7 +162,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
     })()
 
     return () => controller.abort()
-  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, measureNumbers, notationMode, playbackTranspose, tempoScale])
+  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, measureNumbers, notationMode, playbackTranspose])
 
   useEffect(() => {
     const paper = paperRef.current

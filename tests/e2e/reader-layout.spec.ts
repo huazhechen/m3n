@@ -63,6 +63,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await expect(playback.getByRole('button', { name: '提高播放速度', exact: true })).toHaveCount(0)
   await playback.getByRole('slider', { name: '播放速度', exact: true }).fill('137')
   await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '137 BPM')
+  expect(await playback.getByRole('button', { name: '还原速度', exact: true }).evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
   await playback.getByRole('button', { name: '还原速度', exact: true }).click()
   await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '60 BPM')
   expect((await playback.boundingBox())!.height).toBeLessThan(240)
@@ -72,8 +73,8 @@ test('reader groups navigation, reading settings and playback without overlap', 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const bar of [header, transport]) {
       const bounds = (await bar.boundingBox())!
-      expect(bounds.x).toBeGreaterThanOrEqual(16)
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 16)
+      expect(bounds.x).toBeGreaterThanOrEqual(9)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 9)
     }
     if (width === 320 || width === 390) {
       const scoreBounds = (await page.locator('.score-reader').boundingBox())!
@@ -133,8 +134,8 @@ test.describe('touch targets', () => {
     const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
     await expect(reading).toBeVisible()
     const bounds = (await reading.boundingBox())!
-    expect(bounds.x).toBeGreaterThanOrEqual(16)
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(304)
+    expect(bounds.x).toBeGreaterThanOrEqual(9)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(311)
     await page.screenshot({ path: info.outputPath('reader-menu-phone.png') })
     await page.keyboard.press('Escape')
     await openScoreSettings(page, 'playback')
@@ -168,8 +169,8 @@ test('home and library share the flat navigation style and side margins', async 
         expect(style.border).toBe('rgba(0, 0, 0, 0)')
       }
       const bounds = (await header.boundingBox())!
-      expect(bounds.x).toBeGreaterThanOrEqual(16)
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 16)
+      expect(bounds.x).toBeGreaterThanOrEqual(9)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 9)
       await page.screenshot({ path: info.outputPath(`${path === '/' ? 'home' : 'library'}-header-${width}.png`) })
     }
   }
@@ -184,7 +185,7 @@ test('reader metronome dropdown stays compact and switches cleanly with More', a
     const bounds = (await dialog.boundingBox())!
     expect(bounds.width).toBeLessThanOrEqual(320)
     expect(bounds.y).toBeLessThan(100)
-    expect(bounds.x).toBeGreaterThanOrEqual(16)
+    expect(bounds.x).toBeGreaterThanOrEqual(9)
     await expect(dialog).toHaveAttribute('popover', 'auto')
     await expect(dialog.locator('.metronome-slider')).toHaveText('')
     expect(bounds.height).toBeLessThan(540)
@@ -236,3 +237,45 @@ for (const touch of [false, true]) {
     })
   })
 }
+
+test('playback speed preserves the original tempo and never redraws either notation', async ({ page }) => {
+  const paper = page.locator('.score-paper')
+  for (const notation of ['首调', '五线谱'] as const) {
+    await selectNotationMode(page, notation)
+    for (const paged of [false, true]) {
+      await openScoreSettings(page)
+      const pagination = page.getByRole('switch', { name: '分页', exact: true })
+      if ((await pagination.getAttribute('aria-checked')) !== String(paged)) await pagination.click()
+      await page.keyboard.press('Escape')
+      await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+      await expect(paper.locator('svg').first()).toBeVisible()
+      await openScoreSettings(page, 'playback')
+      await page.evaluate(() => {
+        const paper = document.querySelector('.score-paper')!
+        const svg = paper.querySelector('svg')!
+        const audit = { paper, svg, mutations: 0, observer: new MutationObserver(records => { audit.mutations += records.length }) }
+        audit.observer.observe(paper, { subtree: true, childList: true, attributes: true, characterData: true })
+        Reflect.set(window, 'playbackLayoutAudit', audit)
+      })
+      const settings = page.getByRole('dialog', { name: '播放设置', exact: true })
+      const speed = settings.getByRole('slider', { name: '播放速度', exact: true })
+      await speed.fill('137')
+      await expect(speed).toHaveAttribute('aria-valuetext', '137 BPM')
+      const scoreText = (await paper.locator('text').allTextContents()).join('')
+      expect(scoreText).not.toContain('137')
+      expect(scoreText).toContain('60')
+      await expect(page.locator('.score-accessible-text')).toContainText('每分钟60拍')
+      await settings.getByRole('button', { name: '还原速度', exact: true }).click()
+      await expect(speed).toHaveAttribute('aria-valuetext', '60 BPM')
+      const audit = await page.evaluate(async () => {
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+        const audit = Reflect.get(window, 'playbackLayoutAudit')
+        audit.mutations += audit.observer.takeRecords().length
+        audit.observer.disconnect()
+        return { mutations: audit.mutations, sameSvg: audit.svg === audit.paper.querySelector('svg') }
+      })
+      expect(audit).toEqual({ mutations: 0, sameSvg: true })
+      await page.keyboard.press('Escape')
+    }
+  }
+})

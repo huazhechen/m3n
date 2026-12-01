@@ -120,7 +120,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 .transport-slider { min-width: 0; }
 .audio-controls[data-reader-controls] {
   --ui-transport-width: 460px;
-  width: min(var(--ui-transport-width), calc(100vw - 32px));
+  width: min(var(--ui-transport-width), calc(100vw - 18px));
   bottom: calc(16px + env(safe-area-inset-bottom));
 }
 .playback-options {
@@ -132,8 +132,8 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 }
 
 .audio-controls[data-reader-controls] .control-settings-popover {
-  width: min(var(--ui-transport-width), calc(100vw - 32px)); padding: 10px;
-  right: max(16px, calc((100vw - var(--ui-transport-width)) / 2));
+  width: min(var(--ui-transport-width), calc(100vw - 18px)); padding: 10px;
+  right: max(9px, calc((100vw - var(--ui-transport-width)) / 2));
   bottom: calc(24px + var(--ui-control-size) + var(--ui-space) * 2 + env(safe-area-inset-bottom));
   border-radius: 10px;
 }
@@ -152,3 +152,5 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 @media (pointer: coarse) {
   .playback-options .control-button { min-height: max(44px, var(--ui-control-size)); }
 }
+
+.audio-controls .speed-reset { border-color: transparent; background: transparent; }

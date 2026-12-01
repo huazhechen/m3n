@@ -170,3 +170,24 @@ it('pauses active playback and preserves progress when the metronome claims audi
   expect(player.play).toHaveBeenCalledTimes(2)
   expect(state.playbackProgress).toBe(.375)
 })
+
+it('changes and restores the active player tempo without recompiling or modifying the score', async () => {
+  const document = parseM3NDocument('{6/8}{90qpm}\nN: 1_ 2_ 3_ 4_ 5_ 6_ |')
+  const compiled = { ...playback(), elementsAtTime: () => [] }
+  const player = { destroy: vi.fn(), pause: vi.fn(),
+    play: vi.fn(async () => { player.paused = false }), duration: 4, paused: true,
+    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn() }
+  mocks.compile.mockResolvedValue(compiled)
+  mocks.player.mockResolvedValue(player)
+  await act(async () => root.render(createElement(Harness, { score: document })))
+  await act(async () => state.togglePlayback())
+  act(() => state.changePlaybackBpm(137))
+  expect(state.playbackBpm).toBe(137)
+  expect(player.setTempo).toHaveBeenLastCalledWith(137)
+  expect(state.isPlaying).toBe(true)
+  act(() => state.resetBpm())
+  expect(state.playbackBpm).toBe(180)
+  expect(player.setTempo).toHaveBeenLastCalledWith(180)
+  expect(mocks.compile).toHaveBeenCalledOnce()
+  expect(document.tempo).toBe(90)
+})
