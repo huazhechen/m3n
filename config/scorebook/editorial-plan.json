@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 123,
+  "sourceCount": 124,
   "sections": [
     {
       "id": "basics",
@@ -816,6 +816,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "长音、跨拍与情绪层次"
+    },
+    {
+      "id": "an_lian",
+      "file": "an_lian_01.m3n",
+      "title": "暗恋",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "十六分切分、分遍歌词、跳房子与末段转调"
     },
     {
       "id": "wo_yao_ni",
