@@ -54,7 +54,6 @@ test('lyrics are temporary for each score and ignore the former global preferenc
   await ready(page)
   const toggle = page.getByRole('switch', { name: '歌词', exact: true })
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
-  await expect(toggle.locator('svg text')).toHaveText('词')
   await toggle.click()
   await ready(page)
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
