@@ -5,7 +5,7 @@ import { renderScoreInto, type RenderPhase, type ScoreDisplaySettings } from '..
 import { usePagedReaderLayout } from './usePagedReaderLayout'
 import { attachScoreZoom } from '../lib/score-zoom'
 import { addMeasureHighlight, addInvalidMeasureHighlights } from '../lib/score-measure-highlight'
-import { DEFAULT_SCORE_WIDTH, SCORE_WIDTH_MIN, clampScoreWidth, readRenderMode, readNotationMode, type NotationMode, type RenderMode, readRendererSetting } from '../lib/renderer-settings'
+import { CONTINUOUS_READER_WIDTH, DEFAULT_SCORE_WIDTH, SCORE_WIDTH_MIN, clampScoreWidth, readRenderMode, readNotationMode, type NotationMode, type RenderMode, readRendererSetting } from '../lib/renderer-settings'
 
 type ScoreLayoutOptions = {
   paperRef: RefObject<HTMLDivElement | null>
@@ -63,7 +63,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
   const [renderMode, setRenderMode] = useState<RenderMode>(compact ? 'continuous' : readRenderMode())
   usePagedReaderLayout(paperRef, fitPagedToViewport && renderMode === 'paged', immersive)
   useEffect(() => {
-    if (fitPagedToViewport && renderMode === 'paged') zoomRef.current?.reset()
+    if (fitPagedToViewport) zoomRef.current?.reset()
   }, [immersive, fitPagedToViewport, renderMode])
   const [fitWidth, setFitWidth] = useState(compact && !playbackOnly)
   const [measureNumbers, setMeasureNumbers] = useState(() => !playbackOnly && readRendererSetting('m3n:measure-numbers', 0, 0, 1) === 1)
@@ -74,7 +74,8 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, scoreId, fo
   const [renderPhase, setRenderPhase] = useState<RenderPhase | null>(null)
   const [selectedXmlId, setSelectedXmlId] = useState<string | null>(null)
   const automaticWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth
-  const renderWidth = previewWidth ?? (fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
+  const continuousReader = fitPagedToViewport && renderMode === 'continuous' && !compact && !previewWidth
+  const renderWidth = previewWidth ?? (continuousReader ? CONTINUOUS_READER_WIDTH : fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
   // Updating the displayed automatic width must not start another layout.
   const requestedWidth = automaticWidth ? undefined : renderWidth
   useLayoutEffect(() => {

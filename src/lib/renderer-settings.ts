@@ -10,6 +10,7 @@ export const SCORE_WIDTH_MAX = widthConfig.unit * widthConfig.manualMaximumMulti
 export const SCORE_WIDTH_STEP = widthConfig.unit / 4
 export const SCORE_WIDTH_MULTIPLE_MIN = widthConfig.manualMinimumMultiple
 export const SCORE_WIDTH_MULTIPLE_MAX = widthConfig.manualMaximumMultiple
+export const CONTINUOUS_READER_WIDTH = 628
 export const DEFAULT_SCORE_WIDTH = widthConfig.unit * widthConfig.defaultMultiple
 
 export function clampScoreWidth(width: number, snapToStep = true) {

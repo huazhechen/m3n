@@ -1623,15 +1623,6 @@ a.action-button {
     margin-bottom: 0;
   }
 
-  .score-reader .score-paper[data-viewport-paged="true"] {
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .score-reader .score-paper[data-viewport-paged="true"] .score-page-sheet {
-    flex: none;
-    margin: 0;
-  }
 }
 
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
@@ -1818,3 +1809,10 @@ main.score-reader-page:not([data-reader-immersive]) {
 /* Navigation gutters do not reduce the score's available drawing width. */
 .top-nav { margin-inline: 0; }
 .library-page-header .library-toolbar { margin-inline: 0; }
+
+/* A continuous reader keeps its logical score size until the viewport is narrower. */
+.score-reader .score-renderer > .score-paper[data-reader-layout="true"][data-render-mode="continuous"] {
+  width: min(100%, calc(var(--reader-continuous-width) * 1.08));
+  margin-inline: auto;
+  padding: min(calc(var(--reader-continuous-width) * .04), calc(100% * 4 / 108));
+}

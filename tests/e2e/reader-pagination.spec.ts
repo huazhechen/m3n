@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openScoreSettings } from './score-settings'
+import { openScoreSettings, selectNotationMode } from './score-settings'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -75,6 +75,68 @@ test('narrow screens fit whole vertical pages and mode changes restore continuou
   await expect(paper).not.toHaveAttribute('data-viewport-paged')
   await expect(paper.locator('.score-page-sheet')).toHaveCount(0)
   const selectedWidth = Number(await paper.locator('svg').first().getAttribute('width'))
-  expect(selectedWidth).toBeGreaterThanOrEqual(528)
-  expect(selectedWidth).toBeLessThanOrEqual(768)
+  expect(selectedWidth).toBe(628)
+})
+
+
+for (const notation of ['简谱', '五线谱'] as const) {
+  test(`${notation} continuous reading stays at natural size and only shrinks on narrow screens`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/scores/local-pages-30')
+    await selectNotationMode(page, notation)
+    await openScoreSettings(page)
+    await page.getByRole('switch', { name: '分页', exact: true }).click()
+    await page.keyboard.press('Escape')
+    const paper = page.locator('.score-paper')
+    const svg = paper.locator(':scope > svg')
+    await expect(svg).toHaveAttribute('width', '628')
+    await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+    await page.evaluate(() => Reflect.set(window, 'continuousScoreSvg', document.querySelector('.score-paper > svg')))
+    for (const [width, height] of [[1280, 900], [1280, 600], [1920, 1080], [720, 844], [390, 844], [320, 844]]) {
+      await page.setViewportSize({ width, height })
+      await expect.poll(() => paper.evaluate(element => {
+        const score = element.querySelector(':scope > svg')!
+        const bounds = score.getBoundingClientRect()
+        const canvas = element.getBoundingClientRect()
+        const available = element.parentElement!.clientWidth
+        const expectedCanvas = Math.min(628 * 1.08, available)
+        return {
+          naturalOrFit: Math.abs(bounds.width - expectedCanvas / 1.08) < .1,
+          includesMargins: Math.abs(canvas.width - expectedCanvas) < .1,
+          centered: Math.abs(canvas.x + canvas.width / 2 - innerWidth / 2) < 1,
+          noOverflow: document.documentElement.scrollWidth <= innerWidth,
+          sameDrawing: score === Reflect.get(window, 'continuousScoreSvg'),
+        }
+      })).toEqual({ naturalOrFit: true, includesMargins: true, centered: true, noOverflow: true, sameDrawing: true })
+    }
+    await page.screenshot({ path: info.outputPath('continuous-phone.png') })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.screenshot({ path: info.outputPath('continuous-desktop.png') })
+    await openScoreSettings(page)
+    await page.getByRole('switch', { name: '分页', exact: true }).click()
+    await expect(paper).toHaveAttribute('data-viewport-paged', 'true')
+    await expect(paper.locator('.score-page-sheet').nth(1)).toBeVisible()
+  })
+}
+
+
+test.describe('touchscreen page wrapping', () => {
+  test.use({ hasTouch: true, isMobile: true })
+  test('iPad mini landscape places two pages side by side and narrow screens wrap them', async ({ page }, info) => {
+    await page.setViewportSize({ width: 1133, height: 744 })
+    await page.goto('/scores/local-pages-30')
+    const paper = page.locator('.score-paper')
+    await expect(paper).toHaveAttribute('data-viewport-paged', 'true')
+    await expect(paper.locator('.score-page-sheet')).toHaveCount(2)
+    for (const [width, height, sideBySide] of [[1133, 744, true], [1024, 768, true], [744, 1133, false], [390, 844, false]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect.poll(() => paper.evaluate(element => {
+        const sheets = [...element.querySelectorAll('.score-page-sheet')].map(sheet => sheet.getBoundingClientRect())
+        return { sideBySide: Math.abs(sheets[0]!.y - sheets[1]!.y) < 1,
+          noOverlap: sheets[1]!.x >= sheets[0]!.right || sheets[1]!.y >= sheets[0]!.bottom,
+          noOverflow: document.documentElement.scrollWidth <= innerWidth }
+      })).toEqual({ sideBySide, noOverlap: true, noOverflow: true })
+      await page.screenshot({ path: info.outputPath(`touch-pages-${width}.png`) })
+    }
+  })
 })

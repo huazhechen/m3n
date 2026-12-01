@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreSourceRange, type ScoreDocument } from '@m3n/notation'
 import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { CONTINUOUS_READER_WIDTH, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
 import { PlaybackLoadingDialog } from './PlaybackLoadingDialog'
@@ -137,6 +137,8 @@ export function ScoreRenderer({
         className="score-paper"
         data-render-phase={renderPhase ?? undefined}
         data-reading-fit={fitWidth}
+        data-reader-layout={fitPagedToViewport && !compact && !previewWidth || undefined}
+        style={fitPagedToViewport ? { '--reader-continuous-width': `${CONTINUOUS_READER_WIDTH}px` } as CSSProperties : undefined}
         data-render-mode={renderMode}
         data-measure-numbers={measureNumbers}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}
