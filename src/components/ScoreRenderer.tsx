@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreSourceRange, type ScoreDocument } from '@m3n/notation'
 import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
@@ -30,6 +30,8 @@ type ScoreRendererProps = {
   fitPagedToViewport?: boolean
   immersive?: boolean
   readingControlsTarget?: HTMLElement | null
+  readingMenuTarget?: HTMLElement | null
+  wakeLockControl?: ReactNode
   isSourceUpdating?: boolean
   activeXmlId?: string | null
   invalidMeasureIds?: string[]
@@ -59,6 +61,8 @@ export function ScoreRenderer({
   fitPagedToViewport = false,
   immersive = false,
   readingControlsTarget,
+  readingMenuTarget,
+  wakeLockControl,
   isSourceUpdating = false,
   activeXmlId,
   invalidMeasureIds = EMPTY_INVALID_MEASURE_IDS,
@@ -117,6 +121,8 @@ export function ScoreRenderer({
         showLyrics={showLyrics}
         onShowLyricsChange={value => { setShowLyrics(value); writeRendererSetting('m3n:show-lyrics', value ? 1 : 0) }}
         readingControlsTarget={readingControlsTarget}
+        readingMenuTarget={readingMenuTarget}
+        wakeLockControl={wakeLockControl}
         playbackOnly={playbackOnly}
         contained={containedControls}
         isPlaying={isPlaying}

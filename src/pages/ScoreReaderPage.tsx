@@ -28,6 +28,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const metronomeId = useId()
   const [metronomeOpen, setMetronomeOpen] = useState(false)
   const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
+  const [readingMenuTarget, setReadingMenuTarget] = useState<HTMLDivElement | null>(null)
   const moreId = useId()
   const moreRef = useRef<HTMLDivElement>(null)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -109,6 +110,12 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     }))
   }
 
+  const wakeLockControl = <button type="button" role="switch" aria-label="屏幕常亮" aria-checked={keepAwake && wakeLock.supported}
+          title={!wakeLock.supported ? '当前浏览器不支持屏幕常亮' : keepAwake ? wakeLock.active ? '保持屏幕常亮' : '等待系统允许屏幕常亮' : '开启屏幕常亮'}
+          disabled={!wakeLock.supported} onClick={() => { const value = !keepAwake; setKeepAwake(value); writeRendererSetting('m3n:keep-awake', value ? 1 : 0) }}>
+          <ScoreControlIcon name="sun" /><span>{wakeLock.supported ? '常亮' : '常亮（不支持）'}</span>
+        </button>
+
   if (status !== 'ready') return <main><TopNav {...navProps} /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
@@ -120,11 +127,10 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
       <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
+        <div ref={setReadingMenuTarget} className="reader-menu-settings" />
+        <hr />
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
-        <button type="button" role="switch" aria-label="屏幕常亮" aria-checked={keepAwake && wakeLock.supported}
-          disabled={!wakeLock.supported} onClick={() => { const value = !keepAwake; setKeepAwake(value); writeRendererSetting('m3n:keep-awake', value ? 1 : 0) }}>
-          <ScoreControlIcon name="sun" /><span>屏幕常亮{!wakeLock.supported ? '（不支持）' : keepAwake ? wakeLock.active ? '（已开启）' : '（等待系统允许）' : '（已关闭）'}</span>
-        </button>
+
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
         <Link to={basePath} aria-label="回到谱集"><NavActionIcon action="library" /><span>回到谱集</span></Link>
         <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>
@@ -138,6 +144,8 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           readingControlsTarget={readingControlsTarget}
+          readingMenuTarget={readingMenuTarget}
+          wakeLockControl={wakeLockControl}
           fitPagedToViewport
           scoreId={collection === 'works' ? `works:${slug}` : slug}
           scoreDocument={analysis.score} semantics={analysis.semantics}

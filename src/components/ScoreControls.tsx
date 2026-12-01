@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
@@ -8,7 +8,7 @@ import { CircleOfFifths } from './CircleOfFifths'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
-import { ReaderSettings } from './ReaderSettings'
+import { ReaderNotationControl, ReaderSettings } from './ReaderSettings'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
 
@@ -23,6 +23,8 @@ type ScoreControlsProps = {
   showLyrics?: boolean
   onShowLyricsChange?: (enabled: boolean) => void
   readingControlsTarget?: HTMLElement | null
+  readingMenuTarget?: HTMLElement | null
+  wakeLockControl?: ReactNode
   isPlaying: boolean
   isLoading: boolean
   progress: number
@@ -180,11 +182,14 @@ export function ScoreControls(props: ScoreControlsProps) {
   </div>
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
-    {props.readingControlsTarget && createPortal(<ReaderSettings
+    {props.readingControlsTarget && createPortal(<ReaderNotationControl
+      notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
+    />, props.readingControlsTarget)}
+    {props.readingMenuTarget && createPortal(<ReaderSettings
+      wakeLockControl={props.wakeLockControl}
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
-      notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
-    />, props.readingControlsTarget)}
+    />, props.readingMenuTarget)}
   </>
 }

@@ -18,6 +18,12 @@ async function ready(page: import('@playwright/test').Page) {
   await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
 }
 
+async function toggleReading(page: import('@playwright/test').Page, name: string) {
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.getByRole('switch', { name, exact: true }).click()
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+}
+
 test('lyrics toggle redraws both notations and preserves running playback', async ({ page }) => {
   await page.goto('/scores/local-reader-test')
   await ready(page)
@@ -27,13 +33,13 @@ test('lyrics toggle redraws both notations and preserves running playback', asyn
     if (notation === 'staff') { await page.getByRole('button', { name: '谱式，当前简谱' }).click(); await ready(page) }
     await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse').first()).toBeVisible()
     await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-old-drawing', 'true'))
-    await page.getByRole('switch', { name: '歌词', exact: true }).click()
+    await toggleReading(page, '歌词')
     await ready(page)
     await expect(page.locator('.score-paper [data-old-drawing]')).toHaveCount(0)
     await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse')).toHaveCount(0)
-    await expect(page.getByRole('switch', { name: '歌词', exact: true })).toHaveAttribute('aria-checked', 'false')
+    await expect(page.locator('button[role="switch"][aria-label="歌词"]')).toHaveAttribute('aria-checked', 'false')
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-    await page.getByRole('switch', { name: '歌词', exact: true }).click()
+    await toggleReading(page, '歌词')
     await ready(page)
   }
   await page.getByRole('button', { name: '暂停', exact: true }).click()
@@ -76,7 +82,7 @@ test('clicking a measure during immersive playback still seeks without leaving i
 test('manual scrolling detaches playback until explicitly resumed', async ({ page }) => {
   await page.goto('/scores/local-reader-test')
   await ready(page)
-  await page.getByRole('switch', { name: '分页', exact: true }).click()
+  await toggleReading(page, '分页')
   await ready(page)
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
@@ -92,7 +98,7 @@ test('manual scrolling detaches playback until explicitly resumed', async ({ pag
 
 test.describe('touch reader', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-  test('keeps all header actions reachable with the new lyrics button', async ({ page }) => {
+  test('keeps the header compact and groups reading switches in the More menu', async ({ page }) => {
     await page.goto('/scores/local-reader-test')
     await ready(page)
     for (const width of [390, 320]) {
@@ -100,12 +106,19 @@ test.describe('touch reader', () => {
       await expect(page.locator('.reader-title')).toHaveCount(0)
       const header = (await page.locator('.reader-top-nav').boundingBox())!
       expect(header.height).toBeLessThanOrEqual(46)
+      await expect(page.locator('.reader-top-nav button')).toHaveCount(3)
+      await expect(page.locator('.reader-top-nav [role="switch"]')).toHaveCount(0)
+      await page.getByRole('button', { name: '更多', exact: true }).click()
+      const menu = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
+      await expect(menu.locator('hr')).toHaveCount(1)
+      expect(await menu.locator('[role="switch"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '小节号', '歌词'])
       const toggle = page.getByRole('switch', { name: '歌词', exact: true })
       await expect(toggle).toBeVisible()
       const box = (await toggle.boundingBox())!
       expect(box.width).toBeGreaterThanOrEqual(44)
       expect(box.height).toBeGreaterThanOrEqual(44)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.getByRole('button', { name: '更多', exact: true }).click()
     }
     await page.screenshot({ path: '.tmp/reader-mobile.png' })
   })
