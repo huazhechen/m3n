@@ -23,8 +23,9 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     void prepareScoreRendering(readNotationMode()).catch(() => {})
   }, [])
   const navigate = useNavigate()
-  const metronomeDialogRef = useRef<HTMLDialogElement>(null)
-  const metronomeTitleId = useId()
+  const metronomeRef = useRef<HTMLDivElement>(null)
+  const metronomeId = useId()
+  const [metronomeOpen, setMetronomeOpen] = useState(false)
   const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
   const moreId = useId()
   const moreRef = useRef<HTMLDivElement>(null)
@@ -95,6 +96,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     const anchor = [...paper?.querySelectorAll(selector) ?? []].find(element => element.getBoundingClientRect().bottom > 100)
     const top = anchor?.getBoundingClientRect().top
     moreRef.current?.hidePopover()
+    metronomeRef.current?.hidePopover()
     setImmersive(value => !value)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const targetTop = paged && paper
@@ -109,7 +111,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
       <TopNav {...navProps} readerTitle={result.title || score?.title || '乐谱'} actions={<div className="score-reader-actions">
-        <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" title="节拍器" onClick={() => metronomeDialogRef.current?.showModal()}><NavActionContent action="metronome" /></button>
+        <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
 
         <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
@@ -118,10 +120,9 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
       </div>
-      <dialog ref={metronomeDialogRef} className="transpose-dialog reader-metronome-dialog" aria-labelledby={metronomeTitleId}>
-        <div className="transpose-dialog-header"><h2 id={metronomeTitleId}>节拍器设置</h2><button type="button" className="control-button" aria-label="关闭节拍器设置" onClick={() => metronomeDialogRef.current?.close()}>×</button></div>
-        <MetronomePanel controller={practice} onStarted={() => metronomeDialogRef.current?.close()} />
-      </dialog>
+      <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
+        <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />
+      </div>
       <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer

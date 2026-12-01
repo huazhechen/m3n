@@ -142,13 +142,16 @@ test('home and library share the flat navigation style and side margins', async 
 })
 
 
-test('reader metronome dialog stays compact at desktop and phone sizes', async ({ page }, info) => {
+test('reader metronome dropdown stays compact and switches cleanly with More', async ({ page }, info) => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 })
     await page.getByRole('button', { name: '节拍器', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '节拍器设置', exact: true })
     const bounds = (await dialog.boundingBox())!
-    expect(bounds.width).toBeLessThanOrEqual(340)
+    expect(bounds.width).toBeLessThanOrEqual(320)
+    expect(bounds.y).toBeLessThan(100)
+    expect(bounds.x).toBeGreaterThanOrEqual(16)
+    await expect(dialog).toHaveAttribute('popover', 'auto')
     expect(bounds.height).toBeLessThan(540)
     const step = (await dialog.getByRole('button', { name: '速度增加 1 BPM', exact: true }).boundingBox())!
     expect(step.height).toBeLessThanOrEqual(48)
@@ -156,7 +159,14 @@ test('reader metronome dialog stays compact at desktop and phone sizes', async (
     await dialog.getByRole('button', { name: '速度增加 1 BPM', exact: true }).click()
     await expect(dialog.getByLabel('当前速度')).toHaveText(String(bpm + 1))
     await page.screenshot({ path: info.outputPath(`compact-metronome-${width}.png`) })
+    await page.getByRole('button', { name: '更多', exact: true }).click()
+    await expect(dialog).not.toBeVisible()
+    await expect(page.getByRole('dialog', { name: '更多乐谱操作', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '节拍器', exact: true }).click()
+    await page.mouse.click(5, 600)
+    await expect(dialog).not.toBeVisible()
+    await expect(page.getByRole('button', { name: '节拍器', exact: true })).toHaveAttribute('aria-expanded', 'false')
     await openScoreSettings(page, 'playback')
     await page.screenshot({ path: info.outputPath(`compact-playback-${width}.png`) })
     await page.keyboard.press('Escape')
