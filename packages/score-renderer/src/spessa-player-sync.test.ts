@@ -89,9 +89,9 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('audio-thread-confirmed transport and metronome synchronization', () => {
-  it('plays X weak hits with the metronome off and resynchronizes them after transport changes', async () => {
+  it('plays X side-stick hits with the metronome off and resynchronizes them after transport changes', async () => {
     const midi = new MIDIBuilder()
-    midi.noteOn(0, 0, 9, 76, 64); midi.noteOff(480, 0, 9, 76)
+    midi.noteOn(0, 0, 9, 37, 64); midi.noteOff(480, 0, 9, 37)
     const player = await SpessaPlayer.create(midi.writeMIDI(), { onTime: vi.fn(), onEnded: vi.fn() })
     const sequence = instances.sequences.at(-1)!, [regular, rhythm] = instances.metronomes
     sequence.play.mockImplementationOnce(() => { sequence.paused = false; sequence.acknowledge(0) })

@@ -4,7 +4,7 @@ import { metronomeSamples } from './metronome-samples.js'
 const LOOK_AHEAD_SECONDS = 0.16
 const SCHEDULER_INTERVAL_MILLISECONDS = 25
 
-export type MetronomeBeat = { time: number; accent: boolean }
+export type MetronomeBeat = { time: number; accent: boolean; sound?: 'sideStick' }
 
 type TempoPoint = { ticks: number; tempo: number }
 type MeterPoint = { ticks: number; numerator: number; denominator: number }
@@ -51,14 +51,14 @@ export function initialBeatDurationSeconds(midi: BasicMIDI) {
   return 60 / tempo * (4 / (meter?.denominator ?? 4))
 }
 
-/** Reserve GM high wood block for X; live playback uses the exact weak-click PCM. */
+/** Reserve GM side stick for X; live playback uses its bundled, softer PCM. */
 export function extractUnpitchedBeats(midi: BasicMIDI): MetronomeBeat[] {
   const tempos = sortedTempoPoints(midi)
   const beats: MetronomeBeat[] = []
   for (const track of midi.tracks) track.events = track.events.filter(event => {
     const kind = event.statusByte & 0xf0
-    if ((event.statusByte & 0x0f) !== 9 || event.data[0] !== 76 || (kind !== 0x90 && kind !== 0x80)) return true
-    if (kind === 0x90 && event.data[1]! > 0) beats.push({ time: secondsAtTick(event.ticks, midi.timeDivision, tempos), accent: false })
+    if ((event.statusByte & 0x0f) !== 9 || event.data[0] !== 37 || (kind !== 0x90 && kind !== 0x80)) return true
+    if (kind === 0x90 && event.data[1]! > 0) beats.push({ time: secondsAtTick(event.ticks, midi.timeDivision, tempos), accent: false, sound: 'sideStick' })
     return false
   })
   return beats.sort((a, b) => a.time - b.time)
@@ -96,7 +96,7 @@ export class Metronome {
   private readClock: (() => { time: number; rate: number }) | undefined
   private countInOnly = false
   private readonly scheduled = new Set<AudioBufferSourceNode>()
-  private readonly buffers = new Map<boolean, AudioBuffer>()
+  private readonly buffers = new Map<string, AudioBuffer>()
 
   constructor(
     private readonly context: AudioContext,
@@ -166,19 +166,20 @@ export class Metronome {
         : this.anchorAudioTime + (beat.time - this.anchorPlaybackTime) / this.playbackRate
       if (at > horizon) break
       this.nextBeatIndex += 1
-      if (at >= now) this.click(beat.accent, at)
+      if (at >= now) this.click(beat.accent, at, beat.sound)
     }
     if (this.nextBeatIndex < this.beats.length) this.timer = window.setTimeout(this.schedule, SCHEDULER_INTERVAL_MILLISECONDS)
   }
 
-  private click(accent: boolean, at: number) {
-    let buffer = this.buffers.get(accent)
+  private click(accent: boolean, at: number, sound?: 'sideStick') {
+    const key = sound ?? (accent ? 'strong' : 'weak')
+    let buffer = this.buffers.get(key)
     if (!buffer) {
       const samples = metronomeSamples(this.context.sampleRate)
-      const data = accent ? samples.strong : samples.weak
+      const data = samples[key]
       buffer = this.context.createBuffer(1, data.length, this.context.sampleRate)
       buffer.getChannelData(0).set(data)
-      this.buffers.set(accent, buffer)
+      this.buffers.set(key, buffer)
     }
     const source = this.context.createBufferSource()
     source.buffer = buffer

@@ -1,6 +1,6 @@
-import { CLAVES, HIGH_WOOD_BLOCK, SAMPLE_RATE } from './metronome-samples-data.js'
+import { CLAVES, HIGH_WOOD_BLOCK, SIDE_STICK, SAMPLE_RATE } from './metronome-samples-data.js'
 
-const cache = new Map<number, { strong: Float32Array; weak: Float32Array }>()
+const cache = new Map<number, { strong: Float32Array; weak: Float32Array; sideStick: Float32Array }>()
 
 /** Small bundled PCM hits keep native media startup inside the user gesture. */
 export function metronomeSamples(sampleRate: number) {
@@ -19,7 +19,7 @@ export function metronomeSamples(sampleRate: number) {
     }
     return result
   }
-  const samples = { strong: decode(CLAVES), weak: decode(HIGH_WOOD_BLOCK) }
+  const samples = { strong: decode(CLAVES), weak: decode(HIGH_WOOD_BLOCK), sideStick: decode(SIDE_STICK) }
   cache.set(sampleRate, samples)
   return samples
 }

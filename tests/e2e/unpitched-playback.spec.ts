@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { waitForEditor } from './editor-state'
 
-test('X uses the weak metronome sample at each written onset with the metronome disabled', async ({ page }) => {
+test('X uses a softer side-stick sample at each written onset with the metronome disabled', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('m3n:playback-tone', 'synth')
     localStorage.setItem('m3n:metronome-enabled', '0')
@@ -27,8 +27,9 @@ test('X uses the weak metronome sample at each written onset with the metronome 
   expect(recorded).toHaveLength(7)
   expect(recorded[0]!.energy).toBeGreaterThan(0)
   for (const hit of recorded.slice(3)) {
-    expect(hit.length).toBe(recorded[0]!.length)
-    expect(hit.energy).toBe(recorded[0]!.energy)
+    expect(hit.length).toBe(recorded[3]!.length)
+    expect(hit.energy).toBe(recorded[3]!.energy)
+    expect(hit.energy).toBeLessThan(recorded[0]!.energy)
   }
   const attacks = recorded.slice(3)
   for (const [index, offset] of [0, .25, .375, .5].entries()) expect(attacks[index]!.at - attacks[0]!.at).toBeCloseTo(offset, 1)

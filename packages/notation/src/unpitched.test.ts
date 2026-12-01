@@ -20,7 +20,7 @@ describe('unpitched X rhythm', () => {
     expect([...deriveScoreInteraction(analysis.score).lyricsByEvent.values()].map(row => row[0]?.text)).toEqual(['甲', '乙', '丙', '丁', '戊', '己', '庚'])
     const performance = compileScorePerformance(analysis.score)
     expect(performance.notes.filter(note => note.channel === 9)).toHaveLength(12)
-    expect(performance.notes.filter(note => note.channel === 9).every(note => note.pitch === 76)).toBe(true)
+    expect(performance.notes.filter(note => note.channel === 9).every(note => note.pitch === 37)).toBe(true)
     expect(performance.notes.filter(note => note.channel === 0).map(note => [note.start, note.end])).toEqual([[3, 4], [7, 8]])
     expect(performance.elements).toHaveLength(14)
     const formatted = formatM3N(source)
@@ -34,7 +34,7 @@ describe('unpitched X rhythm', () => {
     const { score, diagnostics } = analyzeM3N(source)
     expect(diagnostics).toEqual([])
     expect(compileScorePerformance(score).notes).toHaveLength(8)
-    expect(compileScorePerformance(score).notes.every(note => note.channel === 9 && note.pitch === 76)).toBe(true)
+    expect(compileScorePerformance(score).notes.every(note => note.channel === 9 && note.pitch === 37)).toBe(true)
     expect(compileScorePerformance(score).elements).toHaveLength(8)
   })
 

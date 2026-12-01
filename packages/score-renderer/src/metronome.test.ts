@@ -13,16 +13,16 @@ function midiWith(events: MIDIMessage[]) {
 }
 
 describe('metronome timeline', () => {
-  it('extracts X weak hits on the tempo clock and removes their synth attacks', () => {
+  it('extracts X side-stick hits on the tempo clock and removes their synth attacks', () => {
     const midi = midiWith([
-      new MIDIMessage(480, 0x99, new Uint8Array([76, 64])),
-      new MIDIMessage(600, 0x89, new Uint8Array([76, 0])),
-      new MIDIMessage(960, 0x99, new Uint8Array([76, 64])),
-      new MIDIMessage(1080, 0x99, new Uint8Array([76, 0])),
+      new MIDIMessage(480, 0x99, new Uint8Array([37, 64])),
+      new MIDIMessage(600, 0x89, new Uint8Array([37, 0])),
+      new MIDIMessage(960, 0x99, new Uint8Array([37, 64])),
+      new MIDIMessage(1080, 0x99, new Uint8Array([37, 0])),
       new MIDIMessage(960, 0x90, new Uint8Array([60, 64])),
     ])
     midi.tempoChanges = [{ ticks: 0, tempo: 120 }, { ticks: 480, tempo: 60 }]
-    expect(extractUnpitchedBeats(midi)).toEqual([{ time: .5, accent: false }, { time: 1.5, accent: false }])
+    expect(extractUnpitchedBeats(midi)).toEqual([{ time: .5, accent: false, sound: 'sideStick' }, { time: 1.5, accent: false, sound: 'sideStick' }])
     expect(midi.tracks[0]!.events.map(event => event.statusByte)).toEqual([0x90])
   })
 
