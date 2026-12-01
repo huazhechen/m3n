@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
@@ -12,6 +12,7 @@ import { readNotationMode, readRenderMode } from '../lib/renderer-settings'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 import { attachScoreSwipe } from '../lib/score-swipe'
 import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
+import { MetronomePanel } from '../components/MetronomePanel'
 import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
 export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
@@ -21,7 +22,8 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     void prepareScoreRendering(readNotationMode()).catch(() => {})
   }, [])
   const navigate = useNavigate()
-  const [readerMode, setReaderMode] = useState<'listen' | 'practice'>('listen')
+  const metronomeDialogRef = useRef<HTMLDialogElement>(null)
+  const metronomeTitleId = useId()
   const practice = usePracticeMetronome()
   const [immersive, setImmersive] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
@@ -86,10 +88,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   return (
     <main ref={readerRef} data-reader-immersive={immersive || undefined}>
       <TopNav {...navProps} actions={<div className="score-reader-actions">
-        <button type="button" className="action-button reader-mode-toggle" aria-label={readerMode === 'listen' ? '听谱，切换到练谱' : '练谱，切换到听谱'} aria-pressed={readerMode === 'practice'} title={readerMode === 'listen' ? '当前听谱，点击切换到练谱' : '当前练谱，点击切换到听谱'} onClick={() => {
-          practice.stop()
-          setReaderMode(mode => mode === 'listen' ? 'practice' : 'listen')
-        }}><NavActionContent action={readerMode} /></button>
+        <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" title="节拍器" onClick={() => metronomeDialogRef.current?.showModal()}><NavActionContent action="metronome" /></button>
         <div className="score-reader-tools" role="group" aria-label="乐谱操作">
           <button
             type="button"
@@ -107,9 +106,12 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           </Link>
         </div>
       </div>} />
+      <dialog ref={metronomeDialogRef} className="transpose-dialog reader-metronome-dialog" aria-labelledby={metronomeTitleId}>
+        <div className="transpose-dialog-header"><h2 id={metronomeTitleId}>节拍器设置</h2><button type="button" className="control-button" aria-label="关闭节拍器设置" onClick={() => metronomeDialogRef.current?.close()}>×</button></div>
+        <MetronomePanel controller={practice} onStarted={() => metronomeDialogRef.current?.close()} />
+      </dialog>
       <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
         <ScoreRenderer
-          practice={readerMode === 'practice' ? practice : undefined}
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           onImmersiveChange={() => {

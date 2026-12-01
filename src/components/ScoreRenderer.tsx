@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreSourceRange, type ScoreDocument } from '@m3n/notation'
 import type { ScoreDisplaySettings } from '../lib/render-score'
-import type { PracticeController } from '../hooks/usePracticeMetronome'
 import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { measureClickTarget } from '../lib/score-measure-click'
@@ -12,7 +11,6 @@ import { PlaybackLoadingDialog } from './PlaybackLoadingDialog'
 import { ResourceLoadingDialog } from './ResourceLoadingDialog'
 
 type ScoreRendererProps = {
-  practice?: PracticeController
   sourceMap: ScoreSourceRange[]
   scoreDocument: ScoreDocument
   semantics?: ScoreSemantics
@@ -41,7 +39,6 @@ type ScoreRendererProps = {
 const EMPTY_INVALID_MEASURE_IDS: string[] = []
 
 export function ScoreRenderer({
-  practice,
   sourceMap,
   fontScope = 'library',
   systemCjk = true,
@@ -71,10 +68,10 @@ export function ScoreRenderer({
   }, [scoreDocument, suppliedSemantics])
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
-  const { remainingSeconds, playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  const { playbackBpm, tempoScale, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
-    enabled: !practice, paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
+    paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fixedDo, fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
@@ -96,8 +93,6 @@ export function ScoreRenderer({
         onCancelTone={cancelTone}
       />}
       {hasAudioControls && <ScoreControls
-        practice={practice}
-        remainingSeconds={remainingSeconds}
         immersive={immersive}
         onImmersiveChange={onImmersiveChange}
         playbackOnly={playbackOnly}
@@ -153,7 +148,7 @@ export function ScoreRenderer({
           if (!target) return
           const { xmlId, playbackId } = target
           setSelectedXmlId(xmlId)
-          if (!practice) seekToMeasure(playbackId)
+          seekToMeasure(playbackId)
           window.requestAnimationFrame(() => onNoteClick?.(xmlId))
         }}
         onBlurCapture={(event) => {

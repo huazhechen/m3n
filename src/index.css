@@ -43,9 +43,9 @@
 }
 
 .top-nav svg { flex: 0 0 auto; width: var(--ui-icon-size); height: var(--ui-icon-size); }
-.top-nav .reader-mode-toggle .nav-action-label { display: none; }
+.top-nav .reader-metronome-button .nav-action-label { display: none; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .top-nav .reader-mode-toggle .nav-action-label { display: inline; }
+  .top-nav .reader-metronome-button .nav-action-label { display: inline; }
 }
 .nav-loading-icon { animation: nav-loading-spin 1s linear infinite; }
 @keyframes nav-loading-spin { to { transform: rotate(360deg); } }

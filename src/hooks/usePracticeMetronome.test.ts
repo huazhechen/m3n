@@ -2,6 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { scorePlaybackCoordinator } from '@m3n/score-renderer/view'
 import { usePracticeMetronome } from './usePracticeMetronome'
 import { PRACTICE_TIME_KEY } from '../lib/practice-time'
 
@@ -55,17 +56,19 @@ it('does not stop a backend before it can handle the background visibility event
   expect(state.running).toBe(true)
 })
 
-it('discards a start that resolves after the user has switched modes', async () => {
+it('discards a pending metronome start when score playback claims audio', async () => {
   let finish!: () => void
   controls.nextStart = () => new Promise<void>(resolve => { finish = resolve })
   let starting!: Promise<boolean | undefined>
   act(() => { starting = state.start() })
   expect(state.starting).toBe(true)
-  act(() => state.stop())
+  const scorePlayback = { stop: vi.fn() }
+  act(() => scorePlaybackCoordinator.claim(scorePlayback))
   await act(async () => { finish(); await starting })
   expect(state.running).toBe(false)
   expect(engines[0]!.stop).toHaveBeenCalled()
   controls.nextStart = undefined
   await act(async () => { await state.start() })
+  expect(scorePlayback.stop).toHaveBeenCalledOnce()
   expect(state.running).toBe(true)
 })

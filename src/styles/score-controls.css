@@ -122,9 +122,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: calc(var(-
 .resource-loading-progress progress { display: block; width: 100%; height: 1em; accent-color: #176e6e; }
 .export-content > .resource-loading-progress { margin: 8px 20px; }
 
-.transport-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ui-space); min-width: 0; }
-.transport-value { min-width: 6ch; text-align: right; font-size: .85em; }
-.practice-transport-error { grid-column: 1 / -1; margin: 0; font-size: .85em; }
-.control-settings-popover .metronome-tempo { min-height: 7rem; }
-.control-settings-popover .metronome-tempo output { font-size: clamp(3rem, 12vmin, 5rem); }
-.control-settings-popover .practice-totals strong { font-size: 1.25rem; }
+.transport-slider { min-width: 0; }
+.reader-metronome-dialog .metronome-tempo { min-height: 7rem; }
+.reader-metronome-dialog .metronome-tempo output { font-size: clamp(3rem, 12vmin, 5rem); }
+.reader-metronome-dialog .practice-totals strong { font-size: 1.25rem; }

@@ -5,16 +5,12 @@ import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
 
 import { CIRCLE_OF_FIFTHS, TRANSPOSE_KEYS, currentKeyIndex, isMinorKey, keyPitchClass, nearestKeyTranspose } from '../lib/transpose-key'
 import { CircleOfFifths } from './CircleOfFifths'
-import type { PracticeController } from '../hooks/usePracticeMetronome'
-import { MetronomePanel } from './MetronomePanel'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
 
 type ScoreControlsProps = {
-  practice?: PracticeController
-  remainingSeconds?: number | null
   playbackOnly?: boolean
   contained?: boolean
   immersive?: boolean
@@ -66,37 +62,30 @@ export function ScoreControls(props: ScoreControlsProps) {
   const selectedKeyLabel = isMinorKey(props.originalKey)
     ? CIRCLE_OF_FIFTHS.find(([, minor]) => keyPitchClass(minor) === selectedKey)![1]
     : TRANSPOSE_KEYS[selectedKey]
-  const practice = props.practice
-  const playLabel = practice ? (practice.running ? '暂停节拍器' : '启动节拍器') : props.isPlaying ? '暂停' : '播放'
-  const playLoading = practice ? practice.starting : props.isLoading && !props.isPlaying
-  const remaining = props.remainingSeconds == null ? null : Math.ceil(props.remainingSeconds)
-  const remainingLabel = remaining === null ? '−--:--' : `−${Math.floor(remaining / 60).toString().padStart(2, '0')}:${(remaining % 60).toString().padStart(2, '0')}`
+  const playLabel = props.isPlaying ? '暂停' : '播放'
+  const playLoading = props.isLoading && !props.isPlaying
   const controls = <div className={props.playbackOnly ? 'audio-controls playback-only' : `audio-controls floating-controls${props.contained ? ' contained-controls' : ''}`} data-immersive={props.immersive || undefined} data-has-immersion={!!props.onImmersiveChange || undefined} role="group" aria-label="乐谱控制">
     <div className="control-transport">
-        <button type="button" className="control-button playback-toggle" aria-label={playLabel} title={playLoading ? '加载中' : playLabel} aria-busy={playLoading || undefined} aria-disabled={playLoading || undefined} onClick={() => { if (playLoading) return; if (practice) { if (practice.running) practice.stop(); else void practice.start() } else props.onTogglePlayback() }}>
-          <ScoreControlIcon name={(practice?.running ?? props.isPlaying) ? 'pause' : 'play'} /><span>{playLoading ? '加载中' : playLabel}</span>
+        <button type="button" className="control-button playback-toggle" aria-label={playLabel} title={playLoading ? '加载中' : playLabel} aria-busy={playLoading || undefined} aria-disabled={playLoading || undefined} onClick={() => { if (!playLoading) props.onTogglePlayback() }}>
+          <ScoreControlIcon name={props.isPlaying ? 'pause' : 'play'} /><span>{playLoading ? '加载中' : playLabel}</span>
         </button>
         <div className="transport-slider">
-          {practice ? <input type="range" min="10" max="360" step="1" aria-label="节拍器速度" aria-valuetext={`${practice.bpm} BPM`} value={practice.bpm} onChange={event => practice.setBpm(Number(event.target.value))} /> :
-            <PlaybackProgressControl progress={props.progress} isPlaying={props.isPlaying}
-              onSeekStart={props.onSeekStart} onSeek={props.onSeek} onSeekCommit={props.onSeekCommit} />}
-          <output className="transport-value" aria-live="off" aria-label={practice ? '节拍器当前速度' : '剩余时间'}>{practice ? `${practice.bpm} BPM` : remainingLabel}</output>
+          <PlaybackProgressControl progress={props.progress} isPlaying={props.isPlaying}
+            onSeekStart={props.onSeekStart} onSeek={props.onSeek} onSeekCommit={props.onSeekCommit} />
         </div>
       {props.playbackOnly ? (<button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
-        </button>) : (<button type="button" className="control-button settings-toggle" aria-label={practice ? '节拍器设置' : '乐谱设置'} aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls={settingsId} popoverTarget={settingsId} title={practice ? '节拍器设置' : '乐谱设置'}>
+        </button>) : (<button type="button" className="control-button settings-toggle" aria-label="乐谱设置" aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls={settingsId} popoverTarget={settingsId} title="乐谱设置">
         <ScoreControlIcon name="settings" />
       </button>)}
     </div>
-    {practice?.error && <p className="practice-transport-error" role="alert">{practice.error}</p>}
     {!props.playbackOnly && <>
       {props.onImmersiveChange && <button type="button" className="control-button immersion-toggle" aria-label={props.immersive ? '退出沉浸浏览' : '沉浸浏览'} title={props.immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={!!props.immersive} onClick={() => {
         settingsRef.current?.hidePopover()
         props.onImmersiveChange?.()
       }}><ScoreControlIcon name={props.immersive ? 'exitImmersion' : 'immersion'} /></button>}
-      <div ref={settingsRef} id={settingsId} popover="auto" role="dialog" aria-label={practice ? '节拍器设置' : '乐谱设置'} className="control-settings-popover" onToggle={event => setSettingsOpen(event.newState === 'open')}>
-        <div className="control-settings-header"><strong>{practice ? '节拍器' : '乐谱设置'}</strong><button type="button" className="control-button" aria-label={practice ? '关闭节拍器设置' : '关闭乐谱设置'} onClick={() => settingsRef.current?.hidePopover()}>×</button></div>
-        {practice ? <MetronomePanel controller={practice} onStarted={() => settingsRef.current?.hidePopover()} /> : <>
+      <div ref={settingsRef} id={settingsId} popover="auto" role="dialog" aria-label="乐谱设置" className="control-settings-popover" onToggle={event => setSettingsOpen(event.newState === 'open')}>
+        <div className="control-settings-header"><strong>乐谱设置</strong><button type="button" className="control-button" aria-label="关闭乐谱设置" onClick={() => settingsRef.current?.hidePopover()}>×</button></div>
         <div className="control-sliders">
       <PlaybackSpeedControl bpm={props.bpm} onChange={props.onBpmChange} onReset={props.onResetBpm} />
       <ScoreWidthControl width={props.width} onChange={props.onWidthChange} onReset={props.onResetWidth} />
@@ -163,7 +152,6 @@ export function ScoreControls(props: ScoreControlsProps) {
         keyDialogRef.current?.close()
       }} />
     </dialog>
-        </>}
       </div>
     </>}
   </div>

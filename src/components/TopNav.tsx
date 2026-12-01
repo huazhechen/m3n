@@ -3,8 +3,7 @@ import type { ReactNode } from 'react'
 import { buildVersion } from '../lib/build-version'
 
 const navActions = {
-  listen: { label: '听谱', path: 'M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v8H3ZM17 12h4v8h-4Z' },
-  practice: { label: '练谱', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },
+  metronome: { label: '节拍器', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },
   loading: { label: '加载中', path: 'M12 3a9 9 0 1 1-9 9' },
   retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },
   tools: { label: '练琴工具', path: 'M9 7V4h6v3M4 7h16v13H4ZM4 12h6m4 0h6M10 11h4v3h-4Z' },

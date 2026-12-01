@@ -3,6 +3,7 @@ import { act, createElement, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { parseM3NDocument, type ScoreDocument } from '@m3n/notation'
+import { scorePlaybackCoordinator } from '@m3n/score-renderer/view'
 import { useScorePlayback } from './useScorePlayback'
 
 const mocks = vi.hoisted(() => ({ compile: vi.fn(), player: vi.fn() }))
@@ -127,20 +128,7 @@ it('allows a fresh drag after switching documents during initialization', async 
 })
 
 
-it('shows remaining time before playback and updates it after seeking and changing speed', async () => {
-  const document = parseM3NDocument('{4/4} {60qpm}\nN: 1 2 3 4 |')
-  await act(async () => root.render(createElement(Harness, { score: document })))
-  expect(state.remainingSeconds).toBeCloseTo(4)
-  act(() => state.previewSeek(.25))
-  expect(state.remainingSeconds).toBeCloseTo(3)
-  act(() => state.changePlaybackBpm(120))
-  expect(state.remainingSeconds).toBeCloseTo(1.5)
-  act(() => state.previewSeek(1))
-  expect(state.remainingSeconds).toBe(0)
-  expect(mocks.compile).not.toHaveBeenCalled()
-})
-
-it('cancels a pending listen request when switching to practice and does not restart automatically', async () => {
+it('cancels a pending playback request when the metronome claims audio', async () => {
   const document = score(), pending = deferred<ReturnType<typeof playback>>()
   const compiled = { ...playback(), elementsAtTime: () => [] }
   const player = { destroy: vi.fn(), pause: vi.fn(), play: vi.fn(), duration: 4, paused: true,
@@ -151,17 +139,16 @@ it('cancels a pending listen request when switching to practice and does not res
   let request!: Promise<void>
   await act(async () => { request = state.togglePlayback() })
   await vi.waitFor(() => expect(mocks.compile).toHaveBeenCalledOnce())
-  await act(async () => root.render(createElement(Harness, { score: document, enabled: false })))
+  const metronome = { stop: vi.fn() }
+  act(() => scorePlaybackCoordinator.claim(metronome))
   await act(async () => { pending.resolve(compiled); await request })
   expect(player.play).not.toHaveBeenCalled()
   expect(state.isPlayRequest).toBe(false)
-  await act(async () => state.togglePlayback())
-  expect(player.play).not.toHaveBeenCalled()
-  await act(async () => root.render(createElement(Harness, { score: document, enabled: true })))
-  expect(player.play).not.toHaveBeenCalled()
+  expect(metronome.stop).not.toHaveBeenCalled()
+  scorePlaybackCoordinator.release(metronome)
 })
 
-it('pauses active listening and preserves progress when practice mode is selected', async () => {
+it('pauses active playback and preserves progress when the metronome claims audio', async () => {
   const document = score()
   const compiled = { ...playback(), elementsAtTime: () => [] }
   const player = { destroy: vi.fn(), pause: vi.fn(() => { player.paused = true }),
@@ -173,20 +160,13 @@ it('pauses active listening and preserves progress when practice mode is selecte
   await act(async () => state.togglePlayback())
   expect(state.isPlaying).toBe(true)
   act(() => state.previewSeek(.375))
-  await act(async () => root.render(createElement(Harness, { score: document, enabled: false })))
+  const metronome = { stop: vi.fn() }
+  act(() => scorePlaybackCoordinator.claim(metronome))
   expect(player.pause).toHaveBeenCalledOnce()
   expect(state.isPlaying).toBe(false)
   expect(state.playbackProgress).toBe(.375)
-  await act(async () => root.render(createElement(Harness, { score: document, enabled: true })))
-  expect(player.play).toHaveBeenCalledOnce()
+  await act(async () => state.togglePlayback())
+  expect(metronome.stop).toHaveBeenCalledOnce()
+  expect(player.play).toHaveBeenCalledTimes(2)
   expect(state.playbackProgress).toBe(.375)
-})
-
-it('includes section repeats and written tempo changes in the initial remaining time', async () => {
-  const document = parseM3NDocument('{3/4}{120qpm}{order=A,B,A}\n===A\nN: 1 2 3 ||\n===B\nN: {2/4}{60qpm}4 5 |||')
-  await act(async () => root.render(createElement(Harness, { score: document })))
-  // A is 1.5 seconds, B is 2 seconds, then A repeats for another 1.5 seconds.
-  expect(state.remainingSeconds).toBeCloseTo(5)
-  act(() => state.changePlaybackBpm(60))
-  expect(state.remainingSeconds).toBeCloseTo(10)
 })
