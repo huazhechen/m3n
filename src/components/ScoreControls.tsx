@@ -184,10 +184,10 @@ export function ScoreControls(props: ScoreControlsProps) {
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
     {props.readingControlsTarget && createPortal(<ReaderHeaderControls
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
-      hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
     />, props.readingControlsTarget)}
     {props.readingMenuTarget && createPortal(<ReaderSettings
       wakeLockControl={props.wakeLockControl}
+      hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
     />, props.readingMenuTarget)}

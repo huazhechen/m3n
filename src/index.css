@@ -1794,10 +1794,6 @@ main.score-reader-page:not([data-reader-immersive]) {
 }
 
 .reader-reading-controls { display: contents; }
-.reader-top-nav .reader-reading-toggle { position: relative; }
-.reader-top-nav .reader-reading-toggle::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; transform: translateX(-50%); opacity: 0; }
-.reader-top-nav .reader-reading-toggle[aria-checked="true"] { color: #176e6e; }
-.reader-top-nav .reader-reading-toggle[aria-checked="true"]::after { opacity: 1; }
 .reader-top-nav { flex-wrap: nowrap; }
 .reader-top-nav > nav, .reader-top-nav .score-reader-actions { gap: 0; }
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
