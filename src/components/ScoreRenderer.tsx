@@ -113,6 +113,7 @@ export function ScoreRenderer({
         immersiveReveal={immersiveReveal}
         followDetached={isPlaying && detached}
         onResumeFollow={resumeFollow}
+        hasLyrics={scoreDocument.lyrics.length > 0}
         showLyrics={showLyrics}
         onShowLyricsChange={value => { setShowLyrics(value); writeRendererSetting('m3n:show-lyrics', value ? 1 : 0) }}
         readingControlsTarget={readingControlsTarget}

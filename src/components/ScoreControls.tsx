@@ -19,6 +19,7 @@ type ScoreControlsProps = {
   immersiveReveal?: number
   followDetached?: boolean
   onResumeFollow?: () => void
+  hasLyrics?: boolean
   showLyrics?: boolean
   onShowLyricsChange?: (enabled: boolean) => void
   readingControlsTarget?: HTMLElement | null
@@ -180,7 +181,7 @@ export function ScoreControls(props: ScoreControlsProps) {
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
     {props.readingControlsTarget && createPortal(<ReaderSettings
-      showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
+      hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
