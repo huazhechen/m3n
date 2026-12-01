@@ -1,5 +1,5 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
-import { chooseBestWidth, widthMinimum, isSafeWidthMeasurement, type WidthCandidate, type WidthMeasurement } from './width-search.mjs'
+import { chooseBestWidth, widthMinimum, widthGridStep, isSafeWidthMeasurement, type WidthCandidate, type WidthMeasurement } from './width-search.mjs'
 
 export type PackingEntry = { title: string; section: string; preferredWidth?: number; sharePage?: boolean; breakBefore?: boolean; candidates: WidthCandidate[]; sharedCandidates?: WidthCandidate[] }
 export type PackingGroup = { start: number; end: number; width: number; pageCount: number }
@@ -9,8 +9,8 @@ type Packing = { cost: number; pages: number; density: number; readingCost: numb
 // Admission is measured at minimum N; final rendering fits one N for the group.
 export const sharedScoreGap = scoreLayoutConfig.scorebook.sharedScoreGap
 export const sharedPreferredWidth = widthMinimum
-export const sharedWidthMaximum = scoreLayoutConfig.pageWidth.unit * scoreLayoutConfig.pageWidth.sharedMaximumMultiple
-export const sharedWidthCandidates = Array.from({ length: (sharedWidthMaximum - widthMinimum) / 6 + 1 }, (_, index) => widthMinimum + index * 6)
+export const sharedWidthMaximum = scoreLayoutConfig.pageWidth.middle
+export const sharedWidthCandidates = Array.from({ length: (sharedWidthMaximum - widthMinimum) / widthGridStep + 1 }, (_, index) => widthMinimum + index * widthGridStep)
 export const packingPolicy = Object.freeze({ targetFill: .75, sparseBelow: .65, crowdedAbove: .85,
   sparseWeight: 8, crowdedWeight: 6, balanceWeight: 1, pageWeight: 1, qualityWeight: 1 })
 const safe = isSafeWidthMeasurement
@@ -59,7 +59,7 @@ function* segments(entries: PackingEntry[]): Generator<[number, number]> {
   }
 }
 
-/** Complete 6px shared grid, independent of solo ranking. No single width is
+/** Complete 5px shared grid, independent of solo ranking. No single width is
  * an admission gate. Pruning uses only exact known capacity/safety facts; a
  * quality bound alone cannot discard a different page-density tradeoff. */
 export async function refineSharedWidths<T extends PackingEntry>(entries: T[], measure: (entry: T, width: number) => Promise<WidthMeasurement>, { signal, prune = false }: { movableSections?: Set<string>; signal?: AbortSignal; prune?: boolean } = {}) {

@@ -22,7 +22,7 @@ async function prepare(source: string, width = 720) {
 describe('staff layout contract', () => {
   it('compares every continuous tier without paper cost at the comfortable core gap', async () => {
     const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(12) + '1 2 3 4 |||').score
-    const settings = { width: 628, paged: false, ...scoreDisplaySpacing('staff', false) }
+    const settings = { width: 640, paged: false, ...scoreDisplaySpacing('staff', false) }
     const continuous = await prepareStaffScore(score, settings)
     for (const lineBreakMinimumNoteGap of [.8, 1.6, 2.4]) {
       const candidate = await prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap })

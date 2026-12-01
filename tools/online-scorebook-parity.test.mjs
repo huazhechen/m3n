@@ -115,7 +115,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
     for (const drawing of comparison.drawingParity) {
       assert(drawing.equal, `${drawing.notationMode}: task reuse changed final SVG`)
       assert(drawing.pages > 0)
-      assert(drawing.width >= 528 && drawing.width <= 720)
+      assert(drawing.width >= 540 && drawing.width <= 720)
     }
     assert.equal(comparison.staffExport.sharedPages, 1)
     assert.equal(comparison.staffExport.count, 2)
@@ -136,9 +136,9 @@ test('reader, online and local PDF paths share safe width selection; staff reade
     for (const staff of comparison.staffWidths) {
       assert.equal(staff.reader, staff.full)
       assert.equal(staff.production, staff.full)
-      assert.deepEqual(staff.candidates.filter(width => width % 24 === 0), Array.from({ length: 9 }, (_, i) => 528 + i * 24))
-      assert(staff.candidates.every(width => width >= 528 && width <= 720 && width % 6 === 0))
-      assert.equal(staff.candidates.length, 33)
+      assert.deepEqual(staff.candidates.filter(width => (width - 540) % 20 === 0), Array.from({ length: 10 }, (_, i) => 540 + i * 20))
+      assert(staff.candidates.every(width => width >= 540 && width <= 720 && width % 5 === 0))
+      assert.equal(staff.candidates.length, 37)
     }
     assert.equal(comparison.soloSharedPages, 0)
     assert.deepEqual(comparison.soloOnline, comparison.soloLocal.map(group => Array(group.end - group.start).fill(group.width)))
@@ -181,7 +181,7 @@ test('both notations reorder a chapter around a solo-only work with identical bo
       assert.equal(result.full.sharedPages, 1)
       assert.deepEqual(result.full.order, ['0', '2', '1'])
       assert.deepEqual(result.full.groups.map(group => group.files), [[files[0], files[2]], [files[1]]])
-      assert(result.full.groups[0].width >= 528 && result.full.groups[0].width <= 624 && result.full.groups[0].width % 6 === 0)
+      assert(result.full.groups[0].width >= 540 && result.full.groups[0].width <= 640 && result.full.groups[0].width % 5 === 0)
     }
   } finally { await browser?.close(); rmSync(temp, { recursive: true, force: true }) }
 })

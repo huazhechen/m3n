@@ -120,23 +120,23 @@ describe('numbered automatic width margins', () => {
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, { pageMargin: margin })
 
-    expect(selected).toBe(margin === 32 ? 624 : 600)
+    expect(selected).toBe(margin === 32 ? 620 : 600)
     expect(numberedQuality.mock.calls.every(([, options]) => options.pageMargin === (margin ?? 0))).toBe(true)
     expect(numberedQuality.mock.calls.every(([, options]) => options.paged === true)).toBe(true)
     expect(new Set(numberedQuality.mock.calls.map(([, options]) => options.textMeasurementCache)).size).toBe(1)
     expect(new Set(numberedQuality.mock.calls.map(([, options]) => options.layoutTask)).size).toBe(1)
   })
 
-  it('finds a better 6px break outside the best coarse width neighbourhood', async () => {
+  it('finds a better 5px break outside the best coarse width neighbourhood', async () => {
     numberedQuality.mockReset()
     numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: 1,
-      totalCost: width === 660 ? 2 : width === 696 ? 2.3
-        : 4 + 4 * ((width - 528) / 240) ** 2 }))
+      totalCost: width === 665 ? 2 : width === 700 ? 2.3
+        : 4 + 4 * ((width - 540) / 240) ** 2 }))
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
-    expect(selected).toBe(660)
-    expect(numberedQuality.mock.calls.some(([, options]) => options.width === 660)).toBe(true)
+    expect(selected).toBe(665)
+    expect(numberedQuality.mock.calls.some(([, options]) => options.width === 665)).toBe(true)
   })
 
   it('starts every independent selection with fresh preparation', async () => {
@@ -153,14 +153,14 @@ describe('numbered automatic width margins', () => {
     expect(second[0]).not.toBe(first[0])
   })
 
-  it('keeps the automatic width at least level 1 (528px) when narrower layouts fit', async () => {
+  it('keeps the automatic width at least level 1 (540px) when narrower layouts fit', async () => {
     numberedQuality.mockReset()
     numberedQuality.mockReturnValue({ pageCount: 2, totalCost: 0 })
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
-    expect(selected).toBe(528)
-    expect(numberedQuality.mock.calls.every(([, options]) => options.width >= 528 && options.width <= 720)).toBe(true)
+    expect(selected).toBe(540)
+    expect(numberedQuality.mock.calls.every(([, options]) => options.width >= 540 && options.width <= 720)).toBe(true)
   })
 
   it('prefers balanced three-row spacing over a short, uneven last row', async () => {
@@ -182,10 +182,10 @@ describe('numbered automatic width margins', () => {
 
     const selected = await chooseNumberedScoreWidth({} as ScoreDocument, {})
 
-    expect(selected).toBe(528)
+    expect(selected).toBe(540)
   })
 
-  it.each([[1.2, 528], [.2, 570]])('balances spacing and page cost with single-page spacing cost %s', async (spacingCost, expectedWidth) => {
+  it.each([[1.2, 540], [.2, 570]])('balances spacing and page cost with single-page spacing cost %s', async (spacingCost, expectedWidth) => {
     numberedQuality.mockReset()
     numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 570 ? 2 : 1, totalCost: scoreNumberedFontCost(width) + (width < 570 ? 0 : spacingCost) }))
 
@@ -197,7 +197,7 @@ describe('numbered automatic width margins', () => {
 
 describe('staff automatic width range', () => {
   afterEach(() => { prepareStaffTask.mockClear(); staffTaskUses.mockClear() })
-  it.each([510, 590, 640])('refines the nine levels at 6px steps when the required width is %s', async requiredWidth => {
+  it.each([510, 590, 640])('refines the ten levels at 5px steps when the required width is %s', async requiredWidth => {
     staffPageCount.mockReset()
     staffPageCount.mockImplementation((_paged, width) => width >= requiredWidth ? 2 : 3)
     staffLayoutInfo.mockImplementation(width => ({ pageCount: width >= requiredWidth ? 2 : 3, totalCost: scoreNumberedFontCost(width), availableWidth: width,
@@ -205,28 +205,28 @@ describe('staff automatic width range', () => {
 
     const selected = await chooseStaffScoreWidth({} as ScoreDocument, {})
 
-    expect(selected).toBe(Math.max(528, Math.ceil(requiredWidth / 6) * 6))
+    expect(selected).toBe(Math.max(540, Math.ceil(requiredWidth / 5) * 5))
     expect(prepareStaffTask).toHaveBeenCalledOnce()
     const task = await prepareStaffTask.mock.results[0]!.value
     expect(staffTaskUses.mock.calls.length).toBeGreaterThan(1)
     expect(staffTaskUses.mock.lastCall![1]).toEqual({widthBound:{width:selected,quality:expect.any(Number)}})
     expect(staffTaskUses.mock.calls.every(([used]) => used === task)).toBe(true)
-    expect(staffPageCount.mock.calls.every(([paged, width]) => paged && width >= 528 && width <= 720)).toBe(true)
+    expect(staffPageCount.mock.calls.every(([paged, width]) => paged && width >= 540 && width <= 720)).toBe(true)
   })
 
   it('finds a staff break outside the best coarse neighbourhood on the full grid', async () => {
     staffPageCount.mockReset()
     staffPageCount.mockReturnValue(2)
     staffLayoutInfo.mockImplementation(width => ({ availableWidth: width,
-      totalCost: width === 660 ? 2.1 : width === 696 ? 3.1 : 5,
+      totalCost: width === 665 ? 2.1 : width === 700 ? 3.1 : 5,
       lines: [{ minimum: width * 0.6, target: width }] }))
-    expect(await chooseStaffScoreWidth({} as ScoreDocument, {})).toBe(660)
+    expect(await chooseStaffScoreWidth({} as ScoreDocument, {})).toBe(665)
     const visited=staffPageCount.mock.calls.map(([,width])=>width)
-    expect(visited).toContain(660)
+    expect(visited).toContain(665)
     expect(visited).toContain(720)
-    expect(visited.filter(width => width === 660)).toHaveLength(1)
-    expect(visited.every(width=>width>=528 && width<=720 && (width-528)%6===0)).toBe(true)
-    expect(staffTaskUses.mock.lastCall![1]).toEqual({widthBound:{width:660,quality:expect.any(Number)}})
+    expect(visited.filter(width => width === 665)).toHaveLength(1)
+    expect(visited.every(width=>width>=540 && width<=720 && (width-540)%5===0)).toBe(true)
+    expect(staffTaskUses.mock.lastCall![1]).toEqual({widthBound:{width:665,quality:expect.any(Number)}})
   })
 
   it('creates a fresh measurement task for every selection', async () => {
@@ -377,7 +377,7 @@ it.each(['movable', 'staff'] as const)('keeps continuous %s PNG spacing consiste
   prepareNumbered.mockReset().mockReturnValue({ renderContinuous: continuous })
   prepareStaff.mockReset().mockReturnValue(() => [document.createElementNS('http://www.w3.org/2000/svg', 'svg')])
   const score = {} as ScoreDocument
-  await renderScoreImage(score, { width: 628, paged: false, notationMode }, new AbortController().signal)
+  await renderScoreImage(score, { width: 640, paged: false, notationMode }, new AbortController().signal)
   if (notationMode === 'staff') {
     expect(prepareStaff).toHaveBeenCalledWith(score, expect.objectContaining({ paged: false, coreGap: 22.5 }), expect.any(AbortSignal))
   } else {

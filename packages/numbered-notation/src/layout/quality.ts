@@ -18,7 +18,7 @@ export function scoreLineQuality(densities: readonly number[], lastLineSlack: nu
 /** Readability loss grows from zero at the largest font to 1 at the smallest. */
 export function scoreNumberedFontCost(width: number) {
   const config = scoreLayoutConfig.pageWidth
-  const minimum = config.unit * config.minimumMultiple, maximum = config.unit * config.maximumMultiple
+  const minimum = config.minimum, maximum = config.maximum
   return Math.max(0, (width - minimum) / (maximum - minimum)) ** 2
 }
 

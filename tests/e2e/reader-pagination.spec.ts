@@ -75,7 +75,7 @@ test('narrow screens fit whole vertical pages and mode changes restore continuou
   await expect(paper).not.toHaveAttribute('data-viewport-paged')
   await expect(paper.locator('.score-page-sheet')).toHaveCount(0)
   const selectedWidth = Number(await paper.locator('svg').first().getAttribute('width'))
-  expect(selectedWidth).toBe(628)
+  expect(selectedWidth).toBe(640)
 })
 
 
@@ -89,7 +89,7 @@ for (const notation of ['简谱', '五线谱'] as const) {
     await page.keyboard.press('Escape')
     const paper = page.locator('.score-paper')
     const svg = paper.locator(':scope > svg')
-    await expect(svg).toHaveAttribute('width', '628')
+    await expect(svg).toHaveAttribute('width', '640')
     await expect(paper).not.toHaveAttribute('aria-busy', 'true')
     await page.evaluate(() => Reflect.set(window, 'continuousScoreSvg', document.querySelector('.score-paper > svg')))
     for (const [width, height] of [[1280, 900], [1280, 600], [1920, 1080], [720, 844], [390, 844], [320, 844]]) {
@@ -99,7 +99,7 @@ for (const notation of ['简谱', '五线谱'] as const) {
         const bounds = score.getBoundingClientRect()
         const canvas = element.getBoundingClientRect()
         const available = element.parentElement!.clientWidth
-        const expectedCanvas = Math.min(628 * 1.08, available)
+        const expectedCanvas = Math.min(640 * 1.08, available)
         return {
           naturalOrFit: Math.abs(bounds.width - expectedCanvas / 1.08) < .1,
           includesMargins: Math.abs(canvas.width - expectedCanvas) < .1,

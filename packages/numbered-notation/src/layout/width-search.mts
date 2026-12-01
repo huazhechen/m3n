@@ -38,8 +38,8 @@ type PendingWidth = { width: number; plan?: PreparedWidthCandidate; lower: numbe
 const config = scoreLayoutConfig.pageWidth
 
 /** Width is the only engraving variable; all candidates use the web defaults. */
-export const widthMinimum = config.unit * config.minimumMultiple, widthMaximum = config.unit * config.maximumMultiple, widthStep = config.unit
-export const widthGridStep = widthStep / 4
+export const widthMinimum = config.minimum, widthMaximum = config.maximum, widthStep = config.coarseStep
+export const widthGridStep = config.gridStep
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
 export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-${widthGridStep}-v110-exact-adaptive-plans`
 export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length
@@ -62,7 +62,7 @@ export function chooseBestWidth(candidates: WidthCandidate[]) {
   return candidates.filter(isSafeWidthMeasurement).sort(compareWidthMeasurements)[0] ?? null
 }
 
-/** Cover every 6px interval unless an exact bound proves it cannot win. */
+/** Cover every 5px interval unless an exact bound proves it cannot win. */
 export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate, onBest }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure, onBest })
@@ -100,8 +100,8 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
     if (prune && !verify && widthCannotWin(width, best)) skippedWidths.push(width)
     else await probe(width)
   }
-  // Find a strong incumbent at 48px intervals before filling the original
-  // 24px grid. A local interval cannot justify discarding other coarse levels.
+  // Find a strong incumbent at 40px intervals before filling the original
+  // 20px grid. A local interval cannot justify discarding other coarse levels.
   const coarseOrder = prune && !verify
     ? [...widthCandidates.filter((_, index) => index % 2 === 0), ...widthCandidates.filter((_, index) => index % 2 === 1)]
     : widthCandidates

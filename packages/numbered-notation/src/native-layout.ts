@@ -615,7 +615,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     // Bound the weighted static core over every possible ending width,
     // rather than retaining only the shallowest individual note. Search
     // widths share the same interval; wider public API calls get a new key.
-    const maximumWidth=Math.max(scoreLayoutConfig.pageWidth.unit*scoreLayoutConfig.pageWidth.maximumMultiple,options.width)-2*margin-arcLeading(measures)
+    const maximumWidth=Math.max(scoreLayoutConfig.pageWidth.maximum,options.width)-2*margin-arcLeading(measures)
     const key=measures.every(measure=>!measure.continuation && measure.lastFragment) ? `${horizontalKey}:${maximumWidth}:${nativeRowIdentity(measures)}` : undefined
     if(preparation)preparation.fixedCoreBounds ??= new Map()
     let block=key===undefined ? undefined : preparation?.fixedCoreBounds?.get(key)

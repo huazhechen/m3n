@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { scoreWidthMultiple, scoreWidthAtMultiple, clampPlaybackBpm, clampScoreWidth, stepScoreWidth, PLAYBACK_BPM_KEY, readPlaybackBpm, readNotationMode, writeNotationMode } from './renderer-settings'
+import { CONTINUOUS_READER_WIDTH, scoreWidthMultiple, scoreWidthAtMultiple, clampPlaybackBpm, clampScoreWidth, stepScoreWidth, PLAYBACK_BPM_KEY, readPlaybackBpm, readNotationMode, writeNotationMode } from './renderer-settings'
 
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -10,7 +10,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-test('manual widths use 10–50 multiples, independently from the eleven search levels', () => {
+test('manual widths use 10–50 multiples, independently from automatic search', () => {
+  expect(CONTINUOUS_READER_WIDTH).toBe(640)
   expect(stepScoreWidth(610, -1)).toBe(606)
   expect(stepScoreWidth(610, 1)).toBe(612)
   expect(stepScoreWidth(600, -1)).toBe(594)
