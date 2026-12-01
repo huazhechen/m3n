@@ -1745,13 +1745,13 @@ a.action-button {
 }
 .reader-more-popover {
   inset: calc(var(--ui-control-size) + var(--ui-space) + 8px) max(9px, calc((100vw - var(--ui-content-width)) / 2)) auto auto;
-  width: min(320px, calc(100vw - 18px)); margin: 0; padding: 6px;
+  width: min(288px, calc(100vw - 18px)); margin: 0; padding: 4px;
   border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; color: #285b5c;
   box-shadow: 0 6px 24px rgb(31 35 38 / 14%); font: inherit;
 }
-.reader-more-popover:popover-open { display: grid; gap: 2px; }
+.reader-more-popover:popover-open { display: grid; gap: 0; }
 .reader-more-popover button, .reader-more-popover a {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 10px;
   border: 0; border-radius: 6px; box-sizing: border-box; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .reader-more-popover button:hover, .reader-more-popover a:hover { background: #edf2ee; }
@@ -1795,19 +1795,19 @@ main.score-reader-page:not([data-reader-immersive]) {
   .top-nav { --ui-control-size: clamp(44px, calc(100vmin / 16), 48px); }
 }
 
-.reader-menu-settings { display: grid; gap: 4px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid #dfe5dd; }
-.reader-notation-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; }
-.reader-notation-row > span { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.reader-more-popover .reader-menu-switch { gap: 10px; }
+.reader-menu-settings { display: grid; gap: 0; padding-bottom: 3px; margin-bottom: 3px; border-bottom: 1px solid #dfe5dd; }
+.reader-notation-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0 10px; }
+.reader-notation-row > span { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.reader-more-popover .reader-menu-switch { gap: 8px; }
 .reader-switch-track { position: relative; width: 30px; height: 18px; margin-left: auto; border-radius: 9px; background: #cdd8d0; }
 .reader-switch-track::after { content: ''; position: absolute; width: 14px; height: 14px; top: 2px; left: 2px; border-radius: 50%; background: #fff; }
 .reader-menu-switch[aria-checked="true"] .reader-switch-track { background: #176e6e; }
 .reader-menu-switch[aria-checked="true"] .reader-switch-track::after { left: 14px; }
-.reader-notation-row > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
-.reader-more-popover .reader-notation-row button { justify-content: center; width: auto; min-height: 36px; padding: 4px 8px; font-size: .9em; white-space: nowrap; }
+.reader-notation-row > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 132px; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
+.reader-more-popover .reader-notation-row button { justify-content: center; width: auto; min-height: 32px; padding: 2px 6px; font-size: .9em; white-space: nowrap; }
 .reader-notation-row button[aria-pressed="true"] { color: #fff; background: #176e6e; }
 @media (pointer: coarse) {
-  .reader-more-popover .reader-notation-row button { min-width: 44px; min-height: 44px; }
+  .reader-more-popover .reader-notation-row button { min-width: 44px; min-height: 36px; }
 }
 
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
