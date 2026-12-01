@@ -59,6 +59,12 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await expect(playback.getByRole('slider', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(playback.getByRole('switch', { name: '分页', exact: true })).toHaveCount(0)
   await expect(playback.locator('.control-settings-header')).toHaveCount(0)
+  await expect(playback.getByRole('button', { name: '降低播放速度', exact: true })).toHaveCount(0)
+  await expect(playback.getByRole('button', { name: '提高播放速度', exact: true })).toHaveCount(0)
+  await playback.getByRole('slider', { name: '播放速度', exact: true }).fill('137')
+  await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '137 BPM')
+  await playback.getByRole('button', { name: '还原速度', exact: true }).click()
+  await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '60 BPM')
   expect((await playback.boundingBox())!.height).toBeLessThan(240)
   await page.keyboard.press('Escape')
   for (const width of [320, 390, 768, 1440]) {
@@ -75,6 +81,17 @@ test('reader groups navigation, reading settings and playback without overlap', 
       expect(scoreBounds.width).toBe(width - 18)
     }
     const playerBounds = (await transport.boundingBox())!
+    await openScoreSettings(page, 'playback')
+    const menuBounds = (await playback.boundingBox())!
+    expect(Math.abs(menuBounds.x - playerBounds.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(menuBounds.width - playerBounds.width)).toBeLessThanOrEqual(1)
+    const actions = await playback.locator('.playback-options > button').all()
+    expect(actions).toHaveLength(3)
+    const boxes = await Promise.all(actions.map(action => action.boundingBox()))
+    expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
+    expect(Math.max(...boxes.map(box => box!.height))).toBeLessThanOrEqual(48)
+    await page.screenshot({ path: info.outputPath(`reader-playback-menu-${width}.png`) })
+    await page.keyboard.press('Escape')
     expect(844 - playerBounds.y - playerBounds.height).toBeGreaterThanOrEqual(16)
     const immersion = page.locator('.score-reader').getByRole('button', { name: '沉浸浏览', exact: true })
     const before = (await immersion.boundingBox())!
@@ -119,6 +136,19 @@ test.describe('touch targets', () => {
     expect(bounds.x).toBeGreaterThanOrEqual(16)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(304)
     await page.screenshot({ path: info.outputPath('reader-menu-phone.png') })
+    await page.keyboard.press('Escape')
+    await openScoreSettings(page, 'playback')
+    const playback = page.getByRole('dialog', { name: '播放设置', exact: true })
+    const bar = (await page.locator('.control-transport').boundingBox())!
+    const panel = (await playback.boundingBox())!
+    expect(Math.abs(panel.width - bar.width)).toBeLessThanOrEqual(1)
+    for (const button of await playback.locator('.playback-options > button').all()) {
+      const box = (await button.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeLessThanOrEqual(48)
+      expect(box.width).toBeGreaterThanOrEqual(44)
+    }
+    await page.screenshot({ path: info.outputPath('reader-playback-phone.png') })
   })
 })
 
