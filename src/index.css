@@ -33,7 +33,7 @@
   gap: var(--ui-space);
   min-height: var(--ui-control-size);
   padding: 0 var(--ui-space);
-  border: 1px solid transparent;
+  border: 1px solid #cfd3ca;
   border-radius: 4px;
   background: transparent;
   box-shadow: none;
@@ -99,7 +99,7 @@
 }
 
 .top-nav nav a.active {
-  border-color: transparent;
+  border-color: #a8c2b5;
   color: #176e6e;
   background: #eaf0e8;
 }
@@ -1732,10 +1732,10 @@ a.action-button {
   background: transparent; border-bottom: 1px solid #dfe5dd; box-shadow: none;
 }
 .reader-heading { display: flex; align-items: center; gap: var(--ui-space); min-width: 0; }
-.reader-back { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: var(--ui-control-size); min-height: var(--ui-control-size); color: #285b5c; border-radius: 6px; }
+.reader-back { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: var(--ui-control-size); min-height: var(--ui-control-size); color: #285b5c; border: 1px solid #cfd3ca; border-radius: 4px; }
 .reader-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(14px, 1.1vw, 16px); line-height: 1.35; font-weight: 600; color: #244b45; }
 .reader-top-nav > nav { flex: 0 0 auto; flex-wrap: nowrap; }
-.reader-top-nav .action-button { background: transparent; border-color: transparent; border-radius: 4px; color: #48665f; box-shadow: none; }
+.reader-top-nav .action-button { background: transparent; border-color: #cfd3ca; border-radius: 4px; color: #48665f; box-shadow: none; }
 .reader-top-nav .action-button:hover, .reader-back:hover { background: #eaf0e8; color: #176e6e; }
 .reader-top-nav .action-button:focus-visible, .reader-back:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
 .reader-top-nav .nav-action-label { display: none; }
@@ -1817,7 +1817,7 @@ main.score-reader-page:not([data-reader-immersive]) {
 }
 
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
-  .top-nav nav, .top-nav .score-reader-actions { gap: 0; }
+  .top-nav nav, .top-nav .score-reader-actions { gap: 2px; }
 }
 
 .reader-paging-action { display: flex; }
@@ -1826,7 +1826,3 @@ main.score-reader-page:not([data-reader-immersive]) {
 /* Navigation gutters do not reduce the score's available drawing width. */
 .top-nav { margin-inline: 7px; }
 .library-page-header .library-toolbar { margin-inline: 7px; }
-.home-page .top-nav nav a, .home-page .top-nav .action-button {
-  border-color: #cfd3ca; background: #fff;
-}
-.home-page .top-nav nav { gap: var(--ui-space); }

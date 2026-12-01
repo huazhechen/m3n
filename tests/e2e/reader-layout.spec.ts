@@ -116,7 +116,7 @@ test.describe('touch targets', () => {
     const title = (await page.locator('.reader-title').boundingBox())!
     const actions = (await page.locator('.score-reader-actions').boundingBox())!
     expect(title.width).toBeGreaterThan(40)
-    expect(await page.locator('.score-reader-actions').evaluate(element => getComputedStyle(element).gap)).toBe('0px')
+    expect(await page.locator('.score-reader-actions').evaluate(element => getComputedStyle(element).gap)).toBe('2px')
     expect(title.x + title.width).toBeLessThanOrEqual(actions.x)
     await openScoreSettings(page)
     const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
@@ -139,7 +139,7 @@ test('home and library share the flat navigation style and side margins', async 
       for (const action of await header.locator('nav a, nav button').all()) {
         const style = await action.evaluate(element => ({ shadow: getComputedStyle(element).boxShadow, border: getComputedStyle(element).borderTopColor }))
         expect(style.shadow).toBe('none')
-        expect(style.border).toBe(path === '/' ? 'rgb(207, 211, 202)' : 'rgba(0, 0, 0, 0)')
+        expect(['rgb(207, 211, 202)', 'rgb(168, 194, 181)']).toContain(style.border)
       }
       const bounds = (await header.boundingBox())!
       expect(bounds.x).toBeGreaterThanOrEqual(16)
