@@ -142,6 +142,8 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
             markOrnament(tied.note)
             if (outgoing) next.set(pitch, { note: tied.note, target: tieTargets.get(xmlId) })
           }
+          // GM high wood block represents an unpitched attack, independent of key/transpose.
+          if (event.unpitched) result.notes.push({ start: cursor, end: cursor + event.beats, pitch: 76, channel: 9, velocity: 64 })
           if (event.kind !== 'rest' && !event.unpitched) {
             // Preserve the old renderer's on-beat grace convention: short
             // acciaccaturas steal 1/16 quarter beat, appoggiaturas half the host.

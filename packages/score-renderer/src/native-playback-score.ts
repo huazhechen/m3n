@@ -34,7 +34,7 @@ export class NativePlaybackScore {
     }
     this.spans = this.performance.elements.map(element => ({ ...element, start: time(element.start), end: time(element.end) }))
     this.duration = time(this.performance.beats)
-    const melodyNotes = this.performance.notes.filter(note => note.channel === 0)
+    const melodyNotes = this.performance.notes.filter(note => note.channel === 0 || note.channel === 9)
     const melodyElements = this.performance.elements.filter(element => element.voice.endsWith(':melody'))
     const noteEnds = overlappingNoteEnds(melodyNotes, melodyElements)
     this.resumeSpans = melodyElements.map((element, index) => ({

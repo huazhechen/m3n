@@ -1,6 +1,6 @@
 import { BasicMIDI, MIDIMessage, MIDIMessageTypes } from 'spessasynth_core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Metronome, buildMetronomeBeats } from './metronome'
+import { Metronome, buildMetronomeBeats, extractUnpitchedBeats } from './metronome'
 
 function midiWith(events: MIDIMessage[]) {
   const midi = new BasicMIDI()
@@ -13,6 +13,19 @@ function midiWith(events: MIDIMessage[]) {
 }
 
 describe('metronome timeline', () => {
+  it('extracts X weak hits on the tempo clock and removes their synth attacks', () => {
+    const midi = midiWith([
+      new MIDIMessage(480, 0x99, new Uint8Array([76, 64])),
+      new MIDIMessage(600, 0x89, new Uint8Array([76, 0])),
+      new MIDIMessage(960, 0x99, new Uint8Array([76, 64])),
+      new MIDIMessage(1080, 0x99, new Uint8Array([76, 0])),
+      new MIDIMessage(960, 0x90, new Uint8Array([60, 64])),
+    ])
+    midi.tempoChanges = [{ ticks: 0, tempo: 120 }, { ticks: 480, tempo: 60 }]
+    expect(extractUnpitchedBeats(midi)).toEqual([{ time: .5, accent: false }, { time: 1.5, accent: false }])
+    expect(midi.tracks[0]!.events.map(event => event.statusByte)).toEqual([0x90])
+  })
+
   it('accents each bar start using the MIDI time signature', () => {
     const beats = buildMetronomeBeats(midiWith([
       new MIDIMessage(0, MIDIMessageTypes.timeSignature, new Uint8Array([3, 2, 24, 8])),

@@ -5,7 +5,7 @@ import { Sequencer, WorkletSynthesizer } from 'spessasynth_lib'
 import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
 import { loadSampledTone, type PlaybackTone } from './playback-tones.js'
 import { createSyntheticSoundFont } from './synthetic-soundfont.js'
-import { Metronome, buildMetronomeBeats, initialBeatDurationSeconds } from './metronome.js'
+import { Metronome, buildMetronomeBeats, extractUnpitchedBeats, initialBeatDurationSeconds } from './metronome.js'
 import { StartupCue, type StartupBeat } from './startup-cue.js'
 
 export function seekTimeAtProgress(duration: number, progress: number) {
@@ -51,6 +51,8 @@ export class SpessaPlayer {
   private readonly sequencer: Sequencer
   private readonly listener: PlayerListener
   private readonly metronome: Metronome
+  private rhythm?: Metronome
+  private rhythmPlaying = false
   private metronomeEnabled = false
   private metronomePlaying = false
   private playToken = 0
@@ -105,6 +107,8 @@ export class SpessaPlayer {
       synth.connect(output.input)
       await synth.soundBankManager.addSoundBank(soundBank, tone)
       await synth.isReady
+      const parsedSequence = BasicMIDI.fromArrayBuffer(midi)
+      const rhythmBeats = extractUnpitchedBeats(parsedSequence)
       const sequencer = new Sequencer(synth, { skipToFirstNoteOn: false })
       await new Promise<void>((resolve, reject) => {
         const clean = () => {
@@ -113,9 +117,8 @@ export class SpessaPlayer {
         }
         sequencer.eventHandler.addEvent('timeChange', 'm3n-ready', () => { clean(); resolve() })
         sequencer.eventHandler.addEvent('midiError', 'm3n-ready', error => { clean(); reject(new Error(String(error))) })
-        sequencer.loadNewSongList([{ binary: midi, fileName: 'm3n-score.mid' }])
+        sequencer.loadNewSongList([{ binary: rhythmBeats.length ? parsedSequence.writeMIDI() : midi, fileName: 'm3n-score.mid' }])
       })
-      const parsedSequence = BasicMIDI.fromArrayBuffer(midi)
       const player = new SpessaPlayer(
         context,
         synth,
@@ -124,6 +127,7 @@ export class SpessaPlayer {
         new Metronome(context, buildMetronomeBeats(parsedSequence), 0, 0, output.metronomeInput),
         60 / initialBeatDurationSeconds(parsedSequence), tone, output,
       )
+      if (rhythmBeats.length) player.rhythm = new Metronome(context, rhythmBeats, 0, 0, output.metronomeInput)
       player.setTranspose(transpose)
       return player
     } catch (error) {
@@ -201,13 +205,25 @@ export class SpessaPlayer {
   }
 
   private stopMetronome() {
+    this.rhythmPlaying = false
+    this.rhythm?.stop()
     this.metronomePlaying = false
     this.metronome.stop()
   }
 
   private syncMetronome() {
-    if (this.destroyed || this.requestedSeek !== undefined || !this.metronomeEnabled || this.sequencer.paused) {
+    if (this.destroyed || this.requestedSeek !== undefined || this.sequencer.paused) {
       this.stopMetronome(); return
+    }
+    if (this.rhythm && !this.rhythmPlaying) {
+      this.rhythmPlaying = true
+      this.rhythm.start(this.sequencer.currentTime, this.sequencer.playbackRate, false,
+        () => ({ time: this.sequencer.currentTime, rate: this.sequencer.playbackRate }))
+    }
+    if (!this.metronomeEnabled) {
+      this.metronomePlaying = false
+      this.metronome.stop()
+      return
     }
     // Clock notifications do not begin a new transport session. Restarting at
     // the same beat can replay its attack; the scheduler already reads this clock.

@@ -51,7 +51,8 @@ vi.mock('spessasynth_lib', () => ({
     pause = vi.fn(() => { this.paused = true })
   },
 }))
-vi.mock('./metronome.js', () => ({
+vi.mock('./metronome.js', async importOriginal => ({
+  extractUnpitchedBeats: (await importOriginal<typeof import('./metronome.js')>()).extractUnpitchedBeats,
   buildMetronomeBeats: () => [], initialBeatDurationSeconds: () => 0.5,
   Metronome: class {
     countInDurationSeconds: number
@@ -88,6 +89,30 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('audio-thread-confirmed transport and metronome synchronization', () => {
+  it('plays X weak hits with the metronome off and resynchronizes them after transport changes', async () => {
+    const midi = new MIDIBuilder()
+    midi.noteOn(0, 0, 9, 76, 64); midi.noteOff(480, 0, 9, 76)
+    const player = await SpessaPlayer.create(midi.writeMIDI(), { onTime: vi.fn(), onEnded: vi.fn() })
+    const sequence = instances.sequences.at(-1)!, [regular, rhythm] = instances.metronomes
+    sequence.play.mockImplementationOnce(() => { sequence.paused = false; sequence.acknowledge(0) })
+    await player.play()
+    expect(regular.start).not.toHaveBeenCalled()
+    expect(rhythm.start).toHaveBeenCalledOnce()
+    sequence.acknowledge(.1)
+    player.setMetronomeEnabled(true); player.setMetronomeEnabled(false)
+    expect(rhythm.start).toHaveBeenCalledOnce()
+    player.setTempo(240)
+    expect(rhythm.start).toHaveBeenLastCalledWith(.1, 2, false, expect.any(Function))
+    player.seek(.5)
+    expect(rhythm.stop).toHaveBeenCalled()
+    const starts = rhythm.start.mock.calls.length
+    sequence.acknowledge(60)
+    expect(rhythm.start).toHaveBeenCalledTimes(starts + 1)
+    player.pause()
+    expect(rhythm.stop).toHaveBeenCalled()
+    player.destroy()
+  })
+
   it('reuses the gesture-unlocked context and closes it with the player', async () => {
     const context = new AudioContext()
     const close = vi.spyOn(context, 'close')

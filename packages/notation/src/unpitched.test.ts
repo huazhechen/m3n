@@ -7,7 +7,7 @@ import { compileScorePerformance } from './performance.js'
 
 // Synthetic rhythms only: keep score transcription outside functional tests.
 describe('unpitched X rhythm', () => {
-  it('retains attacks, lyrics and silent playback time through repeats and transposition', () => {
+  it('retains attacks, lyrics and percussion playback time through repeats and transposition', () => {
     const source = '{key=F#}{transpose=5}{4/4}\nN: X. (X) ((X X X X)) 1 :|||\nL: 甲乙丙丁戊己庚'
     const analysis = analyzeM3N(source)
     expect(analysis.diagnostics).toEqual([])
@@ -19,8 +19,9 @@ describe('unpitched X rhythm', () => {
     expect(events.slice(0, 6).map(event => pitches.get(event))).toEqual(Array.from({ length: 6 }, () => []))
     expect([...deriveScoreInteraction(analysis.score).lyricsByEvent.values()].map(row => row[0]?.text)).toEqual(['甲', '乙', '丙', '丁', '戊', '己', '庚'])
     const performance = compileScorePerformance(analysis.score)
-    expect(performance.notes).toHaveLength(2)
-    expect(performance.notes.map(note => [note.start, note.end])).toEqual([[3, 4], [7, 8]])
+    expect(performance.notes.filter(note => note.channel === 9)).toHaveLength(12)
+    expect(performance.notes.filter(note => note.channel === 9).every(note => note.pitch === 76)).toBe(true)
+    expect(performance.notes.filter(note => note.channel === 0).map(note => [note.start, note.end])).toEqual([[3, 4], [7, 8]])
     expect(performance.elements).toHaveLength(14)
     const formatted = formatM3N(source)
     expect(analyzeM3N(formatted).diagnostics).toEqual([])
@@ -32,7 +33,8 @@ describe('unpitched X rhythm', () => {
     const source = '{4/4}\nN: {text="念白"}{8va}X^^{/} | X^. ((X X X X)) |||\nB: X^^ | X^^ |\nL: 甲 | 乙丙丁戊己'
     const { score, diagnostics } = analyzeM3N(source)
     expect(diagnostics).toEqual([])
-    expect(compileScorePerformance(score).notes).toEqual([])
+    expect(compileScorePerformance(score).notes).toHaveLength(8)
+    expect(compileScorePerformance(score).notes.every(note => note.channel === 9 && note.pitch === 76)).toBe(true)
     expect(compileScorePerformance(score).elements).toHaveLength(8)
   })
 

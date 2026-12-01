@@ -51,6 +51,19 @@ export function initialBeatDurationSeconds(midi: BasicMIDI) {
   return 60 / tempo * (4 / (meter?.denominator ?? 4))
 }
 
+/** Reserve GM high wood block for X; live playback uses the exact weak-click PCM. */
+export function extractUnpitchedBeats(midi: BasicMIDI): MetronomeBeat[] {
+  const tempos = sortedTempoPoints(midi)
+  const beats: MetronomeBeat[] = []
+  for (const track of midi.tracks) track.events = track.events.filter(event => {
+    const kind = event.statusByte & 0xf0
+    if ((event.statusByte & 0x0f) !== 9 || event.data[0] !== 76 || (kind !== 0x90 && kind !== 0x80)) return true
+    if (kind === 0x90 && event.data[1]! > 0) beats.push({ time: secondsAtTick(event.ticks, midi.timeDivision, tempos), accent: false })
+    return false
+  })
+  return beats.sort((a, b) => a.time - b.time)
+}
+
 /** Builds accented beat positions from the expanded MIDI sequence. */
 export function buildMetronomeBeats(midi: BasicMIDI): MetronomeBeat[] {
   if (!Number.isFinite(midi.timeDivision) || midi.timeDivision <= 0 || midi.duration <= 0) return []
