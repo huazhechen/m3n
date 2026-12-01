@@ -28,6 +28,7 @@ function favorite(title: string) { return host.querySelector<HTMLButtonElement>(
 function titles() { return [...host.querySelectorAll('.score-card h3')].map(node => node.textContent) }
 function groups() { return [...host.querySelectorAll('.library-group-heading')].map(node => node.textContent) }
 beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const values = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => values.get(key) ?? null,
@@ -67,16 +68,20 @@ it('switches directly between category and alphabetical modes with distinct curr
   const categoryIcon = toggle().querySelector('path')!.getAttribute('d')
   expect(toggle().title).toContain('当前分类')
   act(() => favorite('Bravo').click())
-  expect(groups()).toEqual(['合成谱例'])
-  expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  expect(groups()).toEqual(['收藏', '合成谱例'])
+  expect(titles()).toEqual(['Bravo', 'Alpha', 'Charlie'])
   act(() => toggle().click())
   expect(groups()).toEqual(['收藏', 'A', 'C'])
   expect(titles()).toEqual(['Bravo', 'Alpha', 'Charlie'])
   expect(toggle().title).toContain('当前首字母')
   expect(toggle().querySelector('path')!.getAttribute('d')).not.toBe(categoryIcon)
   act(() => toggle().click())
-  expect(groups()).toEqual(['合成谱例'])
+  expect(groups()).toEqual(['收藏', '合成谱例'])
+  expect(titles()).toEqual(['Bravo', 'Alpha', 'Charlie'])
   expect(toggle().querySelector('path')!.getAttribute('d')).toBe(categoryIcon)
+  act(() => favorite('Bravo').click())
+  expect(groups()).toEqual(['合成谱例'])
+  expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie'])
 })
 
 it('opens the category view when an obsolete modified-order preference is stored', async () => {

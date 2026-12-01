@@ -18,12 +18,13 @@ test('reader groups navigation, reading settings and playback without overlap', 
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
   await expect(header.getByRole('link', { name: '返回乐谱库', exact: true })).toHaveAttribute('href', '/scores')
-  await expect(header.locator('button')).toHaveCount(5)
+  await expect(header.locator('button')).toHaveCount(3)
   expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   for (const button of await header.getByRole('button').all()) expect(await button.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   await expect(header.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
   await expect(transport.getByRole('button', { name: '沉浸浏览', exact: true })).toHaveCount(0)
-  const pagination = header.getByRole('switch', { name: '分页', exact: true })
+  await openScoreSettings(page)
+  const pagination = page.getByRole('dialog', { name: '更多乐谱操作', exact: true }).getByRole('switch', { name: '分页', exact: true })
   await expect(pagination).toHaveAttribute('aria-checked', 'false')
   await pagination.click()
   await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', 'paged')
@@ -42,18 +43,17 @@ test('reader groups navigation, reading settings and playback without overlap', 
   const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(header.getByRole('button', { name: '谱式，当前简谱', exact: true }).locator('svg')).toBeVisible()
-  await expect(reading.getByRole('switch')).toHaveCount(0)
+  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '小节号'])
+  await expect(reading.locator('hr')).toHaveCount(1)
   expect(await reading.locator('a').allTextContents()).toEqual(['编辑', '回到谱集', '回到主页'])
-  await page.keyboard.press('Escape')
-  for (const toggle of [pagination, header.getByRole('switch', { name: '小节号', exact: true })]) {
+  for (const toggle of [pagination, reading.getByRole('switch', { name: '小节号', exact: true })]) {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(await toggle.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, color: getComputedStyle(element).color, line: getComputedStyle(element, '::after').opacity }))).toEqual({ background: 'rgba(0, 0, 0, 0)', color: 'rgb(23, 110, 110)', line: '1' })
+    expect(await toggle.evaluate(element => getComputedStyle(element, '::after').content)).toBe('"✓"')
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await page.mouse.move(0, 0)
-    expect(await toggle.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-    expect(await toggle.evaluate(element => getComputedStyle(element, '::after').opacity)).toBe('0')
+    expect(await toggle.evaluate(element => getComputedStyle(element, '::after').content)).toBe('""')
   }
   await openScoreSettings(page)
   await expect(reading.getByRole('button', { name: /^选择音色/ })).toHaveCount(0)
@@ -135,18 +135,19 @@ test('reader groups navigation, reading settings and playback without overlap', 
 
 test.describe('touch targets', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
-  test('keeps main 44px targets, a visible title and six beats in one row on a narrow phone', async ({ page }, info) => {
+  test('keeps main 44px targets, a compact header and six beats in one row on a narrow phone', async ({ page }, info) => {
     const buttons = page.locator('.reader-top-nav button, .reader-back, .reader-immersion-toggle, .control-transport button')
     for (const button of await buttons.all()) {
       const bounds = (await button.boundingBox())!
       expect(bounds.width).toBeGreaterThanOrEqual(44)
       expect(bounds.height).toBeGreaterThanOrEqual(44)
     }
-    const title = (await page.locator('.reader-title').boundingBox())!
+    await expect(page.locator('.reader-title')).toHaveCount(0)
+    const header = (await page.locator('.reader-top-nav').boundingBox())!
     const actions = (await page.locator('.score-reader-actions').boundingBox())!
-    expect(title.width).toBeGreaterThan(40)
-    expect(await page.locator('.score-reader-actions').evaluate(element => getComputedStyle(element).gap)).toBe('2px')
-    expect(title.y + title.height).toBeLessThanOrEqual(actions.y)
+    expect(header.height).toBeLessThanOrEqual(46)
+    expect(actions.y).toBeGreaterThanOrEqual(header.y)
+    expect(actions.y + actions.height).toBeLessThanOrEqual(header.y + header.height)
     await openScoreSettings(page)
     const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
     await expect(reading).toBeVisible()
