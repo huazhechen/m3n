@@ -82,7 +82,7 @@ export function ScoreRenderer({
   const [immersiveReveal, setImmersiveReveal] = useState(0)
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
-  const { detached, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  const { showResumeFollow, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
@@ -115,7 +115,7 @@ export function ScoreRenderer({
       {hasAudioControls && !cornerPlayback && <ScoreControls
         immersive={immersive}
         immersiveReveal={immersiveReveal}
-        followDetached={isPlaying && detached}
+        followDetached={showResumeFollow}
         onResumeFollow={resumeFollow}
         hasLyrics={scoreDocument.lyrics.length > 0}
         showLyrics={showLyrics}

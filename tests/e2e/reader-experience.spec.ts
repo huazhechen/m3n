@@ -2,19 +2,22 @@ import { expect, test } from '@playwright/test'
 
 const source = '{title="阅读交互谱例"}{key=C}{4/4}{96qpm}\n' + Array.from({ length: 12 }, (_, index) =>
   `N: 1 2 3 4 ${index === 11 ? '|||' : '|'}\nL: 春风花开`).join('\n---\n')
+const scrollSource = '{title="滚动谱例"}{4/4}{60qpm}\nN: '
+  + Array.from({ length: 16 }, (_, index) => `1^^ ${index === 15 ? '|||' : '|{br}'}`).join(' ')
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(source => {
+  await page.addInitScript(({ source, scrollSource }) => {
     localStorage.setItem('m3n:local-scores', JSON.stringify([
       { id: 'local-reader-test', source, createdAt: '2026-01-01' },
       { id: 'local-reader-other', source: '{title="另一谱例"}{4/4}\nN: 1 2 3 4 |||\nL: 春风花开', createdAt: '2026-01-01' },
       { id: 'local-reader-instrumental', source: '{4/4}\nN: 1 2 3 4 |||', createdAt: '2026-01-01' },
+      { id: 'local-reader-scroll', source: scrollSource, createdAt: '2026-01-01' },
     ]))
     localStorage.setItem('m3n:render-mode', 'paged')
     localStorage.setItem('m3n:notation-mode', 'movable')
     localStorage.setItem('m3n:show-lyrics', '0')
     localStorage.setItem('m3n:playback-tone', 'synth')
-  }, source)
+  }, { source, scrollSource })
 })
 
 async function ready(page: import('@playwright/test').Page) {
@@ -134,8 +137,8 @@ for (const notation of ['movable', 'staff'] as const) {
   })
 }
 
-test('manual scrolling detaches playback until explicitly resumed', async ({ page }) => {
-  await page.goto('/scores/local-reader-test')
+test('manual scrolling offers return only outside the playing position and hides it on scrolling back', async ({ page }) => {
+  await page.goto('/scores/local-reader-scroll')
   await ready(page)
   await toggleReading(page, '分页')
   await ready(page)
@@ -143,12 +146,53 @@ test('manual scrolling detaches playback until explicitly resumed', async ({ pag
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await expect(page.locator('.is-playing-measure').first()).toBeVisible({ timeout: 10000 })
   await page.mouse.move(200, 250)
-  await page.mouse.wheel(0, 150)
+  const scrollY = await page.evaluate(() => window.scrollY)
+  await page.mouse.wheel(0, 16)
   const resume = page.getByRole('button', { name: '回到播放位置', exact: true })
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY)
+  await expect(resume).toHaveCount(0)
+  await page.mouse.wheel(0, 600)
+  await expect(resume).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(resume).toHaveCount(0)
+  await page.mouse.wheel(0, 600)
   await expect(resume).toBeVisible()
   await resume.click()
   await expect(resume).toHaveCount(0)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+})
+
+test('only counts in from the beginning, not from a selected measure or a mid-score resume', async ({ page }) => {
+  await page.goto('/scores/local-reader-test')
+  await ready(page)
+  await page.evaluate(() => {
+    Reflect.set(window, 'readerCueCount', 0)
+    new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && node.matches('.startup-beat-highlight')) {
+          Reflect.set(window, 'readerCueCount', Reflect.get(window, 'readerCueCount') + 1)
+        }
+      }
+    }).observe(document.querySelector('.score-paper')!, { childList: true, subtree: true })
+  })
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'readerCueCount'))).toBeGreaterThan(0)
+  await expect(page.locator('.is-playing-measure').first()).toBeVisible({ timeout: 10000 })
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+  await page.locator('.score-paper g.measure').nth(5).click()
+  await page.evaluate(() => Reflect.set(window, 'readerCueCount', 0))
+  for (let pass = 0; pass < 2; pass++) {
+    const progress = page.locator('.playback-progress input[aria-hidden="true"]')
+    const start = Number(await progress.inputValue())
+    await page.getByRole('button', { name: '播放', exact: true }).click()
+    await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(start)
+    expect(await page.evaluate(() => Reflect.get(window, 'readerCueCount'))).toBe(0)
+    await page.getByRole('button', { name: '暂停', exact: true }).click()
+  }
+  await page.locator('.score-paper g.measure').first().click()
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'readerCueCount'))).toBeGreaterThan(0)
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
 })
 
 test.describe('touch reader', () => {

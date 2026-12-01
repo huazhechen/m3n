@@ -7,7 +7,9 @@ import { usePlaybackFollow } from './usePlaybackFollow'
 import { useScreenWakeLock } from './useScreenWakeLock'
 
 const follow = vi.hoisted(() => vi.fn())
-vi.mock('../lib/score-playback-follow', () => ({ followPlayingMeasure: follow }))
+vi.mock('../lib/score-playback-follow', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/score-playback-follow')>(), followPlayingMeasure: follow,
+}))
 let root: Root, host: HTMLDivElement
 let transport: ReturnType<typeof useImmersiveTransport>
 let playback: ReturnType<typeof usePlaybackFollow>
@@ -85,6 +87,34 @@ it('detaches on a touch drag but leaves taps and paused reading alone', () => {
   act(() => root.render(createElement(Follow, { playing: false })))
   touch('touchstart', 100); touch('touchmove', 200)
   expect(playback.detached).toBe(false)
+})
+
+it('offers return only after the playing position leaves view and hides it on scrolling back', () => {
+  act(() => root.render(createElement(Follow, {})))
+  const measure = host.querySelector('g')!
+  let top = 100
+  vi.spyOn(measure, 'getBoundingClientRect').mockImplementation(() => new DOMRect(20, top, 120, 40))
+  act(() => host.querySelector('section')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, bubbles: true })))
+  expect(playback.detached).toBe(true)
+  expect(playback.showResumeFollow).toBe(false)
+  top = -100
+  act(() => window.dispatchEvent(new Event('scroll')))
+  expect(playback.showResumeFollow).toBe(true)
+  top = 100
+  act(() => host.querySelector('section')!.dispatchEvent(new Event('scroll', { bubbles: false })))
+  expect(playback.showResumeFollow).toBe(false)
+  expect(playback.followingRef.current).toBe(false)
+  // Playback can move to another row even when the reader stops scrolling.
+  top = window.innerHeight + 20
+  act(() => playback.updateVisibility())
+  expect(playback.showResumeFollow).toBe(true)
+  top = 100
+  act(() => window.dispatchEvent(new Event('resize')))
+  expect(playback.showResumeFollow).toBe(false)
+  top = -100
+  act(() => playback.updateVisibility())
+  act(() => root.render(createElement(Follow, { playing: false })))
+  expect(playback.showResumeFollow).toBe(false)
 })
 
 function lock() { return Object.assign(new EventTarget(), { release: vi.fn(async () => {}) }) }

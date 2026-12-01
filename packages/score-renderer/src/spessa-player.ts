@@ -160,7 +160,9 @@ export class SpessaPlayer {
       if (token !== this.playToken || this.destroyed) return
     }
     const cuePosition = Math.max(0, this.sequencer.currentTime)
-    await this.startup.play(this.initialBpm * this.sequencer.playbackRate, beat => this.listener.onStartupBeat?.(beat, cuePosition))
+    if (cuePosition === 0) {
+      await this.startup.play(this.initialBpm * this.sequencer.playbackRate, beat => this.listener.onStartupBeat?.(beat, cuePosition))
+    }
     await this.waitForSeek()
     if (token !== this.playToken || this.destroyed) return
     // Seeking while paused can snap the core clock to the next MIDI event.

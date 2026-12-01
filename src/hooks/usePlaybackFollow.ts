@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import { followPlayingMeasure } from '../lib/score-playback-follow'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { followPlayingMeasure, playbackPositionIsOffscreen } from '../lib/score-playback-follow'
 
 /** User scroll intent detaches following; programmatic scrolling never does. */
 export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, playing: boolean, scoreId?: string) {
   const followingRef = useRef(true)
   const [detached, setDetached] = useState(false)
-  useEffect(() => { followingRef.current = true; setDetached(false) }, [scoreId])
+  const [outOfView, setOutOfView] = useState(false)
+  const updateVisibility = useCallback(() => {
+    setOutOfView(!followingRef.current && !!paperRef.current && playbackPositionIsOffscreen(paperRef.current))
+  }, [paperRef])
+  useEffect(() => { followingRef.current = true; setDetached(false); setOutOfView(false) }, [scoreId])
   useEffect(() => {
     if (!playing) return
     const paper = paperRef.current
@@ -15,7 +19,7 @@ export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, pl
       return target && !target.closest('a, button, input, select, textarea, [role="slider"], [contenteditable], dialog, [popover], .audio-controls')
         && (paper.contains(target) || target.contains(paper))
     }
-    const detach = () => { followingRef.current = false; setDetached(true) }
+    const detach = () => { followingRef.current = false; setDetached(true); updateVisibility() }
     const wheel = (event: WheelEvent) => { if (!event.ctrlKey && (event.deltaX || event.deltaY) && inReadingArea(event)) detach() }
     const key = (event: KeyboardEvent) => {
       if (!event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey && inReadingArea(event)
@@ -39,6 +43,9 @@ export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, pl
       if (touchStart && event.touches.length === 1 && Math.hypot(event.touches[0].clientX - touchStart.x, event.touches[0].clientY - touchStart.y) > 8) { detach(); touchStart = undefined }
     }
     const touchEnd = () => { touchStart = undefined }
+    document.addEventListener('scroll', updateVisibility, { passive: true, capture: true })
+    window.addEventListener('scroll', updateVisibility, { passive: true })
+    window.addEventListener('resize', updateVisibility)
     window.addEventListener('touchstart', touchDown, { passive: true })
     window.addEventListener('touchmove', touchMove, { passive: true })
     window.addEventListener('touchend', touchEnd)
@@ -50,6 +57,9 @@ export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, pl
     window.addEventListener('pointerup', end)
     window.addEventListener('pointercancel', end)
     return () => {
+      document.removeEventListener('scroll', updateVisibility, true)
+      window.removeEventListener('scroll', updateVisibility)
+      window.removeEventListener('resize', updateVisibility)
       window.removeEventListener('touchstart', touchDown)
       window.removeEventListener('touchmove', touchMove)
       window.removeEventListener('touchend', touchEnd)
@@ -61,12 +71,13 @@ export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, pl
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', end)
     }
-  }, [paperRef, playing])
+  }, [paperRef, playing, updateVisibility])
   const resumeFollow = () => {
     followingRef.current = true
     setDetached(false)
+    setOutOfView(false)
     const measure = paperRef.current?.querySelector<SVGGElement>('g.is-playing-measure')
     if (measure) followPlayingMeasure(measure)
   }
-  return { followingRef, detached, resumeFollow }
+  return { followingRef, detached, showResumeFollow: playing && detached && outOfView, updateVisibility, resumeFollow }
 }

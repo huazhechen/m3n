@@ -5,12 +5,12 @@ import { SpessaPlayer } from './spessa-player.js'
 vi.mock('./playback-output.js', () => ({ createPlaybackOutput: () => ({ input: {}, setTone: vi.fn() }) }))
 vi.mock('./startup-cue.js', () => ({ StartupCue: class {
   active = false
-  play = async () => { instances.onCue?.() }
+  play = async () => { instances.cue(); instances.onCue?.() }
   cancel = () => {}
   setTempo = () => {}
 } }))
 
-const instances = vi.hoisted(() => ({ sequences: [] as any[], metronomes: [] as any[], onCue: undefined as (() => void) | undefined }))
+const instances = vi.hoisted(() => ({ sequences: [] as any[], metronomes: [] as any[], cue: vi.fn(), onCue: undefined as (() => void) | undefined }))
 vi.mock('./synthetic-soundfont.js', () => ({ createSyntheticSoundFont: () => new ArrayBuffer(0) }))
 vi.mock('spessasynth_lib', () => ({
   WorkletSynthesizer: class {
@@ -77,6 +77,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   instances.sequences.length = instances.metronomes.length = 0
   instances.onCue = undefined
+  instances.cue.mockClear()
   vi.stubGlobal('window', globalThis)
   vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1))
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
@@ -192,17 +193,43 @@ describe('audio-thread-confirmed transport and metronome synchronization', () =>
     expect(resumeTime).toHaveBeenCalledTimes(1)
     player.destroy()
   })
-  it('reanchors a silent position after the cue while the sequencer is running', async () => {
+  it('only counts in at the beginning, including replay after reaching the end', async () => {
+    const { player, sequence } = await create()
+    await player.play()
+    expect(instances.cue).toHaveBeenCalledOnce()
+    sequence.time = 12
+    player.pause()
+    await player.play()
+    expect(instances.cue).toHaveBeenCalledOnce()
+    player.pause()
+    player.seek(.25); sequence.acknowledge(30)
+    await player.play()
+    expect(instances.cue).toHaveBeenCalledOnce()
+    player.pause()
+    player.seek(0); sequence.acknowledge(0)
+    await player.play()
+    expect(instances.cue).toHaveBeenCalledTimes(2)
+    sequence.time = sequence.duration
+    player.pause()
+    const replay = player.play()
+    await vi.advanceTimersByTimeAsync(0)
+    sequence.acknowledge(0)
+    await replay
+    expect(instances.cue).toHaveBeenCalledTimes(3)
+    player.destroy()
+  })
+  it('starts a selected silent position immediately and reanchors a clock that snaps to an event', async () => {
     const { player, sequence } = await create()
     player.seek(0.25)
     sequence.acknowledge(30)
-    instances.onCue = () => { sequence.time = 31 }
+    sequence.play.mockImplementationOnce(() => { sequence.paused = false; sequence.time = 31 })
     const playing = player.play()
     await vi.advanceTimersByTimeAsync(0)
     expect(sequence.paused).toBe(false)
     expect(sequence.pending.at(-1)).toBe(30)
     sequence.acknowledge(30)
     await playing
+    expect(instances.cue).not.toHaveBeenCalled()
     player.destroy()
   })
   it('does not restart clicks on pause, and resume waits for a pending seek', async () => {

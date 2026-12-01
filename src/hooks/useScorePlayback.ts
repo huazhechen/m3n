@@ -76,7 +76,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const transposeRef = useRef(playbackTranspose)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
-  const { followingRef, detached, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
+  const { followingRef, showResumeFollow, updateVisibility, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
   useEffect(() => {
     transposeRef.current = DEFAULT_PLAYBACK_TRANSPOSE
     setPlaybackTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
@@ -196,6 +196,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       followPlayingMeasure(measures[0])
     }
     highlightedMeasuresRef.current = measures
+    updateVisibility()
     onActiveXmlId?.(timedElements.map((element) => element.xmlId).find((id) => sourceMap.some((range) => range.xmlId === id)) ?? null)
   }
 
@@ -456,7 +457,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     bpmRef.current = bpm
     playerRef.current?.setTempo(bpm)
   }
-  return { detached, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  return { showResumeFollow, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm }
 }
