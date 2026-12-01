@@ -1745,7 +1745,7 @@ a.action-button {
 }
 .reader-more-popover {
   inset: calc(var(--ui-control-size) + var(--ui-space) + 8px) max(9px, calc((100vw - var(--ui-content-width)) / 2)) auto auto;
-  width: min(288px, calc(100vw - 18px)); margin: 0; padding: 4px;
+  width: min(256px, calc(100vw - 18px)); margin: 0; padding: 4px;
   border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; color: #285b5c;
   box-shadow: 0 6px 24px rgb(31 35 38 / 14%); font: inherit;
 }
