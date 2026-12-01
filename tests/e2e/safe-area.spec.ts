@@ -1,7 +1,44 @@
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { openScoreSettings } from './score-settings'
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 1133, height: 744 } })
+
+for (const [host, userAgent, expectedTop] of [
+  ['android-qq', 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile MQQBrowser/6.2 QQ/9.3.10.37675', 0],
+  ['android-qq-browser', 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile MQQBrowser/15.0', 64],
+  ['android-wechat', 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile MicroMessenger/8.0.50', 64],
+  ['ios-qq', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile QQ/9.3.10', 64],
+] as const) {
+  test(`only Android QQ browser mode suppresses a host-reported top inset (${host})`, async ({ page }) => {
+    await page.addInitScript(userAgent => {
+      Object.defineProperty(navigator, 'userAgent', { value: userAgent })
+    }, userAgent)
+    await page.goto('/')
+    // Exercise the real CSS cascade with simulated host-reported insets;
+    // desktop Chromium has no native status bar.
+    const css = readFileSync(new URL('../../src/styles/base.css', import.meta.url), 'utf8')
+      .replaceAll('env(safe-area-inset-top, 0px)', '64px')
+      .replaceAll('env(safe-area-inset-bottom, 0px)', '20px')
+    await page.addStyleTag({ content: css })
+    const safeTop = () => page.evaluate(() => getComputedStyle(document.body, '::before').height)
+    await expect.poll(safeTop).toBe(`${expectedTop}px`)
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-safe-bottom').trim())).toBe('20px')
+    if (host === 'android-qq') {
+      expect((await page.locator('.top-nav').boundingBox())!.y).toBeLessThan(10)
+      await page.evaluate(() => {
+        const button = document.createElement('button')
+        button.textContent = 'Test fullscreen'
+        button.onclick = () => { void document.documentElement.requestFullscreen() }
+        document.body.prepend(button)
+      })
+      await page.getByRole('button', { name: 'Test fullscreen', exact: true }).click()
+      await expect.poll(safeTop).toBe('64px')
+      await page.evaluate(() => document.exitFullscreen())
+      await expect.poll(safeTop).toBe('0px')
+    }
+  })
+}
 
 for (const mode of ['ios-legacy', 'ios-display-mode', 'ios-browser', 'other-standalone'] as const) {
   test(`status bar fallback is scoped to iOS home-screen windows (${mode})`, async ({ page }) => {

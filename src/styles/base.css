@@ -34,6 +34,14 @@
   --ui-safe-top: max(env(safe-area-inset-top, 0px), 24px);
 }
 
+/* QQ's native Android bars already keep ordinary web pages below the top inset.
+   Standalone and fullscreen windows continue to use the system safe area. */
+@media (display-mode: browser) {
+  :root[data-android-qq-webview] {
+    --ui-safe-top: 0px;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   :root { --ui-control-min: 24px; --ui-control-max: 36px; }
 }
