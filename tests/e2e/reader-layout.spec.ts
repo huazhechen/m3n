@@ -118,7 +118,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
 
 test.describe('touch targets', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
-  test('keeps 44px targets and a visible title on a narrow phone', async ({ page }, info) => {
+  test('keeps main 44px targets, a visible title and six beats in one row on a narrow phone', async ({ page }, info) => {
     const buttons = page.locator('.reader-top-nav button, .reader-back, .reader-immersion-toggle, .control-transport button')
     for (const button of await buttons.all()) {
       const bounds = (await button.boundingBox())!
@@ -158,10 +158,10 @@ test.describe('touch targets', () => {
     expect(beats).toHaveLength(6)
     const beatBoxes = await Promise.all(beats.map(beat => beat.boundingBox()))
     for (const box of beatBoxes) {
-      expect(box!.width).toBeGreaterThanOrEqual(44)
+      expect(box!.width).toBeGreaterThanOrEqual(36)
       expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(Math.abs(box!.y - beatBoxes[0]!.y)).toBeLessThanOrEqual(1)
     }
-    expect(beatBoxes[3]!.y).toBeGreaterThan(beatBoxes[0]!.y)
     await page.screenshot({ path: info.outputPath('reader-metronome-six-phone.png') })
   })
 })

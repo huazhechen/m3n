@@ -127,3 +127,6 @@ main.editor-page {
 @media print {
   .score-accessible-text { display: none; }
 }
+
+/* Use the browser tempo control consistently in the player and metronome. */
+.tempo-slider { width: 100%; min-width: 0; height: var(--ui-control-size); margin: 0; accent-color: #285b5c; cursor: pointer; touch-action: pan-y; }

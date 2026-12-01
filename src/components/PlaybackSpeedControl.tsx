@@ -19,7 +19,7 @@ export function PlaybackSpeedControl({ bpm, onChange, onReset }: Props) {
 
   return <div className="control-slider-row">
     <span className="control-row-label">速度<output>{draft ?? bpm} BPM</output></span>
-    <input type="range" min={PLAYBACK_BPM_MIN} max={PLAYBACK_BPM_MAX} step="1" value={draft ?? bpm} aria-label="播放速度" aria-valuetext={`${draft ?? bpm} BPM`}
+    <input className="tempo-slider" type="range" min={PLAYBACK_BPM_MIN} max={PLAYBACK_BPM_MAX} step="1" value={draft ?? bpm} aria-label="播放速度" aria-valuetext={`${draft ?? bpm} BPM`}
       onPointerDown={event => {
         dragging.current = true
         event.currentTarget.setPointerCapture(event.pointerId)
