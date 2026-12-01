@@ -1795,13 +1795,8 @@ main.score-reader-page:not([data-reader-immersive]) {
 }
 
 .reader-menu-settings { display: grid; gap: 4px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid #dfe5dd; }
-.reader-width-row, .reader-notation-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; }
-.reader-width-row > span, .reader-notation-row > span { flex-shrink: 0; }
-.reader-width-row small { color: #718179; font-size: .8em; }
-.reader-width-input { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; width: 180px; border: 1px solid #d3dfd9; border-radius: 4px; }
-.reader-width-input input { width: 100%; min-width: 0; height: 40px; padding: 0 2px; border: 0; background: transparent; font: inherit; color: inherit; text-align: center; appearance: textfield; }
-.reader-width-input input::-webkit-inner-spin-button, .reader-width-input input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.reader-more-popover .reader-width-input button { justify-content: center; min-height: 40px; padding: 0; font-size: 1.2em; }
+.reader-notation-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; }
+.reader-notation-row > span { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .reader-more-popover .reader-menu-switch { gap: 10px; }
 .reader-switch-track { position: relative; width: 30px; height: 18px; margin-left: auto; border-radius: 9px; background: #cdd8d0; }
 .reader-switch-track::after { content: ''; position: absolute; width: 14px; height: 14px; top: 2px; left: 2px; border-radius: 50%; background: #fff; }
@@ -1811,17 +1806,13 @@ main.score-reader-page:not([data-reader-immersive]) {
 .reader-more-popover .reader-notation-row button { justify-content: center; width: auto; min-height: 36px; padding: 4px 8px; font-size: .9em; white-space: nowrap; }
 .reader-notation-row button[aria-pressed="true"] { color: #fff; background: #176e6e; }
 @media (pointer: coarse) {
-  .reader-width-input { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  .reader-more-popover .reader-notation-row button { min-width: 44px; }
-  .reader-more-popover .reader-width-input button, .reader-width-input input, .reader-more-popover .reader-notation-row button { min-height: 44px; }
+  .reader-more-popover .reader-notation-row button { min-width: 44px; min-height: 44px; }
 }
 
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
   .top-nav nav, .top-nav .score-reader-actions { gap: 2px; }
 }
 
-.reader-paging-action { display: flex; }
-.reader-top-nav .reader-paging-toggle[aria-checked="true"] { color: #176e6e; }
 
 /* Navigation gutters do not reduce the score's available drawing width. */
 .top-nav { margin-inline: 7px; }

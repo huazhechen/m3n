@@ -26,7 +26,6 @@ type ScoreRendererProps = {
   fitPagedToViewport?: boolean
   immersive?: boolean
   readingControlsTarget?: HTMLElement | null
-  pagingControlTarget?: HTMLElement | null
   isSourceUpdating?: boolean
   activeXmlId?: string | null
   invalidMeasureIds?: string[]
@@ -54,7 +53,6 @@ export function ScoreRenderer({
   fitPagedToViewport = false,
   immersive = false,
   readingControlsTarget,
-  pagingControlTarget,
   isSourceUpdating = false,
   activeXmlId,
   invalidMeasureIds = EMPTY_INVALID_MEASURE_IDS,
@@ -97,7 +95,6 @@ export function ScoreRenderer({
       {hasAudioControls && <ScoreControls
         immersive={immersive}
         readingControlsTarget={readingControlsTarget}
-        pagingControlTarget={pagingControlTarget}
         playbackOnly={playbackOnly}
         contained={containedControls}
         isPlaying={isPlaying}
