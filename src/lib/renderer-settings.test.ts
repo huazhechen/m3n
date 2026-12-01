@@ -51,17 +51,17 @@ test('BPM settings accept the full range and reject invalid stored values', () =
 
 
 test('notation selection reads the current two-state preference and defaults invalid values', () => {
-  expect(readNotationMode()).toBe('movable')
+  expect(readNotationMode()).toBe('staff')
   for (const mode of ['staff', 'movable'] as const) {
     writeNotationMode(mode)
     expect(readNotationMode()).toBe(mode)
   }
   localStorage.setItem('m3n:notation-mode', 'invalid')
-  expect(readNotationMode()).toBe('movable')
+  expect(readNotationMode()).toBe('staff')
 })
 
 test('notation selection remains available without local storage', () => {
   vi.stubGlobal('localStorage', { getItem: () => { throw new Error('unavailable') }, setItem: () => { throw new Error('unavailable') } })
-  expect(readNotationMode()).toBe('movable')
+  expect(readNotationMode()).toBe('staff')
   expect(() => writeNotationMode('staff')).not.toThrow()
 })

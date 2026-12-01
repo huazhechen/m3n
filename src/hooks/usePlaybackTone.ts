@@ -3,14 +3,14 @@ import { isPlaybackTone, type PlaybackTone } from '@m3n/score-renderer/tones'
 
 export const PLAYBACK_TONE_KEY = 'm3n:playback-tone'
 const CHANGE_EVENT = 'm3n:playback-tone-change'
-let memoryTone: PlaybackTone = 'synth'
+let memoryTone: PlaybackTone = 'piano'
 let memoryOverride = false
 
 function readTone(): PlaybackTone {
   if (memoryOverride) return memoryTone
   try {
     const value = localStorage.getItem(PLAYBACK_TONE_KEY)
-    return isPlaybackTone(value) ? value : 'synth'
+    return isPlaybackTone(value) ? value : 'piano'
   } catch { return memoryTone }
 }
 
@@ -34,5 +34,5 @@ function setTone(tone: PlaybackTone) {
 
 /** Shared by reader, editor, and embedded scores, and persisted without expiry. */
 export function usePlaybackTone() {
-  return [useSyncExternalStore(subscribe, readTone, () => 'synth' as const), setTone] as const
+  return [useSyncExternalStore(subscribe, readTone, () => 'piano' as const), setTone] as const
 }

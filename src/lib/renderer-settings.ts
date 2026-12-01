@@ -103,8 +103,8 @@ export function readNotationMode(): NotationMode {
   try {
     const mode = localStorage.getItem('m3n:notation-mode')
     if (mode === 'movable' || mode === 'staff') return mode
-    return 'movable'
-  } catch { return 'movable' }
+    return 'staff'
+  } catch { return 'staff' }
 }
 export function writeNotationMode(mode: NotationMode) {
   try { localStorage.setItem('m3n:notation-mode', mode) } catch { /* Storage is optional. */ }

@@ -68,7 +68,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
   const [playbackTranspose, setPlaybackTranspose] = useState(DEFAULT_PLAYBACK_TRANSPOSE)
   const [metronomeEnabled, setMetronomeEnabled] = useState(() => (
-    !compact && readRendererSetting(METRONOME_ENABLED_KEY, 1, 0, 1) === 1
+    !compact && readRendererSetting(METRONOME_ENABLED_KEY, 0, 0, 1) === 1
   ))
   const bpmRef = useRef(playbackBpm)
   bpmRef.current = playbackBpm
