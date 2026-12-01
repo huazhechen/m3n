@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 124,
+  "sourceCount": 123,
   "sections": [
     {
       "id": "basics",
@@ -160,6 +160,14 @@
       "section": "basics",
       "group": "节奏、变音与转调",
       "reason": "休止后的十六分弱起、附点八分与十六分及轻快起音"
+    },
+    {
+      "id": "lv_xiu_zi",
+      "file": "lv_xiu_zi_01.m3n",
+      "title": "绿袖子",
+      "section": "basics",
+      "group": "附点节奏练习",
+      "reason": "三四拍简易版、附点节奏与半音变化"
     },
     {
       "id": "rang_wo_men_dang_qi_shuang_jiang",
@@ -432,14 +440,6 @@
       "section": "instrumental",
       "group": "歌唱性旋律",
       "reason": "六拍子长线条、半音变化、连奏与渐强渐弱"
-    },
-    {
-      "id": "lv_xiu_zi",
-      "file": "lv_xiu_zi_01.m3n",
-      "title": "绿袖子",
-      "section": "instrumental",
-      "group": "民歌改编",
-      "reason": "六八拍弱起、附点、半音与长线条连奏"
     },
     {
       "id": "cha_er_da_shi",
@@ -760,14 +760,6 @@
       "section": "classic",
       "group": "复拍子与反复",
       "reason": "6/8拍、弱起与 D.S.／Fine；歌词及主歌旋律统一采用第一遍，仅保留演唱部分"
-    },
-    {
-      "id": "hui_yi",
-      "file": "hui_yi_01.m3n",
-      "title": "回忆",
-      "section": "classic",
-      "group": "音乐剧歌曲",
-      "reason": "复合拍变拍、二连音、转调与长线条旋律"
     },
     {
       "id": "huang_hun",
