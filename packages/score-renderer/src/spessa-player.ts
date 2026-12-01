@@ -5,7 +5,7 @@ import { Sequencer, WorkletSynthesizer } from 'spessasynth_lib'
 import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
 import { loadSampledTone, type PlaybackTone } from './playback-tones.js'
 import { createSyntheticSoundFont } from './synthetic-soundfont.js'
-import { Metronome, buildMetronomeBeats, extractUnpitchedBeats, initialBeatDurationSeconds } from './metronome.js'
+import { Metronome, buildMetronomeBeats, extractUnpitchedBeats, initialBeatDurationSeconds, initialBeatPadding } from './metronome.js'
 import { StartupCue, type StartupBeat } from './startup-cue.js'
 
 export function seekTimeAtProgress(duration: number, progress: number) {
@@ -65,9 +65,9 @@ export class SpessaPlayer {
   private readonly startup: StartupCue
   private readonly soundBanks = new Map<PlaybackTone, Promise<void>>()
 
-  private constructor(context: AudioContext, synth: WorkletSynthesizer, sequencer: Sequencer, listener: PlayerListener, metronome: Metronome, private readonly initialBpm: number, tone: PlaybackTone, private readonly output: ReturnType<typeof createPlaybackOutput>) {
+  private constructor(context: AudioContext, synth: WorkletSynthesizer, sequencer: Sequencer, listener: PlayerListener, metronome: Metronome, private readonly initialBpm: number, tone: PlaybackTone, private readonly output: ReturnType<typeof createPlaybackOutput>, paddingBeats: number) {
     this.soundBanks.set(tone, Promise.resolve())
-    this.startup = new StartupCue(context)
+    this.startup = new StartupCue(context, paddingBeats)
     this.context = context
     this.synth = synth
     this.sequencer = sequencer
@@ -125,7 +125,7 @@ export class SpessaPlayer {
         sequencer,
         listener,
         new Metronome(context, buildMetronomeBeats(parsedSequence), 0, 0, output.metronomeInput),
-        60 / initialBeatDurationSeconds(parsedSequence), tone, output,
+        60 / initialBeatDurationSeconds(parsedSequence), tone, output, initialBeatPadding(parsedSequence),
       )
       if (rhythmBeats.length) player.rhythm = new Metronome(context, rhythmBeats, 0, 0, output.metronomeInput)
       player.setTranspose(transpose)
@@ -159,12 +159,14 @@ export class SpessaPlayer {
       await this.waitForSeek()
       if (token !== this.playToken || this.destroyed) return
     }
-    const cuePosition = Math.max(0, this.sequencer.currentTime)
+    let cuePosition = Math.max(0, this.sequencer.currentTime)
     if (cuePosition === 0) {
       await this.startup.play(this.initialBpm * this.sequencer.playbackRate, beat => this.listener.onStartupBeat?.(beat, cuePosition))
     }
     await this.waitForSeek()
     if (token !== this.playToken || this.destroyed) return
+    // A selection during count-in or pickup padding cancels the cue and wins.
+    cuePosition = Math.max(0, this.sequencer.currentTime)
     // Seeking while paused can snap the core clock to the next MIDI event.
     // Start then re-anchor in the same worklet message batch to retain silence.
     this.sequencer.play()

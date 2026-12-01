@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MIDIBuilder } from 'spessasynth_core'
+import { parseM3NDocument } from '@m3n/notation'
+import { NativePlaybackScore } from './native-playback-score.js'
 import { SpessaPlayer } from './spessa-player.js'
 
 vi.mock('./playback-output.js', () => ({ createPlaybackOutput: () => ({ input: {}, setTone: vi.fn() }) }))
 vi.mock('./startup-cue.js', () => ({ StartupCue: class {
+  constructor(_context: unknown, padding: number) { instances.padding = padding }
   active = false
   play = async () => { instances.cue(); instances.onCue?.() }
   cancel = () => {}
   setTempo = () => {}
 } }))
 
-const instances = vi.hoisted(() => ({ sequences: [] as any[], metronomes: [] as any[], cue: vi.fn(), onCue: undefined as (() => void) | undefined }))
+const instances = vi.hoisted(() => ({ sequences: [] as any[], metronomes: [] as any[], padding: 0, cue: vi.fn(), onCue: undefined as (() => void) | undefined }))
 vi.mock('./synthetic-soundfont.js', () => ({ createSyntheticSoundFont: () => new ArrayBuffer(0) }))
 vi.mock('spessasynth_lib', () => ({
   WorkletSynthesizer: class {
@@ -52,6 +55,7 @@ vi.mock('spessasynth_lib', () => ({
   },
 }))
 vi.mock('./metronome.js', async importOriginal => ({
+  initialBeatPadding: (await importOriginal<typeof import('./metronome.js')>()).initialBeatPadding,
   extractUnpitchedBeats: (await importOriginal<typeof import('./metronome.js')>()).extractUnpitchedBeats,
   buildMetronomeBeats: () => [], initialBeatDurationSeconds: () => 0.5,
   Metronome: class {
@@ -90,6 +94,30 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('audio-thread-confirmed transport and metronome synchronization', () => {
+  it('honors a new selection while the startup cue is pending', async () => {
+    const { player, sequence, metronome } = await create()
+    instances.onCue = () => { player.seek(.25); sequence.acknowledge(30) }
+    await player.play()
+    expect(sequence.pending).toEqual([30])
+    expect(metronome.start).toHaveBeenLastCalledWith(30, 1, false, expect.any(Function))
+    player.destroy()
+  })
+  it('does not start the song if paused during the startup cue', async () => {
+    const { player, sequence } = await create()
+    instances.onCue = () => player.pause()
+    await player.play()
+    expect(sequence.play).not.toHaveBeenCalled()
+    player.destroy()
+  })
+  it('passes the fractional pickup padding into the startup cue even with the metronome off', async () => {
+    const score = await NativePlaybackScore.create(parseM3NDocument('{2/4}{120qpm}\nN: ((1)) | 2 3 | 4 (5.) |||'))
+    const player = await SpessaPlayer.create(score.midi(), { onTime: vi.fn(), onEnded: vi.fn() })
+    expect(instances.padding).toBe(0.75)
+    await player.play()
+    expect(instances.cue).toHaveBeenCalledOnce()
+    expect(instances.metronomes.at(-1)!.start).not.toHaveBeenCalled()
+    player.destroy(); score.destroy()
+  })
   it('plays X side-stick hits with the metronome off and resynchronizes them after transport changes', async () => {
     const midi = new MIDIBuilder()
     midi.noteOn(0, 0, 9, 37, 64); midi.noteOff(480, 0, 9, 37)

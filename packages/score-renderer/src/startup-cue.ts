@@ -2,7 +2,7 @@ import { Metronome } from './metronome.js'
 
 export type StartupBeat = 1 | 2 | 3
 
-/** Three equal pulses on the audio clock, independent of meter and pickup. */
+/** Three count-in pulses, then any fractional pickup padding, on the audio clock. */
 export class StartupCue {
   private readonly clicks: Metronome
   private timer = 0
@@ -13,8 +13,10 @@ export class StartupCue {
   private finish: (() => void) | undefined
   private listener: ((beat: StartupBeat | null) => void) | undefined
 
-  constructor(private readonly context: AudioContext) {
-    this.clicks = new Metronome(context, [0, 1, 2].map(time => ({ time, accent: false })))
+  constructor(private readonly context: AudioContext, private readonly paddingBeats = 0) {
+    // Sound the beat that contains the pickup even when the song metronome is off.
+    const pulses = paddingBeats > 0 ? [0, 1, 2, 3] : [0, 1, 2]
+    this.clicks = new Metronome(context, pulses.map(time => ({ time, accent: false })))
   }
 
   get active() { return this.finish !== undefined }
@@ -43,8 +45,8 @@ export class StartupCue {
 
   private tick = () => {
     const position = this.position()
-    if (position >= 3) { this.cancel(); return }
-    const beat = (Math.floor(Math.max(0, position)) + 1) as StartupBeat
+    if (position >= 3 + this.paddingBeats) { this.cancel(); return }
+    const beat = position >= 3 ? null : (Math.floor(Math.max(0, position)) + 1) as StartupBeat
     if (beat !== this.beat) { this.beat = beat; this.listener?.(beat) }
     this.timer = window.setTimeout(this.tick, 10)
   }

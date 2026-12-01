@@ -1,12 +1,29 @@
 import { compileScorePerformance, parseM3NDocument } from '@m3n/notation'
 import { BasicMIDI } from 'spessasynth_core'
 import { describe, expect, it } from 'vitest'
-import { buildMetronomeBeats } from './metronome.js'
+import { buildMetronomeBeats, initialBeatDurationSeconds, initialBeatPadding } from './metronome.js'
 import { NativePlaybackScore } from './native-playback-score.js'
 
 const prepare = (source: string) => NativePlaybackScore.create(parseM3NDocument(source))
 
 describe('native MIDI and playback index', () => {
+  it.each([
+    ['{4/4}{60qpm}\nN: ((1)) | 2 3 4 5 | 6^^ (7.) |||', 0.75],
+    ['{2/4}{60qpm}\nN: (0) | 2 3 | 4 (5) |||', 0.5],
+    ['{6/8}{60qpm}\nN: ((1)) | 2 3 4 | 5^ (6.) |||', 0.5],
+    ['{4/4}{60qpm}\nN: 1 (2) | 3 4 5 6 | 7^ (1e) |||', 0.5],
+    ['{4/4}{60qpm}\nN: 1 | 2 3 4 5 | 6^ 7 |||', 0],
+    ['{4/4}{60qpm}\nN: 1 2 3 4 |||', 0],
+  ])('aligns count-in padding with the MIDI beat unit: %s', async (source, padding) => {
+    const score = await prepare(source)
+    const midi = BasicMIDI.fromArrayBuffer(score.midi())
+    expect(initialBeatPadding(midi)).toBe(padding)
+    const firstBeat = buildMetronomeBeats(midi)[0]!.time
+    const beatDuration = initialBeatDurationSeconds(midi)
+    const firstBeatAfterCue = 3 + padding + firstBeat / beatDuration
+    expect(firstBeatAfterCue).toBeCloseTo(Math.round(firstBeatAfterCue))
+    score.destroy()
+  })
   it('indexes tuplet subdivisions at MIDI boundaries through tempo changes and ties', async () => {
     const score = await prepare('{2/4}{120qpm}\nN: ([1 2 3:2]) {60qpm}([4~ 4 5:2]) |||')
     expect(score.elementsAtTime(166)[0]).toMatchObject({ tupletSlot: 0 })

@@ -51,6 +51,16 @@ export function initialBeatDurationSeconds(midi: BasicMIDI) {
   return 60 / tempo * (4 / (meter?.denominator ?? 4))
 }
 
+/** Silence before a fractional pickup so its following beats share the count-in grid. */
+export function initialBeatPadding(midi: BasicMIDI) {
+  if (!Number.isFinite(midi.timeDivision) || midi.timeDivision <= 0) return 0
+  const meter = sortedMeterPoints(midi)[0]!
+  // The first meter event marks the first full bar, including after a pickup.
+  const beats = meter.ticks / (midi.timeDivision * 4 / meter.denominator)
+  const padding = Math.ceil(beats - 1e-9) - beats
+  return padding > 1e-9 ? padding : 0
+}
+
 /** Reserve GM side stick for X; live playback uses its bundled, softer PCM. */
 export function extractUnpitchedBeats(midi: BasicMIDI): MetronomeBeat[] {
   const tempos = sortedTempoPoints(midi)
