@@ -159,6 +159,7 @@ test('home and library share the flat navigation style and side margins', async 
       await page.goto(path)
       const header = page.locator('.top-nav')
       await expect(header).toBeVisible()
+      await expect(header.getByRole('link', { name: '乐谱库', exact: true })).toHaveCount(path === '/scores' ? 0 : 1)
       expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
       expect(await header.evaluate(element => element.getBoundingClientRect().height - parseFloat(getComputedStyle(element.querySelector('nav a, nav button')!).minHeight))).toBeLessThanOrEqual(1)
       for (const action of await header.locator('nav a, nav button').all()) {

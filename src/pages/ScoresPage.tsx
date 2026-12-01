@@ -237,7 +237,7 @@ export function ScoresPage() {
   return (
     <main className="score-library-page">
       <div ref={headerRef} className="library-page-header">
-      <TopNav showTools actions={<button
+      <TopNav showTools showLibrary={false} actions={<button
         type="button"
         className="action-button"
         aria-label={resourceLabel}

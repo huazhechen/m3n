@@ -25,7 +25,7 @@ export function NavActionContent({ action }: { action: keyof typeof navActions }
   return <><NavActionIcon action={action} /><span className="nav-action-label">{navActions[action].label}</span></>
 }
 
-export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false, readerTitle }: { readerTitle?: string; showTools?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
+export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false, showLibrary = true, readerTitle }: { readerTitle?: string; showTools?: boolean; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
     <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
       {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink><span className="reader-title" title={readerTitle}>{readerTitle}</span></div> : <>
@@ -38,7 +38,7 @@ export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱�
       <nav aria-label="主导航">
         {actions}
         {showTools && <NavLink to="/tools" aria-label="练琴工具" title="练琴工具"><NavActionContent action="tools" /></NavLink>}
-        {readerTitle === undefined && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
+        {showLibrary && readerTitle === undefined && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
       </nav>
     </header>
   )
