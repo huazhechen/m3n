@@ -9,6 +9,7 @@ import { NativeSymbols, line } from './native-symbols.js'
 import { nativeNoteMetrics } from './native-note-metrics.js'
 import { NativeNumberedNotationScore } from './native-score.js'
 import { lyricSpacing } from './lyric-spacing.js'
+import { nativeLanePieces } from './native-lanes.js'
 import { nativeSystemCore } from './native-core.js'
 
 const options = { width: 800, paged: false }
@@ -59,7 +60,12 @@ describe('native lyric and music lower envelopes', () => {
     // enlarges the music-to-music clearance when necessary.
     expect(secondCore.top - firstCore.bottom).toBeGreaterThanOrEqual(18 - 1e-6)
     const next = score.systems[1]!.lanes[0]!
-    expect(next.y - next.top - (first.y + first.bottom)).toBeGreaterThanOrEqual(9 - 1e-6)
+    const upper = nativeLanePieces(score.systems[0]!, score.measurer).get(first.id)!
+    const lower = nativeLanePieces(score.systems[1]!, score.measurer).get(next.id)!
+    // A short ending can move the extremal ink into different x ranges.
+    // Check clearance where the painted pieces actually overlap.
+    for (const a of upper) for (const b of lower) if (a.left < b.right && b.left < a.right)
+      expect(next.y + b.top - (first.y + a.bottom)).toBeGreaterThanOrEqual(9 - 1e-6)
   })
 
   it('uses beam and low-octave geometry when that body extends farther', () => {

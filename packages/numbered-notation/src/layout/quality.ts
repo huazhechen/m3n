@@ -1,13 +1,12 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
+import { scoreNumbersEqual } from './row-geometry-cache.js'
 
 /** Dimensionless horizontal quality shared by both notation engines. */
 export function scoreLineQuality(densities: readonly number[], lastLineSlack: number) {
   const mean = densities.reduce((sum, value) => sum + value, 0) / Math.max(1, densities.length)
   const variation = Math.sqrt(densities.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, densities.length)) / Math.max(mean, Number.EPSILON)
-  // The line-ending policy permits 1.5 times the inherited rhythmic stretch.
-  // Use the same bound for whole-score quality, so uniformly loose rows do
-  // not look perfect merely because their variation is zero. An intentionally
-  // shortened final row is evaluated within its actual target width.
+  // Retain the density diagnostic independently of the physical-spacing
+  // objective. A shortened ending uses its actual target frame here.
   const lineStretchPenalty = densities.length < 2 ? 0 : densities.reduce((sum, density, index) => {
     const targetRatio = index === densities.length - 1 ? Math.max(Number.EPSILON, 1 - lastLineSlack) : 1
     return sum + Math.max(0, 1 - 1.5 * density / targetRatio) ** 2
@@ -69,4 +68,41 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
 /** Diminishing marginal paper cost, normalized to the first extra page. */
 export function scorePageCost(pages: number) {
   return Math.max(0, Math.sqrt(pages) - 1) / (Math.SQRT2 - 1)
+}
+
+export type ScoreSpacingRow = { ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
+export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: number; maximum?: number }
+
+/** All horizontal costs share row weighting. A short, sparse ending must have
+ * the same comfort vote as a dense row. Whitespace is normalized by ending
+ * opportunities, so repeating a score leaves its quality unchanged.
+ * Widths and intervals are those actually selected for drawing, not full-width
+ * trials. Whitespace uses the same unit scale as spacing comfort. */
+export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: ScoreSpacingComfort) {
+  const band = comfort.minimum === undefined || comfort.maximum === undefined ? undefined
+    : { minimum: comfort.minimum, maximum: comfort.maximum }
+  const intervals = rows.flatMap(row => row.gaps)
+  const base = scoreNumberedSpacing(intervals, comfort.reference, comfort.tight,
+    rows.flatMap(row => row.gap === undefined ? [] : [row.gap]), band)
+  let cramped = 0, expanded = 0, whitespace = 0
+  for (const row of rows) {
+    const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band)
+    cramped += cost.spacingCrampedCost
+    expanded += cost.spacingExpandedCost
+    whitespace += scoreEndingWhitespace(row.width, row.available)
+  }
+  const count = Math.max(1, rows.length)
+  const spacingCrampedCost = cramped / count, spacingExpandedCost = expanded / count
+  // Only ending opportunities can choose to leave whitespace. Ordinary full
+  // rows must not dilute the cost of the one tail in a long score.
+  const endingWhitespaceCost = whitespace / Math.max(1, rows.filter(row => row.ending).length)
+  return { ...base, spacingCrampedCost, spacingExpandedCost, endingWhitespaceCost,
+    spacingCost: base.spacingUnevenCost + spacingCrampedCost + spacingExpandedCost + endingWhitespaceCost }
+}
+
+
+/** Fixed alignment preference per ending opportunity. The musical interval
+ * cost decides whether avoiding excessive stretch earns this alignment penalty. */
+export function scoreEndingWhitespace(width: number, available: number): number {
+  return width >= available || scoreNumbersEqual(width, available) ? 0 : scoreLayoutConfig.page.endingWhitespaceCost
 }

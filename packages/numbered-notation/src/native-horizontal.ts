@@ -3,7 +3,7 @@ import { measureScoreRhythmicIntervals } from './layout/rhythmic-spacing.js'
 import { scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
 import { nativeStyle } from './native-style.js'
 import { prepareScoreStretch, inheritScoreStretchWidth } from './layout/stretch-spacing.js'
-import { lastLineWidth } from './layout/last-line-width.js'
+import { inheritedScoreEndingWidth } from './layout/last-line-width.js'
 import type { NativeColumn, NativeControl, NativeGlyph, NativeMeasure } from './native-model.js'
 import { nativeBeamCount } from './native-note-metrics.js'
 import { applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, solveScoreMinimumSpacing, type SpacingCell } from './layout/spacing.js'
@@ -576,12 +576,8 @@ export function nativeCandidateMinimumWidths(measures: NativeMeasure[], options:
   }
 }
 
-/** Trial the preceding row's spacing, then choose section-ending justification. */
-export function nativeLastLineWidth(current: NativeHorizontalSpacing, width: number, previous: NativeHorizontalSpacing, previousWidth: number, rhythmicGaps?: { current: number; reference: number }) {
-  // Compare final physical spacing, independently of the selected minimum tier.
-  // A compact preceding row must not make a normal-sized ending look short.
-  if (!current.equalCells && rhythmicGaps && rhythmicGaps.reference > 0
-    && rhythmicGaps.current <= rhythmicGaps.reference * 1.5) return Math.max(current.minimumWidth, width)
+/** Width of the inherited-spacing alternative; policy compares exact metrics separately. */
+export function nativeInheritedLineWidth(current: NativeHorizontalSpacing, width: number, previous: NativeHorizontalSpacing, previousWidth: number) {
   let inherited: number
   if (current.equalCells && previous.equalCells) {
     const cellWidth = Math.max(0, previousWidth - previous.equalCells.tailRight) / previous.equalCells.count
@@ -592,8 +588,7 @@ export function nativeLastLineWidth(current: NativeHorizontalSpacing, width: num
       { minimumWidth: current.minimumWidth, stretch: currentItems ? scoreSpacingStretch(currentItems) : prepareScoreStretch([current.stretchWeight]) },
       { minimumWidth: previous.minimumWidth, stretch: previousItems ? scoreSpacingStretch(previousItems) : prepareScoreStretch([previous.stretchWeight]) }, previousWidth)
   }
-  return lastLineWidth(current.minimumWidth, inherited, width,
-    current.equalCells && previous.equalCells ? current.equalCells.tailRight : current.minimumWidth)
+  return inheritedScoreEndingWidth(current.minimumWidth, inherited, width)
 }
 
 /** Justify a complete system, then publish event and measure positions. */

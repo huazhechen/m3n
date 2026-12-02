@@ -215,8 +215,8 @@ describe('staff page packing', () => {
       if (!ends) continue
       const lines = graph.makeLines(ends)
       const space = scoreLayoutConfig.staff.music / 4
-      const quality = scorePhysicalSpacing(lines.flatMap(line => line.rhythmicGaps ?? []), space * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!, space * scoreLayoutConfig.staff.noteGapCandidates[0]!,
-        lines.flatMap(line => line.unitRhythmicGap === undefined ? [] : [line.unitRhythmicGap]), scoreLayoutConfig.staff.horizontalComfort)
+      const quality = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps ?? []), space * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!, space * scoreLayoutConfig.staff.noteGapCandidates[0]!,
+        lines.flatMap(line => line.fullWidthRhythmicGap === undefined ? [] : [line.fullWidthRhythmicGap]), scoreLayoutConfig.staff.horizontalComfort)
       expect(info.quality.spacingCost).toBeLessThanOrEqual(quality.spacingCost + 1e-9)
     }
   })

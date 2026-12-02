@@ -92,13 +92,13 @@ describe('native painted geometry', () => {
     const mark = glyph.markLayout!.find(m => m.name === 'tr')!
     for (const relation of relations) {
       const range = nativeRibbonRange(relation.arc!, glyph.x + mark.left, glyph.x + mark.right)
-      if (range) expect(range.bottom).toBeLessThanOrEqual(mark.top + 0.001)
+      if (range) expect(mark.top + mark.height).toBeLessThanOrEqual(range.top - nativeStyle.music / 12 + 0.001)
     }
     const dynamic = glyph.markLayout!.find(m => m.name === 'p')!
     const curves = relations.flatMap(r => nativeRibbonRange(r.arc!, glyph.x + dynamic.left, glyph.x + dynamic.right) ?? [])
     expect(curves.length).toBeGreaterThan(0)
     expect(dynamic.top + dynamic.height).toBeLessThanOrEqual(Math.min(...curves.map(range => range.top)) - (nativeStyle.music / 12) + 0.001)
-    expect(glyph.musicTop).toBeCloseTo(-mark.top)
+    expect(glyph.musicTop).toBeLessThan(-mark.top)
   })
 })
 

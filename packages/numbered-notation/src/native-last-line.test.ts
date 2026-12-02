@@ -1,7 +1,8 @@
 import { parseM3NDocument } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
-import { nativeHorizontalSpacing, nativeLastLineWidth, type NativeHorizontalSpacing } from './native-horizontal.js'
+import { nativeHorizontalSpacing, nativeInheritedLineWidth, nativeRhythmicSpacing, type NativeHorizontalSpacing } from './native-horizontal.js'
 import { layoutNativeScore } from './native-layout.js'
+import { nativeLayoutQuality } from './native-quality.js'
 import { DefaultTextMeasurer } from './native-measure.js'
 
 const previous: NativeHorizontalSpacing = { minimumWidth: 400, stretchWeight: 10 }
@@ -9,56 +10,39 @@ const quarters = '1 2 3 4 | '
 const options = { width: 800, paged: false, textMeasurer: new DefaultTextMeasurer() }
 
 describe('short final rows', () => {
-  it('fills a normal-spaced ending even after an unusually compact preceding row', () => {
-    const ending = { minimumWidth: 320, stretchWeight: 6 }
-    // The old surplus-only rule keeps this at 560/800; physical spacing is
-    // only 40% looser than the section average and should fill the row.
-    expect(nativeLastLineWidth(ending, 800, previous, 800, { current: 28, reference: 20 })).toBe(800)
-    expect(nativeLastLineWidth(ending, 800, previous, 800, { current: 30, reference: 20 })).toBe(800)
-    expect(nativeLastLineWidth(ending, 800, previous, 800, { current: 31, reference: 20 })).toBe(560)
-    expect(nativeLastLineWidth(ending, 800, previous, 800, { current: 28, reference: 0 })).toBe(560)
-  })
-
   it('inherits surplus per rhythm weight without scaling glyphs or minimum clearances', () => {
-    expect(nativeLastLineWidth({ minimumWidth: 100, stretchWeight: 2 }, 800, previous, 800)).toBe(180)
+    expect(nativeInheritedLineWidth({ minimumWidth: 100, stretchWeight: 2 }, 800, previous, 800)).toBe(180)
   })
 
   it('keeps middle-band rows open when filling would greatly increase preceding stretch', () => {
-    expect(nativeLastLineWidth({ minimumWidth: 400, stretchWeight: 2 }, 800, previous, 800)).toBe(480)
-    expect(nativeLastLineWidth({ minimumWidth: 400.01, stretchWeight: 2 }, 800, previous, 800)).toBe(480.01)
+    expect(nativeInheritedLineWidth({ minimumWidth: 400, stretchWeight: 2 }, 800, previous, 800)).toBe(480)
+    expect(nativeInheritedLineWidth({ minimumWidth: 400.01, stretchWeight: 2 }, 800, previous, 800)).toBe(480.01)
     // Longer final rows keep their inherited rhythm spacing as well.
-    expect(nativeLastLineWidth({ minimumWidth: 300, stretchWeight: 5 }, 800, previous, 800)).toBe(500)
-  })
-
-  it('fills near-complete terminal rows and uses rhythm density in the middle band', () => {
-    expect(nativeLastLineWidth({ minimumWidth: 600, stretchWeight: 2 }, 800, previous, 800)).toBe(800)
-    expect(nativeLastLineWidth({ minimumWidth: 80, stretchWeight: 12 }, 800, previous, 800)).toBe(800)
-    expect(nativeLastLineWidth({ minimumWidth: 320, stretchWeight: 6 }, 800, previous, 800)).toBe(560)
+    expect(nativeInheritedLineWidth({ minimumWidth: 300, stretchWeight: 5 }, 800, previous, 800)).toBe(500)
   })
 
   it('falls back to the available width when inherited stretch would overflow', () => {
-    expect(nativeLastLineWidth({ minimumWidth: 100, stretchWeight: 30 }, 800, previous, 800)).toBe(800)
-    expect(nativeLastLineWidth({ minimumWidth: 120, stretchWeight: 4 }, 400, { minimumWidth: 320, stretchWeight: 8 }, 640)).toBe(280)
+    expect(nativeInheritedLineWidth({ minimumWidth: 100, stretchWeight: 30 }, 800, previous, 800)).toBe(800)
+    expect(nativeInheritedLineWidth({ minimumWidth: 120, stretchWeight: 4 }, 400, { minimumWidth: 320, stretchWeight: 8 }, 640)).toBe(280)
   })
 
   it('does not invent surplus when the preceding row has no elastic gaps', () => {
-    expect(nativeLastLineWidth({ minimumWidth: 100, stretchWeight: 2 }, 800, { minimumWidth: 200, stretchWeight: 0 }, 800)).toBe(100)
+    expect(nativeInheritedLineWidth({ minimumWidth: 100, stretchWeight: 2 }, 800, { minimumWidth: 200, stretchWeight: 0 }, 800)).toBe(100)
   })
 
   it('inherits equal cell widths but reserves wider current music and checks overflow', () => {
     const equalPrevious = { ...previous, equalCells: { count: 4, tailRight: 5 } }
     const current = { minimumWidth: 120, stretchWeight: 2, equalCells: { count: 1, tailRight: 10 } }
-    expect(nativeLastLineWidth(current, 805, equalPrevious, 805)).toBe(210)
-    expect(nativeLastLineWidth({ ...current, minimumWidth: 250 }, 805, equalPrevious, 805)).toBe(250)
-    expect(nativeLastLineWidth({ ...current, equalCells: { count: 5, tailRight: 10 } }, 805, equalPrevious, 805)).toBe(805)
+    expect(nativeInheritedLineWidth(current, 805, equalPrevious, 805)).toBe(210)
+    expect(nativeInheritedLineWidth({ ...current, minimumWidth: 250 }, 805, equalPrevious, 805)).toBe(250)
+    expect(nativeInheritedLineWidth({ ...current, equalCells: { count: 5, tailRight: 10 } }, 805, equalPrevious, 805)).toBe(805)
   })
 
-  it('places a genuinely short terminal bar with the same quarter-note gaps as the preceding row', () => {
+  it('places a genuinely short terminal bar within the inherited comfort band', () => {
     const layout = layoutNativeScore(parseM3NDocument(`{4/4}\nN: ${quarters.repeat(4)} {br} 5 6 7 1e |||`), options)
     expect(layout.systems).toHaveLength(2)
     const [first, last] = layout.systems.map(system => system.measures)
-    const gap = (measures: typeof first) => measures![0]!.columns[1]!.x - measures![0]!.columns[0]!.x
-    expect(gap(last)).toBeCloseTo(gap(first), 8)
+    expect(layout.systems[1]!.unitRhythmicGap).toBeCloseTo(Math.max(16, Math.min(24, layout.systems[0]!.unitRhythmicGap!)), 8)
     expect(first!.at(-1)!.end).toBeCloseTo(768, 8)
     expect(last!.at(-1)!.end - 32).toBeLessThanOrEqual(736 * .6)
   })
@@ -71,9 +55,32 @@ describe('short final rows', () => {
     for (const system of layout.systems.slice(0, -1)) expect(system.measures.at(-1)!.end).toBeCloseTo(568, 6)
     expect(last.measures.at(-1)!.end - 32).toBeLessThanOrEqual(536 * .6)
     if (equalMeasures) {
-      const previous = layout.systems.at(-2)!.measures
-      expect(last.measures[0]!.barX! - 32).toBeCloseTo(previous[1]!.barX! - previous[0]!.barX!, 6)
+      const gaps = layout.systems.slice(0, -1).map(system => system.unitRhythmicGap!)
+      expect(last.unitRhythmicGap).toBeCloseTo(Math.max(16, Math.min(24, gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length)), 8)
     }
+  })
+
+  it.each([false, true])('scores the chosen tail geometry rather than a full-width trial, paged=%s', paged => {
+    const layout = layoutNativeScore(parseM3NDocument(`{4/4}\nN: ${quarters.repeat(4)} {br} 5 6 7 1e |||`), { ...options, paged })
+    const last = layout.systems.at(-1)!
+    const drawnWidth = last.measures.at(-1)!.end - layout.margin
+    expect(drawnWidth).toBeCloseTo(last.targetWidth!, 8)
+    expect(drawnWidth).toBeLessThan(last.availableWidth!)
+    expect(last.rhythmicGaps).toEqual(nativeRhythmicSpacing(last.measures, layout.options, drawnWidth).gaps.map(gap => expect.closeTo(gap, 8)))
+    const full = nativeRhythmicSpacing(last.measures, layout.options, last.availableWidth!).gaps
+    expect(last.rhythmicGaps).not.toEqual(full)
+    expect(last.fullWidthRhythmicGaps).toEqual(full)
+  })
+
+  it('keeps full-width ranking costs independent of the displayed ending width', () => {
+    const layout = layoutNativeScore(parseM3NDocument(`{4/4}\nN: ${quarters.repeat(4)} {br} 5 6 7 1e |||`), options)
+    const before = nativeLayoutQuality(layout), last = layout.systems.at(-1)!
+    last.targetWidth = last.availableWidth! / 2
+    last.unitRhythmicGap = 8; last.rhythmicGaps = [8]
+    const after = nativeLayoutQuality(layout)
+    expect(after.spacingCost).toBe(before.spacingCost)
+    expect(after.totalCost).toBe(before.totalCost)
+    expect(after.renderedSpacingCost).not.toBe(before.renderedSpacingCost)
   })
 
   it('keeps the existing full-width fallback for a score with no preceding row', () => {
@@ -89,11 +96,9 @@ describe('short final rows', () => {
       expect(layout.systems).toHaveLength(4)
       for (const index of [0, 2]) expect(layout.systems[index]!.measures.at(-1)!.end).toBeCloseTo(768, 8)
       for (const index of [1, 3]) {
-        const current = layout.systems[index]!.measures, preceding = layout.systems[index - 1]!.measures
-        const expected = nativeLastLineWidth(nativeHorizontalSpacing(current, layout.options), 736,
-          nativeHorizontalSpacing(preceding, layout.options), 736)
-        expect(current.at(-1)!.end - 32).toBeCloseTo(expected, 8)
-        expect(expected).toBeLessThanOrEqual(736 * .6)
+        const current = layout.systems[index]!, preceding = layout.systems[index - 1]!
+        expect(current.unitRhythmicGap).toBeCloseTo(Math.max(16, Math.min(24, preceding.unitRhythmicGap!)), 8)
+        expect(current.measures.at(-1)!.end - 32).toBeLessThanOrEqual(736 * .6)
       }
     }
     expect(layouts[0]!.projection.glyphs.map(glyph => glyph.x)).toEqual(layouts[1]!.projection.glyphs.map(glyph => glyph.x))
@@ -126,7 +131,7 @@ describe('short final rows', () => {
     const layout = layoutNativeScore(parseM3NDocument(source), options)
     const last = layout.systems.at(-1)!, spacing = nativeHorizontalSpacing(last.measures, layout.options)
     const previous = nativeHorizontalSpacing(layout.systems.at(-2)!.measures, layout.options)
-    expect(last.measures.at(-1)!.end - 32).toBeCloseTo(nativeLastLineWidth(spacing, 736, previous, 736), 6)
+    expect(last.measures.at(-1)!.end - 32).toBeCloseTo(nativeInheritedLineWidth(spacing, 736, previous, 736), 6)
     expect(last.measures.at(-1)!.end - 32).toBeGreaterThanOrEqual(spacing.minimumWidth)
   })
 })

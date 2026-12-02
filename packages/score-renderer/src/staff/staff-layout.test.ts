@@ -238,7 +238,7 @@ describe('staff layout contract', () => {
     expect(lines[1]!.target).toBe(lines[0]!.target)
     expect(lines[1]!.target).toBeGreaterThanOrEqual(lines[1]!.minimum)
   })
-  it('keeps middle-band final rows open when full stretch would differ too much', () => {
+  it('preserves exact inherited width for a custom adapter without rhythmic metrics', () => {
     const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1e | {br} 1 2 3 4 |||').score)
     const lines = planStaffLines(document, 600, false, textMeasurer(), 0.25, () => 200)
     expect(lines).toHaveLength(2)
@@ -252,11 +252,11 @@ describe('staff layout contract', () => {
   })
 
   it.each([
-    { minimum: 100, weight: 1, fill: false },
-    { minimum: 100, weight: 2, fill: false },
-    { minimum: 200, weight: 2, fill: true },
-    { minimum: 300, weight: 2, fill: true },
-  ])('uses trial occupancy and preceding stretch for staff endings: %j', sample => {
+    { minimum: 100, weight: 1 },
+    { minimum: 100, weight: 2 },
+    { minimum: 200, weight: 2 },
+    { minimum: 300, weight: 2 },
+  ])('bounds inherited staff ending widths when interval geometry is unavailable: %j', sample => {
     const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1e | {br} 1 2 3 4 |||').score)
     const lastId = document.measures.at(-1)!.id
     const minimum: StaffMeasureMinimum = measure => measure.id === lastId ? sample.minimum : 200
@@ -265,7 +265,7 @@ describe('staff layout contract', () => {
     expect(lines).toHaveLength(2)
     const [first, last] = lines
     const inherited = last!.minimum + (first!.target - first!.minimum) / first!.weight * last!.weight
-    expect(last!.target).toBeCloseTo(sample.fill ? first!.target : inherited)
+    expect(last!.target).toBeCloseTo(Math.min(first!.target, inherited))
   })
 
   it('clears a lone ending bracket from music and relations after initial placement', () => {

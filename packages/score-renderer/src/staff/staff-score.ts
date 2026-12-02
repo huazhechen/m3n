@@ -1,7 +1,7 @@
 import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffLineInk } from './staff-glyph-primitive.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, scoreSvgFontFamilies, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -60,11 +60,14 @@ export async function prepareStaffScore(score: ScoreDocument, settings: StaffSet
     - scoreLayoutConfig.staff.rightGutter - scoreLayoutConfig.staff.contentEdgeInset
   const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0) => {
     const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
-    const spacing = scorePhysicalSpacing(lines.flatMap(line => line.rhythmicGaps ?? []), staffSpace * looseTier!, staffSpace * tightTier!,
-      lines.flatMap(line => line.unitRhythmicGap === undefined ? [] : [line.unitRhythmicGap]), scoreLayoutConfig.staff.horizontalComfort)
+    const spacing = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps ?? line.rhythmicGaps ?? []), staffSpace * looseTier!, staffSpace * tightTier!,
+      lines.flatMap(line => (line.fullWidthRhythmicGap ?? line.unitRhythmicGap) === undefined ? [] : [line.fullWidthRhythmicGap ?? line.unitRhythmicGap!]), scoreLayoutConfig.staff.horizontalComfort)
+    const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [],
+      width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
+      { reference: staffSpace * looseTier!, tight: staffSpace * tightTier!, ...scoreLayoutConfig.staff.horizontalComfort })
     const costs = scoreLayoutCosts(candidateWidth, densities)
     return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
-      ...costs, ...spacing, verticalCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost }
+      ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost }
   }
   type Layout = {
     systems: StaffSystem[]; pages: StaffPage[]; gutterPublished?: boolean; engraved?: boolean; fittedPages?: StaffPage[]; furniture: XmlNode[]

@@ -1,4 +1,4 @@
-import { scoreLineQuality, scoreNumberedCost, scoreNumberedSpacing } from './layout/quality.js'
+import { scoreLineQuality, scoreNumberedCost, scoreNumberedSpacing, scoreSpacingRows } from './layout/quality.js'
 import type { NativeLayout } from './native-layout-model.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
@@ -9,11 +9,17 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
   const lastSystem = layout.systems.at(-1)
   const lastMeasure = lastSystem?.measures.at(-1)
   const rightEdge = width - layout.margin
-  const lastLineSlack = lastMeasure ? Math.max(0, Math.min(1, (rightEdge - lastMeasure.end) / available)) : 0
+  const lastLineSlack = lastSystem?.targetWidth !== undefined ? Math.max(0, 1 - lastSystem.targetWidth / lastSystem.availableWidth!)
+    : lastMeasure ? Math.max(0, Math.min(1, (rightEdge - lastMeasure.end) / available)) : 0
   const costs = scoreNumberedCost(width, densities)
   const tight = scoreLayoutConfig.numbered.noteGapCandidates[0]!, loose = scoreLayoutConfig.numbered.noteGapCandidates.at(-1)!
-  const spacing = scoreNumberedSpacing(layout.systems.flatMap(system => system.rhythmicGaps ?? []), loose, tight,
-    layout.systems.flatMap(system => system.unitRhythmicGap === undefined ? [] : [system.unitRhythmicGap]))
+  // Width/tier candidates all pay for a full-width ending. Rendering cannot
+  // improve their horizontal rank by shortening a difficult tail.
+  const spacing = scoreNumberedSpacing(layout.systems.flatMap(system => system.fullWidthRhythmicGaps ?? system.rhythmicGaps ?? []), loose, tight,
+    layout.systems.flatMap(system => (system.fullWidthRhythmicGap ?? system.unitRhythmicGap) === undefined ? [] : [system.fullWidthRhythmicGap ?? system.unitRhythmicGap!]))
+  const rendered = scoreSpacingRows(layout.systems.map(system => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
+    gaps: system.rhythmicGaps ?? [], width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
+    { reference: loose, tight })
   const verticalCost = layout.verticalCost ?? 0
-  return { ...costs, ...spacing, verticalCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
+  return { ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
 }

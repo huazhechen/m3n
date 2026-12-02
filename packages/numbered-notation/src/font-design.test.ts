@@ -27,7 +27,7 @@ beforeAll(() => prepareFontDesigns(resources))
 it('measures and renders Segno with real design fonts', () => {
   const measurer = fontDesignMeasurer()!
   expect(measureNativeControl('segno', '𝄋', measurer).width).toBeGreaterThan(0)
-  const source = '{title="设计字体"}{key=C}{4/4}\nN: {segno}1 2 3 4 |{br} 5 6 7 1e |||'
+  const source = '{title="Font design"}{key=C}{4/4}\nN: {segno}1 2 3 4 |{br} 5 6 7 1e |||'
   const pages = NativeNumberedNotationScore.create(parseM3NDocument(source)).render({ width: 720, paged: true, textMeasurer: measurer })
   expect(pages.length).toBeGreaterThan(0)
   expect(pages.every(page => page.includes('text-rendering="geometricPrecision"'))).toBe(true)

@@ -68,7 +68,10 @@ describe('tight 8px and loose 16px note spacing', () => {
     const automatic = layoutNativeScore(document, settings)
     expect([8, 12, 16]).toContain(automatic.options.minimumNoteGap)
     const continuous = layoutNativeScore(document, { ...settings, paged: false })
-    expect(rows(continuous)).not.toEqual(rows(automatic))
+    for (const lineBreakMinimumNoteGap of [8, 12, 16]) {
+      const trial = layoutNativeScore(document, { ...settings, paged: false, lineBreakMinimumNoteGap })
+      expect(nativeLayoutQuality(continuous).spacingCost).toBeLessThanOrEqual(nativeLayoutQuality(trial).spacingCost + 1e-9)
+    }
     expect(rows(layoutNativeScore(document, { ...settings, paged: false, coreGap: 32 }))).toEqual(rows(continuous))
     const prepared = new PreparedNumberedNotationScore(document, settings)
     expect(prepared.renderContinuous()).toEqual(NativeNumberedNotationScore.create(document).render({ ...settings, paged: false, lineBreakMinimumNoteGap: automatic.breakSpacing }))

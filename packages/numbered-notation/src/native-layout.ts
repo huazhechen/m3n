@@ -1,3 +1,5 @@
+import { chooseScoreEndingWidth, fitScoreEndingWidth } from './layout/last-line-width.js'
+import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics } from '@m3n/notation'
 import { WidthSearchPruned } from './layout/width-search-error.js'
 import { scoreTierDensityTarget } from './layout/tier-breaking.js'
@@ -33,7 +35,7 @@ import { prepareScorePagination, type ScorePageBlock } from './layout/pagination
 import { nativeHeaderGeometry, type NativeHeaderPreparation } from './native-header.js'
 import { type ScoreLineCandidate } from './layout/line-breaking.js'
 export { wrapNativeText } from './native-header.js'
-import { cacheNativeHorizontal, type NativeHorizontalTemplates, measureNativeHorizontal, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeLastLineWidth, placeNativeHorizontal } from './native-horizontal.js'
+import { cacheNativeHorizontal, type NativeHorizontalTemplates, measureNativeHorizontal, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeInheritedLineWidth, placeNativeHorizontal } from './native-horizontal.js'
 import { CanvasTextMeasurer, DefaultTextMeasurer, NumberedTextMeasurementCache, type TextMeasurer } from './native-measure.js'
 import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, type NativeGlyph, type NativeColumn, type NativeMeasure, type NativeProjection } from './native-model.js'
 import { nativeLanePieces } from './native-lanes.js'
@@ -507,7 +509,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   const systems: NativeSystem[] = lines.map(({ measures, density }, index) => {
     const spacing = rhythmicGapFor(measures)
-    return { horizontalDensity: density, unitRhythmicGap: spacing?.gap, rhythmicGaps: spacing?.gaps,
+    return { horizontalDensity: density, fullWidthRhythmicGap: spacing?.gap, fullWidthRhythmicGaps: spacing?.gaps,
+      unitRhythmicGap: spacing?.gap, rhythmicGaps: spacing?.gaps,
       index, measures, lanes: [],
       top: 0, bottom: 0, page: 0, volta: measures.some(measure => measure.source.ending), relations: [] }
   })
@@ -516,20 +519,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // can also introduce part boundaries. Neither a phrase nor {br} ends a section.
   const startsSection = (current: NativeSystem, previous: NativeSystem) => {
     return startsNativeSection(current.measures[0]!, previous.measures.at(-1))
-  }
-  // Reference each section's terminal row to all preceding rows in that section,
-  // rather than to a possibly unusually tight immediate predecessor. This is
-  // horizontal metadata already computed for ranking, so no engraving is repeated.
-  const endingGapReferences = new Map<NativeSystem, number>()
-  let sectionGapSum = 0, sectionGapCount = 0
-  for (const system of systems) {
-    const previous = systems[system.index - 1], next = systems[system.index + 1]
-    if (previous && startsSection(system, previous)) { sectionGapSum = 0; sectionGapCount = 0 }
-    if (!next || startsSection(next, system)) {
-      if (sectionGapCount) endingGapReferences.set(system, sectionGapSum / sectionGapCount)
-    } else if (system.unitRhythmicGap !== undefined) {
-      sectionGapSum += system.unitRhythmicGap; sectionGapCount++
-    }
   }
   const systemOf = new Map<NativeGlyph, number>()
   const spacingFor=(measures:NativeMeasure[])=>{
@@ -542,19 +531,34 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     return nativeHorizontalSpacing(measures,options)
   }
+  const rowFor = (system: NativeSystem): ScoreSpacingRow => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
+    gaps: system.rhythmicGaps ?? [], width: system.targetWidth!, available: system.availableWidth! })
+  let preceding: ScoreSpacingRow[] = []
+  for (const system of systems) {
+    const previous = systems[system.index - 1], next = systems[system.index + 1]
+    if (previous && startsSection(system, previous)) preceding = []
+    const width = available - arcLeading(system.measures)
+    system.availableWidth = width; system.targetWidth = width
+    system.sectionEnding = !next || startsSection(next, system)
+    if (previous && !startsSection(system, previous) && (!next || startsSection(next, system))) {
+      const inherited = nativeInheritedLineWidth(spacingFor(system.measures), width,
+        spacingFor(previous.measures), previous.targetWidth!)
+      if (spacingFor(system.measures).minimumWidth < width) {
+        const short = fitScoreEndingWidth(spacingFor(system.measures).minimumWidth, inherited, rowFor(system), preceding,
+          target => ({ ...nativeRhythmicSpacing(system.measures, options, target), width: target, available: width }),
+          { reference: nativeStyle.noteGapCandidates.at(-1)!, tight: nativeStyle.noteGapCandidates[0]! })
+        const selected = chooseScoreEndingWidth(short, rowFor(system), preceding,
+          { reference: nativeStyle.noteGapCandidates.at(-1)!, tight: nativeStyle.noteGapCandidates[0]! })
+        system.targetWidth = selected.width
+        system.unitRhythmicGap = selected.gap; system.rhythmicGaps = selected.gaps
+      }
+    }
+    preceding.push(rowFor(system))
+  }
   const placementFrame = (system: NativeSystem) => {
     const leading = arcLeading(system.measures)
-    const x = margin + leading
     if (leading > 0) system.arcContinuationLeft = margin
-    let width = options.width - margin - x
-    const previous = systems[system.index - 1], next = systems[system.index + 1]
-    if (previous && !startsSection(system, previous) && (!next || startsSection(next, system))) {
-      width = nativeLastLineWidth(spacingFor(system.measures), width,
-        spacingFor(previous.measures), available - arcLeading(previous.measures),
-        system.unitRhythmicGap !== undefined && endingGapReferences.has(system)
-          ? { current: system.unitRhythmicGap, reference: endingGapReferences.get(system)! } : undefined)
-    }
-    return {x,width}
+    return { x: margin + leading, width: system.targetWidth! }
   }
   const placeSystem = (system: NativeSystem,cache?:NativePageTrialCache) => {
     const {x,width} = placementFrame(system)

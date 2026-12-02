@@ -1,11 +1,11 @@
-import { planScoreLinesGlobally, type ScoreLineCandidate, lastLineWidth, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
+import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, chooseScoreEndingWidth, fitScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, STAFF_SCALE, type StaffMeasureMetrics, type StaffPreparation } from './staff-engine.js'
 import { splitStaffMeasure, type StaffDocument, type StaffMeasure } from './staff-document.js'
 import type { MeasureText } from './layout-svg.js'
 
 export { STAFF_SCALE }
 export type MeasuredStaffMeasure = { id: string; measure: StaffMeasure; body: number; reading: number; head: number; weight: number; inset: number; stretch?: readonly [ScoreStretch, ScoreStretch] }
-export type StaffLine = { measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
+export type StaffLine = { fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
 type StaffMeasureDescription = { weight: number; beats: number; labelWidth: number }
 export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spacing: number) => number) & { preferred?: (measure: StaffMeasure, first: boolean, spacing: number) => number; localReading?: (measure: StaffMeasure, spacing: number, extra: number) => number; rhythmic?: (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => { gap: number; weight: number; gaps: readonly number[] }; weight?: (measure: StaffMeasure) => number; split?: (measure: StaffMeasure, maximumBeats: number) => StaffMeasure[]; describe?: (measure: StaffMeasure) => StaffMeasureDescription; stretch?: (measure: StaffMeasure, first: boolean, spacing: number) => ScoreStretch }
 // Only the built-in immutable measurement task opts in. Custom minimum
@@ -152,12 +152,13 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     const inherited = equal ? Math.max(line.minimum, (previous.target - previous.measures[0]!.head) / previous.measures.length * line.measures.length + line.measures[0]!.head)
       : inheritScoreStretchWidth({ minimumWidth: line.minimum, stretch: staffLineStretch(line) },
         { minimumWidth: previous.minimum, stretch: staffLineStretch(previous) }, previous.target)
-    return lastLineWidth(line.minimum, inherited, available, equal ? 0 : line.minimum)
+    return inheritedScoreEndingWidth(line.minimum, inherited, available)
   }
   // A row's full-width metrics depend on its members, not on the other
   // breaks in the candidate plan. Ending shortening still uses each plan's
   // own preceding rows and never mutates these cached full-width metrics.
   const rowMetrics = new Map<number, { members: MeasuredStaffMeasure[]; minimumWidth: number; weight: number; rhythmicReady: boolean; gap?: number; gaps?: readonly number[] }>()
+  const endingMetrics = new Map<string, { gap?: number; gaps: readonly number[] }>()
   const makeLines = (ends: number[], shorten = true, begin = 0, rhythmic = true) => {
     const lines: StaffLine[] = []
     let start = begin
@@ -190,22 +191,57 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
         }
         if (metrics.gap !== undefined) line.unitRhythmicGap = metrics.gap
         line.rhythmicGaps = metrics.gaps
+        line.fullWidthRhythmicGap = metrics.gap; line.fullWidthRhythmicGaps = metrics.gaps
       }
       lines.push(line); start = end
     }
-    // Section endings use the same actual-spacing safeguard as numbered music.
-    if (shorten) {
-      let sum = 0, count = 0
+    // Ending policy and row weighting are shared with numbered notation.
+    // Cached metrics above remain immutable full-width trials.
+    if (shorten && rhythmic && minimum.rhythmic) {
+      let preceding: ScoreSpacingRow[] = []
+      const profile = (line: StaffLine): ScoreSpacingRow => ({ gap: line.unitRhythmicGap,
+        gaps: line.rhythmicGaps ?? [], width: line.target, available })
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!, previous = lines[i - 1], next = lines[i + 1]
-        if (line.measures[0]!.measure.section) { sum = 0; count = 0 }
+        if (line.measures[0]!.measure.section) preceding = []
         if ((!next || next.measures[0]!.measure.section) && previous && !line.measures[0]!.measure.section) {
-          const fill = count > 0 && !equal && line.unitRhythmicGap !== undefined && line.unitRhythmicGap <= 1.5 * sum / count
-          if (!fill) {
-            line.target = inheritedTarget(previous, line)
+          const inherited = inheritedTarget(previous, line)
+          if (line.minimum < line.target) {
+            const short = fitScoreEndingWidth(line.minimum, inherited, profile(line), preceding, target => {
+              const trial: StaffLine = { ...line, target }
+              const key = `${line.measures.map(member => `${member.id}@${member.measure.beatOffset ?? 0}`).join(',')}:${target}`
+              let metrics = endingMetrics.get(key)
+              if (!metrics) {
+                let gap = 0, weights = 0
+                const gaps: number[] = [], extras = staffLineExtras(trial, equal)
+                trial.measures.forEach((member, index) => {
+                  const result = minimum.rhythmic!(member.measure, index === 0, spacing, Math.max(0, extras[index]!))
+                  gap += result.gap; weights += result.weight; gaps.push(...result.gaps)
+                })
+                metrics = { gap: weights > 0 ? gap / weights : undefined, gaps }
+                endingMetrics.set(key, metrics)
+              }
+              return { ...metrics, width: target, available }
+            }, { reference: scoreLayoutConfig.staff.music / 4 * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!,
+              tight: scoreLayoutConfig.staff.music / 4 * scoreLayoutConfig.staff.noteGapCandidates[0]!, ...scoreLayoutConfig.staff.horizontalComfort })
+            const staffSpace = scoreLayoutConfig.staff.music / 4
+            const selected = chooseScoreEndingWidth(short, profile(line), preceding, {
+              reference: staffSpace * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!,
+              tight: staffSpace * scoreLayoutConfig.staff.noteGapCandidates[0]!, ...scoreLayoutConfig.staff.horizontalComfort,
+            })
+            line.target = selected.width
+            line.unitRhythmicGap = selected.gap; line.rhythmicGaps = selected.gaps
           }
-        } else if (line.unitRhythmicGap !== undefined) { sum += line.unitRhythmicGap; count++ }
+        }
+        preceding.push(profile(line))
       }
+    }
+    // Custom adapters without interval geometry can preserve inherited width,
+    // but cannot make a comfort comparison from density alone.
+    if (shorten && rhythmic && !minimum.rhythmic) for (let i = 1; i < lines.length; i++) {
+      const line = lines[i]!, next = lines[i + 1]
+      if ((!next || next.measures[0]!.measure.section) && !line.measures[0]!.measure.section)
+        line.target = inheritedTarget(lines[i - 1]!, line)
     }
     return lines
   }

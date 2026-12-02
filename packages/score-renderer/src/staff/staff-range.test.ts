@@ -79,7 +79,10 @@ it('retains duration coverage on every system of a crossing hairpin and on both 
     const geometry = new SvgGeometry(system.node, textMeasurer())
     for (const mark of marks) {
       const ink = geometry.ink(mark)
-      expect(ink.right - ink.left).toBeGreaterThan(100)
+      const heads = findAll(system.node, node => hasClass(node, 'notehead'))
+      const headWidths = heads.map(node => { const box = geometry.ink(node); return box.right - box.left })
+      expect(headWidths.length).toBeGreaterThan(0)
+      expect(ink.right - ink.left).toBeGreaterThan(4 * Math.max(...headWidths))
     }
   }
 })

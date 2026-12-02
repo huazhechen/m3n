@@ -11,7 +11,7 @@ export type WidthMeasurement = {
   minimumRowGap?: number; naturalHeight?: number; totalCost: number
   lineDensityVariation?: number; meanLineDensity?: number; lineStretchPenalty?: number; lastLineSlack?: number
   lineStretchCost?: number; lineUniformityCost?: number; layoutCost?: number; fontSizeCost?: number; verticalCost?: number
-  meanRhythmicGap?: number; spacingUnevenCost?: number; spacingMeanUnevenCost?: number; spacingCrampedCost?: number; spacingExpandedCost?: number; spacingCost?: number
+  endingWhitespaceCost?: number; meanRhythmicGap?: number; spacingUnevenCost?: number; spacingMeanUnevenCost?: number; spacingCrampedCost?: number; spacingExpandedCost?: number; spacingCost?: number
   timings?: WidthTimings
 }
 export type WidthFailure = { width: number; error: string } & Partial<Record<Exclude<keyof WidthMeasurement, 'width' | 'error'>, never>>
