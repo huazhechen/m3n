@@ -1,15 +1,55 @@
 import { expect, it } from 'vitest'
 import type { NativeArcCommand } from './native-arc.js'
-import type { NativeInk } from './native-ink.js'
+import { nativePathInk, type NativeInk } from './native-ink.js'
+import { nativeArcPath } from './native-arc.js'
 import { nativeArcSlice, nativeArcInkLift, nativeRibbonRange } from './native-curve.js'
+
+// Independent numerical derivative isolation supplies the reference extrema.
+// Production uses algebraic roots; this oracle bisects monotone derivative
+// intervals and does not assume the apex is at the horizontal midpoint.
+function referenceExtrema(commands: NativeArcCommand[]): number[] {
+  type Point = { x: number; y: number }
+  const at = (points: Point[], t: number): Point => points.length === 1 ? points[0]!
+    : at(points.slice(0, -1).map((p, i) => ({ x: p.x * (1 - t) + points[i + 1]!.x * t,
+      y: p.y * (1 - t) + points[i + 1]!.y * t })), t)
+  let cursor: Point = { x: 0, y: 0 }
+  const result: number[] = []
+  for (const command of commands) {
+    if (command.op === 'Z') continue
+    if (command.op === 'M') { cursor = command; continue }
+    const points = command.op === 'C' ? [cursor, { x: command.cx1, y: command.cy1 }, { x: command.cx2, y: command.cy2 }, command]
+      : command.op === 'Q' ? [cursor, { x: command.cx, y: command.cy }, command] : [cursor, command]
+    const derivative = points.slice(1).map((p, i) => ({ x: 0, y: (points.length - 1) * (p.y - points[i]!.y) }))
+    const breaks = [0, 1]
+    if (derivative.length === 3) {
+      const [a, b, c] = derivative.map(p => p.y)
+      const turn = (a! - b!) / (a! - 2 * b! + c!)
+      if (turn > 0 && turn < 1) breaks.splice(1, 0, turn)
+    }
+    result.push(cursor.x, command.x)
+    for (let i = 1; i < breaks.length; i++) {
+      let low = breaks[i - 1]!, high = breaks[i]!
+      const sign = at(derivative, low).y
+      if (sign * at(derivative, high).y >= 0) continue
+      for (let step = 0; step < 50; step++) {
+        const middle = (low + high) / 2
+        if (sign * at(derivative, middle).y > 0) low = middle
+        else high = middle
+      }
+      result.push(at(points, (low + high) / 2).x)
+    }
+    cursor = command
+  }
+  return result
+}
 
 // Unfiltered reference: every overlapping primitive gets exact curve slices.
 function unfilteredLift(commands: NativeArcCommand[], left: number, right: number, pieces: NativeInk[], initial: number) {
-  const middle = (left + right) / 2
+  const extrema = referenceExtrema(commands)
   const obstacles = pieces.flatMap(piece => {
     const a = Math.max(left, piece.left), b = Math.min(right, piece.right)
     if (b - a < 1e-8) return []
-    const edges = [a, b, ...(middle > a && middle < b ? [middle] : [])]
+    const edges = [a, b, ...extrema.filter(x => x > a && x < b)]
       .flatMap(x => { const slice = nativeArcSlice(commands, x); return slice ? [slice] : [] })
     return edges.length ? [{ piece, top: Math.min(...edges.map(e => e.top)), bottom: Math.max(...edges.map(e => e.bottom)) }] : []
   })
@@ -41,8 +81,8 @@ it('matches unfiltered clearance with initial lifts, exposed obstacles, both dir
       return { left: x, right: x + random() * 30, top, bottom: top + random() * 20 }
     })
     const initial = trial % 5 === 0 ? -5 : random() * 20
-    expect(nativeArcInkLift(commands, left, right, pieces, initial)).toBe(unfilteredLift(commands, left, right, pieces, initial))
-    expect(nativeArcInkLift(commands, left, right, [...pieces].reverse(), initial)).toBe(unfilteredLift(commands, left, right, [...pieces].reverse(), initial))
+    expect(nativeArcInkLift(commands, left, right, pieces, initial)).toBeCloseTo(unfilteredLift(commands, left, right, pieces, initial), 7)
+    expect(nativeArcInkLift(commands, left, right, [...pieces].reverse(), initial)).toBeCloseTo(unfilteredLift(commands, left, right, [...pieces].reverse(), initial), 7)
   }
 })
 
@@ -91,4 +131,23 @@ it('matches analytic quadratic edges without losing the actual obstacle clearanc
     { op: 'L', x: 100, y: -5 }, { op: 'L', x: 0, y: -5 }, { op: 'Z' }]
   expect(nativeArcInkLift(flat, 0, 100, [{ left: 20, right: 30, top: -7, bottom: -3 }])).toBe(2)
   expect(nativeArcInkLift(flat, 0, 100, [{ left: 20, right: 30, top: -15, bottom: -11 }])).toBe(0)
+})
+
+it('bounds an adaptive fragment at its off-center apex, matching independent SVG ink', () => {
+  const commands: NativeArcCommand[] = [
+    { op: 'M', x: 0, y: 0 },
+    { op: 'C', cx1: 100 / 3, cy1: -12.8, cx2: 200 / 3, cy2: -15.36, x: 100, y: -7.68 },
+    { op: 'L', x: 100, y: -6.4 },
+    { op: 'C', cx1: 200 / 3, cy1: -12.8, cx2: 100 / 3, cy2: -32 / 3, x: 0, y: 0 },
+    { op: 'Z' },
+  ]
+  const ribbon = { commands, left: 0, right: 100, top: 12, height: 12 }
+  expect(nativeArcSlice(commands, 62.5)!.top).toBeCloseTo(-12, 8)
+  expect(nativeRibbonRange(ribbon, 60, 70)!.top).toBeCloseTo(-12, 8)
+  const bounds = nativeRibbonRange(ribbon, 0, 100)!
+  const svg = nativePathInk(nativeArcPath(ribbon))
+  expect(bounds.top).toBeCloseTo(svg.top, 7)
+  expect(bounds.bottom).toBeCloseTo(svg.bottom, 7)
+  expect(nativeArcInkLift(commands, 0, 100, [{ left: 60, right: 70, top: -12.2, bottom: -11.99 }]))
+    .toBeGreaterThan(2)
 })

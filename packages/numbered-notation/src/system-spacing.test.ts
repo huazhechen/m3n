@@ -11,7 +11,8 @@ it.each([
     { kind: 'tuplet', music: '[1 2 3:2] 4 5' },
 ])('keeps $kind strokes and labels outside the core with local collision clearance', ({ kind, music }) => {
     const document = parseM3NDocument(`{4/4}\nN: 1 2 3 4 | {br} ${music} |||`);
-    const options = { width: 600, paged: false, textMeasurer: measurer };
+    // Request the tested core gap explicitly; attachments need not force it.
+    const options = { width: 600, paged: false, textMeasurer: measurer, coreGap: 19.2 };
     const native = layoutNativeScore(document, options);
     expect(native.relations.some(r => r.kind === kind)).toBe(true);
     const cores = native.systems.map(system => {

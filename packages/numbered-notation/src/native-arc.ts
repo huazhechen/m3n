@@ -47,7 +47,7 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   const covered = selected.length ? selected : members
   const automaticHeight = (peer: NativeRelation) => {
     const tie = peer.kind === 'tie'
-    const ratio = Math.min(1, Math.abs(peer.last.x - peer.first.x) / (tie ? (nativeStyle.music * 3) : (nativeStyle.music * 2.3)))
+    const ratio = Math.min(1, Math.abs((peer.last.naturalX ?? peer.last.x) - (peer.first.naturalX ?? peer.first.x)) / (tie ? (nativeStyle.music * 3) : (nativeStyle.music * 2.3)))
     return (tie ? (nativeStyle.music * .3) : (nativeStyle.music * .5)) * ratio * (2 - ratio)
   }
   const endpoints = [firstHere ? relation.first : undefined, lastHere ? relation.last : undefined].filter(glyph => glyph !== undefined)
@@ -63,51 +63,66 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   // Scale the rise to this local span. A broken phrase retains its open
   // continuation edge instead of acquiring another note-shaped endpoint.
   const localSpan = Math.max(0, right - left)
-  const height = complete ? automaticHeight(relation)
-    : relation.kind === 'slur' ? Math.min((nativeStyle.music * .7), (nativeStyle.music * .2) + nativeStyle.music * .09 * Math.sqrt(localSpan / nativeStyle.music))
-      : Math.min((nativeStyle.music * .3), (nativeStyle.music * .3) * Math.sqrt(localSpan / (nativeStyle.music * 3)))
+  const firstMeasure = system.measures[0]!, lastMeasure = system.measures.at(-1)!
+  const naturalLeft = firstHere ? relation.first.naturalX
+    : firstMeasure.continuation ? firstMeasure.columns[0]?.naturalStart : firstMeasure.naturalStart
+  const naturalRight = lastHere ? relation.last.naturalX
+    : lastMeasure.lastFragment ? lastMeasure.naturalEnd : lastMeasure.columns.at(-1)?.naturalEnd
+  // Fix the profile before justification. Stretch affects x coordinates only;
+  // exact collision resolution may still lift the finished ribbon as a whole.
+  const leading = !firstHere && system.arcContinuationLeft !== undefined
+    ? Math.max(0, nativeStyle.music * .45 * 1.2 - (members[0]!.musicLeft ?? members[0]!.left)) : 0
+  const naturalSpan = naturalLeft !== undefined && naturalRight !== undefined
+    ? Math.max(0, naturalRight - naturalLeft) + leading : localSpan
+  const tie = relation.kind === 'tie'
+  let height = complete ? automaticHeight(relation)
+    : tie ? Math.min(nativeStyle.music * .3, nativeStyle.music * .3 * Math.sqrt(naturalSpan / (nativeStyle.music * 3)))
+      : Math.min(nativeStyle.music * .7, nativeStyle.music * .2 + nativeStyle.music * .09 * Math.sqrt(naturalSpan / nativeStyle.music))
   // Complete arcs and ties use tapered bows. Ties have a flatter, thinner profile and
   // never inherit a neighbouring slur's phrase height or a horizontal band.
   const run = localSpan / 4, outer = height * 4 / 3, inner = Math.max(0, height - thickness) * 4 / 3
   commands = [{ op: 'M', x: left, y: port },
     { op: 'C', cx1: left + run, cy1: port - outer, cx2: right - run, cy2: port - outer, x: right, y: port },
     { op: 'C', cx1: right - run, cy1: port - inner, cx2: left + run, cy2: port - inner, x: left, y: port }, { op: 'Z' }]
-  if (!complete && relation.kind === 'slur') {
-    // Exact halves of the same cubic bow: a real note tapers to a point;
-    // the cut at the apex has full ribbon thickness and a horizontal tangent.
+  if (!complete) {
+    // Fit a partial bow to the local span, with a virtual continuation of
+    // music-size extension. Long fragments can include the apex; short fragments
+    // remain shoulders/tails rather than stretching an obligatory half bow.
     const upper = port - height, lower = upper + thickness
-    if (firstHere) commands = [
-      { op: 'M', x: left, y: port },
-      { op: 'C', cx1: left + localSpan / 4, cy1: port - height * 2 / 3,
-        cx2: left + localSpan * 5 / 8, cy2: upper, x: right, y: upper },
-      { op: 'L', x: right, y: lower },
-      { op: 'C', cx1: left + localSpan * 5 / 8, cy1: lower,
-        cx2: left + localSpan / 4, cy2: port - (height - thickness) * 2 / 3, x: left, y: port },
-      { op: 'Z' },
-    ]
-    else if (lastHere) commands = [
-      { op: 'M', x: left, y: upper },
-      { op: 'C', cx1: left + localSpan * 3 / 8, cy1: upper,
-        cx2: left + localSpan * 3 / 4, cy2: port - height * 2 / 3, x: right, y: port },
-      { op: 'C', cx1: left + localSpan * 3 / 4, cy1: port - (height - thickness) * 2 / 3,
-        cx2: left + localSpan * 3 / 8, cy2: lower, x: left, y: lower },
-      { op: 'L', x: left, y: upper }, { op: 'Z' },
-    ]
+    if (firstHere || lastHere) {
+      const fraction = naturalSpan / (naturalSpan + nativeStyle.music * (tie ? 1.5 : 4))
+      const from = firstHere ? 0 : 1 - fraction, to = lastHere ? 1 : fraction
+      const span = to - from, rise = height
+      const edge = (h: number) => {
+        const y = (t: number) => port - 4 * h * t * (1 - t)
+        const slope = (t: number) => 4 * h * (2 * t - 1)
+        return [y(from), y(from) + slope(from) * span / 3,
+          y(to) - slope(to) * span / 3, y(to)] as const
+      }
+      const outside = edge(rise), inside = edge(Math.max(0, rise - thickness))
+      commands = [
+        { op: 'M', x: left, y: outside[0] },
+        { op: 'C', cx1: left + localSpan / 3, cy1: outside[1],
+          cx2: right - localSpan / 3, cy2: outside[2], x: right, y: outside[3] },
+        { op: 'L', x: right, y: inside[3] },
+        { op: 'C', cx1: right - localSpan / 3, cy1: inside[2],
+          cx2: left + localSpan / 3, cy2: inside[1], x: left, y: inside[0] },
+        { op: 'Z' },
+      ]
+      const peak = Math.max(from, Math.min(to, .5))
+      height = 4 * rise * peak * (1 - peak)
+    }
     else {
-      // A middle system keeps a gentle bow, with open, horizontal tangents
-      // at both margins rather than two new tapered note attachments.
-      const bend = height / 4, middle = (left + right) / 2
+      // Intermediate systems retain a shallow, open bow. Both edges are
+      // convex, so the same exact clearance bounds apply to all fragments.
+      const bend = height / 4
       commands = [
         { op: 'M', x: left, y: upper + bend },
-        { op: 'C', cx1: left + localSpan / 6, cy1: upper + bend,
-          cx2: left + localSpan / 3, cy2: upper, x: middle, y: upper },
-        { op: 'C', cx1: left + localSpan * 2 / 3, cy1: upper,
-          cx2: right - localSpan / 6, cy2: upper + bend, x: right, y: upper + bend },
+        { op: 'C', cx1: left + localSpan / 3, cy1: upper - bend / 3,
+          cx2: right - localSpan / 3, cy2: upper - bend / 3, x: right, y: upper + bend },
         { op: 'L', x: right, y: lower + bend },
-        { op: 'C', cx1: right - localSpan / 6, cy1: lower + bend,
-          cx2: left + localSpan * 2 / 3, cy2: lower, x: middle, y: lower },
-        { op: 'C', cx1: left + localSpan / 3, cy1: lower,
-          cx2: left + localSpan / 6, cy2: lower + bend, x: left, y: lower + bend },
+        { op: 'C', cx1: right - localSpan / 3, cy1: lower - bend / 3,
+          cx2: left + localSpan / 3, cy2: lower - bend / 3, x: left, y: lower + bend },
         { op: 'Z' },
       ]
     }

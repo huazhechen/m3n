@@ -30,7 +30,7 @@ export type NativeGlyph = {
   lyrics: Map<number, LyricRowData>; lyricBaselines?: Map<number, number>; passes?: number[]; controls: NativeControl[]; marks: string[]; annotations: string[]; tempoAnnotation?: string
   arpeggioLayout?: ReturnType<typeof nativeArpeggioGeometry>; markLayout?: NativeMarkPlacement[]; annotationLayout?: NativeAnnotation[]; inkLeft?: number; inkRight?: number; musicBottom?: number; graceLayout?: ReturnType<typeof nativeGraceGeometry>; musicLeft?: number; musicRight?: number; musicTop?: number; lyricLeft?: number; lyricRight?: number; lyricHyphenEnds?: Map<number, number>; lyricTiers?: ({ left: number; right: number } | undefined)[]
   tieTop?: number; coreInk?: NativeInk[]; musicInk?: NativeInk[]
-  left: number; right: number; top: number; bottom: number; x: number; y: number; multiRest?: number; interlude?: boolean; paragraph: string
+  left: number; right: number; top: number; bottom: number; x: number; y: number; naturalX?: number; multiRest?: number; interlude?: boolean; paragraph: string
   instrumental?: boolean; parenthesisLeft?: number; parenthesisRight?: number; parenthesisGap?: number
 }
 export type NativeColumn = {
@@ -317,7 +317,7 @@ export function cloneNativeProjection(source: NativeProjection): NativeProjectio
     musicTop:glyph.musicTop,lyricLeft:glyph.lyricLeft,lyricRight:glyph.lyricRight,
     lyricHyphenEnds:glyph.lyricHyphenEnds,lyricTiers:glyph.lyricTiers,tieTop:glyph.tieTop,
     coreInk:glyph.coreInk,musicInk:glyph.musicInk,left:glyph.left,right:glyph.right,
-    top:glyph.top,bottom:glyph.bottom,x:glyph.x,y:glyph.y,multiRest:glyph.multiRest,
+    top:glyph.top,bottom:glyph.bottom,x:glyph.x,y:glyph.y,naturalX:glyph.naturalX,multiRest:glyph.multiRest,
     interlude:glyph.interlude,paragraph:glyph.paragraph,instrumental:glyph.instrumental,
     parenthesisLeft:glyph.parenthesisLeft,parenthesisRight:glyph.parenthesisRight,parenthesisGap:glyph.parenthesisGap,
     controls: glyph.controls.map(control => {

@@ -92,8 +92,27 @@ export function prepareNativeArc(commands: readonly NativeArcCommand[]) {
   })
   const xs = commands.flatMap(command=>command.op==='Z'?[]:[command.x])
   const middle = (Math.min(...xs)+Math.max(...xs))/2
+  const extrema = [...new Set(edges.flatMap(edge => {
+    const ys = edge.points.map(point => point.y), [y0, y1, y2, y3] = ys
+    const a = ys.length === 4 ? 3 * (-y0! + 3 * y1! - 3 * y2! + y3!) : 0
+    const b = ys.length === 4 ? 6 * (y0! - 2 * y1! + y2!) : ys.length === 3 ? 2 * (y0! - 2 * y1! + y2!) : 0
+    const c = (ys.length - 1) * (y1! - y0!)
+    const roots: number[] = []
+    if (a === 0) { if (b !== 0) roots.push(-c / b) }
+    else {
+      const discriminant = b * b - 4 * a * c
+      if (discriminant >= 0) {
+        // Stable quadratic roots, including a derivative with a double zero.
+        const q = -.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant))
+        if (q === 0) roots.push(-b / (2 * a))
+        else roots.push(q / a, c / q)
+      }
+    }
+    return [edge.start.x, edge.end.x, ...roots.filter(t => t > 0 && t < 1)
+      .map(t => curveCoordinate(edge.points, t, 'x'))]
+  }))]
   const cache = new Map<number,{plain?:Slice;full?:Slice}>()
-  return {slice(x:number,slopes=false): Slice | undefined {
+  return {extrema, slice(x:number,slopes=false): Slice | undefined {
     const saved = cache.get(x)
     if (saved && (!slopes || saved.full)) return slopes?saved.full:saved.plain
     const values: {y:number;slope:number}[] = []
@@ -176,7 +195,6 @@ export function prepareNativeArc(commands: readonly NativeArcCommand[]) {
  * already wholly above it can stay there; moving past one component can expose
  * another, so resolve the finite set of candidate clearances to a fixed point. */
 export function nativeArcInkLift(commands: readonly NativeArcCommand[], left: number, right: number, pieces: readonly NativeInk[], initial = 0, slicer = prepareNativeArc(commands)): number {
-  const middle = (left + right) / 2
   // A Bezier stays inside the convex hull of its control points. Obstacles
   // wholly below that hull cannot meet this ribbon, even after further lifts.
   // Keep a rounding allowance; this is only a conservative broad phase.
@@ -192,7 +210,7 @@ export function nativeArcInkLift(commands: readonly NativeArcCommand[], left: nu
     if (piece.top + 1e-7 >= below) return []
     const a = Math.max(left, piece.left), b = Math.min(right, piece.right)
     if (b - a < 1e-8) return []
-    const edges = [a, b, ...(middle > a && middle < b ? [middle] : [])].flatMap(x => {
+    const edges = [a, b, ...slicer.extrema.filter(x => x > a && x < b)].flatMap(x => {
       const slice = slicer.slice(x)
       return slice ? [slice] : []
     })
@@ -211,19 +229,17 @@ export function nativeArcInkLift(commands: readonly NativeArcCommand[], left: nu
 
 export type NativeRibbon = { commands: readonly NativeArcCommand[]; left: number; right: number; slicer?: ReturnType<typeof prepareNativeArc> }
 
-/** Our bows have a single y extremum at the horizontal midpoint; opening,
- * closing and plateau edges are monotone. Thus the ends and that extremum
- * give exact interval bounds, independent of viewport width. */
+/** Interval bounds include the actual extrema of every ribbon edge.
+ * A fitted continuation's apex need not lie at the horizontal midpoint. */
 export function nativeRibbonRange(ribbon: NativeRibbon, left: number, right: number) {
   const a = Math.max(left, ribbon.left), b = Math.min(right, ribbon.right)
   if (a > b) return undefined
-  const middle = (ribbon.left + ribbon.right) / 2
   const slicer = ribbon.slicer ?? prepareNativeArc(ribbon.commands)
-  const first = slicer.slice(a), last = slicer.slice(b)
-  const center = middle > a && middle < b ? slicer.slice(middle) : undefined
-  if (!first && !last && !center) return undefined
-  return { top: Math.min(first?.top ?? Infinity, last?.top ?? Infinity, center?.top ?? Infinity),
-    bottom: Math.max(first?.bottom ?? -Infinity, last?.bottom ?? -Infinity, center?.bottom ?? -Infinity) }
+  const slices = [a, b, ...slicer.extrema.filter(x => x > a && x < b)]
+    .flatMap(x => { const slice = slicer.slice(x); return slice ? [slice] : [] })
+  if (!slices.length) return undefined
+  return { top: Math.min(...slices.map(slice => slice.top)),
+    bottom: Math.max(...slices.map(slice => slice.bottom)) }
 }
 
 /** Bound the maximum difference between the real facing edges. Each interval

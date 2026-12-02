@@ -319,6 +319,8 @@ function measureHorizontalGroup(measures: NativeMeasure[], options: HorizontalOp
   const byColumn = new Map<NativeColumn, Selection[]>()
   for (const [index, item] of items.entries()) {
     const selection = { item, index }
+    // Immutable anchors before row justification, also used by arc profiles.
+    for (const glyph of item.column?.glyphs ?? []) glyph.naturalX = natural.positions[index]!
     const selected = byMeasure.get(item.measure)
     if (selected) selected.push(selection)
     else byMeasure.set(item.measure, [selection])

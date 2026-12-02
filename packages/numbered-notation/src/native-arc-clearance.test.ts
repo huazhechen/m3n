@@ -19,12 +19,17 @@ describe('nested arc clearance', () => {
     const ay = system.relationLayout!.get(outer!)!.ink.top + a.top
     const by = system.relationLayout!.get(inner!)!.ink.top + b.top
     const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right)
-    let gap = Infinity
+    let gap = Infinity, naturalGap = Infinity
     for (let i = 0; i <= 2000; i++) {
       const x = left + (right - left) * i / 2000
-      gap = Math.min(gap, nativeArcSlice(b.commands, x)!.top + by - nativeArcSlice(a.commands, x)!.bottom - ay)
+      const before = nativeArcSlice(b.commands, x)!.top + by - nativeArcSlice(a.commands, x)!.bottom
+      naturalGap = Math.min(naturalGap, before)
+      gap = Math.min(gap, before - ay)
     }
-    expect(gap).toBeCloseTo(nativeStyle.music / 12, 3)
+    // Intrinsic heights can already leave more than the required clearance.
+    // Lift only when needed, and never lower an otherwise clear outer curve.
+    expect(gap).toBeCloseTo(Math.max(nativeStyle.music / 12, naturalGap), 3)
+    expect(ay).toBeLessThanOrEqual(1e-6)
   })
 })
 
