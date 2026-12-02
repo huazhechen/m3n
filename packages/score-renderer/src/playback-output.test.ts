@@ -1,9 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createPlaybackOutput } from './playback-output'
+import { PLAYBACK_MAKEUP_GAIN } from './playback-mastering'
 import { PLAYBACK_TONE_GAIN } from './tone-levels'
 
 afterEach(() => vi.unstubAllGlobals())
-test('keeps unity gain before mastering when switching tones', () => {
+test('keeps tone calibration separate from shared makeup and the final peak ceiling', () => {
   const parameter = () => ({ value: 0, setTargetAtTime: vi.fn() })
   const node = () => ({ connect: vi.fn() })
   const input = { ...node(), gain: parameter() }
@@ -21,14 +22,13 @@ test('keeps unity gain before mastering when switching tones', () => {
   const output = createPlaybackOutput(context as unknown as AudioContext, 'piano')
   expect(output.input).toBe(input)
   expect(output.metronomeInput).toBe(limiter)
-  expect(input.gain.value).toBe(1)
+  expect(input.gain.value).toBe(PLAYBACK_TONE_GAIN.piano)
   expect(input.connect).toHaveBeenCalledWith(highpass)
   expect(highpass.connect).toHaveBeenCalledWith(compressor)
   expect(compressor.connect).toHaveBeenCalledWith(makeup)
   expect(makeup.connect).toHaveBeenCalledWith(limiter)
   expect(limiter.connect).toHaveBeenCalledWith(context.destination)
-  expect(makeup.gain.value).toBe(1)
+  expect(makeup.gain.value).toBe(PLAYBACK_MAKEUP_GAIN)
   output.setTone('guitar')
-  expect(input.gain.setTargetAtTime).toHaveBeenCalledWith(1, 10, 0.02)
-  expect(Object.values(PLAYBACK_TONE_GAIN).every(gain => gain === 1)).toBe(true)
+  expect(input.gain.setTargetAtTime).toHaveBeenCalledWith(PLAYBACK_TONE_GAIN.guitar, 10, 0.02)
 })

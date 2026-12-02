@@ -90,7 +90,7 @@ for (const label of ['合成', '钢琴']) {
     await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
     if (label !== '合成') { await selectTone(page, label); await ready(page) }
     await startAuditedPlayback(page)
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.005)
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.05)
     await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').samples)).toBeGreaterThanOrEqual(25)
     const dense = await page.evaluate(() => Reflect.get(window, 'loudnessAudit'))
     console.log(`${label} dense output`, JSON.stringify(dense))
