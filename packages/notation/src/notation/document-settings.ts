@@ -42,7 +42,7 @@ export function documentSettings(tree: M3NSyntaxTree) {
     if (value.startsWith('rest=') || value === 'interlude') break
     if (value.startsWith('key=')) {
       const keys = value.slice(4).split(',').map(key => key.trim())
-      key = parseKeyWithOctave(keys[0]!).key
+      key = keys.length > 1 ? parseKeyWithOctave(keys[0]!).key : keys[0]!
       initialKeyPasses = keys.length > 1 ? keys : undefined
     }
     const meter = /^(\d+)\/(\d+)$/.exec(value)

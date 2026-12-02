@@ -95,3 +95,12 @@ it('normalizes theoretical signatures enharmonically instead of silently substit
   expect(projectStaffDocument(score, 1).measures[0]!.key).toBe('A')
   expect(projectStaffDocument(score, 1).measures[0]!.melody.map(e => e.pitches[0]!.key)).toEqual(['a/4', 'b/4', 'c#/5', 'd/5'])
 })
+
+it('keeps staff pitches, graces, key signatures and transposition identical when numbered octaves move into the key', () => {
+  const anchored = analyzeM3N('{key=C}{4/4}\nN: 1 2 3 4 | {key=D5}1 2{ac(1#)} [3 5:h]^ |||\nB: 1d^^ | 1d^^ |').score
+  const explicit = analyzeM3N('{key=C}{4/4}\nN: 1 2 3 4 | {key=D}1e 2e{ac(1#e)} [3e 5e:h]^ |||\nB: 1d^^ | 1^^ |').score
+  for (const transpose of [0, 1, -2]) {
+    const flat = (score: typeof anchored) => projectStaffDocument(score, transpose).measures.map(m => ({ key: m.key, melody: m.melody.map(e => ({ pitches: e.pitches, graces: e.graces })), bass: m.bass.map(e => e.pitches) }))
+    expect(flat(anchored)).toEqual(flat(explicit))
+  }
+})

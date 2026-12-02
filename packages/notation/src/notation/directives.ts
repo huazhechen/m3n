@@ -53,9 +53,7 @@ export function isM3NDirectiveParameterValid(name: string, value: string | undef
     case 'boolean': return value === 'true' || value === 'false'
     case 'key': {
       const keys = (value ?? '').split(',')
-      return keys.every(key => (keys.length > 1
-        ? /^([A-G](?:#|b)?)(dor|phr|lyd|mix|m|loc)?[0-8]?$/
-        : /^([A-G](?:#|b)?)(dor|phr|lyd|mix|m|loc)?$/).test(key.trim()))
+      return keys.every(key => /^([A-G](?:#|b)?)(dor|phr|lyd|mix|m|loc)?[0-8]?$/.test(key.trim()))
     }
     case 'chord': return !!parseHarmonySymbol(value ?? '')
     case 'display': return value === undefined || value === 'text'

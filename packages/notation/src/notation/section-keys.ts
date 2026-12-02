@@ -21,7 +21,7 @@ export function sectionKeyVisits(document: ScoreDocument, name: string) {
 
 export function keyLabel(key: string) {
   const { tonic, mode } = parseKey(key)
-  return `${mode === 'm' ? 6 : 1}=${tonic.replace('#', '♯').replace('b', '♭')}${mode && mode !== 'm' ? ` ${mode}` : ''}`
+  return `${mode === 'm' ? 6 : 1}=${tonic.replace('#', '♯').replace('b', '♭')}${parseKeyWithOctave(key).octave ?? ''}${mode && mode !== 'm' ? ` ${mode}` : ''}`
 }
 
 export function sectionOrderLabels(document: ScoreDocument, label = keyLabel) {
@@ -37,7 +37,9 @@ export function sectionVisitKey(key: string, entryKey: string, targetKey: string
     + (tonic.endsWith('#') ? 1 : tonic.endsWith('b') ? -1 : 0)
   const entry = parseKey(entryKey), target = parseKey(targetKey), current = parseKey(key)
   const pitch = ((chroma(current.tonic) + chroma(target.tonic) - chroma(entry.tonic)) % 12 + 12) % 12
-  return ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][pitch]! + current.mode
+  const anchors = [key, entryKey, targetKey].map(value => parseKeyWithOctave(value).octave)
+  const octave = anchors.some(value => value !== undefined) ? (anchors[2] ?? 4) + (anchors[0] ?? 4) - (anchors[1] ?? 4) : ''
+  return ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][pitch]! + current.mode + octave
 }
 
 /** Absolute notation must unfold passages with different keys on repeated visits. */

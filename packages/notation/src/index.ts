@@ -24,7 +24,7 @@ export * from './performance.js'
 
 export * from './page-format.js'
 
-export { parseKey } from './notation/m3n-primitives.js'
+export { parseKey, parseKeyWithOctave } from './notation/m3n-primitives.js'
 export { m3nChord } from './m3n-harmony.js'
 
 export { planScoreLines, type LineCandidate } from './line-breaking.js'

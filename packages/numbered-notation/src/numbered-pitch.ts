@@ -1,8 +1,9 @@
-import { m3nPitch, sectionVisitKey } from '@m3n/notation'
+import { m3nPitch, parseKeyWithOctave, sectionVisitKey } from '@m3n/notation'
 
 export function numberedKeyLabel(key: string) {
-  const minor = /^([A-G][#b]?)m$/.exec(key)
-  return minor ? `6=${minor[1]}` : `1=${key}`
+  const parsed = parseKeyWithOctave(key)
+  const minor = /^([A-G][#b]?)m$/.exec(parsed.key)
+  return minor ? `6=${minor[1]}${parsed.octave ?? ''}` : `1=${key}`
 }
 
 export function absoluteSemitones(absolute: string) {
@@ -27,5 +28,9 @@ export function transposedKey(key: string, transpose = 0) {
 
 /** Transpose the printed tonic while preserving major/minor display convention. */
 export function transposedNumberedKeyLabel(key: string, transpose = 0) {
-  return numberedKeyLabel(transpose ? sectionVisitKey(key, 'C', transposedKey('C',transpose).replace(/-?\d+$/, '')) : key)
+  if (!transpose) return numberedKeyLabel(key)
+  const parsed = parseKeyWithOctave(key)
+  const target = sectionVisitKey(parsed.key, 'C', transposedKey('C',transpose).replace(/-?\d+$/, ''))
+  const octave = parsed.octave === undefined ? '' : /(-?\d+)$/.exec(transposedKey(key,transpose))![1]!
+  return numberedKeyLabel(target + octave)
 }

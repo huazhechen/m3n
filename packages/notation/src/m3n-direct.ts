@@ -38,7 +38,7 @@ function parseBody(
   let currentKeyPassOctaves: number[] | undefined
   const setKey = (value: string) => {
     const keys = value.split(',').map(key => parseKeyWithOctave(key.trim()))
-    currentKey = keys[0]!.key
+    currentKey = keys.length > 1 ? keys[0]!.key : value.trim()
     currentKeyPasses = keys.length > 1 ? keys.map(entry => entry.key) : undefined
     currentKeyPassOctaves = keys.length > 1 && keys.some(entry => entry.octave !== undefined)
       ? keys.map(entry => entry.octave ?? 4) : undefined
@@ -368,7 +368,7 @@ export function m3nPitch(pitch: string, key: string) {
   const octaveShift = [...parsed.octave].reduce((sum, value) => sum + (value === 'e' ? 1 : -1), 0)
   return {
     pname: (letters[letterIndex] ?? 'C').toLowerCase(),
-    oct: 4 + (letterIndex < tonicIndex ? 1 : 0) + octaveShift,
+    oct: (parseKeyWithOctave(key).octave ?? 4) + (letterIndex < tonicIndex ? 1 : 0) + octaveShift,
     accid: explicit === 'ss' ? 'x' : explicit,
     accidGes: explicit || keyAccid,
   }

@@ -361,7 +361,7 @@ function validateBody(
         if (keys.length > 1 && (unit.currentHasAtom || unit.multiRestPendingBar)) diagnostics.push(lineMessage(token, '分遍调号必须写在小节开头'))
         if (!isM3NDirectiveParameterValid(name, value)) diagnostics.push(lineMessage(token, `调号格式非法：${value}`))
         else {
-          const firstKey = parseKeyWithOctave(keys[0]!).key
+          const firstKey = keys.length > 1 ? parseKeyWithOctave(keys[0]!).key : keys[0]!
           const changed = settings.key !== firstKey
           settings.key = firstKey
           if (!firstMusicSeen) bodyInitial.key = firstKey
