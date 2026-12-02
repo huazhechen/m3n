@@ -97,7 +97,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
         if (settings.keyPasses && settings.keyPasses !== state.passKeys) {
           const groups = new Map<string,number[]>()
           settings.keyPasses.forEach((key,index) => groups.set(key,[...(groups.get(key) ?? []),index+1]))
-          const rows = [...groups].map(([key,passes]) => ({key:keyLabel(key),label:passes.join(',')}))
+          const rows = [...groups].map(([key,passes]) => ({key:keyLabel(key),label:passLabel(passes)}))
           controls.push(measureNativeControl('key',keyLabel(settings.key),options.textMeasurer,rows))
           state.key = settings.key; accidentals.clear()
         }
@@ -131,7 +131,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
             const current = sectionVisitKey(event.key,entry,key)
             groups.set(current,[...(groups.get(current) ?? []),index+1])
           })
-          const rows = [...groups].map(([key,passes]) => ({key:keyLabel(key),label:passes.length > 1 && passes.at(-1)!-passes[0]! === passes.length-1 ? `${passes[0]}–${passes.at(-1)}` : passes.join(',')}))
+          const rows = [...groups].map(([key,passes]) => ({key:keyLabel(key),label:passLabel(passes)}))
           controls.push(measureNativeControl('key',keyLabel(displayKey),options.textMeasurer,rows))
           state.key = displayKey; accidentals.clear()
         }
@@ -367,4 +367,9 @@ export class NativePlacementWorkspace {
     }
     return projection
   }
+}
+
+function passLabel(passes: number[]) {
+  return passes.length > 1 && passes.at(-1)! - passes[0]! === passes.length - 1
+    ? `${passes[0]}–${passes.at(-1)}` : passes.join(',')
 }

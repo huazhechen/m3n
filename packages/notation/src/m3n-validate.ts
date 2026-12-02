@@ -4,7 +4,7 @@ import { locateScoreDiagnostics } from './notation/diagnostic-locations.js'
 import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText, isM3NDirectiveParameterValid, m3nDirectiveDefinitions } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { validateSectionOrder } from './notation/section-order.js'
-import { durationInBeats } from './notation/m3n-primitives.js' 
+import { durationInBeats, parseKeyWithOctave } from './notation/m3n-primitives.js'
 import { parseM3NGrace, parseM3NTupletPitches } from './notation/m3n-groups.js'
 import { parseLyricItems, lyricBarOffsets, validateLyricEscapes } from './notation/lyrics.js'
 import type { M3NToken as Token } from './notation/m3n-tokens.js'
@@ -361,9 +361,10 @@ function validateBody(
         if (keys.length > 1 && (unit.currentHasAtom || unit.multiRestPendingBar)) diagnostics.push(lineMessage(token, '分遍调号必须写在小节开头'))
         if (!isM3NDirectiveParameterValid(name, value)) diagnostics.push(lineMessage(token, `调号格式非法：${value}`))
         else {
-          const changed = settings.key !== keys[0]
-          settings.key = keys[0]!
-          if (!firstMusicSeen) bodyInitial.key = keys[0]!
+          const firstKey = parseKeyWithOctave(keys[0]!).key
+          const changed = settings.key !== firstKey
+          settings.key = firstKey
+          if (!firstMusicSeen) bodyInitial.key = firstKey
           if (!bass && changed) settingEvents.push({ beat: elapsedBeats, kind: 'key', value })
         }
         if (!allowedInStaff) diagnostics.push(lineMessage(token, '低音谱表内不能声明调号'))

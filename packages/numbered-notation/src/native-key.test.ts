@@ -55,6 +55,11 @@ describe('native measured key signatures', () => {
         expect(keys.map(control => control.text)).toEqual(['1=D']);
         expect(keys[0]!.keyRows).toBeUndefined();
     });
+    it('groups numbered visits and keeps register bases out of the displayed keys', () => {
+        const document = parseM3NDocument('{key=B}{2/4}\nN: ||: {segno}{key=B,B,D5}1 2{tocoda} |\n---\nN: {key=B}3 4{ds} :||\n---\nN: {coda}{key=D}1e 2e |||');
+        const keys = layoutNativeScore(document, { width: 640, paged: false }).projection.glyphs.flatMap(glyph => glyph.controls).filter(control => control.kind === 'key');
+        expect(keys[0]!.keyRows).toEqual([{ key: '1=B', label: '1–2' }, { key: '1=D', label: '3' }]);
+    });
     it('separates rows using measured accidental and text ink, even with unusual font metrics', () => {
         const tall = { measureText: (text: string) => ({ w: text.length * 8, h: 40, baseline: 5 }) };
         const rows = [{ key: '1=C', label: '1–3' }, { key: '1=Db', label: '4' }];

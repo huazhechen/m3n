@@ -1,7 +1,7 @@
 import { decodeM3NText, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES, M3N_POSTFIX_DIRECTIVES, m3nDirectiveDefinitions, isM3NDirectiveParameterValid } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
 import { parseM3NGrace, parseM3NGroupPitches, parseM3NTupletPitches } from './notation/m3n-groups.js'
-import { durationInBeats, keyModeIntervals, parseKey, parseM3NNote } from './notation/m3n-primitives.js'
+import { durationInBeats, keyModeIntervals, parseKey, parseKeyWithOctave, parseM3NNote } from './notation/m3n-primitives.js'
 import { projectM3NDocument, type M3NDocumentProjection, type M3NDocumentStructure } from './notation/m3n-document.js'
 import type { M3NToken } from './notation/m3n-tokens.js'
 import { parseLyricItems } from './notation/lyrics.js'
@@ -35,10 +35,13 @@ function parseBody(
   let depth = 0
   let currentKey = initialKey
   let currentKeyPasses: string[] | undefined
+  let currentKeyPassOctaves: number[] | undefined
   const setKey = (value: string) => {
-    const keys = value.split(',').map(key => key.trim())
-    currentKey = keys[0]!
-    currentKeyPasses = keys.length > 1 ? keys : undefined
+    const keys = value.split(',').map(key => parseKeyWithOctave(key.trim()))
+    currentKey = keys[0]!.key
+    currentKeyPasses = keys.length > 1 ? keys.map(entry => entry.key) : undefined
+    currentKeyPassOctaves = keys.length > 1 && keys.some(entry => entry.octave !== undefined)
+      ? keys.map(entry => entry.octave ?? 4) : undefined
   }
   setKey(initialKey)
   let currentMeterCount = initialMeterCount
@@ -166,7 +169,7 @@ function parseBody(
         syncActiveEnding(sourceStart)
         ensureEndingMeasure()
         measure().multiRest = Number(multiRest[1])
-        measure().multiRestState = { key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}), meterCount: currentMeterCount, meterUnit: currentMeterUnit, tempo: currentTempo }
+        measure().multiRestState = { key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}), ...(currentKeyPassOctaves ? { keyPassOctaves: currentKeyPassOctaves } : {}), meterCount: currentMeterCount, meterUnit: currentMeterUnit, tempo: currentTempo }
         elapsedBeats += Number(multiRest[1]) * currentMeterCount * 4 / currentMeterUnit
       }
       if (value === 'interlude') {
@@ -174,7 +177,7 @@ function parseBody(
         syncActiveEnding(sourceStart)
         ensureEndingMeasure()
         measure().interlude = true
-        measure().multiRestState = { key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}), meterCount: currentMeterCount, meterUnit: currentMeterUnit, tempo: currentTempo }
+        measure().multiRestState = { key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}), ...(currentKeyPassOctaves ? { keyPassOctaves: currentKeyPassOctaves } : {}), meterCount: currentMeterCount, meterUnit: currentMeterUnit, tempo: currentTempo }
         lastEvent = undefined
       }
       if (value === 'br') {
@@ -287,7 +290,7 @@ function parseBody(
           sourceEnd,
           kind: mode === 'h' ? 'chord' : 'tuplet',
           pitches,
-          key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}),
+          key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}), ...(currentKeyPassOctaves ? { keyPassOctaves: currentKeyPassOctaves } : {}),
           beats: mode === 'h' ? groupBeats : (Number(mode) || pitches.length - 1) * duration(depth, carets.length, dots.length),
           tie: mode === 'h' ? Boolean(group[5]) : Boolean(tuplet?.tiesFromLast),
           tieFromTupletIndex: tuplet?.tiesFromLast ? pitches.length - 1 : undefined,
@@ -316,7 +319,7 @@ function parseBody(
         kind: note.degreeRaw === '0' ? 'rest' : 'note',
         pitches: note.degreeRaw === '0' || note.degreeRaw === 'X' ? [] : [noteToken.replace(/[\^.~]+$/g, '')],
         ...(note.degreeRaw === 'X' ? { unpitched: true as const } : {}),
-        key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}),
+        key: currentKey, ...(currentKeyPasses ? { keyPasses: currentKeyPasses } : {}), ...(currentKeyPassOctaves ? { keyPassOctaves: currentKeyPassOctaves } : {}),
         beats: duration(depth, note.carets.length, note.dots.length),
         tie: Boolean(note.tie),
         postfixes: [],

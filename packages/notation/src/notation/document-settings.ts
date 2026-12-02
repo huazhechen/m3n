@@ -1,5 +1,6 @@
 import { M3N_TEXT_METADATA } from './directives.js'
 import type { M3NSyntaxTree } from './syntax-tree.js'
+import { parseKeyWithOctave } from './m3n-primitives.js'
 import { parseSectionOrderEntry } from './section-keys.js'
 
 export const metadataNames = [...M3N_TEXT_METADATA, 'transpose'] as const
@@ -41,7 +42,7 @@ export function documentSettings(tree: M3NSyntaxTree) {
     if (value.startsWith('rest=') || value === 'interlude') break
     if (value.startsWith('key=')) {
       const keys = value.slice(4).split(',').map(key => key.trim())
-      key = keys[0]!
+      key = parseKeyWithOctave(keys[0]!).key
       initialKeyPasses = keys.length > 1 ? keys : undefined
     }
     const meter = /^(\d+)\/(\d+)$/.exec(value)

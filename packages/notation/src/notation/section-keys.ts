@@ -1,14 +1,12 @@
 import type { ScoreDocument } from './score-document.js'
-import { parseKey } from './m3n-primitives.js'
+import { parseKey, parseKeyWithOctave } from './m3n-primitives.js'
 
 /** An optional target key belongs to this visit, never to the section's name. */
 export function parseSectionOrderEntry(value: string): { name: string; key?: string; octave?: number } {
   const at = value.lastIndexOf('@')
   if (at < 0) return { name: value.trim() }
   const target = value.slice(at + 1).trim()
-  const anchored = /^([A-G][#b]?[a-z]*)(-?\d+)$/.exec(target)
-  return { name: value.slice(0, at).trim(), key: anchored?.[1] ?? target,
-    ...(anchored ? { octave: Number(anchored[2]) } : {}) }
+  return { name: value.slice(0, at).trim(), ...parseKeyWithOctave(target) }
 }
 
 export function sectionEntryKey(document: ScoreDocument, name: string) {

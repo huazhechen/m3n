@@ -12,6 +12,8 @@ export type ScoreEvent = {
   key: string
   /** Absolute key for each numbered playback pass, inherited until the next key directive. */
   keyPasses?: readonly string[]
+  /** Register bases for numbered keys; omitted entries use octave 4. */
+  keyPassOctaves?: readonly number[]
   beats: number
   tie: boolean
   tieFromTupletIndex?: number
@@ -63,7 +65,7 @@ export type ScoreMeasure = {
   interlude?: boolean
   multiRest?: number
   /** Settings at the onset of a rest-only measure, which has no ScoreEvent. */
-  multiRestState?: { key: string; keyPasses?: readonly string[]; meterCount: number; meterUnit: number; tempo: number }
+  multiRestState?: { key: string; keyPasses?: readonly string[]; keyPassOctaves?: readonly number[]; meterCount: number; meterUnit: number; tempo: number }
   repeatCount?: number
   barEnd?: number
 }

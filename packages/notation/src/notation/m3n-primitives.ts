@@ -19,6 +19,12 @@ const MODE_INTERVALS: Record<(typeof M3N_KEY_MODES)[number], readonly number[]> 
   loc: [0, 1, 3, 5, 6, 8, 10],
 }
 
+/** Optional register anchor shared by keyed visits and numbered key lists. */
+export function parseKeyWithOctave(value: string): { key: string; octave?: number } {
+  const anchored = /^([A-G][#b]?[a-z]*)(-?\d+)$/.exec(value)
+  return { key: anchored?.[1] ?? value, ...(anchored ? { octave: Number(anchored[2]) } : {}) }
+}
+
 export function parseKey(rawKey: string): { tonic: string; mode: string } {
   const match = /^([A-G](?:#|b)?)([a-z]*)$/.exec(rawKey)
   if (!match || !M3N_KEY_MODES.includes((match[2] || '') as (typeof M3N_KEY_MODES)[number])) {
