@@ -213,3 +213,40 @@ test('playback speed preserves the original tempo and never redraws either notat
     await page.keyboard.press('Escape')
   }
 })
+
+test('zoom reset clears the full reader header and stays left of immersion controls', async ({ page }) => {
+  const paper = page.locator('.score-paper')
+  const reset = page.getByRole('button', { name: '恢复原始大小', exact: true })
+  for (const [width, safeTop] of [[390, 0], [1440, 0], [390, 24], [1440, 24]]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.evaluate(inset => document.documentElement.style.setProperty('--ui-safe-top', `${inset}px`), safeTop)
+    for (const immersive of [false, true]) {
+      if (immersive) await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
+      await paper.evaluate(element => {
+        const bounds = element.getBoundingClientRect()
+        element.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, clientX: bounds.x + 60, clientY: bounds.y + 60, bubbles: true, cancelable: true }))
+      })
+      await expect(reset).toBeVisible()
+      for (const scroll of [0, 200]) {
+        await page.evaluate(y => window.scrollTo(0, y), scroll)
+        const bounds = (await reset.boundingBox())!
+        const corner = (await page.locator('.reader-immersion-toggle').boundingBox())!
+        expect(bounds.x).toBeGreaterThanOrEqual(9)
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(corner.x)
+        expect(bounds.y).toBeGreaterThanOrEqual(safeTop)
+        if (!immersive) {
+          const header = (await page.locator('.reader-top-nav').boundingBox())!
+          expect(bounds.y).toBeGreaterThanOrEqual(header.y + header.height + 2)
+        }
+        // The upper edge must also receive pointer events, not hide under the header.
+        expect(await reset.evaluate(element => {
+          const r = element.getBoundingClientRect()
+          return document.elementFromPoint(r.x + r.width / 2, r.y + 1) === element
+        })).toBe(true)
+      }
+      await reset.click()
+      await expect(reset).toHaveCount(0)
+      if (immersive) await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
+    }
+  }
+})

@@ -907,8 +907,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   releaseNativeHairpins(systems)
   for(const system of activeSystems){releaseNativeTuplets(system);releaseNativeArcObstacles(system)}
   recordPart('relationsMs', relationsStarted)
-  // Single-note marks already belong to the measured note and its arc port.
-  // Dynamics and expression text clear relations outside that local stack.
+  // Inner marks already belong to the measured note and its arc port.
+  // Trills, dynamics and expression text clear relations outside that stack.
   for (const system of activeSystems) {
     if(!regionSystems.has(system))continue
     const regions = relationBounds.get(system) ?? []

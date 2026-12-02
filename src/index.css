@@ -1770,7 +1770,7 @@ main[data-reader-immersive] > .reader-top-nav { display: none; }
 main[data-reader-immersive] .reader-corner-controls { top: var(--ui-safe-top); }
 .score-reader-page .score-zoom-actions {
   left: max(9px, calc((100vw - var(--ui-content-width)) / 2), env(safe-area-inset-left));
-  top: calc(var(--ui-safe-top) + var(--reader-toolbar-height, var(--ui-control-size)) + 1px);
+  top: calc(var(--ui-page-top) + var(--reader-toolbar-height, var(--ui-control-size)) + 7px);
 }
 main[data-reader-immersive] .score-zoom-actions { top: var(--ui-safe-top); }
 
