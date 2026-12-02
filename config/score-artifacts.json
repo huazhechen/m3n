@@ -638,6 +638,16 @@
       "sourceSha256": "6be6fd27630088f390174c1811f6efff95684243d511c2e20d24507825d2424c",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "28be19075defe40bd60e9ebbe06853ab480aeb223873d270c00b537b0397287a"
+    },
+    "src/scores/kiss_the_rain_01.m3n": {
+      "sourceSha256": "b21fdaf660d84d7fe375391e13199f52e910fcf39189fdb2b5390700b3bc7453",
+      "font": "NotoSansSC-library.ttf",
+      "fontSha256": "28be19075defe40bd60e9ebbe06853ab480aeb223873d270c00b537b0397287a"
+    },
+    "src/scores/tian_e_hu_01.m3n": {
+      "sourceSha256": "a4815f35274e091ceb8057d1d2b0c00c28c17de01845762b26015636d84457d2",
+      "font": "NotoSansSC-library.ttf",
+      "fontSha256": "28be19075defe40bd60e9ebbe06853ab480aeb223873d270c00b537b0397287a"
     }
   }
 }
