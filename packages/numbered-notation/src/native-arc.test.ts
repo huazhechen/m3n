@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { nativeStyle } from './native-style.js'
-import { nativeArcSlice } from './native-curve.js'
+import { nativeArcSlice, nativeRibbonClearance, nativeRibbonRange } from './native-curve.js'
 import { nativeTiePortTop } from './native-note-metrics.js'
 import { cacheNativeArcObstacles, releaseNativeArcObstacles, nativeArcGeometry, nativeArcPath } from './native-arc.js'
 import { layoutNativeScore } from './native-layout.js'
@@ -59,7 +59,7 @@ describe('native musical arc geometry', () => {
     expect(system.lanes[0]!.top).toBeCloseTo(arc.top)
   })
 
-  it('continues across systems with curved, tapered ribbons on every fragment', () => {
+  it('cuts cross-system slurs at horizontal, full-thickness continuation edges', () => {
     const layout = layoutNativeScore(parseM3NDocument('{2/4}\nN: {lg}1 2 | {br}3 4 | {br}5 6{/} |||'), options)
     expect(layout.systems).toHaveLength(3)
     const relation = layout.relations[0]!
@@ -68,10 +68,23 @@ describe('native musical arc geometry', () => {
       const left = nativeArcSlice(arc.commands, arc.left)!
       const right = nativeArcSlice(arc.commands, arc.right)!
       const middle = nativeArcSlice(arc.commands, (arc.left + arc.right) / 2)!
-      expect(middle.top).toBeLessThan(Math.min(left.top, right.top) - 4)
-      expect(left.bottom - left.top).toBeCloseTo(0)
-      expect(right.bottom - right.top).toBeCloseTo(0)
-      expect(middle.bottom - middle.top).toBeCloseTo(24 * .09)
+      expect(left.bottom - left.top).toBeCloseTo(index === 0 ? 0 : 24 * .09)
+      expect(right.bottom - right.top).toBeCloseTo(index === 2 ? 0 : 24 * .09)
+      if (index === 0) {
+        expect(right.top).toBeLessThan(left.top - 4)
+        const end = arc.commands[1]!
+        if (end.op !== 'C') throw new Error('expected outgoing half curve')
+        expect(end.cy2).toBe(end.y)
+      } else if (index === 2) {
+        expect(left.top).toBeLessThan(right.top - 4)
+        const start = arc.commands[0]!, end = arc.commands[1]!
+        if (start.op !== 'M' || end.op !== 'C') throw new Error('expected incoming half curve')
+        expect(end.cy1).toBe(start.y)
+      } else {
+        expect(middle.top).toBeLessThan(left.top)
+        expect(left.top).toBeCloseTo(right.top)
+        expect(middle.bottom - middle.top).toBeCloseTo(24 * .09)
+      }
       expect(arc.height).toBeGreaterThan(9.9)
       expect(arc.commands.at(-1)?.op).toBe('Z')
       expect(nativeArcPath(arc)).not.toMatch(/NaN|Infinity/)
@@ -80,6 +93,22 @@ describe('native musical arc geometry', () => {
       expect(system.lanes[0]!.top).toBeCloseTo(-placed.ink.top)
       expect(system.lanes[0]!.top).toBeGreaterThanOrEqual(arc.top - .001)
     }
+  })
+
+  it.each([320, 540, 720])('separates an incoming phrase from a same-note tie at %spx', width => {
+    const layout = layoutNativeScore(parseM3NDocument(
+      '{4/4}\nN: {lg}1 2 3 4 | {br}5^~ (5){/} (6 7 1e) |||',
+    ), { width, paged: false, pageMargin: 0 })
+    const system = layout.systems[1]!
+    const slur = layout.relations.find(relation => relation.kind === 'slur')!
+    const tie = layout.relations.find(relation => relation.kind === 'tie')!
+    const outer = system.relationLayout!.get(slur)!.arc!
+    const inner = system.relationLayout!.get(tie)!.arc!
+    const entry = nativeArcSlice(outer.commands, outer.left)!
+    expect(entry.bottom - entry.top).toBeCloseTo(2.16)
+    expect(nativeRibbonClearance(outer, inner, 2, 1e-6)).toBeLessThanOrEqual(1e-5)
+    const tieStart = nativeArcSlice(inner.commands, inner.left)!
+    expect(tieStart.bottom - tieStart.top).toBeCloseTo(0)
   })
 
   it('uses independent flatter and thinner ties without inheriting an adjacent phrase slur', () => {
@@ -137,12 +166,13 @@ describe('native musical arc geometry', () => {
       expect(ink.left).toBeGreaterThanOrEqual(-.001)
       expect(ink.right).toBeLessThanOrEqual(width + .001)
       const center = nativeArcSlice(arc!.commands, (arc!.left + arc!.right) / 2)!
-      expect(center.top).toBeCloseTo(ink.top, 5)
-      expect(center.bottom - center.top).toBeCloseTo(2.16)
+      expect(nativeRibbonRange(arc!, arc!.left, arc!.right)!.top).toBeCloseTo(ink.top, 5)
+      expect(center.bottom - center.top).toBeGreaterThan(0)
+      expect(center.bottom - center.top).toBeLessThanOrEqual(2.16 + 1e-6)
     }
   })
 
-  it('keeps curved intermediate segments when a long slur crosses a page boundary', () => {
+  it('keeps full-thickness continuations inside the page across page boundaries', () => {
     const measures = Array.from({ length: 20 }, (_, index) => `${index ? '{br}' : '{lg}'}1 2 3 4${index === 19 ? '{/} |||' : ' |'}`).join(' ')
     const layout = layoutNativeScore(parseM3NDocument(`{4/4}\nN: ${measures}`), { width: 320, paged: true, pageMargin: 0 })
     expect(layout.pages.length).toBeGreaterThan(1)
@@ -151,8 +181,13 @@ describe('native musical arc geometry', () => {
       const { arc, ink } = system.relationLayout!.get(slur)!
       const midpoint = nativeArcSlice(arc!.commands, (arc!.left + arc!.right) / 2)!
       const start = nativeArcSlice(arc!.commands, arc!.left)!
-      expect(midpoint.top).toBeLessThan(start.top - 4)
-      expect(start.bottom - start.top).toBeCloseTo(0)
+      const closing = system === layout.systems.at(-1)
+      const opening = system === layout.systems[0]
+      expect(start.bottom - start.top).toBeCloseTo(opening ? 0 : 2.16)
+      if (!opening && !closing) {
+        expect(midpoint.top).toBeLessThan(start.top)
+        expect(midpoint.bottom - midpoint.top).toBeCloseTo(2.16)
+      }
       const lane = system.lanes.find(lane => lane.id === 'melody')!
       expect(lane.y + ink.top).toBeGreaterThanOrEqual(-.001)
       expect(lane.y + ink.bottom).toBeLessThanOrEqual(page.height + .001)

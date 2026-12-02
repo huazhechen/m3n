@@ -60,19 +60,58 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   const left = firstHere ? relation.first.x : system.arcContinuationLeft ?? Math.min(...members.map(glyph => glyph.x - (glyph.musicLeft ?? glyph.left)))
   const right = lastHere ? relation.last.x : system.measures.at(-1)!.end
   const complete = firstHere && lastHere
-  // Like the staff renderer, each broken slur segment is a complete tapered
-  // Bezier bow, including intermediate systems. Scale its rise to this local
-  // span, rather than drawing a fixed hook followed by a horizontal strip.
+  // Scale the rise to this local span. A broken phrase retains its open
+  // continuation edge instead of acquiring another note-shaped endpoint.
   const localSpan = Math.max(0, right - left)
   const height = complete ? automaticHeight(relation)
     : relation.kind === 'slur' ? Math.min((nativeStyle.music * .7), (nativeStyle.music * .2) + nativeStyle.music * .09 * Math.sqrt(localSpan / nativeStyle.music))
       : Math.min((nativeStyle.music * .3), (nativeStyle.music * .3) * Math.sqrt(localSpan / (nativeStyle.music * 3)))
-  // Every fragment is a tapered bow. Ties use a flatter, thinner profile and
+  // Complete arcs and ties use tapered bows. Ties have a flatter, thinner profile and
   // never inherit a neighbouring slur's phrase height or a horizontal band.
   const run = localSpan / 4, outer = height * 4 / 3, inner = Math.max(0, height - thickness) * 4 / 3
   commands = [{ op: 'M', x: left, y: port },
     { op: 'C', cx1: left + run, cy1: port - outer, cx2: right - run, cy2: port - outer, x: right, y: port },
     { op: 'C', cx1: right - run, cy1: port - inner, cx2: left + run, cy2: port - inner, x: left, y: port }, { op: 'Z' }]
+  if (!complete && relation.kind === 'slur') {
+    // Exact halves of the same cubic bow: a real note tapers to a point;
+    // the cut at the apex has full ribbon thickness and a horizontal tangent.
+    const upper = port - height, lower = upper + thickness
+    if (firstHere) commands = [
+      { op: 'M', x: left, y: port },
+      { op: 'C', cx1: left + localSpan / 4, cy1: port - height * 2 / 3,
+        cx2: left + localSpan * 5 / 8, cy2: upper, x: right, y: upper },
+      { op: 'L', x: right, y: lower },
+      { op: 'C', cx1: left + localSpan * 5 / 8, cy1: lower,
+        cx2: left + localSpan / 4, cy2: port - (height - thickness) * 2 / 3, x: left, y: port },
+      { op: 'Z' },
+    ]
+    else if (lastHere) commands = [
+      { op: 'M', x: left, y: upper },
+      { op: 'C', cx1: left + localSpan * 3 / 8, cy1: upper,
+        cx2: left + localSpan * 3 / 4, cy2: port - height * 2 / 3, x: right, y: port },
+      { op: 'C', cx1: left + localSpan * 3 / 4, cy1: port - (height - thickness) * 2 / 3,
+        cx2: left + localSpan * 3 / 8, cy2: lower, x: left, y: lower },
+      { op: 'L', x: left, y: upper }, { op: 'Z' },
+    ]
+    else {
+      // A middle system keeps a gentle bow, with open, horizontal tangents
+      // at both margins rather than two new tapered note attachments.
+      const bend = height / 4, middle = (left + right) / 2
+      commands = [
+        { op: 'M', x: left, y: upper + bend },
+        { op: 'C', cx1: left + localSpan / 6, cy1: upper + bend,
+          cx2: left + localSpan / 3, cy2: upper, x: middle, y: upper },
+        { op: 'C', cx1: left + localSpan * 2 / 3, cy1: upper,
+          cx2: right - localSpan / 6, cy2: upper + bend, x: right, y: upper + bend },
+        { op: 'L', x: right, y: lower + bend },
+        { op: 'C', cx1: right - localSpan / 6, cy1: lower + bend,
+          cx2: left + localSpan * 2 / 3, cy2: lower, x: middle, y: lower },
+        { op: 'C', cx1: left + localSpan / 3, cy1: lower,
+          cx2: left + localSpan / 6, cy2: lower + bend, x: left, y: lower + bend },
+        { op: 'Z' },
+      ]
+    }
+  }
   // An interior note only needs to clear the ribbon at its actual horizontal
   // footprint. Its height must not become a new endpoint for the whole arc.
   const slicer = prepareNativeArc(commands)
