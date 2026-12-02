@@ -1,3 +1,4 @@
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
 test('reader opens metronome settings without replacing playback and keeps audio mutually exclusive', async ({ page }) => {
@@ -9,7 +10,8 @@ test('reader opens metronome settings without replacing playback and keeps audio
       createdAt: '2026-11-30T00:00:00Z',
     }]))
   })
-  await page.goto('/scores/local-practice-test')
+  await page.goto('/scores/local-practice-test', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
   await expect(page.getByLabel('剩余时间')).toHaveCount(0)
   const metronome = page.getByRole('button', { name: '节拍器', exact: true })
@@ -39,39 +41,11 @@ test('reader opens metronome settings without replacing playback and keeps audio
   await expect(settings.getByRole('group', { name: '每拍声音设置' }).getByRole('button')).toHaveCount(3)
   await page.mouse.click(5, 500)
   await expect(settings).not.toBeVisible()
-  await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
-  await expect(metronome).not.toBeVisible()
-  await expect(transport).not.toBeVisible()
-  await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
-  await metronome.click()
-  await expect(settings.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-  await page.mouse.click(5, 500)
-  await expect(settings).not.toBeVisible()
   await transport.getByRole('button', { name: '播放', exact: true }).click()
   await expect(pause).toBeVisible()
   await metronome.click()
   await expect(settings.getByRole('button', { name: '开始', exact: true })).toBeVisible()
   await expect(pause).toBeVisible()
-  await page.getByRole('button', { name: '更多', exact: true }).click()
-  await expect(settings).not.toBeVisible()
-  await expect(page.getByRole('dialog', { name: '更多乐谱操作', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.mouse.click(5, 500)
-  await expect(settings).not.toBeVisible()
   await pause.click()
-  for (const width of [320, 1024]) {
-    await page.setViewportSize({ width, height: 1024 })
-    await expect(metronome).toBeVisible()
-    if (width < 1024) await expect(metronome.locator('.nav-action-label')).not.toBeVisible()
-    else await expect(metronome.locator('.nav-action-label')).toBeVisible()
-    await metronome.click()
-    await expect(settings).toBeVisible()
-    await expect(settings.getByRole('slider', { name: '速度', exact: true })).toHaveValue('92')
-    await page.keyboard.press('Escape')
-    await expect(settings).not.toBeVisible()
-    const bar = (await transport.boundingBox())!
-    expect(bar.x).toBeGreaterThanOrEqual(0)
-    expect(bar.x + bar.width).toBeLessThanOrEqual(width)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  }
 })

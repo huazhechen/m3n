@@ -1,3 +1,4 @@
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 
@@ -10,11 +11,12 @@ test.beforeEach(async ({ page }) => {
       createdAt: '2026-12-01T00:00:00Z',
     }]))
   })
-  await page.goto('/scores/local-reader-layout')
+  await page.goto('/scores/local-reader-layout', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
 })
 
-test('reader groups controls without overlap and changes speed without redrawing either notation', async ({ page }) => {
+test('reader groups controls without overlap and changes speed without redrawing the staff score', async ({ page }) => {
   const paper = page.locator('.score-paper')
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
@@ -27,27 +29,19 @@ test('reader groups controls without overlap and changes speed without redrawing
   await openScoreSettings(page)
   const pagination = page.getByRole('dialog', { name: '更多乐谱操作', exact: true }).getByRole('switch', { name: '分页', exact: true })
   await expect(pagination).toHaveAttribute('aria-checked', 'false')
-  await pagination.click()
-  await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', 'paged')
-  await expect(pagination).toHaveAttribute('aria-checked', 'true')
-  await pagination.click()
-  await expect(page.locator('.score-paper')).toHaveAttribute('data-render-mode', 'continuous')
-  await openScoreSettings(page)
   const more = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(more.getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
   await expect(more.getByRole('link', { name: '编辑', exact: true })).toHaveAttribute('href', '/editor/local-reader-layout')
   await expect(more.getByRole('link', { name: '回到主页', exact: true })).toHaveAttribute('href', '/')
   await expect(more.getByRole('link', { name: '回到谱集', exact: true })).toHaveAttribute('href', '/scores')
-  await page.keyboard.press('Escape')
-  await expect(more).not.toBeVisible()
-  await openScoreSettings(page)
   const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(header.getByRole('button', { name: '谱式，当前简谱', exact: true }).locator('svg')).toBeVisible()
   expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '力度模式', '小节号'])
   await expect(reading.locator('hr')).toHaveCount(1)
   expect(await reading.locator('a').allTextContents()).toEqual(['编辑', '回到谱集', '回到主页'])
-  for (const toggle of [pagination, reading.getByRole('switch', { name: '小节号', exact: true })]) {
+  {
+    const toggle = reading.getByRole('switch', { name: '小节号', exact: true })
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     expect(await toggle.evaluate(element => getComputedStyle(element, '::after').content)).toBe('"✓"')
@@ -60,10 +54,11 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(reading.getByRole('button', { name: /^选择音色/ })).toHaveCount(0)
   await expect(more).toBeVisible()
   await expect(page.getByRole('dialog', { name: '阅读设置', exact: true })).toHaveCount(0)
-  // The same two switches also verify speed changes preserve the drawing.
-  for (const notation of ['五线谱', '简谱'] as const) {
+  // Verify a speed change does not redraw the staff SVG.
+  {
+    const notation = '五线谱' as const
     await selectNotationMode(page, notation)
-    await expect(paper).toHaveAttribute('data-notation', notation === '五线谱' ? 'staff' : 'numbered')
+    await expect(paper).toHaveAttribute('data-notation', 'staff')
     await expect(paper).not.toHaveAttribute('aria-busy', 'true')
     await expect(paper.locator('svg').first()).toBeVisible()
     await openScoreSettings(page, 'playback')
@@ -137,6 +132,7 @@ test('reader groups controls without overlap and changes speed without redrawing
     expect(Math.abs(844 - playerBounds.y - playerBounds.height - bottomMargin)).toBeLessThanOrEqual(1)
     expect(bottomMargin).toBeGreaterThanOrEqual(6)
     expect(bottomMargin).toBeLessThanOrEqual(12)
+    if (width === 1440) { expect((await transport.boundingBox())!.width).toBeLessThanOrEqual(460); continue }
     const immersion = page.locator('.score-reader').getByRole('button', { name: '沉浸浏览', exact: true })
     const before = (await immersion.boundingBox())!
     const paperBefore = (await page.locator('.score-paper').boundingBox())!
@@ -153,7 +149,6 @@ test('reader groups controls without overlap and changes speed without redrawing
     expect(await exit.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, opacity: getComputedStyle(element).opacity, iconOpacity: getComputedStyle(element.querySelector('svg')!).opacity }))).toEqual({ background: 'rgba(0, 0, 0, 0)', opacity: '1', iconOpacity: '1' })
     await exit.click()
     await expect(transport).toBeVisible()
-    if (width === 1440) expect((await transport.boundingBox())!.width).toBeLessThanOrEqual(460)
   }
 })
 

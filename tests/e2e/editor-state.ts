@@ -1,9 +1,9 @@
-import { expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 export async function waitForEditor(page: Page, allowRenderError = false) {
-  const paper = page.locator('.score-paper')
-  await expect(page.locator(allowRenderError ? '.score-paper svg, .render-message' : '.score-paper svg').first()).toBeAttached({ timeout: 30_000 })
-  await expect(page.getByRole('status', { name: '乐谱分析状态' })).toHaveCount(0)
-  await expect(paper).not.toHaveAttribute('aria-busy', 'true')
-  await expect(page.locator('.playback-loading-dialog[open]')).toHaveCount(0)
+  const drawing = allowRenderError ? '.score-paper svg, .render-message' : '.score-paper svg'
+  await page.waitForFunction(drawing =>
+    document.querySelector(drawing) !== null
+    && document.querySelector('.score-paper[aria-busy="true"], .editor-analysis-status, .playback-loading-dialog[open]') === null,
+  drawing, { timeout: 30_000 })
 }

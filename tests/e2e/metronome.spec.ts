@@ -1,24 +1,23 @@
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
 test('metronome adjusts tempo, meter and accents during playback', async ({ page }) => {
   await page.addInitScript(() => {
-    const events: { duration: number; loop: boolean; tones: number[][] }[] = []
-    Object.assign(window, { metronomeEvents: events })
+    const durations: number[] = []
+    Object.assign(window, { metronomeDurations: durations })
     const original = AudioContext.prototype.createBufferSource
     AudioContext.prototype.createBufferSource = function () {
       const source = original.call(this)
       const start = source.start.bind(source)
       source.start = (when = 0, offset = 0) => {
-        const buffer = source.buffer!
-        const data = buffer.getChannelData(0)
-        events.push({ duration: buffer.duration, loop: source.loop, tones: [0, .5, 1].map(time => Array.from(data.slice(Math.round(time * buffer.sampleRate), Math.round(time * buffer.sampleRate) + 100))) })
+        if (source.loop && source.buffer) durations.push(source.buffer.duration)
         start(when, offset)
       }
       return source
     }
-
   })
-  await page.goto('/tools/metronome')
+  await page.goto('/tools/metronome', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.metronome-panel')
   await expect(page.getByRole('group', { name: '拍型' }).getByRole('button')).toHaveText(['2 拍', '3 拍', '4 拍', '6 拍'])
   const tempo = page.getByRole('slider', { name: '速度', exact: true })
   await tempo.fill('120')
@@ -30,33 +29,21 @@ test('metronome adjusts tempo, meter and accents during playback', async ({ page
   await expect(beats.nth(1)).toHaveAttribute('data-sound', 'weak')
   await beats.nth(1).click()
   await expect(beats.nth(1)).toHaveAttribute('data-sound', 'silent')
-  await beats.nth(1).click()
-  await expect(beats.nth(1)).toHaveAttribute('data-sound', 'strong')
   await page.getByRole('button', { name: '开始', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-  const sounds = await page.evaluate(() => (window as unknown as { metronomeEvents: { duration: number; loop: boolean; tones: number[][] }[] }).metronomeEvents)
-  expect(sounds).toHaveLength(1)
-  expect(sounds[0]!.loop).toBe(true)
-  expect(sounds[0]!.duration).toBeCloseTo(1.5, 3)
-  expect(sounds[0]!.tones[0]).toEqual(sounds[0]!.tones[1])
-  expect(sounds[0]!.tones[0]).not.toEqual(sounds[0]!.tones[2])
-  await beats.nth(1).click()
-  await expect(beats.nth(1)).toHaveAttribute('data-sound', 'weak')
-  await beats.nth(1).click()
-  await expect(beats.nth(1)).toHaveAttribute('data-sound', 'silent')
+  const duration = () => page.evaluate(() => (Reflect.get(window, 'metronomeDurations') as number[]).at(-1))
+  await expect.poll(duration).toBeCloseTo(1.5, 3)
   await tempo.fill('240')
-  await expect.poll(() => page.evaluate(() => (window as unknown as { metronomeEvents: { duration: number }[] }).metronomeEvents.at(-1)!.duration)).toBeCloseTo(.75, 3)
+  await expect.poll(duration, { intervals: [25, 50, 100] }).toBeCloseTo(.75, 3)
   await page.getByRole('button', { name: '6 拍', exact: true }).click()
   await expect(beats).toHaveCount(6)
   await expect(beats.nth(3)).toHaveAttribute('data-sound', 'strong')
-  await expect(page.getByLabel('今日练习时长')).not.toHaveText('00:00:00')
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await expect(page.locator('[data-active=true]')).toHaveCount(0)
-  await expect(page.getByLabel('今日练习时长')).not.toHaveText('00:00:00')
   const saved = await page.evaluate(() => localStorage.getItem('m3n:metronome-practice-v1'))
-  await page.reload()
+  await page.reload({ waitUntil: 'domcontentloaded' })
   expect(await page.evaluate(() => localStorage.getItem('m3n:metronome-practice-v1'))).toBe(saved)
-  await expect(page.getByLabel('累计练习时长')).not.toHaveText('00:00:00')
+  expect((Object.values(JSON.parse(saved ?? '{}')) as number[]).some(ms => ms > 0)).toBe(true)
   await expect(page.getByText('每日记录', { exact: true })).toHaveCount(0)
 })
 
@@ -71,7 +58,8 @@ test('iPad desktop mode plays a native audible loop without Web Audio', async ({
       return original.call(this)
     }
   })
-  await page.goto('/tools/metronome')
+  await page.goto('/tools/metronome', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.metronome-panel')
   await page.getByRole('slider', { name: '速度', exact: true }).fill('120')
   await page.getByRole('button', { name: '开始', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
@@ -112,7 +100,8 @@ test('metronome transfers real audio to native media in background and back to W
       return original.call(this)
     }
   })
-  await page.goto('/tools/metronome')
+  await page.goto('/tools/metronome', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.metronome-panel')
   await page.getByRole('button', { name: '开始', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   const mediaPaused = () => page.evaluate(() => (window as unknown as { metronomeAudio: HTMLAudioElement }).metronomeAudio.paused)

@@ -10,7 +10,7 @@ const mode = process.argv[2] ?? 'full'
 if (!['full', 'ci', 'tools', 'browser', 'e2e', 'integration', 'non-e2e', 'offline'].includes(mode)) throw new Error(`Unknown verification mode: ${mode}`)
 
 const target = 120
-const performanceTarget = mode === 'full' ? 100 : target
+const performanceTarget = mode === 'full' ? 100 : mode === 'e2e' ? 60 : target
 const started = performance.now()
 const stages = []
 let complete = false
@@ -74,7 +74,7 @@ async function e2eChecks({ files = e2eFiles(), port = process.env.M3N_E2E_PORT ?
   const env = { M3N_E2E_SKIP_BUILD: '1', M3N_E2E_LOW_MEMORY: '1',
     M3N_E2E_PORT: String(port), M3N_E2E_OUTPUT_DIR: output, NODE_OPTIONS: '--max-old-space-size=128' }
   if (!skipBuild) {
-    if (!packagesReady) await npm('build:packages')
+    if (!packagesReady) await npm('build:packages', ['--', '--emit-only'])
     await run(process.execPath, ['tools/build-web.mjs', '--outDir', output], { VITE_BASE_URL: '/', M3N_E2E_FIXTURES: '1' })
   }
   // One worker, fresh contexts; the 3 GB aggregate guard covers native caches.
@@ -113,28 +113,17 @@ async function verify() {
     // Both test lanes start only after package outputs and static checks pass.
     const port = process.env.M3N_E2E_PORT ?? '4173'
     const output = `.tmp/playwright-dist-${port}`
-    const files = e2eFiles()
-    const tailFile = file => file === 'guide-example.spec.ts'
-    // Build one immutable preview shared by the two serial E2E queues.
-    const webReady = run(process.execPath, ['tools/build-web.mjs', '--outDir', output], { VITE_BASE_URL: '/', M3N_E2E_FIXTURES: '1' })
     await parallel([
       async () => {
-        // Release the unit worker before type checking; its module transforms
-        // otherwise compete with both the web build and initial browser loads.
+        // Release the unit worker before type checking and browser audits.
         await unitChecks()
         await parallel([typecheck, async () => {
           await nodeTests(['tools/builtin-pdf-font.test.mjs'])
           await integrationChecks()
-          await webReady
-          await parallel([() => toolChecks(false), () => e2eChecks({
-            files: files.filter(tailFile), port: Number(port) + 1, output, skipBuild: true,
-          })])
+          await toolChecks(false)
         }])
       },
-      async () => {
-        await webReady
-        await e2eChecks({ files: files.filter(file => !tailFile(file)), port, output, skipBuild: true })
-      },
+      () => e2eChecks({ port, output, packagesReady: true, skipBuild: false }),
     ])
   } else {
     await basicChecks()

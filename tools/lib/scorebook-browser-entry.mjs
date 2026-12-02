@@ -4,15 +4,10 @@ import { join } from 'node:path'
 export function scorebookBrowserEntry(root) {
   const exports = [
     ['*', 'tools/scorebook-layout.mjs'],
-    ['default as parityPlan', 'config/scorebook/editorial-plan.json'],
     ['buildOnlineScorebook', 'src/lib/online-scorebook.ts'],
-    ['probeWidthCandidates, chooseBestWidth, widthCandidates, optimizeScorebook, refineSharedWidths', 'packages/numbered-notation/dist/layout/index.js'],
-    ['chooseNumberedScoreWidth, chooseStaffScoreWidth, renderScoreInto', 'src/lib/render-score.ts'],
+    ['renderScoreInto', 'src/lib/render-score.ts'],
     ['parseM3NDocument, scoreEventIds', 'packages/notation/dist/index.js'],
-    ['measureNumberedWidth', 'packages/numbered-notation/dist/width-measurement.mjs'],
-    ['NumberedLayoutTask, NumberedTextMeasurementCache, NumberedNotationScore, prepareNumberedNotationFonts', 'packages/numbered-notation/dist/index.js'],
-    ['search as benchmarkNumberedSearch', 'tools/numbered-spacing-layout.mjs'],
-    ['search as staffSearch', 'tools/staff-width-layout.mjs'],
+    ['NumberedNotationScore, prepareNumberedNotationFonts', 'packages/numbered-notation/dist/index.js'],
     ['inspectScorePages', 'packages/numbered-notation/dist/audit/index.mjs'],
     ['compactPage', 'tools/scorebook-compact-layout.mjs'],
     ['describeAccessibleScore', 'src/lib/score-accessibility.ts'],

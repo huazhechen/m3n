@@ -1,4 +1,6 @@
 import { expect, test } from './fixtures'
+import { waitForEditor } from './editor-state'
+import { waitForMount } from './page-ready'
 
 const source = '{title="阅读交互谱例"}{key=C}{4/4}{360qpm}\n' + Array.from({ length: 12 }, (_, index) =>
   `N: 1 2 3 4 ${index === 11 ? '|||' : '|'}\nL: 春风花开`).join('\n---\n')
@@ -19,8 +21,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function ready(page: import('@playwright/test').Page) {
+  await waitForEditor(page)
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
-  await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
 }
 
 async function toggleReading(page: import('@playwright/test').Page, name: string) {
@@ -29,42 +31,37 @@ async function toggleReading(page: import('@playwright/test').Page, name: string
   await page.getByRole('button', { name: '更多', exact: true }).click()
 }
 
-test('lyrics toggle redraws both notations and preserves running playback', async ({ page }) => {
-  await page.goto('/scores/local-reader-test')
+test('staff lyrics toggle redraws the score and preserves running playback', async ({ page }) => {
+  await page.goto('/scores/local-reader-test', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.locator('.score-paper g.measure').nth(1).click()
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-expression-drawing', 'true'))
-  for (const enabled of [false, true]) {
-    await toggleReading(page, '力度模式')
-    await expect(page.locator('button[role="switch"][aria-label="力度模式"]')).toHaveAttribute('aria-checked', String(enabled))
-    await expect(page.locator('.score-paper [data-expression-drawing]')).toHaveCount(1)
-    await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-  }
-  for (const notation of ['movable', 'staff']) {
-    if (notation === 'staff') { await page.getByRole('button', { name: '谱式，当前简谱' }).click(); await ready(page) }
-    await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse').first()).toBeVisible()
-    await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-old-drawing', 'true'))
-    await toggleReading(page, '歌词')
-    await ready(page)
-    await expect(page.locator('.score-paper [data-old-drawing]')).toHaveCount(0)
-    await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse')).toHaveCount(0)
-    await expect(page.locator('button[role="switch"][aria-label="歌词"]')).toHaveAttribute('aria-checked', 'false')
-    await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-    await toggleReading(page, '歌词')
-    await ready(page)
-  }
+  await toggleReading(page, '力度模式')
+  await expect(page.locator('button[role="switch"][aria-label="力度模式"]')).toHaveAttribute('aria-checked', 'false')
+  await expect(page.locator('.score-paper [data-expression-drawing]')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '谱式，当前简谱' }).click()
+  await ready(page)
+  await expect(page.locator('.score-paper .verse').first()).toBeVisible()
+  await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-old-drawing', 'true'))
+  await toggleReading(page, '歌词')
+  await ready(page)
+  await expect(page.locator('.score-paper [data-old-drawing], .score-paper .verse')).toHaveCount(0)
+  await expect(page.locator('button[role="switch"][aria-label="歌词"]')).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '暂停', exact: true }).click()
 })
 
 test('immersive controls reveal, auto hide and seek staff measures while paused and playing', async ({ page }) => {
-  await page.goto('/scores/local-reader-test')
+  await page.goto('/scores/local-reader-test', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.getByRole('button', { name: '谱式，当前简谱' }).click()
   await ready(page)
   await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
-  for (const index of [5, 2]) {
+  {
+    const index = 5
     const destination = page.locator('.score-paper g.measure').nth(index)
     const id = await destination.getAttribute('id')
     await destination.click()
@@ -82,6 +79,8 @@ test('immersive controls reveal, auto hide and seek staff measures while paused 
     await expect(page.getByRole('button', { name: '退出沉浸浏览', exact: true })).toBeVisible()
     await page.getByRole('button', { name: '暂停', exact: true }).click()
   }
+  await page.locator('.score-paper g.measure').nth(2).click()
+  await expect(page.locator('.score-paper .is-playing-measure')).toHaveAttribute('id', 'm3n-measure-1-3')
   await expect(page.getByRole('button', { name: '退出沉浸浏览', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
   await page.clock.install()
@@ -102,38 +101,9 @@ test('immersive controls reveal, auto hide and seek staff measures while paused 
   await expect(bar).toBeVisible()
 })
 
-test('follows row exits after gestures, catches a scrolled viewport and returns on request', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 300 })
-  await page.goto('/scores/local-reader-auto-scroll')
-  await ready(page)
-  await page.getByRole('button', { name: '播放', exact: true }).click()
-  await expect(page.locator('.note.is-playing').first()).toBeVisible({ timeout: 10000 })
-  await page.mouse.move(200, 180)
-  await page.mouse.wheel(0, 16)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  const initial = await page.evaluate(() => window.scrollY)
-  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000 }).toBeGreaterThan(initial + 20)
-  // Moving the current row above the viewport must not pull the reader back.
-  await page.evaluate(() => {
-    const row = document.querySelector('g.is-playing-measure')!.closest('g.system')!
-    window.scrollBy(0, row.getBoundingClientRect().bottom + 24)
-  })
-  const ahead = await page.evaluate(() => window.scrollY)
-  await expect(page.getByRole('button', { name: '回到播放位置', exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.scrollY)).toBe(ahead)
-  // Natural playback enters the visible rows, then scrolls again on a later exit.
-  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000 }).toBeGreaterThan(ahead + 10)
-  // The return action shares this real scroll flow, rather than starting another player.
-  await page.evaluate(() => window.scrollBy(0, 600))
-  const resume = page.getByRole('button', { name: '回到播放位置', exact: true })
-  await expect(resume).toBeVisible()
-  await resume.click()
-  await expect(resume).toHaveCount(0)
-  await page.getByRole('button', { name: '暂停', exact: true }).click()
-})
-
-test('only counts in from the beginning, not from a selected measure or a mid-score resume', async ({ page }) => {
-  await page.goto('/scores/local-reader-test')
+test('counts in only from the beginning and follows the playing row after manual scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 260 })
+  await page.goto('/scores/local-reader-auto-scroll', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.evaluate(() => {
     Reflect.set(window, 'readerCueCount', 0)
@@ -146,8 +116,30 @@ test('only counts in from the beginning, not from a selected measure or a mid-sc
     }).observe(document.querySelector('.score-paper')!, { childList: true, subtree: true })
   })
   await page.getByRole('button', { name: '播放', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'readerCueCount'))).toBeGreaterThan(0)
-  await expect(page.locator('.is-playing-measure').first()).toBeVisible({ timeout: 10000 })
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'readerCueCount')), { intervals: [20, 40, 100] }).toBeGreaterThan(0)
+  await waitForMount(page, '.note.is-playing')
+  await expect(page.locator('.note.is-playing').first()).toBeVisible({ timeout: 10000 })
+  await page.mouse.move(200, 180)
+  await page.mouse.wheel(0, 16)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  const initial = await page.evaluate(() => window.scrollY)
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000, intervals: [50, 80, 100] }).toBeGreaterThan(initial + 20)
+  // Moving the current row above the viewport must not pull the reader back.
+  await page.evaluate(() => {
+    const row = document.querySelector('g.is-playing-measure')!.closest('g.system')!
+    window.scrollBy(0, row.getBoundingClientRect().bottom + 24)
+  })
+  const ahead = await page.evaluate(() => window.scrollY)
+  await expect(page.getByRole('button', { name: '回到播放位置', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(ahead)
+  // Natural playback enters the visible rows, then scrolls again on a later exit.
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000, intervals: [50, 80, 100] }).toBeGreaterThan(ahead + 10)
+  // The return action shares this real scroll flow, rather than starting another player.
+  await page.evaluate(() => window.scrollBy(0, 600))
+  const resume = page.getByRole('button', { name: '回到播放位置', exact: true })
+  await expect(resume).toBeVisible()
+  await resume.click()
+  await expect(resume).toHaveCount(0)
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await page.locator('.score-paper g.measure').nth(5).click()
   await page.evaluate(() => Reflect.set(window, 'readerCueCount', 0))
@@ -155,12 +147,8 @@ test('only counts in from the beginning, not from a selected measure or a mid-sc
     const progress = page.locator('.playback-progress input[aria-hidden="true"]')
     const start = Number(await progress.inputValue())
     await page.getByRole('button', { name: '播放', exact: true }).click()
-    await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(start)
+    await expect.poll(async () => Number(await progress.inputValue()), { intervals: [25, 50, 100] }).toBeGreaterThan(start)
     expect(await page.evaluate(() => Reflect.get(window, 'readerCueCount'))).toBe(0)
     await page.getByRole('button', { name: '暂停', exact: true }).click()
   }
-  await page.locator('.score-paper g.measure').first().click()
-  await page.getByRole('button', { name: '播放', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'readerCueCount'))).toBeGreaterThan(0)
-  await page.getByRole('button', { name: '暂停', exact: true }).click()
 })

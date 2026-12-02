@@ -1,3 +1,4 @@
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
 test('guide examples play inline and share a persistent notation choice with the manual', async ({ page }) => {
@@ -5,7 +6,8 @@ test('guide examples play inline and share a persistent notation choice with the
   await page.setViewportSize({ width: 320, height: 844 })
   const archiveRequests: string[] = []
   page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) archiveRequests.push(request.url()) })
-  await page.goto('/?doc=guide')
+  await page.goto('/?doc=guide', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.doc-toc-toggle')
   const toggle = page.getByRole('button', { name: '目录', exact: true })
   const toggleBounds = (await toggle.boundingBox())!
   const icon = (await toggle.locator('svg').boundingBox())!
@@ -29,7 +31,6 @@ test('guide examples play inline and share a persistent notation choice with the
   await play.click()
   const pause = example.getByRole('button', { name: '暂停', exact: true })
   await expect(pause).toBeVisible()
-  await pause.click()
   const source = await example.getByLabel('M3N source').textContent()
   await selector.getByRole('button', { name: '五线谱', exact: true }).click()
   const papers = page.locator('.document-example .score-paper')

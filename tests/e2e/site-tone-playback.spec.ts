@@ -22,7 +22,7 @@ async function ready(page: Page) {
 
 test('download has progress, cancellation and retry on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
-  await page.goto('/scores/local-tone-test')
+  await page.goto('/scores/local-tone-test', { waitUntil: 'domcontentloaded' })
   // Hold the selected sample download before its response headers arrive.
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
@@ -53,6 +53,30 @@ test('download has progress, cancellation and retry on a narrow screen', async (
 
 async function auditFinalOutput(page: Page) {
   await page.addInitScript(() => {
+    localStorage.setItem('m3n:playback-tone', 'piano')
+    let inGesture = false
+    for (const type of ['click', 'pointerdown']) {
+      window.addEventListener(type, () => { inGesture = true }, true)
+      window.addEventListener(type, () => { inGesture = false })
+    }
+    const NativeContext = window.AudioContext
+    const contexts: AudioContext[] = []
+    const unlocked = new WeakSet<AudioContext>()
+    window.AudioContext = class extends NativeContext {
+      constructor(options?: AudioContextOptions) { super(options); contexts.push(this) }
+      resume() {
+        // Enforce the iOS gesture requirement even when desktop WebKit permits autoplay.
+        if (inGesture) unlocked.add(this)
+        if (!unlocked.has(this)) return Promise.reject(new Error('Audio was not unlocked by a user gesture'))
+        return super.resume()
+      }
+    }
+    Object.assign(window, {
+      interruptTestAudio: async () => {
+        for (const context of contexts) { await context.suspend(); unlocked.delete(context) }
+      },
+      testAudioStates: () => contexts.map(context => context.state),
+    })
     const NativeNode = window.AudioWorkletNode
     const audit = { peak: 0, rms: 0, limiters: 0, samples: 0 }
     Object.assign(window, { loudnessAudit: audit })
@@ -89,14 +113,14 @@ async function startAuditedPlayback(page: Page) {
   })
 }
 
-test('synth and piano stay audible and limit dense chords when switching the same player', async ({ page }) => {
+test('lazy piano unlocks on gestures, and piano and synth both produce limited audible output', async ({ page }) => {
   await auditFinalOutput(page)
-  await page.goto('/editor/local-tone-test')
+  await page.goto('/editor/local-tone-test', { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
   await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
   await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
-  for (const label of ['合成', '钢琴']) {
-    if (label !== '合成') { await selectTone(page, label); await ready(page) }
+  for (const label of ['钢琴', '合成']) {
+    if (label === '合成') { await selectTone(page, label); await ready(page) }
     await startAuditedPlayback(page)
     await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.05)
     await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').samples)).toBeGreaterThanOrEqual(25)
@@ -105,5 +129,12 @@ test('synth and piano stay audible and limit dense chords when switching the sam
     expect(dense.limiters).toBe(1)
     expect(dense.peak).toBeLessThanOrEqual(0.941)
     await page.getByRole('button', { name: '暂停', exact: true }).click()
+    if (label === '钢琴') {
+      await page.evaluate(() => Reflect.get(window, 'interruptTestAudio')())
+      await page.getByRole('button', { name: '播放', exact: true }).click()
+      await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'testAudioStates')())).toEqual(['running'])
+      await page.getByRole('button', { name: '暂停', exact: true }).click()
+    }
   }
 })

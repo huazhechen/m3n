@@ -1,8 +1,9 @@
 import { waitForEditor } from './editor-state'
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 
-test('staff preloads once without blocking numbered rendering, preserves width, locates source, highlights playback and keeps playback alive across modes and transposition', async ({ page }) => {
+test('staff preloads once, stays in sync during edits and playback, and recovers from module failure', async ({ page }) => {
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
   const staffModules = /\/(?:staff-score|staff-engine)[^/]*\.js$/
@@ -12,7 +13,7 @@ test('staff preloads once without blocking numbered rendering, preserves width, 
   try {
     const wasm: string[] = []
     page.on('request', request => { if (request.url().includes('.wasm')) wasm.push(request.url()) })
-    await page.goto('/editor')
+    await page.goto('/editor', { waitUntil: 'domcontentloaded' })
     await waitForEditor(page)
     const source = '{title="五线谱验证"}{key=D}{4/4}{360qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
     const tupletId = 'm3n-e-1' // First event in this synthetic score.
@@ -70,32 +71,21 @@ test('staff preloads once without blocking numbered rendering, preserves width, 
     expect(requests).toHaveLength(1)
     await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
-    await page.reload()
-    await expect(paper).toHaveAttribute('data-notation', 'staff')
-    await expect(paper.locator('g.staff').first()).toBeVisible()
+    await page.route(staffModules, route => route.abort())
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForMount(page, '.render-message')
+    await expect(page.locator('.render-message')).toBeVisible()
+    await selectNotationMode(page, '简谱')
+    await expect(page.locator('.score-paper svg[data-engine="m3n"]').first()).toBeVisible()
+    await expect(page.locator('.render-message')).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)
+    // Failed ESM imports remain in the browser module map. A reload starts a
+    // fresh module graph; switching notation alone cannot retry that URL.
+    await page.unroute(staffModules)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await selectNotationMode(page, '五线谱')
+    await waitForMount(page, '.score-paper g.staff')
+    await expect(page.locator('.score-paper g.staff').first()).toBeVisible()
+    await expect(page.locator('.render-message')).toHaveCount(0)
   } finally { release() }
-})
-
-test('a failed staff module permits numbered notation and recovers after reload', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('m3n:notation-mode', 'staff')
-    localStorage.setItem('m3n:local-scores', JSON.stringify([{
-      id: 'local-staff-retry', source: '{4/4}\nN: 1 2 3 4 |||', createdAt: '2026-01-01',
-    }]))
-  })
-  const staffModules = /\/(?:staff-score|staff-engine)[^/]*\.js$/
-  await page.route(staffModules, route => route.abort())
-  await page.goto('/scores/local-staff-retry')
-  await expect(page.locator('.render-message')).toBeVisible()
-  await selectNotationMode(page, '简谱')
-  await expect(page.locator('.score-paper svg[data-engine="m3n"]').first()).toBeVisible()
-  await expect(page.locator('.render-message')).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)
-  // Failed ESM imports remain in the browser module map. A reload starts a
-  // fresh module graph; switching notation alone cannot retry that URL.
-  await page.unroute(staffModules)
-  await page.reload()
-  await selectNotationMode(page, '五线谱')
-  await expect(page.locator('.score-paper g.staff').first()).toBeVisible()
-  await expect(page.locator('.render-message')).toHaveCount(0)
 })

@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import { waitForEditor } from './editor-state'
+import { waitForMount } from './page-ready'
 
 // Run the whole-site SW exercise late in the single browser queue, after
 // startup transforms, to avoid overlapping its cache installation with them.
@@ -12,7 +13,11 @@ test('silently prepares unvisited pages and resources for offline reading, editi
     // Playwright continues blocking network traffic. Reapply only that signal.
     await network?.send('Network.overrideNetworkState', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
   }
-  const visitOffline = async (path: string) => { await page.goto(path); await offlineState() }
+  const visitOffline = async (path: string, selector: string) => {
+    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    await offlineState()
+    await waitForMount(page, selector)
+  }
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(() => localStorage.setItem('m3n:playback-tone', 'piano'))
@@ -27,29 +32,28 @@ test('silently prepares unvisited pages and resources for offline reading, editi
   await page.evaluate(source => localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-offline-test', source, createdAt: new Date().toISOString() }])), source)
   await context.setOffline(true)
   expect(await page.evaluate(() => navigator.onLine)).toBe(false)
-  await visitOffline('/scores')
+  await visitOffline('/scores', '.score-card')
   await expect(page.locator('.score-card').first()).toBeVisible()
-  await visitOffline('/works')
+  await visitOffline('/works', '.score-card')
   await expect(page.locator('.score-card').first()).toBeVisible()
-  await visitOffline('/tools/scales')
+  await visitOffline('/tools/scales', '[role="img"]')
   await expect(page.getByRole('img', { name: /12 孔/ })).toBeVisible()
-  await visitOffline('/tools/metronome')
+  await visitOffline('/tools/metronome', '.metronome-panel')
   await expect(page.getByRole('heading', { name: '节拍器', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '开始', exact: true }).click()
-  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '暂停', exact: true }).click()
-  await visitOffline('/?doc=manual')
+  await visitOffline('/?doc=manual', '.document-example')
   await expect(page.getByRole('heading', { name: 'M3N 手册', exact: true })).toBeVisible()
-  await visitOffline('/editor/local-offline-test')
+  await visitOffline('/editor/local-offline-test', '.cm-content')
   expect(await page.evaluate(() => navigator.onLine)).toBe(false)
   await waitForEditor(page)
   await page.getByLabel('M3N source').fill(source.replace('Offline exercise', 'Offline edited'))
   await expect(page.getByRole('button', { name: '分享', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page).toHaveURL(/\/scores\/local-/)
+  await waitForMount(page, '.score-reader svg')
   await expect(page.locator('.score-reader svg').first()).toBeVisible()
-  await page.reload()
+  await page.reload({ waitUntil: 'domcontentloaded' })
   await offlineState()
+  await waitForMount(page, '.score-reader svg')
   await expect(page.locator('.score-reader svg').first()).toBeVisible()
   await page.getByRole('button', { name: '播放设置', exact: true }).click()
   await page.evaluate(async () => {

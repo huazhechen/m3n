@@ -1,6 +1,7 @@
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
-test('library search and sorting stay above group headings after scrolling and resizing', async ({ page }) => {
+test('library retries a failed package and keeps search sticky after resizing', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('m3n:library-view', 'category')
     localStorage.setItem('m3n:local-scores', JSON.stringify(Array.from({ length: 40 }, (_, index) => ({
@@ -8,7 +9,19 @@ test('library search and sorting stay above group headings after scrolling and r
       createdAt: '2026-12-01T00:00:00Z',
     }))))
   })
-  await page.goto('/scores')
+  let sources = 0, fonts = 0
+  page.on('request', request => { if (request.url().endsWith('-score-fonts.bin.gz')) fonts++ })
+  await page.route('**/*-scores.json.gz', async route => {
+    sources++
+    if (sources === 1) await route.fulfill({ status: 503, body: 'Unavailable' })
+    else await route.continue()
+  })
+  await page.goto('/scores', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, 'button[aria-label="加载失败，点击重试"]')
+  await page.getByRole('button', { name: '加载失败，点击重试' }).click()
+  await expect(page.getByRole('button', { name: '导出全量谱集' })).toBeEnabled()
+  expect(sources).toBe(2)
+  expect(fonts).toBe(0)
   const search = page.getByRole('searchbox', { name: '搜索乐谱', exact: true })
   const header = page.locator('.library-page-header')
   for (const width of [320, 1280]) {
@@ -43,7 +56,8 @@ test('library search and sorting stay above group headings after scrolling and r
 test.describe('tablet library', () => {
   test.use({ hasTouch: true, isMobile: true })
   test('keeps the title visible and the search controls aligned right on touch screens', async ({ page }) => {
-    await page.goto('/scores')
+    await page.goto('/scores', { waitUntil: 'domcontentloaded' })
+    await waitForMount(page, '.library-toolbar')
     for (const width of [1180, 320]) {
       await page.setViewportSize({ width, height: 820 })
       const header = page.locator('.library-page-header')
@@ -72,7 +86,8 @@ test('category and alphabetical views put favorites first without duplicate card
       { id: 'ordinary-check', source: '{title="收藏测试乙"}{4/4}\nN: 1 2 3 4 |||', createdAt: '2026-12-01' },
     ]))
   })
-  await page.goto('/scores')
+  await page.goto('/scores', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.library-toolbar')
   await page.getByRole('searchbox', { name: '搜索乐谱', exact: true }).fill('收藏测试')
   const groups = page.locator('.library-group')
   const favorite = page.locator('.library-group[data-library-initial="★"]')

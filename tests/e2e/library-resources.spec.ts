@@ -1,19 +1,5 @@
+import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
-
-test('library retries a failed package before enabling export', async ({ page }) => {
-  let sources = 0, fonts = 0
-  page.on('request', request => { if (request.url().endsWith('-score-fonts.bin.gz')) fonts++ })
-  await page.route('**/*-scores.json.gz', async route => {
-    sources++
-    if (sources === 1) await route.fulfill({ status: 503, body: 'Unavailable' })
-    else await route.continue()
-  })
-  await page.goto('/scores')
-  await page.getByRole('button', { name: '加载失败，点击重试' }).click()
-  await expect(page.getByRole('button', { name: '导出全量谱集' })).toBeEnabled()
-  expect(sources).toBe(2)
-  expect(fonts).toBe(0)
-})
 
 test('work display keeps its source and font scope separate from the library', async ({ page }) => {
   const requests: string[] = []
@@ -26,7 +12,8 @@ test('work display keeps its source and font scope separate from the library', a
   await page.route('**/assets/font-scope-work.m3n', route => route.fulfill({
     contentType: 'text/plain', body: '{title="任意文字蝴蝶🦋"}{key=C}{4/4}\nN: 1 2 3 4 |||',
   }))
-  await page.goto('/works/font-scope')
+  await page.goto('/works/font-scope', { waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.score-paper svg[data-m3n-font-scope="works"]')
   await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
   await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
   await page.getByRole('button', { name: '更多', exact: true }).click()
@@ -42,7 +29,7 @@ test('reader prepares rendering and embedded fonts before a slow source package 
   page.on('request', request => requests.push(request.url()))
   await page.route('**/*-scores.json.gz', async route => { await held; await route.continue() })
   try {
-    await page.goto('/scores/huan_le_song_01')
+    await page.goto('/scores/huan_le_song_01', { waitUntil: 'domcontentloaded' })
     await expect.poll(() => page.evaluate(() =>
       ['Barlow Semi Condensed', 'Bravura'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
     )).toBe(true)
@@ -51,5 +38,6 @@ test('reader prepares rendering and embedded fonts before a slow source package 
     await expect(page.locator('.score-paper svg')).toHaveCount(0)
     expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)|score-fonts\.bin|fontkit/.test(url))).toEqual([])
   } finally { release() }
+  await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
 })
