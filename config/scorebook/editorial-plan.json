@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 125,
+  "sourceCount": 128,
   "sections": [
     {
       "id": "basics",
@@ -442,6 +442,14 @@
       "reason": "六拍子长线条、半音变化、连奏与渐强渐弱"
     },
     {
+      "id": "tian_e_hu",
+      "file": "tian_e_hu_01.m3n",
+      "title": "天鹅湖",
+      "section": "instrumental",
+      "group": "综合进阶",
+      "reason": "歌唱性旋律、长音、跨拍延音与半音"
+    },
+    {
       "id": "cha_er_da_shi",
       "file": "cha_er_da_shi_01.m3n",
       "title": "查尔达什舞曲",
@@ -520,6 +528,22 @@
       "section": "instrumental-large",
       "group": "综合进阶",
       "reason": "长篇幅、快速音阶、主题交接与反复"
+    },
+    {
+      "id": "liu_yue_chuan_ge",
+      "file": "liu_yue_chuan_ge_01.m3n",
+      "title": "六月：船歌",
+      "section": "instrumental-large",
+      "group": "综合进阶",
+      "reason": "完整钢琴主旋律、转调、高音区、半音及尾声的音区变化"
+    },
+    {
+      "id": "kiss_the_rain",
+      "file": "kiss_the_rain_01.m3n",
+      "title": "Kiss the Rain",
+      "section": "instrumental-large",
+      "group": "综合进阶",
+      "reason": "长篇钢琴旋律、切分、跨拍延音与高音区"
     },
     {
       "id": "yue_liang_dai_biao_wo_de_xin",
