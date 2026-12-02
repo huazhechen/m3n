@@ -1,7 +1,6 @@
 {title="带我飞向月球"}
 {subtitle="Fly Me to the Moon"}
 {composer="Bart Howard"}
-// 两遍共用段以 To Coda 跳转至第二结尾，避免六小节长房子；保留原调性和演奏路线。
 {key=C} {4/4} {130qpm}
 N: 1e 7 (6) 5. | 4. (5) 6 1e | 7 6 (5) 4. | 3^^ |
 ---

@@ -1,8 +1,6 @@
 {title="天鹅"}
 {subtitle="选自组曲《动物狂欢节》"} {composer="圣桑"}
 {key=Db} {6/4} {60qpm}
-// 据上传 902810139adeab95f64c4e3d099e9d22.gif 录入，仅保留旋律。
-// 原图中文表情提示改用西文标记；开头采用原曲 Andantino grazioso，播放参考速度仍为60qpm。
 N: {expression="Andantino grazioso"} {p}1e 7 3 6 5 1 | {lg}2^~ (2 3){/} 4^. | 6d^ {cresc}(7d 1) (2 3 4 5 6 7){/} | {decres}3e^.~ (3e 0) 0 0{/} |
 ---
 N: {p}1e 7 3 6 5 1 | {lg}2#^~ (2# 3){/} 4#^. | 7d. {cresc}(1# 2# 3) (4# 5 6 7) {lg}(1#e 2#e){/}{/} | 5e^.~ (5e 0) 0 0 |

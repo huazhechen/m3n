@@ -2,9 +2,6 @@
 {composer="Rolf Lovland"}
 {lyricist="Brendan Graham"}
 {key=Eb} {4/4} {60qpm}
-// Repeat the common verse and chorus in Eb, then F; take To Coda on the second pass.
-// Both verses use the common opening melody, as requested by the user.
-// The image gives no numeric tempo; retain 60qpm.
 N: {key=Eb,F}0 0 (0 5d) (5d 1) |
 L1: When I am
 L2: There is no

@@ -1,14 +1,8 @@
 {title="六月：船歌"}
 {subtitle="节选自《四季》"} {composer="柴可夫斯基"}
 {key=C} {4/4} {88qpm}
-// 据新上传五线谱图片录入第一段（A小调），省略开头伴奏休止、倚音及装饰音。
-// 两拍弱起后顺序演奏，不反复；接两拍主音收束，与弱起互补。
-// 原图第16小节末三音为A4、B4、C5；第22小节保留八分休止及跨拍延音。
-// 弱起及主题：原图第2小节后两拍、第3–11小节。
 N: {expression="Andante"}{p}(0 {lg}3 4# 5#) | {cresc}(6 7) (1e 2e) (3e 6e) (5#e{/cresc} 6e){/lg} | 3e^ (0 {lg}3e 7 2e) | 1e^{/lg} (0 {lg}1e 5# 7) | {decres}6^{/lg} (0 {p}{lg}3 4# 5#){/decres} | {cresc}(6 7) (1e 2e) (3e 6e) (5=e{/cresc} 6e){/lg} | 3e^ (0 {lg}5e 4e 5e) | {decres}2e^{/lg} (0 {lg}4e 3e 4e){/decres} | 1e^{/lg} (0 {lg}3e 2e 3e) | (2e 1e) (7{hold} 6) 1e.{/lg} {cresc}(7) |
 ---
-// 展开：原图12–22小节，省略第21小节倚音。
 N: 6^{/cresc} (0 {mf}{lg}6 7 1e) | (2e 3e) (4e 5e) {cresc}(6e 7e) (1ee{/cresc} 2ee){/lg} | 5e^ (0 {lg}5e 6e 1ee){/lg} | {decres}4e^{fermata} (0 {lg}4e 5e 7e){/lg}{/decres} | 3e^ (0 {mf}{lg}6 7 1e) | (2e 3e) (4e 5e) {cresc}(6e 7e) (1ee{hold} 2ee{hold}){/lg}{/cresc} | 3e^ (0 {lg}3e 4#e 5#e) | 6e^{/lg} (0 {lg}3e 2e 1e) | 5#e^{/lg} (0 {lg}2e 1e 7){/lg} | {lg}(6e 3e 2#e 3e){/lg} {lg}(4e 3e) {decres}(1e 6){/lg}{/decres} | (3e{str}{fermata} 0) 3e~ {p}{lg}(3e 3 4# 5#) |
 ---
-// 主题再现：原图23–31小节，接两拍主音结束。
 N: {cresc}(6 7) (1e 2e) (3e 6e{hold}) (5#e{hold} 6e{hold}){/lg}{/cresc} | 3e^ (0 {lg}3e 7 2e) | 1e^{/lg} (0 {lg}1e 5# 7) | 6^{/lg} (0 {lg}3 4# 5#) | {cresc}(6 7) (1e 2e) (3e 6e{hold}) (5=e{hold} 6e{hold}){/lg}{/cresc} | 3e^ (0 {lg}5e 4e 5e) | {decres}2e^{fermata}{/lg} (0 {lg}4e 3e 4e){/decres} | 1e^{/lg} (0 {lg}3e 2e 3e) | (2e 1e) (7{hold} 6{hold}) 1e.{/lg} (7) | {p}6^ |||

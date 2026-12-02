@@ -274,6 +274,14 @@
       "reason": "A小调主题片段、弱起、连奏、八度音区与半音"
     },
     {
+      "id": "tian_e_hu",
+      "file": "tian_e_hu_01.m3n",
+      "title": "天鹅湖主题",
+      "section": "advanced",
+      "group": "长句气息与半音衔接",
+      "reason": "短篇主题节选，以附点、跨拍延音、音区跳进和临时变音练习长句气息与连奏"
+    },
+    {
       "id": "fly_me_to_the_moon",
       "file": "fly_me_to_the_moon_01.m3n",
       "title": "带我飞向月球",
@@ -448,14 +456,6 @@
       "section": "instrumental",
       "group": "歌唱性旋律",
       "reason": "六拍子长线条、半音变化、连奏与渐强渐弱"
-    },
-    {
-      "id": "tian_e_hu",
-      "file": "tian_e_hu_01.m3n",
-      "title": "天鹅湖主题",
-      "section": "instrumental",
-      "group": "综合进阶",
-      "reason": "歌唱性旋律、长音、跨拍延音与半音"
     },
     {
       "id": "cha_er_da_shi",
