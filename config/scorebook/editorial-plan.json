@@ -266,6 +266,14 @@
       "reason": "八度跳进、连续八分、临时升音及分遍结尾"
     },
     {
+      "id": "liu_yue_chuan_ge",
+      "file": "liu_yue_chuan_ge_01.m3n",
+      "title": "六月：船歌",
+      "section": "advanced",
+      "group": "大跨度与完整曲式",
+      "reason": "A段主题练习、连奏、八度音区、半音与整段反复"
+    },
+    {
       "id": "fly_me_to_the_moon",
       "file": "fly_me_to_the_moon_01.m3n",
       "title": "带我飞向月球",
@@ -528,14 +536,6 @@
       "section": "instrumental-large",
       "group": "综合进阶",
       "reason": "长篇幅、快速音阶、主题交接与反复"
-    },
-    {
-      "id": "liu_yue_chuan_ge",
-      "file": "liu_yue_chuan_ge_01.m3n",
-      "title": "六月：船歌",
-      "section": "instrumental-large",
-      "group": "综合进阶",
-      "reason": "完整钢琴主旋律、转调、高音区、半音及尾声的音区变化"
     },
     {
       "id": "kiss_the_rain",

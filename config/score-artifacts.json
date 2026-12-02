@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "ecd759d0cf6d4bec282314cb4865ef4d672d2b02990d0aaa479d2f43962ea71e",
+  "rendererSha256": "0cd6fea2d7219a8eb645692aae6e9750e44cb98e81cfed53a47c00b6ca181b23",
   "fontManifestSha256": "6233a904f60289e30ab316d197b536e9dc3838e5b7c6a65c8e7bc2ed27d4d96f",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -650,7 +650,7 @@
       "fontSha256": "68b5b91b6c07474a2363ce0950955f95eb032ac4ae7798a3102f6d94b2e24ea1"
     },
     "src/scores/liu_yue_chuan_ge_01.m3n": {
-      "sourceSha256": "b90355c403267761aeede0fab87e626557a0393bd43d8c3e277caf478ee68fc3",
+      "sourceSha256": "7f1ac6f050c5f908fc1b9bbcf6ae1a359ad3946ef3547e56cac1b96b8c9ec527",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "68b5b91b6c07474a2363ce0950955f95eb032ac4ae7798a3102f6d94b2e24ea1"
     }

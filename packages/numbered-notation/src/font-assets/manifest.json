@@ -1,7 +1,7 @@
 {
   "version": 2,
   "inputs": {
-    "config/scorebook/editorial-plan.json": "bad7e7a3c626ec5107794fb287262cfd4140f9ed48af4622bccd8284e5d39e9a",
+    "config/scorebook/editorial-plan.json": "21564ff1c5254b71b8d353d14ef469987a65a58a595167f4c3cb0f5efd5863a2",
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
     "src/examples/huan_le_song.m3n": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
@@ -54,7 +54,7 @@
     "src/scores/li_hua_you_kai_fang_01.m3n": "ab5d61af17aa74b16d77f6f76f9b40c08a91dac0c4ac413d4183e2e3c02efc0b",
     "src/scores/liang_liang_01.m3n": "867211e7b50e142198ea9925a33b2e48a3e368c47ea35846bbae237bf9542959",
     "src/scores/liang_zhu_01.m3n": "a069d196f0d746a5f57f25794e848d51303b305a9074a31d55357ca83923b46c",
-    "src/scores/liu_yue_chuan_ge_01.m3n": "b90355c403267761aeede0fab87e626557a0393bd43d8c3e277caf478ee68fc3",
+    "src/scores/liu_yue_chuan_ge_01.m3n": "7f1ac6f050c5f908fc1b9bbcf6ae1a359ad3946ef3547e56cac1b96b8c9ec527",
     "src/scores/long_long_ago_01.m3n": "10beba0c1c410e39d36ddffd6f22c53a55e00849dd161eb32541d1feae32fac5",
     "src/scores/lv_xiu_zi_01.m3n": "1e6b1c3596e0383e1db974d035953983407260268308235fc9e515db2441fe1c",
     "src/scores/ma_li_you_zhi_xiao_gao_yang_01.m3n": "dd13e72508a85f760dd9ef8a4d22962027dcd709ad42ad738c5d4adb33e0aa1b",
