@@ -23,7 +23,7 @@ if 'pid,ppid,comm,args' in sys.argv:
     if os.environ.get('TEST_OTHER_HOSTED') == '1':
         print(os.environ['TEST_PID'], '1 python3 python3 tools/run-low-memory.py --hosted-build node build')
         print(os.getpid(), os.environ['TEST_PID'], 'node node build')
-    else:
+    elif os.environ.get('TEST_IDLE') != '1':
         print(os.environ['TEST_PID'], '1 node node verification')
 elif 'pid,rss,comm,args' in sys.argv:
     print('PID RSS COMMAND COMMAND')
@@ -57,17 +57,18 @@ else:
         self.assertIsNone(code)
         self.assertIn('Waiting for another project job', output)
 
-    def test_hosted_build_can_start_during_verification(self):
+    def test_hosted_build_waits_for_verification(self):
         code, output = self.run_guard('--hosted-build')
-        self.assertEqual(code, 0, output)
-        self.assertIn('peak aggregate RSS', output)
+        self.assertIsNone(code)
+        self.assertIn('Waiting for another project job', output)
 
-    def test_verification_can_start_during_hosted_build(self):
+    def test_verification_waits_for_hosted_build(self):
         code, output = self.run_guard(env={'TEST_OTHER_HOSTED': '1'})
-        self.assertEqual(code, 0, output)
+        self.assertIsNone(code)
+        self.assertIn('Waiting for another project job', output)
 
-    def test_parallel_hosted_build_still_stops_at_aggregate_limit(self):
-        code, output = self.run_guard('--hosted-build', env={'TEST_RSS_KIB': str(2750 * 1024)}, sleep=30)
+    def test_hosted_build_still_stops_at_aggregate_limit(self):
+        code, output = self.run_guard('--hosted-build', env={'TEST_IDLE': '1', 'TEST_RSS_KIB': str(2750 * 1024)}, sleep=30)
         self.assertEqual(code, 99, output)
         self.assertIn('aggregate RSS 2750 MiB', output)
 

@@ -7,6 +7,7 @@ import { ScoreRenderer } from './ScoreRenderer'
 import { SourceEditor, type SourceEditorHandle } from './SourceEditor'
 import { useScoreDraft } from '../hooks/useScoreDraft'
 import { useM3NAnalysis } from '../hooks/useM3NAnalysis'
+import { useOnlineStatus } from '../hooks/useOnlineStatus'
 
 const editorActionPaths = {
   reset: 'M3 10a9 9 0 1 1 2 8M3 4v6h6',
@@ -44,6 +45,7 @@ export function NotationEditor({
   onBrowse,
   onSubmit,
 }: NotationEditorProps) {
+  const online = useOnlineStatus()
   const { source, setSource, resetDraft, pauseDraft, resumeDraft, discardDraft } = useScoreDraft(initialSource, !embedded, draftScope ?? scoreId)
   const [cursorPosition, setCursorPosition] = useState(0)
   const [isCursorHighlightActive, setIsCursorHighlightActive] = useState(false)
@@ -147,7 +149,7 @@ export function NotationEditor({
           }}><EditorActionIcon action="reset" /><span>还原原谱</span></button>
           <button type="button" className="action-button editor-action" aria-label="格式化" title="格式化" onClick={formatSource}><EditorActionIcon action="format" /><span>格式化</span></button>
           {onBrowse && <button type="button" className="action-button editor-action" aria-label="保存" title="保存" aria-busy={sharingAction === 'browse' || undefined} disabled={sharingAction !== null} onClick={() => void browseScore()}><EditorActionIcon action="save" /><span>{sharingAction === 'browse' ? '保存中' : '保存'}</span></button>}
-          {onSubmit && <button type="button" className="action-button editor-action" aria-label="分享" title="生成保留 15 天的分享链接" aria-busy={sharingAction === 'submit' || undefined} disabled={sharingAction !== null} onClick={() => void submitScore()}><EditorActionIcon action="share" /><span>{sharingAction === 'submit' ? '生成中' : '分享'}</span></button>}
+          {onSubmit && <button type="button" className="action-button editor-action" aria-label="分享" title={online ? '生成保留 15 天的分享链接' : '联网后可生成分享链接'} aria-busy={sharingAction === 'submit' || undefined} disabled={!online || sharingAction !== null} onClick={() => void submitScore()}><EditorActionIcon action="share" /><span>{sharingAction === 'submit' ? '生成中' : '分享'}</span></button>}
         </div>
       </header>
       )}

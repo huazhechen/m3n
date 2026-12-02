@@ -1,4 +1,4 @@
-export type ScoreControlIconName = 'immersion' | 'exitImmersion' | 'play' | 'pause' | 'metronome' | 'settings' | 'piano' | 'synth' | 'harmonica' | 'guitar' | 'violin' | 'flute' | 'paged' | 'movableDo' | 'measureNumbers' | 'staff' | 'reset' | 'lyrics' | 'sun'
+export type ScoreControlIconName = 'immersion' | 'exitImmersion' | 'play' | 'pause' | 'metronome' | 'settings' | 'piano' | 'synth' | 'harmonica' | 'guitar' | 'violin' | 'flute' | 'paged' | 'movableDo' | 'measureNumbers' | 'staff' | 'reset' | 'lyrics' | 'sun' | 'dynamics'
 
 export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
   const shapes = {
@@ -19,6 +19,7 @@ export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
     movableDo: <path d="m2 9 3-2v10m-2 0h4M10 9c0-3 5-3 5 0 0 2-5 5-5 8h5M18 7h2a2 2 0 0 1 0 5h-1m1 0a2.5 2.5 0 0 1 0 5h-2" />,
     measureNumbers: <path d="M4 4v16M20 4v16M4 8h16M4 16h16M10 10h2v4m-2 0h4" />,
     lyrics: <path d="M4 6h12M4 12h16M4 18h9" />,
+    dynamics: <path d="M4 16h3l4 4V4L7 8H4Zm11-8c3 2 3 6 0 8m3-11c5 4 5 10 0 14" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
     reset: <path d="M9 4 5 8l4 4M5 8h8a7 7 0 1 1-6.5 9.6" />,
   }

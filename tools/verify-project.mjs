@@ -41,11 +41,12 @@ async function toolChecks() {
     && ![...browserTests, 'builtin-pdf-font'].some(name => file === `${name}.test.mjs`))
     .sort().map(file => `tools/${file}`), false)
 }
-async function offlineChecks(buildPackages = true) {
+async function offlineChecks(buildPackages = true, checkTypes = false) {
   if (buildPackages) await npm('build:packages')
   // One worker reuses the full Vite graph; the aggregate guard also covers E2E.
   await run(process.execPath, ['--max-old-space-size=1024', 'node_modules/vitest/vitest.mjs', 'run'])
-  await toolChecks()
+  if (checkTypes) await parallel([toolChecks, typecheck])
+  else await toolChecks()
   await nodeTests(['tools/builtin-pdf-font.test.mjs'])
 }
 async function browserChecks() {
@@ -110,19 +111,20 @@ async function verify() {
     const files = e2eFiles()
     // Publish one immutable preview. Both browser queues await its completion.
     const webReady = run(process.execPath, ['tools/build-web.mjs', '--outDir', output], { VITE_BASE_URL: '/' })
-    const documents = file => file === 'guide-example.spec.ts'
+    const tailFile = file => ['guide-example.spec.ts', 'library-search-layout.spec.ts'].includes(file)
     await parallel([
       async () => {
-        // Type checking finishes during the low-memory start of the unit run.
-        await parallel([() => offlineChecks(false), typecheck])
+        // Release the unit worker before type checking; its module transforms
+        // otherwise compete with both the web build and initial browser loads.
+        await offlineChecks(false, true)
         await integrationChecks()
         await webReady
         // The unit worker is gone before a second Playwright browser starts.
-        await e2eChecks({ files: files.filter(documents), port: Number(port) + 1, output, skipBuild: true })
+        await e2eChecks({ files: files.filter(tailFile), port: Number(port) + 1, output, skipBuild: true })
       },
       async () => {
         await webReady
-        await e2eChecks({ files: files.filter(file => !documents(file)), port, output, skipBuild: true })
+        await e2eChecks({ files: files.filter(file => !tailFile(file)), port, output, skipBuild: true })
       },
     ])
   } else {

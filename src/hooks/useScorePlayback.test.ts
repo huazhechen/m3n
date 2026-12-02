@@ -102,7 +102,7 @@ it('uses only the latest measure click while the player is initializing', async 
   const pending = deferred<ReturnType<typeof playback>>()
   const compiled = { ...playback(), timeForElement: vi.fn(() => 1000), elementsAtTime: () => [] }
   const player = { destroy: vi.fn(), seek: vi.fn(), duration: 4, paused: true,
-    setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn() }
+    setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn(), setDynamicsEnabled: vi.fn() }
   mocks.compile.mockReturnValue(pending.promise)
   mocks.player.mockResolvedValue(player)
   await act(async () => root.render(createElement(Harness, { score: score() })))
@@ -132,7 +132,7 @@ it('cancels a pending playback request when the metronome claims audio', async (
   const document = score(), pending = deferred<ReturnType<typeof playback>>()
   const compiled = { ...playback(), elementsAtTime: () => [] }
   const player = { destroy: vi.fn(), pause: vi.fn(), play: vi.fn(), duration: 4, paused: true,
-    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn() }
+    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn(), setDynamicsEnabled: vi.fn() }
   mocks.compile.mockReturnValue(pending.promise)
   mocks.player.mockResolvedValue(player)
   await act(async () => root.render(createElement(Harness, { score: document })))
@@ -153,7 +153,7 @@ it('pauses active playback and preserves progress when the metronome claims audi
   const compiled = { ...playback(), elementsAtTime: () => [] }
   const player = { destroy: vi.fn(), pause: vi.fn(() => { player.paused = true }),
     play: vi.fn(async () => { player.paused = false }), duration: 4, paused: true,
-    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn() }
+    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn(), setDynamicsEnabled: vi.fn() }
   mocks.compile.mockResolvedValue(compiled)
   mocks.player.mockResolvedValue(player)
   await act(async () => root.render(createElement(Harness, { score: document })))
@@ -176,7 +176,7 @@ it('changes and restores the active player tempo without recompiling or modifyin
   const compiled = { ...playback(), elementsAtTime: () => [] }
   const player = { destroy: vi.fn(), pause: vi.fn(),
     play: vi.fn(async () => { player.paused = false }), duration: 4, paused: true,
-    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn() }
+    setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn(), setDynamicsEnabled: vi.fn() }
   mocks.compile.mockResolvedValue(compiled)
   mocks.player.mockResolvedValue(player)
   await act(async () => root.render(createElement(Harness, { score: document })))

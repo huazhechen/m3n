@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from './m3n-direct.js'
+import { DEFAULT_PLAYBACK_VELOCITY } from './performance-dynamics.js'
 import { compileScorePerformance } from './performance.js'
 
 const compile = (source: string) => compileScorePerformance(parseM3NDocument(source))
 const pitches = (source: string) => compile(source).notes.map(note => note.pitch)
 
 describe('native performance compiler', () => {
-  it('uses standard default velocity for melody, bass, grace notes and trills', () => {
-    const result = compile('{4/4}\nN: {ppp}1{ac(7d)} {fff}2{tr} {cresc}3 4{/} |||\nB: 1d^^ |||')
+  it('uses a louder default velocity for melody, bass, grace notes and trills', () => {
+    const result = compile('{4/4}\nN: 1{ac(7d)} 2{tr} 3 4 |||\nB: 1d^^ |||')
     expect(result.notes.some(note => note.channel === 1)).toBe(true)
     expect(result.notes.some(note => note.end - note.start < 0.1)).toBe(true)
-    expect(result.notes.every(note => note.velocity === 64)).toBe(true)
+    expect(result.notes.every(note => note.velocity === DEFAULT_PLAYBACK_VELOCITY)).toBe(true)
     expect(result.beats).toBe(4)
   })
   it('compiles absolute pitches with measure accidentals, key changes and octave shifts', () => {
@@ -179,7 +180,7 @@ describe('native performance compiler', () => {
       expect(result.notes).toContainEqual(expect.objectContaining({ pitch, start: start! + .25, end: 1 }))
     }
     expect(result.notes.filter(note => note.channel === 1).map(note => note.pitch)).toEqual([59, 60, 59])
-    expect(result.notes.every(note => note.end > note.start && note.velocity === 64)).toBe(true)
+    expect(result.notes.every(note => note.end > note.start && note.velocity === DEFAULT_PLAYBACK_VELOCITY)).toBe(true)
   })
   it('does not read or mutate source text and is deterministic', () => {
     const document = parseM3NDocument('{2/4}\nN: ||: 1 2 :||')

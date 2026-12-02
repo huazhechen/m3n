@@ -34,6 +34,13 @@ test('lyrics toggle redraws both notations and preserves running playback', asyn
   await ready(page)
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-expression-drawing', 'true'))
+  for (const enabled of [false, true]) {
+    await toggleReading(page, '力度模式')
+    await expect(page.locator('button[role="switch"][aria-label="力度模式"]')).toHaveAttribute('aria-checked', String(enabled))
+    await expect(page.locator('.score-paper [data-expression-drawing]')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  }
   for (const notation of ['movable', 'staff']) {
     if (notation === 'staff') { await page.getByRole('button', { name: '谱式，当前简谱' }).click(); await ready(page) }
     await expect(page.locator('.score-paper [data-m3n-role="lyric"], .score-paper .verse').first()).toBeVisible()

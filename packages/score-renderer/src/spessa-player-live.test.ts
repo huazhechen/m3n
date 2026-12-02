@@ -4,14 +4,17 @@ import { SpessaPlayer } from './spessa-player'
 
 vi.mock('./playback-output.js', () => ({ createPlaybackOutput: () => ({ input: {}, setTone: mocks.outputTone }) }))
 const mocks = vi.hoisted(() => ({
-  tune: vi.fn(), pause: vi.fn(), load: vi.fn(), close: vi.fn(), generate: vi.fn(), outputTone: vi.fn(),
+  addModifier: vi.fn(), deleteModifier: vi.fn(), destroy: vi.fn(),
+  tune: vi.fn(), pause: vi.fn(), load: vi.fn(), close: vi.fn(async () => {}), generate: vi.fn(), outputTone: vi.fn(),
   manager: { priorityOrder: ['synth'], addSoundBank: vi.fn(async (_data: ArrayBuffer, id: string) => { mocks.manager.priorityOrder.push(id) }) },
 }))
 vi.mock('spessasynth_lib', () => ({
   WorkletSynthesizer: class {
+    keyModifierManager = { addModifier: mocks.addModifier, deleteModifier: mocks.deleteModifier }
     soundBankManager = mocks.manager
     isReady = Promise.resolve()
     connect() {}
+    destroy = mocks.destroy
     setSystemParameter = mocks.tune
   },
   Sequencer: class {
@@ -64,4 +67,36 @@ it('keeps the current bank during a pending download and ignores a superseded to
   expect(mocks.outputTone).toHaveBeenLastCalledWith('piano')
   expect(mocks.generate).toHaveBeenCalledTimes(1)
   expect(mocks.pause).not.toHaveBeenCalled(); expect(mocks.load).not.toHaveBeenCalled(); expect(mocks.close).not.toHaveBeenCalled()
+})
+
+it('switches expression on future melodic attacks without replacing the sequence or changing percussion', async () => {
+  const instance = await player()
+  instance.setDynamicsEnabled(false)
+  expect(mocks.addModifier).toHaveBeenCalledTimes(256)
+  expect(mocks.addModifier.mock.calls.every(([channel, , options]) => [0, 1].includes(channel) && options.velocity === 96)).toBe(true)
+  instance.setDynamicsEnabled(false)
+  expect(mocks.addModifier).toHaveBeenCalledTimes(256)
+  instance.setDynamicsEnabled(true)
+  expect(mocks.deleteModifier).toHaveBeenCalledTimes(256)
+  expect(mocks.pause).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
+  expect(mocks.close).not.toHaveBeenCalled()
+})
+
+it('releases the synth and audio context when initialization fails after allocation', async () => {
+  const error = new Error('Sound bank unavailable')
+  mocks.manager.addSoundBank.mockRejectedValueOnce(error)
+  await expect(player()).rejects.toBe(error)
+  expect(mocks.destroy).toHaveBeenCalledOnce()
+  expect(mocks.close).toHaveBeenCalledOnce()
+})
+
+it('disposes once without closing an audio context that has already ended', async () => {
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  const instance = await player()
+  Object.assign(Reflect.get(instance, 'context'), { state: 'closed' })
+  instance.destroy(); instance.destroy()
+  expect(mocks.destroy).toHaveBeenCalledOnce()
+  expect(mocks.close).not.toHaveBeenCalled()
 })

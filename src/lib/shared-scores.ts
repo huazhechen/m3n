@@ -32,6 +32,7 @@ async function responseError(response: Response) {
 }
 
 export async function submitScore(source: string) {
+  if (navigator.onLine === false) throw new Error('当前离线，联网后可生成分享链接。')
   const id = await submittedScoreId(source)
   const response = await fetch(`${import.meta.env.BASE_URL}api/scores/submissions`, {
     method: 'POST',

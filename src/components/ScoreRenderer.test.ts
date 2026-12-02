@@ -134,3 +134,16 @@ it.each(['movable', 'staff'] as const)('reselects %s width without lyrics while 
   expect(pending[2].input.scoreDocument).toBe(analysis.score)
   await act(async () => pending[2].finish(620))
 })
+
+it('defaults expression on and persists its toggle without starting another layout', async () => {
+  await openScore()
+  expect(controls().dynamicsEnabled).toBe(true)
+  const count = mocks.render.mock.calls.length
+  await act(async () => controls().onDynamicsChange(false))
+  expect(controls().dynamicsEnabled).toBe(false)
+  expect(localStorage.getItem('m3n:dynamics-enabled')).toBe('0')
+  expect(mocks.render).toHaveBeenCalledTimes(count)
+  await act(async () => controls().onDynamicsChange(true))
+  expect(localStorage.getItem('m3n:dynamics-enabled')).toBe('1')
+  expect(mocks.render).toHaveBeenCalledTimes(count)
+})

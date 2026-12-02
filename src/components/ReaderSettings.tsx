@@ -14,6 +14,8 @@ type Props = LyricsProps & {
   wakeLockControl?: ReactNode
   measureNumbers: boolean
   onMeasureNumbersChange: (enabled: boolean) => void
+  dynamicsEnabled: boolean
+  onDynamicsChange: (enabled: boolean) => void
 }
 
 /** Keep notation directly accessible in the header. */
@@ -29,6 +31,7 @@ export function ReaderSettings(props: Props) {
   return <>
     <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="分页" title="分页" aria-checked={props.paged} onClick={() => props.onPagedChange(!props.paged)}><ScoreControlIcon name="paged" /><span className="nav-action-label">分页</span></button>
     {props.wakeLockControl}
+    <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="力度模式" title="按乐谱力度标记播放" aria-checked={props.dynamicsEnabled} onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span className="nav-action-label">力度模式</span></button>
     <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="小节号" title="小节号" aria-checked={props.measureNumbers} onClick={() => props.onMeasureNumbersChange(!props.measureNumbers)}><ScoreControlIcon name="measureNumbers" /><span className="nav-action-label">小节号</span></button>
     {props.hasLyrics && <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="歌词" title="歌词" aria-checked={props.showLyrics} onClick={() => props.onShowLyricsChange(!props.showLyrics)}><ScoreControlIcon name="lyrics" /><span className="nav-action-label">歌词</span></button>}
   </>

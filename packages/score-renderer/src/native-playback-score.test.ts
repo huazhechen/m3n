@@ -68,12 +68,15 @@ describe('native MIDI and playback index', () => {
     expect(beats[0]?.accent).toBe(true)
     score.destroy()
   })
-  it('writes default note velocity and channel volume while preserving note-off messages', async () => {
+  it('writes expressive note velocity and channel volume while preserving note-off messages', async () => {
     const score = await prepare('{4/4}\nN: {ppp}1{ac(7d)} {fff}2{tr} {cresc}3 4{/} |||\nB: 1d^^ |||')
     const midi = BasicMIDI.fromArrayBuffer(score.midi())
     const events = midi.tracks.flatMap(track => track.events)
     const notes = events.filter(event => (event.statusByte & 0xf0) === 0x90)
-    expect(notes.filter(event => event.data[1]! > 0).every(event => event.data[1] === 64)).toBe(true)
+    const attacks = notes.filter(event => event.data[1]! > 0).map(event => event.data[1])
+    expect(attacks).toContain(36)
+    expect(attacks).toContain(124)
+    expect(attacks).toContain(96)
     expect(notes.filter(event => event.data[1] === 0)).toHaveLength(notes.filter(event => event.data[1]! > 0).length)
     for (const channel of [0, 1]) {
       expect(events.some(event => event.ticks === 0 && event.statusByte === (0xb0 | channel) && event.data[0] === 7 && event.data[1] === 100)).toBe(true)

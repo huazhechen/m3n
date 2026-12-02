@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
-import { parseM3NDocument } from '@m3n/notation'
+import { DEFAULT_PLAYBACK_VELOCITY, parseM3NDocument } from '@m3n/notation'
 import { NativePlaybackScore } from '@m3n/score-renderer/playback'
 import { BasicMIDI, SpessaSynthProcessor, SpessaSynthSequencer } from 'spessasynth_core'
 import { measureClickTarget, measureSeekProgress } from './score-measure-click'
@@ -47,10 +47,10 @@ it.each([73, 137, 180])('plays the entire first note after a measure seek at %i 
   sequencer.currentTime = measureSeekProgress(score.timeForElement('m3n-e-5'), midi.duration) * midi.duration
   clock = 0.01
   sequencer.processTick()
-  expect(notes).toEqual([[144, 67, 64]])
+  expect(notes).toEqual([[144, 67, DEFAULT_PLAYBACK_VELOCITY]])
   clock = 0.1
   sequencer.processTick()
-  expect(notes).toEqual([[144, 67, 64]])
+  expect(notes).toEqual([[144, 67, DEFAULT_PLAYBACK_VELOCITY]])
   clock = 60 / bpm + 0.01
   sequencer.processTick()
   expect(notes).toContainEqual([144, 67, 0])

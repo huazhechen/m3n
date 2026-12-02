@@ -11,6 +11,7 @@ import { PlaybackSpeedControl } from './PlaybackSpeedControl'
 import { ReaderHeaderControls, ReaderSettings } from './ReaderSettings'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
+import { useCachedPlaybackTones } from '../hooks/useCachedPlaybackTones'
 
 type ScoreControlsProps = {
   playbackOnly?: boolean
@@ -33,6 +34,8 @@ type ScoreControlsProps = {
   originalKey: string
   transpose: number
   metronomeEnabled: boolean
+  dynamicsEnabled: boolean
+  onDynamicsChange: (enabled: boolean) => void
   paged: boolean
   onPagedChange: (enabled: boolean) => void
   notationMode: NotationMode
@@ -57,6 +60,7 @@ type ScoreControlsProps = {
 }
 
 export function ScoreControls(props: ScoreControlsProps) {
+  const { online, cached, refresh: refreshCachedTones } = useCachedPlaybackTones()
   const notationDialogRef = useRef<HTMLDialogElement>(null)
   const notationTitleId = useId()
   const notationLabel = NOTATION_MODES.find(mode => mode.value === props.notationMode)!.label
@@ -111,7 +115,7 @@ export function ScoreControls(props: ScoreControlsProps) {
     }}>
       <div className="transpose-dialog-header"><h2 id={toneTitleId}>选择音色</h2><button type="button" className="control-button" aria-label="关闭音色选择" onClick={() => toneDialogRef.current?.close()}>×</button></div>
       <div className="tone-options">
-        {PLAYBACK_TONES.map(tone => <button key={tone.value} type="button" className="control-button" aria-pressed={tone.value === props.tone} onClick={() => {
+        {PLAYBACK_TONES.map(tone => <button key={tone.value} type="button" className="control-button" disabled={!online && !cached.includes(tone.value)} title={!online && !cached.includes(tone.value) ? '此音色尚未缓存，联网后可使用' : tone.label} aria-pressed={tone.value === props.tone} onClick={() => {
           toneDialogRef.current?.close()
           if (tone.value !== props.tone) props.onToneChange(tone.value)
         }}><ScoreControlIcon name={tone.value} /><span>{tone.label}</span></button>)}
@@ -161,12 +165,14 @@ export function ScoreControls(props: ScoreControlsProps) {
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
         </button>
       <button type="button" aria-label={`选择音色，当前${selectedTone.label}`} aria-haspopup="dialog" aria-busy={props.toneLoading || undefined} title="选择音色" className="control-button tone-selector" onClick={() => {
+        refreshCachedTones()
         toneDialogRef.current?.showModal()
         toneDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
       }}>
         <ScoreControlIcon name={props.tone} /><span>{selectedTone.label}</span>
       </button>
       {!readerControls && readingOptions}
+      {!readerControls && <button type="button" role="switch" aria-label="力度模式" aria-checked={props.dynamicsEnabled} title="按乐谱力度标记播放" className="control-button" onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span>力度模式</span></button>}
       <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading} onClick={() => {
         keyDialogRef.current?.showModal()
         keyDialogRef.current?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
@@ -187,6 +193,7 @@ export function ScoreControls(props: ScoreControlsProps) {
     />, props.readingControlsTarget)}
     {props.readingMenuTarget && createPortal(<ReaderSettings
       wakeLockControl={props.wakeLockControl}
+      dynamicsEnabled={props.dynamicsEnabled} onDynamicsChange={props.onDynamicsChange}
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}

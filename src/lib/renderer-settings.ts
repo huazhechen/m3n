@@ -2,6 +2,7 @@ import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 
 export const PLAYBACK_BPM_KEY = 'm3n:playback-bpm'
 export const METRONOME_ENABLED_KEY = 'm3n:metronome-enabled'
+export const DYNAMICS_ENABLED_KEY = 'm3n:dynamics-enabled'
 export const RENDER_MODE_KEY = 'm3n:render-mode'
 
 const widthConfig = scoreLayoutConfig.pageWidth

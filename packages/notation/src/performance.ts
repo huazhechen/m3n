@@ -6,6 +6,7 @@ import { resolveScorePitches, resolveScoreTrillPitches } from './notation/score-
 import { scoreEventIds } from './score-event-ids.js'
 import { m3nPitch } from './m3n-direct.js'
 import type { ScoreDocument, ScoreEvent } from './notation/score-document.js'
+import { preparePerformanceDynamics, performanceVelocity } from './performance-dynamics.js'
 
 /** Positions and durations are quarter-note beats, independent of audio devices. */
 export type PerformanceNote = { start: number; end: number; pitch: number; channel: number; velocity: number }
@@ -44,6 +45,8 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
   const unfolded = unfoldScorePerformance(document, semantics)
   const ids = scoreEventIds(unfolded, semantics?.unfolded)
   const writtenIds = scoreEventIds(document, semantics)
+  const dynamics = preparePerformanceDynamics(document)
+  const dynamicsById = new Map([...writtenIds].map(([event, id]) => [id, dynamics.get(event)]))
   const tieTargets = new Map<string, string>()
   for (const part of document.parts.values()) for (const staff of ['melody', 'bass'] as const) {
     const events = part[staff].flatMap(measure => measure.events)
@@ -65,7 +68,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
     if (result.tempos.at(-1)!.qpm !== tempo) result.tempos.push({ beat, qpm: tempo })
     if (result.meters.at(-1)!.count !== meter.count || result.meters.at(-1)!.unit !== meter.unit) result.meters.push({ beat, ...meter })
   }
-  type Ornament = { kind: 'tr' | 'prall'; start: number; upper: number }
+  type Ornament = { kind: 'tr' | 'prall'; start: number; upper: number; velocityAt: (beat: number) => number }
   const ornaments = new Map<PerformanceNote, Ornament[]>()
   let partStart = 0
   let firstMeasure = true
@@ -97,6 +100,8 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
           const id = ids.get(event)!
           const rendition = Number(/-rend(\d+)$/.exec(id)?.[1] ?? 1)
           const xmlId = id.replace(/-rend\d+$/, '')
+          const eventStart = cursor
+          const velocityAt = (beat: number) => performanceVelocity(dynamicsById.get(xmlId), beat - eventStart)
           const slots = event.kind === 'tuplet' ? event.pitches.length : 1
           const boundaries = Array.from({ length: slots + 1 }, (_, slot) => beatBoundary(cursor, event.beats, slot, slots))
           for (let slot = 0; slot < slots; slot++) {
@@ -119,7 +124,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
               const marks = ornaments.get(note) ?? []
               // Repeated trill marks continue the current trill; each prall is a new turn.
               if (kind === 'tr' && marks.at(-1)?.kind === 'tr') return
-              marks.push({ kind, start, upper: midiPitch(upperPitches[staff].get(event)![slot]!) })
+              marks.push({ kind, start, upper: midiPitch(upperPitches[staff].get(event)![slot]!), velocityAt })
               ornaments.set(note, marks)
             }
             const tied = previous.get(pitch)
@@ -131,7 +136,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
             }
             if (tied && tied.target === xmlId && Math.abs(tied.note.end - cursor) < 1e-7 && (event.kind !== 'tuplet' || slot === 0)) tied.note.end = end
             else {
-              const note = { start, end, pitch, channel, velocity: 64 }
+              const note = { start, end, pitch, channel, velocity: velocityAt(start) }
               result.notes.push(note)
               previousTupletNote = note
               markOrnament(note)
@@ -159,7 +164,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
             graces.forEach((grace, group) => {
               const duration = requested[group]! * scale / Math.max(1, grace.pitches.length)
               for (const token of grace.pitches) {
-                result.notes.push({ start: onset, end: onset + duration, pitch: gracePitch(token, event), channel, velocity: 64 })
+                result.notes.push({ start: onset, end: onset + duration, pitch: gracePitch(token, event), channel, velocity: velocityAt(onset) })
                 onset += duration
               }
             })
@@ -201,7 +206,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
       const count = mark.kind === 'prall' ? 3 : Math.max(3, Math.round(duration * 8) | 1)
       const step = mark.kind === 'prall' ? Math.min(1 / 8, duration / 3) : duration / count
       for (let index = 0; index < count; index++) {
-        notes.push({ ...note, pitch: index % 2 ? mark.upper : note.pitch,
+        notes.push({ ...note, pitch: index % 2 ? mark.upper : note.pitch, velocity: mark.velocityAt(mark.start + step * index),
           start: mark.start + step * index,
           end: index === count - 1 ? end : mark.start + step * (index + 1) })
       }

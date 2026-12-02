@@ -7,6 +7,7 @@ import { loadSampledTone, type PlaybackTone } from './playback-tones.js'
 import { createSyntheticSoundFont } from './synthetic-soundfont.js'
 import { Metronome, buildMetronomeBeats, extractUnpitchedBeats, initialBeatDurationSeconds, initialBeatPadding } from './metronome.js'
 import { StartupCue, type StartupBeat } from './startup-cue.js'
+import { DEFAULT_PLAYBACK_VELOCITY } from '@m3n/notation'
 
 export function seekTimeAtProgress(duration: number, progress: number) {
   if (!Number.isFinite(duration) || duration <= 0) return 0
@@ -58,6 +59,7 @@ export class SpessaPlayer {
   private playToken = 0
   private toneVersion = 0
   private destroyed = false
+  private dynamicsEnabled = true
   private resumeFromNextEvent = false
   private requestedSeek: number | undefined
   private inFlightSeek: number | undefined
@@ -99,25 +101,28 @@ export class SpessaPlayer {
   }
 
   static async create(midi: ArrayBuffer, listener: PlayerListener, transpose = 0, tone: PlaybackTone = 'synth', context = new AudioContext()) {
+    let synth: WorkletSynthesizer | undefined
+    let sequencer: Sequencer | undefined
     try {
       const soundBank = tone === 'synth' ? createSyntheticSoundFont() : await loadSampledTone(tone)
       await Promise.all([context.audioWorklet.addModule(processorUrl), context.audioWorklet.addModule(limiterUrl)])
-      const synth = new WorkletSynthesizer(context)
+      synth = new WorkletSynthesizer(context)
       const output = createPlaybackOutput(context, tone)
       synth.connect(output.input)
       await synth.soundBankManager.addSoundBank(soundBank, tone)
       await synth.isReady
       const parsedSequence = BasicMIDI.fromArrayBuffer(midi)
       const rhythmBeats = extractUnpitchedBeats(parsedSequence)
-      const sequencer = new Sequencer(synth, { skipToFirstNoteOn: false })
+      sequencer = new Sequencer(synth, { skipToFirstNoteOn: false })
+      const transport = sequencer
       await new Promise<void>((resolve, reject) => {
         const clean = () => {
-          sequencer.eventHandler.removeEvent('timeChange', 'm3n-ready')
-          sequencer.eventHandler.removeEvent('midiError', 'm3n-ready')
+          transport.eventHandler.removeEvent('timeChange', 'm3n-ready')
+          transport.eventHandler.removeEvent('midiError', 'm3n-ready')
         }
-        sequencer.eventHandler.addEvent('timeChange', 'm3n-ready', () => { clean(); resolve() })
-        sequencer.eventHandler.addEvent('midiError', 'm3n-ready', error => { clean(); reject(new Error(String(error))) })
-        sequencer.loadNewSongList([{ binary: rhythmBeats.length ? parsedSequence.writeMIDI() : midi, fileName: 'm3n-score.mid' }])
+        transport.eventHandler.addEvent('timeChange', 'm3n-ready', () => { clean(); resolve() })
+        transport.eventHandler.addEvent('midiError', 'm3n-ready', error => { clean(); reject(new Error(String(error))) })
+        transport.loadNewSongList([{ binary: rhythmBeats.length ? parsedSequence.writeMIDI() : midi, fileName: 'm3n-score.mid' }])
       })
       const player = new SpessaPlayer(
         context,
@@ -131,7 +136,9 @@ export class SpessaPlayer {
       player.setTranspose(transpose)
       return player
     } catch (error) {
-      await context.close()
+      sequencer?.pause()
+      synth?.destroy()
+      if (context.state !== 'closed') await context.close().catch(() => {})
       throw error
     }
   }
@@ -280,7 +287,18 @@ export class SpessaPlayer {
     this.syncMetronome()
   }
 
+  /** Change future attacks without replacing the sequence, clock or audio graph. */
+  setDynamicsEnabled(enabled: boolean) {
+    if (enabled === this.dynamicsEnabled || this.destroyed) return
+    this.dynamicsEnabled = enabled
+    for (const channel of [0, 1]) for (let note = 0; note < 128; note++) {
+      if (enabled) this.synth.keyModifierManager.deleteModifier(channel, note)
+      else this.synth.keyModifierManager.addModifier(channel, note, { velocity: DEFAULT_PLAYBACK_VELOCITY })
+    }
+  }
+
   destroy() {
+    if (this.destroyed) return
     this.destroyed = true
     this.toneVersion += 1
     this.playToken += 1
@@ -292,7 +310,7 @@ export class SpessaPlayer {
     this.stopMetronome()
     this.sequencer.pause()
     this.synth.destroy()
-    void this.context.close()
+    if (this.context.state !== 'closed') void this.context.close().catch(() => {})
   }
 
   private emitProgress = () => {

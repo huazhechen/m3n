@@ -17,11 +17,13 @@ export async function publishWeb(staging, destination, { now = Date.now() } = {}
     catch (error) { if (error.code === 'ENOENT') return []; throw error }
   }
   const current = new Set(await list(join(staging, 'assets')))
+  const entries = ['score-catalog.json', 'works-catalog.json', 'index.html', 'sw.js']
   // Assets first; replace mutable entry files only after every dependency exists.
   for (const entry of await readdir(staging)) {
-    if (entry !== 'index.html' && entry !== 'score-catalog.json') await cp(join(staging, entry), join(destination, entry), { recursive: true, force: entry !== 'assets' })
+    if (!entries.includes(entry)) await cp(join(staging, entry), join(destination, entry), { recursive: true, force: entry !== 'assets' })
   }
-  for (const entry of ['score-catalog.json', 'index.html']) {
+  // The offline installer becomes visible only after its complete snapshot.
+  for (const entry of entries) {
     try { await rename(join(staging, entry), join(destination, entry)) }
     catch (error) { if (error.code !== 'ENOENT' || entry === 'index.html') throw error }
   }

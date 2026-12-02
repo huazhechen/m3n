@@ -11,7 +11,7 @@ function setup() {
     put: vi.fn(async (url: string, response: Response) => { entries.set(url, response.clone()) }),
     delete: vi.fn(async (url: string) => entries.delete(url)),
   }
-  vi.stubGlobal('caches', { open: vi.fn(async () => cache) })
+  vi.stubGlobal('caches', { open: vi.fn(async () => cache), match: cache.match })
   const fetcher = vi.fn(async () => new Response(valid.slice(0), { headers: { 'Content-Length': String(valid.byteLength) } }))
   vi.stubGlobal('fetch', fetcher)
   return { entries, cache, fetcher }
@@ -106,4 +106,21 @@ test('reports intermediate byte counts before a streamed response completes', as
   expect(updates).not.toContainEqual({ tone: 'piano', completed: 1, total: 1, stage: 'ready' })
   stream.enqueue(new Uint8Array(valid.slice(8))); stream.close()
   expect(new Uint8Array(await request)).toEqual(new Uint8Array(valid))
+})
+
+test('offers only cached current banks offline, including site snapshots and already loaded memory', async () => {
+  const { entries } = setup()
+  const module = await import('./playback-tones')
+  entries.set(new URL(SAMPLED_TONE_URLS.guitar, import.meta.url).href, new Response(valid.slice(0)))
+  entries.set(new URL(SAMPLED_TONE_URLS.violin, import.meta.url).href, new Response('corrupt'))
+  expect(await module.cachedPlaybackTones()).toEqual(['synth', 'guitar'])
+  await module.loadSampledTone('guitar')
+  expect(fetch).not.toHaveBeenCalled()
+  vi.stubGlobal('caches', undefined)
+  expect(await module.cachedPlaybackTones()).toEqual(['synth', 'guitar'])
+})
+
+test('offers the built-in synth when persistent caches are unavailable', async () => {
+  vi.stubGlobal('caches', { match: async () => { throw new Error('storage denied') } })
+  expect(await (await import('./playback-tones')).cachedPlaybackTones()).toEqual(['synth'])
 })

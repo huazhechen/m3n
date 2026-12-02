@@ -3,7 +3,7 @@
 Counts Node, browser and font/test processes across worktrees. Stops its own
 process tree at 2700 MiB by default (2800 MiB maximum via
 M3N_MEMORY_LIMIT_MB), leaving headroom below this workspace's 3 GB ceiling.
-Hosted builds may overlap verification with --hosted-build; both retain the guard.
+Hosted builds use the same serialization and aggregate guard as verification.
 """
 import os
 import signal
@@ -32,11 +32,7 @@ def active_job(ignore=()):
     parents = {pid: parent for pid, parent, _, _ in rows}
     # Classify descendants from this same snapshot: a worker can be forked
     # between collect_children() and this check. It still belongs to our job.
-    # Exempt hosted drivers and their descendants from serialization only.
-    # Aggregate RSS below still includes them in every mode.
-    hosted = {pid for pid, _, comm, args in rows if 'python' in comm and
-              'run-low-memory.py --hosted-build ' in args}
-    excluded = {os.getpid(), *ignore, *hosted}
+    excluded = {os.getpid(), *ignore}
     while True:
         children = {pid for pid, parent, _, _ in rows if parent in excluded}
         if children <= excluded:
@@ -65,7 +61,7 @@ def active_job(ignore=()):
 
 deadline = time.monotonic() + 60
 reported = False
-while not hosted_build and (active := active_job()):
+while active := active_job():
     if not reported:
         print(f'Waiting for another project job (PID {active[0]}, {active[1]}).', flush=True)
         reported = True
@@ -88,7 +84,7 @@ def collect_children():
 try:
     while job.poll() is None:
         collect_children()
-        if not hosted_build and (active := active_job(owned)):
+        if active := active_job(owned):
             print(f'Concurrent project job started (PID {active[0]}, {active[1]}); stopping this job to keep heavy work serial.', flush=True)
             raise MemoryError()
         total = 0

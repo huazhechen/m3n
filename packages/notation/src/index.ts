@@ -21,6 +21,7 @@ export { resolveScorePitches, validateScoreDocument } from './notation/score-rul
 
 export * from './notation/performance-order.js'
 export * from './performance.js'
+export { DEFAULT_PLAYBACK_VELOCITY, DYNAMIC_VELOCITIES } from './performance-dynamics.js'
 
 export * from './page-format.js'
 

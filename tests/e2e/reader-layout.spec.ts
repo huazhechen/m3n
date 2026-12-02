@@ -43,7 +43,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
   const reading = page.getByRole('dialog', { name: '更多乐谱操作', exact: true })
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(header.getByRole('button', { name: '谱式，当前简谱', exact: true }).locator('svg')).toBeVisible()
-  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '小节号'])
+  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '力度模式', '小节号'])
   await expect(reading.locator('hr')).toHaveCount(1)
   expect(await reading.locator('a').allTextContents()).toEqual(['编辑', '回到谱集', '回到主页'])
   for (const toggle of [pagination, reading.getByRole('switch', { name: '小节号', exact: true })]) {

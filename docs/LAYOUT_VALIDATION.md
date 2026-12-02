@@ -21,7 +21,7 @@
 
 ## 最优选宽下的末行留白统计
 
-运行 `M3N_MEMORY_LIMIT_MB=1800 python3 tools/run-low-memory.py node --import tsx tools/audit-ending-widths.mjs --output=.tmp/ending-widths/before.json`，统计全部曲库、独立作品和首页谱例的简谱整曲末行。工具重建包，使用归档字体的精确几何及生产分页选宽流程（540～720px、5px步长、全部三个断行档位），不启动浏览器。
+运行 `python3 tools/run-low-memory.py node --import tsx tools/audit-ending-widths.mjs --output=.tmp/ending-widths/before.json`，统计全部曲库、独立作品和首页谱例的简谱整曲末行。工具重建包，使用归档字体的精确几何及生产分页选宽流程（540～720px、5px步长、全部三个断行档位），不启动浏览器。
 
 修改后用相同命令生成 `after.json`，并加 `--compare=.tmp/ending-widths/before.json`。比较要求谱源摘要、字体字节及曲目范围完全相同；同时有其他谱源修改时，在固定输入的独立工作区执行。报告记录各曲最优宽度、页数、行数及末行占宽，留白比例大于 `1e-6` 计为未撑满，另列留白超过20%的数量。真实曲目只作为排版审阅数据，不写入功能测试断言。结果保存在 `.tmp/`，不提交生成报告。
 
@@ -29,6 +29,6 @@
 
 ## 固定留白成本校准
 
-包构建后运行 `M3N_MEMORY_LIMIT_MB=1800 python3 tools/run-low-memory.py node --import tsx tools/audit-ending-cost.mjs --output=.tmp/ending-widths/calibration.json`。合成扫描覆盖两种间距尺度、2/4/8/16/32行、三种前行平均间距及八种末行拉伸程度，共240个组合；另外用真实归档字体检查单音、双音短尾在两种谱式、三种宽度及两种分页模式下的实际收尾。
+包构建后运行 `python3 tools/run-low-memory.py node --import tsx tools/audit-ending-cost.mjs --output=.tmp/ending-widths/calibration.json`。合成扫描覆盖两种间距尺度、2/4/8/16/32行、三种前行平均间距及八种末行拉伸程度，共240个组合；另外用真实归档字体检查单音、双音短尾在两种谱式、三种宽度及两种分页模式下的实际收尾。
 
 校准偏好是默认撑满：满行间距不超过舒适上限1.5倍的90个组合应撑满；达到上限8倍及以上的60个极端组合应留白；中间90个组合用于观察选择边界，不预设审美答案。这里的倍数仅是验证样本标签，不是生产决策门限。满足前两项的固定成本范围约为 `[0.273, 2.530)`；0.1使16个轻中度组合留白，1使这90个组合全部撑满，同时60个极端组合全部留白。因此采用固定成本1，以偏向对齐；它是明确偏好下的保守校准值，不声称存在唯一审美最优值。

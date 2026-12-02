@@ -15,7 +15,7 @@
 ## Completion Workflow
 
 - When a task is complete and verification is finished, create a Git commit immediately. Do not wait for a separate request to commit.
-- After verification and committing each completed change, automatically rebuild the Code Shell hosted site at `/score/` for user review. Follow `docs/HOSTING.md`; use `M3N_MEMORY_LIMIT_MB=1800 python3 tools/run-low-memory.py env VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`, serially with other heavy jobs.
+- After verification and committing each completed change, automatically rebuild the Code Shell hosted site at `/score/` for user review. Follow `docs/HOSTING.md`; use `python3 tools/run-low-memory.py env VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`, serially with other heavy jobs.
 - Do not start a development server for the user unless the user explicitly asks for one.
 
 ## Functional Tests
@@ -41,6 +41,6 @@
 
 ## Memory Limit
 
-- All project build, generation, test, and browser processes together must stay below 3 GB of memory.
-- Full verification may run two coordinator-owned lanes after one shared package build: one main Playwright lane and one lane for unit/tool tests and layout audits. Type checking may overlap the unit run; the document E2E tail starts after that unit worker and the layout audits finish, using a distinct preview port and results directory. Keep one worker per test runner, bounded Node heaps, and the aggregate memory watchdog at 2700 MiB or lower. Do not run independent verification coordinators together. Font generation and writes to shared build outputs must not overlap other writers. Hosted deployment remains serial with full verification; never publish two builds to the same output directory concurrently.
+- All project build, generation, test, and browser processes together must stay below 3 GB of memory (3,000,000,000 bytes). This is the single aggregate project ceiling; there is no separate 2 GB workspace limit. The watchdog stops at 2700 MiB by default, with at most 2800 MiB allowed, to leave headroom.
+- Full verification may run two coordinator-owned lanes after one shared package build: one main Playwright lane and one lane for unit/tool tests and layout audits. Type checking may overlap the low-memory tool checks after the unit worker exits; the document E2E tail starts after that unit worker and the layout audits finish, using a distinct preview port and results directory. Keep one worker per test runner, bounded Node heaps, and the aggregate memory watchdog at 2700 MiB or lower. Do not run independent verification coordinators together. Font generation and writes to shared build outputs must not overlap other writers. Hosted deployment remains serial with full verification; never publish two builds to the same output directory concurrently.
 - Use one test worker and bounded Node heaps for verification. Monitor aggregate process memory and stop work before the limit is reached.
