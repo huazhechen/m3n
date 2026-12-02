@@ -71,10 +71,12 @@ self.addEventListener('fetch', event => {
     if (url.pathname.startsWith(`${base}api/scores/`) && /^([a-f0-9]{12}|[a-z0-9]+(?:_[a-z0-9]+)*_[0-9]{13})$/.test(id)) event.respondWith(sharedScore(request))
     return
   }
+  // These public, integrity-checked files have one exact representation.
+  // Hosts may add Vary: Origin, while module requests and precache GETs differ.
   // A shell and its catalogs always come from the same completed snapshot.
   if (request.mode === 'navigate') {
-    event.respondWith(caches.open(cacheName).then(cache => cache.match(shell)).then(response => response || fetch(request)))
+    event.respondWith(caches.open(cacheName).then(cache => cache.match(shell, { ignoreVary: true })).then(response => response || fetch(request)))
   } else if (assets.has(url.href)) {
-    event.respondWith(caches.open(cacheName).then(cache => cache.match(request)).then(response => response || fetch(request)))
+    event.respondWith(caches.open(cacheName).then(cache => cache.match(request, { ignoreVary: true })).then(response => response || fetch(request)))
   }
 })

@@ -62,6 +62,26 @@ test('offline navigation, unvisited modules and catalogs use one snapshot; API w
   assert.equal(instance.request('/score/assets/missing.js'), undefined)
 })
 
+test('public snapshot reads ignore host Vary headers on module and shell requests', async () => {
+  const caches = storage(), open = caches.open.bind(caches)
+  caches.open = async name => {
+    const cache = await open(name), match = cache.match.bind(cache)
+    // Model a host adding Vary: Origin to responses fetched without an Origin
+    // during installation. CORS module requests carry a different Origin header.
+    cache.match = (request, options) => options?.ignoreVary ? match(request) : Promise.resolve(undefined)
+    return cache
+  }
+  let connected = true
+  const instance = worker({ caches, fetch: async () => {
+    if (!connected) throw new Error('offline')
+    return new Response('snapshot', { headers: { 'content-type': 'text/javascript', vary: 'Origin' } })
+  } })
+  await instance.lifecycle('install')
+  connected = false
+  assert.equal(await (await instance.request('/score/assets/deferred.js', { headers: new Headers({ origin }) })).text(), 'snapshot')
+  assert.equal(await (await instance.request('/score/tools/scales', { mode: 'navigate' })).text(), 'snapshot')
+})
+
 test('a failed or HTML-fallback download removes only the incomplete version; activation retires only its own scope', async () => {
   const caches = storage()
   const previous = worker({ caches })
