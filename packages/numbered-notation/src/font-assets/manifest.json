@@ -1,7 +1,7 @@
 {
   "version": 2,
   "inputs": {
-    "config/scorebook/editorial-plan.json": "43b4014b245c04301fa10c5ac261bd093707f00fc9b31030595292ec16d76215",
+    "config/scorebook/editorial-plan.json": "f3eaaff9755e947f8462931e4f5c635df08799e438d3f325b311aab29e77b9c8",
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
     "src/examples/huan_le_song.m3n": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
