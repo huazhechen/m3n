@@ -749,11 +749,11 @@ textarea::selection {
 
 .score-zoom-actions {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right));
+  left: max(16px, env(safe-area-inset-left));
   top: calc(var(--ui-toolbar-height) + var(--ui-space) * 2 + var(--ui-safe-top));
   z-index: 4;
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   pointer-events: none;
 }
 
@@ -1768,6 +1768,11 @@ main[data-reader-immersive] > .reader-top-nav { display: none; }
 .reader-immersion-toggle:hover, .reader-immersion-toggle[aria-pressed="true"] { background: transparent; opacity: 1; }
 .reader-immersion-toggle:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
 main[data-reader-immersive] .reader-corner-controls { top: var(--ui-safe-top); }
+.score-reader-page .score-zoom-actions {
+  left: max(9px, calc((100vw - var(--ui-content-width)) / 2), env(safe-area-inset-left));
+  top: calc(var(--ui-safe-top) + var(--reader-toolbar-height, var(--ui-control-size)) + 1px);
+}
+main[data-reader-immersive] .score-zoom-actions { top: var(--ui-safe-top); }
 
 main.score-reader-page,
 main.score-library-page,
