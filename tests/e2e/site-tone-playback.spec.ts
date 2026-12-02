@@ -77,6 +77,9 @@ async function auditFinalOutput(page: Page) {
   })
 }
 async function startAuditedPlayback(page: Page) {
+  // Start on the second dense chord; count-in timing has a dedicated test.
+  await page.keyboard.press('Escape')
+  await page.locator('.score-paper g.measure').nth(1).click()
   await page.getByRole('button', { name: '播放', exact: true }).click()
   // Measure the instrument, after the audible count-in has finished.
   await expect(page.locator('.score-paper .is-playing-measure').first()).toBeAttached()
@@ -86,13 +89,13 @@ async function startAuditedPlayback(page: Page) {
   })
 }
 
-for (const label of ['合成', '钢琴']) {
-  test(`${label} stays audible and limits dense chords after mastering`, async ({ page }) => {
-    await auditFinalOutput(page)
-    await page.goto('/editor/local-tone-test')
-    await waitForEditor(page)
-    await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
-    await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
+test('synth and piano stay audible and limit dense chords when switching the same player', async ({ page }) => {
+  await auditFinalOutput(page)
+  await page.goto('/editor/local-tone-test')
+  await waitForEditor(page)
+  await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
+  await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
+  for (const label of ['合成', '钢琴']) {
     if (label !== '合成') { await selectTone(page, label); await ready(page) }
     await startAuditedPlayback(page)
     await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.05)
@@ -102,5 +105,5 @@ for (const label of ['合成', '钢琴']) {
     expect(dense.limiters).toBe(1)
     expect(dense.peak).toBeLessThanOrEqual(0.941)
     await page.getByRole('button', { name: '暂停', exact: true }).click()
-  })
-}
+  }
+})

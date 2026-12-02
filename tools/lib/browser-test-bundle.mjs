@@ -1,8 +1,24 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { existsSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { scorebookBrowserEntry } from './scorebook-browser-entry.mjs'
 
 /** End the bundler process before launching a browser, releasing native caches too. */
 export async function buildBrowserTestBundle(options) {
+  const shared = process.env.M3N_BROWSER_FIXTURE_BUNDLE_DIR
+  const requested = options.outDir
+  if (shared) {
+    mkdirSync(shared, { recursive: true })
+    if (existsSync(join(shared, 'bundle.js'))) {
+      mkdirSync(requested, { recursive: true })
+      for (const file of ['bundle.js', 'fixture-font.ttf']) copyFileSync(join(shared, file), join(requested, file))
+      return
+    }
+    const entry = join(shared, 'entry.mjs')
+    writeFileSync(entry, scorebookBrowserEntry(options.root))
+    options = { ...options, entry, outDir: shared }
+  }
   await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker'], {
       stdio: ['pipe', 'inherit', 'inherit'],
@@ -12,6 +28,10 @@ export async function buildBrowserTestBundle(options) {
     child.on('close', code => code === 0 ? resolve() : reject(new Error(`Browser fixture build exited ${code}`)))
     child.stdin.end(JSON.stringify(options))
   })
+  if (shared) {
+    mkdirSync(requested, { recursive: true })
+    for (const file of ['bundle.js', 'fixture-font.ttf']) copyFileSync(join(shared, file), join(requested, file))
+  }
 }
 
 if (process.argv[2] === '--worker') {
@@ -42,9 +62,9 @@ if (process.argv[2] === '--worker') {
       if (id.endsWith('editorial-plan.json')) return '\0parity-plan'
       if (id === './samples' || id.endsWith('/samples') || id.endsWith('/samples.ts')) return '\0parity-samples'
     }, load(id) {
-      if (id === '\0parity-plan') return `export default ${JSON.stringify(fixtures.plan)}`
-      if (id === '\0parity-samples') return `const sources = ${JSON.stringify(fixtures.sources)};
-        export const presetScores = ${JSON.stringify(fixtures.files.map((sourcePath, index) => ({ slug: String(index), sourcePath })))};
+      if (id === '\0parity-plan') return `export default (globalThis.scorebookTestFixtures ?? ${JSON.stringify(fixtures)}).plan`
+      if (id === '\0parity-samples') return `const { sources, files } = globalThis.scorebookTestFixtures ?? ${JSON.stringify(fixtures)};
+        export const presetScores = files.map((sourcePath, index) => ({ slug: String(index), sourcePath }));
         export async function preparePresetScores() {};
         export async function loadPresetScore(slug) { return sources[Number(slug)] }`
     } })

@@ -3,35 +3,11 @@ import { waitForEditor } from './editor-state'
 
 const source = '{title="Local test"}\n{key=C} {4/4} {120qpm}\nN: 1 2 3 4 |||'
 
-test('browse saves locally and edit reuses the score id', async ({ page }) => {
+test('recovers the latest draft, saves locally and reuses its id when edited', async ({ page }) => {
   await page.goto('/editor')
   await waitForEditor(page)
   await page.getByLabel('M3N source').fill(source)
-  await page.getByRole('button', { name: '保存' }).click()
-
-  await expect(page).toHaveURL(/\/scores\/local-/)
-  await expect(page.locator('.score-reader svg').first()).toBeVisible({ timeout: 30_000 })
-
-  await page.getByRole('button', { name: '更多', exact: true }).click()
-  await page.getByRole('link', { name: '编辑' }).click()
-  await expect(page).toHaveURL(/\/editor\/local-/)
-  await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
-  const editorUrl = page.url()
-  const revised = source.replace('Local test', 'Local test revised')
-  await waitForEditor(page)
-  await page.getByLabel('M3N source').fill(revised)
-  await page.getByRole('button', { name: '保存' }).click()
-  await expect(page).toHaveURL(editorUrl.replace('/editor/', '/scores/'))
-  const entries = await page.evaluate(() => JSON.parse(localStorage.getItem('m3n:local-scores') ?? '[]'))
-  expect(entries).toHaveLength(1)
-  expect(entries[0]).toMatchObject({ source: revised })
-})
-
-test('recovers the latest draft after reload without file actions or a save notice', async ({ page }) => {
-  await page.goto('/editor')
-  await waitForEditor(page)
-  await page.getByLabel('M3N source').fill(source)
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('m3n:draft:new'))).not.toBeNull()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('m3n:draft:new') ?? 'null')?.source)).toBe(source)
   await page.reload()
   await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
   await expect(page.getByRole('status', { name: '草稿保存状态' })).toHaveCount(0)
@@ -51,6 +27,24 @@ test('recovers the latest draft after reload without file actions or a save noti
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
+  await page.getByRole('button', { name: '保存' }).click()
+
+  await expect(page).toHaveURL(/\/scores\/local-/)
+  await expect(page.locator('.score-reader svg').first()).toBeVisible({ timeout: 30_000 })
+
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.getByRole('link', { name: '编辑' }).click()
+  await expect(page).toHaveURL(/\/editor\/local-/)
+  await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
+  const editorUrl = page.url()
+  const revised = source.replace('Local test', 'Local test revised')
+  await waitForEditor(page)
+  await page.getByLabel('M3N source').fill(revised)
+  await page.getByRole('button', { name: '保存' }).click()
+  await expect(page).toHaveURL(editorUrl.replace('/editor/', '/scores/'))
+  const entries = await page.evaluate(() => JSON.parse(localStorage.getItem('m3n:local-scores') ?? '[]'))
+  expect(entries).toHaveLength(1)
+  expect(entries[0]).toMatchObject({ source: revised })
 })
 
 test('keeps the editor open with the source when local storage rejects a save', async ({ page }) => {

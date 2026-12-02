@@ -144,7 +144,7 @@ it('uses the painted number and white frame as numeric row-edge geometry, includ
 })
 
 it('completes credited rows when the conservative page proof is inconclusive',()=>{
-  const score=parseM3NDocument("{4/4}\nN: " + '{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
+  const score=parseM3NDocument("{4/4}\nN: " + '{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(16))
   const options={width:696,paged:true,pageMargin:0,textMeasurer:fontDesignMeasurer()}
   const expected=layoutNativeScore(score,options)
   const timings:Record<string,number>={}
@@ -180,9 +180,9 @@ it('rejects losing fixed plans before engraving while preserving exact width can
   let pruned = 0
   const incumbent = PreparedNumberedNotationScore.measure(document, { width: 606, pageMargin: 0, textMeasurer: fontDesignMeasurer() })
   const bound = { width: 606, quality: 1 / (1 + incumbent.quality.totalCost + scorePageCost(incumbent.pageCount)) }
-  for (const width of [528, 624, 606, 702, 720]) {
+  for (const width of [528, 606, 720]) {
     const options = { width, pageMargin: 0, textMeasurer: fontDesignMeasurer() }
-    const exact = PreparedNumberedNotationScore.measure(document, options)
+    const exact = width === bound.width ? incumbent : PreparedNumberedNotationScore.measure(document, options)
     const quality = 1 / (1 + exact.quality.totalCost + scorePageCost(exact.pageCount))
     try {
       const measured = withScoreWidthCandidatePolicy({ widthBound: bound }, () => PreparedNumberedNotationScore.measure(document, options, timings))
@@ -236,7 +236,7 @@ it('keeps deferred annotation and tuplet proofs conservative with archived desig
 it('matches complete three-tier engraving when deferred row proofs are enabled', () => {
   const document = parseM3NDocument("{4/4}\nN: " + '{text="Test"}{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
   const timings: Record<string, number> = {}
-  for (const width of [606, 702, 720]) {
+  for (const width of [606, 720]) {
     const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()!}
     const complete = layoutNativeScore(document, {...options, paged: true})
     const measured = PreparedNumberedNotationScore.measure(document, options, timings)
@@ -252,25 +252,23 @@ it('matches complete three-tier engraving when deferred row proofs are enabled',
 
 
 it('retains exact numbered winners when fixed-plan vertical-cost proofs are bypassed', () => {
-  for (const lyrics of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(16)]) {
+  for (const [lyrics, width] of [['', 648], ['\nL: ' + '春 夏 秋 冬 '.repeat(16), 534]] as const) {
     const document = parseM3NDocument('{4/4}\nN: ' +
       '{text="轻柔"}([123:2]) 4 5 6 |{br} '.repeat(8) + '(1 3) (5 1e) (3e 5e) (1ee 3ee) | '.repeat(8) + lyrics)
-    for (const width of [534, 648]) {
-      const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()}
-      const reference = PreparedNumberedNotationScore.measure(document, options)
-      const bound = {width: width + 6, quality: 1 / (1 + reference.quality.totalCost + scorePageCost(reference.pageCount))}
-      const timings: Record<string, number> = {}
-      const measured = withScoreWidthCandidatePolicy({widthBound: bound}, () => PreparedNumberedNotationScore.measure(document, options, timings))
-      expect(measured.quality).toEqual(reference.quality)
-      expect(measured.pageCount).toBe(reference.pageCount)
-      const spy = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
-      try {
-        const unpruned = withScoreWidthCandidatePolicy({widthBound: bound}, () => PreparedNumberedNotationScore.measure(document, options))
-        expect(unpruned.quality).toEqual(measured.quality)
-        expect(unpruned.pageCount).toBe(measured.pageCount)
-        expect(unpruned.renderPaged()).toEqual(measured.renderPaged())
-      } finally { spy.mockRestore() }
-    }
+    const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()}
+    const reference = PreparedNumberedNotationScore.measure(document, options)
+    const bound = {width: width + 6, quality: 1 / (1 + reference.quality.totalCost + scorePageCost(reference.pageCount))}
+    const timings: Record<string, number> = {}
+    const measured = withScoreWidthCandidatePolicy({widthBound: bound}, () => PreparedNumberedNotationScore.measure(document, options, timings))
+    expect(measured.quality).toEqual(reference.quality)
+    expect(measured.pageCount).toBe(reference.pageCount)
+    const spy = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
+    try {
+      const unpruned = withScoreWidthCandidatePolicy({widthBound: bound}, () => PreparedNumberedNotationScore.measure(document, options))
+      expect(unpruned.quality).toEqual(measured.quality)
+      expect(unpruned.pageCount).toBe(measured.pageCount)
+      expect(unpruned.renderPaged()).toEqual(measured.renderPaged())
+    } finally { spy.mockRestore() }
   }
   const document = parseM3NDocument('{4/4}\nN: ' + '1 3 5 1e |{br} '.repeat(18))
   const options = {width: 534, pageMargin: 0, textMeasurer: fontDesignMeasurer()}

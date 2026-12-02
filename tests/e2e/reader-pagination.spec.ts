@@ -1,5 +1,4 @@
 import { expect, test } from './fixtures'
-import { openScoreSettings, selectNotationMode } from './score-settings'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -50,11 +49,11 @@ test('desktop pages fit the remaining height, center each row and respond to res
 
 test('continuous staff reading stays at natural size and only shrinks on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
+  await page.addInitScript(() => {
+    localStorage.setItem('m3n:notation-mode', 'staff')
+    localStorage.setItem('m3n:render-mode', 'continuous')
+  })
   await page.goto('/scores/local-pages-1')
-  await selectNotationMode(page, '五线谱')
-  await openScoreSettings(page)
-  await page.getByRole('switch', { name: '分页', exact: true }).click()
-  await page.keyboard.press('Escape')
   const paper = page.locator('.score-paper')
   const svg = paper.locator(':scope > svg')
   await expect(svg).toHaveAttribute('width', '640')

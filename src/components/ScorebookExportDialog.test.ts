@@ -26,9 +26,10 @@ it.each([['staff', '简谱', 'movable'], ['movable', '五线谱', 'staff']] as c
     report = onProgress
     return new Promise(() => {})
   })
+  const close = vi.fn()
   document.body.append(host); root = createRoot(host)
   await act(async () => {
-    root.render(createElement(ScorebookExportDialog, { onClose: vi.fn() }))
+    root.render(createElement(ScorebookExportDialog, { onClose: close }))
     await new Promise(resolve => setTimeout(resolve, 80))
   })
   expect(mocks.build).not.toHaveBeenCalled()
@@ -59,6 +60,12 @@ it.each([['staff', '简谱', 'movable'], ['movable', '五线谱', 'staff']] as c
   expect(document.body.textContent).toContain('正在计算排版 0 / 107 首')
   expect(document.querySelector('progress')?.value).toBe(107)
   expect(document.querySelector('progress')?.max).toBe(321)
+  const signal = mocks.build.mock.calls[0]![0] as AbortSignal
+  expect(signal.aborted).toBe(false)
+  act(() => [...document.querySelectorAll('button')].find(button => button.textContent === '取消')!.click())
+  expect(close).toHaveBeenCalledOnce()
+  act(() => root.unmount())
+  expect(signal.aborted).toBe(true)
 })
 
 it('finishes PDF generation before enabling a synchronous download', async () => {

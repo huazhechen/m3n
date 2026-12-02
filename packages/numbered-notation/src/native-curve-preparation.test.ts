@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {expect,it} from 'vitest'
 import {nativeArcSlice,prepareNativeArc} from './native-curve.js'
 import type {NativeArcCommand} from './native-arc.js'
@@ -13,8 +14,9 @@ it('prepared curve queries exactly match the uncached inverse search in either d
     const prepared=prepareNativeArc(commands)
     for(const x of [a,b,(a+b)/2,...Array.from({length:20},()=>a+span*(random()*1.2-.1))]) {
       for(const slopes of [false,true]) {
-        expect(prepared.slice(x,slopes)).toEqual(nativeArcSlice(commands,x,slopes))
-        expect(prepared.slice(x,slopes)).toEqual(nativeArcSlice(commands,x,slopes))
+        const expected = nativeArcSlice(commands,x,slopes)
+        assert.deepEqual(prepared.slice(x,slopes), expected)
+        assert.deepEqual(prepared.slice(x,slopes), expected)
       }
     }
   }

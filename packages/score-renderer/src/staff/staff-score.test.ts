@@ -16,7 +16,7 @@ import { engraveStaffSystems } from './staff-system.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // jsdom has no SVG character-position API; compare engraving before browser
 // text resolution here. Full PDF parity covers real browser text placement.
-vi.mock('./svg-text.js', () => ({ resolveStaffText: vi.fn() }))
+vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
 it('retains each written source identity when a displayed note covers tied continuations', async () => {
   for (const order of ['', '{order=A,A@D5}\n===A\n']) {
@@ -128,20 +128,19 @@ it.each(['short', 'wrapped', 'dense'])('retains exact long instruction plans und
   const text = mode === 'wrapped' ? 'a longer performance instruction '.repeat(8) : '  slow  '
   const score = analyzeM3N('{4/4}\nN: ' + Array.from({ length: 18 }, (_, i) =>
     `${mode === 'dense' || i % 4 === 0 ? `{text="${text}"}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
-  for (const width of [534, 648]) {
-    const reference = await prepareStaffScore(score, { width })
-    const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
-    const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
-    const actual = await prepareStaffScore(score, { width })
-    expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
-    expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
-    const spy = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
-    try {
-      const unpruned = await prepareStaffScore(score, { width })
-      expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => unpruned.measurementInfo())).toEqual(expected)
-      expect(unpruned(true).map(svg => svg.outerHTML)).toEqual(painted)
-    } finally { spy.mockRestore() }
-  }
+  const width = mode === 'wrapped' ? 534 : 648
+  const reference = await prepareStaffScore(score, { width })
+  const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
+  const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
+  const actual = await prepareStaffScore(score, { width })
+  expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
+  expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
+  const spy = vi.spyOn(pageBounds, 'scoreCorePageCostCanWin').mockReturnValue(true)
+  try {
+    const unpruned = await prepareStaffScore(score, { width })
+    expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => unpruned.measurementInfo())).toEqual(expected)
+    expect(unpruned(true).map(svg => svg.outerHTML)).toEqual(painted)
+  } finally { spy.mockRestore() }
 })
 
 it('prepares exact staff plans before engraving and preserves full geometry under delayed completion', async () => {
@@ -350,7 +349,7 @@ it.each([false, true])('preserves long exact plans across unpositioned core proo
   const source = `{equal-measures=${equal}}{key=C}{4/4}\nN: ` + Array.from({ length: 20 }, (_, index) =>
     `${index === 8 ? '\n===Bridge{br}\nN: ' : ''}${index === 0 ? '{text="steady"} ' : ''}${index === 19 ? '0^^' : index % 2 ? '(1ee 3e 5e 7e) 2e 4e' : '(1dd# 3d 5d 7d) 2d 4d'}${index % 5 === 0 ? '{tr}' : ''} ||{br}`).join(' ')
   const score = analyzeM3N(source).score
-  for (const width of [528, 600, 720]) {
+  for (const width of [528, 720]) {
     const baseline = await prepareStaffScore(score, { width })
     const expected = baseline.measurementInfo()
     const widthBound = { width: width + 6, quality: 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount)) }

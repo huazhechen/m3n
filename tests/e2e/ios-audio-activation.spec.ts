@@ -4,7 +4,7 @@ test('unlocks audio before lazy piano loading and after interruption', async ({ 
   await page.addInitScript((tone) => {
     localStorage.setItem('m3n:playback-tone', tone)
     localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-gesture-test',
-      source: '{4/4}{240qpm}\nN: 1 2 3 4 | 1 2 3 4 |||', createdAt: '2026-01-01' }]))
+      source: '{1/4}{240qpm}\nN: 1 | 2 | 3 | 4 | 1 | 2 | 3 | 4 |||', createdAt: '2026-01-01' }]))
     let inGesture = false
     for (const type of ['click', 'pointerdown']) {
       window.addEventListener(type, () => { inGesture = true }, true)

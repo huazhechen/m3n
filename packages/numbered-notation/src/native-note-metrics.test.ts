@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { parseM3NDocument } from '@m3n/notation'
 import { layoutNativeScore } from './native-layout.js'
 import { describe, expect, it } from 'vitest'
@@ -32,7 +33,7 @@ describe('direct note metrics match actual painted primitives', () => {
       for (const octave of [-3, -1, 0, 1, 3]) for (const beats of [4, 1, .75, .5, .25, .125]) for (const sustain of [false, true]) {
         const pitch = { degree, accidental, octave }
         for (const pitches of [[pitch], [pitch, { ...pitch, degree: '3', octave: octave + 1 }]])
-          expect(nativeNoteMetrics(pitches, beats, sustain, measurer)).toEqual(paintedMetrics(pitches, beats, sustain, measurer))
+          assert.deepEqual(nativeNoteMetrics(pitches, beats, sustain, measurer), paintedMetrics(pitches, beats, sustain, measurer))
       }
   })
 })

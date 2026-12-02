@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core'
 import { expect, test } from 'vitest'
 import { createSyntheticSoundFont } from './synthetic-soundfont'
@@ -85,5 +86,5 @@ test('FM electric piano has a brighter attack, a fixed bright timbre, exact tuni
 test('generated FM banks are cached without sharing transferable buffers', () => {
   const first = createSyntheticSoundFont(), second = createSyntheticSoundFont()
   expect(first).not.toBe(second)
-  expect(new Uint8Array(first)).toEqual(new Uint8Array(second))
+  assert.deepEqual(new Uint8Array(first), new Uint8Array(second))
 })

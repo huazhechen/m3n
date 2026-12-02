@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest'
+import assert from 'node:assert/strict'
+import { it } from 'vitest'
 import { nativeSvgNumber } from './native-svg-number.js'
 
 it('preserves decimal quantization, including adjacent floats, ties and signed zero', () => {
@@ -26,6 +27,6 @@ it('preserves decimal quantization, including adjacent floats, ties and signed z
     values.push(value, adjacent(value, -1n), adjacent(value, 1n))
   }
   // Compare the full deterministic corpus in one assertion; per-number matcher
-  // setup dominates the quantizer itself. toEqual preserves NaN/signed-zero checks.
-  expect(values.map(nativeSvgNumber)).toEqual(values.map(original))
+  // setup dominates the quantizer itself. Strict deep equality preserves NaN/signed-zero checks.
+  assert.deepEqual(values.map(nativeSvgNumber), values.map(original))
 })

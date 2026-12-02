@@ -1,6 +1,8 @@
 import { expect, test } from './fixtures'
 import { waitForEditor } from './editor-state'
 
+// Run the whole-site SW exercise late in the single browser queue, after
+// startup transforms, to avoid overlapping its cache installation with them.
 test.use({ serviceWorkers: 'allow' })
 
 test('silently prepares unvisited pages and resources for offline reading, editing, playback and export', async ({ page, context, browserName }) => {

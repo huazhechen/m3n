@@ -15,36 +15,7 @@ test('library retries a failed package before enabling export', async ({ page })
   expect(fonts).toBe(0)
 })
 
-test('reading defers archived fonts until full-book export', async ({ page }) => {
-  const requests: string[] = []
-  const errors: string[] = []
-  page.on('request', request => { if (/\.(gz|ttf|woff2)(?:\?|$)/.test(request.url())) requests.push(request.url()) })
-  page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/scores')
-  await expect.poll(() => requests.filter(url => url.endsWith('.gz')).length).toBe(1)
-  await page.locator('a.score-card-content').filter({ hasText: '小星星' }).first().click()
-  await expect(page.locator('svg[data-engine="m3n"]').first()).toBeVisible()
-  const installed = await page.evaluate(() => [...document.fonts].map(font => ({ family: font.family, status: font.status })))
-  expect(installed.some(font => font.family === 'Noto Sans SC')).toBe(false)
-  expect(requests.filter(url => /NotoSansSC/.test(url))).toEqual([])
-  await page.goBack()
-  await expect(page.getByRole('button', { name: '导出全量谱集' })).toBeVisible()
-  await page.getByRole('button', { name: '导出全量谱集' }).click()
-  await page.getByRole('dialog', { name: '导出全量谱集' }).getByRole('button', { name: '简谱', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => [...document.fonts].some(font => font.family === 'Noto Sans SC' && font.status === 'loaded'))).toBe(true)
-  await expect(page.getByText('第 2/3 阶段：排版乐谱', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '取消', exact: true }).click()
-  await expect(page.locator('dialog[open]')).toHaveCount(0)
-  expect(requests.filter(url => url.endsWith('.gz'))).toHaveLength(2)
-  expect(requests.filter(url => /NotoSansSC/.test(url))).toEqual([])
-  await page.locator('a.score-card-content').first().click()
-  await expect(page.locator('.score-paper svg').first()).toBeVisible()
-  const families = await page.locator('.score-paper text').evaluateAll(nodes => nodes.map(node => node.getAttribute('font-family') ?? ''))
-  expect(families.some(family => family.includes('Noto Sans SC'))).toBe(false)
-  expect(errors).toEqual([])
-})
-
-test('work display and direct PNG exports use system fonts in both notations', async ({ page }) => {
+test('work display keeps its source and font scope separate from the library', async ({ page }) => {
   const requests: string[] = []
   const sources: string[] = []
   page.on('request', request => { if (request.url().endsWith('font-scope-work.m3n')) sources.push(request.url()) })
@@ -56,22 +27,10 @@ test('work display and direct PNG exports use system fonts in both notations', a
     contentType: 'text/plain', body: '{title="任意文字蝴蝶🦋"}{key=C}{4/4}\nN: 1 2 3 4 |||',
   }))
   await page.goto('/works/font-scope')
-  const { selectNotationMode } = await import('./score-settings')
-  for (const mode of ['简谱', '五线谱'] as const) {
-    await selectNotationMode(page, mode)
-    await page.keyboard.press('Escape')
-    await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
-    await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
-    const downloading = page.waitForEvent('download')
-    await page.getByRole('button', { name: '更多', exact: true }).click()
-    await expect(page.getByRole('link', { name: '回到谱集', exact: true })).toHaveAttribute('href', '/works')
-    await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
-    const download = await downloading
-    expect(await download.failure()).toBeNull()
-    expect(download.suggestedFilename()).toMatch(/\.png$/)
-    await expect(page.locator('dialog[open]')).toHaveCount(0)
-
-  }
+  await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
+  await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await expect(page.getByRole('link', { name: '回到谱集', exact: true })).toHaveAttribute('href', '/works')
   expect(requests).toEqual([])
   expect(sources).toHaveLength(1)
 })

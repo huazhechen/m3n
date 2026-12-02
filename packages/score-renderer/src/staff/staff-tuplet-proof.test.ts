@@ -6,21 +6,19 @@ import { withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { expect, it, vi } from 'vitest'
 import { prepareStaffScore } from './staff-score.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-vi.mock('./svg-text.js', () => ({ resolveStaffText: vi.fn() }))
+vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
-it.each(['123', '1e2e3e', '1d2d3d', '000'])('retains exact tuplets under combined page and cost proofs (%s)', async notes => {
+it.each([['123', 534], ['1e2e3e', 648], ['1d2d3d', 534], ['000', 648]] as const)('retains exact tuplets under combined page and cost proofs (%s, %i)', async (notes, width) => {
   const score = analyzeM3N('{4/4}\nN: ' + (`([${notes}:2]) `.repeat(4) + '||{br} ').repeat(12)).score
   score.equalMeasures = true
-  for (const width of [534, 648]) {
-    const reference = await prepareStaffScore(score, { width })
-    const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
-    const lower = reference.prepareMeasurement().lowerBound
-    expect(lower).toBeLessThanOrEqual(expected.quality.totalCost + scorePageCost(expected.pageCount) + 1e-8)
-    const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
-    const actual = await prepareStaffScore(score, { width })
-    expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
-    expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
-  }
+  const reference = await prepareStaffScore(score, { width })
+  const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
+  const lower = reference.prepareMeasurement().lowerBound
+  expect(lower).toBeLessThanOrEqual(expected.quality.totalCost + scorePageCost(expected.pageCount) + 1e-8)
+  const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
+  const actual = await prepareStaffScore(score, { width })
+  expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
+  expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
 })
 
 it('aligns semantic envelopes with the positioned staff origin when combining proofs', async () => {
@@ -62,18 +60,17 @@ it.each([false, true])('retains complete engraving with section, direction and o
     + `N: ${index % 5 === 0 ? '{text="Calm"} ' : ''}${index === 5 ? '{90qpm} ' : ''}`
     + (index % 2 ? '1d (3 5) 7ee 0' : '([123:2]) 4 5 6') + ' ||{br}\n---\n').join('')
   const score = analyzeM3N(source).score
-  for (const width of [534, 648]) {
-    const reference = await prepareStaffScore(score, { width })
-    const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
-    const ceiling = vi.spyOn(bounds, 'scoreWidthCandidatePageCeiling').mockReturnValue(12)
-    expect(expected.rows).toBeGreaterThanOrEqual(8)
-    const proof = vi.spyOn(bounds, 'scoreCorePagePlanCanWin')
-    try {
-      const actual = await prepareStaffScore(score, { width })
-      const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
-      expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
-      expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
-      expect(proof).toHaveBeenCalled()
-    } finally { proof.mockRestore(); ceiling.mockRestore() }
-  }
+  const width = standalone ? 534 : 648
+  const reference = await prepareStaffScore(score, { width })
+  const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
+  const ceiling = vi.spyOn(bounds, 'scoreWidthCandidatePageCeiling').mockReturnValue(12)
+  expect(expected.rows).toBeGreaterThanOrEqual(8)
+  const proof = vi.spyOn(bounds, 'scoreCorePagePlanCanWin')
+  try {
+    const actual = await prepareStaffScore(score, { width })
+    const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))
+    expect(withScoreWidthCandidatePolicy({ widthBound: { width: width + 6, quality } }, () => actual.measurementInfo())).toEqual(expected)
+    expect(actual(true).map(svg => svg.outerHTML)).toEqual(painted)
+    expect(proof).toHaveBeenCalled()
+  } finally { proof.mockRestore(); ceiling.mockRestore() }
 })

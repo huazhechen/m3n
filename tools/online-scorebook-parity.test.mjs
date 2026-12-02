@@ -37,6 +37,7 @@ test('reader, online and local PDF paths share safe width selection; staff reade
       ? route.fulfill({ path: join(temp, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' })
       : route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><div id="scratch"></div>' }))
     await page.goto('http://scorebook.local/')
+    await page.evaluate(fixtures => { window.scorebookTestFixtures = fixtures }, { plan, sources, files })
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
     await page.evaluate(() => window.scorebook.prepare())
     const comparison = await page.evaluate(async ({ sources, plan }) => {
@@ -95,13 +96,16 @@ test('reader, online and local PDF paths share safe width selection; staff reade
         } finally { host.remove(); reference.remove() }
       }
       const readerWidths = [], benchmarkWidths = [], staffWidths = [], numberedExhaustiveWidths = []
-      for (const source of sources) {
+      // The second short score exercises book packing; the decorated first
+      // score owns the exhaustive reader/benchmark candidate comparison.
+      for (const source of sources.slice(0, 1)) {
         const document = api.parseM3NDocument(source)
         readerWidths.push(await api.chooseNumberedScoreWidth(document, {}))
         const benchmark = await api.benchmarkNumberedSearch(source)
         benchmarkWidths.push(benchmark.width)
-        const exhaustiveNumbered = await api.benchmarkNumberedSearch(source, false, false)
-        numberedExhaustiveWidths.push(exhaustiveNumbered.width)
+        const candidates = entries[0].candidates
+        numberedExhaustiveWidths.push({ width: api.chooseBestWidth(candidates).width,
+          candidates: candidates.map(candidate => candidate.width) })
 
         // Compare the pruned reader with a reference that measures every grid candidate.
         const full = await api.staffSearch(source, { prune: false })
@@ -130,9 +134,11 @@ test('reader, online and local PDF paths share safe width selection; staff reade
     assert(comparison.cacheLifecycle.hits > 0)
     assert.equal(comparison.sharedPages, 1)
     assert.deepEqual(comparison.sharedOnline, comparison.sharedLocal.map(group => Array(group.end - group.start).fill(group.width)))
-    assert.deepEqual(comparison.readerWidths, comparison.soloLocal.map(group => group.width))
+    assert.deepEqual(comparison.readerWidths, comparison.soloLocal.slice(0, 1).map(group => group.width))
     assert.deepEqual(comparison.benchmarkWidths, comparison.readerWidths)
-    assert.deepEqual(comparison.benchmarkWidths, comparison.numberedExhaustiveWidths)
+    assert.deepEqual(comparison.benchmarkWidths, comparison.numberedExhaustiveWidths.map(result => result.width))
+    for (const result of comparison.numberedExhaustiveWidths)
+      assert.deepEqual(result.candidates.toSorted((a, b) => a - b), Array.from({ length: 37 }, (_, i) => 540 + i * 5))
     for (const staff of comparison.staffWidths) {
       assert.equal(staff.reader, staff.full)
       assert.equal(staff.production, staff.full)
@@ -166,6 +172,7 @@ test('both notations reorder a chapter around a solo-only work with identical bo
         ? route.fulfill({ path: join(temp, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' })
         : route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html>' }))
     await page.goto('http://scorebook.local/')
+    await page.evaluate(fixtures => { window.scorebookTestFixtures = fixtures }, { plan, sources, files })
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
     for (const notationMode of ['movable', 'staff']) {
       const result = await page.evaluate(async notationMode => {

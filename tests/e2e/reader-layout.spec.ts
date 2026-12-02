@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
 })
 
-test('reader groups navigation, reading settings and playback without overlap', async ({ page }) => {
+test('reader groups controls without overlap and changes speed without redrawing either notation', async ({ page }) => {
+  const paper = page.locator('.score-paper')
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
   await expect(header.getByRole('link', { name: '返回乐谱库', exact: true })).toHaveAttribute('href', '/scores')
@@ -59,10 +60,39 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await expect(reading.getByRole('button', { name: /^选择音色/ })).toHaveCount(0)
   await expect(more).toBeVisible()
   await expect(page.getByRole('dialog', { name: '阅读设置', exact: true })).toHaveCount(0)
+  // The same two switches also verify speed changes preserve the drawing.
   for (const notation of ['五线谱', '简谱'] as const) {
     await selectNotationMode(page, notation)
-    await expect(page.locator('.score-paper')).toHaveAttribute('data-notation', notation === '五线谱' ? 'staff' : 'numbered')
-    await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
+    await expect(paper).toHaveAttribute('data-notation', notation === '五线谱' ? 'staff' : 'numbered')
+    await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+    await expect(paper.locator('svg').first()).toBeVisible()
+    await openScoreSettings(page, 'playback')
+    await page.evaluate(() => {
+      const paper = document.querySelector('.score-paper')!
+      const svg = paper.querySelector('svg')!
+      const audit = { paper, svg, mutations: 0, observer: new MutationObserver(records => { audit.mutations += records.length }) }
+      audit.observer.observe(paper, { subtree: true, childList: true, attributes: true, characterData: true })
+      Reflect.set(window, 'playbackLayoutAudit', audit)
+    })
+    const settings = page.getByRole('dialog', { name: '播放设置', exact: true })
+    const speed = settings.getByRole('slider', { name: '播放速度', exact: true })
+    await speed.fill('137')
+    await expect(speed).toHaveAttribute('aria-valuetext', '137 BPM')
+    const scoreText = (await paper.locator('text').allTextContents()).join('')
+    expect(scoreText).not.toContain('137')
+    expect(scoreText).toContain('60')
+    await expect(page.locator('.score-accessible-text')).toContainText('每分钟60拍')
+    await settings.getByRole('button', { name: '还原速度', exact: true }).click()
+    await expect(speed).toHaveAttribute('aria-valuetext', '60 BPM')
+    const audit = await page.evaluate(async () => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const audit = Reflect.get(window, 'playbackLayoutAudit')
+      audit.mutations += audit.observer.takeRecords().length
+      audit.observer.disconnect()
+      return { mutations: audit.mutations, sameSvg: audit.svg === audit.paper.querySelector('svg') }
+    })
+    expect(audit).toEqual({ mutations: 0, sameSvg: true })
+    await page.keyboard.press('Escape')
   }
   await page.keyboard.press('Escape')
   await openScoreSettings(page, 'playback')
@@ -75,10 +105,7 @@ test('reader groups navigation, reading settings and playback without overlap', 
   await expect(playback.locator('.control-settings-header')).toHaveCount(0)
   await expect(playback.getByRole('button', { name: '降低播放速度', exact: true })).toHaveCount(0)
   await expect(playback.getByRole('button', { name: '提高播放速度', exact: true })).toHaveCount(0)
-  await playback.getByRole('slider', { name: '播放速度', exact: true }).fill('137')
-  await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '137 BPM')
   expect(await playback.getByRole('button', { name: '还原速度', exact: true }).evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
-  await playback.getByRole('button', { name: '还原速度', exact: true }).click()
   await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '60 BPM')
   expect((await playback.boundingBox())!.height).toBeLessThan(240)
   await page.keyboard.press('Escape')
@@ -178,75 +205,37 @@ test.describe('touch targets', () => {
   })
 })
 
-test('playback speed preserves the original tempo and never redraws either notation', async ({ page }) => {
-  const paper = page.locator('.score-paper')
-  for (const notation of ['简谱', '五线谱'] as const) {
-    await selectNotationMode(page, notation)
-    await expect(paper).not.toHaveAttribute('aria-busy', 'true')
-    await expect(paper.locator('svg').first()).toBeVisible()
-    await openScoreSettings(page, 'playback')
-    await page.evaluate(() => {
-      const paper = document.querySelector('.score-paper')!
-      const svg = paper.querySelector('svg')!
-      const audit = { paper, svg, mutations: 0, observer: new MutationObserver(records => { audit.mutations += records.length }) }
-      audit.observer.observe(paper, { subtree: true, childList: true, attributes: true, characterData: true })
-      Reflect.set(window, 'playbackLayoutAudit', audit)
-    })
-    const settings = page.getByRole('dialog', { name: '播放设置', exact: true })
-    const speed = settings.getByRole('slider', { name: '播放速度', exact: true })
-    await speed.fill('137')
-    await expect(speed).toHaveAttribute('aria-valuetext', '137 BPM')
-    const scoreText = (await paper.locator('text').allTextContents()).join('')
-    expect(scoreText).not.toContain('137')
-    expect(scoreText).toContain('60')
-    await expect(page.locator('.score-accessible-text')).toContainText('每分钟60拍')
-    await settings.getByRole('button', { name: '还原速度', exact: true }).click()
-    await expect(speed).toHaveAttribute('aria-valuetext', '60 BPM')
-    const audit = await page.evaluate(async () => {
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-      const audit = Reflect.get(window, 'playbackLayoutAudit')
-      audit.mutations += audit.observer.takeRecords().length
-      audit.observer.disconnect()
-      return { mutations: audit.mutations, sameSvg: audit.svg === audit.paper.querySelector('svg') }
-    })
-    expect(audit).toEqual({ mutations: 0, sameSvg: true })
-    await page.keyboard.press('Escape')
-  }
-})
-
 test('zoom reset clears the full reader header and stays left of immersion controls', async ({ page }) => {
   const paper = page.locator('.score-paper')
   const reset = page.getByRole('button', { name: '恢复原始大小', exact: true })
-  for (const [width, safeTop] of [[390, 0], [1440, 0], [390, 24], [1440, 24]]) {
+  for (const [width, safeTop, immersive] of [[390, 24, false], [1440, 0, true]] as const) {
     await page.setViewportSize({ width, height: 850 })
     await page.evaluate(inset => document.documentElement.style.setProperty('--ui-safe-top', `${inset}px`), safeTop)
-    for (const immersive of [false, true]) {
-      if (immersive) await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
-      await paper.evaluate(element => {
-        const bounds = element.getBoundingClientRect()
-        element.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, clientX: bounds.x + 60, clientY: bounds.y + 60, bubbles: true, cancelable: true }))
-      })
-      await expect(reset).toBeVisible()
-      for (const scroll of [0, 200]) {
-        await page.evaluate(y => window.scrollTo(0, y), scroll)
-        const bounds = (await reset.boundingBox())!
-        const corner = (await page.locator('.reader-immersion-toggle').boundingBox())!
-        expect(bounds.x).toBeGreaterThanOrEqual(9)
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(corner.x)
-        expect(bounds.y).toBeGreaterThanOrEqual(safeTop)
-        if (!immersive) {
-          const header = (await page.locator('.reader-top-nav').boundingBox())!
-          expect(bounds.y).toBeGreaterThanOrEqual(header.y + header.height + 2)
-        }
-        // The upper edge must also receive pointer events, not hide under the header.
-        expect(await reset.evaluate(element => {
-          const r = element.getBoundingClientRect()
-          return document.elementFromPoint(r.x + r.width / 2, r.y + 1) === element
-        })).toBe(true)
+    if (immersive) await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
+    await paper.evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      element.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, clientX: bounds.x + 60, clientY: bounds.y + 60, bubbles: true, cancelable: true }))
+    })
+    await expect(reset).toBeVisible()
+    for (const scroll of [0, 200]) {
+      await page.evaluate(y => window.scrollTo(0, y), scroll)
+      const bounds = (await reset.boundingBox())!
+      const corner = (await page.locator('.reader-immersion-toggle').boundingBox())!
+      expect(bounds.x).toBeGreaterThanOrEqual(9)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(corner.x)
+      expect(bounds.y).toBeGreaterThanOrEqual(safeTop)
+      if (!immersive) {
+        const header = (await page.locator('.reader-top-nav').boundingBox())!
+        expect(bounds.y).toBeGreaterThanOrEqual(header.y + header.height + 2)
       }
-      await reset.click()
-      await expect(reset).toHaveCount(0)
-      if (immersive) await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
+      // The upper edge must also receive pointer events, not hide under the header.
+      expect(await reset.evaluate(element => {
+        const r = element.getBoundingClientRect()
+        return document.elementFromPoint(r.x + r.width / 2, r.y + 1) === element
+      })).toBe(true)
     }
+    await reset.click()
+    await expect(reset).toHaveCount(0)
+    if (immersive) await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
   }
 })

@@ -3,7 +3,7 @@ import { PeakLimiter } from './peak-limiter'
 
 test.each([44100, 48000])('limits stereo impulses and dense chords without clipping or changing stereo balance at %i Hz', rate => {
   const limiter = new PeakLimiter(rate)
-  let peak = 0, audible = false
+  let peak = 0, audible = false, finite = true, stereoError = 0
   for (let block = 0; block < 200; block++) {
     const left = Float32Array.from({ length: 128 }, (_, i) => {
       const t = (block * 128 + i) / rate
@@ -13,12 +13,14 @@ test.each([44100, 48000])('limits stereo impulses and dense chords without clipp
     const l = new Float32Array(128), r = new Float32Array(128)
     limiter.process(left, right, l, r)
     for (let i = 0; i < 128; i++) {
-      expect(Number.isFinite(l[i]) && Number.isFinite(r[i])).toBe(true)
+      finite &&= Number.isFinite(l[i]) && Number.isFinite(r[i])
       peak = Math.max(peak, Math.abs(l[i]!))
       if (Math.abs(l[i]!) > 0.1) audible = true
-      expect(r[i]).toBeCloseTo(l[i]! / 2, 6)
+      stereoError = Math.max(stereoError, Math.abs(r[i]! - l[i]! / 2))
     }
   }
+  expect(finite).toBe(true)
+  expect(stereoError).toBeLessThan(0.5e-6)
   expect(audible).toBe(true)
   expect(peak).toBeLessThanOrEqual(limiter.ceiling + 1e-6)
 })
