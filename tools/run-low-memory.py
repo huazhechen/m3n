@@ -1,6 +1,6 @@
 """Run one verification command with a bounded Node heap and aggregate RSS guard.
 
-Counts Node, browser and font/test processes across worktrees. Stops its own
+Counts project Node, browser and font/test processes across worktrees. Stops its own
 process tree at 2700 MiB by default (2800 MiB maximum via
 M3N_MEMORY_LIMIT_MB), leaving headroom below this workspace's 3 GB ceiling.
 Hosted builds use the same serialization and aggregate guard as verification.
@@ -92,7 +92,16 @@ try:
             parts = row.split(None, 3)
             if len(parts) != 4 or int(parts[0]) == os.getpid():
                 continue
-            _, rss, comm, args = parts
+            pid, rss, comm, args = parts
+            # Include every owned descendant, even detached browsers, and other
+            # project processes across worktrees. Editor/runtime processes from
+            # unrelated directories are outside the project memory allowance.
+            if int(pid) not in owned:
+                try:
+                    if '/m3n' not in os.readlink(f'/proc/{pid}/cwd'):
+                        continue
+                except OSError:
+                    pass  # Count unknown processes conservatively.
             if any(name in comm.lower() for name in ['node', 'chrome', 'chromium', 'vitest', 'esbuild', 'webkit', 'minibrowser', 'wpe']) or ('python' in comm and any(name in args for name in ['font', 'score', 'm3n'])):
                 total += int(rss)
         peak = max(peak, total)

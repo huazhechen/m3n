@@ -28,6 +28,8 @@ if 'pid,ppid,comm,args' in sys.argv:
 elif 'pid,rss,comm,args' in sys.argv:
     print('PID RSS COMMAND COMMAND')
     print('999999', os.environ.get('TEST_RSS_KIB', '1024'), 'node node verification')
+    if os.environ.get('TEST_FOREIGN_PID'):
+        print(os.environ['TEST_FOREIGN_PID'], 3000 * 1024, 'node node editor')
 else:
     print('PID PPID RSS COMMAND')
 ''')
@@ -71,6 +73,14 @@ else:
         code, output = self.run_guard('--hosted-build', env={'TEST_IDLE': '1', 'TEST_RSS_KIB': str(2750 * 1024)}, sleep=30)
         self.assertEqual(code, 99, output)
         self.assertIn('aggregate RSS 2750 MiB', output)
+
+    def test_unrelated_editor_is_outside_project_allowance(self):
+        editor = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], cwd=self.directory.name)
+        self.addCleanup(editor.wait)
+        self.addCleanup(editor.terminate)
+        code, output = self.run_guard(env={'TEST_IDLE': '1', 'TEST_FOREIGN_PID': str(editor.pid)})
+        self.assertEqual(code, 0, output)
+        self.assertIn('peak aggregate RSS 1 MiB', output)
 
     def test_threshold_leaves_headroom_below_three_gb(self):
         code, output = self.run_guard('--hosted-build', env={'M3N_MEMORY_LIMIT_MB': '2801'})

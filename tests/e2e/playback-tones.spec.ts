@@ -2,6 +2,13 @@ import { expect, test, type Page } from './fixtures'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 
+const toneScore = '{title="音色测试"}{key=C}{4/4}{360qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |'
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(source => localStorage.setItem('m3n:local-scores', JSON.stringify([
+    { id: 'local-tone-test', source, createdAt: '2026-01-01' },
+  ])), toneScore)
+})
+
 async function selectTone(page: Page, label: string) {
   await openScoreSettings(page, 'playback')
   await page.getByRole('button', { name: /^选择音色，当前/ }).click()
@@ -15,7 +22,7 @@ async function ready(page: Page) {
 
 test('download has progress, cancellation and retry on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
-  await page.goto('/scores/huan_le_song_01')
+  await page.goto('/scores/local-tone-test')
   // Hold the selected sample download before its response headers arrive.
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
@@ -82,9 +89,7 @@ async function startAuditedPlayback(page: Page) {
 for (const label of ['合成', '钢琴']) {
   test(`${label} stays audible and limits dense chords after mastering`, async ({ page }) => {
     await auditFinalOutput(page)
-    await page.goto('/editor')
-    await waitForEditor(page)
-    await page.getByLabel('M3N source').fill('{title="密集和弦"}{key=C}{4/4}{360qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |')
+    await page.goto('/editor/local-tone-test')
     await waitForEditor(page)
     await expect(page.locator('.score-paper [data-m3n-role="voice-connector"]').first()).toBeAttached()
     await expect(page.locator('.editor-render-diagnostics')).toHaveCount(0)
