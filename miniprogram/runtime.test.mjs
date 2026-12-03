@@ -51,10 +51,10 @@ test('library introduction persists dismissal and tolerates unavailable storage'
 test('native title menu avoids the capsule, navigates directly, and closes on hide', () => {
   let definition
   const destinations = []
-  let depth = 2
+  let pages = [{ route: 'pages/library/index' }, { route: 'pages/reader/index' }]
   runInNewContext(readFileSync(new URL('./components/navigation/index.js', import.meta.url), 'utf8'), {
     Component: value => { definition = value },
-    getCurrentPages: () => Array(depth),
+    getCurrentPages: () => pages,
     wx: {
       getWindowInfo: () => ({ statusBarHeight: 24, windowWidth: 390 }),
       getMenuButtonBoundingClientRect: () => ({ top: 30, bottom: 62, left: 290 }),
@@ -76,10 +76,12 @@ test('native title menu avoids the capsule, navigates directly, and closes on hi
   navigation.toggle()
   definition.pageLifetimes.hide.call(navigation)
   assert.equal(navigation.data.open, false)
-  navigation.goBack()
-  depth = 1
-  navigation.goBack()
-  assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back', '/pages/library/index'])
+  navigation.goHome()
+  pages = [{ route: 'pages/reader/index' }]
+  navigation.goHome()
+  pages = [{ route: 'pages/scales/index' }, { route: 'pages/reader/index' }]
+  navigation.goHome()
+  assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back', '/pages/library/index', '/pages/library/index'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
   assert.deepEqual(config.pages, ['pages/library/index', 'pages/reader/index', 'pages/metronome/index', 'pages/scales/index'])
 })

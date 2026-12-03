@@ -1,4 +1,4 @@
-<app-navigation title="{{title}}" back>
+<app-navigation title="{{title}}" home>
   <button class="reader-menu-action" role="switch" aria-checked="{{paged}}" data-setting="paged" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">分页 <text wx:if="{{paged}}">✓</text></button>
   <button class="reader-menu-action" role="switch" aria-checked="{{keepAwake && wakeSupported}}" data-setting="keepAwake" disabled="{{!wakeSupported}}" bindtap="toggleReadingSetting">屏幕常亮 <text wx:if="{{keepAwake && wakeSupported}}">✓</text></button>
   <button class="reader-menu-action" role="switch" aria-checked="{{dynamicsEnabled}}" data-setting="dynamicsEnabled" bindtap="toggleReadingSetting">力度模式 <text wx:if="{{dynamicsEnabled}}">✓</text></button>

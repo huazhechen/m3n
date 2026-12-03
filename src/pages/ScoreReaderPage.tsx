@@ -121,7 +121,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
 
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
-      <TopNav {...navProps} readerTitle={result.title || score?.title || '乐谱'} actions={<div className="score-reader-actions">
+      <TopNav reader actions={<div className="score-reader-actions">
         <div ref={setReadingControlsTarget} className="reader-reading-controls" />
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
 
@@ -133,6 +133,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
 
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
+        {collection === 'works' && <Link to={basePath}><NavActionIcon action="library" /><span>返回独立作品</span></Link>}
         <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>
       </div>
       <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>

@@ -1732,12 +1732,13 @@ a.action-button {
   align-items: center; gap: 0; padding-block: 0; margin-bottom: 6px;
   background: #f5f6f0; border-bottom: 1px solid #dfe5dd; box-shadow: none;
 }
-.reader-heading { display: flex; align-items: center; flex: 0 0 auto; min-width: 0; }
-.reader-back { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: var(--ui-control-size); min-height: var(--ui-control-size); color: #285b5c; border: 1px solid transparent; border-radius: 4px; }
+.reader-home { min-height: var(--ui-control-size); padding-inline: var(--ui-space); border-radius: 4px; white-space: nowrap; }
+.reader-home-label { display: inline-flex; align-items: center; gap: var(--ui-space); font-weight: 500; }
+.reader-home-label svg { width: 1.15em; height: 1.15em; }
 .reader-top-nav > nav { flex: 0 0 auto; flex-wrap: nowrap; }
 .reader-top-nav .action-button { background: transparent; border-color: transparent; border-radius: 4px; color: #48665f; box-shadow: none; }
-.reader-top-nav .action-button:hover, .reader-back:hover { background: #eaf0e8; color: #176e6e; }
-.reader-top-nav .action-button:focus-visible, .reader-back:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
+.reader-top-nav .action-button:hover, .reader-home:hover { background: #eaf0e8; color: #176e6e; }
+.reader-top-nav .action-button:focus-visible, .reader-home:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
 .reader-top-nav .nav-action-label { display: none; }
 .reader-top-nav button[aria-label="更多"] svg { min-width: 18px; min-height: 18px; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
@@ -1802,7 +1803,7 @@ main.score-reader-page:not([data-reader-immersive]) {
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
   .reader-top-nav { gap: 0; }
   .reader-top-nav > nav { flex-wrap: nowrap; }
-  .reader-top-nav .action-button, .reader-top-nav .reader-back {
+  .reader-top-nav .action-button {
     box-sizing: border-box;
     width: 44px;
     min-width: 44px;
@@ -1810,7 +1811,11 @@ main.score-reader-page:not([data-reader-immersive]) {
     min-height: 44px;
     padding: 0;
   }
+  .reader-home { min-height: 44px; }
   .score-reader-page { --reader-toolbar-height: 44px; }
+}
+@media (max-width: 360px) {
+  .reader-home { --ui-space: 4px; --ui-icon-size: 22px; font-size: 14px; }
 }
 
 

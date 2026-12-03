@@ -22,7 +22,10 @@ test('reader groups controls without overlap and changes speed without redrawing
   const paper = page.locator('.score-paper')
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
-  await expect(header.getByRole('link', { name: '返回主页', exact: true })).toHaveAttribute('href', '/')
+  const home = header.getByRole('link', { name: 'M3N 主页', exact: true })
+  await expect(home).toHaveAttribute('href', '/')
+  await expect(home.getByText('M3N', { exact: true })).toBeVisible()
+  await expect(home.getByText('主页', { exact: true })).toBeVisible()
   await expect(header.locator('button')).toHaveCount(3)
   expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   for (const button of await header.getByRole('button').all()) expect(await button.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
@@ -154,7 +157,8 @@ test('reader groups controls without overlap and changes speed without redrawing
 test.describe('touch targets', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
   test('keeps main 44px targets, a compact header and six beats in one row on a narrow phone', async ({ page }) => {
-    const buttons = page.locator('.reader-top-nav button, .reader-back, .reader-immersion-toggle, .control-transport button')
+    const home = page.getByRole('link', { name: 'M3N 主页', exact: true })
+    const buttons = page.locator('.reader-top-nav button, .reader-home, .reader-immersion-toggle, .control-transport button')
     for (const button of await buttons.all()) {
       const bounds = (await button.boundingBox())!
       expect(bounds.width).toBeGreaterThanOrEqual(44)
@@ -163,7 +167,9 @@ test.describe('touch targets', () => {
     await expect(page.locator('.reader-title')).toHaveCount(0)
     const header = (await page.locator('.reader-top-nav').boundingBox())!
     const actions = (await page.locator('.score-reader-actions').boundingBox())!
+    const homeBounds = (await home.boundingBox())!
     expect(header.height).toBeLessThanOrEqual(46)
+    expect(homeBounds.x + homeBounds.width).toBeLessThanOrEqual(actions.x)
     expect(actions.y).toBeGreaterThanOrEqual(header.y)
     expect(actions.y + actions.height).toBeLessThanOrEqual(header.y + header.height)
     await openScoreSettings(page)
@@ -200,6 +206,10 @@ test.describe('touch targets', () => {
       expect(box!.height).toBeGreaterThanOrEqual(44)
       expect(Math.abs(box!.y - beatBoxes[0]!.y)).toBeLessThanOrEqual(1)
     }
+    await page.keyboard.press('Escape')
+    await home.tap()
+    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('searchbox', { name: '搜索乐谱' })).toBeVisible()
   })
 })
 

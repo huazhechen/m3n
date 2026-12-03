@@ -77,20 +77,19 @@ function MoreMenu({ menu }: { menu: 'library' | 'editor' }) {
   </div>
 }
 
-export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, readerTitle }: { readerTitle?: string; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
+export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, reader = false }: { reader?: boolean; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
-    <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
-      {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink></div> : <>
-      <NavLink to="/" className="brand-mark">
+    <header className={`top-nav${reader ? ' reader-top-nav' : ''}`}>
+      <NavLink to="/" className={`brand-mark${reader ? ' reader-home' : ''}`} aria-label={reader ? 'M3N 主页' : undefined}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
         <span>M3N</span>
         <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>
+        {reader && <span className="reader-home-label"><NavActionIcon action="home" />{navActions.home.label}</span>}
       </NavLink>
-      </>}
       <nav aria-label="主导航">
         {actions}
         {menu && <MoreMenu menu={menu} />}
-        {showLibrary && readerTitle === undefined && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
+        {showLibrary && !reader && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
       </nav>
     </header>
   )

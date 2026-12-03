@@ -1,6 +1,10 @@
 <view class="navigation" style="padding-top: {{top}}px;">
   <view class="bar" style="height: {{height}}px; padding-right: {{right}}px;">
-    <button wx:if="{{back}}" class="back" aria-label="返回乐谱库" bindtap="goBack">‹</button>
+    <button wx:if="{{home}}" class="home" aria-label="M3N 主页" bindtap="goHome">
+      <image class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
+      <text class="brand-name">M3N</text>
+      <text>主页</text>
+    </button>
     <image wx:else class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
     <text class="title">{{title}}</text>
     <button class="trigger" aria-expanded="{{open}}" bindtap="toggle">更多</button>
