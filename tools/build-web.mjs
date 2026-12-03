@@ -9,7 +9,7 @@ const previousDeployUrl = process.env.M3N_PREVIOUS_DEPLOY_URL
   ?? (process.env.CF_PAGES === '1' ? 'https://score.cheesefans.com/' : undefined)
 const { values } = parseArgs({ options: { outDir: { type: 'string' }, base: { type: 'string' } } })
 if (values.outDir) {
-  await build({ ...(values.base ? { base: values.base } : {}), build: { outDir: values.outDir } })
+  await build({ ...(values.base ? { base: values.base } : {}), build: { outDir: values.outDir, reportCompressedSize: false } })
 } else {
   await mkdir('.tmp', { recursive: true })
   const staging = await mkdtemp(resolve('.tmp/web-build-'))

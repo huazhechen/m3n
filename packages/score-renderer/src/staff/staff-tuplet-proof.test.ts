@@ -9,10 +9,11 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
 it.each([['123', 534], ['1e2e3e', 648], ['1d2d3d', 534], ['000', 648]] as const)('retains exact tuplets under combined page and cost proofs (%s, %i)', async (notes, width) => {
-  const score = analyzeM3N('{4/4}\nN: ' + (`([${notes}:2]) `.repeat(4) + '||{br} ').repeat(12)).score
+  const score = analyzeM3N('{4/4}\nN: ' + (`([${notes}:2]) `.repeat(4) + '||{br} ').repeat(8)).score
   score.equalMeasures = true
   const reference = await prepareStaffScore(score, { width })
   const expected = reference.measurementInfo(), painted = reference(true).map(svg => svg.outerHTML)
+  expect(expected.rows).toBeGreaterThanOrEqual(8)
   const lower = reference.prepareMeasurement().lowerBound
   expect(lower).toBeLessThanOrEqual(expected.quality.totalCost + scorePageCost(expected.pageCount) + 1e-8)
   const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount))

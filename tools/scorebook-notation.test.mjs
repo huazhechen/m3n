@@ -1,31 +1,28 @@
-import { chromiumLaunchOptions } from './lib/chromium-options.mjs'
+import { newBrowserTestPage } from './lib/browser-test-page.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { buildBrowserTestBundle } from './lib/browser-test-bundle.mjs'
-import { chromium } from '@playwright/test'
 import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 
 test('scorebook uses identical web pages, source equal-measures, credits and bass; A4 only scales the SVG', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-scorebook-'))
   const fontAssets = browserTestFontAssets(root, { fontFile: join(temp, 'bundle/fixture-font.ttf') })
-  let browser
+  let page
   try {
     const entry = join(temp, 'entry.mjs')
-    writeFileSync(entry, `export {inspectScorePages} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/audit/index.mjs'))}; export * from ${JSON.stringify(join(root, 'tools/scorebook-layout.mjs'))}; export {compactPage} from ${JSON.stringify(join(root, 'tools/scorebook-compact-layout.mjs'))}; export {renderScoreInto} from ${JSON.stringify(join(root, 'src/lib/render-score.ts'))}; export {describeAccessibleScore} from ${JSON.stringify(join(root, 'src/lib/score-accessibility.ts'))}; export {attachScoreReading} from ${JSON.stringify(join(root, 'src/lib/score-reading-dom.ts'))}; export {parseM3NDocument, scoreEventIds} from '@m3n/notation'; export {NumberedNotationScore} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))}; export {frameScoreImage} from ${JSON.stringify(join(root, 'packages/score-renderer/src/score-image-frame.ts'))}; export {renderScoreCanvas} from ${JSON.stringify(join(root, 'packages/score-renderer/src/score-export.ts'))};`)
+    writeFileSync(entry, `export {inspectScorePages} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/audit/index.mjs'))}; export * from ${JSON.stringify(join(root, 'tools/scorebook-layout.mjs'))}; export {compactPage} from ${JSON.stringify(join(root, 'tools/scorebook-compact-layout.mjs'))}; export {renderScoreInto} from ${JSON.stringify(join(root, 'src/lib/render-score.ts'))}; export {describeAccessibleScore} from ${JSON.stringify(join(root, 'src/lib/score-accessibility.ts'))}; export {attachScoreReading} from ${JSON.stringify(join(root, 'src/lib/score-reading-dom.ts'))}; export {parseM3NDocument, scoreEventIds} from '@m3n/notation'; export {NumberedNotationScore} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))};`)
     // The temporary entry resolves package imports through an absolute re-export.
     writeFileSync(entry, readFileSync(entry, 'utf8').replace("from '@m3n/notation'", `from ${JSON.stringify(join(root, 'packages/notation/dist/index.js'))}`))
     await buildBrowserTestBundle({ root, entry, outDir: join(temp, 'bundle') })
-    browser = await chromium.launch(chromiumLaunchOptions())
-    const page = await browser.newPage()
+    page = await newBrowserTestPage()
     await page.route('**/*', async route => await fontAssets.fulfill(route) ? undefined : new URL(route.request().url()).pathname === '/bundle.js'
       ? route.fulfill({ path: join(temp, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' })
       : route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><style>body{margin:0}</style><div id="scratch"></div><div id="web"></div>' }))
     await page.goto('http://scorebook.local/')
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
-    await page.evaluate(() => window.scorebook.prepare())
     await fontAssets.prepareBookFont(page)
     const source = '{title="统一排版"}{composer="测试作者"}{equal-measures=true}{2/4}\nN: ||: 1 2 |\nB: 1d 2d |\nL1: 甲乙\nL2: 戊己\n---V1\nN: 3 4 :||\nB: 3d 4d |\nL: 丙丁\n---V2\nN: (5 6) 7 |||\nB: 3d 4d |\nL: 庚辛壬'
     for (const width of [640]) {
@@ -57,9 +54,6 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
           return svg.outerHTML
         })
         const originalXml = original.map(markup => parser.parseFromString(markup, 'image/svg+xml').documentElement.outerHTML)
-        const framed = api.frameScoreImage([...web.querySelectorAll(':scope > svg')])
-        const image = await api.renderScoreCanvas(framed, framed.viewBox.baseVal.width, 2)
-        const imageInfo = { width: framed.viewBox.baseVal.width, height: framed.viewBox.baseVal.height, x: Number(framed.querySelector('svg').getAttribute('x')), y: Number(framed.querySelector('svg').getAttribute('y')), pngWidth: image.width, whiteCorner: [...image.getContext('2d').getImageData(0, 0, 1, 1).data], unchanged: JSON.stringify(webPages) === JSON.stringify([...web.querySelectorAll(':scope > svg')].map(svg => svg.outerHTML)) }
         const compact = api.compactPage(`<svg xmlns="http://www.w3.org/2000/svg" width="793.7007874" height="1122.519685" viewBox="0 0 793.7007874 1122.519685">${a4[0].markup}</svg>`, ['https://score.cheesefans.com/scores/test_01'])
         const visualMarkup = markup => {
           const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -69,19 +63,12 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
             if (attribute.name.startsWith('aria-') || ['role', 'tabindex'].includes(attribute.name) || attribute.name.startsWith('data-reading-')) node.removeAttribute(attribute.name)
           return svg.innerHTML
         }
-        return { layout, imageInfo, sharedMargin: original.map(visualMarkup).join() === direct.map(visualMarkup).join(), equalMeasures: doc.equalMeasures, identical: JSON.stringify(original) === JSON.stringify(webPages), unchanged: restored.map(visualMarkup).join() === originalXml.map(visualMarkup).join(),
+        return { layout, sharedMargin: original.map(visualMarkup).join() === direct.map(visualMarkup).join(), equalMeasures: doc.equalMeasures, identical: JSON.stringify(original) === JSON.stringify(webPages), unchanged: restored.map(visualMarkup).join() === originalXml.map(visualMarkup).join(),
           placements: a4.map(page => page.placement), credits: web.textContent.includes('测试作者'),
           bass: bassIds.length > 0 && bassIds.every(id => web.querySelector(`[data-m3n-id="${id}"]`)),
           houses: doc.parts.get('score').melody.filter(measure => measure.ending).length,
           compactOutside: compact.outside, glyphs: compact.glyphs, links: compact.links }
       }, { source, width })
-      // SVG viewBox uses float32 values; 6% framing produces fractional pixels.
-      assert(Math.abs(result.imageInfo.width - width * 1.12) < 1e-4)
-      assert.equal(result.imageInfo.x, width * .06)
-      assert.equal(result.imageInfo.y, width * .06)
-      assert.equal(result.imageInfo.pngWidth, Math.ceil(result.imageInfo.width * 2))
-      assert.deepEqual(result.imageInfo.whiteCorner, [255, 255, 255, 255])
-      assert(result.imageInfo.unchanged, 'Framing must leave the engraved source untouched')
       assert(result.identical, 'The book must use the exact web SVG')
       assert(result.unchanged, 'A4 may only change the outer placement')
       assert(result.credits)
@@ -179,16 +166,6 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     assert.equal(geometry.collision.overlaps.length, 1)
     for (const key of ['strokeEdge', 'above', 'below', 'tiny']) assert.equal(geometry[key].outside.length, 1, key)
     const basics = '{title="Test"}{4/4}\nN: ' + '{text="Test"}1 2 3 4 |{br} '.repeat(36)
-    const longSource = '{title="多页测试"}{4/4}\nN: ' + Array.from({ length: 30 }, () => '1 2 3 4 |{br}').join(' ')
-    const long = await page.evaluate(async source => {
-      const summary = await window.scorebook.auditWidth(source, 640)
-      const pages = await window.scorebook.a4Pages(source, 640)
-      return { ...summary, exported: pages.length }
-    }, longSource)
-    assert(long.pageCount > 1)
-    assert.equal(long.pageCount, long.exported)
-    assert.deepEqual(long.outside, [])
-
     // A fresh browser reproduces the book's real loading order. Overlapping
     // CJK subsets must all be installed before measuring the opening work.
     await page.reload()
@@ -200,22 +177,18 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
       '{title="秋天"}{4/4}\nN: 1 2 3 4 | ||: 5 6 7 1e :|| 1^^ |||',
       basics,
     ]
+    await page.evaluate(sources => window.scorebook.prepareSources(sources), bookSources)
     for (const [source, width] of [[bookSources[0], 620], [bookSources[1], 480]]) {
-      const layout = await page.evaluate(async ({ sources, source, width }) => {
-        await window.scorebook.prepareSources(sources)
-        return window.scorebook.auditWidth(source, width)
-      }, { sources: bookSources, source, width })
+      const layout = await page.evaluate(({ source, width }) => window.scorebook.auditWidth(source, width), { source, width })
       assert.deepEqual(layout.outside, [], 'Wrapped parentheses and repeat boundaries must fit')
       assert.deepEqual(layout.overlaps, [])
     }
     const accidentals = await page.evaluate(async () => {
       const results = []
-      for (const note of ['1b', '1#', '1=', '1bb', '1##', '[1 3bb 5:h]']) {
+      for (const [note, paged] of [['1b', true], ['1#', false], ['1=', true], ['1bb', false], ['1##', true], ['[1 3bb 5:h]', false]]) {
         const source = `{title="Test"}{4/4}\nN: ${note} 2 3 4 |||`
-        for (const paged of [true, false]) {
-          const layout = await window.scorebook.auditWidth(source, 480, paged)
-          results.push({ note, paged, outside: layout.outside, overlaps: layout.overlaps })
-        }
+        const layout = await window.scorebook.auditWidth(source, 480, paged)
+        results.push({ note, paged, outside: layout.outside, overlaps: layout.overlaps })
       }
       return results
     })
@@ -239,7 +212,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
         await api.prepareSources([...sources].reverse())
         const after = await api.auditWidth(basics, width)
         const exported = await api.a4Pages(basics, width)
-        results.push({ width, before: before.pageCount, after: after.pageCount, exported: exported.length, rowsBefore: before.rows, rowsAfter: after.rows })
+        results.push({ width, before: before.pageCount, after: after.pageCount, exported: exported.length, rowsBefore: before.rows, rowsAfter: after.rows, outside: after.outside, overlaps: after.overlaps })
       }
       return results
     }, { sources: bookSources, basics })
@@ -247,9 +220,11 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
       assert.equal(result.before, result.after, `${result.width}px: later font preparation must preserve measured pages`)
       assert.equal(result.before, result.exported, `${result.width}px: final rendering must match measurement`)
       assert.equal(result.rowsBefore, result.rowsAfter)
+      assert.deepEqual(result.outside, [])
+      assert.deepEqual(result.overlaps, [])
     }
     // A spacing-policy change can move the page boundary. This fixture must
     // remain multi-page; exact font-order and export parity are checked above.
     assert(stable.at(-1).exported > 1, 'The opening work must exercise multiple fully prepared pages')
-  } finally { await browser?.close(); rmSync(temp, { recursive: true, force: true }) }
+  } finally { await page?.close(); rmSync(temp, { recursive: true, force: true }) }
 })

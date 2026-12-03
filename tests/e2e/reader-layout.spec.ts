@@ -1,5 +1,7 @@
 import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
+import type { Page } from '@playwright/test'
+import { checkReaderMetronome } from './reader-metronome-check'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 
 test.beforeEach(async ({ page }) => {
@@ -87,10 +89,7 @@ test('reader groups controls without overlap and changes speed without redrawing
       return { mutations: audit.mutations, sameSvg: audit.svg === audit.paper.querySelector('svg') }
     })
     expect(audit).toEqual({ mutations: 0, sameSvg: true })
-    await page.keyboard.press('Escape')
   }
-  await page.keyboard.press('Escape')
-  await openScoreSettings(page, 'playback')
   const playback = page.getByRole('dialog', { name: '播放设置', exact: true })
   await expect(playback.getByRole('button', { name: /^选择音色/ })).toBeVisible()
   await expect(playback.getByRole('button', { name: /^移调/ })).toHaveText(/移调/)
@@ -118,16 +117,13 @@ test('reader groups controls without overlap and changes speed without redrawing
       expect(scoreBounds.width).toBe(width - 18)
     }
     const playerBounds = (await transport.boundingBox())!
-    await openScoreSettings(page, 'playback')
-    const menuBounds = (await playback.boundingBox())!
-    expect(Math.abs(menuBounds.x - playerBounds.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(menuBounds.width - playerBounds.width)).toBeLessThanOrEqual(1)
-    const actions = await playback.locator('.playback-options > button').all()
-    expect(actions).toHaveLength(3)
-    const boxes = await Promise.all(actions.map(action => action.boundingBox()))
-    expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
-    expect(Math.max(...boxes.map(box => box!.height))).toBeLessThanOrEqual(48)
-    await page.keyboard.press('Escape')
+    if (width === 1440) {
+      await openScoreSettings(page, 'playback')
+      const menuBounds = (await playback.boundingBox())!
+      expect(Math.abs(menuBounds.x - playerBounds.x)).toBeLessThanOrEqual(1)
+      expect(Math.abs(menuBounds.width - playerBounds.width)).toBeLessThanOrEqual(1)
+      await page.keyboard.press('Escape')
+    }
     const bottomMargin = await transport.evaluate(element => parseFloat(getComputedStyle(element.parentElement!).bottom))
     expect(Math.abs(844 - playerBounds.y - playerBounds.height - bottomMargin)).toBeLessThanOrEqual(1)
     expect(bottomMargin).toBeGreaterThanOrEqual(6)
@@ -150,6 +146,8 @@ test('reader groups controls without overlap and changes speed without redrawing
     await exit.click()
     await expect(transport).toBeVisible()
   }
+  await checkZoomReset(page)
+  await checkReaderMetronome(page)
 })
 
 test.describe('touch targets', () => {
@@ -179,11 +177,15 @@ test.describe('touch targets', () => {
     const bar = (await page.locator('.control-transport').boundingBox())!
     const panel = (await playback.boundingBox())!
     expect(Math.abs(panel.width - bar.width)).toBeLessThanOrEqual(1)
-    for (const button of await playback.locator('.playback-options > button').all()) {
-      const box = (await button.boundingBox())!
-      expect(box.height).toBeGreaterThanOrEqual(44)
-      expect(box.height).toBeLessThanOrEqual(48)
-      expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(Math.abs(panel.x - bar.x)).toBeLessThanOrEqual(1)
+    const options = await playback.locator('.playback-options > button').all()
+    expect(options).toHaveLength(3)
+    const boxes = await Promise.all(options.map(option => option.boundingBox()))
+    expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
+    for (const box of boxes) {
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(box!.height).toBeLessThanOrEqual(48)
+      expect(box!.width).toBeGreaterThanOrEqual(44)
     }
     await page.getByRole('button', { name: '节拍器', exact: true }).click()
     const metronome = page.getByRole('dialog', { name: '节拍器设置', exact: true })
@@ -200,7 +202,7 @@ test.describe('touch targets', () => {
   })
 })
 
-test('zoom reset clears the full reader header and stays left of immersion controls', async ({ page }) => {
+async function checkZoomReset(page: Page) {
   const paper = page.locator('.score-paper')
   const reset = page.getByRole('button', { name: '恢复原始大小', exact: true })
   for (const [width, safeTop, immersive] of [[390, 24, false], [1440, 0, true]] as const) {
@@ -233,4 +235,4 @@ test('zoom reset clears the full reader header and stays left of immersion contr
     await expect(reset).toHaveCount(0)
     if (immersive) await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
   }
-})
+}

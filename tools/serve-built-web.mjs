@@ -18,7 +18,10 @@ const server = createServer(async (request, response) => {
     let info = await stat(file).catch(() => undefined)
     if (info?.isDirectory() || !info && !extname(pathname)) { file = resolve(root, 'index.html'); info = await stat(file) }
     if (!info?.isFile()) { response.writeHead(404).end(); return }
-    response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Content-Length': info.size, 'Cache-Control': 'no-store' })
+    // The preview follows production caching for hashed chunks and fonts.
+    // Entry points and catalogs must still be fetched afresh on navigation.
+    const cache = file.startsWith(resolve(root, 'assets') + sep) ? 'public, max-age=31536000, immutable' : 'no-store'
+    response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Content-Length': info.size, 'Cache-Control': cache })
     if (request.method === 'HEAD') response.end()
     else createReadStream(file).on('error', () => response.destroy()).pipe(response)
   } catch { response.writeHead(400).end() }

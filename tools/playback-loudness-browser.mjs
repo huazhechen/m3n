@@ -57,11 +57,16 @@ export async function auditTone(tone) {
   synth.controllerChange(0, 7, 100)
   const rows = []
   try {
-    for (const velocity of [36, 60, 88, 96, 114, 127]) for (const [pattern, settings] of Object.entries(patterns)) {
-      const pcm = render(synth, velocity, settings)
-      const metrics = await measure(tone, pcm)
-      const baseline = velocity === 96 && pattern !== 'chord' ? await measure(tone, pcm, true) : undefined
-      rows.push({ tone, velocity, pattern, ...metrics, baseline })
+    for (const velocities of [[36, 60], [88, 96], [114, 127]]) {
+      // Synthesize in deterministic order; each native graph owns independent
+      // buffers and state. Limit concurrent offline graphs to two velocities.
+      const pending = velocities.flatMap(velocity => Object.entries(patterns).map(async ([pattern, settings]) => {
+        const pcm = render(synth, velocity, settings)
+        const metrics = await measure(tone, pcm)
+        const baseline = velocity === 96 && pattern !== 'chord' ? await measure(tone, pcm, true) : undefined
+        return { tone, velocity, pattern, ...metrics, baseline }
+      }))
+      rows.push(...await Promise.all(pending))
     }
   } finally { synth.destroySynthProcessor() }
   return rows

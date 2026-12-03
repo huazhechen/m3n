@@ -49,13 +49,13 @@ it('encodes audible strong/weak beats and exactly silent beats in native PCM med
       const sample = view.getInt16(44 + (beat * 12000 + frame) * 2, true) / 32768
       energy += sample * sample
       peak = Math.max(peak, Math.abs(sample))
-      if (frame >= 3840) expect(sample).toBe(0)
+      if (frame >= 3840 && sample !== 0) throw new Error(`Tail must be silent at frame ${frame}`)
     }
     expect(energy).toBeGreaterThan(1)
     peaks.push(peak)
   }
   expect(peaks[0]).toBeGreaterThan(peaks[1]!)
-  for (let frame = 24000; frame < 36000; frame++) expect(view.getInt16(44 + frame * 2, true)).toBe(0)
+  expect(new Uint8Array(view.buffer, 44 + 24000 * 2, 12000 * 2).some(Boolean)).toBe(false)
   // Every bar repeats exactly, including the silent beat.
   for (let frame = 0; frame < 36000; frame += 113) expect(view.getInt16(44 + frame * 2, true)).toBe(view.getInt16(44 + (frame + 36000) * 2, true))
 })
@@ -65,7 +65,7 @@ it('keeps silent beats empty at the maximum tempo without cutting the preceding 
   const view = new DataView(await blob.arrayBuffer())
   expect(beatDuration).toBe(1 / 6)
   const sample = (frame: number) => view.getInt16(44 + frame * 2, true)
-  for (let frame = 4000; frame < 8000; frame++) expect(sample(frame)).toBe(0)
+  expect(new Uint8Array(view.buffer, 44 + 4000 * 2, 4000 * 2).some(Boolean)).toBe(false)
   expect(Array.from({ length: 3840 }, (_, frame) => sample(frame)).some(value => value !== 0)).toBe(true)
   expect(Array.from({ length: 3840 }, (_, frame) => sample(frame + 8000)).some(value => value !== 0)).toBe(true)
 })

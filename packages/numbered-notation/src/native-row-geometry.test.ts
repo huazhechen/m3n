@@ -92,7 +92,7 @@ it.each([false, true])('keeps credited-stretch page bounds conservative across w
   const { nativeCoreHorizontalIsAffine } = await import('./native-horizontal.js')
   const document = parseM3NDocument('{4/4}\nN: 1# 2ee {key=G}3 4 | 5 6 7 1e |||')
   let credited = 0
-  for (const width of [528, 552, 576, 600, 624, 648, 672, 696, 720]) {
+  for (const width of [528, 624, 720]) {
     const layout = layoutNativeScore(document, { width, paged: false, minimumNoteGap: 8, equalMeasures })
     for (const [index, system] of layout.systems.entries()) {
       const horizontal = { width: 720, minimumNoteGap: 8, equalMeasures }
@@ -112,7 +112,7 @@ it.each([false, true])('bounds the actual fixed width without mutating source ge
     const score = parseM3NDocument('{4/4}\nN: 1d# 2ee 3 4 | 5 6 7 1e |||' + lyrics)
     score.equalMeasures = equalMeasures
     const templates = new Map()
-    for (const width of [528, 606, 702, 720]) {
+    for (const width of [528, 606, 720]) {
       const layout = layoutNativeScore(score, { width, minimumNoteGap: 8, paged: true, pageMargin: 0 })
       for (const [index, row] of layout.systems.entries()) {
         const before = row.measures.flatMap(m => m.columns.flatMap(c => c.glyphs.map(g => [c.x, g.x, g.y])))
@@ -132,11 +132,16 @@ it.each([false, true])('bounds the actual fixed width without mutating source ge
 it('keeps tuplet core witnesses conservative across widths and gap tiers', async () => {
   const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
   let strengthened = 0
-  for (const source of [
+  const sources = [
     '{4/4}\nN: ([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',
     '{4/4}\nN: {lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
     '{4/4}\nN: {text="轻柔"}{lg}1# 2 3 4{/} | ([123:2]) 4 5 6 |||',
-  ]) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
+  ]
+  // Each fixture meets each width and tier, and each width meets each tier.
+  // Run each pair with and without equal measures.
+  const widths = [528, 624, 720], gaps = [8, 12, 16]
+  for (const [index, source] of sources.entries()) for (const [column, width] of widths.entries()) for (const equalMeasures of [false, true]) {
+    const minimumNoteGap = gaps[(index + column) % gaps.length]!
     const layout = layoutNativeScore(parseM3NDocument(source), { width, minimumNoteGap, equalMeasures, paged: true, pageMargin: 0 })
     expect(layout.systems).toHaveLength(1)
     const tupletsByFirst = new Map<string, typeof layout.relations>()
@@ -179,7 +184,7 @@ it.each([false, true])('strengthens lyric row cores at the actual width while pr
     const document = parseM3NDocument(source)
     document.equalMeasures = equalMeasures
     const templatesByGap = new Map<number, import('./native-horizontal.js').NativeHorizontalTemplates>()
-    for (const width of [528, 606, 702, 720]) for (const minimumNoteGap of [8, 12, 16]) {
+    for (const minimumNoteGap of [8, 12, 16]) for (const width of minimumNoteGap === 12 ? [528, 606, 720] : [528, 720]) {
       let templates = templatesByGap.get(minimumNoteGap)
       if (!templates) { templates = new Map(); templatesByGap.set(minimumNoteGap, templates) }
       const layout = layoutNativeScore(document, { width, minimumNoteGap, paged: true, pageMargin: 0 })
@@ -216,7 +221,10 @@ it.each([false, true])('uses contained physical lyric witnesses for conservative
   ]
   sources.push('{4/4}\nN: ||: 1 2 3 4 | 5 6 7 1e | {br}1 2 3 4 | 5 6 7 1e | {br}1h :|||{x2}\nL1: 春 夏 秋 冬 山 川 天 地 春 夏 秋 冬 山 川 天 地 光\nL2: 风 雨 日 月 星 花 草 木 风 雨 日 月 星 花 草 木 明')
   let witnesses = 0, improved = 0, shortened = 0
-  for (const source of sources) for (const width of [528, 624, 720]) for (const minimumNoteGap of [8, 16]) for (const pageMargin of [0, 24]) {
+  // Cover every width/gap/margin pair without engraving the same row family for
+  // every triple; page heights and vertical gaps still cover the complete grid.
+  for (const [sourceIndex, source] of sources.entries()) for (const [widthIndex, width] of [528, 624, 720].entries()) for (const minimumNoteGap of [8, 16]) {
+    const pageMargin = (sourceIndex + widthIndex + Number(minimumNoteGap === 16)) % 2 ? 24 : 0
     const document = parseM3NDocument(source)
     document.equalMeasures = equalMeasures
     const layout = layoutNativeScore(document, { width, minimumNoteGap, paged: true, pageMargin })

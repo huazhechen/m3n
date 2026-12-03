@@ -69,9 +69,12 @@ test.describe('viewport pagination', () => {
       const space = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) / 3)
       await expect.poll(async () => (await header.boundingBox())!.y).toBe(Math.max(space, top))
       await expect.poll(async () => 744 - (await transport.boundingBox())!.y - (await transport.boundingBox())!.height).toBeCloseTo(Math.max(space * 2, bottom), 1)
-      const sheet = (await paper.locator('.score-page-sheet').first().boundingBox())!
-      expect(sheet.y).toBeGreaterThanOrEqual(top)
-      expect(sheet.y + sheet.height).toBeLessThanOrEqual((await transport.boundingBox())!.y)
+      // CSS variables update the controls before the observer refits the paper.
+      await expect.poll(() => paper.evaluate((element, top) => {
+        const sheet = element.querySelector('.score-page-sheet')!.getBoundingClientRect()
+        const transport = document.querySelector('.control-transport')!.getBoundingClientRect()
+        return Math.max(top - sheet.top, sheet.bottom - transport.top)
+      }, top), { message: `first page stays between safe top (${top}px) and transport`, intervals: [20, 40, 80] }).toBeLessThanOrEqual(0)
       // Zero-inset menus use the same positioning covered by reader-layout.
       // Keep the dynamic inset reset checks here without repeating every menu.
       if (top === 0) continue

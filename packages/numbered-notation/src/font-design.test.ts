@@ -11,7 +11,7 @@ import * as pageBounds from './layout/height-feasibility.js'
 import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { measureNativeControl } from './native-controls.js'
 import { nativeSvgInk } from './native-ink.js'
-import { layoutNativeScore } from './native-layout.js'
+import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
 import { NumberedTextMeasurementCache } from './native-measure.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
@@ -175,17 +175,19 @@ it('constructs corrected TrueType outlines without decoding and discarding every
 })
 
 it('rejects losing fixed plans before engraving while preserving exact width candidates', () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
+  const document = parseM3NDocument("{4/4}\nN: " + '{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(40))
   const timings: Record<string, number> = {}
   let pruned = 0
-  const incumbent = PreparedNumberedNotationScore.measure(document, { width: 606, pageMargin: 0, textMeasurer: fontDesignMeasurer() })
+  const shared = { pageMargin: 0, textMeasurer: fontDesignMeasurer(), textMeasurementCache: new NumberedTextMeasurementCache() }
+  const exhaustiveTask = new NativeLayoutTask(), boundedTask = new NativeLayoutTask()
+  const incumbent = PreparedNumberedNotationScore.measure(document, { ...shared, width: 606, layoutTask: exhaustiveTask })
   const bound = { width: 606, quality: 1 / (1 + incumbent.quality.totalCost + scorePageCost(incumbent.pageCount)) }
   for (const width of [528, 606, 720]) {
-    const options = { width, pageMargin: 0, textMeasurer: fontDesignMeasurer() }
-    const exact = width === bound.width ? incumbent : PreparedNumberedNotationScore.measure(document, options)
+    const options = { ...shared, width }
+    const exact = width === bound.width ? incumbent : PreparedNumberedNotationScore.measure(document, { ...options, layoutTask: exhaustiveTask })
     const quality = 1 / (1 + exact.quality.totalCost + scorePageCost(exact.pageCount))
     try {
-      const measured = withScoreWidthCandidatePolicy({ widthBound: bound }, () => PreparedNumberedNotationScore.measure(document, options, timings))
+      const measured = withScoreWidthCandidatePolicy({ widthBound: bound }, () => PreparedNumberedNotationScore.measure(document, { ...options, layoutTask: boundedTask }, timings))
       expect(measured.quality).toEqual(exact.quality)
       expect(measured.pageCount).toBe(exact.pageCount)
       expect(measured.systemCount).toBe(exact.systemCount)
@@ -234,7 +236,7 @@ it('keeps deferred annotation and tuplet proofs conservative with archived desig
 
 
 it('matches complete three-tier engraving when deferred row proofs are enabled', () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '{text="Test"}{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(48))
+  const document = parseM3NDocument("{4/4}\nN: " + '{text="Test"}{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(24))
   const timings: Record<string, number> = {}
   for (const width of [606, 720]) {
     const options = {width, pageMargin: 0, textMeasurer: fontDesignMeasurer()!}

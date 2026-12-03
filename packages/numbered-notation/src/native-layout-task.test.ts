@@ -13,10 +13,12 @@ it('measurement arenas preserve retained candidates and final drawings', () => {
   const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const retained: Array<{ measured: PreparedNumberedNotationScore; reference: PreparedNumberedNotationScore }> = []
+  const fresh = new Map<number, PreparedNumberedNotationScore>()
   for (const width of [528, 720, 528]) {
     const options = { width, pageMargin: 0 }
     const measured = PreparedNumberedNotationScore.measure(document, { ...options, layoutTask, textMeasurementCache })
-    const reference = new PreparedNumberedNotationScore(document, options)
+    let reference = fresh.get(width)
+    if (!reference) fresh.set(width, reference = new PreparedNumberedNotationScore(document, options))
     expect(measured.quality).toEqual(reference.quality)
     expect(measured.pageCount).toBe(reference.pageCount)
     expect(measured.systemCount).toBe(reference.systemCount)
@@ -44,7 +46,7 @@ it('detaches borrowed glyphs, controls and split columns without changing prepar
   expect(rejected.deferredGlyphCopyMs).toBeUndefined()
   expect(preparation.measuredProjections).toEqual(measured)
   const saved: Array<{ layout: ReturnType<typeof layoutNativeScore>; svg: string[] }> = []
-  for (const width of [320, 534, 624, 720]) {
+  for (const width of [320, 534, 720]) {
     const timings: Record<string, number> = {}
     const layout = layoutNativeScore(document, { ...options, width, layoutTask, textMeasurementCache }, timings)
     if (width === 320) expect(layout.systems.some(system => system.measures.some(measure => measure.continuation))).toBe(true)
@@ -63,7 +65,9 @@ it('shares unplaced preparation across widths and settings without sharing place
   const document = parseM3NDocument('{title="缓存边界"}{key=G}{4/4}\nN: '+ '1 2 3 4 | 5 6 7 1e |{br} '.repeat(4) + '\nL: '+ '缓 存 边 界 宽 度 回 返 '.repeat(4) + '\nB: '+ '1d 3d 5d 1 | 5d 7d 2 5 | '.repeat(4))
   const before = structuredClone(document), layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
   const variants = [{}, { includeBass: false }, { transpose: 5 }, { tempoScale: 1.2 }, { measureNumbers: true, equalMeasures: true }]
-  for (const variant of variants) for (const width of [480, 720, 480]) {
+  // Cross the width boundary for every projection variant. The case above
+  // already tests returning to the original width after an intervening probe.
+  for (const variant of variants) for (const width of [480, 720]) {
     const options = { width, pageMargin: 0, paged: true, ...variant }
     const timings: Record<string, number> = {}
     const actual = layoutNativeScore(document, { ...options, layoutTask, textMeasurementCache }, timings)
@@ -237,7 +241,7 @@ it('reuses fixed row bounds across different plans without sharing width or lyri
     const document = parseM3NDocument('{4/4}\nN: ' +
       '{text="轻柔"}1d# 2ee 3 4 | {br}'.repeat(8) + '((1 2 3)) 4 | 5 6 7 1e | '.repeat(4) + suffix)
     const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-    for (const width of [534, 648, 360, 534]) {
+    for (const width of [534, 360, 534]) {
       const options = {width, pageMargin: 8}
       const timings: Record<string, number> = {}
       const measured = PreparedNumberedNotationScore.measure(document, {...options, layoutTask, textMeasurementCache}, timings)

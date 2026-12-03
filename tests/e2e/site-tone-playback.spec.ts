@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
+import { waitForMount } from './page-ready'
 
 const toneScore = '{title="音色测试"}{key=C}{4/4}{360qpm}\nN: [1 3 5:h]^^ | [1 3 5:h]^^ |||\nB: [1d 3d 5d:h]^^ | [1d 3d 5d:h]^^ |'
 test.beforeEach(async ({ page }) => {
@@ -30,6 +31,7 @@ test('download has progress, cancellation and retry on a narrow screen', async (
   await selectTone(page, '钢琴')
   await expect(page.locator('.playback-loading-dialog')).toHaveCount(0)
   await page.getByRole('button', { name: '播放', exact: true }).click()
+  await waitForMount(page, '.playback-loading-dialog')
   const dialog = page.getByRole('dialog', { name: '加载钢琴音色', exact: true })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('progressbar', { name: '音色下载进度' })).not.toHaveAttribute('value')
@@ -122,8 +124,10 @@ test('lazy piano unlocks on gestures, and piano and synth both produce limited a
   for (const label of ['钢琴', '合成']) {
     if (label === '合成') { await selectTone(page, label); await ready(page) }
     await startAuditedPlayback(page)
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').rms)).toBeGreaterThan(0.05)
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'loudnessAudit').samples)).toBeGreaterThanOrEqual(25)
+    await page.waitForFunction(() => {
+      const audit = Reflect.get(window, 'loudnessAudit')
+      return audit.rms > 0.05 && audit.samples >= 25
+    })
     const dense = await page.evaluate(() => Reflect.get(window, 'loudnessAudit'))
     console.log(`${label} dense output`, JSON.stringify(dense))
     expect(dense.limiters).toBe(1)

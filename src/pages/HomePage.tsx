@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { Suspense, useMemo } from 'react'
 import { analyzeM3N } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { Link, useLocation } from 'react-router-dom'
@@ -6,17 +6,16 @@ import { NavActionIcon, TopNav } from '../components/TopNav'
 import { ScoreControlIcon, type ScoreControlIconName } from '../components/ScoreControlIcon'
 import homeExample from '../examples/huan_le_song.m3n?raw'
 
-const HomeDocumentation = lazy(() => import('../components/HomeDocumentation').then(({ HomeDocumentation }) => ({ default: HomeDocumentation })))
+import { homeDocumentation, isHomeDocumentation } from '../lib/home-documentation-page'
 
 function ControlHint({ icon, label, slider, musicalKey }: { icon?: ScoreControlIconName; label: string; slider?: boolean; musicalKey?: boolean }) {
   return <span className="home-control-hint">{icon && <ScoreControlIcon name={icon} />}{musicalKey && <b aria-hidden="true">C</b>}{label}{slider && <span className="home-slider-hint" aria-hidden="true" />}</span>
 }
 
 export function HomePage() {
-  const analysis = useMemo(() => analyzeM3N(homeExample), [])
   const location = useLocation()
-  const documentId = new URLSearchParams(location.search).get('doc')
-  const isReading = documentId === 'guide' || documentId === 'manual'
+  const isReading = isHomeDocumentation(location.search)
+  const analysis = useMemo(() => isReading ? null : analyzeM3N(homeExample), [isReading])
 
   return (
     <main className={isReading ? 'home-page' : 'home-page home-landing-page'}>
@@ -39,7 +38,7 @@ export function HomePage() {
           </div>
         </div>
       </section>}
-      {isReading ? <Suspense fallback={<p role="status">正在加载...</p>}><HomeDocumentation /></Suspense> : <>
+      {isReading ? <Suspense fallback={<p role="status">正在加载...</p>}><homeDocumentation.Page /></Suspense> : <>
         <div className="home-features" aria-label="M3N 功能">
           <section className="home-feature" aria-labelledby="home-library">
             <div><span className="eyebrow">01 / 浏览曲库</span><h2 id="home-library">从一首喜欢的歌开始</h2></div>
@@ -92,7 +91,7 @@ export function HomePage() {
             <h2 id="home-sample-title">用一首《欢乐颂》，开始今天的练习</h2>
             <p>点 <ControlHint icon="play" label="播放" />，听一遍这段熟悉的旋律。用下方的播放控件试听，打开设置，就能试试移调、速度和谱面调整。</p>
           </div>
-          <ScoreRenderer fontScope="examples" scoreId="home-huan-le-song" containedControls scoreDocument={analysis.score} semantics={analysis.semantics} sourceMap={analysis.interaction.sourceMap} />
+          {analysis && <ScoreRenderer fontScope="examples" scoreId="home-huan-le-song" containedControls scoreDocument={analysis.score} semantics={analysis.semantics} sourceMap={analysis.interaction.sourceMap} />}
         </section>
       </>}
     </main>

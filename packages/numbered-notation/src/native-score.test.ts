@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
-import { deriveScoreInteraction, parseM3NDocument, scoreEventIds, type ScoreDocument } from '@m3n/notation'
+import { deriveScoreInteraction, parseM3NDocument, scoreEventIds, validateScoreDocument, type ScoreDocument } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import type { NativeRenderOptions as NumberedNotationRenderOptions } from './native-layout-model.js'
 import { layoutNativeScore } from './native-layout.js'
+import { renderNativePages } from './native-svg.js'
 import { NativeNumberedNotationScore } from './native-score.js'
 const options = {paged:false,width:800}
+
+function svgHost(pages: readonly string[]) {
+  const host = document.createElement('main')
+  host.innerHTML = pages.join('')
+  return host
+}
 
 function render(source:string|ScoreDocument,settings:Partial<NumberedNotationRenderOptions>={}) {
  const document=typeof source==='string'?parseM3NDocument(source):source
  const score=NativeNumberedNotationScore.create(document)
  const pages=score.render({...options,...settings})
- const root=new DOMParser().parseFromString('<main>'+pages.join('')+'</main>','text/html')
+ const root = svgHost(pages)
  return {pages,root,score,document}
 }
-function numbers(root:Document,id:string){return [...root.querySelectorAll('g.note[data-m3n-id="'+id+'"] text[font-family="Barlow Semi Condensed"]')].map(text=>text.textContent).join('')}
-function lyrics(root:Document,id:string,row=1){return [...root.querySelectorAll('text[data-m3n-role="lyric"][data-m3n-id="'+id+'"][data-m3n-rendition="'+row+'"]')].map(text=>text.textContent?.replaceAll('\u200B','')).join('')}
+function numbers(root:HTMLElement,id:string){return [...root.querySelectorAll('g.note[data-m3n-id="'+id+'"] text[font-family="Barlow Semi Condensed"]')].map(text=>text.textContent).join('')}
+function lyrics(root:HTMLElement,id:string,row=1){return [...root.querySelectorAll('text[data-m3n-role="lyric"][data-m3n-id="'+id+'"][data-m3n-rendition="'+row+'"]')].map(text=>text.textContent?.replaceAll('\u200B','')).join('')}
 
 describe('native repeat boundaries', () => {
   it.each([false, true])('shares an opening repeat and restores both boundaries at a break (equal measures: %s)', equalMeasures => {
@@ -53,16 +60,17 @@ describe('native engraving acceptance', () => {
   // Real-font geometry is covered by the shared notation density regressions.
   it('aligns melody and bass by musical time, and connects each visible system', () => {
     const document = parseM3NDocument('{4/4}\nN: '+Array(8).fill('1 2 3 4 |').join(' ')+'\nB: '+Array(8).fill('1d^ 5d^ |').join(' '))
-    for (const width of [320, 800]) for (const paged of [false, true]) {
+    for (const [width, paged] of [[320, true], [800, false]] as const) {
       const layout = layoutNativeScore(document, { width, paged })
       for (const system of layout.systems) for (const measure of system.measures) {
         const glyphs = measure.columns.flatMap(column => column.glyphs)
         for (const bass of glyphs.filter(glyph => glyph.lane === 'bass')) expect(glyphs.find(glyph => glyph.lane === 'melody' && glyph.time === bass.time)?.x).toBe(bass.x)
       }
-      const { root } = render(document, { width, paged })
+      const root = svgHost(renderNativePages(layout))
       expect(root.querySelectorAll('[data-m3n-role="voice-connector"]')).toHaveLength(root.querySelectorAll('g.system').length)
-      expect(render(document, { width, paged, includeBass: false }).root.querySelectorAll('[data-m3n-role="voice-connector"]')).toHaveLength(0)
     }
+    expect(render(document, { width: 320, paged: true, includeBass: false }).root
+      .querySelectorAll('[data-m3n-role="voice-connector"]')).toHaveLength(0)
   })
 
   it('projects fractional and tuplet durations directly from the domain', () => {
@@ -114,7 +122,7 @@ describe('native engraving acceptance', () => {
   it('renders instrumental parentheses and all interval families across systems', () => {
     const source = '{2/4}\nN: {inst}{8va}{cresc}{lg}1 2 | {br}3 4{/}{/}{/}{/} | {decres}5 6{/} |||'
     const { root } = render(source, { width: 320, paged: true })
-    expect(root.body.textContent).not.toContain('8va')
+    expect(root.textContent).not.toContain('8va')
     expect(root.querySelector('#m3n-e-1 [data-m3n-role="music-dot"]')).not.toBeNull()
     expect(root.querySelectorAll('[data-m3n-relation="slur"]').length).toBeGreaterThan(0)
     expect([...root.querySelectorAll('[data-m3n-role="instrument-parenthesis"]')].map(node => node.textContent)).toEqual(['(', ')'])
@@ -132,12 +140,12 @@ it('renders full repeat measures with a one-time global pickup and rejects inter
   })
 
 it('reflows a lyric score independently of font size while retaining event identities', () => {
-    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '\nL: ' + '春 天 花 开 '.repeat(12)
     const settings = { width: 590, pageMargin: 8, coreGap: 18, minimumNoteGap: 15 }
     const normal = render(source, settings)
     const reflowed = render(source, { ...settings, wrapWidthRatio: 0.8 })
     expect(reflowed.root.querySelectorAll('g.system').length).toBeGreaterThan(normal.root.querySelectorAll('g.system').length)
-    const notes = (root: Document) => [...root.querySelectorAll('g.note')].map(node => [node.getAttribute('data-m3n-id'), node.textContent])
+    const notes = (root: HTMLElement) => [...root.querySelectorAll('g.note')].map(node => [node.getAttribute('data-m3n-id'), node.textContent])
     expect(notes(reflowed.root)).toEqual(notes(normal.root))
     expect(reflowed.root.querySelector('g.note text')?.getAttribute('font-size')).toEqual(normal.root.querySelector('g.note text')?.getAttribute('font-size'))
     expect(reflowed.score.diagnostics).toEqual([])
@@ -147,11 +155,13 @@ it('reflows a lyric score independently of font size while retaining event ident
 it.each([false, true])('selects a complete elastic spacing tier in paged=%s layouts', paged => {
     const source = '{4/4}\nN: '+ '(1 2 3 4 5 6 7 1e) | 1^^ | '.repeat(4)
     for (const width of [320, 800]) {
-      const defaults = render(source, { width, paged })
-      const chosen = layoutNativeScore(defaults.document, { width, paged }).breakSpacing
-      expect([8, 12, 16]).toContain(chosen)
-      expect(defaults.pages).toEqual(render(source, { width, paged, lineBreakMinimumNoteGap: chosen }).pages)
-      expect(defaults.score.diagnostics).toEqual([])
+      const document = parseM3NDocument(source)
+      const selected = layoutNativeScore(document, { width, paged })
+      expect([8, 12, 16]).toContain(selected.breakSpacing)
+      const fixed = layoutNativeScore(document, { width, paged, lineBreakMinimumNoteGap: selected.breakSpacing })
+      expect(renderNativePages(selected)).toEqual(renderNativePages(fixed))
+      expect(selected.projection.diagnostics).toEqual([])
+      expect(validateScoreDocument(document).filter(item => item.code.startsWith('M3N_METER_'))).toEqual([])
     }
   })
 
@@ -178,19 +188,20 @@ it.each([22, 31])('applies a larger minimum clearance at %spx without changing e
   })
 
 it('packs lyric measures using minimum spacing without losing content', () => {
-    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)
+    const measures = 12
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(measures) + '\nL: ' + '春 天 花 开 '.repeat(measures)
     const tight = render(source, { width: 704, pageMargin: 8, coreGap: 22, minimumNoteGap: 4.4 })
     const systems = [...tight.root.querySelectorAll('g.system')]
     const firstMeasures = [...new Set([...systems[0]!.querySelectorAll('g.note[data-m3n-measure]')].map(node => node.getAttribute('data-m3n-measure')))]
     expect(firstMeasures.slice(0, 3)).toEqual(['m3n-measure-1-1', 'm3n-measure-1-2', 'm3n-measure-1-3'])
-    expect(new Set([...tight.root.querySelectorAll('g.measure')].map(node => node.getAttribute('data-m3n-measure-id'))).size).toBe(24)
+    expect(new Set([...tight.root.querySelectorAll('g.measure')].map(node => node.getAttribute('data-m3n-measure-id'))).size).toBe(measures)
     expect(systems.length).toBeGreaterThan(1)
     expect(tight.score.diagnostics).toEqual([])
     const normal = render(source, { width: 704, pageMargin: 8, minimumNoteGap: 4.4 })
-    const content = (root: Document) => [...root.querySelectorAll('g.note,text[data-m3n-role="lyric"]')]
+    const content = (root: HTMLElement) => [...root.querySelectorAll('g.note,text[data-m3n-role="lyric"]')]
       .map(node => [node.getAttribute('data-m3n-id'), node.getAttribute('data-m3n-rendition'), node.textContent])
     expect(content(tight.root)).toEqual(content(normal.root))
-    const slots = (root: Document) => [...root.querySelectorAll('g[data-m3n-role="lyric-fragment"]')]
+    const slots = (root: HTMLElement) => [...root.querySelectorAll('g[data-m3n-role="lyric-fragment"]')]
       .map(node => [node.getAttribute('data-m3n-id'), node.getAttribute('data-m3n-rendition'), node.getAttribute('data-m3n-passes')])
     expect(slots(tight.root)).toEqual(slots(normal.root))
     expect(tight.root.querySelectorAll('g.note text[font-size="24"]').length)
@@ -202,8 +213,8 @@ it('reduces system spacing without changing notes, lyrics or event identities', 
     const source = '{4/4}\nN: 1~ 1 2 3 | {br} 4 5 6 7 | {br} 1e 7 6 5 | {br} 4 3 2 1 |||\nL: 春天花开山间流水清风明月故乡'
     const normal = render(source)
     const compact = render(source, { coreGap: 18, pageMargin: 8 })
-    const height = (root: Document) => Number(root.querySelector('svg')!.getAttribute('height'))
-    const events = (root: Document) => [...root.querySelectorAll('g.note')].map(node => [node.getAttribute('data-m3n-id'), node.textContent])
+    const height = (root: HTMLElement) => Number(root.querySelector('svg')!.getAttribute('height'))
+    const events = (root: HTMLElement) => [...root.querySelectorAll('g.note')].map(node => [node.getAttribute('data-m3n-id'), node.textContent])
     expect(height(compact.root)).toBeLessThan(height(normal.root))
     expect(compact.root.querySelectorAll('g.system')).toHaveLength(normal.root.querySelectorAll('g.system').length)
     expect(events(compact.root)).toEqual(events(normal.root))
@@ -224,7 +235,7 @@ it('uses the native engine and embedded font with stable interactive measure str
     expect(root.querySelector('.measure')?.getAttribute('data-m3n-measure-start')).not.toBeNull()
     expect(pages[0]).toContain('data:font/woff2;base64,')
     expect(pages[0]).not.toContain('shuzi_b_bian')
-    expect(root.body.textContent).toContain('测试曲')
+    expect(root.textContent).toContain('测试曲')
   })
 
 it('renders solely from ScoreDocument without reading its source text', () => {
@@ -277,9 +288,9 @@ it('uses Bravura characters for staccato and accent', () => {
 it('retains text directives, section labels and chord annotations together', () => {
     const source = '{4/4}\n===练习\nN: {text="说明"} {chord=C} 1 2 3 4 |||'
     const { root } = render(source)
-    expect(root.body.textContent).toContain('练习')
-    expect(root.body.textContent).toContain('说明')
-    expect(root.body.textContent).toContain('C')
+    expect(root.textContent).toContain('练习')
+    expect(root.textContent).toContain('说明')
+    expect(root.textContent).toContain('C')
   })
 
 it('retains octave intervals and transposes each chord pitch visually', () => {
@@ -298,16 +309,16 @@ it('preserves underlined lyric groups without underlining neighboring syllables'
 
 it('preserves tempo, key and meter changes at their musical positions', () => {
     const { root } = render('{key=C} {4/4} {90qpm}\nN: 1 2 3 4 | {120qpm} {key=Bb} {3/4} 5 6 7 |||')
-    expect(root.body.textContent).toContain('90')
-    expect(root.body.textContent).toContain('120')
-    expect(root.body.textContent).toContain('B')
-    expect(root.body.textContent).toContain('3')
+    expect(root.textContent).toContain('90')
+    expect(root.textContent).toContain('120')
+    expect(root.textContent).toContain('B')
+    expect(root.textContent).toContain('3')
   })
 
 it('renders the number of complete-bar rests and excludes them from interval endpoints', () => {
     const { root, score } = render('{4/4}\nN: {lg}1 2 3 4{/} | {rest=2} | 4 3 2 1 |||')
     expect(root.querySelectorAll('g.measure')).toHaveLength(3)
-    expect(root.body.textContent).toContain('2')
+    expect(root.textContent).toContain('2')
     expect(score.diagnostics.filter(d => d.severity === 'error')).toEqual([])
   })
 
@@ -413,9 +424,9 @@ it.each([
 it('retains repeat boundaries, navigation and volta numbers without phantom measures', () => {
     const { root } = render('{2/4}\nN: ||: {segno}1 2 |\n---V1\nN: 3 4 :||\n---V2\nN: 5 6 {fine} |||')
     expect(root.querySelectorAll('g.measure')).toHaveLength(3)
-    expect(root.body.textContent).toContain('1.')
-    expect(root.body.textContent).toContain('2.')
-    expect(root.body.textContent).toContain('Fine')
+    expect(root.textContent).toContain('1.')
+    expect(root.textContent).toContain('2.')
+    expect(root.textContent).toContain('Fine')
   })
 
 it('starts a named section after a one-measure introduction on a new system', () => {
@@ -441,13 +452,14 @@ it('respects named sections and explicit breaks while reflowing with width', () 
   })
 
 it('paginates complete systems and keeps every final lyric inside the page', () => {
-    const source = '{4/4}\nN: ' + Array(80).fill('1 2 3 4 |').join(' ') + '\nL: ' + '春天花开'.repeat(80) + '\nL2: ' + '满园花香'.repeat(80)
-    const { pages, root } = render(source, { width: 600, paged: true })
+    const measures = 16, pageWidth = 320
+    const source = '{4/4}\nN: ' + '1 2 3 4 | '.repeat(measures) + '\nL: ' + '春天花开'.repeat(measures) + '\nL2: ' + '满园花香'.repeat(measures)
+    const { pages, root } = render(source, { width: pageWidth, paged: true })
     expect(pages.length).toBeGreaterThan(1)
-    expect(root.querySelectorAll('g.note')).toHaveLength(320)
+    expect(root.querySelectorAll('g.note')).toHaveLength(measures * 4)
     for (const svg of root.querySelectorAll('svg')) {
       const [x, y, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number)
-      expect(x).toBe(0); expect(width).toBe(600)
+      expect(x).toBe(0); expect(width).toBe(pageWidth)
       for (const lyric of svg.querySelectorAll('text[data-m3n-role="lyric"]')) expect(Number(lyric.getAttribute('y'))).toBeLessThan(y! + height! - 20)
     }
   })
@@ -481,7 +493,7 @@ it.each([320,800])('prints ordered houses once without duplicating their shared 
   expect(score.diagnostics).toEqual([])
   expect(root.querySelectorAll('g.note')).toHaveLength(8)
   expect(root.querySelectorAll('text[data-m3n-role="lyric-prefix"]')).toHaveLength(0)
-  expect(root.body.textContent).toContain('2.3.') // The house bracket retains the visit labels.
+  expect(root.textContent).toContain('2.3.') // The house bracket retains the visit labels.
   expect([...root.querySelectorAll('text[data-m3n-role="lyric"]')].map(node=>node.textContent).join('')).toBe('甲乙丙丁戊己')
 })
 

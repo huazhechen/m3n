@@ -39,6 +39,8 @@ export function usePagedReaderLayout(paperRef: RefObject<HTMLDivElement | null>,
     if (main) resize.observe(main)
     const mutation = new MutationObserver(schedule)
     mutation.observe(paper, { childList: true })
+    // Safe-area changes can move the controls while leaving observed box sizes unchanged.
+    mutation.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-ios-standalone', 'data-android-qq-webview'] })
     window.addEventListener('resize', schedule)
     window.visualViewport?.addEventListener('resize', schedule)
     schedule()

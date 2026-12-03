@@ -82,8 +82,8 @@ it('keeps explicit-tier horizontal geometry identical in paged and continuous di
 })
 
 it('keeps the tight tier when the loose spacing benefit cannot offset an extra page', () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(72) + '\nL: ' + '春 天 花 开 '.repeat(72))
-  const settings = { ...options, width: 528 }
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(42) + '\nL: ' + '春 天 花 开 '.repeat(42))
+  const settings = { ...options, width: 432 }
   const tight = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 8 })
   const loose = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 16 })
   expect(tight.pages.length).toBeLessThan(loose.pages.length)

@@ -13,6 +13,6 @@ export function chromiumLaunchOptions({ heapMb = 256, exposeGc = false, lowMemor
     args: ['--disable-gpu', '--renderer-process-limit=1',
       `--js-flags=${exposeGc ? '--expose-gc ' : ''}--max-old-space-size=${heapMb}`,
       '--disable-features=SpareRendererForSitePerProcess' + (lowMemory ? ',IsolateOrigins,site-per-process' : ''),
-      ...(lowMemory ? ['--disable-site-isolation-trials', '--no-zygote'] : [])],
+      ...(lowMemory ? ['--disable-site-isolation-trials'] : [])],
   }
 }

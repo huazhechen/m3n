@@ -3,10 +3,12 @@ import { waitForEditor } from './editor-state'
 import { waitForMount } from './page-ready'
 
 test('editor provides highlighting, completions, diagnostic navigation, keyboard resizing and worker analysis across IME composition', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('m3n:draft:new', JSON.stringify({
+    source: '{key=C}{4/4}\nN: (1 2) 3 4 5 6 |||', updatedAt: '2026-01-01',
+  })))
   await page.goto('/editor', { waitUntil: 'domcontentloaded' })
   await waitForMount(page, '.cm-content')
   const editor = page.getByRole('textbox', { name: 'M3N source', exact: true })
-  await editor.fill('{4/4}\nN: 1 2 3 4 5 |||')
   await expect(page.locator('.cm-gutter.cm-lineNumbers')).toBeVisible()
   await expect(page.locator('.cm-content span').first()).toBeVisible()
   const diagnostic = page.locator('.diagnostic-link').filter({ hasText: '超出' }).first()
@@ -17,8 +19,6 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await split.focus(); await split.press('ArrowRight')
   await expect(split).toHaveAttribute('aria-valuenow', '55')
   await waitForEditor(page)
-  await editor.fill('{key=C}{4/4}\nN: 1 2 3 4 |||')
-  await waitForEditor(page)
   await editor.press('Control+Home')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
@@ -27,8 +27,8 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await editor.press('Control+Space')
   await expect(page.getByRole('listbox')).toBeVisible()
   await expect(page.getByRole('option', { name: 'key=C', exact: true })).toBeVisible()
-  await editor.fill('{4/4}\nN: (1 2) 3 4 5 |||')
-  await waitForEditor(page)
+  await editor.press('Escape')
+  await editor.press('Control+End')
   await editor.press('Home')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
@@ -36,7 +36,7 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.cm-matchingBracket')).toHaveCount(2)
 
-  const input = page.getByLabel('M3N source')
+  const input = editor
   const paper = page.locator('.score-paper')
   await expect(paper.locator('svg').first()).toBeVisible()
   await expect(paper).not.toHaveAttribute('aria-busy', 'true')

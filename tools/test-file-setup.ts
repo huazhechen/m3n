@@ -1,12 +1,14 @@
-import { afterAll, vi } from 'vitest'
+import { afterAll, TestRunner, vi } from 'vitest'
+import { reuseLayoutModules } from './layout-test-isolation'
 
-// Reuse the worker and DOM environment, but give each file fresh production
-// modules and undo global/mocked state before its imports are evaluated.
+// Reuse the worker and DOM environment, but clear
+// global and mocked state before the next file is evaluated.
 vi.useRealTimers()
 vi.unstubAllGlobals()
 vi.unstubAllEnvs()
 vi.restoreAllMocks()
-vi.resetModules()
+const reuse = reuseLayoutModules(TestRunner.getCurrentSuite().file?.filepath)
+if (!reuse) vi.resetModules()
 
 if (typeof document !== 'undefined') {
   document.head.replaceChildren()
@@ -18,4 +20,5 @@ if (typeof document !== 'undefined') {
 // Release recorded DOM arguments before reusing this worker for another file.
 afterAll(() => {
   vi.clearAllMocks()
+  if (!reuse) vi.resetModules()
 })

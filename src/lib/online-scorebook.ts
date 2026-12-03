@@ -1,3 +1,4 @@
+import { scoreLayoutYield } from './score-layout-yield'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import plan from '../../config/scorebook/editorial-plan.json'
 import type { WidthTimings } from '@m3n/numbered-notation/layout'
@@ -118,14 +119,15 @@ export async function buildOnlineScorebook(signal: AbortSignal, onProgress: (pro
     measurementTimings.stages.fontPreparationMs = performance.now() - started
     const measurementStarted = performance.now()
     const renderer = await prepareScorebookRenderer({ notationMode, measureNumbers }, signal, auditLayout)
+    const yieldForCandidate = scoreLayoutYield(pause, signal)
     const maximumWidths = (widthCandidates.length - 1) * 4 + 1
     for (const [index, entry] of plan.entries.entries()) {
       signal.throwIfAborted()
       let lastProgress = -Infinity
       const progress = (fraction = 0) => {
         const now = performance.now()
-        // Publish at most 20 intermediate updates/second; every candidate still
-        // yields and checks cancellation, and each score publishes both ends.
+        // Publish at most 20 intermediate updates/second; layout yields in short bursts and every candidate
+        // checks cancellation, and each score publishes both ends.
         if (fraction > 0 && fraction < 1 && now - lastProgress < 50) return
         lastProgress = now
         onProgress({ completed: index + fraction, total: plan.entries.length, title: entry.title, phase: 'measuring' })
@@ -140,7 +142,7 @@ export async function buildOnlineScorebook(signal: AbortSignal, onProgress: (pro
         const prepared = new Map<number, PreparedBookScore>()
         let completedWidths = 0
         const { candidates, best } = await selectBestWidth(async width => {
-          await pause()
+          await yieldForCandidate()
           signal.throwIfAborted()
           const widthStarted = performance.now()
           let timings: WidthTimings = {}
@@ -173,7 +175,7 @@ export async function buildOnlineScorebook(signal: AbortSignal, onProgress: (pro
     signal.throwIfAborted()
     const movableSections = new Set(plan.sections.filter(section => section.reorderForSharing).map(section => section.id))
     await refineSharedWidths(entries, async (entry, width) => {
-      await pause()
+      await yieldForCandidate()
       const started = performance.now()
       const scoreTiming = measurementTimings.scores.find(score => score.file === entry.file)!
       let timings: WidthTimings = {}

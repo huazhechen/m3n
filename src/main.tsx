@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
-import App from './App.tsx'
+import App from './App'
+import { preloadInitialRoute } from './app-routes'
 import { initializeCatalog, presetScores, preparePresetScores } from './lib/samples'
 import { readNotationMode } from './lib/renderer-settings'
 import { initializeStandaloneSafeArea } from './lib/standalone-safe-area'
@@ -11,11 +12,11 @@ import { registerOfflineSupport } from './lib/offline-support'
 initializeStandaloneSafeArea()
 void registerOfflineSupport()
 const catalogReady = initializeCatalog()
+const pageReady = preloadInitialRoute(location, import.meta.env.BASE_URL)
 const route = location.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, '').length)
 const reader = /^\/(scores|works)\/([^/]+)\/?$/.exec(route)
 if (reader) {
   // Code, font installation and source downloads need no shared layout state.
-  void import('./pages/ScoreReaderPage').catch(() => {})
   void import('./lib/render-score').then(module => module.prepareScoreRendering(readNotationMode())).catch(() => {})
   if (reader[1] === 'works') {
     void import('./lib/works').then(module => module.loadWorkScore(decodeURIComponent(reader[2]!))).catch(() => {})
@@ -26,7 +27,7 @@ if (reader) {
   }
 }
 
-catalogReady.then(() => createRoot(document.getElementById('root')!).render(
+Promise.all([catalogReady, pageReady]).then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <App />

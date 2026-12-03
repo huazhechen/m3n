@@ -47,8 +47,16 @@ test('metronome adjusts tempo, meter and accents during playback', async ({ page
   await expect(page.getByText('每日记录', { exact: true })).toHaveCount(0)
 })
 
-test('iPad desktop mode plays a native audible loop without Web Audio', async ({ page }) => {
+test('iPad home-screen mode keeps the status bar and plays a native audible loop without Web Audio', async ({ page }) => {
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)' })
+    Object.defineProperty(navigator, 'standalone', { value: false })
+    const match = window.matchMedia.bind(window)
+    window.matchMedia = query => {
+      const result = match(query)
+      if (query === '(display-mode: standalone)') Object.defineProperty(result, 'matches', { value: true })
+      return result
+    }
     Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })
     Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 })
     Object.defineProperty(window, 'AudioContext', { value: class { constructor() { throw new Error('Web Audio suspended') } } })
@@ -58,8 +66,12 @@ test('iPad desktop mode plays a native audible loop without Web Audio', async ({
       return original.call(this)
     }
   })
+  await page.setViewportSize({ width: 1133, height: 744 })
   await page.goto('/tools/metronome', { waitUntil: 'domcontentloaded' })
   await waitForMount(page, '.metronome-panel')
+  await expect(page.locator('html')).toHaveAttribute('data-ios-standalone', '')
+  expect(await page.evaluate(() => getComputedStyle(document.body, '::before').height)).toBe('24px')
+  expect((await page.locator('.top-nav').boundingBox())!.y).toBeGreaterThanOrEqual(24)
   await page.getByRole('slider', { name: '速度', exact: true }).fill('120')
   await page.getByRole('button', { name: '开始', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()

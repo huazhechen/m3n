@@ -1,18 +1,7 @@
-import { waitForMount } from './page-ready'
-import { expect, test } from './fixtures'
+import type { Page } from '@playwright/test'
+import { expect } from './fixtures'
 
-test('reader opens metronome settings without replacing playback and keeps audio mutually exclusive', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('m3n:playback-tone', 'synth')
-    localStorage.setItem('m3n:render-mode', 'continuous')
-    localStorage.setItem('m3n:local-scores', JSON.stringify([{
-      id: 'local-practice-test', source: '{title="Practice controls"}{4/4}{60qpm}\nN: 1 2 3 4 | 2 3 4 5 | 3 4 5 6 | 4 5 6 7 |||',
-      createdAt: '2026-11-30T00:00:00Z',
-    }]))
-  })
-  await page.goto('/scores/local-practice-test', { waitUntil: 'domcontentloaded' })
-  await waitForMount(page, '.score-paper svg')
-  await expect(page.locator('.score-paper svg').first()).toBeVisible()
+export async function checkReaderMetronome(page: Page) {
   await expect(page.getByLabel('剩余时间')).toHaveCount(0)
   const metronome = page.getByRole('button', { name: '节拍器', exact: true })
   await expect(metronome.locator('.nav-action-label')).toHaveText('节拍器')
@@ -48,4 +37,4 @@ test('reader opens metronome settings without replacing playback and keeps audio
   await expect(pause).toBeVisible()
   await page.keyboard.press('Escape')
   await pause.click()
-})
+}

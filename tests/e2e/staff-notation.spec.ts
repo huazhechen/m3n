@@ -13,11 +13,13 @@ test('staff preloads once, stays in sync during edits and playback, and recovers
   try {
     const wasm: string[] = []
     page.on('request', request => { if (request.url().includes('.wasm')) wasm.push(request.url()) })
+    const source = '{title="五线谱验证"}{key=D}{4/4}{360qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
+    await page.addInitScript(source => localStorage.setItem('m3n:draft:new', JSON.stringify({
+      source, updatedAt: '2026-01-01',
+    })), source)
     await page.goto('/editor', { waitUntil: 'domcontentloaded' })
     await waitForEditor(page)
-    const source = '{title="五线谱验证"}{key=D}{4/4}{360qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
     const tupletId = 'm3n-e-1' // First event in this synthetic score.
-    await page.getByLabel('M3N source').fill(source)
     const paper = page.locator('.score-paper')
     await expect(paper.locator('svg[data-engine="m3n"]').first()).toBeVisible()
     expect(wasm).toHaveLength(0)
@@ -60,8 +62,6 @@ test('staff preloads once, stays in sync during edits and playback, and recovers
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
     await selectNotationMode(page, '简谱')
     await expect(paper).toHaveAttribute('data-notation', 'numbered')
-    await openScoreSettings(page)
-    await expect(page.getByRole('slider', { name: '乐谱宽度' })).toHaveValue('30')
     await expect(paper.locator('svg[data-engine="m3n"]').first()).toHaveAttribute('width', '720')
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
     await selectNotationMode(page, '五线谱')

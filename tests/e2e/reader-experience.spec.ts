@@ -1,11 +1,11 @@
 import { expect, test } from './fixtures'
-import { waitForEditor } from './editor-state'
 import { waitForMount } from './page-ready'
 
-const source = '{title="阅读交互谱例"}{key=C}{4/4}{360qpm}\n' + Array.from({ length: 12 }, (_, index) =>
-  `N: 1 2 3 4 ${index === 11 ? '|||' : '|'}\nL: 春风花开`).join('\n---\n')
-const autoScrollSource = '{title="自动滚动谱例"}{1/4}{360qpm}\nN: '
-  + Array.from({ length: 48 }, (_, index) => `1 ${index === 47 ? '|||' : '|{br}'}`).join(' ')
+const source = '{title="阅读交互谱例"}{key=C}{4/4}{360qpm}\nN: '
+  + Array.from({ length: 10 }, (_, index) => `1 2 3 4 ${index === 9 ? '|||' : '|'}`).join(' ')
+  + '\nL: ' + '春风花开'.repeat(10)
+const autoScrollSource = '{title="自动滚动谱例"}{1/8}{360qpm}\nN: '
+  + Array.from({ length: 40 }, (_, index) => `(1) ${index === 39 ? '|||' : '|{br}'}`).join(' ')
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(({ source, autoScrollSource }) => {
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function ready(page: import('@playwright/test').Page) {
-  await waitForEditor(page)
+  await waitForMount(page, '.score-paper:not([aria-busy="true"]) svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
 }
 
@@ -31,7 +31,7 @@ async function toggleReading(page: import('@playwright/test').Page, name: string
   await page.getByRole('button', { name: '更多', exact: true }).click()
 }
 
-test('staff lyrics toggle redraws the score and preserves running playback', async ({ page }) => {
+test('staff reading preserves playback through settings changes and supports seeking in immersion', async ({ page }) => {
   await page.goto('/scores/local-reader-test', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.locator('.score-paper g.measure').nth(1).click()
@@ -52,13 +52,6 @@ test('staff lyrics toggle redraws the score and preserves running playback', asy
   await expect(page.locator('button[role="switch"][aria-label="歌词"]')).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '暂停', exact: true }).click()
-})
-
-test('immersive controls reveal, auto hide and seek staff measures while paused and playing', async ({ page }) => {
-  await page.goto('/scores/local-reader-test', { waitUntil: 'domcontentloaded' })
-  await ready(page)
-  await page.getByRole('button', { name: '谱式，当前简谱' }).click()
-  await ready(page)
   await page.getByRole('button', { name: '沉浸浏览', exact: true }).click()
   {
     const index = 5
@@ -102,7 +95,7 @@ test('immersive controls reveal, auto hide and seek staff measures while paused 
 })
 
 test('counts in only from the beginning and follows the playing row after manual scrolling', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 260 })
+  await page.setViewportSize({ width: 800, height: 220 })
   await page.goto('/scores/local-reader-auto-scroll', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.evaluate(() => {
@@ -135,7 +128,7 @@ test('counts in only from the beginning and follows the playing row after manual
   // Natural playback enters the visible rows, then scrolls again on a later exit.
   await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000, intervals: [50, 80, 100] }).toBeGreaterThan(ahead + 10)
   // The return action shares this real scroll flow, rather than starting another player.
-  await page.evaluate(() => window.scrollBy(0, 600))
+  await page.evaluate(() => window.scrollBy(0, 400))
   const resume = page.getByRole('button', { name: '回到播放位置', exact: true })
   await expect(resume).toBeVisible()
   await resume.click()

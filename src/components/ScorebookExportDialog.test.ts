@@ -14,9 +14,10 @@ vi.mock('@m3n/score-renderer/view', () => ({
 }))
 const host = document.createElement('div')
 let root: ReturnType<typeof createRoot>
-afterEach(() => { act(() => root?.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); vi.resetAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { act(() => root?.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); vi.resetAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 it.each([['staff', '简谱', 'movable'], ['movable', '五线谱', 'staff']] as const)('uses the export choice independently of saved %s notation and shows progress', async (savedMode, choice, mode) => {
+  vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'm3n:notation-mode' ? savedMode : key === 'm3n:measure-numbers' ? '1' : null })
   let report!: (value: ScorebookProgress) => void
@@ -30,14 +31,14 @@ it.each([['staff', '简谱', 'movable'], ['movable', '五线谱', 'staff']] as c
   document.body.append(host); root = createRoot(host)
   await act(async () => {
     root.render(createElement(ScorebookExportDialog, { onClose: close }))
-    await new Promise(resolve => setTimeout(resolve, 80))
+    await vi.advanceTimersByTimeAsync(80)
   })
   expect(mocks.build).not.toHaveBeenCalled()
   expect(mocks.preload).not.toHaveBeenCalled()
   expect(mocks.pdf).not.toHaveBeenCalled()
   expect(document.querySelector('progress')).toBeNull()
   act(() => [...document.querySelectorAll('button')].find(button => button.textContent === choice)!.click())
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)) })
+  await act(async () => { await vi.advanceTimersByTimeAsync(80) })
   expect(mocks.build).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function), { notationMode: mode, measureNumbers: true })
   expect(document.body.textContent).toContain(`记谱方式：${choice}`)
   expect(document.body.textContent).toContain('正在加载排版模块')
@@ -69,6 +70,7 @@ it.each([['staff', '简谱', 'movable'], ['movable', '五线谱', 'staff']] as c
 })
 
 it('finishes PDF generation before enabling a synchronous download', async () => {
+  vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const pages = Array.from({ length: 2 }, () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -82,10 +84,10 @@ it('finishes PDF generation before enabling a synchronous download', async () =>
   document.body.append(host); root = createRoot(host)
   await act(async () => {
     root.render(createElement(ScorebookExportDialog, { onClose: vi.fn() }))
-    await new Promise(resolve => setTimeout(resolve, 80))
+    await vi.advanceTimersByTimeAsync(80)
   })
   act(() => [...document.querySelectorAll('button')].find(button => button.textContent === '简谱')!.click())
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)) })
+  await act(async () => { await vi.advanceTimersByTimeAsync(80) })
   expect(mocks.pdf).toHaveBeenCalledOnce()
   expect(document.body.textContent).toContain('第 3/3 阶段：生成 PDF')
   expect(document.body.textContent).not.toContain('下载 PDF')

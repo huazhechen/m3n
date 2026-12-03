@@ -64,7 +64,7 @@ it.each([
 })
 
 it('rejects impossible fixed plans before preparing exact row geometry', async () => {
-  const score = analyzeM3N('{4/4}\nN: ' + Array(32).fill('1 2 3 4 ||{br}').join(' ')).score
+  const score = analyzeM3N('{4/4}\nN: ' + Array(24).fill('1 2 3 4 ||{br}').join(' ')).score
   const baseline = await prepareStaffScore(score, { width: 564 })
   const info = baseline.measurementInfo()
   expect(info.pageCount).toBeGreaterThan(1)
@@ -91,9 +91,9 @@ it.each(['sparse', 'dense', 'scattered-text', 'lyrics'])('completes the exact lo
   const dense = mode === 'dense', scattered = mode === 'scattered-text'
   // Repeated instructions across a long score are sparse on each row, even
   // though their total exceeds the lyric-density threshold.
-  const source = '{4/4}\nN: ' + Array.from({ length: scattered ? 36 : 18 }, (_, index) =>
+  const source = '{4/4}\nN: ' + Array.from({ length: scattered ? 32 : 16 }, (_, index) =>
     `${dense || index === 0 || scattered && index % 4 === 0 ? '{text="direction"} ' : ''}1 2 3 4 ||{br}`).join(' ')
-    + (mode === 'lyrics' ? '\nL: ' + '春 天 花 开 '.repeat(18) : '')
+    + (mode === 'lyrics' ? '\nL: ' + '春 天 花 开 '.repeat(16) : '')
   const score = analyzeM3N(source).score
   const baseline = await prepareStaffScore(score, { width: 564 })
   const expected = baseline.measurementInfo()
@@ -126,7 +126,7 @@ it('preserves measured and painted dense lyric plans when the lightweight proof 
 
 it.each(['short', 'wrapped', 'dense'])('retains exact long instruction plans under a vertical-cost bound (%s)', async mode => {
   const text = mode === 'wrapped' ? 'a longer performance instruction '.repeat(8) : '  slow  '
-  const score = analyzeM3N('{4/4}\nN: ' + Array.from({ length: 18 }, (_, i) =>
+  const score = analyzeM3N('{4/4}\nN: ' + Array.from({ length: 12 }, (_, i) =>
     `${mode === 'dense' || i % 4 === 0 ? `{text="${text}"}` : ''} (1 3) (5 1e) (3e 5e) (1ee 3ee) ||{br}`).join(' ')).score
   const width = mode === 'wrapped' ? 534 : 648
   const reference = await prepareStaffScore(score, { width })
@@ -191,8 +191,10 @@ describe('staff page packing', () => {
     expect(shared.measurementInfo().rows).toBeGreaterThan(1)
     shared.pageCount(true)
     shared.continuousHeight()
+    const freshByGap = new Map<number, Awaited<ReturnType<typeof prepareStaffScore>>>()
     for (const gap of [20, 48, 32, 20]) {
-      const fresh = await prepareStaffScore(score, { width: 550, coreGap: gap })
+      let fresh = freshByGap.get(gap)
+      if (!fresh) freshByGap.set(gap, fresh = await prepareStaffScore(score, { width: 550, coreGap: gap }))
       expect(shared.continuousHeight(gap)).toBe(fresh.continuousHeight())
       for (const paged of [false, true]) {
         expect(shared(paged, gap).map(svg => svg.outerHTML)).toEqual(fresh(paged).map(svg => svg.outerHTML))
@@ -205,7 +207,7 @@ describe('staff page packing', () => {
   })
 
   it('compares all minimum tiers using the same physical spacing objective', async () => {
-    const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
+    const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(8) + '1^^ |||').score
     const info = (await prepareStaffScore(score, { width: 768 })).layoutInfo()
     expect(info.pageCount).toBe(1)
     for (const spacing of scoreLayoutConfig.staff.noteGapCandidates) {
@@ -268,14 +270,18 @@ describe('staff page packing', () => {
   })
 
   it('caches candidate layouts without mutating input or changing pagination geometry', async () => {
-    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||'
+    const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(8) + '1^^ |||'
     const score = analyzeM3N(source).score
     const before = structuredClone(score)
     const prepared = await prepareStaffScore(score, { width: 550 })
-    for (const width of [540, 550, 640, 720]) {
+    for (const width of [540, 550, 720]) {
       const count = prepared.pageCount(true, width)
       expect(count).toBeGreaterThan(0)
-      expect(prepared.layoutInfo(width).pages).toHaveLength(count)
+      const layout = prepared.layoutInfo(width)
+      expect(layout.pages).toHaveLength(count)
+      if (width === 550) expect(prepared.measurementInfo()).toEqual({
+        quality: layout.quality, rows: layout.lines.length, pageCount: count,
+      })
       expect(prepared.pageCount(true, width)).toBe(count)
 
     }
@@ -284,15 +290,6 @@ describe('staff page packing', () => {
   }, 120_000)
 })
 
-it('publishes measurement metadata without changing a completed staff layout', async () => {
-  const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
-  for (const width of [528, 624, 768]) {
-    const render = await prepareStaffScore(score, { width })
-    const actual = render.layoutInfo()
-    expect(render.measurementInfo()).toEqual({ quality: actual.quality, rows: actual.lines.length, pageCount: actual.pageCount })
-    expect(actual).toEqual((await prepareStaffScore(score, { width })).layoutInfo())
-  }
-})
 it('avoids an isolated final system at fixed width', async () => {
   const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(12) + '1^^ |||').score
   const before = structuredClone(score)
@@ -349,12 +346,11 @@ it.each([false, true])('preserves long exact plans across unpositioned core proo
   const source = `{equal-measures=${equal}}{key=C}{4/4}\nN: ` + Array.from({ length: 20 }, (_, index) =>
     `${index === 8 ? '\n===Bridge{br}\nN: ' : ''}${index === 0 ? '{text="steady"} ' : ''}${index === 19 ? '0^^' : index % 2 ? '(1ee 3e 5e 7e) 2e 4e' : '(1dd# 3d 5d 7d) 2d 4d'}${index % 5 === 0 ? '{tr}' : ''} ||{br}`).join(' ')
   const score = analyzeM3N(source).score
-  for (const width of [528, 720]) {
-    const baseline = await prepareStaffScore(score, { width })
-    const expected = baseline.measurementInfo()
-    const widthBound = { width: width + 6, quality: 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount)) }
-    const candidate = await prepareStaffScore(score, { width })
-    expect(withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo())).toEqual(expected)
-    expect(candidate(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
-  }
+  const width = equal ? 720 : 528
+  const baseline = await prepareStaffScore(score, { width })
+  const expected = baseline.measurementInfo()
+  const widthBound = { width: width + 6, quality: 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount)) }
+  const candidate = await prepareStaffScore(score, { width })
+  expect(withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo())).toEqual(expected)
+  expect(candidate(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
 })

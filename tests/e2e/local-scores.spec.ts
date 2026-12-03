@@ -29,6 +29,7 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   await page.getByRole('button', { name: '保存' }).click()
 
   await expect(page).toHaveURL(/\/scores\/local-/)
+  await waitForMount(page, '.score-reader svg')
   await expect(page.locator('.score-reader svg').first()).toBeVisible({ timeout: 30_000 })
 
   await page.getByRole('button', { name: '更多', exact: true }).click()
@@ -42,6 +43,7 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   const editor = page.getByRole('textbox', { name: 'M3N source', exact: true })
   await editor.fill(revised)
   await page.getByRole('tab', { name: '预览', exact: true }).click()
+  await waitForMount(page, '.score-paper:not([aria-busy="true"]) svg')
   await expect(page.locator('.score-paper')).toContainText('Local test revised')
   await expect(editor).not.toBeVisible()
   await expect(page.locator('.score-paper svg').first()).toBeVisible()

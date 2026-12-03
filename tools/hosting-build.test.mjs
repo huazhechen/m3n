@@ -6,104 +6,74 @@ import { test } from 'node:test'
 import { build } from 'vite'
 import { gunzipSync } from 'node:zlib'
 
-test('production HTML keeps hashed entry scripts and deferred application chunks external', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'm3n-hosting-build-'))
-  try {
-    await writeFile(join(root, 'index.html'), '<html><head></head><body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>')
-    await mkdir(join(root, 'src'))
-    await writeFile(join(root, 'src/main.js'), 'export const deferred = () => import("../deferred.js"); deferred()')
-    await writeFile(join(root, 'deferred.js'), 'export default "deferred score page"; console.log("deferred module")')
-    await build({ root, configFile: false, base: '/score/', logLevel: 'silent', build: { rollupOptions: { input: join(root, 'index.html') } } })
-    const html = await readFile(join(root, 'dist/index.html'), 'utf8')
-    const scripts = [...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(match => match[1])
-    assert.equal(scripts.length, 1)
-    assert.match(scripts[0], /^\/score\/assets\/index-[\w-]+\.js$/)
-    assert.doesNotMatch(html, /<script\s+type="module">/)
-    const assets = await readdir(join(root, 'dist/assets'))
-    assert.ok(assets.some(file => /^index-[\w-]+\.js$/.test(file)))
-    assert.ok(assets.some(file => file.endsWith('.js') && !file.startsWith('index-')))
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
 import { scoreCatalogPlugin } from './score-catalog-plugin.ts'
 import { worksCatalogPlugin } from './works-catalog-plugin.ts'
 import { publishWeb, retentionMs } from './publish-web.mjs'
 
-test('unlisted works stay outside the public catalog and book and preserve code hashes', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'm3n-works-build-'))
-  try {
-    for (const folder of ['src/scores', 'src/works', 'src/assets', 'config/scorebook']) await mkdir(join(root, folder), { recursive: true })
-    await writeFile(join(root, 'index.html'), '<script type="module" src="/main.js"></script>')
-    await writeFile(join(root, 'main.js'), `import scores, { initializeCatalog } from 'virtual:m3n-score-catalog'; import { getWorks, loadWorkSource } from 'virtual:m3n-works-catalog'; initializeCatalog().then(() => console.log(scores, getWorks(), loadWorkSource));`)
-    await writeFile(join(root, 'config/scorebook/library-categories.json'), '[]')
-    await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"entries":[]}')
-    const compile = async () => {
-      await build({ root, configFile: false, base: '/score/', plugins: [scoreCatalogPlugin(), worksCatalogPlugin()], logLevel: 'silent', build: { assetsDir: 'assets' } })
-      const output = join(root, 'dist')
-      const files = (await readdir(join(output, 'assets'))).filter(file => file.endsWith('.js'))
-      return {
-        js: await Promise.all(files.sort().map(file => readFile(join(output, 'assets', file), 'utf8'))),
-        works: JSON.parse(await readFile(join(output, 'works-catalog.json'), 'utf8')),
-        public: JSON.parse(await readFile(join(output, 'score-catalog.json'), 'utf8')),
-      }
-    }
-    const empty = await compile()
-    assert.deepEqual(empty.works, [])
-    const source = '{title="Private work"}{key=C#}{4/4}\nN: 1 2 3 4 |||'
-    await writeFile(join(root, 'src/works/medley.m3n'), source)
-    const added = await compile()
-    assert.deepEqual(added.js, empty.js)
-    assert.deepEqual(added.public, empty.public)
-    assert.equal(added.works[0].slug, 'medley')
-    assert.equal(await readFile(join(root, 'dist', added.works[0].sourceUrl), 'utf8'), source)
-    assert.ok(added.js.join('').includes('/score/works-catalog.json'))
-    await writeFile(join(root, 'src/works/medley.m3n'), source.replace('1 2 3 4', '4 3 2 1'))
-    const edited = await compile()
-    assert.deepEqual(edited.js, added.js)
-    assert.notEqual(edited.works[0].sourceUrl, added.works[0].sourceUrl)
-  } finally { await rm(root, { recursive: true, force: true }) }
-})
-
-test('score edits, additions, book metadata and font updates preserve every JavaScript hash', async () => {
+test('hashed JavaScript stays stable while the public library and unlisted works change', async () => {
   const root = await mkdtemp(join(tmpdir(), 'm3n-catalog-build-'))
   try {
-    for (const folder of ['src/scores', 'src/assets', 'config/scorebook']) await mkdir(join(root, folder), { recursive: true })
+    for (const folder of ['src/scores', 'src/works', 'config/scorebook']) await mkdir(join(root, folder), { recursive: true })
     await writeFile(join(root, 'index.html'), '<script type="module" src="/main.js"></script>')
-    await writeFile(join(root, 'main.js'), `import scores, { initializeCatalog, loadScoreSource } from 'virtual:m3n-score-catalog'; initializeCatalog().then(() => console.log(scores, loadScoreSource));`)
+    await writeFile(join(root, 'main.js'), `import scores, { initializeCatalog, loadScoreSource } from 'virtual:m3n-score-catalog';
+      import { getWorks, loadWorkSource } from 'virtual:m3n-works-catalog';
+      initializeCatalog().then(() => console.log(scores, loadScoreSource, getWorks(), loadWorkSource, import('./deferred.js')));`)
+    await writeFile(join(root, 'deferred.js'), 'export default "deferred score page"')
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[]')
-    await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book"}')
-    await writeFile(join(root, 'src/scores/one.m3n'), '{title="One"}\n{1=C}\n{4/4}\n1 2 3 4 |||\n')
+    await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book","entries":[]}')
+    const publicPath = join(root, 'src/scores/one.m3n')
+    const workPath = join(root, 'src/works/medley.m3n')
+    await writeFile(publicPath, '{title="One"}\n{1=C}\n{4/4}\n1 2 3 4 |||\n')
+    const output = join(root, 'dist')
     const compile = async () => {
-      await build({ root, configFile: false, base: '/score/', plugins: [scoreCatalogPlugin()], logLevel: 'silent', build: { assetsDir: 'assets' } })
-      const files = await readdir(join(root, 'dist/assets'))
-      const js = Object.fromEntries(await Promise.all(files.filter(file => file.endsWith('.js')).map(async file => [file, await readFile(join(root, 'dist/assets', file), 'utf8')])))
-      const catalog = JSON.parse(await readFile(join(root, 'dist/score-catalog.json'), 'utf8'))
-      const packedSources = await readFile(join(root, 'dist', catalog.bundles.sources.url.slice('/score/'.length)))
+      await build({ root, configFile: false, base: '/score/', plugins: [scoreCatalogPlugin(), worksCatalogPlugin()], logLevel: 'silent' })
+      const files = (await readdir(join(output, 'assets'))).filter(file => file.endsWith('.js')).sort()
+      const js = Object.fromEntries(await Promise.all(files.map(async file => [file, await readFile(join(output, 'assets', file), 'utf8')])))
+      const catalog = JSON.parse(await readFile(join(output, 'score-catalog.json'), 'utf8'))
+      const works = JSON.parse(await readFile(join(output, 'works-catalog.json'), 'utf8'))
+      const packedSources = await readFile(join(output, catalog.bundles.sources.url.slice('/score/'.length)))
       assert.equal(packedSources.length, catalog.bundles.sources.bytes)
       const sources = JSON.parse(gunzipSync(packedSources))
       for (const score of catalog.scores) {
         assert.ok(sources[score.sourcePath].includes('|||'))
         assert.equal(score.fontPreloads, undefined)
       }
-      const packedFonts = await readFile(join(root, 'dist', catalog.bundles.fonts.url.slice('/score/'.length)))
-      assert.equal(packedFonts.length, catalog.bundles.fonts.bytes)
-      const fonts = gunzipSync(packedFonts), indexLength = fonts.readUInt32LE(0)
-      const index = JSON.parse(fonts.subarray(4, 4 + indexLength))
-      assert.deepEqual(index.map(font => font.file), ['BarlowSemiCondensed-Medium.ttf', 'NotoSansSC-library.ttf', 'Bravura.ttf'])
-      assert.ok(index.every(font => fonts.readUInt32BE(4 + indexLength + font.offset) === 0x00010000))
-      return { js, catalog }
+      return { js, catalog, works }
     }
     const before = await compile()
-    await writeFile(join(root, 'src/scores/one.m3n'), '{title="One revised"}\n{1=C}\n{4/4}\n4 3 2 1 |||\n')
+    const html = await readFile(join(output, 'index.html'), 'utf8')
+    const scripts = [...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(match => match[1])
+    assert.equal(scripts.length, 1)
+    assert.match(scripts[0], /^\/score\/assets\/index-[\w-]+\.js$/)
+    assert.doesNotMatch(html, /<script\s+type="module">/)
+    assert.ok(Object.keys(before.js).some(file => /^deferred-[\w-]+\.js$/.test(file)))
+    assert.ok(Object.values(before.js).join('').includes('/score/works-catalog.json'))
+    assert.deepEqual(before.works, [])
+    const packedFonts = await readFile(join(output, before.catalog.bundles.fonts.url.slice('/score/'.length)))
+    assert.equal(packedFonts.length, before.catalog.bundles.fonts.bytes)
+    const fonts = gunzipSync(packedFonts), indexLength = fonts.readUInt32LE(0)
+    const index = JSON.parse(fonts.subarray(4, 4 + indexLength))
+    assert.deepEqual(index.map(font => font.file), ['BarlowSemiCondensed-Medium.ttf', 'NotoSansSC-library.ttf', 'Bravura.ttf'])
+    assert.ok(index.every(font => fonts.readUInt32BE(4 + indexLength + font.offset) === 0x00010000))
+
+    const source = '{title="Private work"}{key=C#}{4/4}\nN: 1 2 3 4 |||'
+    await writeFile(workPath, source)
+    const withWork = await compile()
+    assert.deepEqual(withWork.js, before.js)
+    assert.deepEqual(withWork.catalog, before.catalog)
+    assert.equal(withWork.works[0].slug, 'medley')
+    assert.equal(await readFile(join(output, withWork.works[0].sourceUrl), 'utf8'), source)
+
+    await writeFile(publicPath, '{title="One revised"}\n{1=C}\n{4/4}\n4 3 2 1 |||\n')
+    await writeFile(workPath, source.replace('1 2 3 4', '4 3 2 1'))
     const edited = await compile()
     assert.deepEqual(edited.js, before.js)
+    assert.notEqual(edited.works[0].sourceUrl, withWork.works[0].sourceUrl)
     assert.notEqual(edited.catalog.bundles.sources.url, before.catalog.bundles.sources.url)
     assert.equal(edited.catalog.bundles.fonts.url, before.catalog.bundles.fonts.url)
     await writeFile(join(root, 'src/scores/two.m3n'), '{title="Two"}\n{1=C}\n{4/4}\n1 1 1 1 |||\n')
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[{"id":"new","title":"New category","files":["two.m3n"]}]')
-    await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book revised"}')
+    await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book revised","entries":[]}')
     const added = await compile()
     assert.deepEqual(added.js, before.js)
     assert.equal(added.catalog.scores.length, 2)

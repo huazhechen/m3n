@@ -22,33 +22,41 @@ if hosted_build:
     command = command[1:]
 if not command:
     sys.exit('Usage: python3 tools/run-low-memory.py [--hosted-build] COMMAND [ARGS...]')
-# Do not overlap another worktree's build, test or browser job.
-def active_job(ignore=()):
+# Use the same process snapshot for ownership, memory, and conflict checks.
+# Apart from saving two ps invocations per sample, this prevents a worker
+# started between the ownership and conflict scans from appearing foreign.
+def snapshot():
     rows = []
-    for row in subprocess.check_output(['ps', '-eo', 'pid,ppid,comm,args'], text=True).splitlines()[1:]:
-        parts = row.split(None, 3)
-        if len(parts) == 4:
-            rows.append((int(parts[0]), int(parts[1]), parts[2], parts[3]))
-    parents = {pid: parent for pid, parent, _, _ in rows}
-    # Classify descendants from this same snapshot: a worker can be forked
-    # between collect_children() and this check. It still belongs to our job.
-    excluded = {os.getpid(), *ignore}
+    for row in subprocess.check_output(['ps', '-eo', 'pid=,ppid=,rss=,comm=,args='], text=True).splitlines():
+        parts = row.split(None, 4)
+        if len(parts) == 5:
+            pid, parent, rss, comm, args = parts
+            rows.append((int(pid), int(parent), int(rss), comm, args))
+    return rows
+
+def include_descendants(rows, pids):
     while True:
-        children = {pid for pid, parent, _, _ in rows if parent in excluded}
-        if children <= excluded:
-            break
-        excluded.update(children)
+        children = {pid for pid, parent, _, _, _ in rows if parent in pids}
+        if children <= pids:
+            return
+        pids.update(children)
+
+# Do not overlap another worktree's build, test or browser job.
+def active_job(rows, ignore=()):
+    parents = {pid: parent for pid, parent, _, _, _ in rows}
+    excluded = {os.getpid(), *ignore}
+    include_descendants(rows, excluded)
     ancestor = os.getppid()
     while ancestor and ancestor not in excluded:
         excluded.add(ancestor)
         ancestor = parents.get(ancestor, 0)
-    for pid, _, comm, args in rows:
+    for pid, _, _, comm, args in rows:
         if pid in excluded or 'crashpad' in comm.lower():
             continue
         heavy = any(name in comm.lower() for name in ['node', 'vitest', 'esbuild', 'chromium', 'chrome', 'webkit', 'minibrowser', 'wpe']) or ('python' in comm and any(name in args for name in ['prepare-score-fonts', 'prepare-staff-glyphs', 'subset-builtin-pdf-font']))
         # A guarded batch remains active in the gaps between its commands.
         driver = 'python' in comm and 'tools/run-low-memory.py' in args and any(
-            parent == pid and child_comm not in ['ps', 'sleep'] for _, parent, child_comm, _ in rows)
+            parent == pid and child_comm not in ['ps', 'sleep'] for _, parent, _, child_comm, _ in rows)
         if not heavy and not driver:
             continue
         try:
@@ -61,7 +69,7 @@ def active_job(ignore=()):
 
 deadline = time.monotonic() + 60
 reported = False
-while active := active_job():
+while active := active_job(snapshot()):
     if not reported:
         print(f'Waiting for another project job (PID {active[0]}, {active[1]}).', flush=True)
         reported = True
@@ -71,39 +79,29 @@ while active := active_job():
 job = subprocess.Popen(command, env=env, start_new_session=True)
 peak = 0
 owned = {job.pid}
-def collect_children():
-    rows = subprocess.check_output(['ps', '-eo', 'pid,ppid'], text=True).splitlines()[1:]
-    pairs = [tuple(map(int, row.split())) for row in rows]
-    while True:
-        children = {pid for pid, parent in pairs if parent in owned}
-        before = len(owned)
-        owned.update(children)
-        if len(owned) == before:
-            break
-
 try:
     while job.poll() is None:
-        collect_children()
-        if active := active_job(owned):
+        rows = snapshot()
+        include_descendants(rows, owned)
+        if active := active_job(rows, owned):
             print(f'Concurrent project job started (PID {active[0]}, {active[1]}); stopping this job to keep heavy work serial.', flush=True)
             raise MemoryError()
         total = 0
-        for row in subprocess.check_output(['ps', '-eo', 'pid,rss,comm,args'], text=True).splitlines()[1:]:
-            parts = row.split(None, 3)
-            if len(parts) != 4 or int(parts[0]) == os.getpid():
+        for pid, _, rss, comm, args in rows:
+            if pid == os.getpid():
                 continue
-            pid, rss, comm, args = parts
-            # Include every owned descendant, even detached browsers, and other
-            # project processes across worktrees. Editor/runtime processes from
-            # unrelated directories are outside the project memory allowance.
-            if int(pid) not in owned:
-                try:
-                    if '/m3n' not in os.readlink(f'/proc/{pid}/cwd'):
-                        continue
-                except OSError:
-                    pass  # Count unknown processes conservatively.
+            # Count every task descendant, including detached browsers and
+            # short-lived tooling that does not use one of the named runtimes.
+            if pid in owned:
+                total += rss
+                continue
+            try:
+                if '/m3n' not in os.readlink(f'/proc/{pid}/cwd'):
+                    continue
+            except OSError:
+                pass  # Count unknown processes conservatively.
             if any(name in comm.lower() for name in ['node', 'chrome', 'chromium', 'vitest', 'esbuild', 'webkit', 'minibrowser', 'wpe']) or ('python' in comm and any(name in args for name in ['font', 'score', 'm3n'])):
-                total += int(rss)
+                total += rss
         peak = max(peak, total)
         if total >= limit_mib * 1024:
             print(f'Memory guard stopping job: aggregate RSS {total / 1024:.0f} MiB', flush=True)
@@ -111,7 +109,7 @@ try:
             raise MemoryError()
         time.sleep(0.1)
 except (MemoryError, KeyboardInterrupt):
-    collect_children()
+    include_descendants(snapshot(), owned)
     # Detached browser/preview groups must also be stopped. A short grace
     # period limits allocations while allowing ordinary file handles to close.
     for pid in sorted(owned, reverse=True):
@@ -120,7 +118,7 @@ except (MemoryError, KeyboardInterrupt):
         except ProcessLookupError:
             pass
     time.sleep(0.3)
-    collect_children()
+    include_descendants(snapshot(), owned)
     for pid in sorted(owned, reverse=True):
         try:
             os.kill(pid, signal.SIGKILL)

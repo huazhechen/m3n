@@ -28,7 +28,7 @@ if (process.argv.includes('--bundle-only')) {
   const { build } = await import('vite')
   await build({ plugins: [fonts.plugin], configFile: false, logLevel: 'error', base: '/',
     define: { 'import.meta.url': JSON.stringify(`${origin}/bundle.js`) },
-    build: { outDir: join(output, 'bundle'), emptyOutDir: true, minify: true,
+    build: { outDir: join(output, 'bundle'), emptyOutDir: true, minify: false,
       lib: { entry: join(root, 'tools/notation-density-layout.mjs'), name: 'notationDensity', formats: ['iife'], fileName: () => 'bundle.js' } } })
 } else {
   mkdirSync(output, { recursive: true })
@@ -71,15 +71,19 @@ if (process.argv.includes('--bundle-only')) {
         outside: entries.reduce((sum, entry) => sum + entry.numbered.outside.length + entry.staff.outside.length, 0),
         overlaps: entries.reduce((sum, entry) => sum + entry.numbered.overlaps.length + entry.staff.overlaps.length, 0) }, entries }, null, 2) + '\n')
   }
-  for await (const { input: { file, path: inputPath, limit }, page } of browserPages(inputs)) {
-      await page.route(`${origin}/**`, async route => {
-        if (await fonts.fulfill(route)) return
-        if (new URL(route.request().url()).pathname === '/') {
-          await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html lang="zh-CN" style="font-synthesis:none"><body></body></html>' })
-        } else await route.fulfill({ path: join(output, 'bundle/bundle.js'), contentType: 'application/javascript' })
-      })
-      await page.goto(origin)
-      await page.addScriptTag({ url: `${origin}/bundle.js` })
+  // Synthetic regressions all use the same published fonts and bundle.
+  // Manual audits still use per-score pages so long catalogs release ink.
+  const batches = regression ? [inputs] : inputs.map(input => [input])
+  for await (const { input: batch, page } of browserPages(batches)) {
+    await page.route(`${origin}/**`, async route => {
+      if (await fonts.fulfill(route)) return
+      if (new URL(route.request().url()).pathname === '/') {
+        await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html lang="zh-CN" style="font-synthesis:none"><body></body></html>' })
+      } else await route.fulfill({ path: join(output, 'bundle/bundle.js'), contentType: 'application/javascript' })
+    })
+    await page.goto(origin)
+    await page.addScriptTag({ url: `${origin}/bundle.js` })
+    for (const { file, path: inputPath, limit } of batch) {
       const source = readFileSync(inputPath, 'utf8')
       const measuredWidths = autoStaffWidth ? [await page.evaluate(source => window.notationDensity.preferredStaffWidth(source), source)] : widths
       for (const width of measuredWidths) for (const staffMusic of sizes) {
@@ -132,6 +136,7 @@ if (process.argv.includes('--bundle-only')) {
           process.exitCode = 1
         }
       }
+    }
   }
   writeReport(true)
 }

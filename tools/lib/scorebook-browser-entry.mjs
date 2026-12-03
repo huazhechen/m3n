@@ -12,8 +12,6 @@ export function scorebookBrowserEntry(root) {
     ['compactPage', 'tools/scorebook-compact-layout.mjs'],
     ['describeAccessibleScore', 'src/lib/score-accessibility.ts'],
     ['attachScoreReading', 'src/lib/score-reading-dom.ts'],
-    ['frameScoreImage', 'packages/score-renderer/src/score-image-frame.ts'],
-    ['renderScoreCanvas', 'packages/score-renderer/src/score-export.ts'],
     ['scorebookFrontPages', 'src/lib/scorebook-front.ts'],
     ['vectorScorePdf', 'packages/score-renderer/src/score-pdf.ts'],
   ]

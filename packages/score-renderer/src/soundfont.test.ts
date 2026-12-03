@@ -31,7 +31,7 @@ test('default synthetic tone covers the keyboard and renders sustained notes and
           left.fill(0)
           right.fill(0)
           synth.process(left, right)
-          expect(left.every(Number.isFinite) && right.every(Number.isFinite)).toBe(true)
+          if (!left.every(Number.isFinite) || !right.every(Number.isFinite)) assert.fail(`Nonfinite PCM: key ${key}, velocity ${velocity}, block ${block}`)
           for (const value of left) energy += value * value
         }
         expect(energy).toBeGreaterThan(0.0001)

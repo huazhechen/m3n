@@ -15,7 +15,7 @@ async function scan(folder, owner) {
     const file = path.join(folder, entry.name)
     if (entry.isDirectory()) { await scan(file, owner); continue }
     if (!/\.[cm]?[jt]sx?$/.test(file) || file.endsWith('.d.ts')) continue
-    const source = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest, true)
+    const source = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest)
     const check = node => {
       let specifier
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) specifier = node.moduleSpecifier.text

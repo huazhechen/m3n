@@ -15,6 +15,6 @@ test('audits and context-recreating E2E tests use bounded, multi-process Chromiu
     assert.ok(args.includes('--js-flags=--expose-gc --max-old-space-size=192'))
     assert.ok(args.includes('--renderer-process-limit=1'))
     assert.ok(!args.includes('--single-process'))
-    assert.equal(args.includes('--no-zygote'), lowMemory)
+    assert.ok(!args.includes('--no-zygote'))
   }
 })
