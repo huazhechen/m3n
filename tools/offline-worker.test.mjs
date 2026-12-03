@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -80,6 +82,26 @@ test('public snapshot reads ignore host Vary headers on module and shell request
   connected = false
   assert.equal(await (await instance.request('/score/assets/deferred.js', { headers: new Headers({ origin }) })).text(), 'snapshot')
   assert.equal(await (await instance.request('/score/tools/scales', { mode: 'navigate' })).text(), 'snapshot')
+})
+
+test('a canonical redirect during precache does not taint offline navigation', async t => {
+  const html = '<html>Offline shell</html>'
+  const server = createServer((request, response) => {
+    if (request.url === '/index.html') response.writeHead(307, { location: '/' }).end()
+    else response.writeHead(200, { 'content-type': 'text/html' }).end(html)
+  })
+  server.listen(0, '127.0.0.1')
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  await once(server, 'listening')
+  const shell = await fetch(`http://127.0.0.1:${server.address().port}/index.html`)
+  assert.equal(shell.redirected, true)
+  const instance = worker({ base: '/', fetch: async request => request.url.endsWith('/index.html') ? shell : response('asset') })
+  await instance.lifecycle('install')
+  const navigation = await instance.request('/editor', { mode: 'navigate', redirect: 'manual' })
+  assert.equal(navigation.redirected, false)
+  assert.equal(navigation.status, 200)
+  assert.equal(navigation.headers.get('content-type'), 'text/html')
+  assert.equal(await navigation.text(), html)
 })
 
 test('a failed or HTML-fallback download removes only the incomplete version; activation retires only its own scope', async () => {

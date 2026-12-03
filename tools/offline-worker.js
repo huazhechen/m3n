@@ -16,7 +16,11 @@ self.addEventListener('install', event => {
         const request = new Request(absolute(entry.url), { cache: 'reload', integrity: entry.integrity })
         const response = await fetch(request)
         if (!response.ok || (entry.url !== `${base}index.html` && response.headers.get('content-type')?.includes('text/html'))) throw new Error(`Offline download failed: ${entry.url}`)
-        await cache.put(request, response)
+        // Hosts may redirect index.html to the canonical homepage. A followed
+        // response cannot be replayed for a navigation whose redirect mode is manual.
+        await cache.put(request, response.redirected ? new Response(response.body, {
+          status: response.status, statusText: response.statusText, headers: response.headers,
+        }) : response)
       }
     } catch (error) {
       await caches.delete(cacheName)
