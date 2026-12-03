@@ -1,5 +1,5 @@
 <view class="library-header">
-  <app-navigation title="乐谱库" tools />
+  <app-navigation menu="tools" />
   <view class="library-search-actions">
     <input class="search" value="{{query}}" aria-label="搜索乐谱" placeholder="搜索曲名、词、低、调号、拍号…" confirm-type="search" bindinput="onInput" />
     <button class="view-toggle" aria-label="切换曲库展示方式" bindtap="toggleView">{{alphabetical ? '首字母' : '分类'}}</button>

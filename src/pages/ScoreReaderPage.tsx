@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
-import { NavActionContent, NavActionIcon, TopNav } from '../components/TopNav'
+import { LibraryHomeLink, NavActionContent, NavActionIcon, TopNav, WorksIndexLink } from '../components/TopNav'
 import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '@m3n/score-core/library'
 import { useScoreSource } from '../hooks/useScoreSource'
@@ -117,15 +117,13 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         </button>
 
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
-  if (status !== 'ready') return <main className="score-reader-page"><TopNav reader /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
+  if (status !== 'ready') return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
-      <TopNav reader actions={<div className="score-reader-actions">
+      <TopNav morePopover={{ id: moreId, open: moreOpen }} actions={<div className="score-reader-actions">
         <div ref={setReadingControlsTarget} className="reader-reading-controls" />
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
-
-        <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
       </div>} />
       <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多选项" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
         <div ref={setReadingMenuTarget} className="reader-menu-settings" />
@@ -133,8 +131,8 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
 
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
-        {collection === 'works' && <Link to={basePath}><NavActionIcon action="library" /><span>返回独立作品</span></Link>}
-        <Link to="/" aria-label="回到主页"><NavActionIcon action="home" /><span>回到主页</span></Link>
+        {collection === 'works' && <WorksIndexLink />}
+        <LibraryHomeLink />
       </div>
       <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
         <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />

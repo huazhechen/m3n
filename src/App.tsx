@@ -2,30 +2,32 @@ import { Suspense } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import { ResourceLoadingHost } from './components/ResourceLoadingDialog'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
-import { routeLoadingHeader, routes } from './app-routes'
-import { TopNav } from './components/TopNav'
+import { routePageHeader, routes } from './app-routes'
+import { isReaderHeader, PageHeaderContext, TopNav, type PageHeader } from './components/TopNav'
 
 function AppRoutes() {
   return useRoutes(routes)
 }
 
-function RouteLoading({ pathname }: { pathname: string }) {
-  const header = routeLoadingHeader(pathname)
-  const nav = <TopNav reader={header === 'reader'} libraryHome={header === 'library'} showLibrary={false} />
-  return <main className={header && `score-${header}-page`}>
-    {header === 'library' ? <div className="library-page-header">{nav}</div> : nav}
+function RouteLoading({ page }: { page: PageHeader }) {
+  const library = page === 'library' || page === 'works'
+  return <main className={library ? 'score-library-page' : isReaderHeader(page) ? 'score-reader-page' : undefined}>
+    {library ? <div className="library-page-header"><TopNav /></div> : <TopNav />}
     <div className="page-status" role="status">正在加载页面…</div>
   </main>
 }
 
 export default function App() {
   const { pathname } = useLocation()
+  const page = routePageHeader(pathname)
   return (
     <AppErrorBoundary>
       <ResourceLoadingHost />
-      <Suspense key={pathname} fallback={<RouteLoading pathname={pathname} />}>
-        <AppRoutes />
-      </Suspense>
+      <PageHeaderContext value={page}>
+        <Suspense key={pathname} fallback={<RouteLoading page={page} />}>
+          <AppRoutes />
+        </Suspense>
+      </PageHeaderContext>
     </AppErrorBoundary>
   )
 }

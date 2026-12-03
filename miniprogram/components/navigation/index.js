@@ -1,8 +1,6 @@
 Component({
   properties: {
-    title: { type: String, value: '乐谱库' },
-    home: { type: Boolean, value: false },
-    tools: { type: Boolean, value: false },
+    menu: { type: String, value: '' },
   },
   data: { top: 0, height: 44, right: 100, open: false },
   lifetimes: {
@@ -27,9 +25,13 @@ Component({
     close() { this.setData({ open: false }) },
     goHome() {
       const pages = getCurrentPages()
-      const previous = pages[pages.length - 2]
-      if (previous && previous.route === 'pages/library/index') wx.navigateBack()
-      else wx.reLaunch({ url: '/pages/library/index' })
+      for (let index = pages.length - 1; index >= 0; index--) {
+        if (pages[index].route !== 'pages/library/index') continue
+        const delta = pages.length - 1 - index
+        if (delta > 0) wx.navigateBack({ delta })
+        return
+      }
+      wx.reLaunch({ url: '/pages/library/index' })
     },
     openTool(event) {
       this.close()

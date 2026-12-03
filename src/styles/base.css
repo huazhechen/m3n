@@ -9,6 +9,8 @@
   --ui-icon-size: calc(var(--ui-control-size) * var(--ui-icon-ratio));
   --ui-content-width: calc(var(--ui-text) * 90);
   --ui-content-gutter: clamp(7px, 3vw, 32px);
+  --ui-header-inset: calc(max(9px, (100vw - var(--ui-content-width)) / 2) + var(--ui-content-gutter));
+  --ui-header-width: calc(100vw - 2 * var(--ui-header-inset));
   --ui-safe-top: env(safe-area-inset-top, 0px);
   --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ui-page-top: max(var(--ui-space), var(--ui-safe-top));

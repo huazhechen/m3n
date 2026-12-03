@@ -9,5 +9,5 @@ const documents = [
 ]
 
 export function DocumentationPage() {
-  return <main className="home-page"><TopNav menu="editor" showLibrary={false} /><MarkdownBook documents={documents} /></main>
+  return <main className="home-page"><TopNav /><MarkdownBook documents={documents} /></main>
 }

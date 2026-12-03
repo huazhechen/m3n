@@ -1,4 +1,6 @@
+<app-navigation />
 <view class="page metro">
+  <view aria-role="heading">节拍器</view>
   <view class="tempo-controls"><button data-step="-1" aria-label="速度减少 1 BPM" disabled="{{bpm <= 10}}" bindtap="stepTempo">−</button><view class="tempo">{{bpm}}<text> BPM</text></view><button data-step="1" aria-label="速度增加 1 BPM" disabled="{{bpm >= 360}}" bindtap="stepTempo">+</button></view>
   <slider min="10" max="360" value="{{bpm}}" activeColor="#255647" show-value bindchange="changeTempo" />
   <view class="meters"><button wx:for="{{beatOptions}}" wx:key="*this" aria-pressed="{{beats === item}}" data-beats="{{item}}" bindtap="changeBeats">{{item}} 拍</button></view>

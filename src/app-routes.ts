@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { matchRoutes, Navigate } from 'react-router-dom'
 import { loadablePage } from './lib/loadable-page'
+import type { PageHeader } from './components/TopNav'
 
 const documentation = loadablePage(() => import('./pages/DocumentationPage').then(module => module.DocumentationPage))
 const editor = loadablePage(() => import('./pages/EditorPage').then(module => module.EditorPage))
@@ -12,22 +13,22 @@ const scales = loadablePage(() => import('./pages/HarmonicaScalesPage').then(mod
 const metronome = loadablePage(() => import('./pages/MetronomePage').then(module => module.MetronomePage))
 
 export const routes = [
-  { path: '/', loadingHeader: 'library' as const, element: createElement(scores.Page), preload: scores.preload },
-  { path: '/editor/:scoreId?', element: createElement(editor.Page), preload: editor.preload },
-  { path: '/editor/docs', element: createElement(documentation.Page), preload: documentation.preload },
-  { path: '/tools/scales', element: createElement(scales.Page), preload: scales.preload },
-  { path: '/tools/metronome', element: createElement(metronome.Page), preload: metronome.preload },
-  { path: '/:slug', loadingHeader: 'reader' as const, element: createElement(reader.Page), preload: reader.preload },
+  { path: '/', header: 'library' as const, element: createElement(scores.Page), preload: scores.preload },
+  { path: '/editor/:scoreId?', header: 'editor' as const, element: createElement(editor.Page), preload: editor.preload },
+  { path: '/editor/docs', header: 'editor' as const, element: createElement(documentation.Page), preload: documentation.preload },
+  { path: '/tools/scales', header: 'tool' as const, element: createElement(scales.Page), preload: scales.preload },
+  { path: '/tools/metronome', header: 'tool' as const, element: createElement(metronome.Page), preload: metronome.preload },
+  { path: '/:slug', header: 'reader' as const, element: createElement(reader.Page), preload: reader.preload },
   { path: '/works', element: createElement(worksLayout.Page), preload: worksLayout.preload, children: [
-    { index: true as const, element: createElement(works.Page), preload: works.preload },
-    { path: ':slug', loadingHeader: 'reader' as const, element: createElement(reader.Page, { collection: 'works' }), preload: reader.preload },
-    { path: ':scoreId/edit', element: createElement(editor.Page, { collection: 'works' }), preload: editor.preload },
+    { index: true as const, header: 'works' as const, element: createElement(works.Page), preload: works.preload },
+    { path: ':slug', header: 'work-reader' as const, element: createElement(reader.Page, { collection: 'works' }), preload: reader.preload },
+    { path: ':scoreId/edit', header: 'editor' as const, element: createElement(editor.Page, { collection: 'works' }), preload: editor.preload },
   ] },
   { path: '*', element: createElement(Navigate, { to: '/', replace: true }), preload: scores.preload },
 ]
 
-export function routeLoadingHeader(pathname: string) {
-  return matchRoutes(routes, pathname)?.at(-1)?.route.loadingHeader
+export function routePageHeader(pathname: string): PageHeader {
+  return matchRoutes(routes, pathname)?.at(-1)?.route.header ?? 'library'
 }
 
 export async function preloadInitialRoute({ pathname }: Pick<Location, 'pathname'>, basename: string) {

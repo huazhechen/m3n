@@ -70,7 +70,7 @@ test('native title menu avoids the capsule, navigates directly, and closes on hi
       getWindowInfo: () => ({ statusBarHeight: 24, windowWidth: 390 }),
       getMenuButtonBoundingClientRect: () => ({ top: 30, bottom: 62, left: 290 }),
       navigateTo: ({ url }) => destinations.push(url),
-      navigateBack: () => destinations.push('back'),
+      navigateBack: ({ delta }) => destinations.push(`back ${delta}`),
       reLaunch: ({ url }) => destinations.push(url),
     },
   })
@@ -92,7 +92,11 @@ test('native title menu avoids the capsule, navigates directly, and closes on hi
   navigation.goHome()
   pages = [{ route: 'pages/scales/index' }, { route: 'pages/reader/index' }]
   navigation.goHome()
-  assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back', '/pages/library/index', '/pages/library/index'])
+  pages = [{ route: 'pages/library/index' }, { route: 'pages/reader/index' }, { route: 'pages/metronome/index' }]
+  navigation.goHome()
+  pages = [{ route: 'pages/library/index' }]
+  navigation.goHome()
+  assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back 1', '/pages/library/index', '/pages/library/index', 'back 2'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
   assert.deepEqual(config.pages, ['pages/library/index', 'pages/metronome/index', 'pages/scales/index'])
   assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }])

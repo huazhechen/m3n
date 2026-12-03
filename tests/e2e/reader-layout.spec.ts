@@ -157,7 +157,7 @@ test.describe('touch targets', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
   test('keeps main 44px targets, a compact header and six beats in one row on a narrow phone', async ({ page }) => {
     const home = page.getByRole('link', { name: '乐谱库', exact: true })
-    const buttons = page.locator('.reader-top-nav button, .reader-home, .reader-immersion-toggle, .control-transport button')
+    const buttons = page.locator('.reader-top-nav button, .reader-top-nav .brand-mark, .reader-immersion-toggle, .control-transport button')
     for (const button of await buttons.all()) {
       const bounds = (await button.boundingBox())!
       expect(bounds.width).toBeGreaterThanOrEqual(44)

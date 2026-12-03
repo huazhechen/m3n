@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import brandIconUrl from '../assets/brand/favicon.svg?no-inline'
 import { buildVersion } from '../lib/build-version'
 
@@ -22,6 +22,13 @@ const navActions = {
   manual: { label: '手册', path: 'M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM5 3v18M11 3v8l3-2 3 2V3M9 16h6' },
 }
 
+export type PageHeader = 'library' | 'works' | 'reader' | 'work-reader' | 'editor' | 'tool'
+export const PageHeaderContext = createContext<PageHeader>('library')
+
+export function isReaderHeader(page: PageHeader) {
+  return page === 'reader' || page === 'work-reader'
+}
+
 export function NavActionIcon({ action }: { action: keyof typeof navActions }) {
   return <svg className={action === 'loading' ? 'nav-loading-icon' : undefined} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={navActions[action].path} /></svg>
 }
@@ -37,7 +44,24 @@ function PracticeToolLinks() {
   </>
 }
 
-function MoreMenu({ menu }: { menu: 'library' | 'editor' }) {
+type MorePopover = { id: string; open: boolean }
+
+function MoreButton({ open, id, onClick }: { open: boolean; id?: string; onClick?: () => void }) {
+  return <button type="button" className="action-button" aria-label="更多" title="更多" aria-expanded={open}
+    aria-haspopup={id ? 'dialog' : undefined} aria-controls={id} popoverTarget={id} onClick={onClick}>
+    <NavActionContent action="more" />
+  </button>
+}
+
+export function LibraryHomeLink() {
+  return <Link to="/"><NavActionIcon action="home" /><span>回到主页</span></Link>
+}
+
+export function WorksIndexLink() {
+  return <Link to="/works"><NavActionIcon action="library" /><span>返回独立作品</span></Link>
+}
+
+function MoreMenu({ page }: { page: Exclude<PageHeader, 'tool'> }) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -61,36 +85,39 @@ function MoreMenu({ menu }: { menu: 'library' | 'editor' }) {
   return <div className="tools-menu" ref={menuRef} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
   }}>
-    <button type="button" className="action-button" aria-label="更多" title="更多" aria-expanded={open} onClick={() => setOpen(value => !value)}><NavActionContent action="more" /></button>
+    <MoreButton open={open} onClick={() => setOpen(value => !value)} />
     {open && <div className="tools-dropdown" onClick={event => {
       if ((event.target as Element).closest('a')) setOpen(false)
     }}>
-      {menu === 'library' ? <>
+      {page === 'library' || page === 'works' ? <>
         <PracticeToolLinks />
         <Link to="/editor"><NavActionIcon action="edit" /><span>制谱</span></Link>
       </> : <>
-        <Link to="/editor/docs?doc=manual"><NavActionContent action="manual" /></Link>
-        <Link to="/editor/docs?doc=guide"><NavActionContent action="guide" /></Link>
-        <Link to="/"><NavActionIcon action="home" /><span>回到主页</span></Link>
+        {page === 'editor' && <>
+          <Link to="/editor/docs?doc=manual"><NavActionContent action="manual" /></Link>
+          <Link to="/editor/docs?doc=guide"><NavActionContent action="guide" /></Link>
+        </>}
+        {page === 'work-reader' && <WorksIndexLink />}
+        <LibraryHomeLink />
       </>}
     </div>}
   </div>
 }
 
-export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, reader = false, libraryHome = false }: { reader?: boolean; libraryHome?: boolean; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
+export function TopNav({ actions, morePopover }: { actions?: ReactNode; morePopover?: MorePopover }) {
+  const page = useContext(PageHeaderContext)
   return (
-    <header className={`top-nav${reader ? ' reader-top-nav' : ''}`}>
-      <NavLink to="/" className={`brand-mark${reader ? ' reader-home' : ''}`}>
+    <header className={`top-nav${isReaderHeader(page) ? ' reader-top-nav' : ''}`}>
+      <NavLink to="/" className="brand-mark" aria-label={navActions.library.label}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
-        {libraryHome ? <h1 className="brand-library-title">{navActions.library.label}</h1>
-          : reader ? <span className="brand-library-title">{navActions.library.label}</span> : <span>M3N</span>}
-        {!reader && <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>}
+        {page === 'library' ? <h1 className="brand-library-title">{navActions.library.label}</h1>
+          : <span className="brand-library-title">{navActions.library.label}</span>}
+        {page === 'library' && <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>}
       </NavLink>
-      <nav aria-label="主导航">
+      {page !== 'tool' && <nav aria-label="主导航">
         {actions}
-        {menu && <MoreMenu menu={menu} />}
-        {showLibrary && !reader && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
-      </nav>
+        {morePopover ? <MoreButton {...morePopover} /> : <MoreMenu page={page} />}
+      </nav>}
     </header>
   )
 }

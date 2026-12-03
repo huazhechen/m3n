@@ -137,7 +137,7 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
   return (
     <main className="score-library-page">
       <div ref={headerRef} className="library-page-header">
-        <TopNav menu="library" showLibrary={false} libraryHome={libraryHome} />
+        <TopNav />
         <section className={`library-toolbar${libraryHome ? ' library-toolbar-home' : ''}`}>
           {!libraryHome && <h1>{title}</h1>}
           <div className="library-search-actions">

@@ -105,7 +105,9 @@ test('navigation shows the destination loading page while its module is pending'
     const held = new Promise<void>(resolve => { release = resolve })
     const pattern = new RegExp('/assets/' + destination.module + '-[^/]+\\.js$')
     const reader = destination.module === 'ScoreReaderPage'
-    const brand = page.locator('.brand-mark')
+    const brand = page.getByRole('link', { name: '乐谱库', exact: true }).and(page.locator('.brand-mark'))
+    const more = page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })
+    const menuCount = destination.path.startsWith('/tools/') ? 0 : 1
     let loadingLogo
     await page.route(pattern, async route => { await held; await route.continue() })
     try {
@@ -113,14 +115,13 @@ test('navigation shows the destination loading page while its module is pending'
       await page.getByRole('link', { name: destination.label, exact: true }).click()
       await expect(page).toHaveURL(destination.path)
       await expect(page.getByRole('status').filter({ hasText: '正在加载页面…' })).toBeVisible()
-      await expect(brand).toBeVisible()
-      if (reader) {
-        await expect(brand).toHaveText('乐谱库')
-        loadingLogo = await brand.locator('img').boundingBox()
-      }
+      await expect(brand).toHaveText('乐谱库')
+      await expect(more).toHaveCount(menuCount)
+      loadingLogo = await brand.locator('img').boundingBox()
     } finally { release() }
     await expect(page.locator(destination.ready).first()).toBeVisible()
-    if (reader) expect(await brand.locator('img').boundingBox()).toEqual(loadingLogo)
+    await expect(more).toHaveCount(menuCount)
+    expect(await brand.locator('img').boundingBox()).toEqual(loadingLogo)
     await page.unroute(pattern)
     if (destination.module !== 'EditorPage') {
       await page.goto('/')
@@ -143,6 +144,7 @@ test('the loading library shows the final title and logo position', async ({ pag
     await expect(page).toHaveURL('/')
     await expect(page.getByRole('status').filter({ hasText: '正在加载页面…' })).toBeVisible()
     await expect(title).toBeVisible()
+    await expect(header.getByRole('button', { name: '更多', exact: true })).toBeVisible()
     loadingLogo = await logo.boundingBox()
   } finally { release() }
   await expect(page.getByRole('searchbox', { name: '搜索乐谱' })).toBeVisible()
