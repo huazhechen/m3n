@@ -1727,7 +1727,7 @@ a.action-button {
   }
 }
 
-/* Reader navigation groups tools separately from playback. */
+/* Reader navigation groups reading actions separately from playback. */
 .reader-top-nav {
   align-items: center; gap: 0; padding-block: 0; margin-bottom: 6px;
   background: #f5f6f0; border-bottom: 1px solid #dfe5dd; box-shadow: none;
@@ -1739,7 +1739,7 @@ a.action-button {
 .reader-top-nav .action-button:hover, .reader-back:hover { background: #eaf0e8; color: #176e6e; }
 .reader-top-nav .action-button:focus-visible, .reader-back:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
 .reader-top-nav .nav-action-label { display: none; }
-.reader-top-nav button[aria-label="工具"] svg { min-width: 18px; min-height: 18px; }
+.reader-top-nav button[aria-label="更多"] svg { min-width: 18px; min-height: 18px; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .reader-top-nav .nav-action-label { display: inline; }
 }

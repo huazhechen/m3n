@@ -1,4 +1,4 @@
-<app-navigation title="乐谱库" />
+<app-navigation title="乐谱库" tools />
 <view class="page library">
   <view wx:if="showGuide" class="guide">
     <text>搜索曲名并点击曲目，即可看谱、播放或导出 PNG。右上角“工具”可打开音阶和节拍器。</text>

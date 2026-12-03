@@ -2,6 +2,7 @@ Component({
   properties: {
     title: { type: String, value: '乐谱库' },
     back: { type: Boolean, value: false },
+    tools: { type: Boolean, value: false },
   },
   data: { top: 0, height: 44, right: 100, open: false },
   lifetimes: {

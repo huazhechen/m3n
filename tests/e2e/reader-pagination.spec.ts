@@ -79,7 +79,7 @@ test.describe('viewport pagination', () => {
       // Keep the dynamic inset reset checks here without repeating every menu.
       if (top === 0) continue
       await openScoreSettings(page)
-      const more = page.getByRole('dialog', { name: '乐谱工具', exact: true })
+      const more = page.getByRole('dialog', { name: '更多选项', exact: true })
       expect((await more.boundingBox())!.y).toBeGreaterThanOrEqual((await header.boundingBox())!.y + (await header.boundingBox())!.height)
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: '节拍器', exact: true }).click()

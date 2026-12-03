@@ -26,9 +26,9 @@ async function ready(page: import('@playwright/test').Page) {
 }
 
 async function toggleReading(page: import('@playwright/test').Page, name: string) {
-  await page.getByRole('button', { name: '工具', exact: true }).click()
+  await page.getByRole('button', { name: '更多', exact: true }).click()
   await page.getByRole('switch', { name, exact: true }).click()
-  await page.getByRole('button', { name: '工具', exact: true }).click()
+  await page.getByRole('button', { name: '更多', exact: true }).click()
 }
 
 test('staff reading preserves playback through settings changes and supports seeking in immersion', async ({ page }) => {
