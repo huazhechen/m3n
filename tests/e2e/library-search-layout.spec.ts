@@ -47,8 +47,9 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       await expect(search).toHaveValue('置顶测试 01')
       await expect(page.locator('.is-local-card')).toHaveCount(1)
     }
-    await header.getByRole('button', { name: '工具', exact: true }).click()
+    await header.getByRole('button', { name: '更多', exact: true }).click()
     const dropdown = header.locator('.tools-dropdown')
+    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '节拍器', '制谱'])
     await expect(dropdown.getByRole('link', { name: '音阶', exact: true })).toBeVisible()
     await expect(dropdown.getByRole('link', { name: '节拍器', exact: true })).toBeVisible()
     const bounds = (await dropdown.boundingBox())!
@@ -59,7 +60,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     await expect(dropdown).toHaveCount(0)
   }
   for (const [label, path] of [['音阶', 'scales'], ['节拍器', 'metronome']]) {
-    await header.getByRole('button', { name: '工具', exact: true }).click()
+    await header.getByRole('button', { name: '更多', exact: true }).click()
     await header.getByRole('link', { name: label, exact: true }).click()
     await expect(page).toHaveURL(`/tools/${path}`)
     await expect(page.locator('.tools-page')).toBeVisible()
@@ -67,4 +68,22 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     await expect(header).toBeVisible()
     await expect(header.locator('.tools-dropdown')).toHaveCount(0)
   }
+})
+
+test('legacy library path falls back to the root and editor owns the documentation menu', async ({ page }) => {
+  await page.goto('/scores')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.getByRole('link', { name: '制谱', exact: true }).click()
+  await expect(page).toHaveURL('/editor')
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+  const menu = page.locator('.tools-dropdown')
+  expect(await menu.getByRole('link').allTextContents()).toEqual(['手册', '指南', '回到主页'])
+  await menu.getByRole('link', { name: '手册', exact: true }).click()
+  await expect(page).toHaveURL('/editor/docs?doc=manual')
+  await expect(page.locator('.book-layout')).toBeVisible()
+  await page.locator('.brand-mark').click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
 })

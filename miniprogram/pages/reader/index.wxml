@@ -1,11 +1,18 @@
 <app-navigation title="{{title}}" back>
+  <button class="reader-menu-action" role="switch" aria-checked="{{paged}}" data-setting="paged" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">分页 <text wx:if="{{paged}}">✓</text></button>
+  <button class="reader-menu-action" role="switch" aria-checked="{{keepAwake && wakeSupported}}" data-setting="keepAwake" disabled="{{!wakeSupported}}" bindtap="toggleReadingSetting">屏幕常亮 <text wx:if="{{keepAwake && wakeSupported}}">✓</text></button>
+  <button class="reader-menu-action" role="switch" aria-checked="{{dynamicsEnabled}}" data-setting="dynamicsEnabled" bindtap="toggleReadingSetting">力度模式 <text wx:if="{{dynamicsEnabled}}">✓</text></button>
+  <button class="reader-menu-action" role="switch" aria-checked="{{measureNumbers}}" data-setting="measureNumbers" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">小节号 <text wx:if="{{measureNumbers}}">✓</text></button>
+  <button wx:if="{{hasLyrics}}" class="reader-menu-action" role="switch" aria-checked="{{showLyrics}}" data-setting="showLyrics" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">歌词 <text wx:if="{{showLyrics}}">✓</text></button>
+  <view class="menu-divider" />
   <button class="reader-menu-action" disabled="{{loading || !!error || exporting}}" loading="{{exporting}}" bindtap="exportPng">导出 PNG</button>
   <button class="reader-menu-action" wx:if="{{exportPath}}" bindtap="savePng">保存 PNG 到相册</button>
+  <button class="reader-menu-action" bindtap="goHome">回到主页</button>
 </app-navigation>
 <view class="reader">
   <view class="controls">
-    <button size="mini" class="{{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
-    <button size="mini" class="{{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
+    <button size="mini" disabled="{{loading || exporting}}" class="{{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
+    <button size="mini" disabled="{{loading || exporting}}" class="{{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
     <button size="mini" disabled="{{loading || !!error}}" bindtap="togglePlay">{{playing || starting ? '暂停' : '播放'}}</button>
   </view>
   <view class="status" wx:if="{{loading}}">正在载入和排版…</view>

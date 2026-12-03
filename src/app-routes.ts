@@ -1,9 +1,8 @@
 import { createElement } from 'react'
 import { matchRoutes, Navigate } from 'react-router-dom'
 import { loadablePage } from './lib/loadable-page'
-import { homeDocumentation, isHomeDocumentation } from './lib/home-documentation-page'
 
-const home = loadablePage(() => import('./pages/HomePage').then(module => module.HomePage))
+const documentation = loadablePage(() => import('./pages/DocumentationPage').then(module => module.DocumentationPage))
 const editor = loadablePage(() => import('./pages/EditorPage').then(module => module.EditorPage))
 const scores = loadablePage(() => import('./pages/ScoresPage').then(module => module.ScoresPage))
 const reader = loadablePage(() => import('./pages/ScoreReaderPage').then(module => module.ScoreReaderPage))
@@ -13,9 +12,9 @@ const scales = loadablePage(() => import('./pages/HarmonicaScalesPage').then(mod
 const metronome = loadablePage(() => import('./pages/MetronomePage').then(module => module.MetronomePage))
 
 export const routes = [
-  { path: '/', element: createElement(home.Page), preload: home.preload },
+  { path: '/', element: createElement(scores.Page), preload: scores.preload },
   { path: '/editor/:scoreId?', element: createElement(editor.Page), preload: editor.preload },
-  { path: '/scores', element: createElement(scores.Page), preload: scores.preload },
+  { path: '/editor/docs', element: createElement(documentation.Page), preload: documentation.preload },
   { path: '/tools/scales', element: createElement(scales.Page), preload: scales.preload },
   { path: '/tools/metronome', element: createElement(metronome.Page), preload: metronome.preload },
   { path: '/scores/:slug', element: createElement(reader.Page), preload: reader.preload },
@@ -24,13 +23,12 @@ export const routes = [
     { path: ':slug', element: createElement(reader.Page, { collection: 'works' }), preload: reader.preload },
     { path: ':scoreId/edit', element: createElement(editor.Page, { collection: 'works' }), preload: editor.preload },
   ] },
-  { path: '*', element: createElement(Navigate, { to: '/', replace: true }), preload: home.preload },
+  { path: '*', element: createElement(Navigate, { to: '/', replace: true }), preload: scores.preload },
 ]
 
-export async function preloadInitialRoute({ pathname, search }: Pick<Location, 'pathname' | 'search'>, basename: string) {
+export async function preloadInitialRoute({ pathname }: Pick<Location, 'pathname'>, basename: string) {
   // Let the usual React error boundary handle failed page imports.
   const matches = matchRoutes(routes, pathname, basename) ?? []
   const pending: Promise<unknown>[] = matches.map(({ route }) => route.preload())
-  if (matches.at(-1)?.route.path === '/' && isHomeDocumentation(search)) pending.push(homeDocumentation.preload())
   await Promise.allSettled(pending)
 }

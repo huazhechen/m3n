@@ -1,7 +1,7 @@
 import { metronomeSamples } from '@m3n/score-renderer/metronome-samples'
 
-export type BeatSound = 'strong' | 'weak' | 'silent'
-export type MetronomeSettings = { bpm: number; accents: BeatSound[] }
+import type { MetronomeSettings } from './metronome-settings'
+export type { BeatSound, MetronomeSettings } from './metronome-settings'
 
 export function fillMetronomeBar(data: Float32Array, settings: MetronomeSettings, sampleRate: number) {
   const beatFrames = Math.round(sampleRate * 60 / settings.bpm)

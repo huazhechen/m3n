@@ -1,15 +1,20 @@
-import { analyzeM3N, compileScorePerformance, type ScoreDocument } from '@m3n/notation'
-import { matchesScoreSearch, sortScoresByTitle } from '@m3n/score-core/library'
+import { analyzeM3N, compileScorePerformance, type ScoreDocument, type PresetScoreMetadata } from '@m3n/notation'
+import { matchesScoreSearch, sortScoresByTitle, favoriteFirst, groupScoreCards } from '@m3n/score-core/library'
+import { createScoreFavorites } from '@m3n/score-core/local'
+import { scoreDisplayDocument } from '../src/lib/score-display-document.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { harmonicaScale, harmonicaLayout, HARMONICA_KEYS, actionLabel, degreeLabel } from '../src/lib/harmonica-scales.js'
 
 declare const wx: {
+  getStorageSync(key: string): unknown
+  setStorageSync(key: string, value: string): void
+  removeStorageSync(key: string): void
   request(options: Record<string, unknown>): { abort(): void }
   createWebAudioContext(): AudioContext
 }
 
 const origin = 'https://score.cheesefans.com'
-type CatalogScore = { slug: string; sourcePath: string; title: string; searchText: string; titleSortKey: string; hasLyrics?: boolean; hasBass?: boolean; keySignature?: string; timeSignature?: string; category?: { title: string } }
+type CatalogScore = PresetScoreMetadata & { sourcePath: string; titleSortKey: string; category?: { id: string; title: string; order: number; itemOrder: number } }
 type Catalog = { scores: CatalogScore[]; bundles: { sources: { url: string; bytes: number } } }
 
 function request<T>(url: string, responseType: 'text' | 'arraybuffer' = 'text') {
@@ -61,3 +66,26 @@ export function createAudioContext() {
   return wx.createWebAudioContext()
 }
 export { harmonicaScale, harmonicaLayout, HARMONICA_KEYS, actionLabel, degreeLabel }
+
+export { scoreDisplayDocument }
+export function readSetting(key: string, fallback: string) {
+  try {
+    const value = wx.getStorageSync(key)
+    return typeof value === 'string' && value ? value : fallback
+  } catch { return fallback }
+}
+export function writeSetting(key: string, value: string) {
+  try { wx.setStorageSync(key, value); return true } catch { return false }
+}
+export const { readScoreFavorites, writeScoreFavorites } = createScoreFavorites({
+  getItem: key => readSetting(key, ''),
+  setItem: (key, value) => wx.setStorageSync(key, value),
+  removeItem: key => wx.removeStorageSync(key),
+})
+export function catalogGroups(scores: CatalogScore[], favorites: ReadonlySet<string>, categorized: boolean) {
+  const cards = scores.map(score => ({ ...score, key: `preset:${score.slug}`, isLocal: false, favorite: favorites.has(`preset:${score.slug}`) }))
+  return groupScoreCards(favoriteFirst(cards, favorites), categorized, favorites)
+}
+
+export { METRONOME_BEATS, defaultAccents } from '../src/lib/metronome-settings.js'
+export { PRACTICE_TIME_KEY, localDay, readPracticeDays, addPracticeTime, formatPracticeTime } from '../src/lib/practice-time.js'

@@ -1,9 +1,9 @@
 import { type ScoreDocument } from '@m3n/notation'
-import { NumberedLayoutTask, NumberedTextMeasurementCache, SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_TEXT_FONT, scoreFontFamily, type NumberedNotationRenderOptions, type PreparedNumberedNotationScore } from '@m3n/numbered-notation'
+import { NumberedNotationScore, NumberedLayoutTask, NumberedTextMeasurementCache, SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_TEXT_FONT, scoreFontFamily, type NumberedNotationRenderOptions, type PreparedNumberedNotationScore } from '@m3n/numbered-notation'
 import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 import { prepareStaffLayout, prepareStaffMeasurementTask, type StaffMeasurementPlatform } from '@m3n/score-renderer/staff-layout'
 import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
-import { selectScoreLayout, type NotationMode, type RenderCancellation } from '@m3n/score-core/rendering'
+import { displaySpacing, selectScoreLayout, type NotationMode, type RenderCancellation } from '@m3n/score-core/rendering'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { parse, type TNode } from 'txml/txml'
 import svgpath from 'svgpath'
@@ -50,9 +50,11 @@ function canvasMeasure(context: CanvasRenderingContext2D) {
 const metric = (value: number, fallback: number) => Number.isFinite(value) ? value : fallback
 const yieldToWechat = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
-export async function layoutMiniScore(document: ScoreDocument, notation: NotationMode, context: CanvasRenderingContext2D, signal?: RenderCancellation) {
+export async function layoutMiniScore(document: ScoreDocument, notation: NotationMode, context: CanvasRenderingContext2D, signal?: RenderCancellation, options: { paged?: boolean; measureNumbers?: boolean } = {}) {
   await prepareFonts()
   signal?.throwIfAborted()
+  const paged = options.paged !== false
+  const spacing = displaySpacing({ notationMode: notation, paged })
   const measure = canvasMeasure(context)
   const { regularWeight, textWeight, boldWeight } = scoreLayoutConfig.fonts
   if (notation === 'staff') {
@@ -64,8 +66,13 @@ export async function layoutMiniScore(document: ScoreDocument, notation: Notatio
           ascent: metric(m.actualBoundingBoxAscent, size * .8), descent: metric(m.actualBoundingBoxDescent, size * .2) }
       },
     }
-    const settings = { interactive: false, measurementPlatform, systemCjk: true }
+    const settings = { ...spacing, paged, measureNumbers: options.measureNumbers, interactive: false, measurementPlatform, systemCjk: true }
     const task = await prepareStaffMeasurementTask(document, settings, signal)
+    if (!paged) {
+      const render = await prepareStaffLayout(document, { ...settings, width: 640 }, signal, task)
+      const page = parseScorePage(render(false)[0]!)
+      return { pages: [page], continuous: () => page }
+    }
     const selected = await selectScoreLayout<Awaited<ReturnType<typeof prepareStaffLayout>>>({
       measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(document, width, settings, signal, { task, candidatePolicy, onPrepared, prepareLayout: prepareStaffLayout }),
       prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(document, width, settings, signal, { task, candidatePolicy, onPrepared, prepareLayout: prepareStaffLayout }),
@@ -75,7 +82,7 @@ export async function layoutMiniScore(document: ScoreDocument, notation: Notatio
   }
 
   const settings: Partial<NumberedNotationRenderOptions> = {
-    systemCjk: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache(),
+    ...spacing, paged, measureNumbers: options.measureNumbers, systemCjk: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache(),
     textMeasurer: { measureText(text, style) {
       const size = style.fontSize
       const family = style.fontFamily ?? SCORE_TEXT_FONT
@@ -87,6 +94,11 @@ export async function layoutMiniScore(document: ScoreDocument, notation: Notatio
       return { w: Math.max(m.width, size * .25), h: ascent + descent, baseline: ascent,
         advance: m.width, inkLeft: -left, inkRight: right, centerOffset: (right - left - m.width) / 2 }
     } },
+  }
+  if (!paged) {
+    const page = parseScorePage(NumberedNotationScore.create(document).render({ ...settings, width: 640, paged: false })[0]!)
+    signal?.throwIfAborted()
+    return { pages: [page], continuous: () => page }
   }
   const { prepared } = await selectScoreLayout<PreparedNumberedNotationScore>({
     measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(document, width, { settings, signal, candidatePolicy, onPrepared }).candidate,
@@ -134,7 +146,7 @@ function paint(context: CanvasRenderingContext2D, node: TNode, inherited: Style)
   const { tagName, attributes, children } = node
   if (['defs', 'style', 'desc', 'title', 'metadata'].includes(tagName)
     || attributes.display === 'none' || attributes.visibility === 'hidden'
-    || attributes.class?.split(/\s+/).includes('mNum')) return
+) return
   const style = { ...inherited }
   for (const name of paintProperties) if (attributes[name] != null) style[name] = attributes[name]
   const coord = (name: string, fallback = 0) => Number(attributes[name] ?? fallback)

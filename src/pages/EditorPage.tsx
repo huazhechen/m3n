@@ -12,11 +12,11 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
   const { scoreId } = useParams()
   const { source, status, error, retry, progress } = useScoreSource(scoreId ?? (exampleSource || collection === 'works' ? undefined : 'huan_le_song_01'), collection)
   const navProps = collection === 'works' ? { libraryTo: '/works', libraryLabel: '独立作品' } : {}
-  if (status !== 'ready') return <main className="editor-page"><TopNav {...navProps} /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
+  if (status !== 'ready') return <main className="editor-page"><TopNav menu="editor" showLibrary={false} /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
     <main className="editor-page">
-      <TopNav {...navProps} />
+      <TopNav menu="editor" showLibrary={false} />
       <NotationEditor
         key={`${collection}:${scoreId ?? 'blank-editor'}`}
         initialSource={exampleSource ?? source ?? ''}

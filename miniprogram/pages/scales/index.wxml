@@ -1,8 +1,9 @@
 <view class="page scales">
   <view class="selectors">
-    <picker mode="selector" range="{{keys}}" bindchange="changeKey"><view class="select">{{keys[keyIndex]}} 大调　⌄</view></picker>
-    <picker mode="selector" range="{{tunings}}" range-key="label" bindchange="changeTuning"><view class="select">{{tunings[tuningIndex].label}}　⌄</view></picker>
+    <picker mode="selector" value="{{keyIndex}}" range="{{keys}}" bindchange="changeKey"><view class="select">{{keys[keyIndex]}} 大调　⌄</view></picker>
+    <picker mode="selector" value="{{tuningIndex}}" range="{{tunings}}" range-key="label" bindchange="changeTuning"><view class="select">{{tunings[tuningIndex].label}}　⌄</view></picker>
   </view>
+  <view class="key-scores"><text wx:for="{{keyScores}}" wx:key="label">{{item.label}} {{item.score}} 分　</text></view>
   <view class="holes">
     <view wx:for="{{layout}}" wx:key="index" class="hole {{item.breath}} {{item.pressed ? 'pressed' : ''}}">
       <text>{{item.hole}}</text><text>{{item.breathLabel}}{{item.keyLabel}}</text><text>{{item.degree}}</text>
@@ -12,4 +13,6 @@
   <view wx:for="{{notes}}" wx:key="midi" class="note-row"><text class="degree">{{item.degree}}</text><text>{{item.name}}</text><text class="actions">{{item.actionLabels}}</text></view>
   <view class="section-title">上行指法转换</view>
   <view wx:for="{{transitions}}" wx:key="index" class="transition"><text>{{item.from}}</text><text>→</text><text>{{item.to}}</text></view>
+  <view class="section-title">下行指法转换</view>
+  <view wx:for="{{descending}}" wx:key="index" class="transition"><text>{{item.from}}</text><text>→</text><text>{{item.to}}</text></view>
 </view>

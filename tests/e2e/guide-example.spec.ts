@@ -6,7 +6,7 @@ test('guide examples play inline and share a persistent notation choice with the
   await page.setViewportSize({ width: 320, height: 844 })
   const archiveRequests: string[] = []
   page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) archiveRequests.push(request.url()) })
-  await page.goto('/?doc=guide', { waitUntil: 'domcontentloaded' })
+  await page.goto('/editor/docs?doc=guide', { waitUntil: 'domcontentloaded' })
   await waitForMount(page, '.doc-toc-toggle')
   const toggle = page.getByRole('button', { name: '目录', exact: true })
   const toggleBounds = (await toggle.boundingBox())!

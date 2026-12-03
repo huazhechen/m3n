@@ -11,3 +11,5 @@ page { background: #f6f4ef; color: #172a23; }
 .concealed { opacity: 0; }
 .pagination { justify-content: center; margin: 16rpx 0; }
 .export { position: fixed; left: -10000px; width: 1px; height: 1px; }
+
+.menu-divider { height: 1rpx; background: #d3dfd9; margin: 4px 8px; }

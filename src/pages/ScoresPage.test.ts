@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { WorksPage } from './WorksPage'
 import { ScoresPage } from './ScoresPage'
 
 vi.mock('../lib/samples', () => ({
@@ -16,13 +17,18 @@ vi.mock('../lib/samples', () => ({
 }))
 vi.mock('../lib/local-scores', () => ({ listLocalScores: () => [], deleteLocalScore: vi.fn() }))
 
+vi.mock('../lib/works', () => ({ getWorks: async () => ['Charlie', 'Alpha', 'Bravo'].map(title => ({
+  slug: title.toLowerCase(), title, titleSortKey: title.toLowerCase(), diagnosticSeverity: 'none',
+  keySignature: 'C', timeSignature: '4/4', tempo: 80, hasLyrics: false, hasBass: false, searchText: title.toLowerCase(),
+})) }))
+
 let host: HTMLDivElement
 let root: Root
 function Location() { return createElement('output', { id: 'location' }, useLocation().pathname) }
-async function mount() {
+async function mount(Page = ScoresPage) {
   root = createRoot(host)
-  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/scores'] },
-    createElement(ScoresPage), createElement(Location))))
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/'] },
+    createElement(Page), createElement(Location))))
 }
 function favorite(title: string) { return host.querySelector<HTMLButtonElement>(`button[aria-label="收藏《${title}》"]`)! }
 function titles() { return [...host.querySelectorAll('.score-card h3')].map(node => node.textContent) }
@@ -50,7 +56,7 @@ it('toggles a separate star without navigation, persists favorites, and regroups
   expect(favorite('Charlie').getAttribute('aria-pressed')).toBe('true')
   expect(groups()).toEqual(['收藏', 'A', 'B'])
   expect(titles()).toEqual(['Charlie', 'Alpha', 'Bravo'])
-  expect(host.querySelector('#location')!.textContent).toBe('/scores')
+  expect(host.querySelector('#location')!.textContent).toBe('/')
   act(() => root.unmount())
   await mount()
   expect(titles()).toEqual(['Charlie', 'Alpha', 'Bravo'])
@@ -96,4 +102,17 @@ it('keeps toggles usable and reports a persistence failure', async () => {
   act(() => favorite('Bravo').click())
   expect(favorite('Bravo').getAttribute('aria-pressed')).toBe('true')
   expect(host.textContent).toContain('浏览器未能保存')
+})
+
+it('uses the shared library for works with alphabetical groups, favorites and no category toggle', async () => {
+  localStorage.setItem('m3n:library-view', 'category')
+  await mount(WorksPage)
+  expect(groups()).toEqual(['A', 'B', 'C'])
+  expect(host.querySelector('.library-view-toggle')).toBeNull()
+  act(() => favorite('Bravo').click())
+  expect(groups()).toEqual(['收藏', 'A', 'C'])
+  expect(titles()).toEqual(['Bravo', 'Alpha', 'Charlie'])
+  expect(JSON.parse(localStorage.getItem('m3n:score-favorites')!)).toEqual(['work:bravo'])
+  act(() => host.querySelector<HTMLAnchorElement>('.score-card-content')!.click())
+  expect(host.querySelector('#location')!.textContent).toBe('/works/bravo')
 })

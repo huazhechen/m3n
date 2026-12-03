@@ -1,15 +1,23 @@
-const { searchCatalog } = require('../../shared/runtime')
+const { searchCatalog, catalogGroups, readScoreFavorites, writeScoreFavorites, readSetting, writeSetting } = require('../../shared/runtime')
 
 Page({
-  data: { query: '', scores: [], loading: true, error: '', showGuide: false },
+  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, favoriteError: '', headerHeight: 160 },
   onLoad() {
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
-    this.setData({ showGuide: !dismissed })
+    this.favorites = readScoreFavorites()
+    this.setData({ showGuide: !dismissed, alphabetical: readSetting('m3n:library-view', 'category') === 'alphabetical' })
     this.search()
   },
+  onReady() { this.measureHeader() },
+  onResize() { this.measureHeader() },
+  measureHeader() {
+    this.createSelectorQuery().select('.library-header').boundingClientRect(bounds => {
+      if (bounds) this.setData({ headerHeight: Math.ceil(bounds.height) })
+    }).exec()
+  },
   dismissGuide() {
-    this.setData({ showGuide: false })
+    this.setData({ showGuide: false, groups: [], alphabetical: false, showIndex: false, favoriteError: '', headerHeight: 160 })
     try { wx.setStorageSync('m3n:library-guide-dismissed', true) } catch { /* Dismissal still applies to this visit. */ }
   },
   onUnload() { this.pendingSearch = undefined },
@@ -20,10 +28,30 @@ Page({
     if (!this.data.scores.length) this.setData({ loading: true, error: '' })
     try {
       const scores = await search
-      if (this.pendingSearch === search) this.setData({ scores, loading: false })
+      if (this.pendingSearch === search) { this.setData({ scores, loading: false, error: '' }); this.regroup() }
     } catch (error) {
       if (this.pendingSearch === search) this.setData({ loading: false, error: error.message || '曲库加载失败，请重试。' })
     }
+  },
+  regroup() {
+    const groups = catalogGroups(this.data.scores, this.favorites, !this.data.alphabetical)
+    this.setData({ groups, showIndex: this.data.alphabetical && groups.length >= 3 && this.data.scores.length >= 12 })
+  },
+  toggleView() {
+    const alphabetical = !this.data.alphabetical
+    this.setData({ alphabetical })
+    writeSetting('m3n:library-view', alphabetical ? 'alphabetical' : 'category')
+    this.regroup()
+  },
+  toggleFavorite(event) {
+    const key = `preset:${event.currentTarget.dataset.slug}`
+    if (this.favorites.has(key)) this.favorites.delete(key)
+    else this.favorites.add(key)
+    this.setData({ favoriteError: writeScoreFavorites(this.favorites) ? '' : '收藏暂存于本次页面，设备未能保存。' })
+    this.regroup()
+  },
+  jumpToGroup(event) {
+    wx.pageScrollTo({ selector: `#group-${event.currentTarget.dataset.index}`, offsetTop: -this.data.headerHeight, duration: 150 })
   },
   retry() { this.search() },
   openScore(event) { wx.navigateTo({ url: `/pages/reader/index?slug=${encodeURIComponent(event.currentTarget.dataset.slug)}` }) },

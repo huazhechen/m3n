@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { scorePlaybackCoordinator } from '@m3n/score-renderer/view'
-import { PracticeMetronome, type BeatSound } from '../lib/practice-metronome'
+import { PracticeMetronome } from '../lib/practice-metronome'
 import { addPracticeTime, PRACTICE_TIME_KEY, readPracticeDays } from '../lib/practice-time'
+
+import { defaultAccents, type BeatSound } from '../lib/metronome-settings'
 
 const TEMPO_KEY = 'm3n:metronome-bpm'
 
@@ -13,7 +15,6 @@ function readTempo() {
   return 60
 }
 
-function defaultAccents(beats: number): BeatSound[] { return Array.from({ length: beats }, (_, index): BeatSound => index === 0 || (beats === 6 && index === 3) ? 'strong' : 'weak') }
 
 export function usePracticeMetronome() {
   const [bpm, setBpm] = useState(readTempo)

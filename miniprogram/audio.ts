@@ -1,4 +1,6 @@
-import { type ScorePerformance } from '@m3n/notation'
+import { DEFAULT_PLAYBACK_VELOCITY, type ScorePerformance } from '@m3n/notation'
+
+import { defaultAccents, type MetronomeSettings } from '../src/lib/metronome-settings.js'
 
 type Voice = { stop(): void }
 
@@ -35,6 +37,7 @@ function tone(context: AudioContext, hz: number, time: number, duration: number,
 export function createRealtimePlayer(performance: ScorePerformance, context: AudioContext, callbacks: {
   onTime(seconds: number, duration: number): void
   onEnded(): void
+  dynamicsEnabled?(): boolean
 }) {
   const tempos = performance.tempos.map(tempo => ({ ...tempo, seconds: 0 }))
   for (let index = 1; index < tempos.length; index++) {
@@ -84,7 +87,7 @@ export function createRealtimePlayer(performance: ScorePerformance, context: Aud
       const start = Math.max(position, note.startSeconds, current)
       const time = Math.max(now, startedAt + start - position)
       const voice = tone(context, 440 * 2 ** ((note.pitch - 69) / 12), time, note.endSeconds - start,
-        Math.min(.12, note.velocity / 1000), () => voices.delete(voice))
+        Math.min(.12, (callbacks.dynamicsEnabled?.() === false ? DEFAULT_PLAYBACK_VELOCITY : note.velocity) / 1000), () => voices.delete(voice))
       voices.add(voice)
     }
     callbacks.onTime(current, duration)
@@ -124,7 +127,12 @@ export function createPracticeMetronome(context: AudioContext, onBeat: (beat: nu
   let timer: ReturnType<typeof setInterval> | undefined
   let version = 0
   let disposed = false
+  let settings: MetronomeSettings = { bpm: 60, accents: defaultAccents(4) }
+  let elapsed = 0
+  let startedAt: number | undefined
   function stop() {
+    if (startedAt !== undefined) elapsed += Math.max(0, context.currentTime - startedAt)
+    startedAt = undefined
     version++
     if (timer !== undefined) clearInterval(timer)
     timer = undefined
@@ -133,26 +141,32 @@ export function createPracticeMetronome(context: AudioContext, onBeat: (beat: nu
     lights.clear()
   }
   return {
-    async start(bpm: number, beats: number) {
+    async start(bpm: number, beats: number, accents = defaultAccents(beats)) {
       stop()
       const request = version
       await context.resume()
       if (disposed || version !== request) return false
-      const interval = 60 / bpm
+      settings = { bpm, accents: [...accents] }
+      startedAt = context.currentTime + .04
       let beat = 0
       let nextTime = context.currentTime + .04
       const schedule = () => {
         const now = context.currentTime
+        const interval = 60 / settings.bpm
+        const beats = settings.accents.length
         if (nextTime < now - interval) {
           const skipped = Math.floor((now - nextTime) / interval)
           beat = (beat + skipped) % beats
           nextTime += skipped * interval
         }
         while (nextTime < now + .1) {
-          const currentBeat = beat
+          const currentBeat = beat % beats
+          const accent = settings.accents[currentBeat]
           const time = Math.max(now, nextTime)
-          const voice = tone(context, currentBeat === 0 ? 1320 : 880, time, .05, .15, () => voices.delete(voice))
-          voices.add(voice)
+          if (accent !== 'silent') {
+            const voice = tone(context, accent === 'strong' ? 1320 : 880, time, .05, .15, () => voices.delete(voice))
+            voices.add(voice)
+          }
           const light = setTimeout(() => { lights.delete(light); onBeat(currentBeat) }, (time - now) * 1000)
           lights.add(light)
           beat = (beat + 1) % beats
@@ -163,6 +177,8 @@ export function createPracticeMetronome(context: AudioContext, onBeat: (beat: nu
       schedule()
       return true
     },
+    update(value: MetronomeSettings) { settings = { bpm: value.bpm, accents: [...value.accents] } },
+    get elapsedSeconds() { return elapsed + (startedAt === undefined ? 0 : Math.max(0, context.currentTime - startedAt)) },
     stop,
     destroy() {
       if (disposed) return

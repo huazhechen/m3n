@@ -1,17 +1,34 @@
-<app-navigation title="乐谱库" tools />
+<view class="library-header">
+  <app-navigation title="乐谱库" tools />
+  <view class="library-search-actions">
+    <input class="search" value="{{query}}" aria-label="搜索乐谱" placeholder="搜索曲名、词、低、调号、拍号…" confirm-type="search" bindinput="onInput" />
+    <button class="view-toggle" aria-label="切换曲库展示方式" bindtap="toggleView">{{alphabetical ? '首字母' : '分类'}}</button>
+  </view>
+</view>
 <view class="page library">
-  <view wx:if="showGuide" class="guide">
-    <text>搜索曲名并点击曲目，即可看谱、播放或导出 PNG。右上角“工具”可打开音阶和节拍器。</text>
+  <view wx:if="{{showGuide}}" class="guide">
+    <text>搜索曲名并点击曲目，即可看谱、播放或导出 PNG。右上角“更多”可打开音阶和节拍器。</text>
     <button size="mini" bindtap="dismissGuide">知道了</button>
   </view>
-  <input class="search" value="{{query}}" placeholder="搜索曲名、作者或拍号" confirm-type="search" bindinput="onInput" />
+  <view wx:if="{{favoriteError}}" class="status">{{favoriteError}}</view>
   <view wx:if="{{loading}}" class="status">正在载入曲库…</view>
   <view wx:elif="{{error}}" class="status error" bindtap="retry">{{error}}　点击重试</view>
-  <view wx:else>
-    <view wx:for="{{scores}}" wx:key="slug" class="score-row" data-slug="{{item.slug}}" bindtap="openScore">
-      <view class="score-title">{{item.title}}</view>
-      <view class="score-subtitle">{{item.category.title}}</view>
+  <view wx:else class="library-groups {{showIndex ? 'has-index' : ''}}">
+    <view class="sort-label">{{alphabetical ? '首字母' : '音乐类型'}}</view>
+    <view wx:for="{{groups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="initial" id="group-{{groupIndex}}">
+      <view class="group-heading">{{group.title}}</view>
+      <view wx:for="{{group.items}}" wx:key="slug" class="score-row">
+        <view class="score-content" data-slug="{{item.slug}}" bindtap="openScore">
+          <view class="score-title">{{item.title}}</view>
+          <view class="score-subtitle">调 {{item.keySignature}}　拍 {{item.timeSignature}}　速 {{item.tempo}} BPM <text wx:if="{{item.hasLyrics}}">　词</text><text wx:if="{{item.hasBass}}">　低</text></view>
+          <view wx:if="{{item.singer || item.composer || item.origin}}" class="score-subtitle">{{item.singer || item.composer || item.origin}}</view>
+        </view>
+        <button class="favorite" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite">{{item.favorite ? '★' : '☆'}}</button>
+      </view>
     </view>
-    <view wx:if="{{!scores.length}}" class="status">没有匹配的曲目</view>
+    <view wx:if="{{!scores.length}}" class="status">没有找到匹配的乐谱。</view>
   </view>
+  <scroll-view wx:if="{{showIndex}}" class="letter-index" style="top: {{headerHeight + 12}}px;" scroll-y>
+    <button wx:for="{{groups}}" wx:key="initial" data-index="{{index}}" bindtap="jumpToGroup">{{item.initial}}</button>
+  </scroll-view>
 </view>

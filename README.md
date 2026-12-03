@@ -46,5 +46,5 @@ npm run deploy   # 构建并部署到 Cloudflare
 
 ## 文档
 
-- 指南与手册分别由 `docs/GUIDE.md`、`docs/MANUAL.md` 提供，从网页“工具”菜单中的“指南”“手册”进入。
+- 指南与手册分别由 `docs/GUIDE.md`、`docs/MANUAL.md` 提供，从网页编辑器右上角“更多”菜单中的“指南”“手册”进入。
 - 项目维护见[架构](docs/ARCHITECTURE.md)、[验证](docs/VALIDATION.md)和[托管](docs/HOSTING.md)。

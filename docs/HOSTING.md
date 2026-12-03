@@ -45,7 +45,7 @@ Cloudflare 根域名部署保留 SPA 页面回退，但 `/assets/*` 必须先经
 
 ## 曲库与代码缓存隔离
 
-生产构建将曲库元数据、共享谱源包的地址和大小写入固定地址 `score-catalog.json`，响应使用 `Cache-Control: no-cache`。应用先读取目录再显示界面，加载失败可点击“重新加载”。进入 `/scores` 后按需下载全量谱源包。谱源包 按内容版本命名，位于 `assets/`，使用一年 immutable 缓存。普通构建校验已提交的字体，无需 Python 或浏览器。格式与生成方式见[共享资源](LIBRARY_RESOURCES.md)。
+生产构建将曲库元数据、共享谱源包的地址和大小写入固定地址 `score-catalog.json`，响应使用 `Cache-Control: no-cache`。应用先读取目录再显示界面，加载失败可点击“重新加载”。进入根路径的乐谱库后按需下载全量谱源包。谱源包 按内容版本命名，位于 `assets/`，使用一年 immutable 缓存。普通构建校验已提交的字体，无需 Python 或浏览器。格式与生成方式见[共享资源](LIBRARY_RESOURCES.md)。
 
 ## 旧资源保留
 

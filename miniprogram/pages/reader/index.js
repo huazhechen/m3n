@@ -1,5 +1,5 @@
 const {
-  readScore, layoutMiniScore, drawScorePage, scoreImageSize, compilePlayback, createAudioContext, createRealtimePlayer,
+  readSetting, writeSetting, scoreDisplayDocument, readScore, layoutMiniScore, drawScorePage, scoreImageSize, compilePlayback, createAudioContext, createRealtimePlayer,
 } = require('../../shared/runtime')
 
 const clockLabel = seconds => {
@@ -9,10 +9,21 @@ const clockLabel = seconds => {
 
 Page({
   data: {
-    title: '乐谱', notation: 'movable', loading: true, error: '', pageIndex: 0, pageCount: 0,
+    title: '乐谱', notation: 'staff', paged: true, keepAwake: true, wakeSupported: true, dynamicsEnabled: true, measureNumbers: false, showLyrics: true, hasLyrics: false, loading: true, error: '', pageIndex: 0, pageCount: 0,
     canvasHeight: 1, playing: false, starting: false, exporting: false, position: '', duration: '',
   },
-  onLoad({ slug }) { this.slug = slug },
+  onLoad({ slug }) {
+    this.slug = slug
+    this.setData({
+      notation: readSetting('m3n:notation-mode', 'staff') === 'movable' ? 'movable' : 'staff',
+      paged: readSetting('m3n:render-mode', 'paged') !== 'continuous',
+      keepAwake: readSetting('m3n:keep-awake', '1') === '1',
+      wakeSupported: typeof wx.setKeepScreenOn === 'function',
+      dynamicsEnabled: readSetting('m3n:dynamics-enabled', '1') === '1',
+      measureNumbers: readSetting('m3n:measure-numbers', '0') === '1',
+    })
+  },
+  onShow() { this.visible = true; if (!this.data.loading) this.syncKeepAwake() },
   onReady() { this.initializeCanvases() },
   initializeCanvases() {
     this.createSelectorQuery().select('#score').fields({ node: true, size: true })
@@ -40,16 +51,18 @@ Page({
       if (!this.data.loading && !this.data.error) this.showPage(this.data.pageIndex)
     }).exec()
   },
-  onHide() { this.pause() },
+  onHide() { this.visible = false; this.pause(); this.releaseKeepAwake() },
   onUnload() {
     this.closed = true
+    this.releaseKeepAwake()
     this.cancelLayout?.()
     this.player?.destroy()
   },
   chooseNotation(event) {
     const notation = event.currentTarget.dataset.notation
     if (notation === this.data.notation) return
-    this.setData({ notation })
+    this.setData({ notation, exportPath: '' })
+    writeSetting('m3n:notation-mode', notation)
     this.renderScore()
   },
   async renderScore() {
@@ -61,14 +74,17 @@ Page({
     try {
       this.document ??= await readScore(this.slug)
       if (cancelled) return
-      this.setData({ title: this.document.title || '乐谱' })
+      this.setData({ title: this.document.title || '乐谱', hasLyrics: this.document.lyrics.length > 0 })
       this.layouts ??= {}
-      const notation = this.data.notation
+      const { notation, paged, measureNumbers, showLyrics } = this.data
+      const key = [notation, paged, measureNumbers, showLyrics].join(':')
       const signal = { throwIfAborted() { if (cancelled) throw new Error('排版已取消') } }
-      const layout = this.layouts[notation] ?? await layoutMiniScore(this.document, notation, this.canvas.getContext('2d'), signal)
+      const layout = this.layouts[key] ?? await layoutMiniScore(scoreDisplayDocument(this.document, showLyrics), notation, this.canvas.getContext('2d'), signal, { paged, measureNumbers })
       if (cancelled) return
-      this.layout = this.layouts[notation] = layout
+      this.layout = layout
+      this.layouts = { [key]: layout }
       this.showPage(0)
+      this.syncKeepAwake()
     } catch (error) {
       if (!cancelled) this.setData({ loading: false, error: error.message || '乐谱加载失败，请重试。' })
     }
@@ -95,6 +111,33 @@ Page({
       }
     })
   },
+  toggleReadingSetting(event) {
+    const name = event.currentTarget.dataset.setting
+    const keys = { paged: 'm3n:render-mode', keepAwake: 'm3n:keep-awake', dynamicsEnabled: 'm3n:dynamics-enabled', measureNumbers: 'm3n:measure-numbers', showLyrics: null }
+    if (!Object.prototype.hasOwnProperty.call(keys, name)) return
+    const enabled = !this.data[name]
+    this.setData({ [name]: enabled })
+    if (keys[name]) writeSetting(keys[name], name === 'paged' ? (enabled ? 'paged' : 'continuous') : (enabled ? '1' : '0'))
+    if (name === 'keepAwake') this.syncKeepAwake()
+    if (['paged', 'measureNumbers', 'showLyrics'].includes(name)) {
+      this.setData({ exportPath: '' })
+      this.renderScore()
+    }
+  },
+  syncKeepAwake() {
+    if (!this.data.wakeSupported || this.closed || this.visible === false) return
+    const enabled = this.data.keepAwake && !this.data.loading && !this.data.error
+    wx.setKeepScreenOn({ keepScreenOn: enabled, fail: () => {
+      if (!this.closed && enabled) {
+        this.setData({ keepAwake: false })
+        wx.showToast({ title: '屏幕常亮设置失败', icon: 'none' })
+      }
+    } })
+  },
+  releaseKeepAwake() {
+    if (this.data.wakeSupported) wx.setKeepScreenOn({ keepScreenOn: false })
+  },
+  goHome() { wx.reLaunch({ url: '/pages/library/index' }) },
   previousPage() { this.showPage(this.data.pageIndex - 1) },
   nextPage() { this.showPage(this.data.pageIndex + 1) },
   pause() {
@@ -114,6 +157,7 @@ Page({
           const position = clockLabel(seconds), end = clockLabel(duration)
           if (this.data.position !== position || this.data.duration !== end) this.setData({ position, duration: end })
         },
+        dynamicsEnabled: () => this.data.dynamicsEnabled,
         onEnded: () => this.setData({ playing: false, starting: false }),
       })
       const playing = await this.player.play()
@@ -127,7 +171,7 @@ Page({
     }
   },
   async exportPng() {
-    if (this.data.exporting || !this.layout) return
+    if (this.data.exporting || this.data.loading || this.data.error || !this.layout) return
     this.setData({ exporting: true })
     try {
       const page = this.layout.continuous()

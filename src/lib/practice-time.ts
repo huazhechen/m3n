@@ -3,9 +3,9 @@ export type PracticeDays = Record<string, number>
 export function localDay(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-export function readPracticeDays(): PracticeDays {
+export function readPracticeDays(storage?: Pick<Storage, 'getItem'>): PracticeDays {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(PRACTICE_TIME_KEY) ?? '{}')
+    const value: unknown = JSON.parse((storage ?? localStorage).getItem(PRACTICE_TIME_KEY) ?? '{}')
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
     return Object.fromEntries(Object.entries(value).filter(([day, duration]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof duration === 'number' && Number.isFinite(duration) && duration >= 0))
   } catch { return {} }

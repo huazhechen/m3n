@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { PracticeController } from '../hooks/usePracticeMetronome'
-import type { BeatSound } from '../lib/practice-metronome'
+import { METRONOME_BEATS, type BeatSound } from '../lib/metronome-settings'
 import { formatPracticeTime, localDay } from '../lib/practice-time'
 import '../styles/tools.css'
 
@@ -62,7 +62,7 @@ export function MetronomePanel({ controller, onStarted }: { controller: Practice
         <TempoStepButton direction={1} disabled={bpm >= 360} onStep={() => setBpm(current => Math.min(360, current + 1))} />
       </div>
       <label className="metronome-slider"><input className="tempo-slider" aria-label="速度" type="range" min="10" max="360" step="1" value={bpm} onChange={event => setBpm(Number(event.target.value))} /></label>
-      <div className="metronome-meters" role="group" aria-label="拍型">{[2, 3, 4, 6].map(beats => <button key={beats} type="button" aria-pressed={accents.length === beats} onClick={() => { setAccents(defaultAccents(beats)); setActiveBeat(-1) }}>{beats} 拍</button>)}</div>
+      <div className="metronome-meters" role="group" aria-label="拍型">{METRONOME_BEATS.map(beats => <button key={beats} type="button" aria-pressed={accents.length === beats} onClick={() => { setAccents(defaultAccents(beats)); setActiveBeat(-1) }}>{beats} 拍</button>)}</div>
       <div className="metronome-beats" role="group" aria-label="每拍声音设置">{accents.map((accent, index) => <button key={index} type="button" aria-label={`第 ${index + 1} 拍：${BEAT_LABELS[accent]}，点击切换为${BEAT_LABELS[NEXT_BEAT[accent]]}`} data-sound={accent} data-active={running && activeBeat === index} onClick={() => setAccents(current => current.map((value, beat) => beat === index ? NEXT_BEAT[value] : value))}>{index + 1}<span>{BEAT_LABELS[accent]}</span></button>)}</div>
       <button className="metronome-start" type="button" disabled={starting} onClick={() => { if (running) stop(); else void start().then(started => { if (started) onStarted?.() }) }}>{starting ? '启动中…' : running ? '暂停' : '开始'}</button>
       {error && <p role="alert">{error}</p>}

@@ -2,7 +2,7 @@ import { ResourceLoadingDialog } from './ResourceLoadingDialog'
 import type { LibraryResourceProgress } from '../lib/library-resources'
 import { Link } from 'react-router-dom'
 
-export function ScoreLoadStatus({ status, error, onRetry, progress, libraryTo = '/scores', libraryLabel = '乐谱库' }: { progress?: LibraryResourceProgress | null; libraryTo?: string; libraryLabel?: string; status: 'loading' | 'missing' | 'error'; error?: string; onRetry?: () => void }) {
+export function ScoreLoadStatus({ status, error, onRetry, progress, libraryTo = '/', libraryLabel = '主页' }: { progress?: LibraryResourceProgress | null; libraryTo?: string; libraryLabel?: string; status: 'loading' | 'missing' | 'error'; error?: string; onRetry?: () => void }) {
   const moduleFailed = status === 'error' && /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Loading chunk .+ failed/i.test(error ?? '')
   return <section className="page-status" role={status === 'loading' ? 'status' : 'alert'}>
     <ResourceLoadingDialog active={status === 'loading'} title="加载乐谱资源"

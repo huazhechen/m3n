@@ -30,14 +30,14 @@ export function NavActionContent({ action }: { action: keyof typeof navActions }
   return <><NavActionIcon action={action} /><span className="nav-action-label">{navActions[action].label}</span></>
 }
 
-export function PracticeToolLinks() {
+function PracticeToolLinks() {
   return <>
     <Link to="/tools/scales"><NavActionContent action="scales" /></Link>
     <Link to="/tools/metronome"><NavActionContent action="metronome" /></Link>
   </>
 }
 
-function ToolsMenu() {
+function MoreMenu({ menu }: { menu: 'library' | 'editor' }) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -61,21 +61,23 @@ function ToolsMenu() {
   return <div className="tools-menu" ref={menuRef} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
   }}>
-    <button type="button" className="action-button" aria-label="工具" title="工具" aria-expanded={open} onClick={() => setOpen(value => !value)}><NavActionContent action="tools" /></button>
+    <button type="button" className="action-button" aria-label="更多" title="更多" aria-expanded={open} onClick={() => setOpen(value => !value)}><NavActionContent action="more" /></button>
     {open && <div className="tools-dropdown" onClick={event => {
       if ((event.target as Element).closest('a')) setOpen(false)
     }}>
-      <PracticeToolLinks />
-      <hr />
-      <Link to="/editor"><NavActionContent action="edit" /></Link>
-      <Link to="/works"><NavActionIcon action="library" /><span>独立作品</span></Link>
-      <Link to="/?doc=guide"><NavActionContent action="guide" /></Link>
-      <Link to="/?doc=manual"><NavActionContent action="manual" /></Link>
+      {menu === 'library' ? <>
+        <PracticeToolLinks />
+        <Link to="/editor"><NavActionIcon action="edit" /><span>制谱</span></Link>
+      </> : <>
+        <Link to="/editor/docs?doc=manual"><NavActionContent action="manual" /></Link>
+        <Link to="/editor/docs?doc=guide"><NavActionContent action="guide" /></Link>
+        <Link to="/"><NavActionIcon action="home" /><span>回到主页</span></Link>
+      </>}
     </div>}
   </div>
 }
 
-export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false, showLibrary = true, readerTitle }: { readerTitle?: string; showTools?: boolean; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
+export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, readerTitle }: { readerTitle?: string; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
     <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
       {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink></div> : <>
@@ -87,7 +89,7 @@ export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱�
       </>}
       <nav aria-label="主导航">
         {actions}
-        {showTools && <ToolsMenu />}
+        {menu && <MoreMenu menu={menu} />}
         {showLibrary && readerTitle === undefined && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
       </nav>
     </header>
