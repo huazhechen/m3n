@@ -117,7 +117,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         </button>
 
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
-  if (status !== 'ready') return <main><TopNav {...navProps} /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
+  if (status !== 'ready') return <main className="score-reader-page"><TopNav reader /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>

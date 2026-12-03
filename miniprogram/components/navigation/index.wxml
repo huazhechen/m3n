@@ -1,8 +1,8 @@
 <view class="navigation" style="padding-top: {{top}}px;">
   <view class="bar" style="height: {{height}}px; padding-right: {{right}}px;">
-    <button wx:if="{{home}}" class="home" aria-label="主页" bindtap="goHome">
+    <button wx:if="{{home}}" class="home" aria-label="乐谱库" bindtap="goHome">
       <image class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
-      <text>主页</text>
+      <text>乐谱库</text>
     </button>
     <image wx:else class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
     <text class="title">{{title}}</text>

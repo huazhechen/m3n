@@ -16,7 +16,7 @@ test('work display keeps its source and font scope separate from the library', a
   await waitForMount(page, '.score-paper svg[data-m3n-font-scope="works"]')
   await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
   await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
-  await expect(page.getByRole('link', { name: '主页', exact: true })).toHaveAttribute('href', '/')
+  await expect(page.getByRole('link', { name: '乐谱库', exact: true })).toHaveAttribute('href', '/')
   await page.getByRole('button', { name: '更多', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '更多选项' }).getByRole('link', { name: '返回独立作品', exact: true })).toHaveAttribute('href', '/works')
   expect(requests).toEqual([])

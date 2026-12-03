@@ -77,15 +77,14 @@ function MoreMenu({ menu }: { menu: 'library' | 'editor' }) {
   </div>
 }
 
-export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, reader = false }: { reader?: boolean; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
+export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, reader = false, libraryHome = false }: { reader?: boolean; libraryHome?: boolean; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
     <header className={`top-nav${reader ? ' reader-top-nav' : ''}`}>
       <NavLink to="/" className={`brand-mark${reader ? ' reader-home' : ''}`}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
-        {reader ? <span>{navActions.home.label}</span> : <>
-          <span>M3N</span>
-          <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>
-        </>}
+        {libraryHome ? <h1 className="brand-library-title">{navActions.library.label}</h1>
+          : reader ? <span className="brand-library-title">{navActions.library.label}</span> : <span>M3N</span>}
+        {!reader && <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>}
       </NavLink>
       <nav aria-label="主导航">
         {actions}

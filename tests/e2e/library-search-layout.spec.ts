@@ -24,15 +24,12 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     const navigation = (await header.locator('.top-nav').boundingBox())!
     const input = (await search.boundingBox())!
     const band = (await header.boundingBox())!
-    const title = (await header.getByRole('heading', { name: '乐谱库', exact: true }).boundingBox())!
+    await expect(header.locator('.top-nav').getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
     const toolbar = (await header.locator('.library-toolbar').boundingBox())!
     const actions = (await header.locator('.library-search-actions').boundingBox())!
     const sort = (await page.getByRole('button', { name: '切换曲库展示方式', exact: true }).boundingBox())!
-    expect(title.width).toBeGreaterThan(20)
-    expect(title.height).toBeGreaterThan(20)
-    expect(Math.abs(title.x - toolbar.x)).toBeLessThan(1)
+    expect(Math.abs(input.x - toolbar.x)).toBeLessThan(1)
     expect(Math.abs(input.x + input.width + 8 - sort.x)).toBeLessThan(1)
-    expect(title.x + title.width <= actions.x || title.y + title.height <= actions.y).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect(Math.abs(actions.x + actions.width - toolbar.x - toolbar.width)).toBeLessThan(1)
     expect(input.y).toBeGreaterThanOrEqual(navigation.y + navigation.height)

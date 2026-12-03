@@ -88,10 +88,11 @@ function ScoreCard({
   )
 }
 
-export function ScoreLibrary({ title, cards, allowCategories = true, status }: {
+export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome = false, status }: {
   title: string
   cards: ScoreCardData[]
   allowCategories?: boolean
+  libraryHome?: boolean
   status?: ReactNode
 }) {
   const headerRef = useRef<HTMLDivElement>(null)
@@ -136,14 +137,14 @@ export function ScoreLibrary({ title, cards, allowCategories = true, status }: {
   return (
     <main className="score-library-page">
       <div ref={headerRef} className="library-page-header">
-        <TopNav menu="library" showLibrary={false} />
-        <section className="library-toolbar">
-          <h1>{title}</h1>
+        <TopNav menu="library" showLibrary={false} libraryHome={libraryHome} />
+        <section className={`library-toolbar${libraryHome ? ' library-toolbar-home' : ''}`}>
+          {!libraryHome && <h1>{title}</h1>}
           <div className="library-search-actions">
             <label className="score-search">
               <input
                 type="search"
-                aria-label={title === '乐谱库' ? '搜索乐谱' : '搜索独立作品'}
+                aria-label={libraryHome ? '搜索乐谱' : '搜索独立作品'}
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 placeholder="搜索曲名、词、低、本地、调号、拍号…"

@@ -60,5 +60,5 @@ export function ScoresPage() {
     return [...locals, ...sortScoresByTitle(presetScores.map(presetCardData))]
   }, [localScores])
   useEffect(() => { setLocalScores(listLocalScores()) }, [])
-  return <ScoreLibrary title="乐谱库" cards={cards} />
+  return <ScoreLibrary title="乐谱库" cards={cards} libraryHome />
 }
