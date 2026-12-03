@@ -1,5 +1,6 @@
 import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
 export { NativePlaybackScore, PlaybackScore, type TimedScoreElement } from './native-playback-score.js'
+export { writePerformanceMidi } from './midi-writer.js'
 
 export type PlaybackConfiguration<Tone> = { tone: Tone; bpm: number; transpose: number; metronome: boolean; dynamics: boolean }
 type PlayerListener<Beat> = {

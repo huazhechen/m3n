@@ -10,7 +10,7 @@
     "dev": "npm run build:packages && vite",
     "build:packages": "node tools/build-packages.mjs",
     "build:miniprogram": "npm run build:packages && node tools/build-miniprogram.mjs",
-    "test:miniprogram": "node --test --test-concurrency=1 miniprogram/runtime.test.mjs",
+    "test:miniprogram": "node --test --test-concurrency=1 miniprogram/runtime.test.mjs miniprogram/tone-cache.test.mjs",
     "typecheck:miniprogram": "tsc -p miniprogram/tsconfig.json",
     "build": "npm run build:packages && tsc -b && node tools/build-web.mjs",
     "lint": "oxlint",

@@ -5,7 +5,7 @@ const listeners = new Set<(progress: ToneLoadProgress) => void>()
 const progress = new Map<InstrumentTone, ToneLoadProgress>()
 const pending = new Map<InstrumentTone, Promise<ArrayBuffer>>()
 const cancellations = new Map<InstrumentTone, AbortController>()
-export const SAMPLED_TONE_CACHE = 'm3n-fluidr3-q3-v1'
+export const SAMPLED_TONE_CACHE = 'm3n-fluidr3-q8-v1'
 export function subscribeToneLoadProgress(listener: (value: ToneLoadProgress) => void) {
   listeners.add(listener)
   progress.forEach(listener)

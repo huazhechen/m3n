@@ -6,7 +6,7 @@ import { createSyntheticSoundFont } from './synthetic-soundfont'
 
 test.each(['synth', 'piano', 'harmonica', 'guitar', 'violin', 'flute'])('%s gains audible headroom above the previous default without changing samples', async tone => {
   await BasicSoundBank.isSF3DecoderReady
-  const bytes = tone === 'synth' ? new Uint8Array(createSyntheticSoundFont()) : readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q3.sf3`, import.meta.url))
+  const bytes = tone === 'synth' ? new Uint8Array(createSyntheticSoundFont()) : readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q8.sf3`, import.meta.url))
   const bank = SoundBankLoader.fromArrayBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
   const synth = new SpessaSynthProcessor(44100, { effectsEnabled: false })
   await synth.processorInitialized

@@ -1,6 +1,7 @@
 const {
-  readSetting, writeSetting, scoreDisplayDocument, readScore, layoutMiniScore, drawScorePage, scoreImageSize, compilePlayback, createAudioContext, createRealtimePlayer,
+  readSetting, writeSetting, scoreDisplayDocument, readScore, PLAYBACK_TONES, isPlaybackTone, compilePlayback, createAudioContext, createRealtimePlayer,
 } = require('../../shared/runtime')
+const { layoutMiniScore, drawScorePage, scoreImageSize } = require('./rendering')
 
 const clockLabel = seconds => {
   const whole = Math.max(0, Math.floor(seconds))
@@ -10,11 +11,16 @@ const clockLabel = seconds => {
 Page({
   data: {
     title: '乐谱', notation: 'staff', paged: true, keepAwake: true, wakeSupported: true, dynamicsEnabled: true, measureNumbers: false, showLyrics: true, hasLyrics: false, loading: true, error: '', pageIndex: 0, pageCount: 0,
+    tones: PLAYBACK_TONES, toneIndex: 1, toneLabel: '钢琴', audioError: '',
     canvasHeight: 1, playing: false, starting: false, exporting: false, position: '', duration: '',
   },
   onLoad({ slug }) {
     this.slug = slug
+    const savedTone = readSetting('m3n:playback-tone', 'piano')
+    const tone = isPlaybackTone(savedTone) ? savedTone : 'piano'
+    const toneIndex = PLAYBACK_TONES.findIndex(option => option.value === tone)
     this.setData({
+      toneIndex, toneLabel: PLAYBACK_TONES[toneIndex].label,
       notation: readSetting('m3n:notation-mode', 'staff') === 'movable' ? 'movable' : 'staff',
       paged: readSetting('m3n:render-mode', 'paged') !== 'continuous',
       keepAwake: readSetting('m3n:keep-awake', '1') === '1',
@@ -54,6 +60,7 @@ Page({
   onHide() { this.visible = false; this.pause(); this.releaseKeepAwake() },
   onUnload() {
     this.closed = true
+    this.playRequest = undefined
     this.releaseKeepAwake()
     this.cancelLayout?.()
     this.player?.destroy()
@@ -145,29 +152,39 @@ Page({
     this.player?.pause()
     if (this.data.playing || this.data.starting) this.setData({ playing: false, starting: false })
   },
+  chooseTone(event) {
+    const index = Number(event.detail.value)
+    const tone = PLAYBACK_TONES[index]
+    if (!tone || index === this.data.toneIndex) return
+    const restart = this.data.playing || this.data.starting
+    this.pause()
+    this.setData({ toneIndex: index, toneLabel: tone.label, audioError: '' })
+    writeSetting('m3n:playback-tone', tone.value)
+    if (restart) this.togglePlay()
+  },
   async togglePlay() {
     if (this.data.playing || this.data.starting) { this.pause(); return }
     const request = {}
     this.playRequest = request
-    this.setData({ starting: true })
+    this.setData({ starting: true, audioError: '' })
     try {
       this.performance ??= compilePlayback(this.document)
       this.player ??= createRealtimePlayer(this.performance, createAudioContext(), {
         onTime: (seconds, duration) => {
+          if (this.closed || !this.visible) return
           const position = clockLabel(seconds), end = clockLabel(duration)
           if (this.data.position !== position || this.data.duration !== end) this.setData({ position, duration: end })
         },
         dynamicsEnabled: () => this.data.dynamicsEnabled,
-        onEnded: () => this.setData({ playing: false, starting: false }),
+        onEnded: () => { if (!this.closed) this.setData({ playing: false, starting: false }) },
       })
-      const playing = await this.player.play()
+      const playing = await this.player.play(PLAYBACK_TONES[this.data.toneIndex].value)
       if (!this.closed && this.playRequest === request) this.setData({ playing, starting: false })
-    } catch {
+    } catch (error) {
       if (this.closed || this.playRequest !== request) return
       this.player?.destroy()
       this.player = undefined
-      this.setData({ playing: false, starting: false })
-      wx.showToast({ title: '音频启动失败', icon: 'none' })
+      this.setData({ playing: false, starting: false, audioError: error.message || '音频启动失败，请重试。' })
     }
   },
   async exportPng() {

@@ -9,7 +9,7 @@ import { PLAYBACK_TONES } from './tone-catalog'
 // Piano/guitar previously passed peak tests despite almost silent note bodies.
 test.each(PLAYBACK_TONES)('$label has an audible note body and sustain at full playback volume', async ({ value: tone }) => {
   await BasicSoundBank.isSF3DecoderReady
-  const data = tone === 'synth' ? createSyntheticSoundFont() : readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q3.sf3`, import.meta.url))
+  const data = tone === 'synth' ? createSyntheticSoundFont() : readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q8.sf3`, import.meta.url))
   const bank = SoundBankLoader.fromArrayBuffer(data instanceof ArrayBuffer ? data : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))
   const synth = new SpessaSynthProcessor(44100, { effectsEnabled: false })
   await synth.processorInitialized

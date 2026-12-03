@@ -98,7 +98,7 @@ export function buildMetronomeBeats(midi: BasicMIDI): MetronomeBeat[] {
 
 /** Schedules sampled percussion against an existing playback audio clock. */
 export class Metronome {
-  private timer = 0
+  private timer: ReturnType<typeof setTimeout> | undefined
   private nextBeatIndex = 0
   private anchorAudioTime = 0
   private anchorPlaybackTime = 0
@@ -145,8 +145,8 @@ export class Metronome {
   }
 
   stop() {
-    window.clearTimeout(this.timer)
-    this.timer = 0
+    clearTimeout(this.timer)
+    this.timer = undefined
     this.scheduled.forEach((source) => {
       source.disconnect()
       source.stop()
@@ -178,7 +178,7 @@ export class Metronome {
       this.nextBeatIndex += 1
       if (at >= now) this.click(beat.accent, at, beat.sound)
     }
-    if (this.nextBeatIndex < this.beats.length) this.timer = window.setTimeout(this.schedule, SCHEDULER_INTERVAL_MILLISECONDS)
+    if (this.nextBeatIndex < this.beats.length) this.timer = setTimeout(this.schedule, SCHEDULER_INTERVAL_MILLISECONDS)
   }
 
   private click(accent: boolean, at: number, sound?: 'sideStick') {
@@ -194,10 +194,10 @@ export class Metronome {
     const source = this.context.createBufferSource()
     source.buffer = buffer
     source.connect(this.destination)
-    source.addEventListener('ended', () => {
+    source.onended = () => {
       this.scheduled.delete(source)
       source.disconnect()
-    })
+    }
     this.scheduled.add(source)
     source.start(at)
     source.stop(at + buffer.duration)

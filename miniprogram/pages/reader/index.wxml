@@ -13,10 +13,15 @@
   <view class="controls">
     <button size="mini" disabled="{{loading || exporting}}" class="{{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
     <button size="mini" disabled="{{loading || exporting}}" class="{{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
+    <picker range="{{tones}}" range-key="label" value="{{toneIndex}}" bindchange="chooseTone" disabled="{{loading || !!error}}">
+      <button size="mini" disabled="{{loading || !!error}}">{{toneLabel}} ▾</button>
+    </picker>
     <button size="mini" disabled="{{loading || !!error}}" bindtap="togglePlay">{{playing || starting ? '暂停' : '播放'}}</button>
   </view>
   <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
   <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button size="mini" bindtap="retry">重试</button></view>
+  <view class="status" wx:if="{{starting}}">正在准备{{toneLabel}}播放…</view>
+  <view class="status" wx:if="{{audioError}}"><text>{{audioError}}</text><button size="mini" bindtap="togglePlay">重试播放</button></view>
   <view class="actions" wx:if="{{position}}"><text>{{position}} / {{duration}}</text></view>
   <canvas type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
   <view class="pagination" wx:if="{{pageCount > 1}}">

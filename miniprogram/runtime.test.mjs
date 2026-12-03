@@ -4,12 +4,23 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { gzipSync } from 'node:zlib'
 
+const rendering = readFileSync(new URL('./dist/pages/reader/rendering.js', import.meta.url), 'utf8')
 const runtime = readFileSync(new URL('./dist/shared/runtime.js', import.meta.url), 'utf8')
 
 function loadRuntime(wx, timers = {}) {
   const module = { exports: {} }
-  runInNewContext(runtime, { module, exports: module.exports, wx, setTimeout, ...timers })
-  return module.exports
+  const globals = { wx, console: { ...console, info() {}, group() {}, groupEnd() {}, groupCollapsed() {} }, ArrayBuffer, Uint8Array, WebAssembly: undefined, WXWebAssembly: {
+    Memory: WebAssembly.Memory,
+    Table: WebAssembly.Table,
+    instantiate(path, imports) {
+      assert.equal(path, 'shared/vorbis.wasm')
+      return WebAssembly.instantiate(readFileSync(new URL('./dist/' + path, import.meta.url)), imports)
+    },
+  }, setTimeout, clearTimeout, setInterval, clearInterval, ...timers }
+  runInNewContext(runtime, { module, exports: module.exports, ...globals })
+  const renderer = { exports: {} }
+  runInNewContext(rendering, { module: renderer, exports: renderer.exports, ...globals })
+  return { ...module.exports, ...renderer.exports }
 }
 
 test('library introduction persists dismissal and tolerates unavailable storage', () => {
@@ -83,7 +94,8 @@ test('native title menu avoids the capsule, navigates directly, and closes on hi
   navigation.goHome()
   assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back', '/pages/library/index', '/pages/library/index'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
-  assert.deepEqual(config.pages, ['pages/library/index', 'pages/reader/index', 'pages/metronome/index', 'pages/scales/index'])
+  assert.deepEqual(config.pages, ['pages/library/index', 'pages/metronome/index', 'pages/scales/index'])
+  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }])
 })
 
 test('reads compressed catalog sources and draws both notations with Canvas and no DOM', async () => {
@@ -162,53 +174,99 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   }
 })
 
-test('cancels pending audio startup and resumes a sustained note from the paused position', async () => {
+function nativeAudio() {
+  const processors = []
+  const hits = []
+  const parameter = () => ({ value: 0, setTargetAtTime() {} })
+  const node = () => ({ connect() {}, disconnect() {} })
+  const audio = {
+    currentTime: 0, sampleRate: 44100, destination: {}, closes: 0, hits,
+    resume: async () => {}, close: async () => { audio.closes++ },
+    createGain: () => ({ ...node(), gain: parameter() }),
+    createBiquadFilter: () => ({ ...node(), frequency: parameter(), Q: parameter() }),
+    createDynamicsCompressor: () => ({ ...node(), threshold: parameter(), knee: parameter(), ratio: parameter(), attack: parameter(), release: parameter() }),
+    createBuffer: (_channels, length, rate) => {
+      const data = new Float32Array(length)
+      return { duration: length / rate, getChannelData: () => data }
+    },
+    createBufferSource: () => {
+      const source = { ...node(), buffer: null, start() { hits.push(source.buffer) }, stop() {} }
+      return source
+    },
+    createScriptProcessor: () => { const processor = node(); processors.push(processor); return processor },
+    render() {
+      const left = new Float32Array(1024), right = new Float32Array(1024)
+      const buffer = { getChannelData: channel => channel === 0 ? left : right }
+      processors[0].onaudioprocess({ outputBuffer: buffer })
+      const output = [new Float32Array(1024), new Float32Array(1024)]
+      processors[1].onaudioprocess({ inputBuffer: buffer, outputBuffer: { getChannelData: channel => output[channel] } })
+      audio.currentTime += 1024 / audio.sampleRate
+      return output
+    },
+  }
+  return audio
+}
+
+test('shared synthesis uses WXWebAssembly, cancels startup, resumes notes and drains output', async () => {
   const intervals = new Set()
   const api = loadRuntime({}, {
     setInterval: callback => { intervals.add(callback); return callback },
     clearInterval: callback => intervals.delete(callback),
   })
-  const starts = []
+  const audio = nativeAudio()
   let resume
-  let closes = 0
+  audio.resume = () => new Promise(resolve => { resume = resolve })
   let ended = 0
-  const audio = {
-    currentTime: 0,
-    destination: {},
-    resume: () => new Promise(resolve => { resume = resolve }),
-    close: () => { closes++ },
-    createGain: () => ({ connect() {}, disconnect() {}, gain: {
-      setValueAtTime() {}, linearRampToValueAtTime() {},
-    } }),
-    createOscillator: () => ({ frequency: {}, connect() {}, disconnect() {}, start: time => starts.push(time), stop() {} }),
-  }
+  let position = 0
+  let dynamics = false
   const player = api.createRealtimePlayer({
-    notes: [{ start: 0, end: 2, pitch: 69, velocity: 96 }],
-    tempos: [{ beat: 0, qpm: 120 }, { beat: 1, qpm: 60 }],
-    beats: 2,
-  }, audio, { onTime() {}, onEnded() { ended++ } })
-  const cancelled = player.play()
+    notes: [{ channel: 0, start: 0, end: 2, pitch: 69, velocity: 96 },
+      { channel: 9, start: 0, end: .25, pitch: 37, velocity: 96 }],
+    meters: [{ beat: 0, count: 4, unit: 4 }],
+    tempos: [{ beat: 0, qpm: 120 }, { beat: 1, qpm: 60 }], beats: 2,
+  }, audio, { onTime: seconds => { position = seconds }, onEnded() { ended++ }, dynamicsEnabled: () => dynamics })
+  const cancelled = player.play('synth')
   player.pause()
   resume()
   assert.equal(await cancelled, false)
-  assert.equal(starts.length, 0)
-
-  const first = player.play()
+  assert.equal(intervals.size, 0)
+  const first = player.play('synth')
   resume()
   assert.equal(await first, true)
-  assert.equal(starts.length, 1)
-  audio.currentTime = .6
+  assert.equal(audio.hits.length, 1)
+  const hit = audio.hits[0].getChannelData(0)
+  assert.ok(hit.every(Number.isFinite) && hit.some(value => value !== 0))
+  let energy = 0
+  function render(count) {
+    for (let block = 0; block < count; block++) {
+      for (const samples of audio.render()) {
+        assert.ok(samples.every(Number.isFinite))
+        assert.ok(samples.every(value => Math.abs(value) <= .94001))
+        energy += samples.reduce((sum, value) => sum + value * value, 0)
+      }
+      for (const tick of intervals) tick()
+    }
+  }
+  render(20)
+  assert.ok(energy > .001)
+  const pausedAt = position
   player.pause()
-  const resumed = player.play()
+  assert.equal(intervals.size, 0)
+  dynamics = true
+  const resumed = player.play('synth')
   resume()
   assert.equal(await resumed, true)
-  assert.equal(starts.length, 2)
-  audio.currentTime = 1.65
-  for (const tick of intervals) tick()
+  const previousEnergy = energy
+  render(10)
+  assert.ok(position > pausedAt && position < 1)
+  assert.ok(energy > previousEnergy + .001)
+  render(180)
   assert.equal(ended, 1)
   assert.equal(intervals.size, 0)
   player.destroy()
-  assert.equal(closes, 1)
+  player.destroy()
+  assert.equal(audio.closes, 1)
+  assert.equal(await player.play('synth'), false)
 })
 
 test('native library shares categories and favorite groups, persists stars and keeps search results ordered', async () => {
@@ -307,4 +365,57 @@ test('native metronome schedules silent beats, updates accents without stopping 
   assert.equal(player.elapsedSeconds, elapsed)
   assert.equal(intervals.size, 0)
   player.destroy()
+})
+
+
+test('all five shared SF3 resources decode through WXWebAssembly and produce native sampled audio', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('./cloud-assets/manifest.json', import.meta.url), 'utf8'))
+  const files = new Map(Object.values(manifest).map(asset => [
+    '/local/m3n-tone-' + asset.file.slice('audio/'.length),
+    readFileSync(new URL('./cloud-assets/' + asset.file, import.meta.url)),
+  ]))
+  for (const [tone, asset] of Object.entries(manifest)) {
+    assert.deepEqual(readFileSync(new URL('./cloud-assets/' + asset.file, import.meta.url)),
+      readFileSync(new URL('../packages/score-renderer/vendor/soundfonts/FluidR3-' + tone + '-q8.sf3', import.meta.url)))
+  }
+  const api = loadRuntime({
+    env: { USER_DATA_PATH: '/local' },
+    getFileSystemManager: () => ({
+      readFileSync(path) { const value = files.get(path); if (!value) throw new Error('ENOENT'); return Uint8Array.from(value).buffer },
+      unlinkSync(path) { files.delete(path) },
+    }),
+  }, { setInterval: () => 1, clearInterval() {} })
+  for (const tone of Object.keys(manifest)) {
+    const audio = nativeAudio()
+    const player = api.createRealtimePlayer({
+      notes: [{ channel: 0, start: 0, end: 1, pitch: 69, velocity: 96 }],
+      meters: [{ beat: 0, count: 4, unit: 4 }], tempos: [{ beat: 0, qpm: 120 }], beats: 1,
+    }, audio, { onTime() {}, onEnded() {} })
+    try {
+      assert.equal(await player.play(tone), true)
+      let energy = 0
+      for (let block = 0; block < 20; block++) for (const samples of audio.render()) {
+        assert.ok(samples.every(Number.isFinite), tone)
+        energy += samples.reduce((sum, value) => sum + value * value, 0)
+      }
+      assert.ok(energy > .001, tone)
+    } finally { player.destroy() }
+  }
+})
+
+
+test('a packaged decoder failure reports an audio error while the library remains usable', async () => {
+  const api = loadRuntime({}, { WXWebAssembly: {
+    Memory: WebAssembly.Memory, Table: WebAssembly.Table,
+    instantiate: async () => { throw new Error('package read failed') },
+  } })
+  assert.equal(typeof api.searchCatalog, 'function')
+  const audio = nativeAudio()
+  const player = api.createRealtimePlayer({
+    notes: [{ channel: 0, start: 0, end: 1, pitch: 60, velocity: 96 }],
+    meters: [{ beat: 0, count: 4, unit: 4 }], tempos: [{ beat: 0, qpm: 120 }], beats: 1,
+  }, audio, { onTime() {}, onEnded() {} })
+  try { await assert.rejects(player.play('synth'), /音频解码器加载失败/) }
+  finally { player.destroy() }
+  assert.equal(audio.closes, 1)
 })

@@ -22,7 +22,7 @@ test('all six tones have useful listening levels, preserved dynamics and bounded
       const path = new URL(route.request().url()).pathname
       if (path === '/bundle.js') return route.fulfill({ path: join(directory, 'bundle.js'), contentType: 'text/javascript' })
       const bank = /^\/banks\/(piano|harmonica|guitar|violin|flute)\.sf3$/.exec(path)?.[1]
-      if (bank) return route.fulfill({ path: join(root, `packages/score-renderer/vendor/soundfonts/FluidR3-${bank}-q3.sf3`), contentType: 'application/octet-stream' })
+      if (bank) return route.fulfill({ path: join(root, `packages/score-renderer/vendor/soundfonts/FluidR3-${bank}-q8.sf3`), contentType: 'application/octet-stream' })
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Audio audit</title>' })
     })
     await page.goto('http://audio.local/')

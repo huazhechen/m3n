@@ -1,7 +1,6 @@
 {
   "pages": [
     "pages/library/index",
-    "pages/reader/index",
     "pages/metronome/index",
     "pages/scales/index"
   ],
@@ -12,5 +11,13 @@
     "backgroundColor": "#f6f4ef"
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "subPackages": [
+    {
+      "root": "pages/reader",
+      "pages": [
+        "index"
+      ]
+    }
+  ]
 }

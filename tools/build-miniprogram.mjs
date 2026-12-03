@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { buildMiniAudio } from './miniprogram-audio.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const source = resolve(root, 'miniprogram')
@@ -10,10 +11,19 @@ mkdirSync(output, { recursive: true })
 for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
+const audioManifest = await buildMiniAudio(root)
+const cloudConfig = JSON.parse(readFileSync(resolve(source, 'cloud.config.json'), 'utf8'))
+const cloud = {
+  env: process.env.M3N_WECHAT_CLOUD_ENV ?? cloudConfig.env,
+  storageRoot: process.env.M3N_WECHAT_AUDIO_ROOT ?? cloudConfig.storageRoot,
+}
+if (Boolean(cloud.env) !== Boolean(cloud.storageRoot) || cloud.storageRoot && !/^cloud:\/\/[^/]+(?:\/[^?#]*)?$/.test(cloud.storageRoot)) {
+  throw new Error('云音源需同时配置环境 ID 与 cloud:// 开头的存储根路径。')
+}
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-await build({
-  entryPoints: [resolve(source, 'runtime.ts')],
-  outfile: resolve(output, 'shared/runtime.js'),
+for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) await build({
+  entryPoints: [resolve(source, entry)],
+  outfile: resolve(output, target),
   bundle: true,
   platform: 'browser',
   format: 'cjs',
@@ -22,6 +32,48 @@ await build({
   legalComments: 'none',
   inject: [resolve(source, 'platform-clock.ts')],
   plugins: [{
+    name: 'mini-program-sf3-audio',
+    setup(api) {
+      api.onResolve({ filter: /^m3n-mini-audio$/ }, () => ({ path: 'assets', namespace: 'mini-audio' }))
+      api.onLoad({ filter: /.*/, namespace: 'mini-audio' }, () => ({
+        loader: 'js', contents: `export const cloud = ${JSON.stringify(cloud)}; export const manifest = ${JSON.stringify(audioManifest)};`,
+      }))
+      api.onLoad({ filter: /[/]spessasynth_core[/]dist[/]index\.js$/ }, ({ path }) => {
+        let source = readFileSync(path, 'utf8')
+        const start = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_sync.min.js')
+        const end = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_wrapper.ts', start)
+        if (start < 0 || end < start) throw new Error('SpessaSynth 解码器结构已变更，请检查 WXWebAssembly 适配。')
+        let decoder = source.slice(start, end)
+        const binary = /Uint8Array\.from\(atob\("([A-Za-z0-9+/=]+)"\), function\(A\) \{\s*return A\.charCodeAt\(0\);\s*\}\)/
+        const match = decoder.match(binary)
+        if (!match) throw new Error('SpessaSynth Vorbis WASM 未找到。')
+        mkdirSync(resolve(output, 'shared'), { recursive: true })
+        writeFileSync(resolve(output, 'shared/vorbis.wasm'), Buffer.from(match[1], 'base64'))
+        // WeChat accepts a code-package path, while the browser accepts bytes.
+        decoder = decoder.replace(binary, 'new Uint8Array(0)')
+        const replace = (before, after) => {
+          if (!decoder.includes(before)) throw new Error('SpessaSynth Vorbis 初始化结构已变更。')
+          decoder = decoder.replace(before, after)
+        }
+        replace('let isReady = !1, readySolver;', 'let isReady = !1, readySolver, readyReject;')
+        replace('new Promise((A) => readySolver = A);', `new Promise((resolve, reject) => { readySolver = resolve; readyReject = reject; });
+          stbvorbis.isInitialized.catch(() => {});`)
+        replace('(function() {', '(function() { try {')
+        const close = decoder.lastIndexOf('})();')
+        decoder = decoder.slice(0, close) + '} catch (error) { readyReject(error); }' + decoder.slice(close)
+        decoder = decoder.replace(/\bWebAssembly\b/g, 'WXWebAssembly')
+        replace('WXWebAssembly.instantiate(A, E)', 'WXWebAssembly.instantiate("shared/vorbis.wasm", E)')
+        replace('H("failed to asynchronously prepare wasm: " + A), IE(A);',
+          'readyReject(new Error("音频解码器加载失败，请重新进入小程序。", { cause: A }));')
+        source = source.slice(0, start) + decoder + source.slice(end)
+        // Core logs readiness with a second promise. Handle decoder failures there too.
+        const logReady = /this\.processorInitialized\.then\(\(\) => \{\s*SpessaLog\.info\([^\n]+\);\s*\}\);/
+        if (!logReady.test(source)) throw new Error('SpessaSynth 就绪回调结构已变更。')
+        source = source.replace(logReady, text => text.replace('});', '}, () => {});'))
+        return { loader: 'js', contents: source }
+      })
+    },
+  }, {
     name: 'mini-program-font-data',
     setup(api) {
       // Browser font URLs are only used by the browser platform. The native
@@ -44,10 +96,19 @@ mkdirSync(licenseDirectory, { recursive: true })
 for (const font of ['barlow', 'bravura']) {
   writeFileSync(resolve(licenseDirectory, `${font}.txt`), readFileSync(resolve(root, 'public/licenses', font, 'LICENSE.txt')))
 }
-const files = readdirSync(output, { recursive: true })
-const bytes = files.reduce((total, file) => {
+for (const [name, path] of [['spessasynth', 'node_modules/spessasynth_core/LICENSE'], ['fluidr3', 'public/licenses/fluidr3/LICENSE.txt']]) {
+  writeFileSync(resolve(licenseDirectory, `${name}.txt`), readFileSync(resolve(root, path)))
+}
+const readerRoot = 'pages/reader/'
+let mainBytes = 0
+let readerBytes = 0
+for (const file of readdirSync(output, { recursive: true })) {
   const stats = statSync(resolve(output, file))
-  return total + (stats.isFile() ? stats.size : 0)
-}, 0)
-if (bytes > 2 * 1024 * 1024) throw new Error(`微信小程序主包超过 2 MiB（${bytes} 字节）。`)
-console.log(`微信小程序已构建到 miniprogram/dist（${bytes} 字节）。`)
+  if (!stats.isFile()) continue
+  if (file.startsWith(readerRoot)) readerBytes += stats.size
+  else mainBytes += stats.size
+}
+for (const [name, bytes] of [['主包', mainBytes], ['阅读分包', readerBytes]]) {
+  if (bytes > 2 * 1024 * 1024) throw new Error(`微信小程序${name}超过 2 MiB（${bytes} 字节）。`)
+}
+console.log(`微信小程序已构建到 miniprogram/dist（主包 ${mainBytes} 字节，阅读分包 ${readerBytes} 字节）。`)

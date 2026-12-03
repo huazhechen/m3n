@@ -42,3 +42,6 @@ playwright-report/
 
 # Local publication retention state (persist with dist between builds).
 /dist.asset-history.json*
+
+# Generated Cloud Storage audio resources
+/miniprogram/cloud-assets/

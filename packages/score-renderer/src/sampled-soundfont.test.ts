@@ -5,7 +5,7 @@ import { BasicSoundBank, SoundBankLoader, SpessaSynthProcessor } from 'spessasyn
 const samples = { piano: 40, harmonica: 16, guitar: 10, violin: 28, flute: 18 }
 test.each(Object.entries(samples))('FluidR3 %s keeps compressed samples, loops and a Program 0 preset', async (tone, count) => {
   await BasicSoundBank.isSF3DecoderReady
-  const data = readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q3.sf3`, import.meta.url))
+  const data = readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q8.sf3`, import.meta.url))
   const bank = SoundBankLoader.fromArrayBuffer(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))
   expect(bank.presets).toHaveLength(1)
   expect(bank.presets[0].program).toBe(0)

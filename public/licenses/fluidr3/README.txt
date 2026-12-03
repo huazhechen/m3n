@@ -6,11 +6,11 @@ License reference:
 https://sources.debian.org/data/main/f/fluid-soundfont/3.1-5/debian/copyright
 
 This project extracts GM Programs 0, 22, 25, 40 and 73, compresses each original
-sample with Ogg Vorbis quality 3, and maps each standalone preset to Program 0.
+sample with Ogg Vorbis quality 8, and maps each standalone preset to Program 0.
 Original sample rates, stereo/pan layout, key/velocity zones, envelopes and loops
 are retained. No recordings are taken from the modified FluidR3Mono bank.
 
-Rebuild: tools/measure-fluidr3-tones.mts, tools/prepare-fluidr3-playback.mts.
+Rebuild: npm run download:fluidr3, then node --import tsx tools/prepare-fluidr3-playback.mts.
 
 Metronome hits are rendered from the original Standard drum kit: MIDI key 75
 (Claves) for strong beats and key 76 (High Wood Block) for weak beats.

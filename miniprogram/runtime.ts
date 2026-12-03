@@ -57,9 +57,7 @@ export async function readScore(slug: string) {
   return analyzeM3N(source).score
 }
 
-export { layoutMiniScore, drawScorePage, scoreImageSize } from './canvas-score.js'
-
-export { createRealtimePlayer, createPracticeMetronome } from './audio.js'
+export { createRealtimePlayer, createPracticeMetronome, PLAYBACK_TONES, isPlaybackTone } from './audio.js'
 export function compilePlayback(document: ScoreDocument) { return compileScorePerformance(document) }
 export function createAudioContext() {
   if (typeof wx.createWebAudioContext !== 'function') throw new Error('当前微信版本不支持音频播放。')
