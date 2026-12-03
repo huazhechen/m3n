@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
 /** Shared progress presentation, including inside an existing export dialog. */
@@ -41,7 +41,8 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 /** Register resources here so source, render and audio stages share one modal. */
 export function ResourceLoadingDialog(props: LoadingTask) {
   const id = useId()
-  useEffect(() => {
+  // Publish the phase before paint so synchronous layout cannot leave stale text visible.
+  useLayoutEffect(() => {
     if (props.active === false) tasks.delete(id)
     else tasks.set(id, props)
     publish()
