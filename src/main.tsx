@@ -7,10 +7,8 @@ import { preloadInitialRoute } from './app-routes'
 import { initializeCatalog, presetScores, preparePresetScores } from './lib/samples'
 import { readNotationMode } from './lib/renderer-settings'
 import { initializeStandaloneSafeArea } from './lib/standalone-safe-area'
-import { registerOfflineSupport } from './lib/offline-support'
 
 initializeStandaloneSafeArea()
-void registerOfflineSupport()
 const catalogReady = initializeCatalog()
 const pageReady = preloadInitialRoute(location, import.meta.env.BASE_URL)
 const route = location.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, '').length)
