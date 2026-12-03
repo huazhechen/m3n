@@ -29,7 +29,7 @@ export type PreparedWidthCandidate = {
 }
 export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<PreparedWidthCandidate>
 export type WidthSearchOptions = {
-  signal?: AbortSignal; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
+  signal?: { throwIfAborted(): void }; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
   onBest?: (measurement: WidthMeasurement) => void
   verify?: (width: number, measurement: WidthMeasurement) => MaybePromise<Partial<WidthMeasurement>>
 }
@@ -117,7 +117,7 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
  * Heuristics choose order only; every omitted width needs its own proof. */
-async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure, onBest }: { signal?: AbortSignal; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth; onBest?: WidthSearchOptions['onBest'] }): Promise<WidthSearchResult> {
+async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure, onBest }: { signal?: { throwIfAborted(): void }; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth; onBest?: WidthSearchOptions['onBest'] }): Promise<WidthSearchResult> {
   const pending: PendingWidth[] = [], candidates: WidthCandidate[] = [], skippedWidths: number[] = []
   let best: WidthMeasurement | null = null, requests = 0
   const bound = () => best ? { width: best.width, quality: scoreWidthQuality(best) } : undefined

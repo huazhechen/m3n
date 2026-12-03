@@ -11,7 +11,6 @@ import { PlaybackSpeedControl } from './PlaybackSpeedControl'
 import { ReaderHeaderControls, ReaderSettings } from './ReaderSettings'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
-import { useCachedPlaybackTones } from '../hooks/useCachedPlaybackTones'
 
 type ScoreControlsProps = {
   playbackOnly?: boolean
@@ -60,7 +59,6 @@ type ScoreControlsProps = {
 }
 
 export function ScoreControls(props: ScoreControlsProps) {
-  const { online, cached, refresh: refreshCachedTones } = useCachedPlaybackTones()
   const notationDialogRef = useRef<HTMLDialogElement>(null)
   const notationTitleId = useId()
   const notationLabel = NOTATION_MODES.find(mode => mode.value === props.notationMode)!.label
@@ -115,7 +113,7 @@ export function ScoreControls(props: ScoreControlsProps) {
     }}>
       <div className="transpose-dialog-header"><h2 id={toneTitleId}>选择音色</h2><button type="button" className="control-button" aria-label="关闭音色选择" onClick={() => toneDialogRef.current?.close()}>×</button></div>
       <div className="tone-options">
-        {PLAYBACK_TONES.map(tone => <button key={tone.value} type="button" className="control-button" disabled={!online && !cached.includes(tone.value)} title={!online && !cached.includes(tone.value) ? '此音色尚未缓存，联网后可使用' : tone.label} aria-pressed={tone.value === props.tone} onClick={() => {
+        {PLAYBACK_TONES.map(tone => <button key={tone.value} type="button" className="control-button" title={tone.label} aria-pressed={tone.value === props.tone} onClick={() => {
           toneDialogRef.current?.close()
           if (tone.value !== props.tone) props.onToneChange(tone.value)
         }}><ScoreControlIcon name={tone.value} /><span>{tone.label}</span></button>)}
@@ -165,7 +163,6 @@ export function ScoreControls(props: ScoreControlsProps) {
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
         </button>
       <button type="button" aria-label={`选择音色，当前${selectedTone.label}`} aria-haspopup="dialog" aria-busy={props.toneLoading || undefined} title="选择音色" className="control-button tone-selector" onClick={() => {
-        refreshCachedTones()
         toneDialogRef.current?.showModal()
         toneDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
       }}>

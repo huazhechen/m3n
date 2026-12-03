@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NavActionIcon, TopNav } from '../components/TopNav'
 import { getWorks, type Work } from '../lib/works'
-import { matchesScoreSearch } from '../lib/score-search'
-import { sortScoresByModifiedTime, sortScoresByTitle } from '../lib/score-order'
+import { matchesScoreSearch } from '@m3n/score-core/library'
+import { sortScoresByModifiedTime, sortScoresByTitle } from '@m3n/score-core/library'
 
 export function WorksPage() {
   const [works, setWorks] = useState<Work[] | null>(null)

@@ -1,8 +1,8 @@
 import type { LibraryResourceOptions, LibraryResourceProgress } from '../lib/library-resources'
 import { useEffect, useState } from 'react'
-import { isLocalScoreId, loadLocalScore } from '../lib/local-scores'
+import { loadLocalScore } from '../lib/local-scores'
 import { loadPresetScore, presetScores, preparePresetScores } from '../lib/samples'
-import { loadSharedScore } from '../lib/shared-scores'
+import { readScoreSource } from '@m3n/score-core/library'
 
 type ScoreSourceState = {
   id: string | undefined
@@ -13,10 +13,14 @@ type ScoreSourceState = {
 
 export async function loadScoreSource(id: string, collection: 'scores' | 'works' = 'scores', options: LibraryResourceOptions = {}): Promise<string | null> {
   if (collection === 'works') return (await import('../lib/works')).loadWorkScore(id)
-  if (!isLocalScoreId(id) && presetScores.some(score => score.slug === id)) await preparePresetScores({ ...options, sourcesOnly: true })
-  if (isLocalScoreId(id)) return loadLocalScore(id)?.source ?? null
-  if (presetScores.some(score => score.slug === id)) return loadPresetScore(id)
-  return (await loadSharedScore(id))?.source ?? null
+  return readScoreSource(id, {
+    has: slug => presetScores.some(score => score.slug === slug),
+    read: async slug => {
+      await preparePresetScores(options)
+      return loadPresetScore(slug)
+    },
+    local: loadLocalScore,
+  })
 }
 
 /** Resolves all score origins with one lifecycle and never displays the previous route's score. */

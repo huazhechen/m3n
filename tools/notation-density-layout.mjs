@@ -1,5 +1,4 @@
 import { selectBestWidth } from '@m3n/numbered-notation/layout'
-import { vectorScorePdf } from '../packages/score-renderer/src/score-pdf.ts'
 import { createSvgInkMeasurer } from '@m3n/numbered-notation/audit'
 import { analyzeM3N, A4_CONTENT_WIDTH_MM } from '@m3n/notation'
 import { prepareNumberedNotationFonts, SCORE_NUMBER_FONT, SCORE_TEXT_FONT, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
@@ -9,14 +8,14 @@ import { prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureStaffWidth } from '@m3n/score-renderer/staff-measurement'
 
 /** Compare the same written source and physical page width, without auto-width. */
-export async function compare(source, width, { auditLayout = true, staffMusic = scoreLayoutConfig.staff.music, includeSvg = false, profile = false, includePdf = false, coreGap } = {}) {
+export async function compare(source, width, { auditLayout = true, staffMusic = scoreLayoutConfig.staff.music, includeSvg = false, profile = false, coreGap } = {}) {
   const original = scoreLayoutConfig.staff.music
   scoreLayoutConfig.staff.space = (staffMusic) / 4
-  try { return await compareAtSize(source, width, auditLayout, includeSvg, profile, includePdf, coreGap) }
+  try { return await compareAtSize(source, width, auditLayout, includeSvg, profile, coreGap) }
   finally { scoreLayoutConfig.staff.space = (original) / 4 }
 }
 
-async function compareAtSize(source, width, auditLayout, includeSvg, profile, includePdf, coreGap) {
+async function compareAtSize(source, width, auditLayout, includeSvg, profile, coreGap) {
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
@@ -42,20 +41,7 @@ async function compareAtSize(source, width, auditLayout, includeSvg, profile, in
     lineDensityVariation: candidate.lineDensityVariation, lastLineSlack: candidate.lastLineSlack, lineStretchPenalty: candidate.lineStretchPenalty,
     naturalHeight, outside: candidate.outside, overlaps: candidate.overlaps,
   })
-  const pdf = {}
-  if (includePdf) {
-    const host = document.createElement('div')
-    for (const notation of ['numbered', 'staff']) {
-      const pages = notation === 'staff' ? render(true) : numbered.prepared.renderPaged().map(markup => {
-        host.innerHTML = markup
-        return host.firstElementChild
-      })
-      const blob = await vectorScorePdf(pages)
-      pdf[notation] = [...new Uint8Array(await blob.arrayBuffer())]
-    }
-  }
   return {
-    ...(includePdf ? { pdf } : {}),
     ...(includeSvg ? { svg: { numbered: numbered.prepared.renderContinuous().join(''), staff: render(false).map(svg => svg.outerHTML).join('') } } : {}),
     readability: { lyricEmMm: scoreLayoutConfig.lyrics.fontSize * mmPerPx,
       lyricInkMm: inkHeight(SCORE_TEXT_FONT, scoreLayoutConfig.lyrics.fontSize, '春'),

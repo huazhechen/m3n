@@ -2,7 +2,6 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { NotationEditor } from '../components/NotationEditor'
 import { TopNav } from '../components/TopNav'
 import { isLocalScoreId, saveLocalScore } from '../lib/local-scores'
-import { submitScore } from '../lib/shared-scores'
 import { useScoreSource } from '../hooks/useScoreSource'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 
@@ -26,10 +25,6 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
         onBrowse={async (source) => {
           const local = saveLocalScore(source, Date.now(), collection === 'scores' && isLocalScoreId(scoreId) ? scoreId : undefined)
           navigate(`/scores/${local.id}`)
-        }}
-        onSubmit={async (source) => {
-        const id = await submitScore(source)
-        navigate(`/scores/${id}`)
         }}
       />
     </main>

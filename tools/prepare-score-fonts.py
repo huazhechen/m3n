@@ -18,13 +18,13 @@ cache.mkdir(parents=True, exist_ok=True)
 # This offline conversion is an intermediate, never a browser fallback asset.
 full = cache / 'source.ttf'
 fingerprint_file = cache / 'source.sha256'
-source_hash = hashlib.sha256(source.read_bytes() + (root / 'tools/subset-builtin-pdf-font.py').read_bytes()).hexdigest()
+source_hash = hashlib.sha256(source.read_bytes() + (root / 'tools/subset-score-font.py').read_bytes()).hexdigest()
 if not full.exists() or not fingerprint_file.exists() or fingerprint_file.read_text() != source_hash:
     with TTFont(source, recalcTimestamp=False) as font:
         characters = ''.join(chr(c) for c in font.getBestCmap())
     text_file = cache / 'source-characters.txt'
     text_file.write_text(characters, encoding='utf-8')
-    subprocess.run([sys.executable, str(root / 'tools/subset-builtin-pdf-font.py'), str(source), str(text_file), str(full)], check=True)
+    subprocess.run([sys.executable, str(root / 'tools/subset-score-font.py'), str(source), str(text_file), str(full)], check=True)
     fingerprint_file.write_text(source_hash)
 
 labels = '演唱作词作曲编音域：→演奏顺序：目录–https://score.cheesefans.com/' + ''.join(chr(c) for c in range(32, 127))
@@ -63,7 +63,7 @@ f.save(assets / web_file)
 latin.append(dict(file=file, web_file=web_file, weight=500, style='normal', characters=''.join(chr(c) for c in TTFont(assets / file).getBestCmap())))
 bravura = TTFont(assets / 'Bravura.woff2', recalcTimestamp=False)
 # fontkit can read WOFF2 outlines, but its TrueType subset writer loses the
-# transformed glyf data. Export the equivalent uncompressed face for PDF;
+# transformed glyf data. Export the equivalent uncompressed face for design metrics;
 # browser faces embed the original WOFF2 in the rendering library.
 bravura.flavor = None
 # Its short-loca subset writer also assumes even glyph offsets. Preserve the
@@ -124,7 +124,7 @@ for path in assets.glob('BarlowSemiCondensed-*.woff2'):
     if path.name != web_file: path.unlink()
 
 input_paths = [path for group in paths.values() for path in group]
-input_paths += [plan_path, Path(__file__), source, root / 'tools/subset-builtin-pdf-font.py',
+input_paths += [plan_path, Path(__file__), source, root / 'tools/subset-score-font.py',
                 assets / 'Bravura.woff2', root / 'packages/numbered-notation/src/font-data.ts']
 inputs = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(input_paths)}
 fonts = []

@@ -1,7 +1,7 @@
 import { inkOverlapPairs } from './ink-overlap-pairs.mjs'
 import { createSvgInkMeasurer } from './svg-ink-bounds.mjs'
 
-/** Inspect painted SVG in a mounted browser DOM, shared by both PDF paths. */
+/** Inspect painted SVG in a mounted browser DOM. */
 export function inspectScorePages(pages, timings = {}) {
   const outside = [], overlaps = []
   const ink = createSvgInkMeasurer()

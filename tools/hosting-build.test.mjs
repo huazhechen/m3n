@@ -49,12 +49,7 @@ test('hashed JavaScript stays stable while the public library and unlisted works
     assert.ok(Object.keys(before.js).some(file => /^deferred-[\w-]+\.js$/.test(file)))
     assert.ok(Object.values(before.js).join('').includes('/score/works-catalog.json'))
     assert.deepEqual(before.works, [])
-    const packedFonts = await readFile(join(output, before.catalog.bundles.fonts.url.slice('/score/'.length)))
-    assert.equal(packedFonts.length, before.catalog.bundles.fonts.bytes)
-    const fonts = gunzipSync(packedFonts), indexLength = fonts.readUInt32LE(0)
-    const index = JSON.parse(fonts.subarray(4, 4 + indexLength))
-    assert.deepEqual(index.map(font => font.file), ['BarlowSemiCondensed-Medium.ttf', 'NotoSansSC-library.ttf', 'Bravura.ttf'])
-    assert.ok(index.every(font => fonts.readUInt32BE(4 + indexLength + font.offset) === 0x00010000))
+    assert.equal(before.catalog.bundles.fonts, undefined)
 
     const source = '{title="Private work"}{key=C#}{4/4}\nN: 1 2 3 4 |||'
     await writeFile(workPath, source)
@@ -70,7 +65,6 @@ test('hashed JavaScript stays stable while the public library and unlisted works
     assert.deepEqual(edited.js, before.js)
     assert.notEqual(edited.works[0].sourceUrl, withWork.works[0].sourceUrl)
     assert.notEqual(edited.catalog.bundles.sources.url, before.catalog.bundles.sources.url)
-    assert.equal(edited.catalog.bundles.fonts.url, before.catalog.bundles.fonts.url)
     await writeFile(join(root, 'src/scores/two.m3n'), '{title="Two"}\n{1=C}\n{4/4}\n1 1 1 1 |||\n')
     await writeFile(join(root, 'config/scorebook/library-categories.json'), '[{"id":"new","title":"New category","files":["two.m3n"]}]')
     await writeFile(join(root, 'config/scorebook/editorial-plan.json'), '{"title":"Book revised","entries":[]}')
@@ -78,7 +72,6 @@ test('hashed JavaScript stays stable while the public library and unlisted works
     assert.deepEqual(added.js, before.js)
     assert.equal(added.catalog.scores.length, 2)
     assert.notEqual(added.catalog.bundles.sources.url, edited.catalog.bundles.sources.url)
-    assert.equal(added.catalog.pdfFontUrl, undefined)
     assert.equal(added.catalog.plan, undefined)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

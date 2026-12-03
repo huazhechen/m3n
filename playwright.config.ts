@@ -19,7 +19,7 @@ export default defineConfig({
     browserName,
     launchOptions: browserName === 'chromium' ? chromiumLaunchOptions({ heapMb: lowMemory ? 256 : 384, lowMemory }) : undefined,
     headless: true,
-    // Network-failure tests exercise HTTP directly; offline.spec opts into SW.
+    // Network-failure tests exercise HTTP directly.
     serviceWorkers: 'block',
     screenshot: 'only-on-failure',
   },

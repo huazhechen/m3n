@@ -28,14 +28,14 @@ npm run prepare:scores
 | `BarlowSemiCondensed-Medium.ttf` | 共用西文和数字。 |
 | `Bravura.ttf` | 共用音乐字形。 |
 
-中文字体覆盖所属类别的谱源及固定谱头文字。清单记录谱源、装订配置、生成器及上游字体的输入摘要，以及输出字符覆盖、长度和 SHA-256。西文及音乐字体同时保留同源 WOFF2，并生成 `display-font-data.ts`，供渲染库内嵌使用；归档 TTF 供 PDF 排版与字体嵌入使用。生产构建校验内嵌字节与 WOFF2 一致。
+中文字体覆盖所属类别的谱源及固定谱头文字。清单记录谱源、装订配置、生成器及上游字体的输入摘要，以及输出字符覆盖、长度和 SHA-256。西文及音乐字体同时保留同源 WOFF2，并生成 `display-font-data.ts`，供渲染库内嵌使用；归档 TTF 供设计度量和布局审计使用。生产构建校验内嵌字节与 WOFF2 一致。
 
 `prepare:scores` 同时更新从分发 Bravura 提取的五线谱字形度量，以及 `config/score-artifacts.json` 中的谱源、排版依赖和字体摘要。新增、删除或修改乐谱会更新受影响结果；影响排版的代码或字体变化会刷新全部乐谱摘要。
 
-以上生成物均提交 Git。曲库资源包与离线谱集工具直接复用归档 TTF。普通网页构建仅校验字体摘要并打包，无需 Python 或浏览器；资源格式和字体加载行为见[共享资源](LIBRARY_RESOURCES.md)，导出见[谱集](SCOREBOOK.md)。
+以上生成物均提交 Git。普通网页构建校验字体摘要并打包，无需 Python 或浏览器。资源格式和字体加载行为见[共享资源](LIBRARY_RESOURCES.md)。
 
 ## 提交与 CI
 
-`npm run prepare` 安装 `.githooks`。提交前钩子运行 `node tools/score-artifacts.mjs --staged`，刷新过期结果并加入提交；相关输入必须完整暂存，部分暂存会阻止提交。不要绕过失败的钩子。
+`npm run prepare` 安装 `.githooks`。提交前钩子在聚合内存守护下运行乐谱生成器的 `--staged` 模式，刷新过期结果并加入提交；相关输入必须完整暂存，部分暂存会阻止提交。不要绕过失败的钩子。
 
-`npm run check:score-artifacts` 只校验、不修改文件；CI 和生产构建拒绝过期结果。测试与浏览器验收入口统一见[验证](VALIDATION.md)。
+`npm run check:score-artifacts` 只校验文件；CI 和生产构建拒绝过期结果。测试与浏览器验收入口统一见[验证](VALIDATION.md)。

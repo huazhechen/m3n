@@ -15,7 +15,7 @@ import * as lyricBounds from './staff-lyric-page-bound.js'
 import { engraveStaffSystems } from './staff-system.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // jsdom has no SVG character-position API; compare engraving before browser
-// text resolution here. Full PDF parity covers real browser text placement.
+// text resolution here. The browser layout audit covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
 it('retains each written source identity when a displayed note covers tied continuations', async () => {

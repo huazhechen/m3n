@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path'
 
 // Force every project to build so verification never depends on an earlier run.
 const started = performance.now()
-const packages = ['notation', 'numbered-notation', 'score-renderer']
+const packages = ['notation', 'numbered-notation', 'score-core', 'score-renderer']
 const emitOnly = process.argv.includes('--emit-only')
 const verifyTypes = process.argv.includes('--verify-types')
 if (verifyTypes && (emitOnly || process.argv.length !== 3)) throw new Error('--verify-types checks all projects')

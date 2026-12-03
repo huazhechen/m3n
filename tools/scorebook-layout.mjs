@@ -1,5 +1,3 @@
-import { scorebookFrontPages } from '../src/lib/scorebook-front'
-export function frontPages(plan, entries) { return scorebookFrontPages(plan, entries).map(svg => svg.outerHTML) }
 import { parseM3NDocument } from '@m3n/notation'
 import { prepareNumberedNotationFonts, renderSharedNumberedNotationScores, NumberedTextMeasurementCache, NumberedLayoutTask } from '@m3n/numbered-notation'
 import { a4ImagePlacement } from '@m3n/score-renderer/view'
@@ -86,7 +84,7 @@ export async function sharedA4Page(sources, width, host = document.querySelector
   return { markup: items.map(item => item.markup).join(''), items, width, usedHeight, coreGap: fitted.coreGap, scoreGap: fitted.scoreGap, trailingGap: fitted.trailingGap }
 }
 
-/** The same 12mm A4 placement used by the web PDF download, without cropping. */
+/** Fit content within the 12 mm A4 margins without cropping. */
 export async function a4Pages(source, width, host = document.querySelector('#scratch')) {
   const pages = await render(source, width, true, undefined, host)
   const pxPerMm = 96 / 25.4

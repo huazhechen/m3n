@@ -7,13 +7,11 @@ import { ScoreRenderer } from './ScoreRenderer'
 import { SourceEditor, type SourceEditorHandle } from './SourceEditor'
 import { useScoreDraft } from '../hooks/useScoreDraft'
 import { useM3NAnalysis } from '../hooks/useM3NAnalysis'
-import { useOnlineStatus } from '../hooks/useOnlineStatus'
 
 const editorActionPaths = {
   reset: 'M3 10a9 9 0 1 1 2 8M3 4v6h6',
   format: 'M4 5h16M4 10h10M4 15h7M4 20h7m3-4 3 3 5-7',
   save: 'M5 3h12l4 4v14H3V3ZM7 3v6h10V3M7 21v-8h10v8',
-  share: 'M12 16V3m-5 5 5-5 5 5M5 13H3v8h18v-8h-2',
 }
 
 function EditorActionIcon({ action }: { action: keyof typeof editorActionPaths }) {
@@ -30,7 +28,6 @@ type NotationEditorProps = {
   draftScope?: string
   scoreId?: string
   onBrowse?: (source: string) => Promise<void>
-  onSubmit?: (source: string) => Promise<void>
 }
 
 export function NotationEditor({
@@ -43,14 +40,12 @@ export function NotationEditor({
   scoreId,
   draftScope,
   onBrowse,
-  onSubmit,
 }: NotationEditorProps) {
-  const online = useOnlineStatus()
   const { source, setSource, resetDraft, pauseDraft, resumeDraft, discardDraft } = useScoreDraft(initialSource, !embedded, draftScope ?? scoreId)
   const [cursorPosition, setCursorPosition] = useState(0)
   const [isCursorHighlightActive, setIsCursorHighlightActive] = useState(false)
-  const [sharingAction, setSharingAction] = useState<'browse' | 'submit' | null>(null)
-  const [shareError, setShareError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const textareaRef = useRef<SourceEditorHandle>(null)
   const playbackSelectionRef = useRef(false)
   const latestSource = useRef(source)
@@ -108,30 +103,17 @@ export function NotationEditor({
 
   const browseScore = async () => {
     if (!onBrowse) return
-    setSharingAction('browse')
-    setShareError(null)
+    setSaving(true)
+    setSaveError(null)
     pauseDraft()
     try {
       await onBrowse(source)
       discardDraft()
     } catch (error) {
       resumeDraft()
-      setShareError(error instanceof Error ? error.message : 'Unable to create the shared score.')
+      setSaveError(error instanceof Error ? error.message : '无法保存本地乐谱。')
     } finally {
-      setSharingAction(null)
-    }
-  }
-
-  const submitScore = async () => {
-    if (!onSubmit) return
-    setSharingAction('submit')
-    setShareError(null)
-    try {
-      await onSubmit(source)
-    } catch (error) {
-      setShareError(error instanceof Error ? error.message : 'Unable to submit the score.')
-    } finally {
-      setSharingAction(null)
+      setSaving(false)
     }
   }
 
@@ -141,15 +123,14 @@ export function NotationEditor({
       <header className="editor-header">
         <div className="editor-header-left"><h2>编辑器</h2></div>
         <div className="editor-header-right">
-          <button type="button" className="action-button editor-action" aria-label="还原原谱" title="还原原谱并清除当前草稿" disabled={sharingAction !== null || isComposing} onClick={() => {
+          <button type="button" className="action-button editor-action" aria-label="还原原谱" title="还原原谱并清除当前草稿" disabled={saving || isComposing} onClick={() => {
             resetDraft()
             setCursorPosition(0)
             setIsCursorHighlightActive(false)
-            setShareError(null)
+            setSaveError(null)
           }}><EditorActionIcon action="reset" /><span>还原原谱</span></button>
           <button type="button" className="action-button editor-action" aria-label="格式化" title="格式化" onClick={formatSource}><EditorActionIcon action="format" /><span>格式化</span></button>
-          {onBrowse && <button type="button" className="action-button editor-action" aria-label="保存" title="保存" aria-busy={sharingAction === 'browse' || undefined} disabled={sharingAction !== null} onClick={() => void browseScore()}><EditorActionIcon action="save" /><span>{sharingAction === 'browse' ? '保存中' : '保存'}</span></button>}
-          {onSubmit && <button type="button" className="action-button editor-action" aria-label="分享" title={online ? '生成保留 15 天的分享链接' : '联网后可生成分享链接'} aria-busy={sharingAction === 'submit' || undefined} disabled={!online || sharingAction !== null} onClick={() => void submitScore()}><EditorActionIcon action="share" /><span>{sharingAction === 'submit' ? '生成中' : '分享'}</span></button>}
+          {onBrowse && <button type="button" className="action-button editor-action" aria-label="保存" title="保存" aria-busy={saving || undefined} disabled={saving} onClick={() => void browseScore()}><EditorActionIcon action="save" /><span>{saving ? '保存中' : '保存'}</span></button>}
         </div>
       </header>
       )}
@@ -186,8 +167,8 @@ export function NotationEditor({
         {analysis.diagnostics.length > 0 && (
           <ul className="diagnostics editor-render-diagnostics">{analysis.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}><button type="button" className="diagnostic-link" disabled={!item.range || analysis.source !== source} onClick={() => { if (item.range) textareaRef.current?.select(item.range.start, item.range.end, true) }}>{formatScoreDiagnostic(item)}</button></li>)}</ul>
         )}
-        {shareError && <p className="editor-share-error" role="alert">{shareError}</p>}
-        {analysisError && <p className="editor-share-error" role="alert">{analysisError} <button type="button" className="action-button" onClick={retryAnalysis}>重试分析</button></p>}
+        {saveError && <p className="editor-save-error" role="alert">{saveError}</p>}
+        {analysisError && <p className="editor-save-error" role="alert">{analysisError} <button type="button" className="action-button" onClick={retryAnalysis}>重试分析</button></p>}
         {(isAnalyzing || isComposing) && <p className="editor-analysis-status" role="status" aria-label="乐谱分析状态">{isComposing ? '正在输入…' : '正在更新乐谱…'}</p>}
       </EditorSplit>
     </div>

@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { createVerificationRunner } from './lib/verification-runner.mjs'
 
 const root = resolve(import.meta.dirname, '..')
-const scorebookTests = ['online-scorebook-parity', 'scorebook-notation', 'scorebook-pdf']
-const separateToolTests = ['native-ink-collisions', ...scorebookTests, 'builtin-pdf-font']
-const buildToolTests = ['builtin-pdf-font', 'hosting-build']
+const scorebookTests = ['scorebook-notation']
+const separateToolTests = ['native-ink-collisions', ...scorebookTests, 'service-worker-cleanup']
+const buildToolTests = ['hosting-build']
 const mode = process.argv[2] ?? 'full'
 if (!['full', 'ci', 'tools', 'browser', 'e2e', 'integration', 'non-e2e', 'offline'].includes(mode)) throw new Error(`Unknown verification mode: ${mode}`)
 
@@ -54,14 +54,13 @@ async function offlineChecks() {
   await npm('build:packages')
   await unitChecks()
   await toolChecks()
-  await nodeTests(['tools/builtin-pdf-font.test.mjs'])
 }
 async function browserChecks() {
   // One freshly generated fixture font per invocation, shared serially by the
   // browser bundle workers. No prior-run cache participates in verification.
   const fontDirectory = mkdtempSync(join(tmpdir(), 'm3n-browser-font-'))
   try {
-    await nodeTests([...scorebookTests, 'native-ink-collisions'].map(name => `tools/${name}.test.mjs`), false,
+    await nodeTests([...scorebookTests, 'native-ink-collisions', 'service-worker-cleanup'].map(name => `tools/${name}.test.mjs`), false,
       { M3N_BROWSER_FIXTURE_FONT_DIR: fontDirectory, M3N_BROWSER_FIXTURE_BUNDLE_DIR: join(fontDirectory, 'bundle') })
   } finally { rmSync(fontDirectory, { recursive: true, force: true }) }
 }
@@ -112,7 +111,7 @@ async function verify() {
     await npm('build:packages')
     await nodeTests(['tools/score-artifacts.test.mjs', 'tools/chromium-options.test.mjs', 'tools/density-regression.test.mjs'])
     await npm('check:score-artifacts')
-    await nodeTests(['tools/native-ink-collisions.test.mjs'])
+      await nodeTests(['tools/native-ink-collisions.test.mjs'])
     await run(process.execPath, ['tools/compare-notation-density.mjs', '--regression'])
   } else if (mode === 'full') {
     const e2e = e2ePreview()

@@ -39,11 +39,11 @@ python3 tools/run-low-memory.py --hosted-build env VITE_BASE_URL=/score/ VITE_SU
 
 Cloudflare 根域名部署保留 SPA 页面回退，但 `/assets/*` 必须先经过 Worker：`wrangler.jsonc` 的 `assets.run_worker_first` 指定该路径。Worker 对不存在的资源以及静态绑定误回退的 HTML 返回 `404 text/plain` 和 `Cache-Control: no-store`，防止旧哈希脚本地址得到带一年 immutable 缓存的 HTML，触发 JavaScript MIME 错误。正常脚本保留原有内容类型和缓存，`/scores/<id>` 等页面仍可直接访问。已打开的旧页面仍需刷新以取得最新资源引用；Worker与静态资源一起发布。
 
-静态资源统一输出到 `/assets/`，不使用版本目录。入口、动态模块、Worker 和音源由 Vite 按内容哈希命名并更新引用；曲库共享包与独立作品谱源同样使用内容摘要，未修改的资源复用原 URL。根首页和 `/scores/*` 页面显式使用 `Cache-Control: no-store`，避免重新打开 PDF 深链接时复用旧 HTML。无需更改 PDF 的 HTTPS 链接。
+静态资源统一输出到 `/assets/`，不使用版本目录。入口、动态模块、Worker 和音源由 Vite 按内容哈希命名并更新引用；曲库共享包与独立作品谱源同样使用内容摘要，未修改的资源复用原 URL。根首页和 `/scores/*` 页面显式使用 `Cache-Control: no-store`，避免复用旧 HTML。
 
 ## 曲库与代码缓存隔离
 
-生产构建将曲库元数据、两个共享资源包 的地址、大小写入固定地址 `score-catalog.json`，响应使用 `Cache-Control: no-cache`，浏览器每次启动重新验证目录。应用先读取目录再显示界面；加载失败可点击“重新加载”。进入 `/scores` 后下载全量谱源包，全量 PDF 导出时再下载三字体 TTF 包；两个包分别按内容摘要命名，位于 `assets/`，使用一年 immutable 缓存。新增／修改谱源或分类不再将变化传入应用 JS。普通构建仅校验归档字体并打包，无需 Python；格式、缓存和生成方式见 [共享资源](LIBRARY_RESOURCES.md)。
+生产构建将曲库元数据、共享谱源包的地址和大小写入固定地址 `score-catalog.json`，响应使用 `Cache-Control: no-cache`。应用先读取目录再显示界面，加载失败可点击“重新加载”。进入 `/scores` 后按需下载全量谱源包。谱源包 按内容版本命名，位于 `assets/`，使用一年 immutable 缓存。普通构建校验已提交的字体，无需 Python 或浏览器。格式与生成方式见[共享资源](LIBRARY_RESOURCES.md)。
 
 ## 旧资源保留
 

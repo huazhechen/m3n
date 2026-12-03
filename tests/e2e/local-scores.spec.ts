@@ -61,30 +61,3 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   expect(entries).toHaveLength(1)
   expect(entries[0]).toMatchObject({ source: revised })
 })
-
-test('sharing retries API failure and displays the returned source', async ({ page }) => {
-  let sharedId = '', attempts = 0, reads = 0
-  await page.route('**/api/scores/**', async route => {
-    if (route.request().method() === 'POST') {
-      const payload = route.request().postDataJSON() as { id: string; source: string }
-      expect(payload.source).toBe(source)
-      if (++attempts === 1) return route.fulfill({ status: 503, json: { error: 'Sharing unavailable' } })
-      sharedId = payload.id
-      return route.fulfill({ json: { id: sharedId } })
-    }
-    expect(route.request().url()).toContain(`/api/scores/${sharedId}`)
-    reads++
-    return route.fulfill({ json: { source, createdAt: '2026-11-30T00:00:00Z' } })
-  })
-  await page.goto('/editor', { waitUntil: 'domcontentloaded' })
-  await waitForMount(page, '.cm-content')
-  await page.getByLabel('M3N source').fill(source)
-  await page.getByRole('button', { name: '分享', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Sharing unavailable')
-  await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
-  await page.getByRole('button', { name: '分享', exact: true }).click()
-  await expect(page).toHaveURL(url => Boolean(sharedId) && url.pathname === `/scores/${sharedId}`)
-  await expect(page.locator('.score-reader svg').first()).toBeVisible()
-  expect(attempts).toBe(2)
-  expect(reads).toBe(1)
-})

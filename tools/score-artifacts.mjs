@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { libraryFontBundle } from './library-bundles.ts'
+import { validateScoreFonts } from './library-bundles.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const recordPath = join(root, 'config/score-artifacts.json')
@@ -18,12 +18,12 @@ export function sourceFiles() {
   return ['src/scores', 'src/works', 'src/examples'].flatMap(filesBelow).filter(file => file.endsWith('.m3n')).sort()
 }
 
-function rendererInputs() {
+export function rendererInputs() {
   const inputs = ['packages/notation/src', 'packages/numbered-notation/src', 'packages/score-renderer/src/staff'].flatMap(filesBelow)
     .filter(file => /\.(ts|mts|mjs|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
-  inputs.push('src/lib/scorebook-front.ts', 'tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py', 'tools/subset-builtin-pdf-font.py', 'tools/fonts/NotoSansCJKsc-Regular.otf')
+  inputs.push('tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/subset-score-font.py', 'tools/prepare-staff-glyphs.py', 'tools/fonts/NotoSansCJKsc-Regular.otf')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
-  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts')
+  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts', 'packages/score-core/src/rendering.ts')
   return [...new Set(inputs)].sort()
 }
 
@@ -68,12 +68,12 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   const stale = force ? sourceFiles() : outdated
   if (check) {
     assert(!stale.length && !deleted.length, `乐谱生成结果过期，请运行 npm run prepare:scores：\n${[...stale, ...deleted].join('\n')}`)
-    await libraryFontBundle()
+    await validateScoreFonts()
     console.log('Shared TTFs match every score.')
     return
   }
   if (!stale.length && !deleted.length) {
-    try { await libraryFontBundle() }
+    try { await validateScoreFonts() }
     catch {
       // Regenerate the record too, even when only an auxiliary asset is stale.
       return prepareScoreArtifacts({ staged, force: true })

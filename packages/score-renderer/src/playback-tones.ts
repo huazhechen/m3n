@@ -1,4 +1,4 @@
-import { PLAYBACK_TONES, type PlaybackTone, type InstrumentTone, type ToneLoadProgress } from './tone-catalog.js'
+import type { InstrumentTone, ToneLoadProgress } from './tone-catalog.js'
 import { SAMPLED_TONE_URLS } from './sampled-tone-assets.js'
 export { PLAYBACK_TONES, isPlaybackTone, type PlaybackTone, type InstrumentTone, type ToneLoadProgress } from './tone-catalog.js'
 const listeners = new Set<(progress: ToneLoadProgress) => void>()
@@ -33,7 +33,7 @@ async function download(tone: InstrumentTone) {
     let cache: Cache | undefined
     try {
       cache = await globalThis.caches?.open(SAMPLED_TONE_CACHE)
-      const cached = await cache?.match(key) ?? await globalThis.caches?.match?.(key)
+      const cached = await cache?.match(key)
       if (cached) {
         try {
           const data = validate(await cached.arrayBuffer())
@@ -82,20 +82,6 @@ export function cancelToneLoad(tone: InstrumentTone) {
   cancellations.get(tone)?.abort()
   pending.delete(tone)
   progress.delete(tone)
-}
-/** Current hashed banks may live in either the player cache or a site snapshot. */
-export async function cachedPlaybackTones(): Promise<PlaybackTone[]> {
-  const available: PlaybackTone[] = ['synth']
-  for (const { value } of PLAYBACK_TONES) {
-    if (value === 'synth') continue
-    if (progress.get(value)?.stage === 'ready' && pending.has(value)) { available.push(value); continue }
-    try {
-      const key = new URL(SAMPLED_TONE_URLS[value], import.meta.url).href
-      const cached = await globalThis.caches?.match(key)
-      if (cached) { validate(await cached.arrayBuffer()); available.push(value) }
-    } catch { /* Storage can be unavailable or contain an invalid old bank. */ }
-  }
-  return available
 }
 /** Load only the selected instrument; never transfer the cached buffer itself. */
 export async function loadSampledTone(tone: InstrumentTone): Promise<ArrayBuffer> {

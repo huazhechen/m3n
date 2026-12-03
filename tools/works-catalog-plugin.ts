@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { scoreMetadataFromSource } from '@m3n/notation'
-import { sortScoresByTitle } from '../src/lib/score-order.ts'
+import { sortScoresByTitle } from '@m3n/score-core/library'
 import { scoreSortMetadata } from './score-sort.ts'
 
 /** Unlisted works have their own catalog; public library and book never consume it. */

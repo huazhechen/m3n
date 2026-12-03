@@ -11,7 +11,7 @@ const installed = new Map<string, Promise<void>>()
 const coverage = new Map<string, Set<string>>()
 const scopes = new WeakMap<object, ScoreFontScope>()
 
-/** Seed the archived fonts used for PDF layout and embedding. */
+/** Seed the archived fonts used for design measurement. */
 export function registerScoreFontBundle(fonts: readonly (ScoreFontResource & { data: Uint8Array })[]): void {
   for (const font of fonts) {
     buffers.set(font.file, Promise.resolve(font.data))

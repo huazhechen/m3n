@@ -4,7 +4,7 @@ import { a4ImagePlacement, a4SourcePageHeight } from './score-export'
 import { frameScoreImage } from './score-image-frame'
 import { scoreExportFooter } from './score-export-footer'
 
-describe('PDF export pagination', () => {
+describe('A4 page geometry', () => {
   it('keeps the A4 content ratio at every configured source width', () => {
     expect(a4SourcePageHeight(800)).toBe(1174)
     expect(a4SourcePageHeight(1600)).toBe(2348)

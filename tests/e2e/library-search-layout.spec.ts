@@ -3,7 +3,7 @@ import { expect, test } from './fixtures'
 
 test.use({ hasTouch: true, isMobile: true })
 
-test('touch library retries a failed package and keeps the sticky search aligned after resizing', async ({ page }) => {
+test('touch library keeps sticky search aligned', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('m3n:library-view', 'category')
     localStorage.setItem('m3n:local-scores', JSON.stringify(Array.from({ length: 40 }, (_, index) => ({
@@ -11,19 +11,8 @@ test('touch library retries a failed package and keeps the sticky search aligned
       createdAt: '2026-12-01T00:00:00Z',
     }))))
   })
-  let sources = 0, fonts = 0
-  page.on('request', request => { if (request.url().endsWith('-score-fonts.bin.gz')) fonts++ })
-  await page.route('**/*-scores.json.gz', async route => {
-    sources++
-    if (sources === 1) await route.fulfill({ status: 503, body: 'Unavailable' })
-    else await route.continue()
-  })
   await page.goto('/scores', { waitUntil: 'domcontentloaded' })
-  await waitForMount(page, 'button[aria-label="加载失败，点击重试"]')
-  await page.getByRole('button', { name: '加载失败，点击重试' }).click()
-  await expect(page.getByRole('button', { name: '导出全量谱集' })).toBeEnabled()
-  expect(sources).toBe(2)
-  expect(fonts).toBe(0)
+  await waitForMount(page, '.library-toolbar')
   const search = page.getByRole('searchbox', { name: '搜索乐谱', exact: true })
   const header = page.locator('.library-page-header')
   for (const width of [320, 1280]) {

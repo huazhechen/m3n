@@ -1,16 +1,13 @@
-import { ResourceLoadingDialog } from '../components/ResourceLoadingDialog'
 import { Link } from 'react-router-dom'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { scoreMetadataFromSource, type ScoreDiagnosticSeverity } from '@m3n/notation'
 import { NavActionIcon, TopNav } from '../components/TopNav'
 import { deleteLocalScore, listLocalScores, type LocalScore } from '../lib/local-scores'
-import { presetScores, preparePresetScores, type PresetScore } from '../lib/samples'
-import { sortScoresByTitle, scoreTitleInitial } from '../lib/score-order'
+import { presetScores, type PresetScore } from '../lib/samples'
+import { sortScoresByTitle, groupScoreCards } from '@m3n/score-core/library'
 import { LibraryIndex } from '../components/LibraryIndex'
-import { matchesScoreSearch } from '../lib/score-search'
+import { matchesScoreSearch } from '@m3n/score-core/library'
 import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
-
-const ScorebookExportDialog = lazy(() => import('../components/ScorebookExportDialog').then(module => ({ default: module.ScorebookExportDialog })))
 
 type LibraryView = 'alphabetical' | 'category'
 const nextLibraryView: Record<LibraryView, LibraryView> = { alphabetical: 'category', category: 'alphabetical' }
@@ -148,9 +145,6 @@ export function ScoresPage() {
     window.addEventListener('resize', update)
     return () => { observer?.disconnect(); window.removeEventListener('resize', update) }
   }, [])
-  const [exportingBook, setExportingBook] = useState(false)
-  const [resourceState, setResourceState] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [resourceAttempt, setResourceAttempt] = useState(0)
   const [query, setQuery] = useState('')
   const [view, setView] = useState<LibraryView>(() => {
     try {
@@ -186,57 +180,16 @@ export function ScoresPage() {
     [cards, query, favorites],
   )
   const groups = useMemo(() => {
-    const grouped = new Map<string, { initial: string; title: string; order: number; items: ScoreCardData[] }>()
-    for (const card of scores) {
-      const isFavoriteGroup = favorites.has(card.key)
-      const initial = isFavoriteGroup ? '★' : card.isLocal ? '☆' : categorized ? card.category?.id ?? 'other' : scoreTitleInitial(card.titleSortKey)
-      const title = isFavoriteGroup ? '收藏' : card.isLocal ? '本地作品' : categorized ? card.category?.title ?? '其他曲目' : initial
-      const order = isFavoriteGroup ? -2 : card.isLocal ? -1 : card.category?.order ?? Number.MAX_SAFE_INTEGER
-      const group = grouped.get(initial) ?? { initial, title, order, items: [] }
-      group.items.push(card)
-      grouped.set(initial, group)
-    }
-    const result = [...grouped.values()]
-    if (categorized) {
-      for (const group of result) if (group.initial !== '☆' && group.initial !== '★') {
-        group.items.sort((a, b) => (a.category?.itemOrder ?? Number.MAX_SAFE_INTEGER) - (b.category?.itemOrder ?? Number.MAX_SAFE_INTEGER))
-      }
-      result.sort((a, b) => a.order - b.order)
-    }
-    return result
+    return groupScoreCards(scores, categorized, favorites)
   }, [scores, categorized, favorites])
   const showIndex = view === 'alphabetical' && groups.length >= 3 && scores.length >= 12
   useEffect(() => {
     setLocalScores(listLocalScores())
   }, [])
-  useEffect(() => {
-    const controller = new AbortController()
-    // Only cancel this page's wait; readers and exports share the downloads.
-    void preparePresetScores({ sourcesOnly: true, signal: controller.signal }).then(() => {
-      if (!controller.signal.aborted) setResourceState('ready')
-    }).catch(() => {
-      if (!controller.signal.aborted) setResourceState('error')
-    })
-    return () => controller.abort()
-  }, [resourceAttempt])
-  const resourceLabel = resourceState === 'loading' ? '正在加载乐谱' : resourceState === 'error' ? '加载失败，点击重试' : '导出全量谱集'
   return (
     <main className="score-library-page">
       <div ref={headerRef} className="library-page-header">
-      <TopNav showTools showLibrary={false} actions={<button
-        type="button"
-        className="action-button"
-        aria-label={resourceLabel}
-        title={resourceLabel}
-        aria-busy={resourceState === 'loading'}
-        disabled={resourceState === 'loading'}
-        onClick={() => {
-          if (resourceState === 'error') {
-            setResourceState('loading')
-            setResourceAttempt(attempt => attempt + 1)
-          } else setExportingBook(true)
-        }}
-      ><NavActionIcon action={resourceState === 'loading' ? 'loading' : resourceState === 'error' ? 'retry' : 'print'} /><span className="nav-action-label">{resourceState === 'loading' ? '加载中' : resourceState === 'error' ? '重试加载' : '导出谱集'}</span></button>} />
+      <TopNav showTools showLibrary={false} />
         <section className="library-toolbar">
           <h1>乐谱库</h1>
           <div className="library-search-actions">
@@ -257,7 +210,6 @@ export function ScoresPage() {
           </div>
         </section>
       </div>
-      {exportingBook && <Suspense fallback={<ResourceLoadingDialog title="准备导出谱集" description="正在加载谱集导出模块…" progressLabel="导出模块加载进度" onCancel={() => setExportingBook(false)} />}><ScorebookExportDialog onClose={() => setExportingBook(false)} /></Suspense>}
       {favoriteError && <p className="render-message" role="status">{favoriteError}</p>}
       <div className={`score-library${showIndex ? ' has-letter-index' : ''}`}>
         <div className="library-groups">

@@ -20,7 +20,7 @@ if (reader) {
     void import('./lib/works').then(module => module.loadWorkScore(decodeURIComponent(reader[2]!))).catch(() => {})
   } else {
     void catalogReady.then(() => {
-      if (presetScores.some(score => score.slug === decodeURIComponent(reader[2]!))) return preparePresetScores({ sourcesOnly: true })
+      if (presetScores.some(score => score.slug === decodeURIComponent(reader[2]!))) return preparePresetScores()
     }).catch(() => {})
   }
 }

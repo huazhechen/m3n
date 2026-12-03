@@ -1,11 +1,12 @@
 import { newBrowserTestPage } from './lib/browser-test-page.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { buildBrowserTestBundle } from './lib/browser-test-bundle.mjs'
 import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
+import { scorebookBrowserEntry } from './lib/scorebook-browser-entry.mjs'
 
 test('scorebook uses identical web pages, source equal-measures, credits and bass; A4 only scales the SVG', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-scorebook-'))
@@ -13,9 +14,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
   let page
   try {
     const entry = join(temp, 'entry.mjs')
-    writeFileSync(entry, `export {inspectScorePages} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/audit/index.mjs'))}; export * from ${JSON.stringify(join(root, 'tools/scorebook-layout.mjs'))}; export {compactPage} from ${JSON.stringify(join(root, 'tools/scorebook-compact-layout.mjs'))}; export {renderScoreInto} from ${JSON.stringify(join(root, 'src/lib/render-score.ts'))}; export {describeAccessibleScore} from ${JSON.stringify(join(root, 'src/lib/score-accessibility.ts'))}; export {attachScoreReading} from ${JSON.stringify(join(root, 'src/lib/score-reading-dom.ts'))}; export {parseM3NDocument, scoreEventIds} from '@m3n/notation'; export {NumberedNotationScore} from ${JSON.stringify(join(root, 'packages/numbered-notation/dist/index.js'))};`)
-    // The temporary entry resolves package imports through an absolute re-export.
-    writeFileSync(entry, readFileSync(entry, 'utf8').replace("from '@m3n/notation'", `from ${JSON.stringify(join(root, 'packages/notation/dist/index.js'))}`))
+    writeFileSync(entry, scorebookBrowserEntry(root))
     await buildBrowserTestBundle({ root, entry, outDir: join(temp, 'bundle') })
     page = await newBrowserTestPage()
     await page.route('**/*', async route => await fontAssets.fulfill(route) ? undefined : new URL(route.request().url()).pathname === '/bundle.js'
@@ -54,7 +53,6 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
           return svg.outerHTML
         })
         const originalXml = original.map(markup => parser.parseFromString(markup, 'image/svg+xml').documentElement.outerHTML)
-        const compact = api.compactPage(`<svg xmlns="http://www.w3.org/2000/svg" width="793.7007874" height="1122.519685" viewBox="0 0 793.7007874 1122.519685">${a4[0].markup}</svg>`, ['https://score.cheesefans.com/scores/test_01'])
         const visualMarkup = markup => {
           const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
           svg.innerHTML = markup
@@ -66,8 +64,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
         return { layout, sharedMargin: original.map(visualMarkup).join() === direct.map(visualMarkup).join(), equalMeasures: doc.equalMeasures, identical: JSON.stringify(original) === JSON.stringify(webPages), unchanged: restored.map(visualMarkup).join() === originalXml.map(visualMarkup).join(),
           placements: a4.map(page => page.placement), credits: web.textContent.includes('测试作者'),
           bass: bassIds.length > 0 && bassIds.every(id => web.querySelector(`[data-m3n-id="${id}"]`)),
-          houses: doc.parts.get('score').melody.filter(measure => measure.ending).length,
-          compactOutside: compact.outside, glyphs: compact.glyphs, links: compact.links }
+          houses: doc.parts.get('score').melody.filter(measure => measure.ending).length }
       }, { source, width })
       assert(result.identical, 'The book must use the exact web SVG')
       assert(result.unchanged, 'A4 may only change the outer placement')
@@ -78,12 +75,6 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
       assert(result.houses > 0)
       assert.deepEqual(result.layout.outside, [])
       assert.deepEqual(result.layout.overlaps, [])
-      assert.deepEqual(result.compactOutside, [])
-      assert(result.glyphs > 0)
-      assert.equal(result.links.length, 1)
-      assert.equal(result.links[0].url, 'https://score.cheesefans.com/scores/test_01')
-      assert.equal(result.links[0].label, '统一排版')
-      assert(result.links[0].width > 0 && result.links[0].height > 0)
       for (const placement of result.placements) {
         assert(placement.x >= 12 && placement.y === 12)
         assert(placement.width <= 186 && placement.height <= 273)
@@ -117,12 +108,11 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
       const host = document.createElement('div')
       host.innerHTML = packed.markup
       const svgs = [...host.querySelectorAll(':scope > svg')]
-      const compact = api.compactPage(`<svg xmlns="http://www.w3.org/2000/svg" width="793.7007874" height="1122.519685" viewBox="0 0 793.7007874 1122.519685">${packed.markup}</svg>`, ['https://score.cheesefans.com/scores/a', 'https://score.cheesefans.com/scores/b'])
       let overflowRejected = false
       try { await api.sharedA4Page(Array(20).fill(sources[0]), width) } catch { overflowRejected = true }
       return { identical: svgs.map((svg, index) => visualMarkup(svg.innerHTML) === visualMarkup(originals[index])),
         widths: svgs.map(svg => svg.viewBox.baseVal.width), items: packed.items.map(({ top, sourceHeight, placement }) => ({ top, sourceHeight, placement })),
-        coreGap: packed.coreGap, scoreGap: packed.scoreGap, trailingGap: packed.trailingGap, usedHeight: packed.usedHeight, measuredHeight: summary.naturalHeight, overflowRejected, links: compact.links }
+        coreGap: packed.coreGap, scoreGap: packed.scoreGap, trailingGap: packed.trailingGap, usedHeight: packed.usedHeight, measuredHeight: summary.naturalHeight, overflowRejected }
     })
     assert.deepEqual(shared.identical, [true, true], 'Sharing changes only outer SVG placement')
     assert.deepEqual(shared.widths, [720, 720])
@@ -136,10 +126,6 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     const last = shared.items.at(-1)
     assert(Math.abs(last.top + last.sourceHeight + shared.trailingGap - shared.usedHeight) < 1e-8)
     assert(shared.overflowRejected)
-    assert.deepEqual(shared.links.map(link => [link.label, link.url]), [['合页甲', 'https://score.cheesefans.com/scores/a'], ['合页乙', 'https://score.cheesefans.com/scores/b']])
-    assert(shared.links[1].y > shared.links[0].y, 'Shared titles must link at their own page position')
-    const cover = await page.evaluate(() => window.scorebook.compactPage('<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123"><text x="40" y="100" data-scorebook-url="https://score.cheesefans.com/">访问网站</text></svg>'))
-    assert.equal(cover.links[0].url, 'https://score.cheesefans.com/')
     // Transparent reading hit areas must not become false ink. Visible strokes,
     // vertical clipping and overlapping note / lyric text must still fail.
     const geometry = await page.evaluate(() => {
@@ -198,7 +184,12 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     }
     const paperInk = await page.evaluate(() => {
       const markup = x => `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><text x="0" y="0" font-size="1000" font-family="Bravura" transform="matrix(.03 0 0 .03 ${x} 95)">\uE1E7</text></svg>`
-      return {inside:window.scorebook.compactPage(markup(90)).outside,outside:window.scorebook.compactPage(markup(110)).outside}
+      const host = document.querySelector('#scratch')
+      const inspect = x => {
+        host.innerHTML = markup(x)
+        return window.scorebook.inspectScorePages([host.firstElementChild]).outside
+      }
+      return { inside: inspect(90), outside: inspect(110) }
     })
     assert.deepEqual(paperInk.inside,[],'A scaled font line box must not cause a painted-ink false positive')
     assert.equal(paperInk.outside.length,1,'The same glyph must still fail when its painted ink crosses the paper edge')

@@ -16,9 +16,7 @@ with open(characters, encoding='utf-8') as text:
     subsetter.populate(text=text.read())
 subsetter.subset(font)
 
-# Fontkit's CID CFF subset writer cannot reliably preserve multiple font
-# dictionaries. Convert the offline subset to quadratic TrueType outlines so
-# browser PDF subsetting uses its established TrueType path.
+# Archive the CJK subset as quadratic TrueType outlines.
 glyph_set = font.getGlyphSet()
 glyphs = {}
 for name in font.getGlyphOrder():
@@ -29,8 +27,7 @@ builder = FontBuilder(font['head'].unitsPerEm, isTTF=True)
 builder.setupGlyphOrder(font.getGlyphOrder())
 builder.setupCharacterMap(font.getBestCmap())
 builder.setupGlyf(glyphs)
-# Fontkit may use short loca offsets for a per-PDF subset; every glyph must
-# start on an even boundary, including after arbitrary subset reordering.
+# Keep the archive glyphs aligned for short loca offsets.
 builder.font['glyf'].padding = 4
 builder.setupHorizontalMetrics(font['hmtx'].metrics)
 builder.setupHorizontalHeader(ascent=font['hhea'].ascent, descent=font['hhea'].descent)

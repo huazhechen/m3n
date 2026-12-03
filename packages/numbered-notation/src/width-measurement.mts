@@ -14,7 +14,7 @@ import { PreparedNumberedNotationScore } from '@m3n/numbered-notation'
 import { WidthSearchPruned } from './layout/width-search.mjs'
 import { inspectScorePages } from '@m3n/numbered-notation/audit'
 
-/** One candidate measurement for reader, online PDF and local PDF. Fonts are
+/** One candidate measurement for reader and layout audits. Fonts are
  * prepared once by the caller. Production reads layout metadata only; opt-in
  * audits mount SVG without changing the layout or its avoidance constraints.
  * Summary timings stay enabled; hot-path engine counters are opt-in, or on

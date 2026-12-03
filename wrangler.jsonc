@@ -7,13 +7,6 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/assets/*", "/score-catalog.json", "/works-catalog.json", "/asset-history.json", "/sw.js"]
-  },
-  "kv_namespaces": [
-    {
-      "binding": "M3N_SCORES",
-      "id": "a3dc7e3dc4914a88aae04f9f81d0d426",
-      "preview_id": "a3dc7e3dc4914a88aae04f9f81d0d426"
-    }
-  ]
+    "run_worker_first": ["/api", "/api/*", "/assets/*", "/score-catalog.json", "/works-catalog.json", "/asset-history.json", "/sw.js"]
+  }
 }

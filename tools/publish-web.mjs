@@ -22,7 +22,6 @@ export async function publishWeb(staging, destination, { now = Date.now() } = {}
   for (const entry of await readdir(staging)) {
     if (!entries.includes(entry)) await cp(join(staging, entry), join(destination, entry), { recursive: true, force: entry !== 'assets' })
   }
-  // The offline installer becomes visible only after its complete snapshot.
   for (const entry of entries) {
     try { await rename(join(staging, entry), join(destination, entry)) }
     catch (error) { if (error.code !== 'ENOENT' || entry === 'index.html') throw error }

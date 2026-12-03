@@ -47,7 +47,6 @@ if (process.argv.includes('--bundle-only')) {
   }
   const auditLayout = !process.argv.includes('--metrics-only')
   const includeSvg = process.argv.includes('--screenshots')
-  const includePdf = process.argv.includes('--pdfs')
   const profile = process.argv.includes('--profile')
   const widths = (regression ? '640' : argument('widths') ?? '528,640,768').split(',').map(Number)
   if (widths.some(width => !Number.isFinite(width) || width < 320)) throw new Error('Invalid widths')
@@ -87,14 +86,7 @@ if (process.argv.includes('--bundle-only')) {
       const source = readFileSync(inputPath, 'utf8')
       const measuredWidths = autoStaffWidth ? [await page.evaluate(source => window.notationDensity.preferredStaffWidth(source), source)] : widths
       for (const width of measuredWidths) for (const staffMusic of sizes) {
-        const result = await page.evaluate(({ source, width, auditLayout, staffMusic, includeSvg, profile, includePdf, coreGap }) => window.notationDensity.compare(source, width, { auditLayout, staffMusic, includeSvg, profile, includePdf, coreGap }), { source, width, auditLayout, staffMusic, includeSvg, profile, includePdf, coreGap })
-        if (result.pdf) {
-          for (const [notation, bytes] of Object.entries(result.pdf)) {
-            const name = `${file.replaceAll('/', '_')}-${width}${staffMusic ? `-${staffMusic}` : ''}`
-            writeFileSync(join(output, `${name}-${notation}.pdf`), Buffer.from(bytes))
-          }
-          delete result.pdf
-        }
+        const result = await page.evaluate(({ source, width, auditLayout, staffMusic, includeSvg, profile, coreGap }) => window.notationDensity.compare(source, width, { auditLayout, staffMusic, includeSvg, profile, coreGap }), { source, width, auditLayout, staffMusic, includeSvg, profile, coreGap })
         if (result.svg) {
           const name = `${file.replaceAll('/', '_')}-${width}${staffMusic ? `-${staffMusic}` : ''}`
           for (const [notation, svg] of Object.entries(result.svg)) writeFileSync(join(output, `${name}-${notation}.svg`), svg)

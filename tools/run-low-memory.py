@@ -53,7 +53,7 @@ def active_job(rows, ignore=()):
     for pid, _, _, comm, args in rows:
         if pid in excluded or 'crashpad' in comm.lower():
             continue
-        heavy = any(name in comm.lower() for name in ['node', 'vitest', 'esbuild', 'chromium', 'chrome', 'webkit', 'minibrowser', 'wpe']) or ('python' in comm and any(name in args for name in ['prepare-score-fonts', 'prepare-staff-glyphs', 'subset-builtin-pdf-font']))
+        heavy = any(name in comm.lower() for name in ['node', 'vitest', 'esbuild', 'chromium', 'chrome', 'webkit', 'minibrowser', 'wpe']) or ('python' in comm and any(name in args for name in ['prepare-score-fonts', 'prepare-staff-glyphs', 'subset-score-font']))
         # A guarded batch remains active in the gaps between its commands.
         driver = 'python' in comm and 'tools/run-low-memory.py' in args and any(
             parent == pid and child_comm not in ['ps', 'sleep'] for _, parent, _, child_comm, _ in rows)

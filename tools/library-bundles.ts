@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, '..')
 const hash = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
 
 /** Validate committed font outputs without requiring Python during web builds. */
-export async function libraryFontBundle() {
+export async function validateScoreFonts() {
   const directory = resolve(root, 'packages/numbered-notation/src/font-assets')
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8')) as {
     inputs: Record<string, string>
@@ -41,19 +41,10 @@ export async function libraryFontBundle() {
       throw new Error(`内嵌网页字体已过期：${file}。请运行 npm run prepare:scores。`)
     }
   }
-  const payload: Buffer[] = [], entries = []
-  let offset = 0
   for (const font of manifest.fonts) {
     const data = await readFile(resolve(directory, font.file))
     if (data.length !== font.bytes || hash(data) !== font.sha256) throw new Error(`全库字体校验失败：${font.file}`)
-    if (font.scope && font.scope !== 'library') continue
-    entries.push({ ...font, offset, length: data.length })
-    payload.push(data); offset += data.length
   }
-  const index = Buffer.from(JSON.stringify(entries))
-  const length = Buffer.alloc(4)
-  length.writeUInt32LE(index.length)
-  return gzipSync(Buffer.concat([length, index, ...payload]), { level: 9 })
 }
 
 export function compressedSources(sources: Record<string, string>) {

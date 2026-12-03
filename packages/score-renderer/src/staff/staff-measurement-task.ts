@@ -4,18 +4,24 @@ import { prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '
 import { projectStaffDocument } from './staff-document.js'
 import type { StaffMeasure } from './staff-document.js'
 import { createStaffMeasureMinimum } from './line-layout.js'
-import { textMeasurer } from './layout-svg.js'
+import { textMeasurer, type MeasureText } from './layout-svg.js'
 import { createStaffPreparation } from './staff-engine.js'
 
-type ProjectionSettings = { semantics?: ScoreSemantics; fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
+export type StaffMeasurementPlatform = {
+  prepareFonts(score: ScoreDocument, settings: { fontScope?: ScoreFontScope; systemCjk?: boolean }): Promise<void>
+  textMeasurer(systemCjk?: boolean): MeasureText
+}
+const browserPlatform: StaffMeasurementPlatform = { prepareFonts: prepareNumberedNotationFonts, textMeasurer }
+type ProjectionSettings = { measurementPlatform?: StaffMeasurementPlatform; semantics?: ScoreSemantics; fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
 /** Created after font preparation for one immutable score and one selection task. */
-export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: AbortSignal) {
-  await prepareNumberedNotationFonts(score, settings)
+export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: { throwIfAborted(): void }) {
+  const platform = settings.measurementPlatform ?? browserPlatform
+  await platform.prepareFonts(score, settings)
   signal?.throwIfAborted()
   const transpose = settings.transpose ?? 0, includeBass = settings.includeBass ?? true, tempoScale = settings.tempoScale ?? 1
   const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
   document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))
-  const measure = textMeasurer(settings.systemCjk)
+  const measure = platform.textMeasurer(settings.systemCjk)
   const preparation = createStaffPreparation(document)
   const minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
   // Complete measures and split spans have stable identities within one task.
@@ -31,7 +37,7 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
     fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number; directions: { width: number; height: number }[]; tuplets: { below: boolean; height: number }[] }>(),
     document, measure, preparation, minimum,
     assertCompatible(candidate: ScoreDocument, next: ProjectionSettings) {
-      if (candidate !== score || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk))
+      if (candidate !== score || next.measurementPlatform !== settings.measurementPlatform || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk))
         throw new Error('五线谱测量任务不能跨乐谱或排版设置复用。')
     },
   }

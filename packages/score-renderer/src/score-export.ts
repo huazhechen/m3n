@@ -12,28 +12,6 @@ export function downloadBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export type ScorePdfPhase = 'loading' | 'fonts' | 'pages' | 'saving'
-export type ScorePdfOptions = { fullPage?: boolean; scoreUrl?: string; textFont?: Uint8Array; signal?: AbortSignal; onPhase?: (phase: ScorePdfPhase) => void
-  /** Transfer detached pages that have no preview consumer to the exporter. */
-  consumePages?: boolean
-}
-let pdfModule: ReturnType<typeof importPdfModule> | undefined
-const importPdfModule = () => import('./score-pdf.js')
-
-/** Start fetching the export module while the visible preview is prepared. */
-export function preloadScorePdf() {
-  return pdfModule ??= importPdfModule().catch(error => { pdfModule = undefined; throw error })
-}
-
-/** Direct vector PDF download with document subsets of the three score fonts. */
-export async function createScorePdf(pages: readonly SVGSVGElement[], onProgress?: (done: number, total: number) => void, options: ScorePdfOptions = {}) {
-  if (!pages.length) throw new Error('当前没有可导出的乐谱。')
-  options.onPhase?.('loading')
-  const { vectorScorePdf } = await preloadScorePdf()
-  options.signal?.throwIfAborted()
-  return vectorScorePdf(pages, onProgress, options)
-}
-
 function getSvgSize(svg: SVGSVGElement) {
   const bounds = svg.getBoundingClientRect()
   const viewBox = svg.viewBox.baseVal

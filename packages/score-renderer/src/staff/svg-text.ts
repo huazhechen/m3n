@@ -1,7 +1,7 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 const ns = 'http://www.w3.org/2000/svg'
 
-/** Flatten text to the same measured character positions for screen and PDF. */
+/** Flatten text to the same measured character positions in SVG output. */
 export function resolveStaffText(svg: SVGSVGElement, measureNumbers = false, resolvedMusicGlyphs = false) {
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:${scoreLayoutConfig.rendering.offscreenPosition}px;top:0;pointer-events:none;contain:layout style;`
