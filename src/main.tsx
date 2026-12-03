@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, matchRoutes } from 'react-router-dom'
 import './index.css'
 import App from './App'
-import { preloadInitialRoute } from './app-routes'
+import { preloadInitialRoute, routes } from './app-routes'
 import { initializeCatalog, presetScores, preparePresetScores } from './lib/samples'
 import { readNotationMode } from './lib/renderer-settings'
 import { initializeStandaloneSafeArea } from './lib/standalone-safe-area'
@@ -11,16 +11,17 @@ import { initializeStandaloneSafeArea } from './lib/standalone-safe-area'
 initializeStandaloneSafeArea()
 const catalogReady = initializeCatalog()
 const pageReady = preloadInitialRoute(location, import.meta.env.BASE_URL)
-const route = location.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, '').length)
-const reader = /^\/(scores|works)\/([^/]+)\/?$/.exec(route)
+const reader = matchRoutes(routes, location.pathname, import.meta.env.BASE_URL)?.find(
+  ({ route }) => route.path === '/:slug' || route.path === ':slug',
+)
 if (reader) {
   // Code, font installation and source downloads need no shared layout state.
   void import('./lib/render-score').then(module => module.prepareScoreRendering(readNotationMode())).catch(() => {})
-  if (reader[1] === 'works') {
-    void import('./lib/works').then(module => module.loadWorkScore(decodeURIComponent(reader[2]!))).catch(() => {})
+  if (reader.route.path === ':slug') {
+    void import('./lib/works').then(module => module.loadWorkScore(reader.params.slug!)).catch(() => {})
   } else {
     void catalogReady.then(() => {
-      if (presetScores.some(score => score.slug === decodeURIComponent(reader[2]!))) return preparePresetScores()
+      if (presetScores.some(score => score.slug === reader.params.slug)) return preparePresetScores()
     }).catch(() => {})
   }
 }

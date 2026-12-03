@@ -23,7 +23,7 @@ async function ready(page: Page) {
 
 test('download has progress, cancellation and retry on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
-  await page.goto('/scores/local-tone-test', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-tone-test', { waitUntil: 'domcontentloaded' })
   // Hold the selected sample download before its response headers arrive.
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })

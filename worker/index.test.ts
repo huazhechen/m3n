@@ -38,7 +38,7 @@ describe('Cloudflare static assets', () => {
     expect(response.headers.get('cache-control')).toContain('immutable')
     expect(await response.text()).toBe(script)
     const page = testWorker(() => new Response('<html>SPA</html>', { headers: { 'content-type': 'text/html' } }))
-    const deepLink = await page.worker.fetch(new Request('https://m3n.example/scores/huan_le_song_01'))
+    const deepLink = await page.worker.fetch(new Request('https://m3n.example/example'))
     expect(deepLink.status).toBe(200)
     expect(await deepLink.text()).toBe('<html>SPA</html>')
   })

@@ -24,7 +24,7 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
         scoreId={collection === 'works' ? `works:${scoreId}` : scoreId}
         onBrowse={async (source) => {
           const local = saveLocalScore(source, Date.now(), collection === 'scores' && isLocalScoreId(scoreId) ? scoreId : undefined)
-          navigate(`/scores/${local.id}`)
+          navigate(`/${local.id}`)
         }}
       />
     </main>

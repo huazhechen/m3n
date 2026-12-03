@@ -8,7 +8,7 @@ test('plain text measures support native folding without exposing the score grap
       `${index === 15 ? '{key=D}' : ''}1 2 3 4${index === 21 ? ' |||' : ' |'}`).join(' ') + '\nL1: 春夏秋冬\nL2: 春夏秋冬'
     localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-accessibility', source, createdAt: '2026-11-16T00:00:00Z' }]))
   })
-  await page.goto('/scores/local-accessibility', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-accessibility', { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
   const reading=page.getByRole('region',{name:'Accessible score，无障碍读谱',exact:true})
   const entry=reading.getByText('无障碍读谱',{exact:true})

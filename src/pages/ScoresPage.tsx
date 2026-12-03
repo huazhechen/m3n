@@ -22,7 +22,7 @@ function presetCardData(score: PresetScore): ScoreCardData {
     composer: score.composer,
     origin: score.origin,
     searchText: score.searchText,
-    to: `/scores/${score.slug}`,
+    to: `/${score.slug}`,
   }
 }
 
@@ -43,7 +43,7 @@ function localCardData(score: LocalScore, onDelete: () => void): ScoreCardData {
     composer: metadata.composer,
     origin: metadata.origin,
     searchText: metadata.searchText,
-    to: `/scores/${score.id}`,
+    to: `/${score.id}`,
     onDelete,
   }
 }

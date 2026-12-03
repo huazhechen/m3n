@@ -17,7 +17,7 @@ test.describe('viewport pagination', () => {
   test.use({ hasTouch: true, isMobile: true })
   test('pages fit and center when resized, including with safe-area insets', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto('/scores/local-pages-30', { waitUntil: 'domcontentloaded' })
+    await page.goto('/local-pages-30', { waitUntil: 'domcontentloaded' })
     const paper = page.locator('.score-paper')
     await waitForMount(page, '.score-paper .score-page-sheet')
     await expect(paper).toHaveAttribute('data-viewport-paged', 'true')
@@ -103,7 +103,7 @@ test('continuous staff reading stays at natural size and only shrinks on narrow 
     localStorage.setItem('m3n:notation-mode', 'staff')
     localStorage.setItem('m3n:render-mode', 'continuous')
   })
-  await page.goto('/scores/local-pages-1', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-pages-1', { waitUntil: 'domcontentloaded' })
   const paper = page.locator('.score-paper')
   const svg = paper.locator(':scope > svg')
   await waitForMount(page, '.score-paper > svg')

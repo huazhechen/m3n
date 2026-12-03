@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
       createdAt: '2026-12-01T00:00:00Z',
     }]))
   })
-  await page.goto('/scores/local-reader-layout', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-reader-layout', { waitUntil: 'domcontentloaded' })
   await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
 })

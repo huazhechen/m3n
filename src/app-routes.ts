@@ -17,7 +17,7 @@ export const routes = [
   { path: '/editor/docs', element: createElement(documentation.Page), preload: documentation.preload },
   { path: '/tools/scales', element: createElement(scales.Page), preload: scales.preload },
   { path: '/tools/metronome', element: createElement(metronome.Page), preload: metronome.preload },
-  { path: '/scores/:slug', element: createElement(reader.Page), preload: reader.preload },
+  { path: '/:slug', element: createElement(reader.Page), preload: reader.preload },
   { path: '/works', element: createElement(worksLayout.Page), preload: worksLayout.preload, children: [
     { index: true as const, element: createElement(works.Page), preload: works.preload },
     { path: ':slug', element: createElement(reader.Page, { collection: 'works' }), preload: reader.preload },

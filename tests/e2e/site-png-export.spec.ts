@@ -16,7 +16,7 @@ test('mobile PNG keeps text pixels and system fonts in a continuous score', asyn
   await page.addInitScript(source => localStorage.setItem('m3n:local-scores', JSON.stringify([
     { id: 'local-png', source, createdAt: '2026-01-01' },
   ])), source)
-  await page.goto('/scores/local-png', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-png', { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
   // Simulate an SVG image decoder that cannot paint any native text.
   // Exported pixels must already contain titles, lyrics and note numbers.

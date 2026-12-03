@@ -29,7 +29,7 @@ test('reader prepares rendering and embedded fonts before a slow source package 
   page.on('request', request => requests.push(request.url()))
   await page.route('**/*-scores.json.gz', async route => { await held; await route.continue() })
   try {
-    await page.goto('/scores/huan_le_song_01', { waitUntil: 'domcontentloaded' })
+    await page.goto('/huan_le_song_01', { waitUntil: 'domcontentloaded' })
     await expect.poll(() => page.evaluate(() =>
       ['Barlow Semi Condensed', 'Bravura'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
     )).toBe(true)

@@ -64,7 +64,7 @@ it('toggles a separate star without navigation, persists favorites, and regroups
   expect(groups()).toEqual(['A', 'B', 'C'])
   expect(favorite('Charlie').getAttribute('aria-pressed')).toBe('false')
   act(() => host.querySelector<HTMLAnchorElement>('.score-card-content')!.click())
-  expect(host.querySelector('#location')!.textContent).toBe('/scores/synthetic-0')
+  expect(host.querySelector('#location')!.textContent).toBe('/synthetic-0')
 })
 
 it('switches directly between category and alphabetical modes with distinct current-mode icons', async () => {

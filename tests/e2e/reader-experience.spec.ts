@@ -32,7 +32,7 @@ async function toggleReading(page: import('@playwright/test').Page, name: string
 }
 
 test('staff reading preserves playback through settings changes and supports seeking in immersion', async ({ page }) => {
-  await page.goto('/scores/local-reader-test', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-reader-test', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.locator('.score-paper g.measure').nth(1).click()
   await page.getByRole('button', { name: '播放', exact: true }).click()
@@ -96,7 +96,7 @@ test('staff reading preserves playback through settings changes and supports see
 
 test('counts in only from the beginning and follows the playing row after manual scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 220 })
-  await page.goto('/scores/local-reader-auto-scroll', { waitUntil: 'domcontentloaded' })
+  await page.goto('/local-reader-auto-scroll', { waitUntil: 'domcontentloaded' })
   await ready(page)
   await page.evaluate(() => {
     Reflect.set(window, 'readerCueCount', 0)

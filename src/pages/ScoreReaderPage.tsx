@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
@@ -36,7 +36,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const [immersive, setImmersive] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
   const [works, setWorks] = useState<typeof presetScores>([])
-  const basePath = collection === 'works' ? '/works' : '/scores'
+  const basePath = collection === 'works' ? '/works' : ''
   const navProps = collection === 'works' ? { libraryTo: basePath, libraryLabel: '独立作品' } : {}
   const orderedScores = useMemo(() => collection === 'works' ? works : sortScoresByCategory(presetScores), [collection, works])
   const score = orderedScores.find((item) => item.slug === slug)
@@ -116,6 +116,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           <ScoreControlIcon name="sun" /><span>{wakeLock.supported ? '常亮' : '常亮（不支持）'}</span>
         </button>
 
+  if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
   if (status !== 'ready') return <main><TopNav {...navProps} /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (

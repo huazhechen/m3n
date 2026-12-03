@@ -5,7 +5,7 @@ export async function openScoreSettings(page: Page, kind: 'reading' | 'playback'
   const loading = page.getByRole('button', { name: '后台加载', exact: true })
   if (await loading.isVisible()) await page.keyboard.press('Escape')
   await waitForEditor(page, true)
-  const reader = /\/(?:scores|works)\/[^/]+\/?$/.test(new URL(page.url()).pathname)
+  const reader = await page.locator('.reader-top-nav').count() > 0
   if (reader) await expect(page.locator('.reader-top-nav')).toBeVisible()
   const label = reader ? (kind === 'reading' ? '更多选项' : '播放设置') : '乐谱设置'
   const panel = page.getByRole('dialog', { name: label, exact: true })

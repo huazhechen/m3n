@@ -71,8 +71,10 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
 })
 
 test('legacy library path falls back to the root and editor owns the documentation menu', async ({ page }) => {
-  await page.goto('/scores')
-  await expect(page).toHaveURL('/')
+  for (const path of ['/scores', '/scores/local-retired', '/unknown-score', '/unknown/nested']) {
+    await page.goto(path)
+    await expect(page).toHaveURL('/')
+  }
   await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '更多', exact: true }).click()
   await page.getByRole('link', { name: '制谱', exact: true }).click()
@@ -86,4 +88,38 @@ test('legacy library path falls back to the root and editor owns the documentati
   await page.locator('.brand-mark').click()
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+})
+
+test('navigation shows the destination loading page while its module is pending', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('m3n:local-scores', JSON.stringify([{
+      id: 'local-navigation', source: '{title="跳转测试"}{4/4}\nN: 1 2 3 4 |||', createdAt: '2026-01-01',
+    }]))
+  })
+  await page.goto('/')
+  const destinations = [
+    { module: 'HarmonicaScalesPage', label: '音阶', path: '/tools/scales', ready: '.tools-page' },
+    { module: 'ScoreReaderPage', label: '跳转测试，查看乐谱', path: '/local-navigation', ready: '.score-paper svg' },
+    { module: 'EditorPage', label: '制谱', path: '/editor', ready: '.editor-container' },
+    { module: 'DocumentationPage', label: '手册', path: '/editor/docs?doc=manual', ready: '.book-layout' },
+  ]
+  for (const destination of destinations) {
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    const pattern = new RegExp('/assets/' + destination.module + '-[^/]+\\.js$')
+    await page.route(pattern, async route => { await held; await route.continue() })
+    try {
+      if (destination.module !== 'ScoreReaderPage') await page.getByRole('button', { name: '更多', exact: true }).click()
+      await page.getByRole('link', { name: destination.label, exact: true }).click()
+      await expect(page).toHaveURL(destination.path)
+      await expect(page.getByRole('status').filter({ hasText: '正在加载页面…' })).toBeVisible()
+      await expect(page.locator('.brand-mark')).toBeVisible()
+    } finally { release() }
+    await expect(page.locator(destination.ready).first()).toBeVisible()
+    await page.unroute(pattern)
+    if (destination.module !== 'EditorPage') {
+      await page.goto('/')
+      await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+    }
+  }
 })

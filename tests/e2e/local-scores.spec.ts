@@ -28,7 +28,7 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   await page.evaluate(() => Reflect.set(window, 'rejectLocalWrite', false))
   await page.getByRole('button', { name: '保存' }).click()
 
-  await expect(page).toHaveURL(/\/scores\/local-/)
+  await expect(page).toHaveURL(/\/local-/)
   await waitForMount(page, '.score-reader svg')
   await expect(page.locator('.score-reader svg').first()).toBeVisible({ timeout: 30_000 })
 
@@ -56,7 +56,7 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   await page.getByRole('tab', { name: '源码', exact: true }).click()
   await expect(editor).toHaveText(revised, { useInnerText: true })
   await page.getByRole('button', { name: '保存' }).click()
-  await expect(page).toHaveURL(editorUrl.replace('/editor/', '/scores/'))
+  await expect(page).toHaveURL(editorUrl.replace('/editor/', '/'))
   const entries = await page.evaluate(() => JSON.parse(localStorage.getItem('m3n:local-scores') ?? '[]'))
   expect(entries).toHaveLength(1)
   expect(entries[0]).toMatchObject({ source: revised })
