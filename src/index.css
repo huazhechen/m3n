@@ -1732,9 +1732,7 @@ a.action-button {
   align-items: center; gap: 0; padding-block: 0; margin-bottom: 6px;
   background: #f5f6f0; border-bottom: 1px solid #dfe5dd; box-shadow: none;
 }
-.reader-home { min-height: var(--ui-control-size); padding-inline: var(--ui-space); border-radius: 4px; white-space: nowrap; }
-.reader-home-label { display: inline-flex; align-items: center; gap: var(--ui-space); font-weight: 500; }
-.reader-home-label svg { width: 1.15em; height: 1.15em; }
+.reader-home { min-height: var(--ui-control-size); padding-inline: var(--ui-space); border-radius: 4px; font-weight: 500; white-space: nowrap; }
 .reader-top-nav > nav { flex: 0 0 auto; flex-wrap: nowrap; }
 .reader-top-nav .action-button { background: transparent; border-color: transparent; border-radius: 4px; color: #48665f; box-shadow: none; }
 .reader-top-nav .action-button:hover, .reader-home:hover { background: #eaf0e8; color: #176e6e; }
@@ -1813,9 +1811,6 @@ main.score-reader-page:not([data-reader-immersive]) {
   }
   .reader-home { min-height: 44px; }
   .score-reader-page { --reader-toolbar-height: 44px; }
-}
-@media (max-width: 360px) {
-  .reader-home { --ui-space: 4px; --ui-icon-size: 22px; font-size: 14px; }
 }
 
 

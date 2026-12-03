@@ -80,11 +80,12 @@ function MoreMenu({ menu }: { menu: 'library' | 'editor' }) {
 export function TopNav({ actions, libraryTo = '/', libraryLabel = '主页', menu, showLibrary = true, reader = false }: { reader?: boolean; menu?: 'library' | 'editor'; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
     <header className={`top-nav${reader ? ' reader-top-nav' : ''}`}>
-      <NavLink to="/" className={`brand-mark${reader ? ' reader-home' : ''}`} aria-label={reader ? 'M3N 主页' : undefined}>
+      <NavLink to="/" className={`brand-mark${reader ? ' reader-home' : ''}`}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
-        <span>M3N</span>
-        <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>
-        {reader && <span className="reader-home-label"><NavActionIcon action="home" />{navActions.home.label}</span>}
+        {reader ? <span>{navActions.home.label}</span> : <>
+          <span>M3N</span>
+          <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>
+        </>}
       </NavLink>
       <nav aria-label="主导航">
         {actions}
