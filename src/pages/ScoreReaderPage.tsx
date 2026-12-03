@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
-import { NavActionContent, NavActionIcon, TopNav } from '../components/TopNav'
+import { NavActionContent, NavActionIcon, PracticeToolLinks, TopNav } from '../components/TopNav'
 import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '@m3n/score-core/library'
 import { useScoreSource } from '../hooks/useScoreSource'
@@ -29,9 +29,9 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const [metronomeOpen, setMetronomeOpen] = useState(false)
   const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
   const [readingMenuTarget, setReadingMenuTarget] = useState<HTMLDivElement | null>(null)
-  const moreId = useId()
-  const moreRef = useRef<HTMLDivElement>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
+  const toolsId = useId()
+  const toolsRef = useRef<HTMLDivElement>(null)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const practice = usePracticeMetronome()
   const [immersive, setImmersive] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
@@ -99,7 +99,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     const selector = paged ? '.score-page-sheet' : 'g.measure'
     const anchor = [...paper?.querySelectorAll(selector) ?? []].find(element => element.getBoundingClientRect().bottom > 100)
     const top = anchor?.getBoundingClientRect().top
-    moreRef.current?.hidePopover()
+    toolsRef.current?.hidePopover()
     metronomeRef.current?.hidePopover()
     setImmersive(value => !value)
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -124,12 +124,14 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <div ref={setReadingControlsTarget} className="reader-reading-controls" />
         <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
 
-        <button type="button" className="action-button" aria-label="更多" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} popoverTarget={moreId} title="更多"><NavActionContent action="more" /></button>
+        <button type="button" className="action-button" aria-label="工具" aria-haspopup="dialog" aria-expanded={toolsOpen} aria-controls={toolsId} popoverTarget={toolsId} title="工具"><NavActionContent action="tools" /></button>
       </div>} />
-      <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多乐谱操作" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
+      <div ref={toolsRef} id={toolsId} popover="auto" role="dialog" aria-label="乐谱工具" className="reader-more-popover" onToggle={event => setToolsOpen(event.newState === 'open')}>
+        <PracticeToolLinks />
+        <hr />
         <div ref={setReadingMenuTarget} className="reader-menu-settings" />
         <hr />
-        <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
+        <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { toolsRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
 
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
         <Link to={basePath} aria-label="回到谱集"><NavActionIcon action="library" /><span>回到谱集</span></Link>

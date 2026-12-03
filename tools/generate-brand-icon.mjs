@@ -25,7 +25,7 @@ const assets = [
   ['src/assets/brand/favicon.svg', svg(true)],
   ['src/assets/brand/favicon.png', png(32, true)],
   ['src/assets/brand/apple-touch-icon.png', png(180)],
-  ['miniprogram/pages/home/brand-icon.png', png(144)],
+  ['miniprogram/pages/library/brand-icon.png', png(144)],
 ]
 
 for (const [file, contents] of assets) {

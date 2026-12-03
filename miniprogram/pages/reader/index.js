@@ -9,7 +9,7 @@ const clockLabel = seconds => {
 
 Page({
   data: {
-    notation: 'movable', loading: true, error: '', pageIndex: 0, pageCount: 0,
+    title: '乐谱', notation: 'movable', loading: true, error: '', pageIndex: 0, pageCount: 0,
     canvasHeight: 1, playing: false, starting: false, exporting: false, position: '', duration: '',
   },
   onLoad({ slug }) { this.slug = slug },
@@ -61,7 +61,7 @@ Page({
     try {
       this.document ??= await readScore(this.slug)
       if (cancelled) return
-      wx.setNavigationBarTitle({ title: this.document.title || '乐谱' })
+      this.setData({ title: this.document.title || '乐谱' })
       this.layouts ??= {}
       const notation = this.data.notation
       const signal = { throwIfAborted() { if (cancelled) throw new Error('排版已取消') } }

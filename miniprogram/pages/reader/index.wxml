@@ -1,3 +1,4 @@
+<app-navigation title="{{title}}" back />
 <view class="reader">
   <view class="controls">
     <button size="mini" class="{{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>

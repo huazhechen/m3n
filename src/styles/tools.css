@@ -1,7 +1,3 @@
-.tools-catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: 1rem; }
-.tool-entry { display: flex; gap: 1rem; align-items: center; border: 1px solid #d7ddd3; border-radius: 10px; padding: .65rem 1rem; background: #fff; }
-.tool-entry svg { width: 2rem; height: 2rem; flex-shrink: 0; }
-.tool-entry:hover { border-color: #2f6f73; background: #edf4f0; }
 .scale-tool { background: #fff; border: 1px solid #d7ddd3; border-radius: 12px; padding: 1rem; scroll-margin-top: 1rem; }
 .scale-tool-heading, .scale-diagram-intro { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .scale-tool-heading { margin-bottom: .75rem; row-gap: .75rem; }
@@ -31,8 +27,6 @@
 .harmonica-tile.in-scale circle { fill: #204e38; }
 .tools-page :focus-visible { outline: 2px solid #285b5c; outline-offset: 3px; }
 @media (max-width: 720px) {
-  .tools-catalog { gap: .6rem; }
-  .tool-entry { padding: .8rem; gap: .6rem; }
   .tools-page.scales-page { width: calc(100vw - 8px); }
   .scale-tool { padding: .5rem .25rem; border-radius: 8px; }
   .scale-tool-heading { margin-bottom: .65rem; row-gap: .65rem; }

@@ -1,4 +1,9 @@
+<app-navigation title="乐谱库" />
 <view class="page library">
+  <view wx:if="showGuide" class="guide">
+    <text>搜索曲名并点击曲目，即可看谱、播放或导出 PNG。右上角“工具”可打开音阶和节拍器。</text>
+    <button size="mini" bindtap="dismissGuide">知道了</button>
+  </view>
   <input class="search" value="{{query}}" placeholder="搜索曲名、作者或拍号" confirm-type="search" bindinput="onInput" />
   <view wx:if="{{loading}}" class="status">正在载入曲库…</view>
   <view wx:elif="{{error}}" class="status error" bindtap="retry">{{error}}　点击重试</view>

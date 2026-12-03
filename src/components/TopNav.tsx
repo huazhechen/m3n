@@ -1,5 +1,5 @@
-import { NavLink } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import brandIconUrl from '../assets/brand/favicon.svg?no-inline'
 import { buildVersion } from '../lib/build-version'
 
@@ -10,7 +10,8 @@ const navActions = {
   metronome: { label: '节拍器', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },
   loading: { label: '加载中', path: 'M12 3a9 9 0 1 1-9 9' },
   retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },
-  tools: { label: '练琴工具', path: 'M9 7V4h6v3M4 7h16v13H4ZM4 12h6m4 0h6M10 11h4v3h-4Z' },
+  tools: { label: '工具', path: 'M9 7V4h6v3M4 7h16v13H4ZM4 12h6m4 0h6M10 11h4v3h-4Z' },
+  scales: { label: '音阶', path: 'M4 18V6m5 12V9m5 9V4m5 14V7M2 18h20' },
   alphabetical: { label: '首字母排序', path: 'm3 15 3-10 3 10M4 12h4M12 5h6l-6 10h6M21 4v16m-2-2 2 2 2-2' },
   category: { label: '分类展示', path: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z' },
   sort: { label: '排序', path: 'M4 6h12M4 12h8M4 18h4M18 10v10m-3-3 3 3 3-3' },
@@ -29,6 +30,51 @@ export function NavActionContent({ action }: { action: keyof typeof navActions }
   return <><NavActionIcon action={action} /><span className="nav-action-label">{navActions[action].label}</span></>
 }
 
+export function PracticeToolLinks() {
+  return <>
+    <Link to="/tools/scales"><NavActionContent action="scales" /></Link>
+    <Link to="/tools/metronome"><NavActionContent action="metronome" /></Link>
+  </>
+}
+
+function ToolsMenu() {
+  const [open, setOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        menuRef.current?.querySelector('button')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+  return <div className="tools-menu" ref={menuRef} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }}>
+    <button type="button" className="action-button" aria-label="工具" title="工具" aria-expanded={open} onClick={() => setOpen(value => !value)}><NavActionContent action="tools" /></button>
+    {open && <div className="tools-dropdown" onClick={event => {
+      if ((event.target as Element).closest('a')) setOpen(false)
+    }}>
+      <PracticeToolLinks />
+      <hr />
+      <Link to="/editor"><NavActionContent action="edit" /></Link>
+      <Link to="/works"><NavActionIcon action="library" /><span>独立作品</span></Link>
+      <Link to="/?doc=guide"><NavActionContent action="guide" /></Link>
+      <Link to="/?doc=manual"><NavActionContent action="manual" /></Link>
+    </div>}
+  </div>
+}
+
 export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱库', showTools = false, showLibrary = true, readerTitle }: { readerTitle?: string; showTools?: boolean; showLibrary?: boolean; actions?: ReactNode; libraryTo?: string; libraryLabel?: string }) {
   return (
     <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
@@ -41,7 +87,7 @@ export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱�
       </>}
       <nav aria-label="主导航">
         {actions}
-        {showTools && <NavLink to="/tools" aria-label="练琴工具" title="练琴工具"><NavActionContent action="tools" /></NavLink>}
+        {showTools && <ToolsMenu />}
         {showLibrary && readerTitle === undefined && <NavLink to={libraryTo} aria-label={libraryLabel} title={libraryLabel}><NavActionIcon action="library" /><span className="nav-action-label">{libraryLabel}</span></NavLink>}
       </nav>
     </header>

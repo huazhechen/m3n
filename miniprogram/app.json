@@ -1,9 +1,7 @@
 {
   "pages": [
-    "pages/home/index",
     "pages/library/index",
     "pages/reader/index",
-    "pages/practice/index",
     "pages/metronome/index",
     "pages/scales/index"
   ],

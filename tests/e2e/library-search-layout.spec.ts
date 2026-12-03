@@ -11,7 +11,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       createdAt: '2026-12-01T00:00:00Z',
     }))))
   })
-  await page.goto('/scores', { waitUntil: 'domcontentloaded' })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   await waitForMount(page, '.library-toolbar')
   const search = page.getByRole('searchbox', { name: '搜索乐谱', exact: true })
   const header = page.locator('.library-page-header')
@@ -47,5 +47,24 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       await expect(search).toHaveValue('置顶测试 01')
       await expect(page.locator('.is-local-card')).toHaveCount(1)
     }
+    await header.getByRole('button', { name: '工具', exact: true }).click()
+    const dropdown = header.locator('.tools-dropdown')
+    await expect(dropdown.getByRole('link', { name: '音阶', exact: true })).toBeVisible()
+    await expect(dropdown.getByRole('link', { name: '节拍器', exact: true })).toBeVisible()
+    const bounds = (await dropdown.boundingBox())!
+    expect(bounds.x).toBeGreaterThanOrEqual(0)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width)
+    expect(bounds.y).toBeGreaterThanOrEqual(navigation.y + navigation.height)
+    await page.keyboard.press('Escape')
+    await expect(dropdown).toHaveCount(0)
+  }
+  for (const [label, path] of [['音阶', 'scales'], ['节拍器', 'metronome']]) {
+    await header.getByRole('button', { name: '工具', exact: true }).click()
+    await header.getByRole('link', { name: label, exact: true }).click()
+    await expect(page).toHaveURL(`/tools/${path}`)
+    await expect(page.locator('.tools-page')).toBeVisible()
+    await page.goBack()
+    await expect(header).toBeVisible()
+    await expect(header.locator('.tools-dropdown')).toHaveCount(0)
   }
 })

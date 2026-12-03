@@ -1,4 +1,7 @@
-.library { padding-top: 24rpx; }
+page { background: #f6f4ef; color: #172a23; }
+.library { padding: 24rpx; }
+.guide { display: flex; flex-direction: column; gap: 16rpx; padding: 24rpx; margin-bottom: 24rpx; border-radius: 16rpx; background: #e8efe8; font-size: 28rpx; line-height: 1.7; }
+.guide button { align-self: flex-end; margin: 0; min-height: 44px; background: white; color: #255647; }
 .search { height: 88rpx; padding: 0 28rpx; margin-bottom: 18rpx; border-radius: 16rpx; background: white; font-size: 30rpx; }
 .score-row { padding: 25rpx 8rpx; border-bottom: 1rpx solid #e6e4de; }
 .score-title { color: #252c28; font-size: 32rpx; font-weight: 600; }

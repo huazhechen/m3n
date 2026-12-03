@@ -7,7 +7,7 @@ const source = resolve(root, 'miniprogram')
 const output = resolve(source, 'dist')
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
-for (const entry of ['app.js', 'app.json', 'pages', 'project.config.json', 'sitemap.json']) {
+for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')

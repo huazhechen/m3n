@@ -12,6 +12,78 @@ function loadRuntime(wx, timers = {}) {
   return module.exports
 }
 
+test('library introduction persists dismissal and tolerates unavailable storage', () => {
+  const source = readFileSync(new URL('./pages/library/index.js', import.meta.url), 'utf8')
+  const storage = new Map()
+  let unavailable = false
+  function openLibrary() {
+    let definition
+    runInNewContext(source, {
+      require: () => ({ searchCatalog: () => Promise.resolve([]) }),
+      wx: {
+        getStorageSync(key) {
+          if (unavailable) throw new Error('Storage unavailable')
+          return storage.get(key)
+        },
+        setStorageSync(key, value) {
+          if (unavailable) throw new Error('Storage unavailable')
+          storage.set(key, value)
+        },
+      },
+      Page: value => { definition = value },
+    })
+    const page = { ...definition, setData(value) { Object.assign(this.data, value) } }
+    page.onLoad()
+    return page
+  }
+  const first = openLibrary()
+  assert.equal(first.data.showGuide, true)
+  first.dismissGuide()
+  assert.equal(first.data.showGuide, false)
+  assert.equal(openLibrary().data.showGuide, false)
+  unavailable = true
+  const noStorage = openLibrary()
+  assert.equal(noStorage.data.showGuide, true)
+  noStorage.dismissGuide()
+  assert.equal(noStorage.data.showGuide, false)
+})
+
+test('native title menu avoids the capsule, navigates directly, and closes on hide', () => {
+  let definition
+  const destinations = []
+  let depth = 2
+  runInNewContext(readFileSync(new URL('./components/navigation/index.js', import.meta.url), 'utf8'), {
+    Component: value => { definition = value },
+    getCurrentPages: () => Array(depth),
+    wx: {
+      getWindowInfo: () => ({ statusBarHeight: 24, windowWidth: 390 }),
+      getMenuButtonBoundingClientRect: () => ({ top: 30, bottom: 62, left: 290 }),
+      navigateTo: ({ url }) => destinations.push(url),
+      navigateBack: () => destinations.push('back'),
+      reLaunch: ({ url }) => destinations.push(url),
+    },
+  })
+  const navigation = { data: { ...definition.data }, ...definition.methods, setData(value) { Object.assign(this.data, value) } }
+  definition.lifetimes.attached.call(navigation)
+  assert.equal(navigation.data.top, 24)
+  assert.equal(navigation.data.height, 44)
+  assert.equal(navigation.data.right, 108)
+  for (const tool of ['scales', 'metronome']) {
+    navigation.toggle()
+    navigation.openTool({ currentTarget: { dataset: { tool } } })
+    assert.equal(navigation.data.open, false)
+  }
+  navigation.toggle()
+  definition.pageLifetimes.hide.call(navigation)
+  assert.equal(navigation.data.open, false)
+  navigation.goBack()
+  depth = 1
+  navigation.goBack()
+  assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back', '/pages/library/index'])
+  const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
+  assert.deepEqual(config.pages, ['pages/library/index', 'pages/reader/index', 'pages/metronome/index', 'pages/scales/index'])
+})
+
 test('reads compressed catalog sources and draws both notations with Canvas and no DOM', async () => {
   const title = '练习 A & B'
   const sourcePath = 'exercises/test.m3n'

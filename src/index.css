@@ -104,6 +104,21 @@
   background: #eaf0e8;
 }
 
+.tools-menu { position: relative; }
+.tools-dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 13;
+  width: min(256px, calc(100vw - 18px)); padding: 4px; box-sizing: border-box;
+  max-height: calc(100dvh - var(--ui-page-top) - var(--ui-control-size) - 24px); overflow-y: auto;
+  border: 1px solid #d3dfd9; border-radius: 10px; background: #fff; color: #285b5c;
+  box-shadow: 0 6px 24px rgb(31 35 38 / 14%);
+}
+.top-nav .tools-dropdown a {
+  display: flex; justify-content: flex-start; gap: 8px; width: 100%; height: auto;
+  min-height: 44px; padding: 4px 10px; box-sizing: border-box;
+}
+.top-nav .tools-dropdown .nav-action-label { display: inline; }
+.tools-dropdown hr { margin: 5px 8px; border: 0; border-top: 1px solid #dfe5dd; }
+
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1724,7 +1739,7 @@ a.action-button {
 .reader-top-nav .action-button:hover, .reader-back:hover { background: #eaf0e8; color: #176e6e; }
 .reader-top-nav .action-button:focus-visible, .reader-back:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
 .reader-top-nav .nav-action-label { display: none; }
-.reader-top-nav button[aria-label="更多"] svg { min-width: 18px; min-height: 18px; }
+.reader-top-nav button[aria-label="工具"] svg { min-width: 18px; min-height: 18px; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .reader-top-nav .nav-action-label { display: inline; }
 }

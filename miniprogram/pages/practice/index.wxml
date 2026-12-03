@@ -1,4 +1,0 @@
-<view class="page tools">
-  <button bindtap="openMetronome">节拍器<text>调节速度和拍号</text></button>
-  <button bindtap="openScales">半音阶口琴音阶图<text>查看调式、孔位和吹吸指法</text></button>
-</view>

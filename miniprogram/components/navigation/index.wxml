@@ -1,0 +1,13 @@
+<view class="navigation" style="padding-top: {{top}}px;">
+  <view class="bar" style="height: {{height}}px; padding-right: {{right}}px;">
+    <button wx:if="{{back}}" class="back" aria-label="返回乐谱库" bindtap="goBack">‹</button>
+    <image wx:else class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
+    <text class="title">{{title}}</text>
+    <button class="trigger" aria-expanded="{{open}}" bindtap="toggle">工具</button>
+  </view>
+  <view wx:if="{{open}}" class="dismiss" style="top: {{top + height}}px;" catchtap="close" />
+  <view wx:if="{{open}}" class="dropdown" style="right: {{right}}px; top: {{top + height + 4}}px;">
+    <button data-tool="scales" bindtap="openTool">音阶</button>
+    <button data-tool="metronome" bindtap="openTool">节拍器</button>
+  </view>
+</view>

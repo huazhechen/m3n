@@ -1,7 +1,0 @@
-.home { padding: 110rpx 52rpx 64rpx; }
-.brand { display: flex; align-items: center; color: #223b34; font-size: 84rpx; font-weight: 700; letter-spacing: -5rpx; }
-.brand-icon { flex: none; width: 92rpx; height: 92rpx; margin-right: 18rpx; border-radius: 21rpx; }
-.intro { color: #596660; font-size: 30rpx; margin: 12rpx 0 110rpx; }
-.home button { margin: 22rpx 0; text-align: left; padding: 28rpx 32rpx; height: auto; line-height: 1.4; border-radius: 18rpx; font-size: 34rpx; }
-.home .primary { color: white; background: #255647; }
-.home .secondary { color: #255647; background: #e5ece7; }
