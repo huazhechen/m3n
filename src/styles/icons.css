@@ -22,13 +22,16 @@
 }
 
 .icons-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
   font-size: 18px;
   font-weight: 780;
   letter-spacing: -.03em;
 }
 
-.icons-wordmark span { margin-inline-start: .14em; }
+.icons-wordmark span span { margin-inline-start: .14em; }
 
 .icons-header a {
   display: inline-flex;

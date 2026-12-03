@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import brandIconUrl from '../assets/brand/favicon.svg?no-inline'
 import { buildVersion } from '../lib/build-version'
 
 const navActions = {
@@ -33,7 +34,7 @@ export function TopNav({ actions, libraryTo = '/scores', libraryLabel = '乐谱�
     <header className={`top-nav${readerTitle !== undefined ? ' reader-top-nav' : ''}`}>
       {readerTitle !== undefined ? <div className="reader-heading"><NavLink className="reader-back" to={libraryTo} aria-label={`返回${libraryLabel}`} title={`返回${libraryLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg></NavLink></div> : <>
       <NavLink to="/" className="brand-mark">
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="28" height="28" alt="" aria-hidden="true" />
+        <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
         <span>M3N</span>
         <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>
       </NavLink>

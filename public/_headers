@@ -25,5 +25,8 @@
 /asset-history.json
   Cache-Control: no-cache
 
+/favicon.svg
+  Cache-Control: no-cache
+
 /sw.js
   Cache-Control: no-cache

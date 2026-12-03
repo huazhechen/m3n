@@ -4,6 +4,8 @@
 
 页面顶部品牌图标及 M3N 右侧以灰色小字显示构建时 Git 提交 hash 的前4位，悬停可查看完整的构建短 hash；该标识复用 `VITE_COMMIT_HASH`，用于确认当前页面加载的版本。
 
+网站页眉、浏览器标签、Apple 主屏幕图标和微信小程序首页统一使用「敞口」标识。修改 `src/lib/brand-icon.json` 后，安装 `rsvg-convert` 并运行 `npm run generate:icon` 更新素材；普通构建直接读取已提交的素材。网站引用带内容哈希的图标地址，`/favicon.svg` 保留为兼容入口。
+
 构建托管版本（包括在这个工作区验证完整构建）时，使用：
 
 ```sh

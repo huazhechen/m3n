@@ -1,5 +1,8 @@
 <view class="page home">
-  <view class="brand">M3N</view>
+  <view class="brand">
+    <image class="brand-icon" src="/pages/home/brand-icon.png" mode="aspectFit" aria-hidden="true" />
+    <text>M3N</text>
+  </view>
   <view class="intro">读谱、播放和练习</view>
   <button class="primary" bindtap="openLibrary">浏览曲库</button>
   <button class="secondary" bindtap="openPractice">练琴工具</button>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">Max口琴谱</title>
+  <desc id="desc">朝右敞开的口琴，中间有两个吹孔和播放三角。</desc>
+  <rect width="96" height="96" rx="22" fill="#174f54"/>
+  <path d="M76 27a5 5 0 0 1 0 10H34a11 11 0 0 0 0 22h42a5 5 0 0 1 0 10H34a21 21 0 0 1 0-42Zm-39 15a6 6 0 1 0 0 12 6 6 0 1 0 0-12Zm17 0a6 6 0 1 0 0 12 6 6 0 1 0 0-12ZM66 42.5a1.5 1.5 0 0 1 2.3-1.3l10 5.5a1.5 1.5 0 0 1 0 2.6l-10 5.5a1.5 1.5 0 0 1-2.3-1.3Z" fill="#fbf7e9" fill-rule="evenodd"/>
+</svg>

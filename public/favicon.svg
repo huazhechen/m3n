@@ -1,20 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
-  <title id="title">M3N</title>
-  <desc id="desc">Three independent ascending notes on a musical staff</desc>
-  <rect width="64" height="64" rx="16" fill="#174f54"/>
-  <g stroke="#b8d3c9" stroke-width="1.6" stroke-linecap="round" opacity=".62">
-    <path d="M12 21h40M12 28h40M12 35h40M12 42h40M12 49h40"/>
-  </g>
-  <g fill="#f5f6f0" stroke="#f5f6f0" stroke-width="2.75" stroke-linecap="round">
-    <ellipse cx="20" cy="42" rx="4.4" ry="3.25" transform="rotate(-18 20 42)"/>
-    <path d="M23.8 40.7V23" fill="none"/>
-    <ellipse cx="32" cy="35" rx="4.4" ry="3.25" transform="rotate(-18 32 35)"/>
-    <path d="M35.8 33.7V16" fill="none"/>
-    <ellipse cx="44" cy="28" rx="4.4" ry="3.25" transform="rotate(-18 44 28)"/>
-    <path d="M47.8 26.7V12" fill="none"/>
-  </g>
-  <circle cx="20" cy="42" r="1.2" fill="#e6b94e"/>
-  <circle cx="32" cy="35" r="1.2" fill="#e6b94e"/>
-  <circle cx="44" cy="28" r="1.2" fill="#e6b94e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">Max口琴谱</title>
+  <desc id="desc">朝右敞开的口琴，中间有两个吹孔和播放三角。</desc>
+  <rect width="96" height="96" rx="22" fill="#174f54"/>
+  <path d="M76 27a5 5 0 0 1 0 10H34a11 11 0 0 0 0 22h42a5 5 0 0 1 0 10H34a21 21 0 0 1 0-42Zm-39 15a6 6 0 1 0 0 12 6 6 0 1 0 0-12Zm17 0a6 6 0 1 0 0 12 6 6 0 1 0 0-12ZM66 42.5a1.5 1.5 0 0 1 2.3-1.3l10 5.5a1.5 1.5 0 0 1 0 2.6l-10 5.5a1.5 1.5 0 0 1-2.3-1.3Z" fill="#fbf7e9" fill-rule="evenodd"/>
 </svg>
