@@ -1,0 +1,18 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/library/index",
+    "pages/reader/index",
+    "pages/practice/index",
+    "pages/metronome/index",
+    "pages/scales/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "M3N",
+    "navigationBarBackgroundColor": "#f6f4ef",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f4ef"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "npm run build:packages && vite",
     "build:packages": "node tools/build-packages.mjs",
+    "build:miniprogram": "npm run build:packages && node tools/build-miniprogram.mjs",
+    "test:miniprogram": "node --test --test-concurrency=1 miniprogram/runtime.test.mjs",
+    "typecheck:miniprogram": "tsc -p miniprogram/tsconfig.json",
     "build": "npm run build:packages && tsc -b && node tools/build-web.mjs",
     "lint": "oxlint",
     "test:packages": "vitest run packages/",
@@ -45,6 +48,7 @@
     "@codemirror/view": "^6.43.14",
     "@m3n/notation": "*",
     "@m3n/numbered-notation": "*",
+    "@m3n/score-core": "*",
     "@m3n/score-renderer": "*",
     "fflate": "^0.8.3",
     "pinyin-pro": "^3.27.0",
@@ -53,8 +57,7 @@
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.1",
     "remark-gfm": "^4.0.1",
-    "spessasynth_lib": "^4.3.12",
-    "@m3n/score-core": "*"
+    "spessasynth_lib": "^4.3.12"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
@@ -62,10 +65,13 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
+    "esbuild": "^0.28.2",
     "jsdom": "^30.0.1",
     "oxlint": "^1.71.0",
     "spessasynth_core": "^4.3.12",
+    "svgpath": "^2.6.0",
     "tsx": "^4.23.1",
+    "txml": "^6.0.3",
     "typescript": "~6.0.2",
     "vite": "^8.1.1",
     "vitest": "^4.1.10",

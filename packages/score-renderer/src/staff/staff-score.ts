@@ -9,7 +9,7 @@ export { prepareStaffMeasurementTask, type StaffMeasurementTask } from './staff-
 export type { StaffSettings } from './staff-layout.js'
 
 /** Browser mounting and text shaping for the shared staff layout. */
-export async function prepareStaffScore(score: ScoreDocument, settings: StaffSettings, signal?: AbortSignal, task?: StaffMeasurementTask) {
+export async function prepareStaffScore(score: ScoreDocument, settings: StaffSettings, signal?: { throwIfAborted(): void }, task?: StaffMeasurementTask) {
   const layout = await prepareStaffLayout(score, settings, signal, task)
   const width = settings.width ?? DEFAULT_PREFERRED_WIDTH
   const expanded = needsStaffExpansion(score)

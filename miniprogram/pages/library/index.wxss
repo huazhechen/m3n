@@ -1,0 +1,5 @@
+.library { padding-top: 24rpx; }
+.search { height: 88rpx; padding: 0 28rpx; margin-bottom: 18rpx; border-radius: 16rpx; background: white; font-size: 30rpx; }
+.score-row { padding: 25rpx 8rpx; border-bottom: 1rpx solid #e6e4de; }
+.score-title { color: #252c28; font-size: 32rpx; font-weight: 600; }
+.score-subtitle { color: #767d78; font-size: 24rpx; margin-top: 8rpx; }

@@ -1,0 +1,7 @@
+<view class="page metro">
+  <view class="tempo">{{bpm}}<text> BPM</text></view>
+  <slider min="30" max="240" value="{{bpm}}" activeColor="#255647" show-value bindchange="changeTempo" />
+  <view class="beat-picker"><text>每小节拍数</text><picker mode="selector" range="{{beatOptions}}" value="{{beatIndex}}" bindchange="changeBeats"><view>{{beats}} 拍　⌄</view></picker></view>
+  <view class="beat-dots"><view wx:for="{{dots}}" wx:key="*this" class="dot {{index === currentBeat ? 'active' : ''}}"></view></view>
+  <button class="toggle" bindtap="toggle">{{running || starting ? '停止' : '开始'}}</button>
+</view>

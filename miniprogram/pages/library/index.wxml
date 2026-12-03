@@ -1,0 +1,12 @@
+<view class="page library">
+  <input class="search" value="{{query}}" placeholder="搜索曲名、作者或拍号" confirm-type="search" bindinput="onInput" />
+  <view wx:if="{{loading}}" class="status">正在载入曲库…</view>
+  <view wx:elif="{{error}}" class="status error" bindtap="retry">{{error}}　点击重试</view>
+  <view wx:else>
+    <view wx:for="{{scores}}" wx:key="slug" class="score-row" data-slug="{{item.slug}}" bindtap="openScore">
+      <view class="score-title">{{item.title}}</view>
+      <view class="score-subtitle">{{item.category.title}}</view>
+    </view>
+    <view wx:if="{{!scores.length}}" class="status">没有匹配的曲目</view>
+  </view>
+</view>

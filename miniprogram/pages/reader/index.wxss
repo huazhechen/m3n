@@ -1,0 +1,11 @@
+page { background: #f6f4ef; color: #172a23; }
+.reader { padding: 20rpx; }
+.controls, .actions, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
+.controls button, .actions button, .pagination button { margin: 0; }
+.selected { background: #255647; color: #fff; }
+.status { padding: 24rpx 0; }
+.status button { margin-left: 12rpx; }
+.score { display: block; width: 100%; background: #fff; }
+.concealed { opacity: 0; }
+.pagination { justify-content: center; margin: 16rpx 0; }
+.export { position: fixed; left: -10000px; width: 1px; height: 1px; }

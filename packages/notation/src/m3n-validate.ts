@@ -22,6 +22,7 @@ import { harmonyTokens } from './notation/harmony-syntax.js'
 
 type Meter = { beats: number; beatValue: number }
 type Settings = { key: string; meter: Meter; tempo: number | null }
+const copySettings = (settings: Settings): Settings => ({ ...settings, meter: { ...settings.meter } })
 
 type Unit = {
   expected: number
@@ -155,10 +156,8 @@ function validateBody(
   options: { bass?: boolean; initial?: Settings; inheritedSettingEvents?: SettingEvent[]; requireTerminal?: boolean } = {},
 ) {
   const bass = options.bass ?? false
-  const defaultSettings: Settings = options.initial
-    ? structuredClone(options.initial)
-    : { key: 'C', meter: { beats: 4, beatValue: 4 }, tempo: null }
-  let settings = structuredClone(defaultSettings)
+  const defaultSettings: Settings = options.initial ?? { key: 'C', meter: { beats: 4, beatValue: 4 }, tempo: null }
+  let settings = copySettings(defaultSettings)
   const unit = createUnit(settings.meter)
   const blocks: Block[] = []
   const parens: Array<{ line: number; atoms: number }> = []
@@ -173,7 +172,7 @@ function validateBody(
   let segnoCount = 0
   let jumpCount = 0
   let dsCount = 0
-  let bodyInitial = structuredClone(defaultSettings)
+  let bodyInitial = copySettings(defaultSettings)
   let elapsedBeats = 0
   let inheritedEventIndex = 0
   const settingEvents: SettingEvent[] = []

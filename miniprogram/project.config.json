@@ -1,0 +1,10 @@
+{
+  "description": "M3N 原生微信小程序",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "libVersion": "3.8.12",
+  "miniprogramRoot": "./",
+  "projectname": "m3n-miniprogram",
+  "setting": { "es6": true, "minified": false, "useCompilerPlugins": false },
+  "condition": {}
+}

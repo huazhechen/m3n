@@ -1,0 +1,11 @@
+# 微信小程序
+
+`npm run build:miniprogram` 将原生工程和共享乐谱代码打包到 `miniprogram/dist/`。在微信开发者工具导入该目录。重新构建会重新生成此目录，源码和工程配置在 `miniprogram/` 下。
+
+工程默认使用测试 AppID。真机预览或发布时，使用实际小程序的 AppID，并在公众平台将 `https://score.cheesefans.com` 加入 request 合法域名。发布前使用对应 AppID 完成保存图片涉及的用户隐私保护指引配置。
+
+曲库与网页使用同一份线上目录和压缩谱源，首次打开曲目时按需读取谱源。简谱与五线谱复用网页的布局求解，Canvas 测量当前设备的字体后执行动态排版。播放复用演奏编译，使用原生 WebAudio 正弦音色。单曲 PNG 在设备上绘制，可以预览并保存到相册。
+
+构建后可运行 `npm run typecheck:miniprogram` 和 `npm run test:miniprogram`。自动测试覆盖曲库读取、合成谱的两种谱式绘制及播放生命周期。使用开发者工具和真机检查字体、声音、图片预览和相册权限。
+
+微信接口以[官方文档 MCP](https://developers.weixin.qq.com/doc/mcp)为准。

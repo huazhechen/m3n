@@ -1,30 +1,33 @@
 import type { ScoreDocument } from '@m3n/notation'
 import type { StaffMeasurementTask } from './staff-score.js'
+import type { prepareStaffLayout } from './staff-layout.js'
 import type { ScoreWidthCandidatePolicy, WidthMeasurement, PreparedWidthCandidate } from '@m3n/numbered-notation/layout'
 type StaffRender = Awaited<ReturnType<typeof prepareStaffScore>>
 type StaffSettings = Omit<Parameters<typeof prepareStaffScore>[1], 'width'>
-type StaffWidthOptions = {
-  auditLayout?: boolean; task?: StaffMeasurementTask; onPrepared?: (render: StaffRender) => void
-  candidatePolicy?: ScoreWidthCandidatePolicy; preparedRender?: StaffRender
+type StaffLayout = Awaited<ReturnType<typeof prepareStaffLayout>>
+type StaffWidthOptions<Layout extends StaffLayout | StaffRender = StaffRender> = {
+  auditLayout?: boolean; task?: StaffMeasurementTask; onPrepared?: (render: Layout) => void
+  candidatePolicy?: ScoreWidthCandidatePolicy; preparedRender?: Layout
+  prepareLayout?: (score: ScoreDocument, settings: StaffSettings, signal?: { throwIfAborted(): void }, task?: StaffMeasurementTask) => Promise<Layout>
 }
 import { withScoreWidthCandidatePolicy, scoreVerticalSpacing, WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
-import { a4SourcePageHeight } from '@m3n/score-renderer'
+import { a4SourcePageHeight } from '../score-export.js'
 import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } from './ink-audit.mjs'
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */
-export async function prepareStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { task, candidatePolicy, onPrepared }: StaffWidthOptions = {}): Promise<PreparedWidthCandidate> {
-  const preparedRender = await prepareStaffScore(score, { ...settings, width }, signal, task)
+export async function prepareStaffWidth<Layout extends StaffLayout | StaffRender = StaffRender>(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: { throwIfAborted(): void }, { task, candidatePolicy, onPrepared, prepareLayout }: StaffWidthOptions<Layout> = {}): Promise<PreparedWidthCandidate> {
+  const preparedRender = await (prepareLayout ?? prepareStaffScore)(score, { ...settings, width }, signal, task) as Layout
   const metadata = withScoreWidthCandidatePolicy(candidatePolicy, () => preparedRender.prepareMeasurement())
   return { rowCount: metadata.rowCount, horizontalLowerBound: metadata.horizontalLowerBound, lowerBound: () => metadata.lowerBound,
     complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender, onPrepared }) }
 }
 
-export async function measureStaffWidth(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: AbortSignal, { auditLayout = false, task, onPrepared, candidatePolicy, preparedRender }: StaffWidthOptions = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
+export async function measureStaffWidth<Layout extends StaffLayout | StaffRender = StaffRender>(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: { throwIfAborted(): void }, { auditLayout = false, task, onPrepared, candidatePolicy, preparedRender, prepareLayout }: StaffWidthOptions<Layout> = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
   const started = performance.now(), timings: Record<string, number> = {}
-  const render = preparedRender ?? await prepareStaffScore(score, { ...settings, width }, signal, task)
+  const render = preparedRender ?? await (prepareLayout ?? prepareStaffScore)(score, { ...settings, width }, signal, task) as Layout
   onPrepared?.(render)
   let measured
   try {
@@ -56,12 +59,14 @@ export async function measureStaffWidth(score: ScoreDocument, width: number, set
   const outside: unknown[] = [], overlaps: unknown[] = []
   try {
     stage = performance.now()
-    host.replaceChildren(...pages)
+    if (pages.some(page => typeof page === 'string')) throw new Error('Staff ink audits require the browser renderer.')
+    const elements = pages as SVGSVGElement[]
+    host.replaceChildren(...elements)
     await document.fonts.ready
     signal?.throwIfAborted()
     timings.svgMountMs = performance.now() - stage
     stage = performance.now()
-    pages.forEach((svg, index) => {
+    elements.forEach((svg, index) => {
       const box = svg.viewBox.baseVal, ink = staffInkBounds(svg)
       if (![box.width, box.height, ink.x, ink.y, ink.width, ink.height].every(Number.isFinite) || box.width <= 0 || box.height <= 0) throw new Error('Invalid staff SVG geometry')
       for (const [row, system] of [...svg.querySelectorAll<SVGGElement>('g.system')].entries())

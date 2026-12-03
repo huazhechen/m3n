@@ -4,7 +4,7 @@ import type { ScoreWidthCandidatePolicy, WidthMeasurement, WidthTimings, Prepare
 export type NumberedWidthOptions = {
   onPrepared?: (prepared: PreparedNumberedNotationScore) => void
   auditLayout?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; detailedTimings?: boolean
-  signal?: AbortSignal; paged?: boolean
+  signal?: { throwIfAborted(): void }; paged?: boolean
   settings?: Partial<NativeRenderOptions>; host?: HTMLElement; afterMount?: (host: HTMLElement) => void
 }
 type NumberedMeasurement = { candidate: WidthMeasurement & { timings: WidthTimings }; prepared: PreparedNumberedNotationScore }

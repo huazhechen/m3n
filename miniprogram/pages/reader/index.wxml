@@ -1,0 +1,21 @@
+<view class="reader">
+  <view class="controls">
+    <button size="mini" class="{{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
+    <button size="mini" class="{{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
+    <button size="mini" disabled="{{loading || !!error}}" bindtap="togglePlay">{{playing || starting ? '暂停' : '播放'}}</button>
+    <button size="mini" disabled="{{loading || !!error || exporting}}" loading="{{exporting}}" bindtap="exportPng">导出 PNG</button>
+  </view>
+  <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
+  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button size="mini" bindtap="retry">重试</button></view>
+  <view class="actions" wx:if="{{position || exportPath}}">
+    <text wx:if="{{position}}">{{position}} / {{duration}}</text>
+    <button wx:if="{{exportPath}}" size="mini" bindtap="savePng">保存 PNG 到相册</button>
+  </view>
+  <canvas type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
+  <view class="pagination" wx:if="{{pageCount > 1}}">
+    <button size="mini" disabled="{{pageIndex === 0}}" bindtap="previousPage">上一页</button>
+    <text>{{pageIndex + 1}} / {{pageCount}}</text>
+    <button size="mini" disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage">下一页</button>
+  </view>
+  <canvas type="2d" id="export" class="export" />
+</view>
