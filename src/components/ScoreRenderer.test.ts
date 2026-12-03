@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../../tools/test-dialog-setup'
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -6,6 +7,7 @@ import { analyzeM3N } from '@m3n/notation'
 import type { ScoreRenderInput } from '../lib/render-score'
 import type { ScoreControls } from './ScoreControls'
 import { ScoreRenderer } from './ScoreRenderer'
+import { ResourceLoadingHost } from './ResourceLoadingDialog'
 
 const mocks = vi.hoisted(() => ({ render: vi.fn(), controls: vi.fn() }))
 vi.mock('../lib/render-score', () => ({ renderScoreInto: mocks.render }))
@@ -48,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -56,6 +59,39 @@ async function openScore() {
   await act(async () => root.render(createElement(ScoreRenderer, { scoreDocument: score, sourceMap: interaction.sourceMap })))
   await act(async () => pending[0].finish(600))
 }
+
+it.each(['movable', 'staff'] as const)('updates a slow font dialog through %s layout until rendering finishes', async notationMode => {
+  vi.useFakeTimers()
+  const { score, interaction } = analyzeM3N('1=C\n4/4\n1 2 3 4 |')
+  await act(async () => root.render(createElement('div', null,
+    createElement(ResourceLoadingHost),
+    createElement(ScoreRenderer, { scoreDocument: score, sourceMap: interaction.sourceMap, notationMode }))))
+  await act(async () => pending[0].input.onPhase?.('loading-fonts'))
+  act(() => vi.advanceTimersByTime(350))
+  const dialog = document.querySelector('dialog[open]')!
+  expect(dialog.textContent).toContain('正在准备乐谱字体')
+  await act(async () => pending[0].input.onPhase?.('layout'))
+  act(() => vi.advanceTimersByTime(500))
+  expect(document.querySelector('dialog[open]')).toBe(dialog)
+  expect(dialog.textContent).toContain('正在排版乐谱')
+  expect(dialog.textContent).not.toContain('正在准备乐谱字体')
+  await act(async () => pending[0].finish(600))
+  act(() => vi.advanceTimersByTime(150))
+  expect(document.querySelector('dialog')).toBeNull()
+})
+
+it('does not open a resource dialog for cached resources followed by long layout', async () => {
+  vi.useFakeTimers()
+  const { score, interaction } = analyzeM3N('1=C\n4/4\n1 2 3 4 |')
+  await act(async () => root.render(createElement('div', null,
+    createElement(ResourceLoadingHost),
+    createElement(ScoreRenderer, { scoreDocument: score, sourceMap: interaction.sourceMap }))))
+  act(() => vi.advanceTimersByTime(100))
+  await act(async () => pending[0].input.onPhase?.('layout'))
+  act(() => vi.advanceTimersByTime(1000))
+  expect(document.querySelector('dialog')).toBeNull()
+  await act(async () => pending[0].finish(600))
+})
 
 it('clears each previous notation before starting width selection and draws once at the selected width', async () => {
   await openScore()

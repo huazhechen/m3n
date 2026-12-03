@@ -8,6 +8,7 @@ export type ScoreFontScope = 'library' | 'works' | 'examples'
 export type ScoreFontResource = { scope?: ScoreFontScope; file: string; url: string; characters: string; weight?: number; style?: string }
 const buffers = new Map<string, Promise<Uint8Array>>()
 const installed = new Map<string, Promise<void>>()
+const preparations = new Map<string, { promise: Promise<void>; ready: boolean }>()
 const coverage = new Map<string, Set<string>>()
 const scopes = new WeakMap<object, ScoreFontScope>()
 
@@ -93,16 +94,28 @@ function install(font: ScoreFontResource, family: string) {
 }
 
 /** Prepare the collection TTF before measurement; reuse it for later layout calls. */
-export async function prepareNumberedNotationFonts(value?: unknown, options: { systemCjk?: boolean; fontScope?: ScoreFontScope } = {}): Promise<void> {
+export async function prepareNumberedNotationFonts(value?: unknown, options: { systemCjk?: boolean; fontScope?: ScoreFontScope; onLoading?: () => void } = {}): Promise<void> {
   if (typeof document === 'undefined' || typeof FontFace === 'undefined') return
   const text = scoreFontText(value) + '演唱作词作曲编音域：→演奏顺序：'
   const scope = options.fontScope ?? (value && typeof value === 'object' ? scopes.get(value) : undefined)
   if (scope && value && typeof value === 'object') scopes.set(value, scope)
   const cjk = options.systemCjk ? undefined : scoreCjkFont(text, scope)
-  await Promise.all([
-    ...LATIN_FONTS.map(font => install(font, SCORE_LATIN_FONT)),
-    install(BRAVURA_FONTS[0], SCORE_MUSIC_FONT), ...(cjk ? [install(cjk, SCORE_CJK_FONT)] : []),
-  ])
-  if (cjk) await prepareFontDesigns(await Promise.all([...LATIN_FONTS, BRAVURA_FONTS[0], cjk]
-    .map(async font => ({ ...font, data: await loadScoreFont(font) }))))
+  const key = cjk?.file ?? 'system'
+  let preparation = preparations.get(key)
+  if (!preparation) {
+    const entry = { ready: false, promise: Promise.resolve() }
+    entry.promise = (async () => {
+      await Promise.all([
+        ...LATIN_FONTS.map(font => install(font, SCORE_LATIN_FONT)),
+        install(BRAVURA_FONTS[0], SCORE_MUSIC_FONT), ...(cjk ? [install(cjk, SCORE_CJK_FONT)] : []),
+      ])
+      if (cjk) await prepareFontDesigns(await Promise.all([...LATIN_FONTS, BRAVURA_FONTS[0], cjk]
+        .map(async font => ({ ...font, data: await loadScoreFont(font) }))))
+      entry.ready = true
+    })().catch(error => { preparations.delete(key); throw error })
+    preparations.set(key, entry)
+    preparation = entry
+  }
+  if (!preparation.ready) options.onLoading?.()
+  await preparation.promise
 }

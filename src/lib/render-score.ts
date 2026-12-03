@@ -138,8 +138,10 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   input.onPhase?.('loading-library')
   const fonts = async () => {
     const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
-    check(); input.onPhase?.('loading-fonts')
-    await prepareNumberedNotationFonts(input.scoreDocument, input)
+    check()
+    await prepareNumberedNotationFonts(input.scoreDocument, {
+      ...input, onLoading: () => { check(); input.onPhase?.('loading-fonts') },
+    })
   }
   const { pages, width, message = '' } = await layoutScore<ScoreRenderInput, ReaderPages>(input, {
     staff: {

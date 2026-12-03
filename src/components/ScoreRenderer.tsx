@@ -97,9 +97,10 @@ export function ScoreRenderer({
   return (
     <section className={`score-card score-renderer${compact ? ' compact' : ''}${cornerPlayback ? ' has-corner-playback' : ''}`}>
       <ResourceLoadingDialog
-        active={isRendering && renderPhase !== null && renderPhase !== 'layout'}
+        active={isRendering && renderPhase !== null}
+        loading={renderPhase !== 'layout'}
         title={notationMode === 'staff' ? '准备五线谱' : '准备简谱'}
-        description={renderPhase === 'loading-fonts' ? '正在准备乐谱字体…' : '正在加载乐谱渲染资源…'}
+        description={renderPhase === 'layout' ? '正在排版乐谱…' : renderPhase === 'loading-fonts' ? '正在准备乐谱字体…' : '正在加载乐谱渲染资源…'}
         progressLabel="乐谱准备进度"
       />
       {isPlayRequest && toneLoading && toneDownloadStarted && <PlaybackLoadingDialog

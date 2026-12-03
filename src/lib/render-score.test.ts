@@ -44,7 +44,7 @@ describe('font and layout progress', () => {
   it('finishes fonts and gives the layout message a paint before starting synchronous work', async () => {
     const fonts = deferred()
     const layout = deferred()
-    prepareFonts.mockReturnValue(fonts.promise)
+    prepareFonts.mockImplementation((_score, options) => { options.onLoading(); return fonts.promise })
     let paint: FrameRequestCallback | undefined
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { paint = callback; return 1 })
     const phases: RenderPhase[] = []
@@ -68,6 +68,18 @@ describe('font and layout progress', () => {
     expect(createScore).not.toHaveBeenCalled()
     await rejected
     expect(createScore).toHaveBeenCalledOnce()
+  })
+
+  it('skips the font phase when preloaded fonts are already ready', async () => {
+    prepareFonts.mockResolvedValue(undefined)
+    const phases: RenderPhase[] = []
+    const stop = new Error('stop before DOM rendering')
+    createScore.mockImplementation(() => { throw stop })
+    await expect(renderScoreInto({} as HTMLElement, {
+      scoreDocument: {} as ScoreDocument, paged: false,
+      onPhase: phase => phases.push(phase),
+    })).rejects.toBe(stop)
+    expect(phases).toEqual(['loading-library', 'layout'])
   })
 
   it('does not lay out a previous song when navigation aborts during the paint wait', async () => {
