@@ -104,19 +104,48 @@ test('navigation shows the destination loading page while its module is pending'
     let release!: () => void
     const held = new Promise<void>(resolve => { release = resolve })
     const pattern = new RegExp('/assets/' + destination.module + '-[^/]+\\.js$')
+    const reader = destination.module === 'ScoreReaderPage'
+    const brand = page.locator('.brand-mark')
+    let loadingLogo
     await page.route(pattern, async route => { await held; await route.continue() })
     try {
-      if (destination.module !== 'ScoreReaderPage') await page.getByRole('button', { name: '更多', exact: true }).click()
+      if (!reader) await page.getByRole('button', { name: '更多', exact: true }).click()
       await page.getByRole('link', { name: destination.label, exact: true }).click()
       await expect(page).toHaveURL(destination.path)
       await expect(page.getByRole('status').filter({ hasText: '正在加载页面…' })).toBeVisible()
-      await expect(page.locator('.brand-mark')).toBeVisible()
+      await expect(brand).toBeVisible()
+      if (reader) {
+        await expect(brand).toHaveText('乐谱库')
+        loadingLogo = await brand.locator('img').boundingBox()
+      }
     } finally { release() }
     await expect(page.locator(destination.ready).first()).toBeVisible()
+    if (reader) expect(await brand.locator('img').boundingBox()).toEqual(loadingLogo)
     await page.unroute(pattern)
     if (destination.module !== 'EditorPage') {
       await page.goto('/')
       await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
     }
   }
+})
+
+test('the loading library shows the final title and logo position', async ({ page }) => {
+  await page.goto('/tools/metronome')
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route(/\/assets\/ScoresPage-[^/]+\.js$/, async route => { await held; await route.continue() })
+  const header = page.locator('.library-page-header')
+  const title = header.getByRole('heading', { name: '乐谱库', exact: true })
+  const logo = header.locator('.brand-mark img')
+  let loadingLogo
+  try {
+    await page.locator('.brand-mark').click()
+    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('status').filter({ hasText: '正在加载页面…' })).toBeVisible()
+    await expect(title).toBeVisible()
+    loadingLogo = await logo.boundingBox()
+  } finally { release() }
+  await expect(page.getByRole('searchbox', { name: '搜索乐谱' })).toBeVisible()
+  await expect(title).toBeVisible()
+  expect(await logo.boundingBox()).toEqual(loadingLogo)
 })
