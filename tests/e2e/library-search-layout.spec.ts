@@ -24,7 +24,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     const navigation = (await header.locator('.top-nav').boundingBox())!
     const input = (await search.boundingBox())!
     const band = (await header.boundingBox())!
-    await expect(header.locator('.top-nav').getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+    await expect(header.locator('.top-nav').getByRole('heading', { name: '谱间', exact: true })).toBeVisible()
     const toolbar = (await header.locator('.library-toolbar').boundingBox())!
     const actions = (await header.locator('.library-search-actions').boundingBox())!
     const sort = (await page.getByRole('button', { name: '切换曲库展示方式', exact: true }).boundingBox())!
@@ -72,7 +72,7 @@ test('legacy library path falls back to the root and editor owns the documentati
     await page.goto(path)
     await expect(page).toHaveURL('/')
   }
-  await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '谱间', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '更多', exact: true }).click()
   await page.getByRole('link', { name: '制谱', exact: true }).click()
   await expect(page).toHaveURL('/editor')
@@ -84,7 +84,7 @@ test('legacy library path falls back to the root and editor owns the documentati
   await expect(page.locator('.book-layout')).toBeVisible()
   await page.locator('.brand-mark').click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '谱间', exact: true })).toBeVisible()
 })
 
 test('navigation shows the destination loading page while its module is pending', async ({ page }) => {
@@ -105,7 +105,7 @@ test('navigation shows the destination loading page while its module is pending'
     const held = new Promise<void>(resolve => { release = resolve })
     const pattern = new RegExp('/assets/' + destination.module + '-[^/]+\\.js$')
     const reader = destination.module === 'ScoreReaderPage'
-    const brand = page.getByRole('link', { name: '乐谱库', exact: true }).and(page.locator('.brand-mark'))
+    const brand = page.getByRole('link', { name: '谱间', exact: true }).and(page.locator('.brand-mark'))
     const more = page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })
     const menuCount = destination.path.startsWith('/tools/') ? 0 : 1
     let loadingLogo
@@ -115,7 +115,7 @@ test('navigation shows the destination loading page while its module is pending'
       await page.getByRole('link', { name: destination.label, exact: true }).click()
       await expect(page).toHaveURL(destination.path)
       await expect(page.getByRole('status').filter({ hasText: '正在加载页面…' })).toBeVisible()
-      await expect(brand).toHaveText('乐谱库')
+      await expect(brand).toHaveText('谱间')
       await expect(more).toHaveCount(menuCount)
       loadingLogo = await brand.locator('img').boundingBox()
     } finally { release() }
@@ -125,7 +125,7 @@ test('navigation shows the destination loading page while its module is pending'
     await page.unroute(pattern)
     if (destination.module !== 'EditorPage') {
       await page.goto('/')
-      await expect(page.getByRole('heading', { name: '乐谱库', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: '谱间', exact: true })).toBeVisible()
     }
   }
 })
@@ -136,7 +136,7 @@ test('the loading library shows the final title and logo position', async ({ pag
   const held = new Promise<void>(resolve => { release = resolve })
   await page.route(/\/assets\/ScoresPage-[^/]+\.js$/, async route => { await held; await route.continue() })
   const header = page.locator('.library-page-header')
-  const title = header.getByRole('heading', { name: '乐谱库', exact: true })
+  const title = header.getByRole('heading', { name: '谱间', exact: true })
   const logo = header.locator('.brand-mark img')
   let loadingLogo
   try {

@@ -22,7 +22,7 @@ test('reader groups controls without overlap and changes speed without redrawing
   const paper = page.locator('.score-paper')
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
-  const home = header.getByRole('link', { name: '乐谱库', exact: true })
+  const home = header.getByRole('link', { name: '谱间', exact: true })
   await expect(home).toHaveAttribute('href', '/')
   await expect(home.locator('img')).toBeVisible()
   await expect(header.locator('button')).toHaveCount(3)
@@ -156,7 +156,7 @@ test('reader groups controls without overlap and changes speed without redrawing
 test.describe('touch targets', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
   test('keeps main 44px targets, a compact header and six beats in one row on a narrow phone', async ({ page }) => {
-    const home = page.getByRole('link', { name: '乐谱库', exact: true })
+    const home = page.getByRole('link', { name: '谱间', exact: true })
     const buttons = page.locator('.reader-top-nav button, .reader-top-nav .brand-mark, .reader-immersion-toggle, .control-transport button')
     for (const button of await buttons.all()) {
       const bounds = (await button.boundingBox())!

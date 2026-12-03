@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import brandIconUrl from '../assets/brand/favicon.svg?no-inline'
 import { buildVersion } from '../lib/build-version'
 
+const siteName = '谱间'
+
 const navActions = {
   home: { label: '主页', path: 'm3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7' },
   more: { label: '更多', path: 'M4 6h16M4 12h16M4 18h16' },
@@ -108,10 +110,10 @@ export function TopNav({ actions, morePopover }: { actions?: ReactNode; morePopo
   const page = useContext(PageHeaderContext)
   return (
     <header className={`top-nav${isReaderHeader(page) ? ' reader-top-nav' : ''}`}>
-      <NavLink to="/" className="brand-mark" aria-label={navActions.library.label}>
+      <NavLink to="/" className="brand-mark" aria-label={siteName}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
-        {page === 'library' ? <h1 className="brand-library-title">{navActions.library.label}</h1>
-          : <span className="brand-library-title">{navActions.library.label}</span>}
+        {page === 'library' ? <h1 className="brand-library-title">{siteName}</h1>
+          : <span className="brand-library-title">{siteName}</span>}
         {page === 'library' && <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>}
       </NavLink>
       {page !== 'tool' && <nav aria-label="主导航">
