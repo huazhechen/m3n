@@ -11,7 +11,7 @@ function loadRuntime(wx) {
   return { ...sandbox.load('shared/library.js'), ...sandbox.load('shared/score.js'), ...sandbox.load('pages/reader/rendering.js') }
 }
 
-test('bundled fonts are registered globally once and verified for each Canvas', async () => {
+test('bundled fonts are shared and delayed activation refreshes a Canvas cached fallback face', async () => {
   const requests = []
   let available = false
   const api = loadRuntime({
@@ -25,7 +25,12 @@ test('bundled fonts are registered globally once and verified for each Canvas', 
     },
   })
   const canvas = () => {
-    const context = { font: '', measureText: text => available ? testTextMetrics(text, context.font) : { width: 100 } }
+    let font = '', resolved = false
+    const context = {
+      get font() { return font },
+      set font(value) { if (font !== value) resolved = available; font = value },
+      measureText: text => resolved ? testTextMetrics(text, context.font) : { width: 100 },
+    }
     return context
   }
   const first = canvas()
@@ -58,6 +63,80 @@ test('missing bundled glyphs never fall back to a network resource', async () =>
   await assert.rejects(api.prepareMiniFonts(context), /包内字体未生效.*60\.0\/60\.0/)
   assert.equal(requests.length, 2)
   assert.ok(requests.every(source => source.startsWith('url("data:')))
+})
+
+function offlineFontRuntime({ fileWorks = true, bufferWorks = true, remoteBuffer = false } = {}) {
+  const files = new Map(), buffers = new Map(), revoked = [], registrations = []
+  let applied = false
+  const sandbox = createSandbox(testRoot, { route: 'reader', globals: { wx: {
+    env: { USER_DATA_PATH: 'wxfile://usr' },
+    getAppBaseInfo: () => ({ SDKVersion: '3.18.2' }),
+    base64ToArrayBuffer(encoded) { return Uint8Array.from(Buffer.from(encoded, 'base64')).buffer },
+    getFileSystemManager: () => ({ writeFileSync(path, bytes) { files.set(path, Buffer.from(new Uint8Array(bytes))) } }),
+    createBufferURL(bytes) {
+      const url = remoteBuffer ? 'https://example.invalid/font.ttf' : 'wxblob://font/' + buffers.size
+      buffers.set(url, Buffer.from(new Uint8Array(bytes)))
+      return url
+    },
+    revokeBufferURL(url) { revoked.push(url) },
+    loadFontFace(options) {
+      registrations.push(options)
+      const url = options.source.slice(5, -2)
+      if (url.startsWith('data:')) return options.success({ status: 'loaded' }) // The reported Android failure.
+      assert.deepEqual(Array.from(options.scopes), ['native'])
+      assert.equal(options.global, true)
+      if (url.startsWith('wxfile:') && fileWorks || url.startsWith('wxblob:') && bufferWorks) {
+        applied = true
+        options.success({ status: 'loaded' })
+      } else options.fail({ errMsg: 'unsupported local source' })
+    },
+    request() { assert.fail('offline font recovery must not request the network') },
+    downloadFile() { assert.fail('offline font recovery must not download a font') },
+  } } })
+  const fonts = sandbox.load('shared/fonts.js')
+  const context = { font: '', measureText(text) { return applied ? testTextMetrics(text, this.font) : { width: 60 } } }
+  return { fonts, context, files, buffers, registrations, revoked }
+}
+
+test('inactive native Data URL recovers from identical package bytes in local TTF files and shares the result', async () => {
+  const state = offlineFontRuntime()
+  await state.fonts.prepareMiniFonts(state.context)
+  assert.equal(state.registrations.length, 4)
+  assert.equal(state.buffers.size, 0, 'the memory source is not created if local files work')
+  const expected = ['BarlowSemiCondensed-Medium.ttf', 'Bravura.ttf'].map(name => readFileSync(new URL('../packages/numbered-notation/src/font-assets/' + name, import.meta.url)))
+  assert.deepEqual([...state.files.values()], expected, 'local transport must preserve the original TTF bytes')
+  assert.equal(state.fonts.inspectMiniFonts().offline[0].status.includes('字宽通过'), true)
+  const next = { ...state.context }
+  await state.fonts.prepareMiniFonts(next)
+  assert.equal(state.registrations.length, 4, 'a new canvas uses the registered font without another transport')
+})
+
+test('a rejected local file source tries local memory URLs, retains successful resources and never downloads', async () => {
+  const state = offlineFontRuntime({ fileWorks: false })
+  await state.fonts.prepareMiniFonts(state.context)
+  assert.equal(state.registrations.length, 6)
+  assert.deepEqual([...state.buffers.values()], [...state.files.values()])
+  assert.deepEqual(state.revoked, [], 'successful memory resources must stay alive for later canvases')
+  const attempts = state.fonts.inspectMiniFonts().offline
+  assert.match(attempts[0].status, /unsupported local source/)
+  assert.match(attempts[1].status, /字宽通过/)
+})
+
+test('rejected offline native sources report each width and release failed memory URLs', async () => {
+  const state = offlineFontRuntime({ fileWorks: false, bufferWorks: false })
+  await assert.rejects(state.fonts.prepareMiniFonts(state.context), /纯本地字体来源均未通过/)
+  assert.deepEqual(state.revoked, [...state.buffers.keys()])
+  const attempts = state.fonts.inspectMiniFonts().offline
+  assert.equal(attempts.length, 2)
+  for (const attempt of attempts) assert.deepEqual(Array.from(attempt.widths), [60, 60])
+})
+
+test('memory font recovery refuses an external URL returned by the platform adapter', async () => {
+  const state = offlineFontRuntime({ fileWorks: false, remoteBuffer: true })
+  await assert.rejects(state.fonts.prepareMiniFonts(state.context), /纯本地字体来源均未通过/)
+  assert.equal(state.registrations.length, 4, 'external memory URLs must never reach loadFontFace')
+  assert.deepEqual(state.revoked, ['https://example.invalid/font.ttf'])
+  assert.match(state.fonts.inspectMiniFonts().offline[1].status, /不是微信本地资源/)
 })
 
 test('old base libraries report an upgrade requirement without external resources', async () => {

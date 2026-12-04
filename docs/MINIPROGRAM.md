@@ -28,7 +28,7 @@
 
 字体保持 TTF 文本绘制：Barlow Semi Condensed 与 Bravura 内嵌于主包的 `shared/fonts.js`，在 `App.onLaunch` 中通过 `wx.loadFontFace({ global: true, scopes: ['webview', 'native'] })` 注册。阅读页等待注册完成后才挂载 Canvas，避免先创建画布再准备字体。全局注册结果跨页面复用，每个新 Canvas 仍分别校验字形；失败后允许重新注册并重建画布。自定义字族名称统一加引号。回调成功后，用当前 Canvas 在100px下测量高音谱号（67.1px）和全音符头（42.2px），允许原生注册短暂延迟；确认字形度量后才开始排版。
 
-字体仅使用包内 Data URL，格式为 `data:font/truetype;charset=utf-8;base64,...`。MIME 和双作用域配置遵循[腾讯 Kuikly 的小程序字体指南](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)，不使用代码包相对路径。[微信字体接口文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)规定基础库3.7.9起支持此来源，因此更旧基础库提示升级微信。实机曾在3.18.2报告成功回调后两个字形仍测得60/60，说明仍使用缺字回退字体；仅调整全局注册和画布创建顺序没有解决该设备问题。0.1.10 按腾讯指南修正 MIME 和同时注册 WebView/原生作用域后，该 Android 设备仍报告60/60，尚未解决原生字体问题；校验失败时保留页眉、诊断与重试入口，不下载任何外部资源，也不把缺字方框作为成功谱面。Canvas 字体声明省略冗余的 `normal` 与 `400`，保持相同字族和字重。
+字体初始注册使用包内 Data URL，格式为 `data:font/truetype;charset=utf-8;base64,...`。MIME 和双作用域配置遵循[腾讯 Kuikly 的小程序字体指南](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)，不使用代码包相对路径。[微信字体接口文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)规定基础库3.7.9起支持此来源，因此更旧基础库提示升级微信。实机曾在3.18.2报告成功回调后两个字形仍测得60/60，说明仍使用缺字回退字体；仅调整全局注册和画布创建顺序没有解决该设备问题。0.1.10 按腾讯指南修正 MIME 和同时注册 WebView/原生作用域后，该 Android 设备仍报告60/60，尚未解决原生字体问题；校验失败时保留页眉、诊断与重试入口，不下载任何外部资源，也不把缺字方框作为成功谱面。Canvas 字体声明省略冗余的 `normal` 与 `400`，保持相同字族和字重。
 
 `lazyCodeLoading: "requiredComponents"` 使组件和页面按需加载。导航和像素比读取兼容 `getWindowInfo`、`getSystemInfoSync`，二者失败时保留默认几何尺寸。缺少 `Intl.Collator` 时，共享排序按预生成的拼音键和数字段比较。构建时将 Unicode 属性正则展开为等价字符集，按需提供现代数组和字符串方法，不改变共享排版算法。
 
@@ -61,6 +61,13 @@ Linux 可评估社区移植的[微信开发者工具](https://github.com/msojocs
 - [微信 `loadFontFace` 官方接口](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)：3.7.9 起支持 Data URL，`native` 作用域对应 Canvas 2D。成功回调仍不能替代当前画布的字宽校验。
 - [腾讯 Kuikly 官方示例](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)：包内 TTF 转 `font/truetype;charset=utf-8` Data URL，同时启用 `webview`/`native`，字体完成后清除测量缓存、重新排版。此项目在注册后才创建画布和排版测量缓存。
 - [公开问题 #316](https://github.com/xiaweiss/miniprogram-bug-report/issues/316)：报告网络字体重复请求及缓存问题，提供转 Data URI 的规避方法；它支持包内路线的可行性，但没有证明本项目 Android 3.18.2 的具体原因。
+- [Android 真机 Data URL 失效案例](https://github.com/ChrisChan13/wxml2canvas-2d/issues/27#issuecomment-3168186257)：维护者实测开发者工具支持 Data URL 与 HTTPS，但真机 Canvas 的 Data URL 字体不生效，HTTPS 正常。与本项目证据相符；这是具体设备上的社区复现，不代表所有 Android 都不支持。
 - [公开问题 #22](https://github.com/MengXi-Studio/unix-ui/issues/22)：裸 base64 被当成无效 URL。此项目已使用 `url("data:...")`，故不属于该原因。
 
-不将社区讨论或 Chromium 通过当作 Android 真机通过，不使用公网字体或改变 Canvas 文本绘制方式。
+`b45b9af4` 的 Android 实机诊断已进一步缩小范围：微信8.0.80、基础库3.18.2，两个字体回调均为 `loaded`；WebView 的 Bravura 字宽为67.1/42.2，与 TTF 一致，但原生 Canvas 在带引号和不带引号的字族声明下都为60.0/60.0。因此已确认该设备上字体资源与 WebView 注册正常，故障位于原生 Canvas 的字体加载/注册路径，不能继续把成功回调视为原生注册成功。之前相同字体的 HTTPS 来源曾在用户设备上生效。
+
+用户要求纯代码包离线，不开通云开发。Data URL 字宽校验失败后，阅读页将包内相同 TTF 字节写入微信用户目录，尝试仅在 `native` 作用域注册本地文件；失败后尝试 `wx.createBufferURL` 生成的微信本地内存 URL。只接受微信本地协议或内部 `usr`/`tmp` URL，拒绝外部地址，不调用网络下载。每轮测量先切换到系统字族再设置 Bravura，避免相同 `font` 字符串保留先前解析出的回退字体；每个候选都在实际 Canvas 中验证67.1/42.2；成功后跨阅读页复用，失败的内存 URL 立即释放。诊断保留各候选的注册状态与字宽。文件名包含字体字节指纹以免复用旧子集。
+
+这两种本地传输属于兼容性探测：官方 `loadFontFace` 明确列出 HTTPS 和 Data URL，没有承诺本地文件及内存 URL 可用。代码包、真实 TTF 字节和控制流程可在本地验证，但是否解决该 Android 设备的问题仍须实机结果确认。全部失败时继续保留错误和完整诊断，不显示缺字谱面，不改用图片或路径，也不接入云服务。
+
+不将社区讨论或 Chromium 通过当作 Android 真机通过，不使用第三方字体资源或改变 Canvas 文本绘制方式。
