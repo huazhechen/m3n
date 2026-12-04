@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
+import { readFileSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { chromium } from '@playwright/test'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
 
 const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { pretendToBeVisual: true })
@@ -24,7 +27,7 @@ function renderLibrary(options = {}) {
   const navigation = simulate.load({ ...sandbox.definitions.navigation, template: renderTemplate('components/navigation/index.wxml') })
   const { data, ...methods } = sandbox.definitions.page
   const page = simulate.render(simulate.load({
-    data: structuredClone(data), methods, template: renderTemplate('pages/library/index.wxml'),
+    data: structuredClone(data), methods, template: renderTemplate('pages/' + (options.route || 'library') + '/index.wxml'),
     usingComponents: { 'app-navigation': navigation },
   }))
   // wx.setData serializes across the native logic/view boundary. Preserve that
@@ -34,6 +37,94 @@ function renderLibrary(options = {}) {
   page.attach(document.body)
   return { page, sandbox }
 }
+
+function reader(options = {}) {
+  const result = renderLibrary({ ...options, route: 'reader' })
+  const drawn = []
+  const context = new Proxy({
+    globalAlpha: 1,
+    measureText: text => ({ width: [...text].length * 8 }),
+    fillText: text => drawn.push(text),
+  }, { get: (target, key) => target[key] ?? ((...args) => {
+    assert.ok(args.every(value => typeof value !== 'number' || Number.isFinite(value)), String(key))
+  }) })
+  const canvas = { getContext: () => context }
+  result.page.instance.createSelectorQuery = () => {
+    const query = {
+      select: () => query, fields: () => query,
+      exec: callback => callback(options.canvasFailure ? [] : [{ node: canvas, width: 350 }, { node: canvas }]),
+    }
+    return query
+  }
+  return { ...result, drawn, canvas }
+}
+
+async function settleReader(page) {
+  for (let count = 0; count < 200 && page.instance.data.loading; count++) await simulate.sleep(10)
+  await simulate.sleep(0)
+  assert.equal(page.instance.data.loading, false, 'reader finishes loading')
+}
+
+test('reader registers without feature imports, renders both notations on legacy APIs, and isolates audio failure', async () => {
+  const { page, sandbox, drawn, canvas } = reader({ legacy: true })
+  try {
+    assert.equal(sandbox.loaded.length, 3, 'registration loads no feature module')
+    assert.match(page.dom.textContent, /乐谱库/)
+    assert.match(page.dom.textContent, /正在载入和排版/)
+    sandbox.context.wx.getWindowInfo = undefined
+    sandbox.context.wx.getSystemInfoSync = () => { throw new Error('Device unavailable') }
+    page.instance.onLoad({ slug: 'exercise' })
+    page.instance.onShow()
+    page.instance.onReady()
+    await settleReader(page)
+    assert.equal(page.instance.data.error, '')
+    assert.equal(page.dom.querySelector('.reader-title').textContent, '画布练习')
+    assert.ok(drawn.includes('画布练习'))
+    assert.ok(drawn.includes('甲'))
+    assert.ok(canvas.width > 0 && canvas.height > 0)
+    assert.ok(page.instance.data.pageCount > 0)
+    assert.ok(!sandbox.loaded.some(path => path.endsWith('/shared/runtime.js')), 'reading never starts audio')
+    drawn.length = 0
+    dispatch(page, '[data-notation="movable"]')
+    await settleReader(page)
+    assert.equal(page.instance.data.error, '')
+    assert.equal(page.instance.data.notation, 'movable')
+    assert.ok(drawn.includes('1') && drawn.includes('甲'))
+    await page.instance.togglePlay()
+    assert.match(page.instance.data.audioError, /音频/)
+    assert.equal(page.instance.data.error, '')
+    assert.ok(page.instance.data.pageCount > 0)
+  } finally { page.instance.onUnload(); page.detach() }
+})
+
+for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score file', { score: 1 }], ['font', { font: 1 }]]) {
+  test(`reader ${name} failure keeps the header and retries through its rendered control`, async () => {
+    const { page, drawn } = reader({ faults })
+    try {
+      page.instance.onLoad({ slug: 'exercise' })
+      page.instance.onReady()
+      await settleReader(page)
+      assert.match(page.dom.textContent, /乐谱库/)
+      assert.ok(page.instance.data.error)
+      dispatch(page, '.status wx-button')
+      await settleReader(page)
+      assert.equal(page.instance.data.error, '')
+      assert.ok(drawn.includes('画布练习'))
+    } finally { page.instance.onUnload(); page.detach() }
+  })
+}
+
+test('reader canvas initialization failure leaves visible title and error', async () => {
+  const { page } = reader({ canvasFailure: true })
+  try {
+    page.instance.onLoad({ slug: 'exercise' })
+    page.instance.onReady()
+    await settleReader(page)
+    assert.match(page.dom.textContent, /乐谱库/)
+    assert.match(page.dom.textContent, /无法初始化谱面画布/)
+    assert.ok(page.dom.querySelector('.reader-title'))
+  } finally { page.instance.onUnload(); page.detach() }
+})
 
 function dispatch(page, selector, type = 'tap', detail = {}) {
   const element = page.dom.querySelector(selector)
@@ -57,6 +148,15 @@ test('official WXML renders the home page and handles search, favorites, guide, 
     await settle(page)
     assert.equal(page.dom.querySelectorAll('.score-row').length, 12)
     assert.match(page.dom.textContent, /练习组 A/)
+    assert.equal(page.dom.querySelectorAll('.index-button').length, 12)
+    page.instance.setData({ indexCapacity: 5 })
+    page.instance.regroup()
+    await settle(page)
+    assert.equal(page.dom.querySelectorAll('.index-button').length, 5)
+    assert.deepEqual(page.instance.data.indexEntries.map(entry => entry.target), ['score-0-0', 'score-0-3', 'score-1-2', 'score-2-0', 'score-2-3'])
+    dispatch(page, '.index-button[data-target="score-1-2"]')
+    assert.equal(sandbox.scrolls.at(-1).selector, '#score-1-2')
+    assert.equal(sandbox.scrolls.at(-1).offsetTop, -page.instance.data.headerHeight)
     dispatch(page, '.guide wx-button')
     await settle(page)
     assert.equal(page.dom.querySelector('.guide'), null)
@@ -65,6 +165,7 @@ test('official WXML renders the home page and handles search, favorites, guide, 
     dispatch(page, '.view-toggle')
     await settle(page)
     assert.ok(page.dom.querySelector('.letter-index'))
+    assert.equal(page.dom.querySelectorAll('.index-button').length, 5)
     dispatch(page, '.favorite')
     await settle(page)
     assert.match(page.dom.textContent, /收藏/)
@@ -118,4 +219,107 @@ test('unavailable storage and device geometry do not prevent the header or catal
     await settle(page)
     assert.match(page.dom.textContent, /收藏暂存/)
   } finally { page.detach() }
+})
+
+test('compiled native styles keep navigation and controls within mobile widths; real Canvas draws both notations', async () => {
+  const browser = await chromium.launch({ headless: true })
+  const output = resolve('.tmp/miniprogram-visual')
+  mkdirSync(output, { recursive: true })
+  try {
+    for (const width of [320, 390]) {
+      for (const route of ['library', 'reader']) {
+        const { page, sandbox } = route === 'reader' ? reader() : renderLibrary()
+        const tab = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1 })
+        try {
+          sandbox.context.wx.getWindowInfo = () => ({ statusBarHeight: 24, windowWidth: width })
+          sandbox.context.wx.getMenuButtonBoundingClientRect = () => ({ top: 30, bottom: 62, left: width - 100 })
+          const navigation = exparser.Element.getMethodCaller(page.dom.querySelector('app-navigation').__wxElement)
+          navigation.measure()
+          page.instance.onLoad(route === 'reader' ? { slug: 'exercise' } : undefined)
+          if (route === 'library') await settle(page)
+          else { page.instance.onReady(); await settleReader(page) }
+          document.head.innerHTML = ''
+          Object.defineProperty(dom.window.screen, 'width', { configurable: true, value: width })
+          const stylesheet = new Function('window', 'document', 'navigator', css)(dom.window, document, dom.window.navigator)
+          for (const file of ['app.wxss', 'components/navigation/index.wxss', `pages/${route}/index.wxss`]) {
+            const apply = stylesheet(file)
+            assert.equal(typeof apply, 'function', 'compiled CSS must include ' + file)
+            apply('')
+          }
+          // Native elements supply these base display/button rules in WeChat.
+          // The audit applies the official compiled project CSS above them.
+          const baseline = 'body{margin:0;background:#f6f4ef;color:#172a23;font-family:sans-serif}wx-view,app-navigation,wx-scroll-view{display:block}wx-button{display:block;width:184px;margin:0 auto;padding:0 14px;box-sizing:border-box;line-height:2.55555556;font-size:18px;text-align:center;background:#f8f8f8;border-radius:5px}wx-image{display:inline-block}wx-input{display:block}wx-canvas{display:block}'
+          const markup = page.dom.outerHTML.replace(/src="\/pages\/library\/brand-icon.png"/g,
+            'src="data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64') + '"')
+            .replace(/<wx-image\b/g, '<img').replace(/<\/wx-image>/g, '')
+          await tab.setContent('<style>' + baseline + '</style>' + document.head.innerHTML + markup)
+          await tab.locator('.brand').evaluate((node, src) => { node.src = src }, 'data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64'))
+          const boxes = await tab.evaluate(() => {
+            const box = selector => {
+              const node = document.querySelector(selector), rect = node.getBoundingClientRect()
+              return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom }
+            }
+            return { home: box('.home'), more: box('.trigger'), bar: box('.bar'),
+              controls: [...document.querySelectorAll('.controls .mini-button,.view-toggle')].map(node => {
+                const rect = node.getBoundingClientRect()
+                return { x: rect.x, right: rect.right, height: rect.height }
+              }), scrollWidth: document.documentElement.scrollWidth }
+          })
+          assert.equal(boxes.home.height, 44)
+          assert.equal(boxes.more.height, 44)
+          assert.ok(boxes.home.right <= boxes.more.x, 'header buttons do not overlap')
+          assert.ok(boxes.more.right <= width - 100, 'menu avoids native capsule')
+          assert.ok(boxes.home.bottom <= boxes.bar.bottom)
+          assert.ok(boxes.scrollWidth <= width)
+          for (const control of boxes.controls) {
+            assert.ok(control.height >= 44 && control.height <= 48)
+            assert.ok(control.x >= 0 && control.right <= width)
+          }
+          if (route === 'library') {
+            assert.ok(await tab.evaluate(() => {
+              const rail = document.querySelector('.letter-index').getBoundingClientRect()
+              return [...document.querySelectorAll('.guide,.score-row')].every(node => node.getBoundingClientRect().right <= rail.x)
+            }), 'index rail does not cover the introduction or scores')
+          }
+          if (route === 'reader') {
+            const score = JSON.stringify(structuredClone(page.instance.document), (_key, value) =>
+              value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] } : value)
+            await tab.evaluate(() => {
+              window.wx = { loadFontFace({ family, source, desc, success, fail }) {
+                const font = new FontFace(family, source, desc)
+                font.load().then(() => { document.fonts.add(font); success() }, fail)
+              } }
+              window.module = { exports: {} }
+            })
+            await tab.addScriptTag({ content: readFileSync(resolve(testRoot, 'pages/reader/rendering.js'), 'utf8') })
+            for (const notation of ['staff', 'movable']) {
+              const result = await tab.evaluate(async ({ score, notation }) => {
+                const document = JSON.parse(score, (_key, value) => value?.$map ? new Map(value.$map) : value?.$set ? new Set(value.$set) : value)
+                const api = window.module.exports
+                const host = window.document.querySelector('.score')
+                host.classList.remove('concealed')
+                host.style.height = 'auto'
+                const canvas = window.document.createElement('canvas')
+                host.replaceChildren(canvas)
+                const layout = await api.layoutMiniScore(document, notation, canvas.getContext('2d'))
+                const page = layout.pages[0]
+                const size = api.scoreImageSize(page, host.clientWidth * 2)
+                canvas.width = size.width; canvas.height = size.height
+                canvas.style.width = '100%'
+                api.drawScorePage(canvas.getContext('2d'), page, size.width, size.height)
+                const pixels = canvas.getContext('2d').getImageData(0, 0, size.width, size.height).data
+                let ink = 0
+                for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 160 && pixels[i + 3]) ink++
+                return { ink, pages: layout.pages.length }
+              }, { score, notation })
+              assert.ok(result.ink > 100, notation + ' renders visible ink with real Canvas and fonts')
+              await tab.screenshot({ path: resolve(output, `${route}-${notation}-${width}.png`), fullPage: true })
+            }
+          } else {
+            await tab.screenshot({ path: resolve(output, `${route}-${width}.png`), fullPage: true })
+          }
+        } finally { if (route === 'reader') page.instance.onUnload(); page.detach(); await tab.close() }
+      }
+    }
+  } finally { await browser.close() }
 })

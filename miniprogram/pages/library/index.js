@@ -1,5 +1,5 @@
 Page({
-  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, favoriteError: '', headerHeight: 160 },
+  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 16, favoriteError: '', headerHeight: 160 },
   onLoad() {
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
@@ -20,7 +20,15 @@ Page({
   onResize() { this.measureHeader() },
   measureHeader() {
     this.createSelectorQuery().select('.library-header').boundingClientRect(bounds => {
-      if (bounds) this.setData({ headerHeight: Math.ceil(bounds.height) })
+      if (!bounds) return
+      const headerHeight = Math.ceil(bounds.height)
+      let height = 640
+      try {
+        const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+        height = info.windowHeight || height
+      } catch { /* Keep a bounded index when device information is unavailable. */ }
+      this.setData({ headerHeight, indexCapacity: Math.max(2, Math.floor((height - headerHeight - 36) / 28)) })
+      if (this.library) this.regroup()
     }).exec()
   },
   dismissGuide() {
@@ -43,7 +51,7 @@ Page({
   },
   regroup() {
     const groups = this.library.catalogGroups(this.data.scores, this.favorites, !this.data.alphabetical)
-    this.setData({ groups, showIndex: this.data.alphabetical && groups.length >= 3 && this.data.scores.length >= 12 })
+    this.setData({ groups, showIndex: this.data.scores.length >= 12, indexEntries: this.library.scoreIndex(groups, this.data.indexCapacity) })
   },
   toggleView() {
     if (!this.library) return
@@ -59,8 +67,8 @@ Page({
     this.setData({ favoriteError: this.library.writeScoreFavorites(this.favorites) ? '' : '收藏暂存于本次页面，设备未能保存。' })
     this.regroup()
   },
-  jumpToGroup(event) {
-    wx.pageScrollTo({ selector: `#group-${event.currentTarget.dataset.index}`, offsetTop: -this.data.headerHeight, duration: 150 })
+  jumpToScore(event) {
+    wx.pageScrollTo({ selector: '#' + event.currentTarget.dataset.target, offsetTop: -this.data.headerHeight, duration: 150 })
   },
   retry() { this.initializeLibrary() },
   openScore(event) { wx.navigateTo({ url: `/pages/reader/index?slug=${encodeURIComponent(event.currentTarget.dataset.slug)}` }) },

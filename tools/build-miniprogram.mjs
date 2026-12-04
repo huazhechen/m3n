@@ -1,15 +1,17 @@
 import { build } from 'esbuild'
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { buildMiniAudio } from './miniprogram-audio.mjs'
 import { execFileSync } from 'node:child_process'
+import { parse } from 'acorn'
+import rewritePattern from 'regexpu-core'
 
 const root = resolve(import.meta.dirname, '..')
 const source = resolve(root, 'miniprogram')
 const output = resolve(source, 'dist')
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
-for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
+for (const entry of ['app.js', 'app.json', 'app.wxss', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
 // Both the source project and the standalone output must open compiled files.
@@ -26,77 +28,99 @@ for (const file of readdirSync(output, { recursive: true })) {
 const audioManifest = buildMiniAudio(root, output)
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-for (const [entry, target] of [['library.ts', 'shared/library.js'], ['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) await build({
-  entryPoints: [resolve(source, entry)],
-  outfile: resolve(output, target),
-  bundle: true,
-  platform: 'browser',
-  format: 'cjs',
-  target: 'es2017',
-  supported: { bigint: true },
-  minify: true,
-  legalComments: 'none',
-  inject: [resolve(source, 'platform-clock.ts')],
-  plugins: [{
-    name: 'mini-program-sf3-audio',
-    setup(api) {
-      api.onResolve({ filter: /^m3n-mini-audio$/ }, () => ({ path: 'assets', namespace: 'mini-audio' }))
-      api.onLoad({ filter: /.*/, namespace: 'mini-audio' }, () => ({
-        loader: 'js', contents: `export const manifest = ${JSON.stringify(audioManifest)};`,
-      }))
-      api.onLoad({ filter: /[/]spessasynth_core[/]dist[/]index\.js$/ }, ({ path }) => {
-        let source = readFileSync(path, 'utf8')
-        const start = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_sync.min.js')
-        const end = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_wrapper.ts', start)
-        if (start < 0 || end < start) throw new Error('SpessaSynth 解码器结构已变更，请检查 WXWebAssembly 适配。')
-        let decoder = source.slice(start, end)
-        const binary = /Uint8Array\.from\(atob\("([A-Za-z0-9+/=]+)"\), function\(A\) \{\s*return A\.charCodeAt\(0\);\s*\}\)/
-        const match = decoder.match(binary)
-        if (!match) throw new Error('SpessaSynth Vorbis WASM 未找到。')
-        mkdirSync(resolve(output, 'shared'), { recursive: true })
-        writeFileSync(resolve(output, 'shared/vorbis.wasm'), Buffer.from(match[1], 'base64'))
-        // WeChat accepts a code-package path, while the browser accepts bytes.
-        decoder = decoder.replace(binary, 'new Uint8Array(0)')
-        const replace = (before, after) => {
-          if (!decoder.includes(before)) throw new Error('SpessaSynth Vorbis 初始化结构已变更。')
-          decoder = decoder.replace(before, after)
-        }
-        replace('let isReady = !1, readySolver;', 'let isReady = !1, readySolver, readyReject;')
-        replace('new Promise((A) => readySolver = A);', `new Promise((resolve, reject) => { readySolver = resolve; readyReject = reject; });
-          stbvorbis.isInitialized.catch(() => {});`)
-        replace('(function() {', '(function() { try {')
-        const close = decoder.lastIndexOf('})();')
-        decoder = decoder.slice(0, close) + '} catch (error) { readyReject(error); }' + decoder.slice(close)
-        decoder = decoder.replace(/\bWebAssembly\b/g, 'WXWebAssembly')
-        replace('WXWebAssembly.instantiate(A, E)', 'WXWebAssembly.instantiate("shared/vorbis.wasm", E)')
-        replace('H("failed to asynchronously prepare wasm: " + A), IE(A);',
-          'readyReject(new Error("音频解码器加载失败，请重新进入小程序。", { cause: A }));')
-        source = source.slice(0, start) + decoder + source.slice(end)
-        // Core logs readiness with a second promise. Handle decoder failures there too.
-        const logReady = /this\.processorInitialized\.then\(\(\) => \{\s*SpessaLog\.info\([^\n]+\);\s*\}\);/
-        if (!logReady.test(source)) throw new Error('SpessaSynth 就绪回调结构已变更。')
-        source = source.replace(logReady, text => text.replace('});', '}, () => {});'))
-        return { loader: 'js', contents: source }
-      })
-    },
-  }, {
-    name: 'mini-program-font-data',
-    setup(api) {
-      // Browser font URLs are only used by the browser platform. The native
-      // adapter installs its TTFs inline and never invokes that loader.
-      api.onLoad({ filter: /[/]font-resources\.js$/ }, ({ path }) => ({
-        loader: 'js', contents: readFileSync(path, 'utf8').replace(
-          /new URL\("(.+?\.ttf)", import\.meta\.url\)\.href/g, '"$1"'),
-      }))
-      api.onResolve({ filter: /^m3n-font:/ }, ({ path }) => ({
-        path: resolve(fontAssets, path.slice('m3n-font:'.length)), namespace: 'm3n-font',
-      }))
-      api.onLoad({ filter: /\.ttf$/, namespace: 'm3n-font' }, ({ path }) => ({
-        loader: 'js', contents: `export default "data:font/ttf;base64,${readFileSync(path).toString('base64')}"`,
-      }))
-    },
-  }],
-})
+for (const [entry, target] of [['library.ts', 'shared/library.js'], ['reader-settings.ts', 'shared/reader-settings.js'], ['score.ts', 'shared/score.js'], ['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) {
+  const result = await build({
+    entryPoints: [resolve(source, entry)],
+    outfile: resolve(output, target),
+    bundle: true,
+    platform: 'browser',
+    format: 'cjs',
+    target: 'es2017',
+    supported: { bigint: true, 'regexp-unicode-property-escapes': true },
+    write: false,
+    minify: true,
+    legalComments: 'none',
+    inject: [resolve(source, 'platform-clock.ts')],
+    plugins: [{
+      name: 'mini-program-sf3-audio',
+      setup(api) {
+        api.onResolve({ filter: /^m3n-mini-audio$/ }, () => ({ path: 'assets', namespace: 'mini-audio' }))
+        api.onLoad({ filter: /.*/, namespace: 'mini-audio' }, () => ({
+          loader: 'js', contents: `export const manifest = ${JSON.stringify(audioManifest)};`,
+        }))
+        api.onLoad({ filter: /[/]spessasynth_core[/]dist[/]index\.js$/ }, ({ path }) => {
+          let source = readFileSync(path, 'utf8')
+          const start = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_sync.min.js')
+          const end = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_wrapper.ts', start)
+          if (start < 0 || end < start) throw new Error('SpessaSynth 解码器结构已变更，请检查 WXWebAssembly 适配。')
+          let decoder = source.slice(start, end)
+          const binary = /Uint8Array\.from\(atob\("([A-Za-z0-9+/=]+)"\), function\(A\) \{\s*return A\.charCodeAt\(0\);\s*\}\)/
+          const match = decoder.match(binary)
+          if (!match) throw new Error('SpessaSynth Vorbis WASM 未找到。')
+          mkdirSync(resolve(output, 'shared'), { recursive: true })
+          writeFileSync(resolve(output, 'shared/vorbis.wasm'), Buffer.from(match[1], 'base64'))
+          // WeChat accepts a code-package path, while the browser accepts bytes.
+          decoder = decoder.replace(binary, 'new Uint8Array(0)')
+          const replace = (before, after) => {
+            if (!decoder.includes(before)) throw new Error('SpessaSynth Vorbis 初始化结构已变更。')
+            decoder = decoder.replace(before, after)
+          }
+          replace('let isReady = !1, readySolver;', 'let isReady = !1, readySolver, readyReject;')
+          replace('new Promise((A) => readySolver = A);', `new Promise((resolve, reject) => { readySolver = resolve; readyReject = reject; });
+            stbvorbis.isInitialized.catch(() => {});`)
+          replace('(function() {', '(function() { try {')
+          const close = decoder.lastIndexOf('})();')
+          decoder = decoder.slice(0, close) + '} catch (error) { readyReject(error); }' + decoder.slice(close)
+          decoder = decoder.replace(/\bWebAssembly\b/g, 'WXWebAssembly')
+          replace('WXWebAssembly.instantiate(A, E)', 'WXWebAssembly.instantiate("shared/vorbis.wasm", E)')
+          replace('H("failed to asynchronously prepare wasm: " + A), IE(A);',
+            'readyReject(new Error("音频解码器加载失败，请重新进入小程序。", { cause: A }));')
+          source = source.slice(0, start) + decoder + source.slice(end)
+          // Core logs readiness with a second promise. Handle decoder failures there too.
+          const logReady = /this\.processorInitialized\.then\(\(\) => \{\s*SpessaLog\.info\([^\n]+\);\s*\}\);/
+          if (!logReady.test(source)) throw new Error('SpessaSynth 就绪回调结构已变更。')
+          source = source.replace(logReady, text => text.replace('});', '}, () => {});'))
+          return { loader: 'js', contents: source }
+        })
+      },
+    }, {
+      name: 'mini-program-font-data',
+      setup(api) {
+        // Browser font URLs are only used by the browser platform. The native
+        // adapter installs its TTFs inline and never invokes that loader.
+        api.onLoad({ filter: /[/]font-resources\.js$/ }, ({ path }) => ({
+          loader: 'js', contents: readFileSync(path, 'utf8').replace(
+            /new URL\("(.+?\.ttf)", import\.meta\.url\)\.href/g, '"$1"'),
+        }))
+        api.onResolve({ filter: /^m3n-font:/ }, ({ path }) => ({
+          path: resolve(fontAssets, path.slice('m3n-font:'.length)), namespace: 'm3n-font',
+        }))
+        api.onLoad({ filter: /\.ttf$/, namespace: 'm3n-font' }, ({ path }) => ({
+          loader: 'js', contents: `export default "data:font/ttf;base64,${readFileSync(path).toString('base64')}"`,
+        }))
+      },
+    }],
+  })
+  // Older Android JS engines reject Unicode property escapes at module load.
+  // Expand the exact Unicode sets at build time, preserving lyric semantics.
+  let code = result.outputFiles[0].text
+  const edits = []
+  function visit(node) {
+    if (!node || typeof node !== 'object') return
+    if (node.regex && /\\[pP]\{/.test(node.regex.pattern)) {
+      const pattern = rewritePattern(node.regex.pattern, node.regex.flags, { unicodePropertyEscapes: 'transform', unicodeFlag: 'transform' })
+      edits.push({ start: node.start, end: node.end, text: '/' + pattern + '/' + node.regex.flags.replace('u', '') })
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) value.forEach(visit)
+      else if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(parse(code, { ecmaVersion: 'latest' }))
+  for (const edit of edits.sort((a, b) => b.start - a.start)) code = code.slice(0, edit.start) + edit.text + code.slice(edit.end)
+  mkdirSync(dirname(resolve(output, target)), { recursive: true })
+  writeFileSync(resolve(output, target), code)
+}
 const licenseDirectory = resolve(output, 'licenses')
 mkdirSync(licenseDirectory, { recursive: true })
 for (const font of ['barlow', 'bravura']) {

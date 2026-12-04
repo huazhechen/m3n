@@ -1,3 +1,13 @@
+// ES2017 syntax compilation does not supply newer built-in methods. Load exact
+// polyfills before any shared parser, layout, or audio module is evaluated.
+import 'core-js/actual/array/at.js'
+import 'core-js/actual/array/find-last.js'
+import 'core-js/actual/array/find-last-index.js'
+import 'core-js/actual/string/at.js'
+import 'core-js/actual/string/match-all.js'
+import 'core-js/actual/object/from-entries.js'
+import 'core-js/actual/typed-array/from.js'
+
 declare const wx: { getPerformance?: () => { now?: () => number } }
 const clock = typeof wx === 'undefined' ? undefined : wx.getPerformance?.()
 export const performance = { now: () => clock?.now?.() ?? Date.now() }

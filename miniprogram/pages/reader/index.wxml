@@ -1,33 +1,34 @@
 <app-navigation menu="reader">
-  <button class="reader-menu-action" role="switch" aria-checked="{{paged}}" data-setting="paged" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">分页 <text wx:if="{{paged}}">✓</text></button>
-  <button class="reader-menu-action" role="switch" aria-checked="{{keepAwake && wakeSupported}}" data-setting="keepAwake" disabled="{{!wakeSupported}}" bindtap="toggleReadingSetting">屏幕常亮 <text wx:if="{{keepAwake && wakeSupported}}">✓</text></button>
-  <button class="reader-menu-action" role="switch" aria-checked="{{dynamicsEnabled}}" data-setting="dynamicsEnabled" bindtap="toggleReadingSetting">力度模式 <text wx:if="{{dynamicsEnabled}}">✓</text></button>
-  <button class="reader-menu-action" role="switch" aria-checked="{{measureNumbers}}" data-setting="measureNumbers" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">小节号 <text wx:if="{{measureNumbers}}">✓</text></button>
-  <button wx:if="{{hasLyrics}}" class="reader-menu-action" role="switch" aria-checked="{{showLyrics}}" data-setting="showLyrics" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">歌词 <text wx:if="{{showLyrics}}">✓</text></button>
+  <button size="mini" class="mini-button reader-menu-action" role="switch" aria-checked="{{paged}}" data-setting="paged" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">分页 <text wx:if="{{paged}}">✓</text></button>
+  <button size="mini" class="mini-button reader-menu-action" role="switch" aria-checked="{{keepAwake && wakeSupported}}" data-setting="keepAwake" disabled="{{!wakeSupported}}" bindtap="toggleReadingSetting">屏幕常亮 <text wx:if="{{keepAwake && wakeSupported}}">✓</text></button>
+  <button size="mini" class="mini-button reader-menu-action" role="switch" aria-checked="{{dynamicsEnabled}}" data-setting="dynamicsEnabled" bindtap="toggleReadingSetting">力度模式 <text wx:if="{{dynamicsEnabled}}">✓</text></button>
+  <button size="mini" class="mini-button reader-menu-action" role="switch" aria-checked="{{measureNumbers}}" data-setting="measureNumbers" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">小节号 <text wx:if="{{measureNumbers}}">✓</text></button>
+  <button size="mini" wx:if="{{hasLyrics}}" class="mini-button reader-menu-action" role="switch" aria-checked="{{showLyrics}}" data-setting="showLyrics" disabled="{{loading || exporting}}" bindtap="toggleReadingSetting">歌词 <text wx:if="{{showLyrics}}">✓</text></button>
   <view class="menu-divider" />
-  <button class="reader-menu-action" disabled="{{loading || !!error || exporting}}" loading="{{exporting}}" bindtap="exportPng">导出 PNG</button>
-  <button class="reader-menu-action" wx:if="{{exportPath}}" bindtap="savePng">保存 PNG 到相册</button>
-  <button class="reader-menu-action" bindtap="goHome">回到主页</button>
+  <button size="mini" class="mini-button reader-menu-action" disabled="{{loading || !!error || exporting}}" loading="{{exporting}}" bindtap="exportPng">导出 PNG</button>
+  <button size="mini" class="mini-button reader-menu-action" wx:if="{{exportPath}}" bindtap="savePng">保存 PNG 到相册</button>
+  <button size="mini" class="mini-button reader-menu-action" bindtap="goHome">回到主页</button>
 </app-navigation>
 <view class="reader">
+  <view class="reader-title">{{title}}</view>
   <view class="controls">
-    <button size="mini" disabled="{{loading || exporting}}" class="{{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
-    <button size="mini" disabled="{{loading || exporting}}" class="{{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
+    <button size="mini" disabled="{{loading || exporting}}" class="mini-button {{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
+    <button size="mini" disabled="{{loading || exporting}}" class="mini-button {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
     <picker range="{{tones}}" range-key="label" value="{{toneIndex}}" bindchange="chooseTone" disabled="{{loading || !!error}}">
-      <button size="mini" disabled="{{loading || !!error}}">{{toneLabel}} ▾</button>
+      <button class="mini-button" size="mini" disabled="{{loading || !!error}}">{{toneLabel}} ▾</button>
     </picker>
-    <button size="mini" disabled="{{loading || !!error}}" bindtap="togglePlay">{{playing || starting ? '暂停' : '播放'}}</button>
+    <button class="mini-button" size="mini" disabled="{{loading || !!error}}" bindtap="togglePlay">{{playing || starting ? '暂停' : '播放'}}</button>
   </view>
   <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
-  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button size="mini" bindtap="retry">重试</button></view>
+  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button class="mini-button" size="mini" bindtap="retry">重试</button></view>
   <view class="status" wx:if="{{starting}}">正在准备{{toneLabel}}播放…</view>
-  <view class="status" wx:if="{{audioError}}"><text>{{audioError}}</text><button size="mini" bindtap="togglePlay">重试播放</button></view>
+  <view class="status" wx:if="{{audioError}}"><text>{{audioError}}</text><button class="mini-button" size="mini" bindtap="togglePlay">重试播放</button></view>
   <view class="actions" wx:if="{{position}}"><text>{{position}} / {{duration}}</text></view>
   <canvas type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
   <view class="pagination" wx:if="{{pageCount > 1}}">
-    <button size="mini" disabled="{{pageIndex === 0}}" bindtap="previousPage">上一页</button>
+    <button class="mini-button" size="mini" disabled="{{pageIndex === 0}}" bindtap="previousPage">上一页</button>
     <text>{{pageIndex + 1}} / {{pageCount}}</text>
-    <button size="mini" disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage">下一页</button>
+    <button class="mini-button" size="mini" disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage">下一页</button>
   </view>
   <canvas type="2d" id="export" class="export" />
 </view>

@@ -4,10 +4,12 @@ import { manifest } from 'm3n-mini-audio'
 declare const require: { async(path: string): Promise<{ read(tone: InstrumentTone): ArrayBuffer }> }
 
 const pending = new Map<InstrumentTone, Promise<ArrayBuffer>>()
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+const crcTable = new Uint32Array(256)
+for (let index = 0; index < crcTable.length; index++) {
+  let value = index
   for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0)
-  return value >>> 0
-})
+  crcTable[index] = value >>> 0
+}
 function validate(data: ArrayBuffer, tone: InstrumentTone) {
   const asset = manifest[tone]
   if (data.byteLength !== asset.bytes || data.byteLength < 12) throw new Error('音源文件不完整，请重试。')

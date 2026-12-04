@@ -2,9 +2,9 @@
 .navigation { position: relative; background: #f6f4ef; color: #255647; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 12px; box-sizing: border-box; border-bottom: 1rpx solid #e6e4de; }
 .brand { width: 28px; height: 28px; flex-shrink: 0; }
-button { display: flex; align-items: center; justify-content: center; margin: 0; min-width: 44px; min-height: 44px; padding: 0 8px; background: transparent; color: inherit; border-radius: 6px; font-size: 16px; }
-button::after { border: 0; }
+.nav-button { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: auto; height: 44px; margin: 0; min-width: 44px; padding: 0 8px; background: transparent; color: inherit; border-radius: 6px; font-size: 16px; font-weight: normal; line-height: 1.4; }
+.nav-button::after { border: 0; }
 .home { flex-shrink: 0; gap: 8px; padding: 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
 .dismiss { position: fixed; right: 0; bottom: 0; left: 0; z-index: 1; }
 .dropdown { position: absolute; z-index: 2; width: 160px; padding: 4px; border: 1rpx solid #d3dfd9; border-radius: 10px; background: white; box-shadow: 0 6px 24px #1f232624; }
-.dropdown button { justify-content: flex-start; padding: 4px 12px; }
+.menu-action { width: 100%; justify-content: flex-start; padding: 4px 12px; }

@@ -1,8 +1,3 @@
-const {
-  readSetting, writeSetting, scoreDisplayDocument, readScore, PLAYBACK_TONES, isPlaybackTone, compilePlayback, createAudioContext, createRealtimePlayer,
-} = require('../../shared/runtime')
-const { layoutMiniScore, drawScorePage, scoreImageSize } = require('./rendering')
-
 const clockLabel = seconds => {
   const whole = Math.max(0, Math.floor(seconds))
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0')
@@ -10,42 +5,62 @@ const clockLabel = seconds => {
 
 Page({
   data: {
-    title: '乐谱', notation: 'staff', paged: true, keepAwake: true, wakeSupported: true, dynamicsEnabled: true, measureNumbers: false, showLyrics: true, hasLyrics: false, loading: true, error: '', pageIndex: 0, pageCount: 0,
-    tones: PLAYBACK_TONES, toneIndex: 1, toneLabel: '钢琴', audioError: '',
+    title: '乐谱', notation: 'staff', paged: true, keepAwake: true, wakeSupported: false, dynamicsEnabled: true, measureNumbers: false, showLyrics: true, hasLyrics: false, loading: true, error: '', pageIndex: 0, pageCount: 0,
+    tones: [], toneIndex: 1, toneLabel: '钢琴', audioError: '',
     canvasHeight: 1, playing: false, starting: false, exporting: false, position: '', duration: '',
   },
   onLoad({ slug }) {
     this.slug = slug
-    const savedTone = readSetting('m3n:playback-tone', 'piano')
-    const tone = isPlaybackTone(savedTone) ? savedTone : 'piano'
-    const toneIndex = PLAYBACK_TONES.findIndex(option => option.value === tone)
-    this.setData({
-      toneIndex, toneLabel: PLAYBACK_TONES[toneIndex].label,
-      notation: readSetting('m3n:notation-mode', 'staff') === 'movable' ? 'movable' : 'staff',
-      paged: readSetting('m3n:render-mode', 'paged') !== 'continuous',
-      keepAwake: readSetting('m3n:keep-awake', '1') === '1',
-      wakeSupported: typeof wx.setKeepScreenOn === 'function',
-      dynamicsEnabled: readSetting('m3n:dynamics-enabled', '1') === '1',
-      measureNumbers: readSetting('m3n:measure-numbers', '0') === '1',
-    })
+    this.initializeSettings()
+  },
+  initializeSettings() {
+    try {
+      this.settings = require('../../shared/reader-settings')
+      const { readSetting, isPlaybackTone, PLAYBACK_TONES } = this.settings
+      const savedTone = readSetting('m3n:playback-tone', 'piano')
+      const tone = isPlaybackTone(savedTone) ? savedTone : 'piano'
+      const toneIndex = PLAYBACK_TONES.findIndex(option => option.value === tone)
+      this.setData({
+        toneIndex, toneLabel: PLAYBACK_TONES[toneIndex].label,
+        notation: readSetting('m3n:notation-mode', 'staff') === 'movable' ? 'movable' : 'staff',
+        paged: readSetting('m3n:render-mode', 'paged') !== 'continuous',
+        keepAwake: readSetting('m3n:keep-awake', '1') === '1',
+        wakeSupported: typeof wx.setKeepScreenOn === 'function',
+        dynamicsEnabled: readSetting('m3n:dynamics-enabled', '1') === '1',
+        measureNumbers: readSetting('m3n:measure-numbers', '0') === '1',
+        tones: PLAYBACK_TONES,
+      })
+      return true
+    } catch (error) {
+      this.setData({ loading: false, error: '阅读设置加载失败：' + (error.message || '请重试') })
+      return false
+    }
+  },
+  writeSetting(key, value) {
+    this.settings?.writeSetting(key, value)
   },
   onShow() { this.visible = true; if (!this.data.loading) this.syncKeepAwake() },
-  onReady() { this.initializeCanvases() },
+  onReady() { if (this.settings) this.initializeCanvases() },
   initializeCanvases() {
-    this.createSelectorQuery().select('#score').fields({ node: true, size: true })
-      .select('#export').fields({ node: true }).exec(([display, image]) => {
-        if (this.closed) return
-        if (!display?.node || !image?.node) {
-          this.setData({ loading: false, error: '无法初始化谱面画布。' })
-          return
-        }
-        this.canvas = display.node
-        this.imageCanvas = image.node
-        this.width = display.width
-        this.renderScore()
-      })
+    try {
+      this.createSelectorQuery().select('#score').fields({ node: true, size: true })
+        .select('#export').fields({ node: true }).exec(([display, image]) => {
+          if (this.closed) return
+          if (!display?.node || !image?.node) {
+            this.setData({ loading: false, error: '无法初始化谱面画布。' })
+            return
+          }
+          this.canvas = display.node
+          this.imageCanvas = image.node
+          this.width = display.width
+          this.renderScore()
+        })
+    } catch (error) {
+      this.setData({ loading: false, error: '画布初始化失败：' + (error.message || '请重试') })
+    }
   },
   retry() {
+    if (!this.settings && !this.initializeSettings()) return
     if (this.canvas) this.renderScore()
     else this.initializeCanvases()
   },
@@ -69,7 +84,7 @@ Page({
     const notation = event.currentTarget.dataset.notation
     if (notation === this.data.notation) return
     this.setData({ notation, exportPath: '' })
-    writeSetting('m3n:notation-mode', notation)
+    this.writeSetting('m3n:notation-mode', notation)
     this.renderScore()
   },
   async renderScore() {
@@ -79,6 +94,9 @@ Page({
     this.cancelLayout = () => { cancelled = true }
     this.setData({ loading: true, error: '', pageCount: 0 })
     try {
+      const { readScore, scoreDisplayDocument } = require('../../shared/score')
+      this.renderer ??= require('./rendering')
+      const { layoutMiniScore } = this.renderer
       this.document ??= await readScore(this.slug)
       if (cancelled) return
       this.setData({ title: this.document.title || '乐谱', hasLyrics: this.document.lyrics.length > 0 })
@@ -104,7 +122,12 @@ Page({
       return
     }
     const canvasHeight = Math.ceil(this.width * page.height / page.width)
-    const ratio = Math.min(3, wx.getWindowInfo().pixelRatio || 1)
+    let ratio = 1
+    try {
+      const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+      ratio = Math.min(3, info.pixelRatio || 1)
+    } catch { /* Drawing remains available without device information. */ }
+    const { scoreImageSize, drawScorePage } = this.renderer
     const { width, height } = scoreImageSize(page, this.width * ratio)
     this.setData({ pageIndex, pageCount: this.layout.pages.length, canvasHeight, loading: false }, () => {
       if (this.closed || this.data.pageIndex !== pageIndex || this.data.loading) return
@@ -124,7 +147,7 @@ Page({
     if (!Object.prototype.hasOwnProperty.call(keys, name)) return
     const enabled = !this.data[name]
     this.setData({ [name]: enabled })
-    if (keys[name]) writeSetting(keys[name], name === 'paged' ? (enabled ? 'paged' : 'continuous') : (enabled ? '1' : '0'))
+    if (keys[name]) this.writeSetting(keys[name], name === 'paged' ? (enabled ? 'paged' : 'continuous') : (enabled ? '1' : '0'))
     if (name === 'keepAwake') this.syncKeepAwake()
     if (['paged', 'measureNumbers', 'showLyrics'].includes(name)) {
       this.setData({ exportPath: '' })
@@ -154,12 +177,12 @@ Page({
   },
   chooseTone(event) {
     const index = Number(event.detail.value)
-    const tone = PLAYBACK_TONES[index]
+    const tone = this.data.tones[index]
     if (!tone || index === this.data.toneIndex) return
     const restart = this.data.playing || this.data.starting
     this.pause()
     this.setData({ toneIndex: index, toneLabel: tone.label, audioError: '' })
-    writeSetting('m3n:playback-tone', tone.value)
+    this.writeSetting('m3n:playback-tone', tone.value)
     if (restart) this.togglePlay()
   },
   async togglePlay() {
@@ -168,6 +191,8 @@ Page({
     this.playRequest = request
     this.setData({ starting: true, audioError: '' })
     try {
+      if (typeof wx.createWebAudioContext !== 'function') throw new Error('当前微信版本不支持音频播放。')
+      const { compilePlayback, createAudioContext, createRealtimePlayer } = require('../../shared/runtime')
       this.performance ??= compilePlayback(this.document)
       this.player ??= createRealtimePlayer(this.performance, createAudioContext(), {
         onTime: (seconds, duration) => {
@@ -178,7 +203,7 @@ Page({
         dynamicsEnabled: () => this.data.dynamicsEnabled,
         onEnded: () => { if (!this.closed) this.setData({ playing: false, starting: false }) },
       })
-      const playing = await this.player.play(PLAYBACK_TONES[this.data.toneIndex].value)
+      const playing = await this.player.play(this.data.tones[this.data.toneIndex].value)
       if (!this.closed && this.playRequest === request) this.setData({ playing, starting: false })
     } catch (error) {
       if (this.closed || this.playRequest !== request) return
@@ -191,6 +216,7 @@ Page({
     if (this.data.exporting || this.data.loading || this.data.error || !this.layout) return
     this.setData({ exporting: true })
     try {
+      const { scoreImageSize, drawScorePage } = this.renderer
       const page = this.layout.continuous()
       const { width, height } = scoreImageSize(page, 1800)
       const canvas = this.imageCanvas

@@ -1,5 +1,5 @@
 import type { PresetScoreMetadata } from '@m3n/notation'
-import { matchesScoreSearch, sortScoresByTitle, favoriteFirst, groupScoreCards } from '@m3n/score-core/library'
+import { matchesScoreSearch, sortScoresByTitle, favoriteFirst, groupScoreCards, scoreTitleInitial } from '@m3n/score-core/library'
 import { createScoreFavorites } from '@m3n/score-core/local'
 import { strFromU8 } from 'fflate'
 
@@ -47,5 +47,15 @@ export const { readScoreFavorites, writeScoreFavorites } = createScoreFavorites(
 export function catalogGroups(scores: CatalogScore[], favorites: ReadonlySet<string>, categorized: boolean) {
   const cards = scores.map(score => ({ ...score, key: `preset:${score.slug}`, isLocal: false, favorite: favorites.has(`preset:${score.slug}`) }))
   return groupScoreCards(favoriteFirst(cards, favorites), categorized, favorites)
+}
+
+/** Sample positions in display order, keeping both ends reachable. */
+export function scoreIndex(groups: { items: { title: string; titleSortKey: string }[] }[], capacity: number) {
+  const entries = groups.flatMap((group, groupIndex) => group.items.map((score, itemIndex) => ({
+    label: scoreTitleInitial(score.titleSortKey), title: score.title, target: `score-${groupIndex}-${itemIndex}`,
+  })))
+  const count = Math.min(entries.length, Math.max(2, Math.floor(capacity)))
+  if (entries.length <= count) return entries
+  return Array.from({ length: count }, (_, index) => entries[Math.round(index * (entries.length - 1) / (count - 1))]!)
 }
 

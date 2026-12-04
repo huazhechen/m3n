@@ -1,0 +1,15 @@
+.mini-button {
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: normal;
+  line-height: 44px;
+  color: #255647;
+  background: #fff;
+}
+.mini-button::after { border: 0; }
