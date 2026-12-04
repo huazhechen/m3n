@@ -17,9 +17,7 @@ function loadRuntime(wx, timers = {}) {
       return WebAssembly.instantiate(readFileSync(new URL('./dist/' + path, import.meta.url)), imports)
     },
   }, setTimeout, clearTimeout, setInterval, clearInterval, ...timers }
-  const testRuntime = runtime.replace(/env:"[^"]*",storageRoot:"[^"]*"/, 'env:"test-env",storageRoot:"cloud://test.bucket/resources"')
-  assert.notEqual(testRuntime, runtime, 'runtime cloud configuration must be injectable')
-  runInNewContext(testRuntime, { module, exports: module.exports, ...globals })
+  runInNewContext(runtime, { module, exports: module.exports, ...globals })
   const renderer = { exports: {} }
   runInNewContext(rendering, { module: renderer, exports: renderer.exports, ...globals })
   return { ...module.exports, ...renderer.exports }
@@ -101,7 +99,7 @@ test('native title menu avoids the capsule, navigates directly, and closes on hi
   assert.deepEqual(destinations, ['/pages/scales/index', '/pages/metronome/index', 'back 1', '/pages/library/index', '/pages/library/index', 'back 2'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
   assert.deepEqual(config.pages, ['pages/library/index', 'pages/metronome/index', 'pages/scales/index'])
-  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }])
+  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }, { root: 'tone-piano', pages: [] }, { root: 'tone-instruments', pages: [] }])
 })
 
 test('reads compressed catalog sources and draws both notations with Canvas and no DOM', async () => {
@@ -110,26 +108,15 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   const source = '{title="练习 A & B"} {4/4}\nN: {p}{lg}1 2 3 4{/lg} | 5 4 3 2 |||\nL: 甲 乙 丙 丁 | 戊 己 庚 辛'
   const compressed = Uint8Array.from(gzipSync(JSON.stringify({ [sourcePath]: source }))).buffer
   let sourceRequests = 0
-  const files = new Map()
-  const sourceFile = 'library/scores-' + 'a'.repeat(24)
   const api = loadRuntime({
-    getFileSystemManager: () => ({ readFileSync: path => files.get(path), unlinkSync: path => files.delete(path) }),
-    cloud: {
-      init: () => {},
-      async downloadFile({ fileID }) {
-        assert.ok(fileID.startsWith('cloud://test.bucket/resources/library/'))
-        if (fileID.includes('/catalog-')) {
-          files.set('/temp/catalog', Uint8Array.from(Buffer.from(JSON.stringify({
-            scores: [{ slug: 'test', sourcePath, title, titleSortKey: 'lianxi', searchText: '练习 a & b' }], sourceFile,
-          }))).buffer)
-          return { tempFilePath: '/temp/catalog', statusCode: 200 }
-        }
-        assert.ok(fileID.endsWith(sourceFile))
-        if (++sourceRequests === 1) throw new Error('网络中断')
-        files.set('/temp/source', compressed)
-        return { tempFilePath: '/temp/source', statusCode: 200 }
-      },
-    },
+    getFileSystemManager: () => ({ readFileSync(path) {
+      if (path === 'library/catalog.json') return Uint8Array.from(Buffer.from(JSON.stringify({
+        scores: [{ slug: 'test', sourcePath, title, titleSortKey: 'lianxi', searchText: '练习 a & b' }],
+      }))).buffer
+      assert.equal(path, 'library/scores.gz')
+      if (++sourceRequests === 1) throw new Error('文件读取失败')
+      return compressed
+    } }),
     loadFontFace({ source, success }) {
       assert.ok(source.startsWith('url("data:font/ttf;base64,'))
       success()
@@ -137,7 +124,7 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   })
   assert.equal((await api.searchCatalog('练习'))[0].slug, 'test')
   assert.equal((await api.searchCatalog('无匹配')).length, 0)
-  await assert.rejects(api.readScore('test'), /网络中断/)
+  await assert.rejects(api.readScore('test'), /文件读取失败/)
   const score = await api.readScore('test')
   assert.equal(score.title, title)
   assert.equal(api.compilePlayback(score).notes.length, 8)
@@ -291,7 +278,6 @@ test('native library shares categories and favorite groups, persists stars and k
   const api = loadRuntime({
     getStorageSync: key => values.get(key), setStorageSync: (key, value) => values.set(key, value),
     getFileSystemManager: () => ({ readFileSync: () => Uint8Array.from(Buffer.from(JSON.stringify({ scores: entries, sourceFile: 'library/scores-' + 'a'.repeat(24) }))).buffer, unlinkSync() {} }),
-    cloud: { init() {}, async downloadFile() { return { tempFilePath: '/temp/catalog', statusCode: 200 } } },
   })
   const scores = await api.searchCatalog()
   const favorites = api.readScoreFavorites()
@@ -382,23 +368,21 @@ test('native metronome schedules silent beats, updates accents without stopping 
 
 
 test('all five shared SF3 resources decode through WXWebAssembly and produce native sampled audio', async () => {
-  const manifest = JSON.parse(readFileSync(new URL('./cloud-assets/manifest.json', import.meta.url), 'utf8'))
-  const files = new Map(Object.values(manifest).map(asset => [
-    '/local/m3n-tone-' + asset.file.slice('audio/'.length),
-    readFileSync(new URL('./cloud-assets/' + asset.file, import.meta.url)),
-  ]))
-  for (const [tone, asset] of Object.entries(manifest)) {
-    assert.deepEqual(readFileSync(new URL('./cloud-assets/' + asset.file, import.meta.url)),
+  const tones = ['piano', 'harmonica', 'guitar', 'violin', 'flute']
+  const fs = { readFileSync(path) { return Uint8Array.from(readFileSync(new URL('./dist/' + path, import.meta.url))).buffer } }
+  for (const tone of tones) {
+    const directory = tone === 'piano' ? 'tone-piano' : 'tone-instruments'
+    assert.deepEqual(readFileSync(new URL(`./dist/${directory}/${tone}.sf3`, import.meta.url)),
       readFileSync(new URL('../packages/score-renderer/vendor/soundfonts/FluidR3-' + tone + '-q8.sf3', import.meta.url)))
   }
-  const api = loadRuntime({
-    env: { USER_DATA_PATH: '/local' },
-    getFileSystemManager: () => ({
-      readFileSync(path) { const value = files.get(path); if (!value) throw new Error('ENOENT'); return Uint8Array.from(value).buffer },
-      unlinkSync(path) { files.delete(path) },
-    }),
-  }, { setInterval: () => 1, clearInterval() {} })
-  for (const tone of Object.keys(manifest)) {
+  const miniRequire = { async: async path => {
+    const module = { exports: {} }
+    runInNewContext(readFileSync(new URL('./dist/' + path.replace('../', ''), import.meta.url), 'utf8'),
+      { module, exports: module.exports, wx: { getFileSystemManager: () => fs } })
+    return module.exports
+  } }
+  const api = loadRuntime({ getFileSystemManager: () => fs }, { require: miniRequire, setInterval: () => 1, clearInterval() {} })
+  for (const tone of tones) {
     const audio = nativeAudio()
     const player = api.createRealtimePlayer({
       notes: [{ channel: 0, start: 0, end: 1, pitch: 69, velocity: 96 }],

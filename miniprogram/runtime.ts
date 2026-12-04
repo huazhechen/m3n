@@ -3,43 +3,25 @@ import { matchesScoreSearch, sortScoresByTitle, favoriteFirst, groupScoreCards }
 import { createScoreFavorites } from '@m3n/score-core/local'
 import { scoreDisplayDocument } from '../src/lib/score-display-document.js'
 import { gunzipSync, strFromU8 } from 'fflate'
-import { cloud, library } from 'm3n-mini-audio'
 import { harmonicaScale, harmonicaLayout, HARMONICA_KEYS, actionLabel, degreeLabel } from '../src/lib/harmonica-scales.js'
 
 declare const wx: {
   getStorageSync(key: string): unknown
   setStorageSync(key: string, value: string): void
   removeStorageSync(key: string): void
-  getFileSystemManager(): { readFileSync(path: string): ArrayBuffer; unlinkSync(path: string): void }
-  cloud?: { init(options: { env: string }): void; downloadFile(options: { fileID: string; config: { env: string } }): Promise<{ tempFilePath: string; statusCode?: number }> }
+  getFileSystemManager(): { readFileSync(path: string): ArrayBuffer }
   createWebAudioContext(): AudioContext
 }
 
 type CatalogScore = PresetScoreMetadata & { sourcePath: string; titleSortKey: string; category?: { id: string; title: string; order: number; itemOrder: number } }
-type Catalog = { scores: CatalogScore[]; sourceFile: string }
-
-let cloudInitialized = false
-async function downloadLibrary(file: string) {
-  if (!/^library\/[a-z]+-[a-f0-9]{24}$/.test(file)) throw new Error('曲库资源地址无效。')
-  if (!cloud.env || !cloud.storageRoot) throw new Error('曲库尚未配置云存储。')
-  if (!wx.cloud) throw new Error('当前微信版本不支持云存储，请升级微信。')
-  if (!cloudInitialized) { wx.cloud.init({ env: cloud.env }); cloudInitialized = true }
-  let temporary: string | undefined
-  try {
-    const result = await wx.cloud.downloadFile({ fileID: cloud.storageRoot.replace(/\/$/, '') + '/' + file, config: { env: cloud.env } })
-    temporary = result.tempFilePath
-    if (!temporary || (result.statusCode !== undefined && result.statusCode !== 200)) throw new Error('曲库资源下载失败。')
-    return wx.getFileSystemManager().readFileSync(temporary)
-  } finally {
-    if (temporary) { try { wx.getFileSystemManager().unlinkSync(temporary) } catch { /* Temporary cleanup is best effort. */ } }
-  }
-}
+type Catalog = { scores: CatalogScore[] }
 
 let catalogRequest: Promise<Catalog> | undefined
 export function loadCatalog() {
-  catalogRequest ??= downloadLibrary(library.catalogFile).then(value => {
+  catalogRequest ??= Promise.resolve().then(() => {
+    const value = wx.getFileSystemManager().readFileSync('library/catalog.json')
     const catalog = JSON.parse(strFromU8(new Uint8Array(value))) as Catalog
-    if (!Array.isArray(catalog.scores) || typeof catalog.sourceFile !== 'string') throw new Error('曲库目录格式无效。')
+    if (!Array.isArray(catalog.scores)) throw new Error('曲库目录格式无效。')
     return catalog
   }).catch(error => { catalogRequest = undefined; throw error })
   return catalogRequest
@@ -56,7 +38,8 @@ export async function readScore(slug: string) {
   const catalog = await loadCatalog()
   const entry = catalog.scores.find(score => score.slug === slug)
   if (!entry) throw new Error('曲目不存在。')
-  sourcesRequest ??= downloadLibrary(catalog.sourceFile).then(bytes => {
+  sourcesRequest ??= Promise.resolve().then(() => {
+    const bytes = wx.getFileSystemManager().readFileSync('library/scores.gz')
     return JSON.parse(strFromU8(gunzipSync(new Uint8Array(bytes)))) as Record<string, string>
   }).catch(error => { sourcesRequest = undefined; throw error })
   const source = (await sourcesRequest)[entry.sourcePath]

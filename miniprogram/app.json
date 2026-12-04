@@ -18,6 +18,14 @@
       "pages": [
         "index"
       ]
+    },
+    {
+      "root": "tone-piano",
+      "pages": []
+    },
+    {
+      "root": "tone-instruments",
+      "pages": []
     }
   ]
 }

@@ -12,17 +12,8 @@ mkdirSync(output, { recursive: true })
 for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
-const audioManifest = await buildMiniAudio(root)
+const audioManifest = buildMiniAudio(root, output)
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
-const libraryManifest = JSON.parse(readFileSync(resolve(source, 'cloud-assets/library-manifest.json'), 'utf8'))
-const cloudConfig = JSON.parse(readFileSync(resolve(source, 'cloud.config.json'), 'utf8'))
-const cloud = {
-  env: process.env.M3N_WECHAT_CLOUD_ENV ?? cloudConfig.env,
-  storageRoot: process.env.M3N_WECHAT_AUDIO_ROOT ?? cloudConfig.storageRoot,
-}
-if (Boolean(cloud.env) !== Boolean(cloud.storageRoot) || cloud.storageRoot && !/^cloud:\/\/[^/]+(?:\/[^?#]*)?$/.test(cloud.storageRoot)) {
-  throw new Error('云存储需同时配置环境 ID 与 cloud:// 开头的存储根路径。')
-}
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
 for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) await build({
   entryPoints: [resolve(source, entry)],
@@ -39,7 +30,7 @@ for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.
     setup(api) {
       api.onResolve({ filter: /^m3n-mini-audio$/ }, () => ({ path: 'assets', namespace: 'mini-audio' }))
       api.onLoad({ filter: /.*/, namespace: 'mini-audio' }, () => ({
-        loader: 'js', contents: `export const cloud = ${JSON.stringify(cloud)}; export const manifest = ${JSON.stringify(audioManifest)}; export const library = ${JSON.stringify(libraryManifest)};`,
+        loader: 'js', contents: `export const manifest = ${JSON.stringify(audioManifest)};`,
       }))
       api.onLoad({ filter: /[/]spessasynth_core[/]dist[/]index\.js$/ }, ({ path }) => {
         let source = readFileSync(path, 'utf8')
@@ -102,16 +93,16 @@ for (const font of ['barlow', 'bravura']) {
 for (const [name, path] of [['spessasynth', 'node_modules/spessasynth_core/LICENSE'], ['fluidr3', 'public/licenses/fluidr3/LICENSE.txt']]) {
   writeFileSync(resolve(licenseDirectory, `${name}.txt`), readFileSync(resolve(root, path)))
 }
-const readerRoot = 'pages/reader/'
-let mainBytes = 0
-let readerBytes = 0
+const packageRoots = JSON.parse(readFileSync(resolve(output, 'app.json'), 'utf8')).subPackages.map(pkg => pkg.root + '/')
+const sizes = new Map([['主包', 0], ...packageRoots.map(root => [root, 0])])
 for (const file of readdirSync(output, { recursive: true })) {
   const stats = statSync(resolve(output, file))
   if (!stats.isFile()) continue
-  if (file.startsWith(readerRoot)) readerBytes += stats.size
-  else mainBytes += stats.size
+  const name = packageRoots.find(root => file.startsWith(root)) ?? '主包'
+  sizes.set(name, sizes.get(name) + stats.size)
 }
-for (const [name, bytes] of [['主包', mainBytes], ['阅读分包', readerBytes]]) {
+for (const [name, bytes] of sizes) {
   if (bytes > 2 * 1024 * 1024) throw new Error(`微信小程序${name}超过 2 MiB（${bytes} 字节）。`)
 }
-console.log(`微信小程序已构建到 miniprogram/dist（主包 ${mainBytes} 字节，阅读分包 ${readerBytes} 字节）。`)
+if ([...sizes.values()].reduce((sum, bytes) => sum + bytes, 0) > 20 * 1024 * 1024) throw new Error('微信小程序总大小超过 20 MiB。')
+console.log('微信小程序已构建到 miniprogram/dist：' + [...sizes].map(([name, bytes]) => `${name} ${bytes} 字节`).join('，'))
