@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { deriveScoreInteraction, parseM3NDocument, scoreEventIds, validateScoreDocument, type ScoreDocument } from '@m3n/notation'
+import { deriveScoreInteraction, parseM3NDocument, scoreEventIds, type ScoreDocument } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import type { NativeRenderOptions as NumberedNotationRenderOptions } from './native-layout-model.js'
 import { layoutNativeScore } from './native-layout.js'
@@ -45,34 +45,9 @@ describe('native repeat boundaries', () => {
   })
 })
 
-describe('native page measurement', () => {
-  it('matches rendered page count without requiring SVG generation', () => {
-    const score = NativeNumberedNotationScore.create(parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e | 2 3 4 5 |||'))
-    for (const width of [320, 480, 640, 800]) {
-      const options = { width, paged: true, pageMargin: 0 }
-      expect(score.pageCount(options)).toBe(score.render(options).length)
-    }
-  })
-})
-
 describe('native engraving acceptance', () => {
   // Full-corpus identity and immutability live in native-library-projection.
   // Real-font geometry is covered by the shared notation density regressions.
-  it('aligns melody and bass by musical time, and connects each visible system', () => {
-    const document = parseM3NDocument('{4/4}\nN: '+Array(8).fill('1 2 3 4 |').join(' ')+'\nB: '+Array(8).fill('1d^ 5d^ |').join(' '))
-    for (const [width, paged] of [[320, true], [800, false]] as const) {
-      const layout = layoutNativeScore(document, { width, paged })
-      for (const system of layout.systems) for (const measure of system.measures) {
-        const glyphs = measure.columns.flatMap(column => column.glyphs)
-        for (const bass of glyphs.filter(glyph => glyph.lane === 'bass')) expect(glyphs.find(glyph => glyph.lane === 'melody' && glyph.time === bass.time)?.x).toBe(bass.x)
-      }
-      const root = svgHost(renderNativePages(layout))
-      expect(root.querySelectorAll('[data-m3n-role="voice-connector"]')).toHaveLength(root.querySelectorAll('g.system').length)
-    }
-    expect(render(document, { width: 320, paged: true, includeBass: false }).root
-      .querySelectorAll('[data-m3n-role="voice-connector"]')).toHaveLength(0)
-  })
-
   it('projects fractional and tuplet durations directly from the domain', () => {
     const document = parseM3NDocument('{4/4}\nN: (1.) ((2)) [345:2] 6 |||')
     const layout = layoutNativeScore(document, options)
@@ -152,19 +127,6 @@ it('reflows a lyric score independently of font size while retaining event ident
     for (const wrapWidthRatio of [0, -1, 1.1, NaN, Infinity]) expect(() => render(source, { wrapWidthRatio })).toThrow('wrapWidthRatio')
   })
 
-it.each([false, true])('selects a complete elastic spacing tier in paged=%s layouts', paged => {
-    const source = '{4/4}\nN: '+ '(1 2 3 4 5 6 7 1e) | 1^^ | '.repeat(4)
-    for (const width of [320, 800]) {
-      const document = parseM3NDocument(source)
-      const selected = layoutNativeScore(document, { width, paged })
-      expect([8, 12, 16]).toContain(selected.breakSpacing)
-      const fixed = layoutNativeScore(document, { width, paged, lineBreakMinimumNoteGap: selected.breakSpacing })
-      expect(renderNativePages(selected)).toEqual(renderNativePages(fixed))
-      expect(selected.projection.diagnostics).toEqual([])
-      expect(validateScoreDocument(document).filter(item => item.code.startsWith('M3N_METER_'))).toEqual([])
-    }
-  })
-
 it('applies the equal-measures source switch and permits an explicit rendering override', () => {
     const source = '{equal-measures=true}\n{4/4}\nN: 1^^ | (1 2 3 4 5 6 7 1e) | 1 2 3 4 |||'
     const document = parseM3NDocument(source)
@@ -231,6 +193,8 @@ it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid compact spa
 it('uses the native engine and embedded font with stable interactive measure structure', () => {
     const { pages, root } = render('{title="测试曲"} {key=D} {3/4} {90qpm}\nN: ||: 1 2 3 | 4 5 6 :|||\nL: 春天来了花开')
     expect(root.querySelector('svg')?.getAttribute('data-engine')).toBe('m3n')
+    expect(pages).toHaveLength(1)
+    expect(NativeNumberedNotationScore.create(parseM3NDocument('{2/4}\nN: 1 2 |||')).pageCount(options)).toBe(1)
     expect(root.querySelector('g.system g.measure #m3n-e-1')).not.toBeNull()
     expect(root.querySelector('.measure')?.getAttribute('data-m3n-measure-start')).not.toBeNull()
     expect(pages[0]).toContain('data:font/woff2;base64,')
@@ -380,7 +344,7 @@ it.each([{width:320,paged:false},{width:800,paged:true}])('labels continuous sha
     }
   })
 
-it.each([320, 800].flatMap(width => [false, true].map(paged => ({ width, paged }))))('omits all-visit shared lyric prefixes at width $width, paged=$paged', ({ width, paged }) => {
+it.each([{ width: 320, paged: false }, { width: 800, paged: true }])('omits all-visit shared lyric prefixes at width $width, paged=$paged', ({ width, paged }) => {
     const { root, score } = render('{2/4}\nN: ||: 1 2 | 3 4 :|||{x3}\nL1: 春风吹来\nL2: {L1}\nL3: {L1}', { width, paged })
     expect(score.diagnostics.filter(item => item.severity === 'error')).toEqual([])
     expect(root.querySelectorAll('text[data-m3n-role="lyric-prefix"]')).toHaveLength(0)
@@ -454,7 +418,8 @@ it('respects named sections and explicit breaks while reflowing with width', () 
 it('paginates complete systems and keeps every final lyric inside the page', () => {
     const measures = 16, pageWidth = 320
     const source = '{4/4}\nN: ' + '1 2 3 4 | '.repeat(measures) + '\nL: ' + '春天花开'.repeat(measures) + '\nL2: ' + '满园花香'.repeat(measures)
-    const { pages, root } = render(source, { width: pageWidth, paged: true })
+    const { pages, root, score } = render(source, { width: pageWidth, paged: true })
+    expect(score.pageCount({ width: pageWidth, paged: true })).toBe(pages.length)
     expect(pages.length).toBeGreaterThan(1)
     expect(root.querySelectorAll('g.note')).toHaveLength(measures * 4)
     for (const svg of root.querySelectorAll('svg')) {

@@ -24,7 +24,7 @@ test('staff preloads once, stays in sync during edits and playback, and recovers
     await expect(paper.locator('svg[data-engine="m3n"]').first()).toBeVisible()
     expect(wasm).toHaveLength(0)
     await expect(paper.locator('svg[data-engine="m3n"]').first()).toHaveAttribute('width', '720')
-    await expect.poll(() => requests.length).toBe(1)
+    await expect.poll(() => requests.length, { intervals: [20, 40, 80, 100] }).toBe(1)
     await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)
     const response = page.waitForResponse(staffModules)
     release()
@@ -42,7 +42,7 @@ test('staff preloads once, stays in sync during edits and playback, and recovers
     // Seeking may collapse the selected source range during player setup.
     // Both states must retain the exact token endpoint and score association.
     const editor = page.getByLabel('M3N source')
-    await expect.poll(() => editor.evaluate(element => Reflect.get(element, 'cmTile').root.view.state.selection.main.head as number))
+    await expect.poll(() => editor.evaluate(element => Reflect.get(element, 'cmTile').root.view.state.selection.main.head as number), { intervals: [20, 40, 80, 100] })
       .toBe(source.indexOf('[123:2]') + '[123:2]'.length)
     await expect(editor).toBeFocused()
     await expect(paper.locator(`[id="${tupletId}"].is-cursor-active, [id="${tupletId}"] .is-cursor-active`)).toHaveCount(1)

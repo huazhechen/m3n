@@ -109,7 +109,7 @@ test('shared index keeps complete letters, samples categories compactly and full
         const heading = group.querySelector('.library-group-heading')!
         const header = document.querySelector('.library-page-header')!
         return Math.abs(heading.getBoundingClientRect().top - header.getBoundingClientRect().bottom)
-      }, destination)).toBeLessThan(1)
+      }, destination), { intervals: [20, 40, 80, 100] }).toBeLessThan(1)
     }
   }
   // Drag the complete alphabet on a short touchscreen-sized viewport.

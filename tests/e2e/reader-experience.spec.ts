@@ -61,7 +61,7 @@ test('staff reading preserves playback through settings changes and supports see
     await expect(page.locator('.control-transport')).toBeVisible()
     await expect(page.locator(`g[id="${id}"]`)).toHaveClass(/is-playing-measure/)
     await expect(page.getByRole('button', { name: '播放', exact: true })).toBeVisible()
-    await expect.poll(async () => Number(await page.getByRole('slider', { name: '播放位置', exact: true }).inputValue())).toBeGreaterThan(0)
+    await expect.poll(async () => Number(await page.getByRole('slider', { name: '播放位置', exact: true }).inputValue()), { intervals: [20, 40, 80, 100] }).toBeGreaterThan(0)
     await page.getByRole('button', { name: '播放', exact: true }).click()
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
     await expect(page.locator(`g[id="${id}"]`)).toHaveClass(/is-playing-measure/)
@@ -114,7 +114,7 @@ test('counts in only from the beginning and follows the playing row after manual
   await expect(page.locator('.note.is-playing').first()).toBeVisible({ timeout: 10000 })
   await page.mouse.move(200, 180)
   await page.mouse.wheel(0, 16)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect.poll(() => page.evaluate(() => window.scrollY), { intervals: [20, 40, 80, 100] }).toBeGreaterThan(0)
   const initial = await page.evaluate(() => window.scrollY)
   await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 15000, intervals: [50, 80, 100] }).toBeGreaterThan(initial + 20)
   // Moving the current row above the viewport must not pull the reader back.

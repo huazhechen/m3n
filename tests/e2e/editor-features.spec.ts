@@ -48,7 +48,7 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   const source = '{title="后台分析"}{4/4}\nN: 1 2 3 4 |||'
   await input.fill(source)
   await waitForEditor(page)
-  await expect.poll(() => page.workers().length).toBe(1)
+  await expect.poll(() => page.workers().length, { intervals: [20, 40, 80, 100] }).toBe(1)
   expect(page.workers()[0]!.url()).toMatch(/^blob:/)
   await expect(paper).toContainText('后台分析')
   await expect(paper.locator('svg').first()).toHaveAttribute('width', '720')

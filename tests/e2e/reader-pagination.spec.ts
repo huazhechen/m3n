@@ -46,7 +46,7 @@ test.describe('viewport pagination', () => {
           horizontalScroll: document.documentElement.scrollWidth > innerWidth,
           compactTransportGap: document.querySelector('.control-transport')!.getBoundingClientRect().top - Math.max(...rows[0]!.map(sheet => sheet.bottom)) <= 12,
         }
-      })).toEqual({ firstRowFits: true, wholePages: true, wrappingMatchesSpace: true, centered: true, scrollingMatchesRows: true, horizontalScroll: false, compactTransportGap: true })
+      }), { intervals: [20, 40, 80, 100] }).toEqual({ firstRowFits: true, wholePages: true, wrappingMatchesSpace: true, centered: true, scrollingMatchesRows: true, horizontalScroll: false, compactTransportGap: true })
     }
     for (const [width, height, sideBySide] of [[1133, 744, true], [744, 1133, false]] as const) {
       await page.setViewportSize({ width, height })
@@ -55,7 +55,7 @@ test.describe('viewport pagination', () => {
         return { sideBySide: Math.abs(sheets[0]!.y - sheets[1]!.y) < 1,
           noOverlap: sheets[1]!.x >= sheets[0]!.right || sheets[1]!.y >= sheets[0]!.bottom,
           noOverflow: document.documentElement.scrollWidth <= innerWidth }
-      })).toEqual({ sideBySide, noOverlap: true, noOverflow: true })
+      }), { intervals: [20, 40, 80, 100] }).toEqual({ sideBySide, noOverlap: true, noOverflow: true })
     }
     await page.setViewportSize({ width: 1133, height: 744 })
     const header = page.locator('.reader-top-nav')
@@ -67,8 +67,8 @@ test.describe('viewport pagination', () => {
         scrollTo(0, 0)
       }, { top, bottom })
       const space = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) / 3)
-      await expect.poll(async () => (await header.boundingBox())!.y).toBe(Math.max(space, top))
-      await expect.poll(async () => 744 - (await transport.boundingBox())!.y - (await transport.boundingBox())!.height).toBeCloseTo(Math.max(space * 2, bottom), 1)
+      await expect.poll(async () => (await header.boundingBox())!.y, { intervals: [20, 40, 80, 100] }).toBe(Math.max(space, top))
+      await expect.poll(async () => 744 - (await transport.boundingBox())!.y - (await transport.boundingBox())!.height, { intervals: [20, 40, 80, 100] }).toBeCloseTo(Math.max(space * 2, bottom), 1)
       // CSS variables update the controls before the observer refits the paper.
       await expect.poll(() => paper.evaluate((element, top) => {
         const sheet = element.querySelector('.score-page-sheet')!.getBoundingClientRect()
@@ -95,37 +95,4 @@ test.describe('viewport pagination', () => {
       await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
     }
   })
-})
-
-test('continuous staff reading stays at natural size and only shrinks on narrow screens', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.addInitScript(() => {
-    localStorage.setItem('m3n:notation-mode', 'staff')
-    localStorage.setItem('m3n:render-mode', 'continuous')
-  })
-  await page.goto('/local-pages-1', { waitUntil: 'domcontentloaded' })
-  const paper = page.locator('.score-paper')
-  const svg = paper.locator(':scope > svg')
-  await waitForMount(page, '.score-paper > svg')
-  await expect(svg).toHaveAttribute('width', '640')
-  await expect(paper).not.toHaveAttribute('aria-busy', 'true')
-  await page.evaluate(() => Reflect.set(window, 'continuousScoreSvg', document.querySelector('.score-paper > svg')))
-  for (const [width, height] of [[1280, 900], [1280, 600], [320, 844]]) {
-    await page.setViewportSize({ width, height })
-    await expect.poll(() => paper.evaluate(element => {
-      const score = element.querySelector(':scope > svg')!
-      const bounds = score.getBoundingClientRect()
-      const canvas = element.getBoundingClientRect()
-      const available = element.parentElement!.clientWidth
-      const expectedCanvas = Math.min(640 * 1.08, available)
-      return {
-        naturalOrFit: Math.abs(bounds.width - expectedCanvas / 1.08) < .1,
-        includesMargins: Math.abs(canvas.width - expectedCanvas) < .1,
-        centered: Math.abs(canvas.x + canvas.width / 2 - innerWidth / 2) < 1,
-        noOverflow: document.documentElement.scrollWidth <= innerWidth,
-        sameDrawing: score === Reflect.get(window, 'continuousScoreSvg'),
-      }
-    })).toEqual({ naturalOrFit: true, includesMargins: true, centered: true, noOverflow: true, sameDrawing: true })
-  }
-  await page.setViewportSize({ width: 1280, height: 900 })
 })

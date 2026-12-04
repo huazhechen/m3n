@@ -12,6 +12,16 @@ export async function checkReaderMetronome(page: Page) {
   await metronome.click()
   const settings = page.getByRole('dialog', { name: '节拍器设置', exact: true })
   await expect(settings).toBeVisible()
+  expect((await settings.boundingBox())!.width).toBeLessThanOrEqual(280)
+  await settings.getByRole('button', { name: '6 拍', exact: true }).click()
+  const beats = await settings.getByRole('group', { name: '每拍声音设置' }).getByRole('button').all()
+  expect(beats).toHaveLength(6)
+  const beatBoxes = await Promise.all(beats.map(beat => beat.boundingBox()))
+  for (const box of beatBoxes) {
+    expect(box!.width).toBeGreaterThanOrEqual(36)
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+    expect(Math.abs(box!.y - beatBoxes[0]!.y)).toBeLessThanOrEqual(1)
+  }
   await expect(settings).toHaveAttribute('popover', 'auto')
   await expect(settings.locator('h2')).toHaveCount(0)
   await expect(settings.getByRole('button', { name: '关闭节拍器设置' })).toHaveCount(0)

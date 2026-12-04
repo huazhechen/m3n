@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { applyScorePairGap, cacheScoreMinimumSpacing, solveScoreSpacing, solveScoreMinimumSpacing, type SpacingCell, type SpacingColumn } from './layout/spacing.js'
 const cell = (lane = 'melody', overrides: Partial<SpacingCell> = {}): SpacingCell => ({ lane, left: 5, right: 5, before: 6, after: 6, ...overrides })
@@ -30,8 +31,8 @@ it('keeps single-voice minimum probes identical to duplicate simultaneous constr
     const simultaneous = columns.map(column => ({ cells: [column.cells[0]!, { ...column.cells[0]!, lane: 'duplicate' }] }))
     for (const edges of [{}, { left: true }, { right: true }, { left: true, right: true }]) {
       for (const solve of [solveScoreSpacing, solveScoreMinimumSpacing]) {
-        expect(solve(columns, Infinity, true, edges)).toEqual(solve(simultaneous, Infinity, true, edges))
-        expect(solve(columns, 100, false, edges)).toEqual(solve(simultaneous, 100, false, edges))
+        assert.deepEqual(solve(columns, Infinity, true, edges), solve(simultaneous, Infinity, true, edges))
+        assert.deepEqual(solve(columns, 100, false, edges), solve(simultaneous, 100, false, edges))
       }
     }
   }

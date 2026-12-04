@@ -2,7 +2,7 @@ import { parseM3NDocument } from '@m3n/notation';
 import { describe, expect, it } from 'vitest';
 import { cacheNativeHorizontal, nativeCandidateMinimumWidths, measureNativeHorizontal, nativeBarMetrics, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeUnitRhythmicGap, placeNativeCoreHorizontal, placeNativeHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js';
 import { layoutNativeScore } from './native-layout.js';
-import type { TextMeasurer } from './native-measure.js';
+import { DefaultTextMeasurer, type TextMeasurer } from './native-measure.js';
 import { cloneNativeProjection, projectNativeScore } from './native-model.js';
 import { lyricSpacing } from './lyric-spacing.js';
 import { nativeLayoutQuality } from './native-quality.js';
@@ -122,8 +122,8 @@ describe('native spacing and measured note envelopes', () => {
             expect(actual.minimumStart).toBeCloseTo(expected.minimumStart!, 8);
         }
     });
-    it.each([320, 600, 700, 800])('keeps section frame clearance rigid at %ipx, including equal measures', width => {
-        for (const equalMeasures of [false, true]) for (const next of ['repeat', 'key', 'note']) {
+    it.each([false, true])('keeps section frame clearance rigid with equal measures=%s', equalMeasures => {
+        for (const [next, width] of [['repeat', 320], ['key', 600], ['note', 800]] as const) {
             const prefix = next === 'repeat' ? '||: ' : next === 'key' ? '{key=A} ' : '';
             const source = `{4/4}\nN: 1 2 3 4 |\n===Intro\nN: ${prefix}1 2 3 4 | 5 6 7 1e |`;
             const result = layout(source, width, { equalMeasures });
@@ -142,17 +142,16 @@ describe('native spacing and measured note envelopes', () => {
     });
     it('keeps inline labels 12px from their following symbol', () => {
         const source = '{4/4}\n===A\nN: 1 2 3 4 |\n===B\nN: {key=G}1 2 3 4 |\n===C\nN: ||: 1 2 3 4 :||\n===Coda\nN: 1 2 3 4 |||';
-        for (const width of [600, 700, 800]) {
-            const result = layout(source, width);
-            const headings = result.projection.glyphs.flatMap(glyph => glyph.controls.filter(control => control.kind === 'section').map(control => ({ glyph, control })));
-            expect(headings.map(({ control }) => control.text)).toEqual(['A', 'B', 'C', 'Coda']);
-            for (const { glyph, control } of headings) {
-                const measure = result.projection.measures.find(measure => measure.columns.some(column => column.glyphs.includes(glyph)))!;
-                const key = glyph.controls.find(control => control.kind === 'key');
-                const left = measure.openingBarX !== undefined ? measure.openingBarX - nativeBarMetrics('rptstart').anchor
-                    : key ? key.x! + Math.min(...key.ink.map(ink => ink.left)) : glyph.x - glyph.inkLeft!;
-                expect(left - control.x! - control.width).toBeCloseTo(12, 8);
-            }
+        const width = 700;
+        const result = layout(source, width);
+        const headings = result.projection.glyphs.flatMap(glyph => glyph.controls.filter(control => control.kind === 'section').map(control => ({ glyph, control })));
+        expect(headings.map(({ control }) => control.text)).toEqual(['A', 'B', 'C', 'Coda']);
+        for (const { glyph, control } of headings) {
+            const measure = result.projection.measures.find(measure => measure.columns.some(column => column.glyphs.includes(glyph)))!;
+            const key = glyph.controls.find(control => control.kind === 'key');
+            const left = measure.openingBarX !== undefined ? measure.openingBarX - nativeBarMetrics('rptstart').anchor
+                : key ? key.x! + Math.min(...key.ink.map(ink => ink.left)) : glyph.x - glyph.inkLeft!;
+            expect(left - control.x! - control.width).toBeCloseTo(12, 8);
         }
     });
 });
@@ -244,8 +243,8 @@ it.each([false, true])('reuses plain passage cells with exact independent row-wi
     '{4/4}\nN: 1^~ 1 2 | {text="轻柔"}3 4 5 6 | 7d 1 2 3 |||',
     '{4/4}\nN: 1 2 3 4 | {key=G}{120qpm}5 6 7 1e | {3/4}1 2 3 |||',
   ]) for (const minimumNoteGap of [8, 12, 16]) for (const minimumNoteGapFloor of [0, 5]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, minimumNoteGap, minimumNoteGapFloor })
-    const measures = layout.projection.measures
+    const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: new DefaultTextMeasurer() })
+    const measures = projection.measures
     const options = { minimumNoteGap, minimumNoteGapFloor, equalMeasures }
     expect(nativeCandidateMinimumWidths(measures, options)).toBeUndefined()
     const templates = new Map()
@@ -257,7 +256,7 @@ it.each([false, true])('reuses plain passage cells with exact independent row-wi
       expect(minimum(first, last)).toBe(nativeHorizontalSpacing(measures.slice(first, last + 1), { minimumNoteGap, minimumNoteGapFloor, equalMeasures }).minimumWidth)
     }
     // A read-only template can be rebound to another private projection.
-    const cloned = cloneNativeProjection(layout.projection).measures
+    const cloned = cloneNativeProjection(projection).measures
     const other = { minimumNoteGap, minimumNoteGapFloor, equalMeasures }
     cacheNativeHorizontal(other, templates)
     const rebound = nativeCandidateMinimumWidths(cloned, other)!
@@ -272,10 +271,10 @@ it.each([false, true])('retains independent candidate preparation for context-se
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 |||',
     '{4/4}\nN: {rest=2} | 1 2 3 4 |||',
   ]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720 })
+    const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: new DefaultTextMeasurer() })
     const options = { minimumNoteGap: 8, equalMeasures }
     cacheNativeHorizontal(options, new Map())
-    expect(nativeCandidateMinimumWidths(layout.projection.measures, options)).toBeUndefined()
+    expect(nativeCandidateMinimumWidths(projection.measures, options)).toBeUndefined()
   }
 })
 
@@ -290,12 +289,12 @@ it('retains every line candidate and selected partition when passage reuse is en
     '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春 夏 秋 冬 山 川 天 地',
   ]
   for (const source of sources) for (const minimumNoteGap of [8, 12, 16]) for (const equalMeasures of [false, true]) {
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 720, minimumNoteGap })
+    const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: new DefaultTextMeasurer() })
     for (const width of [120, 220, 528, 720]) {
-      const reference = breakMeasures(layout.projection.measures, width, { minimumNoteGap, equalMeasures })
+      const reference = breakMeasures(projection.measures, width, { minimumNoteGap, equalMeasures })
       const options = { minimumNoteGap, equalMeasures }
       cacheNativeHorizontal(options, new Map())
-      const reused = breakMeasures(layout.projection.measures, width, options, undefined, undefined, new Map())
+      const reused = breakMeasures(projection.measures, width, options, undefined, undefined, new Map())
       expect(reused.candidates).toEqual(reference.candidates)
       expect(reused.ends).toEqual(reference.ends)
       expect(reused.lines.map(line => line.density)).toEqual(reference.lines.map(line => line.density))

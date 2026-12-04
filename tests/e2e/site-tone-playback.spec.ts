@@ -137,7 +137,7 @@ test('lazy piano unlocks on gestures, and piano and synth both produce limited a
       await page.evaluate(() => Reflect.get(window, 'interruptTestAudio')())
       await page.getByRole('button', { name: '播放', exact: true }).click()
       await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'testAudioStates')())).toEqual(['running'])
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'testAudioStates')()), { intervals: [20, 40, 80, 100] }).toEqual(['running'])
       await page.getByRole('button', { name: '暂停', exact: true }).click()
     }
   }

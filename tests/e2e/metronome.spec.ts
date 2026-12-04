@@ -32,7 +32,7 @@ test('metronome adjusts tempo, meter and accents during playback', async ({ page
   await page.getByRole('button', { name: '开始', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   const duration = () => page.evaluate(() => (Reflect.get(window, 'metronomeDurations') as number[]).at(-1))
-  await expect.poll(duration).toBeCloseTo(1.5, 3)
+  await expect.poll(duration, { intervals: [20, 40, 80, 100] }).toBeCloseTo(1.5, 3)
   await tempo.fill('240')
   await expect.poll(duration, { intervals: [25, 50, 100] }).toBeCloseTo(.75, 3)
   await page.getByRole('button', { name: '6 拍', exact: true }).click()
@@ -79,7 +79,7 @@ test('iPad home-screen mode keeps the status bar and plays a native audible loop
     const audio = (window as unknown as { metronomeAudio: HTMLAudioElement }).metronomeAudio
     return { loop: audio.loop, paused: audio.paused, muted: audio.muted, duration: audio.duration, time: audio.currentTime, src: audio.src }
   })
-  await expect.poll(async () => (await nativeState()).time).toBeGreaterThan(.2)
+  await expect.poll(async () => (await nativeState()).time, { intervals: [20, 40, 80, 100] }).toBeGreaterThan(.2)
   expect(await nativeState()).toMatchObject({ loop: true, paused: false, muted: false, duration: 60 })
   expect((await nativeState()).src).toMatch(/^blob:/)
   const beats = page.getByRole('group', { name: '每拍声音设置' }).getByRole('button')
@@ -87,7 +87,7 @@ test('iPad home-screen mode keeps the status bar and plays a native audible loop
   await beats.first().click()
   await beats.first().click()
   await expect(beats.first()).toHaveAttribute('data-sound', 'silent')
-  await expect.poll(async () => (await nativeState()).src).not.toBe(before)
+  await expect.poll(async () => (await nativeState()).src, { intervals: [20, 40, 80, 100] }).not.toBe(before)
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   expect((await nativeState()).paused).toBe(true)
 })
@@ -121,25 +121,25 @@ test('metronome transfers real audio to native media in background and back to W
     const state = window as unknown as { metronomeAudio: HTMLAudioElement; metronomeGains: GainNode[] }
     return { native: !state.metronomeAudio.paused && !state.metronomeAudio.muted, web: state.metronomeGains[0]!.gain.value > 0 }
   })
-  await expect.poll(mediaPaused).toBe(true)
-  await expect.poll(audibleOutputs).toEqual({ native: false, web: true })
+  await expect.poll(mediaPaused, { intervals: [20, 40, 80, 100] }).toBe(true)
+  await expect.poll(audibleOutputs, { intervals: [20, 40, 80, 100] }).toEqual({ native: false, web: true })
   await page.evaluate(async () => {
     const state = window as unknown as { metronomeHidden: boolean; metronomeContexts: AudioContext[] }
     state.metronomeHidden = true
     document.dispatchEvent(new Event('visibilitychange'))
     await state.metronomeContexts[0]!.suspend()
   })
-  await expect.poll(mediaPaused).toBe(false)
-  await expect.poll(audibleOutputs).toEqual({ native: true, web: false })
+  await expect.poll(mediaPaused, { intervals: [20, 40, 80, 100] }).toBe(false)
+  await expect.poll(audibleOutputs, { intervals: [20, 40, 80, 100] }).toEqual({ native: true, web: false })
   await page.evaluate(() => {
     Object.assign(window, { metronomeHidden: false })
     document.dispatchEvent(new Event('visibilitychange'))
   })
-  await expect.poll(mediaPaused).toBe(true)
+  await expect.poll(mediaPaused, { intervals: [20, 40, 80, 100] }).toBe(true)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-  await expect.poll(audibleOutputs).toEqual({ native: false, web: true })
+  await expect.poll(audibleOutputs, { intervals: [20, 40, 80, 100] }).toEqual({ native: false, web: true })
   expect(await page.evaluate(() => (window as unknown as { metronomeContexts: AudioContext[] }).metronomeContexts[0]!.state)).toBe('running')
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await expect(page.getByRole('button', { name: '开始', exact: true })).toBeVisible()
-  await expect.poll(audibleOutputs).toEqual({ native: false, web: false })
+  await expect.poll(audibleOutputs, { intervals: [20, 40, 80, 100] }).toEqual({ native: false, web: false })
 })

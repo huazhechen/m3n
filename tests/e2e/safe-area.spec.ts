@@ -14,7 +14,7 @@ test('Android QQ suppresses the host top inset except in fullscreen', async ({ p
     .replaceAll('env(safe-area-inset-bottom, 0px)', '20px')
   await page.addStyleTag({ content: css })
   const safeTop = () => page.evaluate(() => getComputedStyle(document.body, '::before').height)
-  await expect.poll(safeTop).toBe('0px')
+  await expect.poll(safeTop, { intervals: [20, 40, 80, 100] }).toBe('0px')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-safe-bottom').trim())).toBe('20px')
   expect((await page.locator('.top-nav').boundingBox())!.y).toBeLessThan(10)
   await page.evaluate(() => {
@@ -24,7 +24,7 @@ test('Android QQ suppresses the host top inset except in fullscreen', async ({ p
     document.body.prepend(button)
   })
   await page.getByRole('button', { name: 'Test fullscreen', exact: true }).click()
-  await expect.poll(safeTop).toBe('64px')
+  await expect.poll(safeTop, { intervals: [20, 40, 80, 100] }).toBe('64px')
   await page.evaluate(() => document.exitFullscreen())
-  await expect.poll(safeTop).toBe('0px')
+  await expect.poll(safeTop, { intervals: [20, 40, 80, 100] }).toBe('0px')
 })

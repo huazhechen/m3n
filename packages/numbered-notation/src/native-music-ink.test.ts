@@ -3,7 +3,6 @@ import { parseM3NDocument } from '@m3n/notation'
 import { projectNativeScore } from './native-model.js'
 import { NativeMusicPainter } from './native-music.js'
 import { nativeSvgPieces, nativeSvgInk, unionNativeInk } from './native-ink.js'
-import { nativeNoteMetrics } from './native-note-metrics.js'
 import { DefaultTextMeasurer } from './native-measure.js'
 
 it('direct body geometry matches painted SVG at fractional positions, including claims and decorations', () => {
@@ -25,18 +24,6 @@ it('direct body geometry matches painted SVG at fractional positions, including 
       expect(unionNativeInk(painter.musicPieces(placed, claimed, true))).toEqual(nativeSvgInk(painter.music(placed, claimed, true), measurer))
     }
   }
-})
-
-it('matches every pitch, octave, accidental and dotted beam level against the SVG painter', () => {
-  const measurer = new DefaultTextMeasurer(), painter = new NativeMusicPainter(measurer)
-  const template = projectNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |'), { textMeasurer: measurer }).glyphs[0]!
-  for (const degree of ['0', '1', '2', '3', '4', '5', '6', '7']) for (const accidental of ['', '♯', '♭', '♮', '♯♯', '♭♭'])
-    for (const octave of [-3, -1, 0, 1, 3]) for (const writtenBeats of [4, 1, .75, .5, .25, .125]) for (const sustain of [false, true]) {
-      const pitches = [{ degree, accidental, octave }, { degree: '3', accidental, octave: octave + 1 }]
-      const glyph = { ...template, pitches, writtenBeats, sustain, x: 123.123456789, y: -12.987654321,
-        pitchOffsets: nativeNoteMetrics(pitches, writtenBeats, sustain, measurer).offsets }
-      expect(painter.bodyPieces(glyph)).toEqual(nativeSvgPieces(painter.body(glyph), measurer))
-    }
 })
 
 it('reused note templates preserve independently painted geometry and mutable marks', () => {

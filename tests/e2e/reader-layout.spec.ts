@@ -4,6 +4,8 @@ import type { Page } from '@playwright/test'
 import { checkReaderMetronome } from './reader-metronome-check'
 import { openScoreSettings, selectNotationMode } from './score-settings'
 
+test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('m3n:render-mode', 'continuous')
@@ -23,6 +25,21 @@ test('reader groups controls without overlap and changes speed without redrawing
   const header = page.locator('.reader-top-nav')
   const transport = page.locator('.control-transport')
   const home = header.getByRole('link', { name: '谱间', exact: true })
+  const buttons = page.locator('.reader-top-nav button, .reader-top-nav .brand-mark, .reader-immersion-toggle, .control-transport button')
+  for (const button of await buttons.all()) {
+    const bounds = (await button.boundingBox())!
+    expect(bounds.width).toBeGreaterThanOrEqual(44)
+    expect(bounds.height).toBeGreaterThanOrEqual(44)
+  }
+  await expect(page.locator('.reader-title')).toHaveCount(0)
+  const headerBounds = (await page.locator('.reader-top-nav').boundingBox())!
+  const actions = (await page.locator('.score-reader-actions').boundingBox())!
+  const homeBounds = (await home.boundingBox())!
+  expect(headerBounds.height).toBeLessThanOrEqual(46)
+  expect(homeBounds.x + homeBounds.width).toBeLessThanOrEqual(actions.x)
+  expect(actions.y).toBeGreaterThanOrEqual(headerBounds.y)
+  expect(actions.y + actions.height).toBeLessThanOrEqual(headerBounds.y + headerBounds.height)
+
   await expect(home).toHaveAttribute('href', '/')
   await expect(home.locator('img')).toBeVisible()
   await expect(header.locator('button')).toHaveCount(3)
@@ -31,6 +48,9 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(header.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
   await expect(transport.getByRole('button', { name: '沉浸浏览', exact: true })).toHaveCount(0)
   await openScoreSettings(page)
+  const readingBounds = (await page.getByRole('dialog', { name: '更多选项', exact: true }).boundingBox())!
+  expect(readingBounds.x).toBeGreaterThanOrEqual(9)
+  expect(readingBounds.x + readingBounds.width).toBeLessThanOrEqual(311)
   const pagination = page.getByRole('dialog', { name: '更多选项', exact: true }).getByRole('switch', { name: '分页', exact: true })
   await expect(pagination).toHaveAttribute('aria-checked', 'false')
   const more = page.getByRole('dialog', { name: '更多选项', exact: true })
@@ -94,6 +114,20 @@ test('reader groups controls without overlap and changes speed without redrawing
     expect(audit).toEqual({ mutations: 0, sameSvg: true })
   }
   const playback = page.getByRole('dialog', { name: '播放设置', exact: true })
+  const bar = (await page.locator('.control-transport').boundingBox())!
+  const panel = (await playback.boundingBox())!
+  expect(Math.abs(panel.width - bar.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(panel.x - bar.x)).toBeLessThanOrEqual(1)
+  const options = await playback.locator('.playback-options > button').all()
+  expect(options).toHaveLength(3)
+  const boxes = await Promise.all(options.map(option => option.boundingBox()))
+  expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
+  for (const box of boxes) {
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+    expect(box!.height).toBeLessThanOrEqual(48)
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+  }
+
   await expect(playback.getByRole('button', { name: /^选择音色/ })).toBeVisible()
   await expect(playback.getByRole('button', { name: /^移调/ })).toHaveText(/移调/)
   await expect(playback.getByRole('switch', { name: '节拍器', exact: true })).toBeVisible()
@@ -106,8 +140,20 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(playback.getByRole('slider', { name: '播放速度', exact: true })).toHaveAttribute('aria-valuetext', '60 BPM')
   expect((await playback.boundingBox())!.height).toBeLessThan(240)
   await page.keyboard.press('Escape')
+  const continuousSvg = paper.locator(':scope > svg')
+  await expect(continuousSvg).toHaveAttribute('width', '640')
+  await continuousSvg.evaluate(svg => Reflect.set(window, 'continuousScoreSvg', svg))
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 844 })
+    await expect.poll(() => paper.evaluate(element => {
+      const svg = element.querySelector(':scope > svg')!
+      const bounds = svg.getBoundingClientRect(), canvas = element.getBoundingClientRect()
+      const expectedCanvas = Math.min(640 * 1.08, element.parentElement!.clientWidth)
+      return Math.abs(bounds.width - expectedCanvas / 1.08) < .1
+        && Math.abs(canvas.width - expectedCanvas) < .1
+        && Math.abs(canvas.x + canvas.width / 2 - innerWidth / 2) < 1
+        && svg === Reflect.get(window, 'continuousScoreSvg')
+    }), { intervals: [20, 40, 80, 100] }).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const bar of [header, transport]) {
       const bounds = (await bar.boundingBox())!
@@ -148,70 +194,17 @@ test('reader groups controls without overlap and changes speed without redrawing
     expect(await exit.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, opacity: getComputedStyle(element).opacity, iconOpacity: getComputedStyle(element.querySelector('svg')!).opacity }))).toEqual({ background: 'rgba(0, 0, 0, 0)', opacity: '1', iconOpacity: '1' })
     await exit.click()
     await expect(transport).toBeVisible()
+    await checkReaderMetronome(page)
   }
+  const naturalWidth = (await continuousSvg.boundingBox())!.width
+  await page.setViewportSize({ width: 1440, height: 600 })
+  await expect.poll(async () => (await continuousSvg.boundingBox())!.width, { intervals: [20, 40, 80, 100] }).toBe(naturalWidth)
   await checkZoomReset(page)
-  await checkReaderMetronome(page)
-})
-
-test.describe('touch targets', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
-  test('keeps main 44px targets, a compact header and six beats in one row on a narrow phone', async ({ page }) => {
-    const home = page.getByRole('link', { name: '谱间', exact: true })
-    const buttons = page.locator('.reader-top-nav button, .reader-top-nav .brand-mark, .reader-immersion-toggle, .control-transport button')
-    for (const button of await buttons.all()) {
-      const bounds = (await button.boundingBox())!
-      expect(bounds.width).toBeGreaterThanOrEqual(44)
-      expect(bounds.height).toBeGreaterThanOrEqual(44)
-    }
-    await expect(page.locator('.reader-title')).toHaveCount(0)
-    const header = (await page.locator('.reader-top-nav').boundingBox())!
-    const actions = (await page.locator('.score-reader-actions').boundingBox())!
-    const homeBounds = (await home.boundingBox())!
-    expect(header.height).toBeLessThanOrEqual(46)
-    expect(homeBounds.x + homeBounds.width).toBeLessThanOrEqual(actions.x)
-    expect(actions.y).toBeGreaterThanOrEqual(header.y)
-    expect(actions.y + actions.height).toBeLessThanOrEqual(header.y + header.height)
-    await openScoreSettings(page)
-    const reading = page.getByRole('dialog', { name: '更多选项', exact: true })
-    await expect(reading).toBeVisible()
-    const bounds = (await reading.boundingBox())!
-    expect(bounds.x).toBeGreaterThanOrEqual(9)
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(311)
-    await page.keyboard.press('Escape')
-    await openScoreSettings(page, 'playback')
-    const playback = page.getByRole('dialog', { name: '播放设置', exact: true })
-    const bar = (await page.locator('.control-transport').boundingBox())!
-    const panel = (await playback.boundingBox())!
-    expect(Math.abs(panel.width - bar.width)).toBeLessThanOrEqual(1)
-    expect(Math.abs(panel.x - bar.x)).toBeLessThanOrEqual(1)
-    const options = await playback.locator('.playback-options > button').all()
-    expect(options).toHaveLength(3)
-    const boxes = await Promise.all(options.map(option => option.boundingBox()))
-    expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
-    for (const box of boxes) {
-      expect(box!.height).toBeGreaterThanOrEqual(44)
-      expect(box!.height).toBeLessThanOrEqual(48)
-      expect(box!.width).toBeGreaterThanOrEqual(44)
-    }
-    await page.getByRole('button', { name: '节拍器', exact: true }).click()
-    const metronome = page.getByRole('dialog', { name: '节拍器设置', exact: true })
-    expect((await metronome.boundingBox())!.width).toBeLessThanOrEqual(280)
-    await metronome.getByRole('button', { name: '6 拍', exact: true }).click()
-    const beats = await metronome.getByRole('group', { name: '每拍声音设置' }).getByRole('button').all()
-    expect(beats).toHaveLength(6)
-    const beatBoxes = await Promise.all(beats.map(beat => beat.boundingBox()))
-    for (const box of beatBoxes) {
-      expect(box!.width).toBeGreaterThanOrEqual(36)
-      expect(box!.height).toBeGreaterThanOrEqual(44)
-      expect(Math.abs(box!.y - beatBoxes[0]!.y)).toBeLessThanOrEqual(1)
-    }
-    await page.keyboard.press('Escape')
-    const readerLogo = await home.locator('img').boundingBox()
-    await home.tap()
-    await expect(page).toHaveURL('/')
-    await expect(page.getByRole('searchbox', { name: '搜索乐谱' })).toBeVisible()
-    expect(await page.locator('.library-page-header .brand-mark img').boundingBox()).toEqual(readerLogo)
-  })
+  const readerLogo = await home.locator('img').boundingBox()
+  await home.tap()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('searchbox', { name: '搜索乐谱' })).toBeVisible()
+  expect(await page.locator('.library-page-header .brand-mark img').boundingBox()).toEqual(readerLogo)
 })
 
 async function checkZoomReset(page: Page) {
