@@ -28,7 +28,7 @@
 
 字体保持 TTF 文本绘制：Barlow Semi Condensed 与 Bravura 内嵌于主包的 `shared/fonts.js`，在 `App.onLaunch` 中通过 `wx.loadFontFace({ global: true, scopes: ['webview', 'native'] })` 注册。阅读页等待注册完成后才挂载 Canvas，避免先创建画布再准备字体。全局注册结果跨页面复用，每个新 Canvas 仍分别校验字形；失败后允许重新注册并重建画布。自定义字族名称统一加引号。回调成功后，用当前 Canvas 在100px下测量高音谱号（67.1px）和全音符头（42.2px），允许原生注册短暂延迟；确认字形度量后才开始排版。
 
-字体初始注册使用包内 Data URL，格式为 `data:font/truetype;charset=utf-8;base64,...`。MIME 和双作用域配置遵循[腾讯 Kuikly 的小程序字体指南](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)，不使用代码包相对路径。[微信字体接口文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)规定基础库3.7.9起支持此来源，因此更旧基础库提示升级微信。实机曾在3.18.2报告成功回调后两个字形仍测得60/60，说明仍使用缺字回退字体；仅调整全局注册和画布创建顺序没有解决该设备问题。0.1.10 按腾讯指南修正 MIME 和同时注册 WebView/原生作用域后，该 Android 设备仍报告60/60，尚未解决原生字体问题；校验失败时保留页眉、诊断与重试入口，不下载任何外部资源，也不把缺字方框作为成功谱面。Canvas 字体声明省略冗余的 `normal` 与 `400`，保持相同字族和字重。
+字体初始注册使用包内 Data URL，格式为 `data:font/truetype;charset=utf-8;base64,...`。MIME 和双作用域配置遵循[腾讯 Kuikly 的小程序字体指南](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)，不使用代码包相对路径。[微信字体接口文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)规定基础库3.7.9起支持此来源，因此更旧基础库提示升级微信。实机曾在3.18.2报告成功回调后两个字形仍测得60/60，说明仍使用缺字回退字体；仅调整全局注册和画布创建顺序没有解决该设备问题。0.1.10 按腾讯指南修正 MIME 和同时注册 WebView/原生作用域后，该 Android 设备仍报告60/60，尚未解决原生字体问题；校验失败时保留页眉、诊断与重试入口，不下载任何外部资源，也不把缺字方框作为成功谱面。Canvas 字体声明保留显式字重（包括普通字重 `400`），与字体探针共用声明函数；普通字形省略 `normal`，保留字族引号。
 
 `lazyCodeLoading: "requiredComponents"` 使组件和页面按需加载。导航和像素比读取兼容 `getWindowInfo`、`getSystemInfoSync`，二者失败时保留默认几何尺寸。缺少 `Intl.Collator` 时，共享排序按预生成的拼音键和数字段比较。构建时将 Unicode 属性正则展开为等价字符集，按需提供现代数组和字符串方法，不改变共享排版算法。
 
@@ -83,3 +83,12 @@ Linux 可评估社区移植的[微信开发者工具](https://github.com/msojocs
 v1 页面实验始终使用 `global: true` 和 `url("DataURL")`。官方文档明确全局生效须从 `app.js` 调用，因此不能把 v1 的页面调用视为已验证正确的全局注册。v2 改为先测试同页的 `global: false`、直接传原始 Data URL，再逐项对照 URL 包装、默认/显式作用域和原生字体名的带引号/无引号形式，维持相同字族和字体字节，避免别名缓存干扰；`global: true` 的页面调用只保留为对照。报告标记首次字宽通过的步骤；此后的成功可能来自缓存，不能证明所有配置都有效。额外以同一个仅4字节的无效 TTF 分别调用 `native` 与 `webview`，记录其失败或成功回调，检验回调是否反映真实字体解析；负对照不作为可用字体或谱面使用。全部资源仍来自包内，没有网络请求。
 
 报告实时显示并输出控制台，包含当前构建标识；不记录设备 ID、凭据或完整 base64，不上传日志。离开页面后停止后续实验。此页面用于定位 `7d5f406e` 真机中本地文件及内存 URL 均被 `ERR_UNKNOWN_URL_SCHEME` 拒绝、Data URL 只在 WebView 生效的问题；不把新增观测当作已修复，也不重复尝试已知失败的本地 URL。
+
+
+### 与 wxml2canvas-2d 的对照
+
+检查其当前 main 分支：[字体示例](https://github.com/ChrisChan13/wxml2canvas-2d/blob/main/tools/demo/pages/font/index.js)与 [iconfont 示例](https://github.com/ChrisChan13/wxml2canvas-2d/blob/main/tools/demo/pages/iconfont/index.js) 都从 HTTPS 加载 TTF，后者显式传入 `scopes: ['native']`；[Canvas 绘制代码](https://github.com/ChrisChan13/wxml2canvas-2d/blob/main/src/canvas.js) 用 `font-weight font-size font-family` 完整声明，再调用 `fillText`，未使用另一套包内字体注册能力。其 [issue #27](https://github.com/ChrisChan13/wxml2canvas-2d/issues/27#issuecomment-3168186257) 仍记录了真机 Data URL 不生效、HTTPS 生效的现象，不能把示例支持自定义字体等同于解决了纯离线兼容问题。
+
+`045dd8a7` 的 v2 普通会话报告中，原始 Data URL、URL 包装、局部/全局标志、默认/显式作用域均未改变60/60与缺字像素。关键负对照：同一个只有4字节的无效 TTF，`native` 在约1ms内回调 `loaded`，`webview` 回调 `error`。这证明当前设备的原生成功回调不能证明字体被正确解析；报告不是独立冷启动，不能据此排除所有缓存影响。
+
+源码对照还发现本项目原生适配器原先主动省略普通字重 `400`。v3 用 `miniCanvasFont` 统一探针、排版测量和实际绘制，保留显式字重，与参考项目的格式保持一致。诊断在注册前后列出省略字重、显式400、显式normal400、带引号/不带引号六种声明，并读取不同声明绘制的像素。此修正消除了一个未覆盖的兼容性差异；是否解决 Android 字体问题仍需实机字宽与像素结果确认。

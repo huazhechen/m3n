@@ -1,6 +1,7 @@
 import barlow, { metadata as barlowMetadata } from 'm3n-font:BarlowSemiCondensed-Medium.ttf'
 import bravura, { metadata as bravuraMetadata } from 'm3n-font:Bravura.ttf'
 import { SCORE_LATIN_FONT, SCORE_MUSIC_FONT } from '@m3n/numbered-notation'
+import { miniCanvasFont } from './canvas-font.js'
 
 declare const wx: {
   loadFontFace(options: Record<string, unknown>): void
@@ -40,7 +41,7 @@ function supportsDataFonts(version: string) {
 function musicFontWidths(context: CanvasRenderingContext2D) {
   // Reassigning the same font may retain a previously resolved fallback face.
   context.font = '10px sans-serif'
-  context.font = '100px "' + SCORE_MUSIC_FONT + '"'
+  context.font = miniCanvasFont(SCORE_MUSIC_FONT, 100)
   return probes.map(probe => context.measureText(probe.text).width)
 }
 
@@ -187,7 +188,7 @@ export function inspectMiniFonts(context?: CanvasRenderingContext2D) {
   if (context) {
     const saved = context.font
     try {
-      for (const font of ['100px "' + SCORE_MUSIC_FONT + '"', '100px ' + SCORE_MUSIC_FONT]) {
+      for (const font of [miniCanvasFont(SCORE_MUSIC_FONT, 100), '100px "' + SCORE_MUSIC_FONT + '"', '100px ' + SCORE_MUSIC_FONT]) {
         context.font = font
         canvas.push({ requested: font, selected: context.font, widths: probes.map(probe => context.measureText(probe.text).width) })
       }

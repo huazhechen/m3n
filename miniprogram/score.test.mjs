@@ -240,8 +240,12 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   const context = new Proxy({
     globalAlpha: 1,
     font: '10px sans-serif',
-    measureText: text => testTextMetrics(text, context.font),
+    measureText: text => {
+      assert.match(context.font, /^(?:(?:normal|italic|oblique) )?(?:[1-9]00|bold) [\d.]+px /, 'native measurement must preserve an explicit font weight')
+      return testTextMetrics(text, context.font)
+    },
     fillText: text => {
+      assert.match(context.font, /^(?:(?:normal|italic|oblique) )?(?:[1-9]00|bold) [\d.]+px /, 'native drawing must preserve an explicit font weight')
       textDrawn.add(text)
       if (text === '2') twos++
     },

@@ -8,15 +8,10 @@ import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { parse, type TNode } from 'txml/txml'
 import svgpath from 'svgpath'
 import { prepareMiniFonts } from './font-loading.js'
+import { miniCanvasFont } from './canvas-font.js'
 
 function canvasFont(family: string, size: number, weight: number | string, style: string) {
-  const names = scoreFontFamily(family, true).split(',').map(name => {
-    const trimmed = name.trim()
-    return /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/.test(trimmed) ? trimmed : '"' + trimmed + '"'
-  }).join(', ')
-  const stylePrefix = style === 'normal' ? '' : style + ' '
-  const weightPrefix = String(weight) === '400' || weight === 'normal' ? '' : weight + ' '
-  return stylePrefix + weightPrefix + size + 'px ' + names
+  return miniCanvasFont(scoreFontFamily(family, true), size, weight, style)
 }
 
 function canvasMeasure(context: CanvasRenderingContext2D) {

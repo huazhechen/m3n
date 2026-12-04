@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
 import { testTextMetrics } from './test-font-metrics.mjs'
 
-function diagnosticSandbox({ broken = false, late = false, accepts = () => true } = {}) {
+function diagnosticSandbox({ broken = false, late = false, accepts = () => true, requireWeight = false } = {}) {
   const requests = [], registered = new Set(), logs = [], pending = []
   let cancelled = false
   const sandbox = createSandbox(testRoot, { route: 'reader', globals: {
@@ -31,7 +31,7 @@ function diagnosticSandbox({ broken = false, late = false, accepts = () => true 
     font: '', save() {}, restore() {}, clearRect() {}, fillText() {},
     measureText(text) {
       const family = this.font.match(/"([^"]+)"/)?.[1]
-      return !broken && registered.has(family) && !family.includes('Latin') ? testTextMetrics(text, '100px Bravura') : { width: 60 }
+      return !broken && (!requireWeight || this.font.startsWith('400 ')) && registered.has(family) && !family.includes('Latin') ? testTextMetrics(text, '100px Bravura') : { width: 60 }
     },
     getImageData() { return { data: new Uint8ClampedArray(180 * 220 * 4) } },
   }
@@ -98,6 +98,9 @@ test('standalone diagnostics isolate source syntax, scope, invalid-font controls
   assert.match(report, /回调后600ms/)
   assert.match(report, /实绘像素.*"ink":0/)
   assert.match(report, /T8 重置画布后/)
+  assert.match(report, /F0 注册前字体声明对照/)
+  assert.match(report, /F1 注册后字体声明对照/)
+  assert.match(report, /F3 显式400不带引号/)
   assert.match(report, /C1 无效TTF\/native负对照 success/)
   assert.match(report, /C2 无效TTF\/webview负对照 fail/)
   assert.match(report, /首次字宽通过 "全部未通过"/)
@@ -119,6 +122,15 @@ for (const [firstStage, accepts] of [
     assert.match(state.logs.find(line => line.includes(' 首次字宽通过 ')), new RegExp('"' + firstStage + ' '))
   })
 }
+
+test('diagnostics detect an explicit-weight font even when shorthand measurements remain fallback', async () => {
+  const state = diagnosticSandbox({ requireWeight: true })
+  await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.canvas, state.observer)
+  const first = state.logs.find(line => line.includes('T1 单独Bravura') && line.includes('回调后600ms'))
+  assert.match(first, /"music":\{[^}]+"values":\[60,60\]/)
+  assert.match(first, /"explicitWeightMusic":\{[^}]+"values":\[67\.1,42\.2\]/)
+  assert.match(state.logs.find(line => line.includes(' 首次字宽通过 ')), /"T1 /)
+})
 
 test('diagnostics handle late callbacks and cancellation without adding steps after leaving the page', async () => {
   const state = diagnosticSandbox({ late: true })

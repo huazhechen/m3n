@@ -1,4 +1,5 @@
 import { miniFontSources } from './font-loading.js'
+import { miniCanvasFont } from './canvas-font.js'
 
 declare const wx: {
   loadFontFace(options: Record<string, unknown>): void
@@ -73,12 +74,13 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
     try {
       const measured = widths(family, musicText)
       const unquoted = widths(family, musicText, '', false)
-      log(stage, { music: measured, unquotedMusic: unquoted, canonicalMusic: family === music.family ? undefined : widths(music.family, musicText),
-        latin: widths(latin.family, latinText, '500'), selectedFamilyLatin: widths(family, latinText, '500'), expectedMusic: [67.1, 42.2] })
-      return { quoted: measured.values, unquoted: unquoted.values }
+      const explicitWeight = widths(family, musicText, '400')
+      log(stage, { music: measured, unquotedMusic: unquoted, explicitWeightMusic: explicitWeight,
+        latin: widths(latin.family, latinText, '500'), expectedMusic: [67.1, 42.2] })
+      return { quoted: measured.values, unquoted: unquoted.values, explicitWeight: explicitWeight.values }
     } finally { context.font = saved }
   }
-  function pixels(stage: string, family: string) {
+  function pixels(stage: string, family: string, font = miniCanvasFont(family, 100)) {
     check()
     context.save()
     try {
@@ -86,7 +88,7 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
       context.fillStyle = '#000000'
       context.textBaseline = 'alphabetic'
       context.textAlign = 'left'
-      context.font = `100px "${family}"`
+      context.font = font
       for (let i = 0; i < musicText.length; i++) context.fillText(musicText[i]!, 30 + i * 180, 150)
       context.font = '32px sans-serif'
       context.fillText('Aa', 400, 150)
@@ -103,14 +105,14 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
         }
         return { ink, box: ink ? [minX, minY, maxX, maxY] : [], alphaHash: hash.toString(16) }
       })
-      log(stage + ' 实绘像素[谱号,音符头,系统Aa]', regions)
+      log(stage + ' 实绘像素[谱号,音符头,系统Aa]', { font, regions })
     } catch (error) { log(stage + ' 实绘像素不可用', String(error)) }
     finally { context.restore() }
   }
   function source(face: Face, mime?: string) {
     return mime ? `data:${mime};base64,` + face.data.slice(face.data.indexOf(',') + 1) : face.data
   }
-  const results: { stage: string; callback: string; quoted: number[]; unquoted: number[]; verified: boolean }[] = []
+  const results: { stage: string; callback: string; quoted: number[]; unquoted: number[]; explicitWeight: number[]; verified: boolean }[] = []
   async function register(label: string, face: Face, family: string, settings: Registration) {
     check()
     const data = settings.invalid ? 'data:font/ttf;base64,AAEAAA==' : source(face, settings.mime)
@@ -139,10 +141,22 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
     await wait(500)
     const measured = sample(label + ' 回调后600ms', family)
     const matches = (values: number[]) => values.every((value, index) => Math.abs(value - [67.1, 42.2][index]!) < 1)
-    results.push({ stage: label, callback, ...measured, verified: !settings.invalid && face === music && (matches(measured.quoted) || matches(measured.unquoted)) })
+    results.push({ stage: label, callback, ...measured, verified: !settings.invalid && face === music && [measured.quoted, measured.unquoted, measured.explicitWeight].some(matches) })
     pixels(label, family)
   }
+  function syntaxMatrix(stage: string) {
+    const saved = context.font
+    try {
+      log(stage, [miniCanvasFont(music.family, 100), '400 100px Bravura', 'normal 400 100px "Bravura"', 'normal 400 100px Bravura',
+        '100px "Bravura"', '100px Bravura'].map(requested => {
+        context.font = '10px sans-serif'
+        context.font = requested
+        return { requested, selected: context.font, widths: musicText.map(text => Number(context.measureText(text).width.toFixed(3))) }
+      }))
+    } finally { context.font = saved }
+  }
   sample('S0 尚未调用诊断注册')
+  syntaxMatrix('F0 注册前字体声明对照')
   log('S0 系统字体对照', ['sans-serif', 'serif', 'monospace'].map(family => ({ family, music: widths(family, musicText).values, latin: widths(family, latinText).values })))
   pixels('S0', music.family)
   log('实验说明', 'T1先尝试原始DataURL和页面局部注册；T2仅改变url包装；全程复用相同字族与字节，避免别名缓存混淆。首次字宽通过后，后续可能复用已生效字体，不能据此判断各配置均有效。')
@@ -153,6 +167,10 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
   await register('T5 原始DataURL/页面局部/webview+native', music, music.family, { raw: true, global: false, scopes: ['webview', 'native'] })
   await register('T6 font/ttf原始DataURL/页面局部/native', music, music.family, { raw: true, global: false, scopes: ['native'], mime: 'font/ttf' })
   await register('T7 Barlow原始DataURL/页面局部/native', latin, latin.family, { raw: true, global: false, scopes: ['native'], descriptors: true })
+  syntaxMatrix('F1 注册后字体声明对照')
+  pixels('F2 省略字重', music.family, '100px "Bravura"')
+  pixels('F3 显式400不带引号', music.family, '400 100px Bravura')
+  pixels('F4 显式normal400', music.family, 'normal 400 100px "Bravura"')
   await register('C1 无效TTF/native负对照', music, 'M3NInvalidControl', { raw: true, global: false, scopes: ['native'], invalid: true })
   await register('C2 无效TTF/webview负对照', music, 'M3NInvalidControl', { raw: true, global: false, scopes: ['webview'], invalid: true })
   // A fresh backing store and an independent native context separate registration from context caching.
@@ -162,7 +180,7 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
   if (wx.createOffscreenCanvas) {
     try {
       const offscreen = wx.createOffscreenCanvas({ type: '2d', width: 320, height: 220 }).getContext('2d')
-      offscreen.font = '100px "Bravura"'
+      offscreen.font = miniCanvasFont(music.family, 100)
       log('T9 独立离屏Canvas', { font: offscreen.font, music: musicText.map(text => offscreen.measureText(text).width) })
     } catch (error) { log('T9 离屏Canvas不可用', String(error)) }
   } else log('T9 离屏Canvas接口不可用')
