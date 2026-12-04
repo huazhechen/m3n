@@ -30,6 +30,37 @@ async function scoreModificationTimes(root: string) {
   return times
 }
 
+export async function createScoreCatalog(root: string, watch: (path: string) => void = () => {}) {
+  const scoreDirectory = resolve(root, 'src/scores')
+  const planPath = resolve(root, 'config/scorebook/library-categories.json')
+  watch(planPath)
+  const categoriesConfig = JSON.parse(await readFile(planPath, 'utf8')) as Array<{ id: string; title: string; files: string[] }>
+  const categories = new Map<string, { id: string; title: string; order: number; itemOrder: number }>()
+  for (const [order, category] of categoriesConfig.entries()) {
+    for (const [itemOrder, file] of category.files.entries()) {
+      if (categories.has(file)) throw new Error(`曲库分类重复：${file}`)
+      categories.set(file, { id: category.id, title: category.title, order, itemOrder })
+    }
+  }
+  const modifiedTimes = await scoreModificationTimes(root)
+  watch(scoreDirectory)
+  const files = (await readdir(scoreDirectory, { recursive: true })).filter(file => file.endsWith('.m3n')).sort()
+  const sources: Record<string, string> = {}
+  const scores = await Promise.all(files.map(async file => {
+    const filePath = resolve(scoreDirectory, file)
+    watch(filePath)
+    const slug = file.split(/[\\/]/).at(-1)?.replace(/\.m3n$/, '') ?? file
+    const modifiedAt = modifiedTimes.get(`src/scores/${file.replaceAll('\\', '/')}`) ?? (await stat(filePath)).mtimeMs
+    const source = await readFile(filePath, 'utf8')
+    const sourcePath = file.replaceAll('\\', '/')
+    sources[sourcePath] = source
+    const metadata = scoreMetadataFromSource(slug, source)
+    return { modifiedAt, ...metadata, ...scoreSortMetadata(metadata.title), category: categories.get(file.split(/[\\/]/).at(-1)!), sourcePath }
+  }))
+  if (new Set(scores.map(score => score.slug)).size !== scores.length) throw new Error('内置曲库包含重复的乐谱 ID。')
+  return { scores: sortScoresByTitle(scores), sources }
+}
+
 const moduleId = 'virtual:m3n-score-catalog'
 const resolvedId = `\0${moduleId}`
 
@@ -55,31 +86,7 @@ export function scoreCatalogPlugin(): Plugin {
         assets.set(file, source)
         return file
       }
-      this.addWatchFile(planPath)
-      const categoriesConfig = JSON.parse(await readFile(planPath, 'utf8')) as Array<{ id: string; title: string; files: string[] }>
-      const categories = new Map<string, { id: string; title: string; order: number; itemOrder: number }>()
-      for (const [order, category] of categoriesConfig.entries()) {
-        for (const [itemOrder, file] of category.files.entries()) {
-          if (categories.has(file)) throw new Error(`曲库分类重复：${file}`)
-          categories.set(file, { id: category.id, title: category.title, order, itemOrder })
-        }
-      }
-      const modifiedTimes = await scoreModificationTimes(root)
-      this.addWatchFile(scoreDirectory)
-      const files = (await readdir(scoreDirectory, { recursive: true })).filter(file => file.endsWith('.m3n')).sort()
-      const sources: Record<string, string> = {}
-      const scores = await Promise.all(files.map(async file => {
-        const filePath = resolve(scoreDirectory, file)
-        this.addWatchFile(filePath)
-        const slug = file.split(/[\\/]/).at(-1)?.replace(/\.m3n$/, '') ?? file
-        const modifiedAt = modifiedTimes.get(`src/scores/${file.replaceAll('\\', '/')}`) ?? (await stat(filePath)).mtimeMs
-        const source = await readFile(filePath, 'utf8')
-        const sourcePath = file.replaceAll('\\', '/')
-        sources[sourcePath] = source
-        const metadata = scoreMetadataFromSource(slug, source)
-        return { modifiedAt, ...metadata, ...scoreSortMetadata(metadata.title), category: categories.get(file.split(/[\\/]/).at(-1)!), sourcePath }
-      }))
-      if (new Set(scores.map(score => score.slug)).size !== scores.length) throw new Error('内置曲库包含重复的乐谱 ID。')
+      const { scores, sources } = await createScoreCatalog(root, path => this.addWatchFile(path))
       if (testing) return `
         export default ${JSON.stringify(sortScoresByTitle(scores))};
         export async function initializeCatalog() {};

@@ -3,34 +3,43 @@ import { matchesScoreSearch, sortScoresByTitle, favoriteFirst, groupScoreCards }
 import { createScoreFavorites } from '@m3n/score-core/local'
 import { scoreDisplayDocument } from '../src/lib/score-display-document.js'
 import { gunzipSync, strFromU8 } from 'fflate'
+import { cloud, library } from 'm3n-mini-audio'
 import { harmonicaScale, harmonicaLayout, HARMONICA_KEYS, actionLabel, degreeLabel } from '../src/lib/harmonica-scales.js'
 
 declare const wx: {
   getStorageSync(key: string): unknown
   setStorageSync(key: string, value: string): void
   removeStorageSync(key: string): void
-  request(options: Record<string, unknown>): { abort(): void }
+  getFileSystemManager(): { readFileSync(path: string): ArrayBuffer; unlinkSync(path: string): void }
+  cloud?: { init(options: { env: string }): void; downloadFile(options: { fileID: string; config: { env: string } }): Promise<{ tempFilePath: string; statusCode?: number }> }
   createWebAudioContext(): AudioContext
 }
 
-const origin = 'https://score.cheesefans.com'
 type CatalogScore = PresetScoreMetadata & { sourcePath: string; titleSortKey: string; category?: { id: string; title: string; order: number; itemOrder: number } }
-type Catalog = { scores: CatalogScore[]; bundles: { sources: { url: string; bytes: number } } }
+type Catalog = { scores: CatalogScore[]; sourceFile: string }
 
-function request<T>(url: string, responseType: 'text' | 'arraybuffer' = 'text') {
-  return new Promise<T>((resolve, reject) => wx.request({
-    url, method: 'GET', responseType, timeout: 30000,
-    success: (result: { statusCode: number; data: T }) => result.statusCode >= 200 && result.statusCode < 300
-      ? resolve(result.data) : reject(new Error(`请求失败（${result.statusCode}）`)),
-    fail: (error: Error) => reject(error),
-  }))
+let cloudInitialized = false
+async function downloadLibrary(file: string) {
+  if (!/^library\/[a-z]+-[a-f0-9]{24}$/.test(file)) throw new Error('曲库资源地址无效。')
+  if (!cloud.env || !cloud.storageRoot) throw new Error('曲库尚未配置云存储。')
+  if (!wx.cloud) throw new Error('当前微信版本不支持云存储，请升级微信。')
+  if (!cloudInitialized) { wx.cloud.init({ env: cloud.env }); cloudInitialized = true }
+  let temporary: string | undefined
+  try {
+    const result = await wx.cloud.downloadFile({ fileID: cloud.storageRoot.replace(/\/$/, '') + '/' + file, config: { env: cloud.env } })
+    temporary = result.tempFilePath
+    if (!temporary || (result.statusCode !== undefined && result.statusCode !== 200)) throw new Error('曲库资源下载失败。')
+    return wx.getFileSystemManager().readFileSync(temporary)
+  } finally {
+    if (temporary) { try { wx.getFileSystemManager().unlinkSync(temporary) } catch { /* Temporary cleanup is best effort. */ } }
+  }
 }
 
 let catalogRequest: Promise<Catalog> | undefined
 export function loadCatalog() {
-  catalogRequest ??= request<string>(`${origin}/score-catalog.json`).then(value => {
-    const catalog = typeof value === 'string' ? JSON.parse(value) as Catalog : value as unknown as Catalog
-    if (!Array.isArray(catalog.scores) || !catalog.bundles?.sources?.url) throw new Error('曲库目录格式无效。')
+  catalogRequest ??= downloadLibrary(library.catalogFile).then(value => {
+    const catalog = JSON.parse(strFromU8(new Uint8Array(value))) as Catalog
+    if (!Array.isArray(catalog.scores) || typeof catalog.sourceFile !== 'string') throw new Error('曲库目录格式无效。')
     return catalog
   }).catch(error => { catalogRequest = undefined; throw error })
   return catalogRequest
@@ -47,9 +56,7 @@ export async function readScore(slug: string) {
   const catalog = await loadCatalog()
   const entry = catalog.scores.find(score => score.slug === slug)
   if (!entry) throw new Error('曲目不存在。')
-  const path = catalog.bundles.sources.url
-  if (!path.startsWith('/assets/') || path.includes('..')) throw new Error('谱源包地址无效。')
-  sourcesRequest ??= request<ArrayBuffer>(origin + path, 'arraybuffer').then(bytes => {
+  sourcesRequest ??= downloadLibrary(catalog.sourceFile).then(bytes => {
     return JSON.parse(strFromU8(gunzipSync(new Uint8Array(bytes)))) as Record<string, string>
   }).catch(error => { sourcesRequest = undefined; throw error })
   const source = (await sourcesRequest)[entry.sourcePath]

@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { buildMiniAudio } from './miniprogram-audio.mjs'
+import { execFileSync } from 'node:child_process'
 
 const root = resolve(import.meta.dirname, '..')
 const source = resolve(root, 'miniprogram')
@@ -12,13 +13,15 @@ for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.confi
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
 const audioManifest = await buildMiniAudio(root)
+execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
+const libraryManifest = JSON.parse(readFileSync(resolve(source, 'cloud-assets/library-manifest.json'), 'utf8'))
 const cloudConfig = JSON.parse(readFileSync(resolve(source, 'cloud.config.json'), 'utf8'))
 const cloud = {
   env: process.env.M3N_WECHAT_CLOUD_ENV ?? cloudConfig.env,
   storageRoot: process.env.M3N_WECHAT_AUDIO_ROOT ?? cloudConfig.storageRoot,
 }
 if (Boolean(cloud.env) !== Boolean(cloud.storageRoot) || cloud.storageRoot && !/^cloud:\/\/[^/]+(?:\/[^?#]*)?$/.test(cloud.storageRoot)) {
-  throw new Error('云音源需同时配置环境 ID 与 cloud:// 开头的存储根路径。')
+  throw new Error('云存储需同时配置环境 ID 与 cloud:// 开头的存储根路径。')
 }
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
 for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) await build({
@@ -36,7 +39,7 @@ for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.
     setup(api) {
       api.onResolve({ filter: /^m3n-mini-audio$/ }, () => ({ path: 'assets', namespace: 'mini-audio' }))
       api.onLoad({ filter: /.*/, namespace: 'mini-audio' }, () => ({
-        loader: 'js', contents: `export const cloud = ${JSON.stringify(cloud)}; export const manifest = ${JSON.stringify(audioManifest)};`,
+        loader: 'js', contents: `export const cloud = ${JSON.stringify(cloud)}; export const manifest = ${JSON.stringify(audioManifest)}; export const library = ${JSON.stringify(libraryManifest)};`,
       }))
       api.onLoad({ filter: /[/]spessasynth_core[/]dist[/]index\.js$/ }, ({ path }) => {
         let source = readFileSync(path, 'utf8')

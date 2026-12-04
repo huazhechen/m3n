@@ -17,7 +17,9 @@ function loadRuntime(wx, timers = {}) {
       return WebAssembly.instantiate(readFileSync(new URL('./dist/' + path, import.meta.url)), imports)
     },
   }, setTimeout, clearTimeout, setInterval, clearInterval, ...timers }
-  runInNewContext(runtime, { module, exports: module.exports, ...globals })
+  const testRuntime = runtime.replace(/env:"[^"]*",storageRoot:"[^"]*"/, 'env:"test-env",storageRoot:"cloud://test.bucket/resources"')
+  assert.notEqual(testRuntime, runtime, 'runtime cloud configuration must be injectable')
+  runInNewContext(testRuntime, { module, exports: module.exports, ...globals })
   const renderer = { exports: {} }
   runInNewContext(rendering, { module: renderer, exports: renderer.exports, ...globals })
   return { ...module.exports, ...renderer.exports }
@@ -108,19 +110,25 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   const source = '{title="练习 A & B"} {4/4}\nN: {p}{lg}1 2 3 4{/lg} | 5 4 3 2 |||\nL: 甲 乙 丙 丁 | 戊 己 庚 辛'
   const compressed = Uint8Array.from(gzipSync(JSON.stringify({ [sourcePath]: source }))).buffer
   let sourceRequests = 0
+  const files = new Map()
+  const sourceFile = 'library/scores-' + 'a'.repeat(24)
   const api = loadRuntime({
-    request({ url, method, success, fail }) {
-      assert.equal(method, 'GET')
-      if (url.endsWith('/score-catalog.json')) {
-        success({ statusCode: 200, data: {
-          scores: [{ slug: 'test', sourcePath, title, titleSortKey: 'lianxi', searchText: '练习 a & b' }],
-          bundles: { sources: { url: '/assets/example.json.gz' } },
-        } })
-      } else {
-        assert.match(url, /\/assets\/example\.json\.gz$/)
-        if (++sourceRequests === 1) fail(new Error('网络中断'))
-        else success({ statusCode: 200, data: compressed })
-      }
+    getFileSystemManager: () => ({ readFileSync: path => files.get(path), unlinkSync: path => files.delete(path) }),
+    cloud: {
+      init: () => {},
+      async downloadFile({ fileID }) {
+        assert.ok(fileID.startsWith('cloud://test.bucket/resources/library/'))
+        if (fileID.includes('/catalog-')) {
+          files.set('/temp/catalog', Uint8Array.from(Buffer.from(JSON.stringify({
+            scores: [{ slug: 'test', sourcePath, title, titleSortKey: 'lianxi', searchText: '练习 a & b' }], sourceFile,
+          }))).buffer)
+          return { tempFilePath: '/temp/catalog', statusCode: 200 }
+        }
+        assert.ok(fileID.endsWith(sourceFile))
+        if (++sourceRequests === 1) throw new Error('网络中断')
+        files.set('/temp/source', compressed)
+        return { tempFilePath: '/temp/source', statusCode: 200 }
+      },
     },
     loadFontFace({ source, success }) {
       assert.ok(source.startsWith('url("data:font/ttf;base64,'))
@@ -282,7 +290,8 @@ test('native library shares categories and favorite groups, persists stars and k
   }))
   const api = loadRuntime({
     getStorageSync: key => values.get(key), setStorageSync: (key, value) => values.set(key, value),
-    request: ({ success }) => success({ statusCode: 200, data: { scores: entries, bundles: { sources: { url: '/assets/test.gz' } } } }),
+    getFileSystemManager: () => ({ readFileSync: () => Uint8Array.from(Buffer.from(JSON.stringify({ scores: entries, sourceFile: 'library/scores-' + 'a'.repeat(24) }))).buffer, unlinkSync() {} }),
+    cloud: { init() {}, async downloadFile() { return { tempFilePath: '/temp/catalog', statusCode: 200 } } },
   })
   const scores = await api.searchCatalog()
   const favorites = api.readScoreFavorites()
