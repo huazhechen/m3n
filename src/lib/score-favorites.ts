@@ -1,6 +1,17 @@
-import { createScoreFavorites } from '@m3n/score-core/local'
-import { browserScoreStorage } from './browser-score-storage'
-
 export { favoriteFirst } from '@m3n/score-core/library'
 
-export const { readScoreFavorites, writeScoreFavorites } = createScoreFavorites(browserScoreStorage)
+const FAVORITES_KEY = 'm3n:score-favorites'
+
+export function readScoreFavorites(): Set<string> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? '[]')
+    return new Set(Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : [])
+  } catch { return new Set() }
+}
+
+export function writeScoreFavorites(favorites: ReadonlySet<string>): boolean {
+  try {
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites]))
+    return true
+  } catch { return false }
+}

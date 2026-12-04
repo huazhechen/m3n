@@ -11,10 +11,6 @@
       "types": "./dist/library.d.ts",
       "import": "./dist/library.js"
     },
-    "./local": {
-      "types": "./dist/local.d.ts",
-      "import": "./dist/local.js"
-    },
     "./rendering": {
       "types": "./dist/rendering.d.ts",
       "import": "./dist/rendering.js"

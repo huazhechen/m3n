@@ -1,7 +1,6 @@
 export { scoreIndex, libraryIndexLayout, libraryIndexPosition } from './library-index.js'
 export type { LibraryIndexEntry, LibraryIndexGroup, LibraryIndexTargets } from './library-index.js'
 import { scoreTitleInitial } from './score-order.js'
-import { isLocalScoreId } from './local-scores.js'
 
 /** Keep favorites in one leading group, without duplicating them under their initials. */
 export function favoriteFirst<T extends { key: string }>(scores: readonly T[], favorites: ReadonlySet<string>): T[] {
@@ -37,14 +36,4 @@ export function groupScoreCards<T extends CatalogCard>(scores: readonly T[], cat
     result.sort((a, b) => a.order - b.order)
   }
   return result
-}
-
-/** Resolve built-in scores and local creations through the platform's repositories. */
-export async function readScoreSource(id: string, library: {
-  has(slug: string): boolean
-  read(slug: string): Promise<string | null>
-  local(id: string): { source: string } | null
-}) {
-  if (isLocalScoreId(id)) return library.local(id)?.source ?? null
-  return library.has(id) ? library.read(id) : null
 }
