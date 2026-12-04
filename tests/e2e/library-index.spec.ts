@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib'
 import { expect, test } from './fixtures'
+import { waitForMount } from './page-ready'
 
 test('shared index keeps complete letters, samples categories compactly and fully exposes jump targets', async ({ page }) => {
   const scores = Array.from({ length: 52 }, (_, index) => ({
@@ -16,6 +17,7 @@ test('shared index keeps complete letters, samples categories compactly and full
   page.on('pageerror', error => errors.push(error.message))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')
+  await waitForMount(page, '.score-card')
   const rail = page.getByRole('navigation', { name: '乐谱首字母索引' })
   await expect(page.locator('.score-card')).toHaveCount(52)
   await expect(rail).toBeVisible()

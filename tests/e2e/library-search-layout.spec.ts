@@ -120,12 +120,14 @@ test('navigation shows the destination loading page while its module is pending'
       await expect(more).toHaveCount(menuCount)
       loadingLogo = await brand.locator('img').boundingBox()
     } finally { release() }
+    await waitForMount(page, destination.ready)
     await expect(page.locator(destination.ready).first()).toBeVisible()
     await expect(more).toHaveCount(menuCount)
     expect(await brand.locator('img').boundingBox()).toEqual(loadingLogo)
     await page.unroute(pattern)
     if (destination.module !== 'EditorPage') {
       await page.goto('/')
+      await waitForMount(page, '.library-toolbar')
       await expect(page.getByRole('heading', { name: '谱间', exact: true })).toBeVisible()
     }
   }

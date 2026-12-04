@@ -92,6 +92,7 @@ async function e2eChecks({ files = e2eFiles(), ...options } = {}) {
     ...files.map(file => `tests/e2e/${file}`), '--workers=1'], env)
 }
 async function basicChecks() {
+  await run('python3', ['tools/run-low-memory.test.py'])
   await npm('check:boundaries')
   await npm('lint')
   await npm('check:score-artifacts')

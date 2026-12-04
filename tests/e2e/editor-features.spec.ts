@@ -47,6 +47,7 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await expect(page.locator('.playback-loading-dialog[open]')).toHaveCount(0)
   const source = '{title="后台分析"}{4/4}\nN: 1 2 3 4 |||'
   await input.fill(source)
+  await waitForEditor(page)
   await expect.poll(() => page.workers().length).toBe(1)
   expect(page.workers()[0]!.url()).toMatch(/^blob:/)
   await expect(paper).toContainText('后台分析')
@@ -69,6 +70,7 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await expect(paper).not.toContainText('完成输入')
   await expect(paper.locator('svg[data-composition-preserved]')).toHaveCount(1)
   await input.dispatchEvent('compositionend')
+  await waitForEditor(page)
   await expect(input).toContainText('{title="完成输入"}')
   await expect(paper).toContainText('完成输入')
   await expect(page.getByRole('status', { name: '乐谱分析状态' })).toHaveCount(0)
@@ -106,6 +108,7 @@ async function checkEditorReadingControls(page: Page) {
   expect(await page.evaluate(() => localStorage.getItem('m3n:render-mode'))).toBe('paged')
   await page.keyboard.press('Escape')
   await input.fill(source.replace('编辑阅读设置', '继续编辑'))
+  await waitForEditor(page)
   await expect(paper).toContainText('继续编辑')
   await expect(paper.locator('svg').first()).toHaveAttribute('width', '720')
 

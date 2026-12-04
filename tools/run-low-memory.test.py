@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import signal
+import selectors
 import subprocess
 import sys
 import tempfile
@@ -18,18 +19,16 @@ class MemoryGuardTests(unittest.TestCase):
         fake_ps = Path(self.directory.name) / 'ps'
         fake_ps.write_text(f'''#!{sys.executable}
 import os, sys
-if 'pid,ppid,comm,args' in sys.argv:
-    print('PID PPID COMMAND COMMAND')
+if 'pid=,ppid=,rss=,comm=,args=' in sys.argv:
     if os.environ.get('TEST_OTHER_HOSTED') == '1':
-        print(os.environ['TEST_PID'], '1 python3 python3 tools/run-low-memory.py --hosted-build node build')
-        print(os.getpid(), os.environ['TEST_PID'], 'node node build')
+        print(os.environ['TEST_PID'], '1 1024 python3 python3 tools/run-low-memory.py --hosted-build node build')
+        print('999998', os.environ['TEST_PID'], '1024 node node build')
     elif os.environ.get('TEST_IDLE') != '1':
-        print(os.environ['TEST_PID'], '1 node node verification')
-elif 'pid,rss,comm,args' in sys.argv:
-    print('PID RSS COMMAND COMMAND')
-    print('999999', os.environ.get('TEST_RSS_KIB', '1024'), 'node node verification')
+        print(os.environ['TEST_PID'], '1 1024 node node verification')
+    else:
+        print('999999 1', os.environ.get('TEST_RSS_KIB', '1024'), 'node node verification')
     if os.environ.get('TEST_FOREIGN_PID'):
-        print(os.environ['TEST_FOREIGN_PID'], 3000 * 1024, 'node node editor')
+        print(os.environ['TEST_FOREIGN_PID'], '1', 3000 * 1024, 'node node editor')
 else:
     print('PID PPID RSS COMMAND')
 ''')
@@ -40,13 +39,26 @@ else:
         self.env = {**os.environ, 'PATH': f'{self.directory.name}:{os.environ["PATH"]}',
                     'TEST_PID': str(sibling.pid), 'M3N_MEMORY_LIMIT_MB': '2700'}
 
-    def run_guard(self, *options, env=None, sleep=0.3):
+    def run_guard(self, *options, env=None, sleep=0.3, expect_wait=False):
         process = subprocess.Popen([sys.executable, str(GUARD), *options, sys.executable,
                                     '-c', f'import time; time.sleep({sleep})'],
                                    cwd=ROOT, env={**self.env, **(env or {})},
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, start_new_session=True)
         try:
+            if expect_wait:
+                # Observe the waiting state directly, without spending three
+                # seconds per assertion or waiting for the guard's 60s timeout.
+                with selectors.DefaultSelector() as selector:
+                    selector.register(process.stdout, selectors.EVENT_READ)
+                    if selector.select(timeout=3):
+                        line = process.stdout.readline()
+                        if 'Waiting for another project job' in line:
+                            os.killpg(process.pid, signal.SIGTERM)
+                            output, _ = process.communicate()
+                            return None, line + output
+                        output, _ = process.communicate(timeout=3)
+                        return process.returncode, line + output
             output, _ = process.communicate(timeout=3)
             return process.returncode, output
         except subprocess.TimeoutExpired:
@@ -55,22 +67,22 @@ else:
             return None, output
 
     def test_heavy_verification_still_waits_for_other_verification(self):
-        code, output = self.run_guard()
+        code, output = self.run_guard(expect_wait=True)
         self.assertIsNone(code)
         self.assertIn('Waiting for another project job', output)
 
     def test_hosted_build_waits_for_verification(self):
-        code, output = self.run_guard('--hosted-build')
+        code, output = self.run_guard('--hosted-build', expect_wait=True)
         self.assertIsNone(code)
         self.assertIn('Waiting for another project job', output)
 
     def test_verification_waits_for_hosted_build(self):
-        code, output = self.run_guard(env={'TEST_OTHER_HOSTED': '1'})
+        code, output = self.run_guard(env={'TEST_OTHER_HOSTED': '1'}, expect_wait=True)
         self.assertIsNone(code)
         self.assertIn('Waiting for another project job', output)
 
     def test_hosted_build_still_stops_at_aggregate_limit(self):
-        code, output = self.run_guard('--hosted-build', env={'TEST_IDLE': '1', 'TEST_RSS_KIB': str(2750 * 1024)}, sleep=30)
+        code, output = self.run_guard('--hosted-build', env={'TEST_IDLE': '1', 'TEST_RSS_KIB': str(2750 * 1024)})
         self.assertEqual(code, 99, output)
         self.assertIn('aggregate RSS 2750 MiB', output)
 
