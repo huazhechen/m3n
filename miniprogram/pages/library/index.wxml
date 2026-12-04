@@ -29,7 +29,7 @@
     <view wx:if="{{!scores.length}}" class="status">没有找到匹配的乐谱。</view>
   </view>
   <view wx:if="{{showIndex}}" class="letter-index" style="top: {{headerHeight + 12}}px;" aria-label="歌曲首字母索引" catchtouchstart="indexTouchStart" catchtouchmove="indexTouchMove" bindtouchend="indexTouchEnd" bindtouchcancel="indexTouchEnd">
-    <view class="index-button {{indexActiveTarget === item.target ? 'active' : ''}}" wx:for="{{indexEntries}}" wx:key="target" data-target="{{item.target}}" aria-role="button" aria-label="跳到{{item.title}}" bindtap="jumpToScore">{{item.label}}</view>
+    <view style="height: {{indexItemHeight}}px; font-size: {{indexFontSize}}px;" class="index-button {{indexActiveTarget === item.target ? 'active' : ''}}" wx:for="{{indexEntries}}" wx:key="target" data-target="{{item.target}}" aria-role="button" aria-label="跳到{{item.title}}" bindtap="jumpToScore">{{item.label}}</view>
   </view>
   <view wx:if="{{indexDragging}}" class="index-preview" aria-hidden="true">{{indexPreview}}</view>
 </view>
