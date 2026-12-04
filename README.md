@@ -33,7 +33,7 @@ npm run deploy   # 构建并部署到 Cloudflare
 
 当前工作区由 Code Shell 托管于 `/score/`，构建时使用 `VITE_BASE_URL=/score/ npm run build`；默认构建会覆盖托管目录并生成错误的资源路径。详见[托管说明](docs/HOSTING.md)。
 
-验证分为两个独立的120秒硬预算：`npm run check:non-e2e` 和 `npm run test:e2e`。`npm run check` 串行执行两段，E2E复用本轮包构建，重新生成隔离网页，任一段超时都会失败。覆盖与耗时说明见[门禁与测试去重](docs/VALIDATION.md)。
+`npm run check` 共用一次包构建，在聚合内存守护下协调单 worker 的单元测试与浏览器测试，完整检查必须在60秒内通过。`npm run check:non-e2e` 的独立预算为120秒；`npm run test:e2e` 的性能目标为60秒。覆盖与耗时说明见[门禁与测试去重](docs/VALIDATION.md)。
 
 常用脚本：`npm run build`、`npm run test`、`npm run test:e2e`、`npm run lint`、`npm run typecheck:packages`、`npm run check:boundaries`。
 
@@ -42,7 +42,7 @@ npm run deploy   # 构建并部署到 Cloudflare
 - “保存并预览”把作品保存在此浏览器，编辑已有本地作品时更新原 ID，作品不自动过期。存储失败会保留输入并显示错误。
 - 编辑器自动恢复和保存草稿，作品与草稿仅保存在当前设备。跨设备转移可下载并导入 M3N 文件。清除浏览器数据会删除本地作品和草稿。
 - 内置曲库元数据由 Vite 插件在构建时生成，内置曲库正文通过共享资源包加载；独立作品按需加载谱源。新增 `.m3n` 后须运行 `npm run prepare:scores`，更新共享字体和资源摘要；提交钩子会校验并补齐生成物。
-- `npm run test:e2e` 会构建隔离版本并临时启动 `127.0.0.1:4173` 的生产预览；已有该地址服务时复用。测试不启动开发服务器。
+- `npm run test:e2e` 会构建隔离版本并临时启动 `127.0.0.1:4173` 的生产预览；不复用已有的同端口服务。测试不启动开发服务器。
 
 ## 文档
 

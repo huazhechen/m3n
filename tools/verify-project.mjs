@@ -1,4 +1,4 @@
-import { readdirSync, mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { readdirSync, mkdirSync, writeFileSync, mkdtempSync, rmSync, watch, existsSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -51,8 +51,10 @@ async function toolChecks() {
   // their own lane; offline tests run serially in one process.
   await runToolFiles(toolFiles())
 }
-const unitChecks = () => run(process.execPath, ['--max-old-space-size=576', '--max-semi-space-size=64', 'node_modules/vitest/vitest.mjs', 'run',
-  '--reporter=dot', '--reporter=json', '--outputFile=.tmp/vitest-timing.json'], { NODE_OPTIONS: '--max-old-space-size=576 --max-semi-space-size=64' })
+const unitChecks = (phaseFile) => run(process.execPath, ['--max-old-space-size=768', '--max-semi-space-size=128', 'node_modules/vitest/vitest.mjs', 'run',
+  '--reporter=dot', '--reporter=json', '--outputFile=.tmp/vitest-timing.json',
+  ...(phaseFile ? ['--reporter=./tools/unit-progress-reporter.ts'] : [])],
+{ NODE_OPTIONS: '--max-old-space-size=768 --max-semi-space-size=128', ...(phaseFile ? { M3N_UNIT_TYPES_READY: phaseFile } : {}) })
 async function offlineChecks() {
   await npm('build:packages')
   await unitChecks()
@@ -135,10 +137,28 @@ async function verify() {
       },
       async () => {
         await parallel([() => packages, () => Promise.race([preview, audio])])
-        await parallel([unitChecks, async () => {
-          await audio
-          await run(process.execPath, ['--max-old-space-size=512', 'tools/build-packages.mjs', '--verify-types'])
-        }])
+        // Avoid contending with the unit worker's initial module loading.
+        // Progress, not a fixed delay or prior-run cache, releases type checks.
+        const phaseDirectory = mkdtempSync(join(tmpdir(), 'm3n-unit-progress-'))
+        const phaseFile = join(phaseDirectory, 'types-ready')
+        let watcher
+        const ready = new Promise(resolve => {
+          watcher = watch(phaseDirectory, () => { if (existsSync(phaseFile)) resolve() })
+        })
+        try {
+          const units = unitChecks(phaseFile)
+          await parallel([
+            () => units,
+            async () => {
+              await Promise.race([ready, units])
+              await audio
+              await run(process.execPath, ['--max-old-space-size=768', 'tools/build-packages.mjs', '--verify-types'])
+            },
+          ])
+        } finally {
+          watcher.close()
+          rmSync(phaseDirectory, { recursive: true, force: true })
+        }
         await runToolFiles(buildToolTests.map(name => `tools/${name}.test.mjs`))
       },
     ])

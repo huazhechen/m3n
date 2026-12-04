@@ -1,10 +1,9 @@
-import { HARMONICA_KEYS, harmonicaLayout, harmonicaScale, isScaleTone, movableDegree, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales'
+import { harmonicaScale, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales'
 import { CIRCLE_OF_FIFTHS, keyPitchClass } from './transpose-key'
 
 export const HARMONICA_TUNINGS = ['standard', 'c6', 'diminished', 'full-blow-draw'] as const
 export const HARMONICA_FIFTHS = [...CIRCLE_OF_FIFTHS.slice(6), ...CIRCLE_OF_FIFTHS.slice(0, 6)].map(([key]) => keyPitchClass(key))
-export const HARMONICA_TILE = 44
-export const HARMONICA_VIEWBOX = { x: 0, y: 4, width: 618, height: 312 }
+const HARMONICA_TILE = 44
 export function harmonicaPosition(action: HarmonicaAction) {
   return { x: 26 + (action.hole - 1) * 48, y: action.breath === 'blow' ? (action.pressed ? 16 : 74) : (action.pressed ? 258 : 200) }
 }
@@ -26,8 +25,6 @@ export function harmonicaDiagram(key: number, tuning: HarmonicaTuning) {
     return { index, x: from.x, low: Math.min(from.y, to.y) + HARMONICA_TILE + 2, high: Math.max(from.y, to.y) - 2, vertical: from.x === to.x, pitch: Math.min(edge.from.midi, edge.to.midi) }
   })
   return {
-    title: `${HARMONICA_KEYS[key]} 大调`,
-    tiles: harmonicaLayout(tuning).map(action => ({ ...action, ...harmonicaPosition(action), ...movableDegree(action.midi, key), inScale: isScaleTone(action.midi, key) })),
     edges: edges.map((edge, index) => {
       const span = spans[index]!
       const peers = span.vertical ? spans.filter(other => other.vertical && other.x === span.x && (other.index === span.index || Math.min(span.high, other.high) > Math.max(span.low, other.low))).sort((a, b) => a.pitch - b.pitch || a.index - b.index) : []

@@ -60,6 +60,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     await header.getByRole('button', { name: '更多', exact: true }).click()
     await header.getByRole('link', { name: label, exact: true }).click()
     await expect(page).toHaveURL(`/tools/${path}`)
+    await waitForMount(page, '.tools-page')
     await expect(page.locator('.tools-page')).toBeVisible()
     await page.goBack()
     await expect(header).toBeVisible()
@@ -82,6 +83,7 @@ test('legacy library path falls back to the root and editor owns the documentati
   expect(await menu.getByRole('link').allTextContents()).toEqual(['指南', '手册', '回到主页'])
   await menu.getByRole('link', { name: '手册', exact: true }).click()
   await expect(page).toHaveURL('/editor/docs?doc=manual')
+  await waitForMount(page, '.book-layout')
   await expect(page.locator('.book-layout')).toBeVisible()
   await page.locator('.brand-mark').click()
   await expect(page).toHaveURL('/')
@@ -150,6 +152,7 @@ test('the loading library shows the final title and logo position', async ({ pag
     await expect(header.getByRole('button', { name: '更多', exact: true })).toBeVisible()
     loadingLogo = await logo.boundingBox()
   } finally { release() }
+  await waitForMount(page, '.library-toolbar')
   await expect(page.getByRole('searchbox', { name: '搜索乐谱' })).toBeVisible()
   await expect(title).toBeVisible()
   expect(await logo.boundingBox()).toEqual(loadingLogo)

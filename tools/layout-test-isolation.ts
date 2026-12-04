@@ -1,5 +1,6 @@
 // Share modules only across pure notation and geometry suites. Font
-// installation, global configuration and spies require file isolation.
+// installation, global configuration and module mocks require file isolation.
+// Per-test spies are restored by test-file-setup before the next suite.
 const isolatedNative = new Set(['adaptive-spacing', 'bar-label-bounds', 'layout-task', 'measure'])
 const statelessNumbered = new Set([
   'elastic-spacing', 'header-sides', 'last-line-width', 'leading-bar', 'lyric-hyphens', 'lyrics',
@@ -9,10 +10,14 @@ const statelessNumbered = new Set([
   'tuplet-expressions', 'volta-layers',
 ])
 const statelessStaff = new Set([
-  'attachment-density', 'key-connections', 'key-signature', 'layout-svg',
-  'staff-beam-height', 'staff-beam-preparation', 'staff-boundary-spacing',
-  'staff-document', 'staff-music-font', 'staff-navigation', 'staff-tempo',
-  'staff-tuplet-slur', 'staff-verse-ink', 'stretch-spacing',
+  'attachment-density', 'ending-ranges', 'key-connections', 'key-signature', 'layout-svg',
+  'lyric-hyphens', 'lyric-spacing', 'staff-beam-height', 'staff-beam-preparation',
+  'staff-boundary-spacing', 'staff-candidate-isolation', 'staff-document', 'staff-engine',
+  'staff-fixed-measure', 'staff-glyph-primitive', 'staff-header', 'staff-layout',
+  'staff-lyric-drawing', 'staff-music-font', 'staff-navigation', 'staff-range',
+  'staff-stem-direction', 'staff-system-lower-bound', 'staff-tempo-caption', 'staff-tempo',
+  'staff-tied-notes', 'staff-tuplet-slur', 'staff-unadorned-row', 'staff-verse-ink',
+  'stretch-spacing',
 ])
 
 export function reuseLayoutModules(file?: string) {
@@ -21,6 +26,8 @@ export function reuseLayoutModules(file?: string) {
   if (notation) return !['notation/analysis.test.ts', 'notation/directives.test.ts'].includes(notation)
   const staff = /\/packages\/score-renderer\/src\/staff\/([^/]+)\.test\.ts$/.exec(absolute ?? '')?.[1]
   if (staff && statelessStaff.has(staff)) return true
+  const core = absolute?.split('/packages/score-core/src/')[1]
+  if (core) return core !== 'score-order.test.ts'
   const path = absolute?.split('/packages/numbered-notation/src/')[1]
   if (!path) return false
   if (path.startsWith('layout/')) return true

@@ -27,15 +27,15 @@ describe('shared library index', () => {
     expect(layout.entries.map(entry => entry.target)).toEqual(Array.from({ length: 10 }, (_, index) => targets[Math.round(index * 52 / 9)]))
     expect(libraryIndexLayout(groups, 1000, false).entries).toHaveLength(52)
   })
-  it('uses the same positions for native and web destination adapters', () => {
+  it('keeps index geometry independent of destination IDs', () => {
     for (const alphabetical of [false, true]) {
-      const native = libraryIndexLayout([favorites, ...groups], 320, alphabetical)
+      const defaults = libraryIndexLayout([favorites, ...groups], 320, alphabetical)
       const web = libraryIndexLayout([favorites, ...groups], 320, alphabetical, {
         group: (_, index) => `web-group-${index}`, score: (group, item) => `web-score-${group}-${item}`,
       })
-      expect(web.entries.map(entry => ({ ...entry, target: entry.target.slice(4) }))).toEqual(native.entries)
-      expect(web.itemHeight).toBe(native.itemHeight)
-      expect(web.fontSize).toBe(native.fontSize)
+      expect(web.entries.map(entry => ({ ...entry, target: entry.target.slice(4) }))).toEqual(defaults.entries)
+      expect(web.itemHeight).toBe(defaults.itemHeight)
+      expect(web.fontSize).toBe(defaults.fontSize)
     }
   })
   it('hits compact cells and clamps drags beyond either edge', () => {

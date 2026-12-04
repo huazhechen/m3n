@@ -47,7 +47,7 @@ test('shared index keeps complete letters, samples categories compactly and full
       const bounds = card.getBoundingClientRect()
       const header = document.querySelector('.library-page-header')!.getBoundingClientRect()
       return bounds.top >= Math.max(header.bottom, heading.getBoundingClientRect().bottom) - 1 && bounds.bottom <= innerHeight + 1
-    }, target)).toBe(true)
+    }, target), { intervals: [20, 40, 80] }).toBe(true)
   }
   const initial = await verifySampling()
   for (const index of [0, Math.floor(initial.length / 2), initial.length - 1]) {
@@ -85,6 +85,15 @@ test('shared index keeps complete letters, samples categories compactly and full
   for (const height of [844, 640, 390]) {
     await page.setViewportSize({ width: 390, height })
     await expect(rail.locator('button')).toHaveCount(27)
+    // ResizeObserver updates the compact rail on a later frame. Wait for its
+    // geometry, since the unchanged button count does not indicate completion.
+    await page.waitForFunction(height => {
+      const cells = [...document.querySelectorAll('.library-letter-index button')]
+      return cells.length === 27 && cells.every(node => {
+        const bounds = node.getBoundingClientRect()
+        return bounds.height <= 18.1 && bounds.bottom <= height
+      })
+    }, height)
     const cells = await rail.locator('button').evaluateAll(nodes => nodes.map(node => {
       const bounds = node.getBoundingClientRect()
       return { top: bounds.top, bottom: bounds.bottom, height: bounds.height }

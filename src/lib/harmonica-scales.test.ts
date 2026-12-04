@@ -315,15 +315,16 @@ describe('12-hole C chromatic harmonica', () => {
   })
 })
 
-// Diagram geometry must stay identical for the SVG and native Canvas adapters.
+// Check every tuning and key against the visible SVG bounds.
 it('uses finite, bounded twelve-hole geometry and local connection lanes for every key and tuning', async () => {
-  const { harmonicaDiagram, HARMONICA_TUNINGS, HARMONICA_FIFTHS } = await import('./harmonica-diagram')
+  const { harmonicaDiagram, harmonicaPosition, HARMONICA_TUNINGS, HARMONICA_FIFTHS } = await import('./harmonica-diagram')
   expect(new Set(HARMONICA_FIFTHS).size).toBe(12)
   for (const tuning of HARMONICA_TUNINGS) for (let key = 0; key < 12; key++) {
     const diagram = harmonicaDiagram(key, tuning)
-    expect(diagram.tiles).toHaveLength(48)
-    expect(new Set(diagram.tiles.map(tile => tile.hole)).size).toBe(12)
-    expect(diagram.tiles.every(tile => tile.x >= 26 && tile.x + 44 <= 618 && tile.y >= 4 && tile.y + 44 <= 316)).toBe(true)
+    const tiles = harmonicaLayout(tuning).map(action => ({ ...action, ...harmonicaPosition(action) }))
+    expect(tiles).toHaveLength(48)
+    expect(new Set(tiles.map(tile => tile.hole)).size).toBe(12)
+    expect(tiles.every(tile => tile.x >= 26 && tile.x + 44 <= 618 && tile.y >= 4 && tile.y + 44 <= 316)).toBe(true)
     for (const edge of diagram.edges) {
       expect([edge.start, edge.control, edge.end].every(point => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true)
       expect(edge.path).not.toMatch(/NaN|Infinity/)
