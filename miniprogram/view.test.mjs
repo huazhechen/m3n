@@ -97,7 +97,7 @@ test('native Page renderer property does not shadow score rendering; legacy APIs
   } finally { page.instance.onUnload(); page.detach() }
 })
 
-for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score file', { score: 1 }], ['font', { font: 1 }]]) {
+for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score file', { score: 1 }], ['font', { font: 4 }]]) {
   test(`reader ${name} failure keeps the header and retries through its rendered control`, async () => {
     const { page, drawn } = reader({ faults })
     try {
@@ -236,7 +236,11 @@ test('compiled native styles keep navigation and controls within mobile widths; 
     for (const width of [320, 390]) {
       for (const route of ['library', 'reader']) {
         const { page, sandbox } = route === 'reader' ? reader() : renderLibrary()
-        const tab = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1 })
+        if (route === 'library') sandbox.scores.forEach((score, index) => Object.assign(score, {
+          keySignature: 'C', timeSignature: '4/4', tempo: 120, hasLyrics: true, hasBass: true,
+          composer: index % 2 ? '合成练习的作者说明，用于检查长文本不会撑开卡片' : '',
+        }))
+        const tab = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
         try {
           sandbox.context.wx.getWindowInfo = () => ({ statusBarHeight: 24, windowWidth: width })
           sandbox.context.wx.getMenuButtonBoundingClientRect = () => ({ top: 30, bottom: 62, left: width - 100 })
@@ -259,7 +263,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           const markup = page.dom.outerHTML.replace(/src="\/pages\/library\/brand-icon.png"/g,
             'src="data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64') + '"')
             .replace(/<wx-image\b/g, '<img').replace(/<\/wx-image>/g, '')
-          await tab.setContent('<style>' + baseline + '</style>' + document.head.innerHTML + markup)
+          await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + baseline + '</style>' + document.head.innerHTML + markup)
           await tab.locator('.brand').evaluate((node, src) => { node.src = src }, 'data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64'))
           const boxes = await tab.evaluate(() => {
             const box = selector => {
@@ -287,8 +291,48 @@ test('compiled native styles keep navigation and controls within mobile widths; 
             }), 'index rail does not cover the introduction or scores')
             assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.score-row')].every(node => {
               const box = node.getBoundingClientRect(), style = getComputedStyle(node)
-              return box.height === 160 && style.backgroundColor === 'rgb(255, 255, 255)' && style.borderTopWidth === '1px'
-            })), 'songs retain visible bordered cards')
+              const content = [...node.querySelectorAll('.score-title,.score-tag')].map(child => child.getBoundingClientRect())
+              return box.height >= 80 && box.height <= 116 && style.backgroundColor === 'rgb(255, 255, 255)' && style.borderTopWidth === '1px'
+                && content.every(child => child.y >= box.y && child.bottom <= box.bottom && child.right <= box.right)
+            })), 'compact bordered cards contain full metadata and optional author text')
+            const rows = await tab.locator('.score-row').evaluateAll(nodes => nodes.map(node => ({
+              title: node.querySelector('.score-title').textContent,
+              tags: [...node.querySelectorAll('.score-tag')].map(tag => tag.textContent),
+              author: node.querySelector('.score-subtitle')?.textContent,
+            })))
+            const reference = await browser.newPage({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true })
+            try {
+              const webCss = readFileSync(resolve('src/index.css'), 'utf8').replace(/@import '([^']+)';/g,
+                (_match, file) => readFileSync(resolve('src', file), 'utf8'))
+              await reference.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + webCss + '</style><main class="score-library-page"><div class="score-library has-letter-index"><div class="library-groups"><div class="score-list"></div></div></div></main>')
+              await reference.evaluate(rows => {
+                const list = document.querySelector('.score-list')
+                for (const row of rows) {
+                  const card = document.createElement('div'); card.className = 'score-card'
+                  const link = document.createElement('a'); link.className = 'score-card-content'
+                  const body = document.createElement('div')
+                  const title = document.createElement('h3'); title.textContent = row.title
+                  const tags = document.createElement('div'); tags.className = 'score-notation-tags'
+                  for (const text of row.tags) { const tag = document.createElement('span'); tag.className = 'score-tag'; tag.textContent = text; tags.append(tag) }
+                  body.append(title, tags); link.append(body)
+                  if (row.author) { const footer = document.createElement('div'); footer.className = 'score-card-footer'; footer.textContent = row.author; link.append(footer) }
+                  card.append(link); list.append(card)
+                }
+              }, rows)
+              const measure = ({ card, title, tags, tag, footer }) => [...document.querySelectorAll(card)].map(node => {
+                const box = node.getBoundingClientRect()
+                const styles = selector => { const s = getComputedStyle(node.querySelector(selector)); return [s.fontSize, s.lineHeight, s.fontWeight, s.color, s.backgroundColor, s.borderRadius, s.padding] }
+                return { width: box.width, height: box.height, title: styles(title), tags: styles(tags), tag: styles(tag), footer: node.querySelector(footer) ? getComputedStyle(node.querySelector(footer)).display : 'none' }
+              })
+              const actual = await tab.evaluate(measure, { card: '.score-row', title: '.score-title', tags: '.score-tags', tag: '.score-tag', footer: '.score-subtitle' })
+              const expected = await reference.evaluate(measure, { card: '.score-card', title: 'h3', tags: '.score-notation-tags', tag: '.score-tag', footer: '.score-card-footer' })
+              for (let index = 0; index < actual.length; index++) {
+                assert.ok(Math.abs(actual[index].width - expected[index].width) < .1, 'card width matches the mobile website')
+                assert.ok(Math.abs(actual[index].height - expected[index].height) < .1, 'card height matches the mobile website')
+                for (const property of ['title', 'tags', 'tag', 'footer']) assert.deepEqual(actual[index][property], expected[index][property], property + ' matches the mobile website')
+              }
+              await reference.screenshot({ path: resolve(output, `library-web-reference-${width}.png`), fullPage: true })
+            } finally { await reference.close() }
             assert.ok(await tab.evaluate(() => {
               const rail = document.querySelector('.letter-index').getBoundingClientRect()
               const entries = [...document.querySelectorAll('.index-button')].map(node => node.getBoundingClientRect())

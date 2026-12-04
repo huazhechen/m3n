@@ -41,14 +41,33 @@ test('a native font callback that succeeds without applying the font reports mea
   let available = false
   const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.8.12' }), loadFontFace: ({ success }) => success({ status: 'loaded' }) })
   const context = { font: '', measureText: text => available ? testTextMetrics(text, context.font) : { width: 100 } }
-  await assert.rejects(api.prepareMiniFonts(context), /Canvas.*3\.8\.12.*100\.0\/100\.0.*67\.1\/42\.2/)
+  await assert.rejects(api.prepareMiniFonts(context), /3\.8\.12.*内嵌字体.*100\.0\/100\.0.*HTTPS字体.*100\.0\/100\.0/)
   available = true
   await api.prepareMiniFonts(context)
 })
 
-test('old WeChat base libraries report the unsupported Data URL font source before layout', async () => {
-  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.7.8' }), loadFontFace() { assert.fail('unsupported font source must be reported') } })
-  await assert.rejects(api.prepareMiniFonts({}), /3\.7\.8.*内嵌字体.*升级微信/)
+test('native inline success with missing glyphs falls back to the same fonts over HTTPS', async () => {
+  let available = false
+  const requests = []
+  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.18.2' }), loadFontFace(options) {
+    requests.push(options.source)
+    if (options.source.startsWith('url("https://')) available = true
+    options.success({ status: 'loaded' })
+  } })
+  const context = { font: '', measureText: text => available && context.font.includes('"Bravura"') ? testTextMetrics(text, context.font) : { width: 60 } }
+  await api.prepareMiniFonts(context)
+  assert.equal(requests.length, 4)
+  assert.ok(requests.slice(0, 2).every(source => source.startsWith('url("data:')))
+  assert.ok(requests.slice(2).every(source => source.startsWith('url("https://cdn.jsdelivr.net/gh/huazhechen/m3n@')))
+})
+
+test('old WeChat base libraries use HTTPS without attempting unsupported Data URLs', async () => {
+  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.7.8' }), loadFontFace({ source, success }) {
+    assert.ok(source.startsWith('url("https://'))
+    success()
+  } })
+  const context = { font: '', measureText: text => testTextMetrics(text, context.font) }
+  await api.prepareMiniFonts(context)
 })
 
 test('library introduction persists dismissal and tolerates unavailable storage', () => {

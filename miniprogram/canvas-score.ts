@@ -12,7 +12,7 @@ import { prepareMiniFonts } from './font-loading.js'
 function canvasFont(family: string, size: number, weight: number | string, style: string) {
   const names = scoreFontFamily(family, true).split(',').map(name => {
     const trimmed = name.trim()
-    return trimmed.includes(' ') ? '"' + trimmed + '"' : trimmed
+    return /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/.test(trimmed) ? trimmed : '"' + trimmed + '"'
   }).join(', ')
   const stylePrefix = style === 'normal' ? '' : style + ' '
   const weightPrefix = String(weight) === '400' || weight === 'normal' ? '' : weight + ' '
