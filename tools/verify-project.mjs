@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { createVerificationRunner } from './lib/verification-runner.mjs'
 
 const root = resolve(import.meta.dirname, '..')
+// Vite/Oxc shares the CPU with a unit worker, Chromium and type checking.
+// Bound native transform threads instead of oversubscribing every lane.
+process.env.RAYON_NUM_THREADS ??= '1'
 const scorebookTests = ['scorebook-notation']
 const separateToolTests = ['native-ink-collisions', ...scorebookTests, 'service-worker-cleanup']
 const buildToolTests = ['hosting-build']

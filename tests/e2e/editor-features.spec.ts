@@ -1,11 +1,15 @@
 import { test, expect } from './fixtures'
 import { waitForEditor } from './editor-state'
 import { waitForMount } from './page-ready'
+import type { Page } from '@playwright/test'
 
 test('editor provides highlighting, completions, diagnostic navigation, keyboard resizing and worker analysis across IME composition', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('m3n:draft:new', JSON.stringify({
-    source: '{key=C}{4/4}\nN: (1 2) 3 4 5 6 |||', updatedAt: '2026-01-01',
-  })))
+  await page.addInitScript(() => {
+    localStorage.setItem('m3n:draft:new', JSON.stringify({
+      source: '{key=C}{4/4}\nN: (1 2) 3 4 5 6 |||', updatedAt: '2026-01-01',
+    }))
+    localStorage.setItem('m3n:render-mode', 'paged')
+  })
   await page.goto('/editor', { waitUntil: 'domcontentloaded' })
   await waitForMount(page, '.cm-content')
   const editor = page.getByRole('textbox', { name: 'M3N source', exact: true })
@@ -70,15 +74,12 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await expect(page.getByRole('status', { name: '乐谱分析状态' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled()
   expect(page.workers()).toHaveLength(1)
+  await checkEditorReadingControls(page)
 })
 
-test('editor shares reading navigation and playback controls with fixed continuous layout and intact source', async ({ page }) => {
+async function checkEditorReadingControls(page: Page) {
   const source = '{title="编辑阅读设置"}{key=C}{4/4}\nN: 1 2 3 4 | 4 3 2 1 |||\nL: 春风花开 | 山川明月'
-  await page.addInitScript(source => {
-    localStorage.setItem('m3n:draft:new', JSON.stringify({ source, updatedAt: '2026-01-01' }))
-    localStorage.setItem('m3n:render-mode', 'paged')
-  }, source)
-  await page.goto('/editor', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('textbox', { name: 'M3N source', exact: true }).fill(source)
   await waitForEditor(page)
   const paper = page.locator('.score-paper')
   const input = page.getByRole('textbox', { name: 'M3N source', exact: true })
@@ -128,4 +129,4 @@ test('editor shares reading navigation and playback controls with fixed continuo
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(311)
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-})
+}
