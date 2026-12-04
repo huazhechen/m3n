@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib'
 import { expect, test } from './fixtures'
 
-test('song initials sample the displayed order and support click, drag, resize and view changes', async ({ page }) => {
+test('shared index keeps complete letters, samples categories compactly and fully exposes jump targets', async ({ page }) => {
   const scores = Array.from({ length: 52 }, (_, index) => ({
     slug: `index-${index}`, title: `索引练习 ${index + 1}`, titleSortKey: String.fromCharCode(97 + index % 26) + String(index).padStart(2, '0'),
     searchText: `索引练习 ${index + 1}`, sourcePath: `index-${index}.m3n`, diagnosticSeverity: 'none',
@@ -22,7 +22,7 @@ test('song initials sample the displayed order and support click, drag, resize a
   async function verifySampling() {
     const capacity = await rail.evaluate(element => {
       const style = getComputedStyle(element)
-      return Math.max(2, Math.floor((element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / 28))
+      return Math.max(2, Math.floor((element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / 18))
     })
     await expect(rail.locator('button')).toHaveCount(Math.min(capacity, 52))
     const cards = await page.locator('.score-card').evaluateAll(elements => elements.map(node => ({ id: node.id, title: node.querySelector('h3')!.textContent })))
@@ -35,7 +35,22 @@ test('song initials sample the displayed order and support click, drag, resize a
     })
     return buttons
   }
+  async function verifyWholeCard(button: import('@playwright/test').Locator) {
+    const target = await button.getAttribute('data-target')
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => page.evaluate(id => {
+      const card = document.getElementById(id!)!
+      const heading = card.closest('.library-group')!.querySelector('.library-group-heading')!
+      const bounds = card.getBoundingClientRect()
+      const header = document.querySelector('.library-page-header')!.getBoundingClientRect()
+      return bounds.top >= Math.max(header.bottom, heading.getBoundingClientRect().bottom) - 1 && bounds.bottom <= innerHeight + 1
+    }, target)).toBe(true)
+  }
   const initial = await verifySampling()
+  for (const index of [0, Math.floor(initial.length / 2), initial.length - 1]) {
+    await verifyWholeCard(rail.locator('button').nth(index))
+  }
   const middle = rail.locator('button').nth(Math.floor(initial.length / 2))
   const target = await middle.getAttribute('data-target')
   await middle.focus(); await page.keyboard.press('Enter')
@@ -54,8 +69,51 @@ test('song initials sample the displayed order and support click, drag, resize a
   await page.setViewportSize({ width: 844, height: 390 })
   const shorter = await verifySampling()
   expect(shorter.length).toBeLessThan(initial.length)
+  for (const index of [0, Math.floor(shorter.length / 2), shorter.length - 1]) {
+    await verifyWholeCard(rail.locator('button').nth(index))
+  }
   await page.getByRole('button', { name: '切换曲库展示方式' }).click()
   await expect(page.locator('.library-sort-label')).toHaveText('首字母')
-  await verifySampling()
+  await expect(rail.locator('button')).toHaveCount(26)
+  await expect(rail.locator('button')).toHaveText([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])
+  // A favorite keeps its own leading destination in both modes.
+  await page.locator('.score-card-favorite').first().click()
+  await expect(rail.locator('button')).toHaveCount(27)
+  await expect(rail.locator('button').first()).toHaveText('★')
+  for (const height of [844, 640, 390]) {
+    await page.setViewportSize({ width: 390, height })
+    await expect(rail.locator('button')).toHaveCount(27)
+    const cells = await rail.locator('button').evaluateAll(nodes => nodes.map(node => {
+      const bounds = node.getBoundingClientRect()
+      return { top: bounds.top, bottom: bounds.bottom, height: bounds.height }
+    }))
+    expect(cells.every(cell => cell.height <= 18.1 && cell.bottom <= height)).toBe(true)
+    for (const index of [0, 13, 26]) {
+      const button = rail.locator('button').nth(index)
+      const destination = await button.getAttribute('data-target')
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(async () => page.evaluate(target => {
+        const group = document.getElementById(target!)!
+        const heading = group.querySelector('.library-group-heading')!
+        const header = document.querySelector('.library-page-header')!
+        return Math.abs(heading.getBoundingClientRect().top - header.getBoundingClientRect().bottom)
+      }, destination)).toBeLessThan(1)
+    }
+  }
+  // Drag the complete alphabet on a short touchscreen-sized viewport.
+  const first = (await rail.locator('button').first().boundingBox())!
+  const last = (await rail.locator('button').last().boundingBox())!
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 12 })
+  await expect(page.locator('.library-index-preview')).toHaveText('Z')
+  await page.mouse.up()
+  await expect(rail.locator('button').last()).toHaveAttribute('aria-current', 'location')
+  await page.getByRole('button', { name: '切换曲库展示方式' }).click()
+  await expect(rail.locator('button').first()).toHaveText('★')
+  await page.getByRole('searchbox').fill('索引练习 52')
+  await expect(page.locator('.score-card')).toHaveCount(1)
+  await expect(rail).toHaveCount(0)
   expect(errors).toEqual([])
 })

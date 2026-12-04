@@ -72,7 +72,7 @@ test('library introduction persists dismissal and tolerates unavailable storage'
   function openLibrary() {
     let definition
     runInNewContext(source, {
-      require: () => ({ searchCatalog: () => Promise.resolve([]), readScoreFavorites: () => new Set(), readSetting: (_key, fallback) => fallback, catalogGroups: () => [], scoreIndex: () => [] }),
+      require: () => ({ searchCatalog: () => Promise.resolve([]), readScoreFavorites: () => new Set(), readSetting: (_key, fallback) => fallback, catalogGroups: () => [], libraryIndexLayout: () => ({ entries: [], capacity: 2, itemHeight: 18, fontSize: 13 }) }),
       wx: {
         getStorageSync(key) {
           if (unavailable) throw new Error('Storage unavailable')

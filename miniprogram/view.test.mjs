@@ -219,7 +219,7 @@ test('official WXML renders the home page and handles search, favorites, guide, 
     assert.equal(page.dom.querySelectorAll('.score-row').length, 12)
     assert.match(page.dom.textContent, /练习组 A/)
     assert.equal(page.dom.querySelectorAll('.index-button').length, 12)
-    page.instance.setData({ indexCapacity: 5 })
+    page.instance.setData({ indexAvailableHeight: 5 * 18 })
     page.instance.regroup()
     await settle(page)
     assert.equal(page.dom.querySelectorAll('.index-button').length, 5)

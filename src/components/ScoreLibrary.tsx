@@ -4,7 +4,7 @@ import type { ScoreDiagnosticSeverity } from '@m3n/notation'
 import type { PresetScore } from '../lib/samples'
 import { NavActionIcon, TopNav } from './TopNav'
 import { LibraryIndex } from './LibraryIndex'
-import { groupScoreCards, matchesScoreSearch, scoreTitleInitial } from '@m3n/score-core/library'
+import { groupScoreCards, matchesScoreSearch } from '@m3n/score-core/library'
 import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
 
 type LibraryView = 'alphabetical' | 'category'
@@ -100,7 +100,10 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
   useEffect(() => {
     const header = headerRef.current
     if (!header) return
-    const update = () => header.parentElement?.style.setProperty('--library-header-height', `${header.getBoundingClientRect().height}px`)
+    const update = () => {
+      header.parentElement?.style.setProperty('--library-header-height', `${header.getBoundingClientRect().height}px`)
+      header.parentElement?.style.setProperty('--library-viewport-height', `${window.innerHeight}px`)
+    }
     update()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
     observer?.observe(header)
@@ -135,11 +138,8 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
     return groupScoreCards(scores, categorized, favorites)
   }, [scores, categorized, favorites])
   const showIndex = scores.length >= 12
-  const indexEntries = useMemo(() => groups.flatMap((group, groupIndex) => group.items.map((card, itemIndex) => ({
-    target: `library-score-${groupIndex}-${itemIndex}`, initial: scoreTitleInitial(card.titleSortKey), title: card.title,
-  }))), [groups])
   return (
-    <main className="score-library-page">
+    <main className={`score-library-page${categorized ? '' : ' is-alphabetical'}`}>
       <div ref={headerRef} className="library-page-header">
         <TopNav />
         <section className={`library-toolbar${libraryHome ? ' library-toolbar-home' : ''}`}>
@@ -181,7 +181,7 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
             </section>
           ))}
         </div>
-        {showIndex && <LibraryIndex entries={indexEntries} />}
+        {showIndex && <LibraryIndex groups={groups} alphabetical={!categorized} />}
       </div>
     </main>
   )

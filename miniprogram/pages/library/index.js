@@ -1,7 +1,5 @@
-const INDEX_ITEM_HEIGHT = 18
-
 Page({
-  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 24, indexAvailableHeight: 444, indexViewportHeight: 480, indexItemHeight: INDEX_ITEM_HEIGHT, indexFontSize: 13, indexDragging: false, indexPreview: '', indexActiveTarget: '', favoriteError: '', headerHeight: 160 },
+  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 24, indexAvailableHeight: 444, indexViewportHeight: 480, indexItemHeight: 18, indexFontSize: 13, indexDragging: false, indexPreview: '', indexActiveTarget: '', favoriteError: '', headerHeight: 160 },
   onLoad() {
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
@@ -32,7 +30,7 @@ Page({
         if (info.safeArea) bottomInset = Math.max(0, (info.screenHeight || height) - info.safeArea.bottom)
       } catch { /* Keep a bounded index when device information is unavailable. */ }
       const indexAvailableHeight = Math.max(1, height - headerHeight - 36 - bottomInset)
-      this.setData({ headerHeight, indexAvailableHeight, indexViewportHeight: Math.max(1, height - headerHeight), indexCapacity: Math.max(2, Math.floor(indexAvailableHeight / INDEX_ITEM_HEIGHT)) })
+      this.setData({ headerHeight, indexAvailableHeight, indexViewportHeight: Math.max(1, height - headerHeight) })
       if (this.library) this.regroup()
     }).exec()
   },
@@ -56,9 +54,8 @@ Page({
   },
   regroup() {
     const groups = this.library.catalogGroups(this.data.scores, this.favorites, !this.data.alphabetical)
-    const indexEntries = this.library.scoreIndex(groups, this.data.indexCapacity, this.data.alphabetical)
-    const indexItemHeight = this.data.alphabetical ? Math.min(INDEX_ITEM_HEIGHT, this.data.indexAvailableHeight / Math.max(1, indexEntries.length)) : INDEX_ITEM_HEIGHT
-    this.setData({ groups, showIndex: this.data.scores.length >= 12, indexEntries, indexItemHeight, indexFontSize: Math.min(13, indexItemHeight * .75), indexDragging: false, indexActiveTarget: '' })
+    const { entries: indexEntries, capacity: indexCapacity, itemHeight: indexItemHeight, fontSize: indexFontSize } = this.library.libraryIndexLayout(groups, this.data.indexAvailableHeight, this.data.alphabetical)
+    this.setData({ groups, showIndex: this.data.scores.length >= 12, indexEntries, indexCapacity, indexItemHeight, indexFontSize, indexDragging: false, indexActiveTarget: '' })
   },
   toggleView() {
     if (!this.library) return
@@ -85,7 +82,7 @@ Page({
     if (!this.data.indexDragging) return
     const touch = event.touches?.[0]
     if (!touch || !this.data.indexEntries.length) return
-    const index = Math.max(0, Math.min(this.data.indexEntries.length - 1, Math.floor((touch.clientY - this.data.headerHeight - 12) / this.data.indexItemHeight)))
+    const index = this.library.libraryIndexPosition(touch.clientY, this.data.headerHeight + 12, this.data.indexItemHeight, this.data.indexEntries.length)
     const entry = this.data.indexEntries[index]
     if (entry.target === this.data.indexActiveTarget) return
     this.setData({ indexActiveTarget: entry.target, indexPreview: entry.label })

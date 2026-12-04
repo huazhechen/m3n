@@ -1,3 +1,5 @@
+export { scoreIndex, libraryIndexLayout, libraryIndexPosition } from './library-index.js'
+export type { LibraryIndexEntry, LibraryIndexGroup, LibraryIndexTargets } from './library-index.js'
 import { scoreTitleInitial } from './score-order.js'
 import { isLocalScoreId } from './local-scores.js'
 
