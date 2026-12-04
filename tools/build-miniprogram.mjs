@@ -54,7 +54,7 @@ for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library
           path: resolve(fontAssets, path.slice('m3n-font:'.length)), namespace: 'm3n-font',
         }))
         api.onLoad({ filter: /\.ttf$/, namespace: 'm3n-font' }, ({ path }) => ({
-          loader: 'js', contents: `export default "data:font/ttf;base64,${readFileSync(path).toString('base64')}"`,
+          loader: 'js', contents: `export default "data:font/truetype;charset=utf-8;base64,${readFileSync(path).toString('base64')}"`,
         }))
       },
     }],

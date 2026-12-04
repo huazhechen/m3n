@@ -1,7 +1,7 @@
-const INDEX_ITEM_HEIGHT = 22
+const INDEX_ITEM_HEIGHT = 18
 
 Page({
-  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 20, indexAvailableHeight: 444, indexItemHeight: INDEX_ITEM_HEIGHT, indexFontSize: 13, indexDragging: false, indexPreview: '', indexActiveTarget: '', favoriteError: '', headerHeight: 160 },
+  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 24, indexAvailableHeight: 444, indexViewportHeight: 480, indexItemHeight: INDEX_ITEM_HEIGHT, indexFontSize: 13, indexDragging: false, indexPreview: '', indexActiveTarget: '', favoriteError: '', headerHeight: 160 },
   onLoad() {
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
@@ -32,7 +32,7 @@ Page({
         if (info.safeArea) bottomInset = Math.max(0, (info.screenHeight || height) - info.safeArea.bottom)
       } catch { /* Keep a bounded index when device information is unavailable. */ }
       const indexAvailableHeight = Math.max(1, height - headerHeight - 36 - bottomInset)
-      this.setData({ headerHeight, indexAvailableHeight, indexCapacity: Math.max(2, Math.floor(indexAvailableHeight / INDEX_ITEM_HEIGHT)) })
+      this.setData({ headerHeight, indexAvailableHeight, indexViewportHeight: Math.max(1, height - headerHeight), indexCapacity: Math.max(2, Math.floor(indexAvailableHeight / INDEX_ITEM_HEIGHT)) })
       if (this.library) this.regroup()
     }).exec()
   },
@@ -75,7 +75,7 @@ Page({
     this.regroup()
   },
   jumpToScore(event) {
-    wx.pageScrollTo({ selector: '#' + event.currentTarget.dataset.target, offsetTop: -this.data.headerHeight, duration: 150 })
+    wx.pageScrollTo({ selector: '#' + event.currentTarget.dataset.target, offsetTop: -this.data.headerHeight, duration: 0 })
   },
   indexTouchStart(event) {
     this.setData({ indexDragging: true, indexActiveTarget: '' })

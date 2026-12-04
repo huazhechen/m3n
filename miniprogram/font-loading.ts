@@ -8,6 +8,7 @@ declare const wx: {
   getSystemInfoSync?: () => { SDKVersion?: string }
 }
 
+// Follow Tencent Kuikly’s packaged-font recipe: register both render scopes.
 // App-level registration must finish before a native Canvas is created.
 let registration: Promise<void> | undefined
 const pending = new WeakMap<CanvasRenderingContext2D, Promise<void>>()
@@ -48,7 +49,7 @@ export function registerMiniFonts() {
   registration = (async () => {
     if (!supportsDataFonts(version)) throw new Error(`基础库 ${version} 不支持包内字体，请升级微信后重试。`)
     const errors = await Promise.all(faces.map(({ family, data, weight }) => new Promise<string>(resolve => wx.loadFontFace({
-      family, source: 'url("' + data + '")', global: true, scopes: ['native'], desc: { style: 'normal', weight },
+      family, source: 'url("' + data + '")', global: true, scopes: ['webview', 'native'], desc: { style: 'normal', weight },
       success: () => resolve(''),
       fail: (result: { status?: string; errMsg?: string } = {}) => resolve(`${family}：${result.status || result.errMsg || '未知原因'}`),
     }))))

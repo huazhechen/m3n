@@ -15,8 +15,8 @@
   <view wx:elif="{{error}}" class="status error" bindtap="retry">{{error}}　点击重试</view>
   <view wx:else class="library-groups">
     <view class="sort-label">{{alphabetical ? '首字母' : '音乐类型'}}</view>
-    <view wx:for="{{groups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="initial" id="group-{{groupIndex}}">
-      <view class="group-heading">{{group.title}}</view>
+    <view wx:for="{{groups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="initial" class="library-group" style="min-height: {{alphabetical && showIndex && groupIndex === groups.length - 1 ? indexViewportHeight : 0}}px;">
+      <view class="group-heading" id="group-{{groupIndex}}">{{group.title}}</view>
       <view wx:for="{{group.items}}" wx:key="slug" id="score-{{groupIndex}}-{{index}}" class="score-row">
         <view class="score-content" data-slug="{{item.slug}}" bindtap="openScore">
           <view class="score-title">{{item.title}}</view>

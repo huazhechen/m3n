@@ -132,7 +132,7 @@ test('reader creates its Canvas only after bundled fonts are registered', async 
   let canvasQueries = 0
   sandbox.context.wx.loadFontFace = options => {
     assert.equal(options.global, true)
-    assert.ok(options.source.startsWith('url("data:font/ttf;base64,'))
+    assert.ok(options.source.startsWith('url("data:font/truetype;charset=utf-8;base64,'))
     fontCallbacks.push(options.success)
   }
   const query = page.instance.createSelectorQuery
@@ -288,7 +288,7 @@ test('alphabetical index keeps every letter and favorites, fits short screens an
       const entries = page.instance.data.indexEntries
       assert.deepEqual(entries.map(entry => entry.label), ['★', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])
       assert.equal(entries[0].target, 'group-0')
-      assert.ok(page.instance.data.indexItemHeight <= 22)
+      assert.ok(page.instance.data.indexItemHeight <= 18)
       assert.ok(entries.length * page.instance.data.indexItemHeight <= page.instance.data.indexAvailableHeight + .01)
       dispatch(page, '.index-button[data-target="group-0"]')
       assert.equal(sandbox.scrolls.at(-1).selector, '#group-0')
@@ -305,6 +305,10 @@ test('alphabetical index keeps every letter and favorites, fits short screens an
       const tab = await browser.newPage({ viewport: { width: 390, height }, isMobile: true, hasTouch: true })
       try {
         await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}wx-view,app-navigation{display:block}</style>' + document.head.innerHTML + page.dom.outerHTML)
+        await tab.locator('.library-header').evaluate(node => { node.style.height = '140px' })
+        // Native IDs are selector metadata; the simulator omits them from its HTML DOM.
+        assert.match(readFileSync(resolve(testRoot, 'pages/library/index.wxml'), 'utf8'), /class="group-heading" id="group-\{\{groupIndex\}\}"/)
+        await tab.locator('.group-heading').evaluateAll(nodes => nodes.forEach((node, index) => { node.id = 'group-' + index }))
         const cells = await tab.locator('.index-button').evaluateAll(nodes => nodes.map(node => {
           const rect = node.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, height: rect.height, label: node.textContent }
         }))
@@ -314,16 +318,30 @@ test('alphabetical index keeps every letter and favorites, fits short screens an
           assert.ok(cells[index].bottom <= height - 44 + .1, 'every letter fits above the bottom safe area')
           if (index) assert.ok(Math.abs(cells[index].top - cells[index - 1].bottom) < .1)
         }
+        for (const target of ['group-0', 'group-13', 'group-26']) {
+          page.instance.jumpToScore({ currentTarget: { dataset: { target } } })
+          const command = sandbox.scrolls.at(-1)
+          assert.equal(command.duration, 0, 'index jumps immediately without a second tap animation')
+          await tab.evaluate(({ selector, offsetTop }) => {
+            const target = window.document.querySelector(selector)
+            window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top + offsetTop)
+          }, command)
+          assert.ok(await tab.evaluate(selector => {
+            const heading = window.document.querySelector(selector).getBoundingClientRect()
+            const header = window.document.querySelector('.library-header').getBoundingClientRect()
+            return Math.abs(heading.top - header.bottom) < 1
+          }, command.selector), target + ' aligns its heading to the visible top, including the final group')
+        }
         mkdirSync(resolve('.tmp/miniprogram-visual'), { recursive: true })
         await tab.screenshot({ path: resolve(`.tmp/miniprogram-visual/alphabetical-390-${height}.png`) })
       } finally { await tab.close() }
     }
     page.instance.toggleView()
-    assert.equal(page.instance.data.indexItemHeight, 22)
+    assert.equal(page.instance.data.indexItemHeight, 18)
     assert.equal(page.instance.data.indexEntries[0].label, '★', 'category sampling preserves favorites')
     assert.equal(page.instance.data.indexEntries[0].target, 'group-0')
     assert.equal(page.instance.data.indexEntries.length, page.instance.data.indexCapacity)
-    assert.equal(page.instance.data.indexCapacity, Math.floor(page.instance.data.indexAvailableHeight / 22), 'sampling capacity uses compact spacing')
+    assert.equal(page.instance.data.indexCapacity, Math.floor(page.instance.data.indexAvailableHeight / 18), 'sampling capacity uses compact spacing')
     page.instance.toggleFavorite({ currentTarget: { dataset: { slug: scores[0].slug } } })
     page.instance.toggleView()
     assert.deepEqual(page.instance.data.indexEntries.map(entry => entry.label), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])
@@ -450,7 +468,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
             assert.ok(await tab.evaluate(() => {
               const rail = document.querySelector('.letter-index').getBoundingClientRect()
               const entries = [...document.querySelectorAll('.index-button')].map(node => node.getBoundingClientRect())
-              return entries.every((box, index) => box.height === 22 && box.y >= rail.y && box.bottom <= innerHeight - 24 && (!index || Math.abs(box.y - entries[index - 1].bottom) < 1))
+              return entries.every((box, index) => box.height === 18 && box.y >= rail.y && box.bottom <= innerHeight - 24 && (!index || Math.abs(box.y - entries[index - 1].bottom) < 1))
             }), 'index cells stay within the viewport with no extra native button spacing')
           }
           assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.mini-button,.nav-button')].every(node => {

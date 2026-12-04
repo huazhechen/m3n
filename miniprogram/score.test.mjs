@@ -18,9 +18,9 @@ test('bundled fonts are registered globally once and verified for each Canvas', 
     getAppBaseInfo: () => ({ SDKVersion: '3.8.12' }),
     loadFontFace(options) {
       requests.push(options)
-      assert.deepEqual(Array.from(options.scopes), ['native'])
+      assert.deepEqual(Array.from(options.scopes), ['webview', 'native'])
       assert.equal(options.global, true)
-      assert.ok(options.source.startsWith('url("data:font/ttf;base64,'))
+      assert.ok(options.source.startsWith('url("data:font/truetype;charset=utf-8;base64,'))
       options.success({ status: 'loaded' })
     },
   })
@@ -144,7 +144,7 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
       return compressed
     } }),
     loadFontFace({ source, success }) {
-      assert.ok(source.startsWith('url("data:font/ttf;base64,'))
+      assert.ok(source.startsWith('url("data:font/truetype;charset=utf-8;base64,'))
       success()
     },
   })

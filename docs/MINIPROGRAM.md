@@ -14,7 +14,7 @@
 
 曲库和谱源由网站的相同源码生成。曲库支持搜索、收藏、分类和首字母分组，复用共享搜索及排序算法，偏好保存在设备本地。曲目呈白色描边卡片，复用手机网页的最小高度80px与12px间距，元数据换行时自然增高；手机布局隐藏作者栏。标题和元数据居中，右上角保留44px收藏按钮点击区。首次使用提示可关闭，关闭状态保存在设备本地。
 
-分类和首字母模式在结果不少于12首时都显示右侧索引。首字母模式每个分组只显示一个字母，不采样；每项最高22px，空间不足时同步缩小间距和文字，完整保留所有字母。分类模式按当前列表实际顺序取每首歌的标题拼音首字母，先以22px紧凑间距按可用高度计算容量，超出后才均匀采样，保留首尾。有收藏时，两种模式都在索引开头保留独立的 ★ 入口，定位到收藏分组。点击和上下拖动都按实际格高定位，并显示当前字母。索引使用普通视图，不继承原生按钮主题。窗口变化、搜索、收藏和切换模式都会更新索引；高度计算扣除底部安全区，分类模式保留分类内的曲目顺序。
+分类和首字母模式在结果不少于12首时都显示右侧索引。首字母模式每个分组只显示一个字母，不采样；每项最高18px，空间不足时同步缩小间距和文字，完整保留所有字母。分类模式按当前列表实际顺序取每首歌的标题拼音首字母，先以18px紧凑间距按可用高度计算容量，超出后才均匀采样，保留首尾。有收藏时，两种模式都在索引开头保留独立的 ★ 入口，定位到收藏分组。点击和上下拖动都按实际格高定位，并显示当前字母。字母序直接定位分组标题，标题顶边对齐固定栏下沿；末组至少占据一屏内容高度，使最后的分割线也能滚到可见区域顶端。索引点击和拖动均立即定位，不叠加点击动画。索引使用普通视图，不继承原生按钮主题。窗口变化、搜索、收藏和切换模式都会更新索引；高度计算扣除底部安全区，分类模式保留分类内的曲目顺序。
 
 阅读页可切换简谱与五线谱，按页浏览。它复用网站的完整布局求解，通过当前设备 Canvas 测量字体并绘制；正常显示时曲目标题只保留在谱面中，加载和错误状态仍显示标题。页眉左侧可返回曲库。两页共用 `miniprogram/pages/library/brand-icon.png`，该图也用于微信头像。
 
@@ -26,9 +26,9 @@
 
 微信 Page 实例自带 `renderer` 属性，值为 `webview` 或 `skyline`；不得将该属性用作乐谱排版模块缓存。阅读页使用独立的 `scoreRenderer` 字段，测试必须保留平台自带的 `renderer` 字段以捕获命名冲突。
 
-字体保持 TTF 文本绘制：Barlow Semi Condensed 与 Bravura 内嵌于主包的 `shared/fonts.js`，在 `App.onLaunch` 中通过 `wx.loadFontFace({ global: true, scopes: ['native'] })` 注册。阅读页等待注册完成后才挂载 Canvas，避免先创建画布再准备字体。全局注册结果跨页面复用，每个新 Canvas 仍分别校验字形；失败后允许重新注册并重建画布。自定义字族名称统一加引号。回调成功后，用当前 Canvas 在100px下测量高音谱号（67.1px）和全音符头（42.2px），允许原生注册短暂延迟；确认字形度量后才开始排版。
+字体保持 TTF 文本绘制：Barlow Semi Condensed 与 Bravura 内嵌于主包的 `shared/fonts.js`，在 `App.onLaunch` 中通过 `wx.loadFontFace({ global: true, scopes: ['webview', 'native'] })` 注册。阅读页等待注册完成后才挂载 Canvas，避免先创建画布再准备字体。全局注册结果跨页面复用，每个新 Canvas 仍分别校验字形；失败后允许重新注册并重建画布。自定义字族名称统一加引号。回调成功后，用当前 Canvas 在100px下测量高音谱号（67.1px）和全音符头（42.2px），允许原生注册短暂延迟；确认字形度量后才开始排版。
 
-字体仅使用包内 Data URL；[微信字体接口文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)规定基础库3.7.9起支持此来源，因此更旧基础库提示升级微信。实机曾在3.18.2报告成功回调后两个字形仍测得60/60，说明仍使用缺字回退字体；校验失败时保留页眉、诊断与重试入口，不下载任何外部资源，也不把缺字方框作为成功谱面。Canvas 字体声明省略冗余的 `normal` 与 `400`，保持相同字族和字重。
+字体仅使用包内 Data URL，格式为 `data:font/truetype;charset=utf-8;base64,...`。MIME 和双作用域配置遵循[腾讯 Kuikly 的小程序字体指南](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)，不使用代码包相对路径。[微信字体接口文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)规定基础库3.7.9起支持此来源，因此更旧基础库提示升级微信。实机曾在3.18.2报告成功回调后两个字形仍测得60/60，说明仍使用缺字回退字体；仅调整全局注册和画布创建顺序没有解决该设备问题。当前按腾讯指南修正 MIME 和同时注册 WebView/原生作用域，仍需用该设备的真实字宽确认效果；校验失败时保留页眉、诊断与重试入口，不下载任何外部资源，也不把缺字方框作为成功谱面。Canvas 字体声明省略冗余的 `normal` 与 `400`，保持相同字族和字重。
 
 `lazyCodeLoading: "requiredComponents"` 使组件和页面按需加载。导航和像素比读取兼容 `getWindowInfo`、`getSystemInfoSync`，二者失败时保留默认几何尺寸。缺少 `Intl.Collator` 时，共享排序按预生成的拼音键和数字段比较。构建时将 Unicode 属性正则展开为等价字符集，按需提供现代数组和字符串方法，不改变共享排版算法。
 
@@ -36,7 +36,7 @@
 
 构建后运行 `npm run typecheck:miniprogram` 和 `npm run test:miniprogram`，使用聚合内存守护执行且不得与其他重任务并行。测试使用短合成曲库，覆盖原生页面注册、平台保留属性、两种工程导入方式、搜索、收藏、采样索引的点击和拖动、错误重试，以及两种谱式的完整排版与绘制。
 
-`view.test.mjs` 使用微信官方 WXML/WXSS 编译器和组件模拟器，并在 Chromium 中应用编译后的样式，按320px和390px宽度验证卡片、控件文字居中、导航尺寸和索引不超出视口。同时以相同的短合成曲库应用 `src/index.css` 及其导入样式，对比手机网页与小程序的卡片宽高、标题和标签字体、颜色、内边距及作者栏显示。检查原生按钮主题不再参与浏览控件、收藏按钮在右上角、谱式与翻页水平排列，以及禁用事件不改变状态。在独立 CommonJS 模块作用域中加载编译包，用实际字体和 Canvas 绘制两种谱式，并核对高音谱号、测试音符头的绘制与字宽；覆盖字体注册完成前不创建 Canvas、跨页面全局复用、字形缺失后重试、旧基础库升级提示，并禁止网络回退。测试字宽取自实际 TTF，截图保存在 `.tmp/miniprogram-visual/`。
+`view.test.mjs` 使用微信官方 WXML/WXSS 编译器和组件模拟器，并在 Chromium 中应用编译后的样式，按320px和390px宽度验证卡片、控件文字居中、导航尺寸和索引不超出视口；以完整26个字母和收藏分组检查紧凑间距、短屏显示、实际拖动命中及首、中、末组的顶端对齐。同时以相同的短合成曲库应用 `src/index.css` 及其导入样式，对比手机网页与小程序的卡片宽高、标题和标签字体、颜色、内边距及作者栏显示。检查原生按钮主题不再参与浏览控件、收藏按钮在右上角、谱式与翻页水平排列，以及禁用事件不改变状态。在独立 CommonJS 模块作用域中加载编译包，用实际字体和 Canvas 绘制两种谱式，并核对高音谱号、测试音符头的绘制与字宽；覆盖字体注册完成前不创建 Canvas、跨页面全局复用、字形缺失后重试、旧基础库升级提示，并禁止网络回退。测试字宽取自实际 TTF，截图保存在 `.tmp/miniprogram-visual/`。
 
 对微信 CI 导出代码可执行：
 
@@ -55,3 +55,12 @@ Linux 可评估社区移植的[微信开发者工具](https://github.com/msojocs
 纯浏览器方案 [wxa-runner](https://github.com/open-wxa/wxa-runner) 的仓库已声明停止提供代码、文档和 npm 包。本次检查仍可读取 npm 的0.14.0历史包及其依赖，但不代表项目恢复维护；提取器默认兼容上限是基础库3.7.0，新版需显式选择并验证。当前内嵌字体需要3.7.9起的 Data URL 支持，因此默认基础库不足以验收字体。另一个候选 [WxappRunner](https://github.com/lichaohuai/wxapp-runner) 基于 Electron，提供 DevTools 和 MCP，需要自行提供基础库；其 README 仅声明已有 macOS 验证，Windows/Linux 尚待完整验收，也不是已验证的 Playwright 无头替代。
 
 `miniprogram-simulate` 与 Chromium 继续承担快速逻辑、样式和 Canvas 回归；完整开发者工具用于小程序生命周期和平台接口验证；Android 原生字体仍需少量真机验收。这三层的通过结果应分别记录，不互相替代。
+
+### 包内字体兼容性调查（2026-12-04）
+
+- [微信 `loadFontFace` 官方接口](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)：3.7.9 起支持 Data URL，`native` 作用域对应 Canvas 2D。成功回调仍不能替代当前画布的字宽校验。
+- [腾讯 Kuikly 官方示例](https://kuikly.tds.qq.com/DevGuide/miniapp-custom-font.html)：包内 TTF 转 `font/truetype;charset=utf-8` Data URL，同时启用 `webview`/`native`，字体完成后清除测量缓存、重新排版。此项目在注册后才创建画布和排版测量缓存。
+- [公开问题 #316](https://github.com/xiaweiss/miniprogram-bug-report/issues/316)：报告网络字体重复请求及缓存问题，提供转 Data URI 的规避方法；它支持包内路线的可行性，但没有证明本项目 Android 3.18.2 的具体原因。
+- [公开问题 #22](https://github.com/MengXi-Studio/unix-ui/issues/22)：裸 base64 被当成无效 URL。此项目已使用 `url("data:...")`，故不属于该原因。
+
+不将社区讨论或 Chromium 通过当作 Android 真机通过，不使用公网字体或改变 Canvas 文本绘制方式。
