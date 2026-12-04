@@ -13,10 +13,11 @@ export type ScoreReadingControls = {
 }
 
 /** Reader and editor share navigation; the renderer owns the reading state. */
-export function ScoreNavigation({ children, menuActions, immersive = false }: {
+export function ScoreNavigation({ children, menuActions, immersive = false, showMetronome = true }: {
   children: (controls: ScoreReadingControls) => ReactNode
   menuActions: (closeMenu: () => void) => ReactNode
   immersive?: boolean
+  showMetronome?: boolean
 }) {
   const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
   const [readingMenuTarget, setReadingMenuTarget] = useState<HTMLDivElement | null>(null)
@@ -43,16 +44,16 @@ export function ScoreNavigation({ children, menuActions, immersive = false }: {
   return <>
     <TopNav morePopover={{ id: moreId, open: moreOpen }} actions={<div className="score-reader-actions">
       <div ref={setReadingControlsTarget} className="reader-reading-controls" />
-      <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
+      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>}
     </div>} />
     <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多选项" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
       <div ref={setReadingMenuTarget} className="reader-menu-settings" />
       <hr />
       {menuActions(() => moreRef.current?.hidePopover())}
     </div>
-    <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
+    {showMetronome && <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
       <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />
-    </div>
+    </div>}
     {children({ readingControlsTarget, readingMenuTarget, wakeLockControl })}
   </>
 }

@@ -17,7 +17,7 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
 
   return (
     <main className="editor-page">
-      <ScoreNavigation menuActions={() => <>
+      <ScoreNavigation showMetronome={false} menuActions={() => <>
         <EditorDocumentationLinks />
         <LibraryHomeLink />
       </>}>{readingControls => <NotationEditor

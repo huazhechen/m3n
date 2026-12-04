@@ -23,8 +23,6 @@ test('staff preloads once, stays in sync during edits and playback, and recovers
     const paper = page.locator('.score-paper')
     await expect(paper.locator('svg[data-engine="m3n"]').first()).toBeVisible()
     expect(wasm).toHaveLength(0)
-    await openScoreSettings(page, 'width')
-    await expect(page.getByRole('slider', { name: '乐谱宽度' })).toHaveValue('30')
     await expect(paper.locator('svg[data-engine="m3n"]').first()).toHaveAttribute('width', '720')
     await expect.poll(() => requests.length).toBe(1)
     await expect(page.getByRole('dialog', { name: '准备五线谱', exact: true })).toHaveCount(0)

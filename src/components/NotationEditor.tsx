@@ -154,6 +154,7 @@ export function NotationEditor({
           notationMode={notationMode}
           previewWidth={previewWidth}
           autoSearchWidth={embedded}
+          editorMode={!embedded}
           isSourceUpdating={isAnalyzing || isComposing}
           activeXmlId={activeXmlId}
           invalidMeasureIds={invalidMeasureIds}

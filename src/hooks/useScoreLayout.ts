@@ -20,6 +20,7 @@ type ScoreLayoutOptions = {
   notationMode?: NotationMode
   previewWidth?: number
   autoSearchWidth: boolean
+  editorMode?: boolean
   fitPagedToViewport: boolean
   immersive: boolean
   playbackTranspose: number
@@ -37,7 +38,7 @@ function queryScoreElement(paper: HTMLElement | null, xmlId: string) {
 }
 
 /** Own one displayed score and discard stale async render results. */
-export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
+export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode = false, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
   const zoomRef = useRef<ReturnType<typeof attachScoreZoom> | null>(null)
   const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
@@ -63,7 +64,8 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
   const notationMode = suppliedNotationMode ?? storedNotationMode
   const defaultWidth = DEFAULT_SCORE_WIDTH
   const [layoutWidth, setLayoutWidth] = useState(defaultWidth)
-  const [renderMode, setRenderMode] = useState<RenderMode>(compact ? 'continuous' : readRenderMode())
+  const [storedRenderMode, setRenderMode] = useState<RenderMode>(() => compact || editorMode ? 'continuous' : readRenderMode())
+  const renderMode = editorMode ? 'continuous' : storedRenderMode
   usePagedReaderLayout(paperRef, fitPagedToViewport && renderMode === 'paged', immersive)
   useEffect(() => {
     if (fitPagedToViewport) zoomRef.current?.reset()
@@ -78,7 +80,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
   const [selectedXmlId, setSelectedXmlId] = useState<string | null>(null)
   const automaticWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth
   const continuousReader = fitPagedToViewport && renderMode === 'continuous' && !compact && !previewWidth
-  const renderWidth = previewWidth ?? (continuousReader ? CONTINUOUS_READER_WIDTH : fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
+  const renderWidth = editorMode ? DEFAULT_SCORE_WIDTH : previewWidth ?? (continuousReader ? CONTINUOUS_READER_WIDTH : fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
   // Updating the displayed automatic width must not start another layout.
   const requestedWidth = automaticWidth ? undefined : renderWidth
   useLayoutEffect(() => {

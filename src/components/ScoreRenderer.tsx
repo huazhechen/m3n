@@ -27,6 +27,7 @@ type ScoreRendererProps = {
   previewWidth?: number
   /** Disable for editable sources so content changes preserve the chosen width. */
   autoSearchWidth?: boolean
+  editorMode?: boolean
   fitPagedToViewport?: boolean
   immersive?: boolean
   readingControlsTarget?: HTMLElement | null
@@ -58,6 +59,7 @@ export function ScoreRenderer({
   containedControls = false,
   previewWidth,
   autoSearchWidth = true,
+  editorMode = false,
   fitPagedToViewport = false,
   immersive = false,
   readingControlsTarget,
@@ -89,7 +91,7 @@ export function ScoreRenderer({
   })
   const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
-    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, fitPagedToViewport, immersive,
+    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 
@@ -124,7 +126,7 @@ export function ScoreRenderer({
         readingControlsTarget={readingControlsTarget}
         readingMenuTarget={readingMenuTarget}
         wakeLockControl={wakeLockControl}
-        editableWidth={!autoSearchWidth && !compact}
+        editorMode={editorMode}
         playbackOnly={playbackOnly}
         contained={containedControls}
         isPlaying={isPlaying}
@@ -134,6 +136,7 @@ export function ScoreRenderer({
         width={renderWidth}
         paged={renderMode === 'paged'}
         onPagedChange={paged => {
+          if (editorMode) return
           const mode = paged ? 'paged' : 'continuous'
           setRenderMode(mode)
           if (!compact) writeRenderMode(mode)
