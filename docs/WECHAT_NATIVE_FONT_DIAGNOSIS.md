@@ -1,0 +1,77 @@
+# Android 原生 Canvas 包内字体诊断
+
+记录日期：2026-12-04。此记录用于复现和继续排查，**字体问题尚未修复**。
+
+## 当前结论
+
+用户设备的原生 Canvas 2D 没有呈现包内 Data URL 中的 Bravura 和 Barlow 字体。`loadFontFace` 的成功回调不能作为这台设备上字体可用的依据。问题已收敛到原生字体加载、注册或使用路径；尚未获得该版本的内部实现证据，不能进一步指定微信内部的失败函数，也不能推广为所有 Android 均不支持此功能。
+
+约束保持为：纯代码包离线、不使用外部字体或云开发、保留 Canvas 文本绘制。
+
+## 已复现环境
+
+| 项目 | 值 |
+| --- | --- |
+| 微信 | 8.0.80；host version 671109183 |
+| 基础库 | 3.18.2 |
+| 设备 | Xiaomi 24129PN74C；Android 17；arm64-v8a |
+| Canvas | 页面内 `type="2d"`；另测独立 OffscreenCanvas |
+| 最后诊断包 | 0.1.15；`3a071490`；字体诊断 v3 |
+| 启动条件 | 独立冷启动，App 未提前注册字体，未加载谱源或排版器 |
+| Bravura | TTF，174516 字节，FNV-1a `3f9c8d25` |
+| Barlow Semi Condensed | TTF，105560 字节，FNV-1a `f8e6cc80` |
+
+运行时解码的字体字节数与指纹均匹配构建数据；TTF 签名为 `[0,1,0,0]`。此前相同设备的 WebView 已测得 Bravura 正确字宽67.1/42.2；相同字体通过 HTTPS 加载也曾在该设备生效。HTTPS 不符合当前产品约束，未恢复网络加载。
+
+## v3 冷启动结果
+
+两个测试字符为 U+E050（高音谱号）与 U+E0A2（全音符头），100px 时预期字宽67.1/42.2。
+
+| 观测 | 结果 |
+| --- | --- |
+| 原始 Data URL / `url("DataURL")` | 均回调 loaded；实际字宽60/60 |
+| 页面局部注册 / 页面 global 对照 | 均为60/60；global 页面调用不替代 App 注册验证 |
+| 显式 native / webview+native / 默认 scopes | 均为60/60 |
+| `font/truetype;charset=utf-8` / `font/ttf` | 均为60/60 |
+| 无字重 / 400 / normal 400，分别带引号或不带引号 | 六种形式全部60/60 |
+| 注册回调后立即 / 100ms / 600ms | 没有改变 |
+| 重置画布 / 新建离屏画布 | 没有改变 |
+| 绘制后的音乐字符像素 | 两字符均与注册前相同：ink 1112，边界 `[38,69,81,152]`，alphaHash `226532c5` |
+| Barlow | 回调 loaded，但测试字宽未变化 |
+| 4字节无效 TTF，native | 约1ms后仍回调 loaded；字符为缺字回退 |
+| 相同无效 TTF，webview | 回调 error / `A network error occurred` |
+
+因此，显式字重修正**没有解决这台设备的问题**。这也不是仅有 `measureText` 的误报：实际绘制像素没有变化。
+
+v1 曾以新的字族别名、不同字体注册顺序进行试验，均未生效。0.1.12 的代码包字体写入本地文件、内存 URL 两条路径均被 `ERR_UNKNOWN_URL_SCHEME` 拒绝；不重复把这些路径当作已支持的修复。
+
+## 最小负对照
+
+以下示例不需要外部文件、字体库、谱源、画布或网络。它只复现两种作用域对同一个无效字体的回调差异；不是对合法字体渲染成功与否的完整验收。
+
+```js
+async function compareInvalidFontScopes() {
+  const source = 'data:font/ttf;base64,AAEAAA==' // 仅4字节，不是完整字体
+  for (const scope of ['native', 'webview']) {
+    await new Promise(resolve => {
+      wx.loadFontFace({
+        family: 'M3NInvalidControl', source, global: false, scopes: [scope],
+        success: result => console.log(scope, 'success', result),
+        fail: result => console.log(scope, 'fail', result),
+        complete: resolve,
+      })
+    })
+  }
+}
+```
+
+该设备输出 native success / loaded，随后 webview fail / error。这说明成功回调不能替代真实字宽与像素验收；不能仅凭该负对照推断所有合法 Data URL 都会失败。
+
+## 上游材料与限制
+
+- [微信官方 loadFontFace 文档](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)包含标准顶层 `scopes` 参数，`native` 用于 Canvas 2D；3.7.9起支持 Data URL。不能引用旧文档宣称 Canvas 一概不支持自定义字体。
+- [wxml2canvas-2d 的 iconfont 示例](https://github.com/ChrisChan13/wxml2canvas-2d/blob/main/tools/demo/pages/iconfont/index.js)采用 HTTPS 字体；其[作者回复](https://github.com/ChrisChan13/wxml2canvas-2d/issues/27#issuecomment-3168186257)记录过真机 Data URL 不生效、HTTPS 生效。示例支持字体不能证明已解决包内字体兼容问题。
+- 已取得的旧基础库3.7.0早于 Data URL 支持版本，不能据其实现判断3.18.2的分支行为。此次未取得可验证的3.18.2实现，不声称已定位内部源码根因。
+- 本地与官方编译包的44项测试验证了应用控制流程、声明格式、字节完整性和诊断记录，不运行 Android 原生字体引擎，不构成真机修复证据。
+
+后续应基于新的证据推进，例如同一最小程序在其他客户端版本上的对照、相应版本的实现或官方确认。无需重复当前设备上的同类字族、字重、MIME 和延时组合。
