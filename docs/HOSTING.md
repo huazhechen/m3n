@@ -77,6 +77,6 @@ Pages 保留的旧部署快照不能替代资源恢复，因为旧页面仍向�
 
 根域名部署后地址为 `https://score.cheesefans.com/fonts/…`；Code Shell 的本地托管路径为 `/score/fonts/…`。这些是固定地址，响应使用 `Cache-Control: public, max-age=0, must-revalidate`，允许 ETag 等条件校验，避免字体更新后长期复用旧文件。两份 TTF 与代码包字体来源相同，字体注册后仍须校验字宽和像素。
 
-`public/_headers` 为 Pages 配置 `Content-Type: font/ttf` 和 `Access-Control-Allow-Origin: *`；Worker 路径同样设置这些响应头，并将 `/fonts/*` 纳入非页面资源检查，缺失字体不得回退成 HTML。小程序正常读谱与独立诊断通过 `wx.loadFontFace` 直接引用这些HTTPS地址，不经过 `downloadFile` / `request`，未更改微信合法域名设置。v6在Android独立冷启动中已确认实际字形生效；不能将这一结果推广到未测平台。首次加载需要网络，微信字体缓存不构成离线可用保证。发布时仍需检查匿名GET、字节一致性及响应头。
+`public/_headers` 为 Pages 配置 `Content-Type: font/ttf` 和 `Access-Control-Allow-Origin: *`；Worker 路径同样设置这些响应头，并将 `/fonts/*` 纳入非页面资源检查，缺失字体不得回退成 HTML。小程序正常读谱通过 `wx.loadFontFace` 直接引用这些HTTPS地址，不经过 `downloadFile` / `request`，未更改微信合法域名设置。v6在Android独立冷启动中已确认实际字形生效，用户随后确认0.1.19的正常读谱可用，临时诊断已移除。首次加载需要网络，微信字体缓存不构成离线可用保证。发布时仍需检查匿名GET、字节一致性及响应头。
 
 2026-12-04：用户确认推送会触发 Cloudflare 自动部署，已推送包含字体端点的提交 `aa4ce924`。无需本机登录 Wrangler；线上可用性以部署完成后的 HTTP 验证为准。

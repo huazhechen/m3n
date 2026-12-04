@@ -110,3 +110,17 @@ test('native build identity records the source revision and dirty state', () => 
   assert.equal(build.hash, build.revision.slice(0, 8) + (build.dirty ? '+' : ''))
   assert.equal(sandbox.definitions.navigation.data.buildHash, build.hash)
 })
+
+test('app preloads HTTPS fonts while keeping the home page available after a font failure', async () => {
+  const sandbox = createSandbox()
+  const requests = []
+  sandbox.context.wx.loadFontFace = options => { requests.push(options); options.fail({ errMsg: 'network unavailable' }) }
+  sandbox.definitions.app.onLaunch()
+  const page = sandbox.page()
+  page.onLoad()
+  await page.pendingSearch
+  assert.equal(requests.length, 2)
+  assert.ok(requests.every(request => request.source.startsWith('url("https://score.cheesefans.com/fonts/')))
+  assert.equal(page.data.error, '')
+  assert.equal(page.data.scores.length, 12)
+})

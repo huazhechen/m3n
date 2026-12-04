@@ -15,8 +15,7 @@
     {
       "root": "pages/reader",
       "pages": [
-        "index",
-        "font-diagnostic/index"
+        "index"
       ]
     }
   ]

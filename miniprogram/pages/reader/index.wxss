@@ -8,7 +8,3 @@ page { background: #f5f6f0; color: #172a23; }
 .score { display: block; width: 100%; background: #fff; }
 .concealed { opacity: 0; }
 .pagination { justify-content: center; margin: 16rpx 0; }
-
-.font-probes { position: absolute; left: -10000px; top: 0; opacity: 0; pointer-events: none; white-space: nowrap; }
-.font-probe { display: inline-block; font-family: "Bravura"; font-size: 100px; font-weight: normal; line-height: 1; }
-.font-diagnostics { margin-top: 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; }

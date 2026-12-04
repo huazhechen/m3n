@@ -1,4 +1,0 @@
-{
-  "navigationStyle": "custom",
-  "usingComponents": { "app-navigation": "/components/navigation/index", "font-probe": "./probe-canvas/index" }
-}

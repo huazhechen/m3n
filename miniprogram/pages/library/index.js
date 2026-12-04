@@ -1,14 +1,6 @@
 Page({
   data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 24, indexAvailableHeight: 444, indexViewportHeight: 480, indexItemHeight: 18, indexFontSize: 13, indexDragging: false, indexPreview: '', indexActiveTarget: '', favoriteError: '', headerHeight: 160 },
   onLoad() {
-    try {
-      const app = getApp()
-      if (app.globalData.fontDiagnosticPending) {
-        app.globalData.fontDiagnosticPending = false
-        wx.redirectTo({ url: '/pages/reader/font-diagnostic/index' })
-        return
-      }
-    } catch { /* Ordinary startup also works without the optional diagnostic flag. */ }
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
     this.setData({ showGuide: !dismissed })
@@ -98,6 +90,5 @@ Page({
   },
   indexTouchEnd() { this.setData({ indexDragging: false, indexPreview: '' }) },
   retry() { this.initializeLibrary() },
-  openFontDiagnostics() { wx.navigateTo({ url: '/pages/reader/font-diagnostic/index' }) },
   openScore(event) { wx.navigateTo({ url: `/pages/reader/index?slug=${encodeURIComponent(event.currentTarget.dataset.slug)}` }) },
 })

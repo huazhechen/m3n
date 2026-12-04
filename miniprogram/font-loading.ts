@@ -7,12 +7,10 @@ declare const wx: {
   loadFontFace(options: Record<string, unknown>): void
   getAppBaseInfo?: () => { SDKVersion?: string; version?: string }
   getSystemInfoSync?: () => { SDKVersion?: string; version?: string; platform?: string; system?: string; model?: string }
-  getDeviceInfo?: () => { platform?: string; system?: string; model?: string }
 }
 
 // Register from App startup before creating native Canvas contexts.
 let registration: Promise<void> | undefined
-const registrationStatus: Record<string, string> = {}
 const pending = new WeakMap<CanvasRenderingContext2D, Promise<void>>()
 const probes = [{ text: '\ue050', advance: .671 }, { text: '\ue0a2', advance: .422 }]
 const faces = [
@@ -21,7 +19,7 @@ const faces = [
 ].map(face => ({ ...face, url: 'https://score.cheesefans.com/fonts/' + face.file + '?v=' + face.metadata.fnv1a }))
 
 /** Native engines may round advances to whole pixels (67/42 on Android). */
-export function miniMusicWidthsMatch(widths: readonly number[]) {
+function miniMusicWidthsMatch(widths: readonly number[]) {
   return widths.length === probes.length && widths.every((width, index) =>
     Number.isFinite(width) && Math.abs(width - probes[index]!.advance * 100) <= 0.5 + 1e-6)
 }
@@ -51,14 +49,12 @@ async function verifyMusicFont(context: CanvasRenderingContext2D) {
 export function registerMiniFonts() {
   if (registration) return registration
   registration = (async () => {
-    for (const face of faces) registrationStatus[face.family] = 'loading'
     const errors = await Promise.all(faces.map(({ family, url, weight }) => new Promise<string>(resolve => {
       let done = false
       const finish = (status: string, failed: boolean) => {
         if (done) return
         done = true
         clearTimeout(timer)
-        registrationStatus[family] = status
         resolve(failed ? `${family}：${status}` : '')
       }
       const timer = setTimeout(() => finish('注册超时（10000ms）', true), 10000)
@@ -90,25 +86,3 @@ export function prepareMiniFonts(context: CanvasRenderingContext2D) {
   pending.set(context, request)
   return request
 }
-
-/** Capture evidence without changing rendering or making any network request. */
-export function inspectMiniFonts(context?: CanvasRenderingContext2D) {
-  let base: { SDKVersion?: string; version?: string } = {}
-  let device: { platform?: string; system?: string; model?: string } = {}
-  try { base = wx.getAppBaseInfo?.() ?? wx.getSystemInfoSync?.() ?? {} } catch { /* Optional diagnostics. */ }
-  try { device = wx.getDeviceInfo?.() ?? wx.getSystemInfoSync?.() ?? {} } catch { /* Optional diagnostics. */ }
-  const canvas: { requested: string; selected: string; widths: number[] }[] = []
-  if (context) {
-    const saved = context.font
-    try {
-      for (const font of [miniCanvasFont(SCORE_MUSIC_FONT, 100), '100px "' + SCORE_MUSIC_FONT + '"', '100px ' + SCORE_MUSIC_FONT]) {
-        context.font = font
-        canvas.push({ requested: font, selected: context.font, widths: probes.map(probe => context.measureText(probe.text).width) })
-      }
-    } finally { context.font = saved }
-  }
-  return { sdk: base.SDKVersion || '未知', wechat: base.version || '未知', ...device, registration: { ...registrationStatus }, canvas, sources: faces.map(({ family, url }) => ({ family, url })) }
-}
-
-// Diagnostic consumers share the versioned first-party sources without registering them.
-export function miniFontSources() { return faces.map(face => ({ ...face })) }

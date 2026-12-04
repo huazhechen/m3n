@@ -27,11 +27,6 @@ function renderLibrary(options = {}) {
   const sandbox = createSandbox(testRoot, options)
   const navigation = simulate.load({ ...sandbox.definitions.navigation, template: renderTemplate('components/navigation/index.wxml') })
   const usingComponents = { 'app-navigation': navigation }
-  if (options.route === 'reader/font-diagnostic') {
-    sandbox.load('pages/reader/font-diagnostic/probe-canvas/index.js')
-    usingComponents['font-probe'] = simulate.load({ ...sandbox.definitions.navigation,
-      template: renderTemplate('pages/reader/font-diagnostic/probe-canvas/index.wxml') })
-  }
   const { data, ...methods } = sandbox.definitions.page
   const page = simulate.render(simulate.load({
     data: structuredClone(data), methods, template: renderTemplate('pages/' + (options.route || 'library') + '/index.wxml'),
@@ -120,88 +115,22 @@ for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score 
   })
 }
 
-test('font diagnostics distinguish native fallback from WebView metrics and include the visible build hash', async () => {
-  const { page, sandbox, canvas } = reader()
+test('inactive native font leaves a visible error and can retry through the normal reader control', async () => {
+  const { page, canvas } = reader()
   const context = canvas.getContext('2d')
   context.measureText = () => ({ width: 60 })
-  const createQuery = page.instance.createSelectorQuery
-  page.instance.createSelectorQuery = () => Object.assign(createQuery(), {
-    selectAll: () => ({ boundingClientRect: callback => { callback([{ width: 67.1 }, { width: 42.2 }]); return { exec() {} } } }),
-  })
-  let copied = ''
-  sandbox.context.wx.setClipboardData = ({ data }) => { copied = data }
   try {
     page.instance.onLoad({ slug: 'exercise' })
     page.instance.onReady()
     await settleReader(page)
     assert.match(page.instance.data.error, /字体未生效/)
-    const build = sandbox.load('shared/build-info.js')
-    assert.ok(page.dom.textContent.includes('谱间'))
-    assert.ok(page.dom.textContent.includes(build.hash))
-    assert.match(page.instance.data.fontDiagnostics, /原生 100px "Bravura"：60\.0\/60\.0/)
-    assert.match(page.instance.data.fontDiagnostics, /原生 100px Bravura：60\.0\/60\.0/)
-    assert.match(page.instance.data.fontDiagnostics, /WebView 字宽：67\.1\/42\.2/)
-    const fontBefore = context.font
-    dispatch(page, '.font-diagnostics .mini-button')
-    assert.ok(copied.includes(build.hash) && copied.includes(page.instance.data.error))
-    assert.equal(context.font, fontBefore, 'diagnostics preserve the drawing state')
-    dispatch(page, '.font-diagnostics .mini-button:last-child')
-    assert.equal(sandbox.destinations.at(-1), '/pages/reader/font-diagnostic/index')
+    assert.match(page.dom.textContent, /谱间/)
     context.measureText = text => testTextMetrics(text, context.font)
-    page.instance.retry()
+    dispatch(page, '.status .mini-button')
     await settleReader(page)
     assert.equal(page.instance.data.error, '')
-    assert.equal(page.instance.data.fontDiagnostics, '')
+    assert.ok(page.instance.data.pageCount > 0)
   } finally { page.instance.onUnload(); page.detach() }
-})
-
-test('standalone diagnostic page exposes status, native canvas and a complete copyable report', async () => {
-  const { page, sandbox } = renderLibrary({ route: 'reader/font-diagnostic', globals: {
-    console: { info() {} }, setTimeout: callback => setTimeout(callback, 0),
-  } })
-  let copied = ''
-  sandbox.context.wx.setClipboardData = ({ data }) => { copied = data }
-  sandbox.context.getApp = () => ({ globalData: { fontDiagnosticColdStart: true } })
-  const context = { font: '', measureText: () => ({ width: 60 }), scale() {}, translate() {}, clearRect() {}, fillText() {},
-    getImageData: () => ({ data: new Uint8ClampedArray(180 * 220 * 4) }),
-  }
-  const queries = []
-  const queryFor = kind => () => {
-    queries.push(kind)
-    const query = { select: () => query, fields: () => query,
-      exec: callback => callback([{ node: { getContext: () => context } }]),
-    }
-    return query
-  }
-  page.instance.createSelectorQuery = queryFor('page')
-  page.instance.selectComponent('#font-probe').createSelectorQuery = queryFor('component')
-  try {
-    page.instance.onLoad()
-    await page.instance.onReady()
-    assert.deepEqual(queries, ['page', 'component'])
-    assert.ok(page.dom.querySelector('wx-canvas'))
-    assert.match(page.dom.textContent, /诊断完成，可复制完整报告/)
-    dispatch(page, '.diagnostic-actions .mini-button')
-    assert.ok(copied.includes(sandbox.load('shared/build-info.js').hash))
-    assert.match(copied, /独立冷启动/)
-    assert.match(copied, /字体诊断 v7/)
-    assert.match(copied, /component 结果/)
-    assert.match(copied, /score\.cheesefans\.com/)
-    dispatch(page, '.diagnostic-actions .mini-button:last-child')
-    assert.equal(sandbox.storage.get('m3n:font-diagnostic-next-launch'), true)
-    assert.match(page.dom.textContent, /仅生效一次/)
-    page.instance.onUnload()
-    page.instance.append('must not append after leaving')
-    assert.ok(!page.instance.data.report.includes('must not append'))
-  } finally { page.instance.onUnload(); page.detach() }
-})
-
-test('home page temporary font test button opens the standalone diagnostic page', () => {
-  const { page, sandbox } = renderLibrary()
-  try {
-    dispatch(page, '.diagnostic-entry .mini-button')
-    assert.equal(sandbox.destinations.at(-1), '/pages/reader/font-diagnostic/index')
-  } finally { page.detach() }
 })
 
 test('reader canvas initialization failure leaves visible title and error', async () => {

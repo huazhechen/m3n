@@ -1,6 +1,6 @@
 Page({
   data: {
-    title: '乐谱', notation: 'staff', loading: true, error: '', fontDiagnostics: '',
+    title: '乐谱', notation: 'staff', loading: true, error: '',
     pageIndex: 0, pageCount: 0, canvasHeight: 1, fontsReady: false,
   },
   onLoad({ slug }) {
@@ -40,7 +40,7 @@ Page({
     if (!this.settings && !this.initializeSettings()) return
     this.canvas = undefined
     this.layouts = undefined
-    this.setData({ fontsReady: false, loading: true, error: '', fontDiagnostics: '' }, () => this.initializeCanvas())
+    this.setData({ fontsReady: false, loading: true, error: '' }, () => this.initializeCanvas())
   },
   onResize() {
     if (!this.canvas) return
@@ -64,7 +64,7 @@ Page({
     this.cancelLayout?.()
     let cancelled = false
     this.cancelLayout = () => { cancelled = true }
-    this.setData({ loading: true, error: '', fontDiagnostics: '', pageCount: 0 })
+    this.setData({ loading: true, error: '', pageCount: 0 })
     try {
       const { readScore } = require('../../shared/score')
       this.scoreRenderer ??= require('./rendering')
@@ -85,35 +85,7 @@ Page({
     }
   },
   showError(message) {
-    this.setData({ loading: false, error: message, fontDiagnostics: '' }, () => {
-      if (message.includes('字体')) this.collectFontDiagnostics()
-    })
-  },
-  collectFontDiagnostics() {
-    const error = this.data.error
-    const lines = []
-    try {
-      const build = require('../../shared/build-info')
-      const fonts = require('../../shared/fonts').inspectMiniFonts(this.canvas?.getContext('2d'))
-      const widths = values => values.map(value => value.toFixed(1)).join('/')
-      lines.push('构建：' + build.hash, '微信：' + fonts.wechat + '；基础库：' + fonts.sdk,
-        '设备：' + [fonts.platform, fonts.system, fonts.model].filter(Boolean).join(' '),
-        '字体回调：' + Object.entries(fonts.registration).map(([family, status]) => family + '=' + status).join('；'))
-      for (const probe of fonts.canvas) lines.push('原生 ' + probe.requested + '：' + widths(probe.widths) + '（实际 ' + probe.selected + '）')
-      for (const source of fonts.sources || []) lines.push(source.family + '：' + source.url)
-      lines.push('预期字宽：67.1/42.2（允许0.5px舍入）；直接加载自有域名HTTPS字体')
-    } catch (failure) { lines.push('诊断读取失败：' + failure.message) }
-    const finish = boxes => {
-      if (this.closed || this.data.error !== error) return
-      const values = boxes?.map(box => box.width).filter(value => typeof value === 'number') || []
-      this.setData({ fontDiagnostics: lines.concat('WebView 字宽：' + (values.length ? values.map(value => value.toFixed(1)).join('/') : '不可用')).join('\n') })
-    }
-    try { this.createSelectorQuery().selectAll('.font-probe').boundingClientRect(finish).exec() }
-    catch { finish([]) }
-  },
-  openFontDiagnostics() { wx.navigateTo({ url: '/pages/reader/font-diagnostic/index' }) },
-  copyFontDiagnostics() {
-    if (this.data.fontDiagnostics) wx.setClipboardData({ data: this.data.error + '\n' + this.data.fontDiagnostics })
+    this.setData({ loading: false, error: message })
   },
   showPage(pageIndex) {
     const page = this.layout?.pages[pageIndex]

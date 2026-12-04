@@ -11,6 +11,23 @@ function loadRuntime(wx) {
   return { ...sandbox.load('shared/library.js'), ...sandbox.load('shared/score.js'), ...sandbox.load('pages/reader/rendering.js') }
 }
 
+test('registered HTTPS URLs identify the exact hosted font bytes', async () => {
+  const requests = []
+  const api = loadRuntime({ loadFontFace(options) { requests.push(options); options.success() } })
+  await api.registerMiniFonts()
+  assert.equal(requests.length, 2)
+  for (const request of requests) {
+    const url = new URL(request.source.slice(5, -2))
+    assert.equal(url.origin, 'https://score.cheesefans.com')
+    const file = request.family === 'Bravura' ? 'Bravura.ttf' : 'BarlowSemiCondensed-Medium.ttf'
+    assert.equal(url.pathname, '/fonts/' + file)
+    const bytes = readFileSync(new URL('../packages/numbered-notation/src/font-assets/' + file, import.meta.url))
+    let hash = 2166136261
+    for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0
+    assert.equal(url.searchParams.get('v'), hash.toString(16))
+  }
+})
+
 test('first-party HTTPS fonts are shared and delayed activation refreshes a Canvas cached fallback face', async () => {
   const requests = []
   let available = false
@@ -90,7 +107,6 @@ test('concurrent registration shares one request per font; partial failures can 
   callbacks[2].success()
   callbacks[3].success()
   await retry
-  assert.equal(fonts.inspectMiniFonts().sources.length, 2)
 })
 
 test('synchronous registration errors are reported and retryable', async () => {
@@ -116,7 +132,6 @@ test('registration timeout cannot be overwritten by a late callback and allows r
   for (const timer of [...timers]) timer()
   await assert.rejects(first, /注册超时/)
   for (const callback of callbacks) callback.success()
-  assert.match(fonts.inspectMiniFonts().registration.Bravura, /注册超时/)
   const retry = fonts.registerMiniFonts()
   callbacks[2].success(); callbacks[3].success()
   await retry
@@ -191,7 +206,7 @@ test('native navigation returns to the library and only browsing pages are packa
   assert.deepEqual(destinations, ['back 1', '/pages/library/index'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
   assert.deepEqual(config.pages, ['pages/library/index'])
-  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index', 'font-diagnostic/index'] }])
+  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }])
 })
 
 test('reads compressed catalog sources and draws both notations with Canvas and no DOM', async () => {
