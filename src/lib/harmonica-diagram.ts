@@ -14,7 +14,7 @@ export function difficultyColor(score: number) {
   return `oklch(82% 0.18 ${145 - 120 * progress})`
 }
 
-/** Both platforms use identical tile positions, connection lanes and curves. */
+/** Compute tile positions, connection lanes and curves. */
 export function harmonicaDiagram(key: number, tuning: HarmonicaTuning) {
   const scale = harmonicaScale(key, tuning)
   const edges = [

@@ -4,9 +4,9 @@
 
 ## 音源格式
 
-网页与微信小程序共用五种 FluidR3 SF3 音源，按选择下载，默认钢琴。合成音色在代码中生成。SF3 中的采样使用 Vorbis q8 有损压缩，原始采样率、立体声声像、键位及力度区域、循环点和包络保留。资源从原始 PCM SF2 直接编码，替换此前的 q3 文件。
+网页使用五种 FluidR3 SF3 音源，按选择下载，默认钢琴。合成音色在代码中生成。SF3 中的采样使用 Vorbis q8 有损压缩，原始采样率、立体声声像、键位及力度区域、循环点和包络保留。资源从原始 PCM SF2 直接编码，替换此前的 q3 文件。
 
-运行 `npm run download:fluidr3` 下载固定版本的原始 SF2，再运行 `node --import tsx tools/prepare-fluidr3-playback.mts` 生成并提交五个 q8 文件。生成器校验原始文件 SHA256，并验证输出的解码长度、有限采样值、循环点及立体声元数据。编码使用系统 `libsndfile` 的 Vorbis 支持。普通构建读取已提交的 SF3，小程序构建将相同文件放入按需加载的代码分包。发布方式见[微信小程序](MINIPROGRAM.md)。
+运行 `npm run download:fluidr3` 下载固定版本的原始 SF2，再运行 `node --import tsx tools/prepare-fluidr3-playback.mts` 生成并提交五个 q8 文件。生成器校验原始文件 SHA256，并验证输出的解码长度、有限采样值、循环点及立体声元数据。编码使用系统 `libsndfile` 的 Vorbis 支持。普通构建读取已提交的 SF3。
 
 ## 信号路径
 

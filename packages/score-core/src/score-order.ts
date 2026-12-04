@@ -1,5 +1,5 @@
-// Some native mini-program runtimes do not expose Intl. Do not let sorting
-// prevent their shared library module (and therefore the home page) loading.
+// Keep the library available in environments without Intl.Collator.
+// Fall back to numeric title comparison when locale-aware sorting is unavailable.
 const titleCollator = typeof Intl !== 'undefined' && typeof Intl.Collator === 'function'
   ? new Intl.Collator('en', { numeric: true, sensitivity: 'base' }) : undefined
 

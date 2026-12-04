@@ -7,14 +7,6 @@
     "dist"
   ],
   "exports": {
-    "./tone-catalog": {
-      "types": "./dist/tone-catalog.d.ts",
-      "import": "./dist/tone-catalog.js"
-    },
-    "./native-player": {
-      "types": "./dist/native-player.d.ts",
-      "import": "./dist/native-player.js"
-    },
     "./metronome-samples": {
       "types": "./dist/metronome-samples.d.ts",
       "import": "./dist/metronome-samples.js"

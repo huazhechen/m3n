@@ -31,7 +31,7 @@ export function scoreIndex(groups: readonly LibraryIndexGroup[], capacity: numbe
   return Array.from({ length: count }, (_, index) => entries[Math.round(index * (entries.length - 1) / (count - 1))]!)
 }
 
-/** Both platforms supply measured space; spacing, sampling and hit testing stay shared. */
+/** Derive spacing, sampling and hit testing from the measured space. */
 export function libraryIndexLayout(groups: readonly LibraryIndexGroup[], availableHeight: number, alphabetical: boolean, targets = defaultTargets) {
   const height = Math.max(1, availableHeight)
   const capacity = Math.max(2, Math.floor(height / compactItemHeight))
