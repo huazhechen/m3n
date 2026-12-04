@@ -113,7 +113,7 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
       if (path === 'library/catalog.json') return Uint8Array.from(Buffer.from(JSON.stringify({
         scores: [{ slug: 'test', sourcePath, title, titleSortKey: 'lianxi', searchText: '练习 a & b' }],
       }))).buffer
-      assert.equal(path, 'library/scores.gz')
+      assert.equal(path, 'library/scores.gz.br')
       if (++sourceRequests === 1) throw new Error('文件读取失败')
       return compressed
     } }),
@@ -372,7 +372,7 @@ test('all five shared SF3 resources decode through WXWebAssembly and produce nat
   const fs = { readFileSync(path) { return Uint8Array.from(readFileSync(new URL('./dist/' + path, import.meta.url))).buffer } }
   for (const tone of tones) {
     const directory = tone === 'piano' ? 'tone-piano' : 'tone-instruments'
-    assert.deepEqual(readFileSync(new URL(`./dist/${directory}/${tone}.sf3`, import.meta.url)),
+    assert.deepEqual(readFileSync(new URL(`./dist/${directory}/${tone}.sf3.br`, import.meta.url)),
       readFileSync(new URL('../packages/score-renderer/vendor/soundfonts/FluidR3-' + tone + '-q8.sf3', import.meta.url)))
   }
   const miniRequire = { async: async path => {

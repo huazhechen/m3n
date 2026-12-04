@@ -5,6 +5,6 @@
   "libVersion": "3.8.12",
   "miniprogramRoot": "./",
   "projectname": "m3n-miniprogram",
-  "setting": { "es6": true, "minified": false, "useCompilerPlugins": false },
+  "setting": { "es6": false, "minified": false, "useCompilerPlugins": false },
   "condition": {}
 }

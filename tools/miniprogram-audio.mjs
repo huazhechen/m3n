@@ -13,7 +13,8 @@ export function buildMiniAudio(root, output) {
     const files = {}
     for (const tone of group.tones) {
       const data = readFileSync(resolve(root, `packages/score-renderer/vendor/soundfonts/FluidR3-${tone}-q8.sf3`))
-      const file = `${group.directory}/${tone}.sf3`
+      // WeChat only packs approved extensions; bytes remain the original SF3.
+      const file = `${group.directory}/${tone}.sf3.br`
       writeFileSync(resolve(output, file), data)
       files[tone] = file
       manifest[tone] = { file, bytes: data.length, crc32: crc32(data) }

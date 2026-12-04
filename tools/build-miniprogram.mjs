@@ -12,6 +12,14 @@ mkdirSync(output, { recursive: true })
 for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
+// Keep native page scripts compatible with the compiler when ES6 rewriting is disabled.
+for (const file of readdirSync(output, { recursive: true })) {
+  if (!file.endsWith('.js')) continue
+  const path = resolve(output, file)
+  await build({ entryPoints: [path], outfile: path + '.compiled', target: 'es2017', allowOverwrite: true })
+  writeFileSync(path, readFileSync(path + '.compiled'))
+  rmSync(path + '.compiled')
+}
 const audioManifest = buildMiniAudio(root, output)
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
@@ -21,7 +29,8 @@ for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.
   bundle: true,
   platform: 'browser',
   format: 'cjs',
-  target: 'es2020',
+  target: 'es2017',
+  supported: { bigint: true },
   minify: true,
   legalComments: 'none',
   inject: [resolve(source, 'platform-clock.ts')],
