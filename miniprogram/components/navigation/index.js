@@ -1,5 +1,7 @@
+const build = require('../../shared/build-info')
+
 Component({
-  data: { top: 0, height: 44, right: 100 },
+  data: { top: 0, height: 44, right: 100, buildHash: build.hash },
   lifetimes: {
     attached() { this.measure() },
   },

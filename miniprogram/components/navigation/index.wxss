@@ -6,3 +6,5 @@
 .nav-button::after { border: 0; }
 .home { flex-shrink: 0; gap: 8px; }
 .button-label { display: block; flex: 0 0 auto; padding: 0; margin: 0; line-height: 24px; }
+
+.build-hash { margin-left: 8px; color: #7d8981; font-size: 11px; line-height: 16px; font-weight: normal; white-space: nowrap; }

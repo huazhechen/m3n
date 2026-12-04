@@ -72,8 +72,8 @@ async function settleReader(page) {
 test('native Page renderer property does not shadow score rendering; legacy APIs still render both notations', async () => {
   const { page, sandbox, drawn, canvas } = reader({ legacy: true })
   try {
-    assert.equal(sandbox.loaded.length, 3, 'registration loads no feature module')
-    assert.match(page.dom.textContent, /乐谱库/)
+    assert.equal(sandbox.loaded.length, 4, 'registration loads no feature module')
+    assert.match(page.dom.textContent, /谱间/)
     assert.match(page.dom.textContent, /正在载入和排版/)
     sandbox.context.wx.getWindowInfo = undefined
     sandbox.context.wx.getSystemInfoSync = () => { throw new Error('Device unavailable') }
@@ -104,7 +104,7 @@ for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score 
       page.instance.onLoad({ slug: 'exercise' })
       page.instance.onReady()
       await settleReader(page)
-      assert.match(page.dom.textContent, /乐谱库/)
+      assert.match(page.dom.textContent, /谱间/)
       assert.ok(page.instance.data.error)
       dispatch(page, '.status .mini-button')
       await settleReader(page)
@@ -114,13 +114,46 @@ for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score 
   })
 }
 
+test('font diagnostics distinguish native fallback from WebView metrics and include the visible build hash', async () => {
+  const { page, sandbox, canvas } = reader()
+  const context = canvas.getContext('2d')
+  context.measureText = () => ({ width: 60 })
+  const createQuery = page.instance.createSelectorQuery
+  page.instance.createSelectorQuery = () => Object.assign(createQuery(), {
+    selectAll: () => ({ boundingClientRect: callback => { callback([{ width: 67.1 }, { width: 42.2 }]); return { exec() {} } } }),
+  })
+  let copied = ''
+  sandbox.context.wx.setClipboardData = ({ data }) => { copied = data }
+  try {
+    page.instance.onLoad({ slug: 'exercise' })
+    page.instance.onReady()
+    await settleReader(page)
+    assert.match(page.instance.data.error, /包内字体未生效/)
+    const build = sandbox.load('shared/build-info.js')
+    assert.ok(page.dom.textContent.includes('谱间'))
+    assert.ok(page.dom.textContent.includes(build.hash))
+    assert.match(page.instance.data.fontDiagnostics, /原生 100px "Bravura"：60\.0\/60\.0/)
+    assert.match(page.instance.data.fontDiagnostics, /原生 100px Bravura：60\.0\/60\.0/)
+    assert.match(page.instance.data.fontDiagnostics, /WebView 字宽：67\.1\/42\.2/)
+    const fontBefore = context.font
+    dispatch(page, '.font-diagnostics .mini-button')
+    assert.ok(copied.includes(build.hash) && copied.includes(page.instance.data.error))
+    assert.equal(context.font, fontBefore, 'diagnostics preserve the drawing state')
+    context.measureText = text => testTextMetrics(text, context.font)
+    page.instance.retry()
+    await settleReader(page)
+    assert.equal(page.instance.data.error, '')
+    assert.equal(page.instance.data.fontDiagnostics, '')
+  } finally { page.instance.onUnload(); page.detach() }
+})
+
 test('reader canvas initialization failure leaves visible title and error', async () => {
   const { page } = reader({ canvasFailure: true })
   try {
     page.instance.onLoad({ slug: 'exercise' })
     page.instance.onReady()
     await settleReader(page)
-    assert.match(page.dom.textContent, /乐谱库/)
+    assert.match(page.dom.textContent, /谱间/)
     assert.match(page.dom.textContent, /无法初始化谱面画布/)
     assert.ok(page.dom.querySelector('.reader-title'))
   } finally { page.instance.onUnload(); page.detach() }
@@ -177,7 +210,7 @@ async function settle(page) {
 test('official WXML renders the home page and handles search, favorites, guide, and navigation', async () => {
   const { page, sandbox } = renderLibrary({ legacy: true })
   try {
-    assert.match(page.dom.textContent, /乐谱库/)
+    assert.match(page.dom.textContent, /谱间/)
     assert.match(page.dom.textContent, /正在载入曲库/)
     assert.ok(page.dom.querySelector('.search'))
     page.instance.onLoad()
@@ -235,7 +268,7 @@ for (const [name, faults] of [['module', { module: 1 }], ['catalog', { catalog: 
     try {
       page.instance.onLoad()
       await settle(page)
-      assert.match(page.dom.textContent, /乐谱库/)
+      assert.match(page.dom.textContent, /谱间/)
       assert.match(page.dom.textContent, /unavailable/i)
       assert.ok(page.dom.querySelector('.search'))
       dispatch(page, '.error')
@@ -255,7 +288,7 @@ test('unavailable storage and device geometry do not prevent the header or catal
     navigation.measure()
     page.instance.onLoad()
     await settle(page)
-    assert.match(page.dom.textContent, /乐谱库/)
+    assert.match(page.dom.textContent, /谱间/)
     assert.equal(page.dom.querySelectorAll('.score-row').length, 12)
     dispatch(page, '.favorite')
     await settle(page)
@@ -397,6 +430,9 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               }), scrollWidth: document.documentElement.scrollWidth }
           })
           assert.equal(boxes.home.height, 44)
+          const build = sandbox.load('shared/build-info.js')
+          assert.equal(await tab.locator('.build-hash').textContent(), build.hash)
+          assert.ok(await tab.locator('.build-hash').evaluate((node, width) => node.getBoundingClientRect().right <= width - 100, width), 'build hash avoids the native capsule')
           assert.equal(await tab.locator('wx-button').count(), 0, 'browsing controls must not inherit the native button theme')
           assert.ok(boxes.home.right <= width - 100, 'header avoids native capsule')
           assert.ok(boxes.home.bottom <= boxes.bar.bottom)

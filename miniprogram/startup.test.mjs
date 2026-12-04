@@ -87,7 +87,7 @@ test('the home page boots without parser, audio, or modern optional APIs', async
   assert.equal(page.data.scores.length, 12)
   assert.equal(page.data.groups.length, 3)
   assert.deepEqual(sandbox.loaded.map(path => path.slice(testRoot.length + 1)), [
-    'app.js', 'components/navigation/index.js', 'pages/library/index.js', 'shared/library.js',
+    'app.js', 'components/navigation/index.js', 'shared/build-info.js', 'pages/library/index.js', 'shared/library.js',
   ])
 })
 
@@ -101,4 +101,12 @@ test('a feature module startup failure leaves a registered page with an error an
   await page.pendingSearch
   assert.equal(page.data.error, '')
   assert.equal(page.data.scores.length, 12)
+})
+
+test('native build identity records the source revision and dirty state', () => {
+  const sandbox = createSandbox(testRoot)
+  const build = sandbox.load('shared/build-info.js')
+  assert.match(build.revision, /^[a-f0-9]{40}$/)
+  assert.equal(build.hash, build.revision.slice(0, 8) + (build.dirty ? '+' : ''))
+  assert.equal(sandbox.definitions.navigation.data.buildHash, build.hash)
 })

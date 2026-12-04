@@ -2,7 +2,8 @@
   <view class="bar" style="height: {{height}}px; padding-right: {{right}}px;">
     <view class="nav-button home" aria-role="button" aria-label="乐谱库" bindtap="goHome">
       <image class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
-      <text class="button-label">乐谱库</text>
+      <text class="button-label">谱间</text>
     </view>
+    <text class="build-hash" aria-label="构建版本 {{buildHash}}">{{buildHash}}</text>
   </view>
 </view>

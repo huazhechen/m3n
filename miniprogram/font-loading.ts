@@ -4,13 +4,15 @@ import { SCORE_LATIN_FONT, SCORE_MUSIC_FONT } from '@m3n/numbered-notation'
 
 declare const wx: {
   loadFontFace(options: Record<string, unknown>): void
-  getAppBaseInfo?: () => { SDKVersion?: string }
-  getSystemInfoSync?: () => { SDKVersion?: string }
+  getAppBaseInfo?: () => { SDKVersion?: string; version?: string }
+  getSystemInfoSync?: () => { SDKVersion?: string; version?: string; platform?: string; system?: string; model?: string }
+  getDeviceInfo?: () => { platform?: string; system?: string; model?: string }
 }
 
 // Follow Tencent Kuikly’s packaged-font recipe: register both render scopes.
 // App-level registration must finish before a native Canvas is created.
 let registration: Promise<void> | undefined
+const registrationStatus: Record<string, string> = {}
 const pending = new WeakMap<CanvasRenderingContext2D, Promise<void>>()
 const probes = [{ text: '\ue050', advance: .671 }, { text: '\ue0a2', advance: .422 }]
 const faces = [
@@ -48,10 +50,14 @@ export function registerMiniFonts() {
   const version = sdkVersion()
   registration = (async () => {
     if (!supportsDataFonts(version)) throw new Error(`基础库 ${version} 不支持包内字体，请升级微信后重试。`)
+    for (const face of faces) registrationStatus[face.family] = 'loading'
     const errors = await Promise.all(faces.map(({ family, data, weight }) => new Promise<string>(resolve => wx.loadFontFace({
       family, source: 'url("' + data + '")', global: true, scopes: ['webview', 'native'], desc: { style: 'normal', weight },
-      success: () => resolve(''),
-      fail: (result: { status?: string; errMsg?: string } = {}) => resolve(`${family}：${result.status || result.errMsg || '未知原因'}`),
+      success: (result: { status?: string } = {}) => { registrationStatus[family] = result.status || 'success'; resolve('') },
+      fail: (result: { status?: string; errMsg?: string } = {}) => {
+        registrationStatus[family] = result.status || result.errMsg || '未知原因'
+        resolve(`${family}：${registrationStatus[family]}`)
+      },
     }))))
     const failures = errors.filter(Boolean)
     if (failures.length) throw new Error('包内字体加载失败：' + failures.join('；'))
@@ -72,4 +78,23 @@ export function prepareMiniFonts(context: CanvasRenderingContext2D) {
   })
   pending.set(context, request)
   return request
+}
+
+/** Capture evidence without changing rendering or making any network request. */
+export function inspectMiniFonts(context?: CanvasRenderingContext2D) {
+  let base: { SDKVersion?: string; version?: string } = {}
+  let device: { platform?: string; system?: string; model?: string } = {}
+  try { base = wx.getAppBaseInfo?.() ?? wx.getSystemInfoSync?.() ?? {} } catch { /* Optional diagnostics. */ }
+  try { device = wx.getDeviceInfo?.() ?? wx.getSystemInfoSync?.() ?? {} } catch { /* Optional diagnostics. */ }
+  const canvas: { requested: string; selected: string; widths: number[] }[] = []
+  if (context) {
+    const saved = context.font
+    try {
+      for (const font of ['100px "' + SCORE_MUSIC_FONT + '"', '100px ' + SCORE_MUSIC_FONT]) {
+        context.font = font
+        canvas.push({ requested: font, selected: context.font, widths: probes.map(probe => context.measureText(probe.text).width) })
+      }
+    } finally { context.font = saved }
+  }
+  return { sdk: base.SDKVersion || '未知', wechat: base.version || '未知', ...device, registration: { ...registrationStatus }, canvas }
 }

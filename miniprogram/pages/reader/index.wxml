@@ -6,7 +6,14 @@
     <view aria-role="button" aria-disabled="{{loading}}" class="mini-button {{loading ? 'is-disabled' : ''}} {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation"><text class="button-label">五线谱</text></view>
   </view>
   <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
-  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><view class="mini-button" aria-role="button" bindtap="retry"><text class="button-label">重试</text></view></view>
+  <view class="status" wx:elif="{{error}}">
+    <text>{{error}}</text>
+    <view class="mini-button" aria-role="button" bindtap="retry"><text class="button-label">重试</text></view>
+    <view class="font-diagnostics" wx:if="{{fontDiagnostics}}">
+      <text selectable>{{fontDiagnostics}}</text>
+      <view class="mini-button" aria-role="button" bindtap="copyFontDiagnostics"><text class="button-label">复制诊断</text></view>
+    </view>
+  </view>
   <canvas wx:if="{{fontsReady}}" type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
   <view class="pagination" wx:if="{{pageCount > 1}}">
     <view class="mini-button {{pageIndex === 0 ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex === 0}}" bindtap="previousPage"><text class="button-label">上一页</text></view>
@@ -14,3 +21,5 @@
     <view class="mini-button {{pageIndex + 1 >= pageCount ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage"><text class="button-label">下一页</text></view>
   </view>
 </view>
+
+<view wx:if="{{fontsReady}}" class="font-probes" aria-hidden="true"><text class="font-probe"></text><text class="font-probe"></text></view>

@@ -13,6 +13,11 @@ mkdirSync(output, { recursive: true })
 for (const entry of ['app.js', 'app.json', 'app.wxss', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
+// Stamp the actual source revision into the native UI, including local edits.
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+const dirty = Boolean(execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root, encoding: 'utf8' }).trim())
+mkdirSync(resolve(output, 'shared'), { recursive: true })
+writeFileSync(resolve(output, 'shared/build-info.js'), 'module.exports = ' + JSON.stringify({ revision, hash: revision.slice(0, 8) + (dirty ? '+' : ''), dirty }) + '\n')
 // Both the source project and the standalone output must open compiled files.
 const projectConfig = JSON.parse(readFileSync(resolve(source, 'project.config.json'), 'utf8'))
 writeFileSync(resolve(output, 'project.config.json'), JSON.stringify({ ...projectConfig, miniprogramRoot: './' }, null, 2) + '\n')

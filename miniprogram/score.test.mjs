@@ -106,6 +106,7 @@ test('native navigation returns to the library and only browsing pages are packa
   let pages = [{ route: 'pages/library/index' }, { route: 'pages/reader/index' }]
   const destinations = []
   runInNewContext(readFileSync(new URL('./components/navigation/index.js', import.meta.url), 'utf8'), {
+    require: () => ({ hash: '1234abcd' }),
     Component: value => { definition = value }, getCurrentPages: () => pages,
     wx: {
       getWindowInfo: () => ({ statusBarHeight: 24, windowWidth: 390 }),
