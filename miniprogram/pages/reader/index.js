@@ -100,8 +100,8 @@ Page({
         '设备：' + [fonts.platform, fonts.system, fonts.model].filter(Boolean).join(' '),
         '字体回调：' + Object.entries(fonts.registration).map(([family, status]) => family + '=' + status).join('；'))
       for (const probe of fonts.canvas) lines.push('原生 ' + probe.requested + '：' + widths(probe.widths) + '（实际 ' + probe.selected + '）')
-      for (const attempt of fonts.offline || []) lines.push(attempt.source + '：' + attempt.status + (attempt.widths ? '；测量 ' + widths(attempt.widths) : ''))
-      lines.push('预期字宽：67.1/42.2；所有候选均来自代码包，无联网')
+      for (const source of fonts.sources || []) lines.push(source.family + '：' + source.url)
+      lines.push('预期字宽：67.1/42.2（允许0.5px舍入）；直接加载自有域名HTTPS字体')
     } catch (failure) { lines.push('诊断读取失败：' + failure.message) }
     const finish = boxes => {
       if (this.closed || this.data.error !== error) return

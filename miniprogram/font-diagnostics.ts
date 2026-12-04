@@ -1,4 +1,4 @@
-import { miniFontSources } from './font-loading.js'
+import { miniFontSources, miniMusicWidthsMatch } from './font-loading.js'
 
 declare const wx: {
   loadFontFace(options: Record<string, unknown>): void
@@ -26,9 +26,7 @@ export async function runFontDiagnostics(acquire: CanvasProvider, observer: Obse
   const ratio = Number(info(wx.getWindowInfo ?? wx.getSystemInfoSync).pixelRatio) || 1
   log('环境', { wechat: app.version, sdk: app.SDKVersion, platform: device.platform, system: device.system, model: device.model, dpr: ratio })
   log('方式', 'wx.loadFontFace直接引用score.cheesefans.com；未调用downloadFile/request，未更改合法域名或关闭域名校验。回调与真实字宽分别记录。')
-  const faces = miniFontSources().map(face => ({ ...face,
-    url: 'https://score.cheesefans.com/fonts/' + (face.family === 'Bravura' ? 'Bravura.ttf' : 'BarlowSemiCondensed-Medium.ttf') + '?v=' + face.metadata.fnv1a,
-  }))
+  const faces = miniFontSources()
   const callbacks: Record<string, string> = {}
   for (const face of faces) {
     check()
@@ -89,8 +87,8 @@ export async function runFontDiagnostics(acquire: CanvasProvider, observer: Obse
       }
       pixels = { ink, hash: hash.toString(16) }
     } catch (error) { pixels = String(error) }
-    log(kind + ' 结果', { missingMusic, music, expectedMusic: [67.1, 42.2], musicPass: music.every((value, i) => Math.abs(value - [67.1, 42.2][i]!) < 0.2),
+    log(kind + ' 结果', { missingMusic, music, expectedMusic: [67.1, 42.2], musicPass: miniMusicWidthsMatch(music),
       missingLatin, latin, latinChanged: latin.some((value, i) => Math.abs(value - missingLatin[i]!) > 0.2), pixels })
   }
-  log('完成', { callbacks, note: '仅本诊断尝试HTTPS；谱面加载暂未改动。域名限制以真机回调为准，success不等于字形生效。' })
+  log('完成', { callbacks, note: '正常读谱使用相同HTTPS地址；字宽允许0.5px舍入误差。域名限制以真机回调为准，success不等于字形生效。' })
 }

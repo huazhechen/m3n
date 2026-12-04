@@ -134,7 +134,7 @@ test('font diagnostics distinguish native fallback from WebView metrics and incl
     page.instance.onLoad({ slug: 'exercise' })
     page.instance.onReady()
     await settleReader(page)
-    assert.match(page.instance.data.error, /包内字体未生效/)
+    assert.match(page.instance.data.error, /字体未生效/)
     const build = sandbox.load('shared/build-info.js')
     assert.ok(page.dom.textContent.includes('谱间'))
     assert.ok(page.dom.textContent.includes(build.hash))
@@ -184,7 +184,7 @@ test('standalone diagnostic page exposes status, native canvas and a complete co
     dispatch(page, '.diagnostic-actions .mini-button')
     assert.ok(copied.includes(sandbox.load('shared/build-info.js').hash))
     assert.match(copied, /独立冷启动/)
-    assert.match(copied, /字体诊断 v6/)
+    assert.match(copied, /字体诊断 v7/)
     assert.match(copied, /component 结果/)
     assert.match(copied, /score\.cheesefans\.com/)
     dispatch(page, '.diagnostic-actions .mini-button:last-child')
@@ -216,13 +216,13 @@ test('reader canvas initialization failure leaves visible title and error', asyn
   } finally { page.instance.onUnload(); page.detach() }
 })
 
-test('reader creates its Canvas only after bundled fonts are registered', async () => {
+test('reader creates its Canvas only after HTTPS fonts are registered', async () => {
   const { page, sandbox } = reader()
   const fontCallbacks = []
   let canvasQueries = 0
   sandbox.context.wx.loadFontFace = options => {
     assert.equal(options.global, true)
-    assert.ok(options.source.startsWith('url("data:font/truetype;charset=utf-8;base64,'))
+    assert.ok(options.source.startsWith('url("https://score.cheesefans.com/fonts/'))
     fontCallbacks.push(options.success)
   }
   const query = page.instance.createSelectorQuery
@@ -575,6 +575,12 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           if (route === 'reader') {
             const score = JSON.stringify(structuredClone(page.instance.document), (_key, value) =>
               value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] } : value)
+            await tab.route('https://score.cheesefans.com/fonts/**', async route => {
+              const name = new URL(route.request().url()).pathname.split('/').pop()
+              assert.ok(['Bravura.ttf', 'BarlowSemiCondensed-Medium.ttf'].includes(name))
+              await route.fulfill({ contentType: 'font/ttf', headers: { 'Access-Control-Allow-Origin': '*' },
+                body: readFileSync(resolve('packages/numbered-notation/src/font-assets', name)) })
+            })
             await tab.evaluate(() => {
               window.wx = { loadFontFace({ family, source, desc, success, fail }) {
                 const font = new FontFace(family, source, desc)

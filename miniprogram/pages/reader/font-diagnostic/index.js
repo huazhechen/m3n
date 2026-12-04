@@ -15,7 +15,7 @@ Page({
       coldStart = app.globalData.fontDiagnosticColdStart === true
       app.globalData.fontDiagnosticColdStart = false
     } catch {}
-    this.append('字体诊断 v6（自有域名 HTTPS）；构建 ' + build.hash)
+    this.append('字体诊断 v7（HTTPS 与整数测量）；构建 ' + build.hash)
     this.append(coldStart ? '启动：独立冷启动，App 未提前注册字体' : '启动：当前会话，可能已有字体缓存；可选择“下次启动独立诊断”作对照')
     this.append('直接用 wx.loadFontFace 加载自有域名字体；不调用下载接口，不加载谱源或排版器')
     try {

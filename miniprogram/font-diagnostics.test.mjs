@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
 import { testTextMetrics } from './test-font-metrics.mjs'
 
-function diagnosticSandbox({ broken = false, fail = false } = {}) {
+function diagnosticSandbox({ broken = false, fail = false, rounded = false } = {}) {
   const requests = [], logs = [], acquired = [], registered = new Set()
   let cancelled = false
   const sandbox = createSandbox(testRoot, { route: 'reader', globals: {
@@ -29,7 +29,8 @@ function diagnosticSandbox({ broken = false, fail = false } = {}) {
       font: '', scale() {}, clearRect() {}, fillText() {},
       measureText(text) {
         const family = this.font.match(/"([^"\\]+)"/)?.[1]
-        return !broken && registered.has(family) ? testTextMetrics(text, this.font) : { width: 60 }
+        const metrics = !broken && registered.has(family) ? testTextMetrics(text, this.font) : { width: 60 }
+        return { width: rounded ? Math.round(metrics.width) : metrics.width }
       },
       getImageData() { return { data: new Uint8ClampedArray(4) } },
     }
@@ -112,13 +113,30 @@ test('leaving diagnostics cancels later registrations and all canvas work', asyn
   assert.equal(state.acquired.length, 0)
 })
 
-test('font metadata describes the exact TTFs shipped in the code package', () => {
+test('first-party URLs and metadata identify the exact hosted TTF bytes', () => {
   const state = diagnosticSandbox()
   const faces = state.sandbox.load('shared/fonts.js').miniFontSources()
   for (const face of faces) {
-    const bytes = Buffer.from(face.data.slice(face.data.indexOf(',') + 1), 'base64')
     const file = face.family === 'Bravura' ? 'Bravura.ttf' : 'BarlowSemiCondensed-Medium.ttf'
-    assert.deepEqual(bytes, readFileSync(new URL('../packages/numbered-notation/src/font-assets/' + file, import.meta.url)))
+    const bytes = readFileSync(new URL('../packages/numbered-notation/src/font-assets/' + file, import.meta.url))
+    let hash = 2166136261
+    for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0
+    assert.equal(face.metadata.fnv1a, hash.toString(16))
+    assert.equal(face.url, 'https://score.cheesefans.com/fonts/' + file + '?v=' + hash.toString(16))
+    assert.equal(face.data, undefined, 'no Data URL is retained in the runtime config')
     assert.equal(face.metadata.bytes, bytes.length)
   }
+})
+
+test('rounded native advances pass diagnostics and the shared validator rejects fallback or malformed measurements', async () => {
+  const state = diagnosticSandbox({ rounded: true })
+  await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
+  assert.equal(state.logs.filter(line => line.includes('"musicPass":true')).length, 2)
+  assert.match(state.logs.join('\n'), /"music":\[67,42\]/)
+  const { miniMusicWidthsMatch: matches } = state.sandbox.load('shared/fonts.js')
+  for (const widths of [[60, 60], [100, 63.379], [NaN, 42], [67, Infinity], [67], [67, 42, 42], [67.7, 42.2]]) {
+    assert.equal(matches(widths), false, String(widths))
+  }
+  assert.equal(matches([67.1, 42.2]), true)
+  assert.equal(matches([67, 42]), true)
 })
