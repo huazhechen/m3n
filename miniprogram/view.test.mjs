@@ -425,6 +425,19 @@ test('direct tool navigation and reading settings work without a More menu or ne
         assert.equal(page.instance.data.immersive, true)
         dispatch(page, '.exit-immersive')
         assert.equal(page.instance.data.immersive, false)
+        dispatch(page, '.settings-button')
+        dispatch(page, '.playback-options .mini-button:nth-child(2)')
+        assert.equal(page.dom.querySelectorAll('.tone-option').length, 6)
+        dispatch(page, '.tone-option[data-index="0"]')
+        assert.equal(page.instance.data.toneIndex, 0)
+        assert.equal(page.instance.data.toneOptions, false)
+        dispatch(page, '.playback-options .mini-button:first-child')
+        assert.ok(page.dom.querySelector('.transpose-options'))
+        page.instance.changeTranspose({ detail: { value: 3 } })
+        dispatch(page, '.transpose-options .speed-reset')
+        assert.equal(page.instance.data.transpose, 0)
+        dispatch(page, '.panel-close')
+        assert.equal(page.instance.data.playbackSettings, false)
       }
     } finally { page.instance.onUnload?.(); page.detach() }
   }
@@ -533,7 +546,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           for (const control of boxes.controls) {
             assert.ok(control.height >= 44 && control.height <= 48)
             assert.ok(control.x >= 0 && control.right <= width)
-            assert.ok(control.right - control.x < 210, 'controls fit the three-column action bar')
+            assert.ok(control.right - control.x <= Math.max(100, (width - 32) / 3 + 1), 'controls fit the three-column action bar')
           }
           assert.ok(await tab.evaluate(() => {
             const capsule = document.querySelector('.native-capsule').getBoundingClientRect()
@@ -685,6 +698,41 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               assert.ok(result.ink > 100, notation + ' renders visible ink with real Canvas and fonts')
               await tab.screenshot({ path: resolve(output, `${route}-${notation}-${width}.png`), fullPage: true })
             }
+            page.instance.togglePlaybackSettings()
+            page.instance.toggleToneOptions()
+            await simulate.sleep(0)
+            for (const node of page.dom.querySelectorAll('wx-image')) {
+              const { src } = exparser.Element.getMethodCaller(node.__wxElement).data
+              node.setAttribute('src', 'data:image/png;base64,' + readFileSync(resolve(testRoot, src.slice(1))).toString('base64'))
+            }
+            const playback = page.dom.querySelector('.playback-settings').outerHTML.replace(/<wx-image\b/g, '<img').replace(/<\/wx-image>/g, '')
+              .replace(/<wx-slider([^>]*)><\/wx-slider>/g, '<input type="range"$1/>')
+            await tab.evaluate(html => document.querySelector('.transport').insertAdjacentHTML('beforeend', html), playback)
+            assert.ok(await tab.evaluate(() => {
+              const rect = document.querySelector('.playback-settings').getBoundingClientRect()
+              return rect.left >= 0 && rect.right <= innerWidth && rect.top > 100 && rect.bottom <= innerHeight
+                && document.querySelectorAll('.tone-option').length === 6
+                && [...document.querySelectorAll('.tone-option')].every(node => node.getBoundingClientRect().height >= 44)
+            }), 'web-style playback popover and all six tones fit the viewport')
+            await tab.screenshot({ path: resolve(output, `reader-playback-${width}.png`) })
+            await tab.evaluate(() => { window.module = { exports: {} } })
+            await tab.addScriptTag({ content: '(function(module){' + readFileSync(resolve(testRoot, 'shared/reader-settings.js'), 'utf8') + '\n})(window.module)' })
+            const fifthsInk = await tab.evaluate(() => {
+              const panel = document.querySelector('.playback-settings')
+              panel.querySelector('.tone-options').remove()
+              const canvas = document.createElement('canvas')
+              canvas.style.width = '100%'; canvas.width = 360; canvas.height = 360; panel.append(canvas)
+              window.module.exports.drawFifths(canvas.getContext('2d'), 'C', 7, 360)
+              const pixels = canvas.getContext('2d').getImageData(0, 0, 360, 360).data
+              let ink = 0
+              for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] && pixels[i] < 100) ink++
+              return ink
+            })
+            assert.ok(fifthsInk > 500, 'native fifths selection paints both rings and the selected key')
+            await tab.screenshot({ path: resolve(output, `reader-fifths-${width}.png`) })
+            await tab.evaluate(() => document.querySelector('.playback-settings').remove())
+            page.instance.toggleToneOptions()
+            page.instance.togglePlaybackSettings()
             // Open the actual WXML sheet, then audit its compiled layout in the browser.
             page.instance.toggleReadingSettings()
             await simulate.sleep(0)
@@ -720,6 +768,40 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               await tab.screenshot({ path: resolve(output, 'reader-settings-short.png') })
             }
           } else {
+            if (route === 'scales') {
+              assert.equal(await tab.locator('.tuning-option').count(), 4)
+              assert.equal(await tab.locator('.key-option').count(), 12)
+              assert.equal(await tab.locator('.holes,.note-row,.transition').count(), 0)
+              await tab.evaluate(() => { window.module = { exports: {} } })
+              await tab.addScriptTag({ content: '(function(module){' + readFileSync(resolve(testRoot, 'shared/scales.js'), 'utf8') + '\n})(window.module)' })
+              const canvasResult = await tab.evaluate(() => {
+                const host = document.querySelector('.harmonica-diagram'), width = host.clientWidth
+                const canvas = document.createElement('canvas')
+                canvas.width = width * 2; canvas.height = width * 312 / 618 * 2
+                canvas.style.width = '100%'; canvas.style.height = '100%'; host.replaceChildren(canvas)
+                const context = canvas.getContext('2d'); context.scale(2, 2)
+                window.module.exports.drawHarmonicaDiagram(context, 0, 'standard', width)
+                const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+                let ink = 0
+                for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] && pixels[i] < 180) ink++
+                const cells = [...document.querySelectorAll('.key-option')].map(node => node.getBoundingClientRect())
+                return { ink, columns: cells.filter(rect => rect.y === cells[0].y).length }
+              })
+              assert.ok(canvasResult.ink > 500, 'native harmonica diagram draws tiles, holes and fingering curves')
+              assert.equal(canvasResult.columns, width <= 720 ? 6 : 12)
+              const reference = await browser.newPage({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true })
+              try {
+                const css = readFileSync(resolve('src/styles/base.css'), 'utf8') + readFileSync(resolve('src/styles/tools.css'), 'utf8')
+                await reference.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style><main class="tools-page scales-page"><section class="scale-tool"><header class="scale-tool-heading"><h2>半音阶口琴·音阶</h2><div class="scale-tuning-picker">' + ['标准','C6','减音阶','全吹吸'].map(label => '<button>' + label + '</button>').join('') + '</div></header><div class="scale-key-picker">' + Array.from({length:12}, () => '<button>C<span>53 分</span></button>').join('') + '</div></section></main>')
+                const sizes = ({ title, tuning, key }) => {
+                  const style = selector => { const node = document.querySelector(selector), css = getComputedStyle(node); return { fontSize:css.fontSize, padding:css.padding, borderRadius:css.borderRadius } }
+                  return { panel:style('.scale-tool'), title:style(title), tuning:style(tuning), key:style(key) }
+                }
+                const native = await tab.evaluate(sizes, {title:'.tool-title',tuning:'.tuning-option',key:'.key-option'})
+                const web = await reference.evaluate(sizes, {title:'.scale-tool h2',tuning:'.scale-tuning-picker button',key:'.scale-key-picker button'})
+                assert.deepEqual(native, web, 'scale panel and controls use the web font sizes, padding and radii')
+              } finally { await reference.close() }
+            }
             await tab.screenshot({ path: resolve(output, `${route}-${width}.png`), fullPage: true })
           }
         } finally { page.instance.onUnload?.(); page.detach(); await tab.close() }

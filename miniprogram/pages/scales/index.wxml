@@ -1,20 +1,13 @@
 <view class="tool-header"><app-navigation section="scales" /></view>
 <view class="page scales">
-  <view class="tool-title" aria-role="heading">半音阶口琴·音阶</view>
-  <view class="selectors">
-    <picker mode="selector" value="{{keyIndex}}" range="{{keys}}" bindchange="changeKey"><view class="select">{{keys[keyIndex]}} 大调　⌄</view></picker>
-    <picker mode="selector" value="{{tuningIndex}}" range="{{tunings}}" range-key="label" bindchange="changeTuning"><view class="select">{{tunings[tuningIndex].label}}　⌄</view></picker>
-  </view>
-  <view class="key-scores"><text wx:for="{{keyScores}}" wx:key="label">{{item.label}} {{item.score}} 分　</text></view>
-  <view class="holes">
-    <view wx:for="{{layout}}" wx:key="index" class="hole {{item.breath}} {{item.pressed ? 'pressed' : ''}}">
-      <text>{{item.hole}}</text><text>{{item.breathLabel}}{{item.keyLabel}}</text><text>{{item.degree}}</text>
+  <view class="scale-tool">
+    <view class="scale-tool-heading">
+      <view class="tool-title" aria-role="heading">半音阶口琴·音阶</view>
+      <view class="scale-tuning-picker" aria-label="选择调音方式"><view wx:for="{{tunings}}" wx:key="key" class="tuning-option {{tuningIndex === index ? 'selected' : ''}}" aria-role="button" aria-pressed="{{tuningIndex === index}}" data-index="{{index}}" bindtap="changeTuning">{{item.label}}</view></view>
     </view>
+    <view class="scale-key-picker" aria-label="选择大调"><view wx:for="{{keyScores}}" wx:key="index" class="key-option {{keyIndex === item.index ? 'selected' : ''}}" style="background-color: {{item.color}};" aria-role="button" aria-label="{{item.label}}大调，总分{{item.score}}分" aria-pressed="{{keyIndex === item.index}}" data-index="{{item.index}}" bindtap="changeKey"><text>{{item.label}}</text><text class="difficulty">{{item.score}} 分</text></view></view>
+    <view class="scale-diagram-intro">1 = {{keys[keyIndex]}}</view>
+    <canvas type="2d" id="harmonica" class="harmonica-diagram" style="height: {{diagramHeight}}px;" aria-label="{{keys[keyIndex]}}大调十二孔口琴音阶图，上方吹、下方吸，外行按键" />
+    <view wx:if="{{error}}" class="status">{{error}}</view>
   </view>
-  <view class="section-title">音阶音位</view>
-  <view wx:for="{{notes}}" wx:key="midi" class="note-row"><text class="degree">{{item.degree}}</text><text>{{item.name}}</text><text class="actions">{{item.actionLabels}}</text></view>
-  <view class="section-title">上行指法转换</view>
-  <view wx:for="{{transitions}}" wx:key="index" class="transition"><text>{{item.from}}</text><text>→</text><text>{{item.to}}</text></view>
-  <view class="section-title">下行指法转换</view>
-  <view wx:for="{{descending}}" wx:key="index" class="transition"><text>{{item.from}}</text><text>→</text><text>{{item.to}}</text></view>
 </view>

@@ -2,7 +2,7 @@
   <app-navigation section="library" />
   <view class="library-search-actions">
     <input class="search" value="{{query}}" aria-label="搜索乐谱" placeholder="搜索曲名、词、低、调号、拍号…" confirm-type="search" bindinput="onInput" />
-    <view class="mini-button view-toggle" aria-role="button" aria-label="切换曲库展示方式" bindtap="toggleView"><text class="button-label">{{alphabetical ? '首字母' : '分类'}}</text></view>
+    <view class="mini-button view-toggle" aria-role="button" aria-label="切换曲库展示方式" bindtap="toggleView"><image class="sort-icon" src="/icons/nav-{{alphabetical ? 'alphabetical' : 'category'}}.png" /></view>
   </view>
 </view>
 <view class="page library {{showIndex ? 'has-index' : ''}}">
@@ -24,7 +24,7 @@
           <view class="score-tags"><text class="score-tag">调 {{item.keySignature}}</text><text class="score-tag">拍 {{item.timeSignature}}</text><text class="score-tag">速 {{item.tempo}} BPM</text><text class="score-tag" wx:if="{{item.hasLyrics}}">词</text><text class="score-tag" wx:if="{{item.hasBass}}">低</text></view>
         </view>
         <view wx:if="{{item.singer || item.composer || item.origin}}" class="score-subtitle">{{item.singer || item.composer || item.origin}}</view>
-        <view class="mini-button favorite" aria-role="button" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite"><text class="button-label">{{item.favorite ? '★' : '☆'}}</text></view>
+        <view class="mini-button favorite" aria-role="button" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite"><image class="favorite-icon" src="/icons/favorite-{{item.favorite ? 'on' : 'off'}}.png" /></view>
       </view>
       </view>
     </view>

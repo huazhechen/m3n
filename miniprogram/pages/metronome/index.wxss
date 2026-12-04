@@ -1,21 +1,22 @@
 .tool-header { position: sticky; top: 0; z-index: 20; }
-.metro { box-sizing: border-box; max-width: 620px; margin: 0 auto; padding: 24px 20px 40px; text-align: center; }
-.tool-title { font-size: 24px; font-weight: 600; color: #203d33; }
-.tool-description { margin: 8px 0 28px; font-size: 13px; color: #778378; }
-.tempo { color: #203d33; font-size: 64px; font-weight: 600; }
-.tempo text { font-size: 16px; font-weight: 400; }
-.beat-dots { display: flex; justify-content: center; gap: 10px; min-height: 44px; margin: 28px 0; }
-.toggle { width: 100%; color: white; background: #255647; border-radius: 12px; padding: 14px; min-height: 50px; }
-
-.tempo-controls, .meters { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.step, .meter, .beat { min-width: 44px; min-height: 44px; margin: 0; color: #255647; font-size: 16px; }
-.meter.selected { background: #d3dfd9; }
-.beat { display: flex; flex-direction: column; padding: 6px; }
-.beat text { font-size: 13px; }
-.beat.active { background: #da754e; color: white; }
-.beat-dots { flex-wrap: wrap; }
-.totals { display: flex; justify-content: space-around; margin-top: 32px; color: #767d78; }
-.totals text { display: block; margin-top: 8px; color: #255647; font-size: 20px; }
-
-.step, .meter, .toggle { display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 8px; }
-.step, .meter { padding: 8px; background: #e4eae4; }
+.metro { box-sizing: border-box; width: calc(100% - 18px); max-width: calc(var(--ui-text) * 90); margin: 0 auto; padding: var(--ui-space) 0 max(16px, env(safe-area-inset-bottom)); }
+.metronome-tool { display:flex; flex-direction:column; min-height:calc(100vh - 166px); min-width:0; padding:calc(var(--ui-text) * 1.25); background:white; border:1px solid #d7ddd3; border-radius:12px; }
+.tool-title { margin:0; color:#163f45; font-size:calc(var(--ui-text) * 1.6); font-weight:700; }
+.tempo-controls { display:flex; flex:1; min-height:calc(var(--ui-text) * 10); align-items:center; justify-content:center; gap:calc(var(--ui-text) * .6); margin:calc(var(--ui-text) * .7) 0; color:#285b5c; }
+.tempo { flex-shrink:0; display:flex; flex-direction:column; align-items:center; font-size:clamp(calc(var(--ui-text) * 5), 18vmin, calc(var(--ui-text) * 12)); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+.tempo text { font-size:calc(var(--ui-text) * .8); font-weight:400; }
+.step { display:flex; flex:1; align-self:stretch; align-items:center; justify-content:center; min-width:44px; min-height:48px; border-radius:8px; font-size:calc(var(--ui-text) * 1.5); }
+.tempo-slider-label { display:flex; justify-content:space-between; font-weight:600; }
+.metro slider { margin:0; min-height:max(44px,var(--ui-control-size)); }
+.meters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:calc(var(--ui-text) * .5); margin:calc(var(--ui-text) * .75) 0; }
+.meter,.beat { display:flex; align-items:center; justify-content:center; min-height:max(44px,var(--ui-control-size)); border:1px solid #cfd8cc; border-radius:8px; background:#f8faf7; }
+.meter.selected { background:#285b5c; color:white; border-color:#285b5c; }
+.beat-dots { display:flex; gap:calc(var(--ui-text) * .4); margin:calc(var(--ui-text) * 1) 0; }
+.beat { flex:1; min-width:0; flex-direction:column; padding:calc(var(--ui-text) * .5) calc(var(--ui-text) * .15); font-size:calc(var(--ui-text) * 1.4); font-weight:700; }
+.beat text { display:block; font-size:calc(var(--ui-text) * .8); font-weight:400; }
+.beat.strong { background:#e0ede2; border-color:#6b977e; }
+.beat.silent { color:#657164; border-style:dashed; }
+.beat.active { background:#285b5c; color:white; box-shadow:0 0 0 2px #b4ceba; }
+.toggle { display:flex; align-items:center; justify-content:center; width:100%; min-height:48px; margin:calc(var(--ui-text) * 1) 0; border-radius:8px; background:#285b5c; color:white; font-size:calc(var(--ui-text) * 1.25); font-weight:600; }
+.totals { display:grid; grid-template-columns:1fr 1fr; gap:calc(var(--ui-text) * 1); border-top:1px solid #e2e7df; padding-top:calc(var(--ui-text) * 1); margin-top:calc(var(--ui-text) * 1); color:#626c65; }
+.totals text { display:block; color:#163f45; font-size:calc(var(--ui-text) * 1.65); font-weight:700; font-variant-numeric:tabular-nums; }

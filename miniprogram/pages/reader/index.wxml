@@ -45,20 +45,23 @@
   <view wx:if="{{!loading && !error}}" class="transport">
     <view wx:if="{{followDetached && playing}}" class="resume-follow" aria-role="button" bindtap="resumeFollow">恢复播放跟随</view>
     <view class="transport-main">
-      <view class="play-button" aria-role="button" aria-label="{{playing || starting ? '暂停' : '播放'}}" bindtap="togglePlay"><image class="control-icon" src="/icons/{{playing || starting ? 'pause' : 'play'}}.png" /></view>
-      <slider class="playback-progress" min="0" max="1000" value="{{progress}}" block-size="14" activeColor="#255647" backgroundColor="#d7dfd7" bindtouchstart="seekStart" bindchanging="seekPreview" bindchange="seekEnd" aria-label="播放位置" />
-      <text class="clock">{{position || '0:00'}} / {{duration || '0:00'}}</text>
+      <view class="play-button" aria-role="button" aria-label="{{playing || starting ? '暂停' : '播放'}}" bindtap="togglePlay"><image class="control-icon" src="/icons/{{playing || starting ? 'pause-white' : 'play-white'}}.png" /></view>
+      <view class="progress-stack"><slider class="playback-progress" min="0" max="1000" value="{{progress}}" block-size="14" activeColor="#255647" backgroundColor="#d7dfd7" bindtouchstart="seekStart" bindchanging="seekPreview" bindchange="seekEnd" aria-label="播放位置" />
+      <text class="clock">{{position || '0:00'}} / {{duration || '0:00'}}</text></view>
       <view class="settings-button" aria-role="button" aria-label="播放设置" bindtap="togglePlaybackSettings"><image class="control-icon" src="/icons/settings.png" /></view>
     </view>
     <view wx:if="{{starting}}" class="audio-status">正在准备{{toneLabel}}音色…</view>
     <view wx:if="{{audioError}}" class="audio-status" aria-role="button" bindtap="togglePlay">{{audioError}}　重试</view>
     <view wx:if="{{playbackSettings}}" class="playback-settings">
-      <view class="setting-row"><text>速度 {{bpm}} BPM</text><slider min="10" max="360" value="{{bpm}}" block-size="16" activeColor="#255647" bindchange="changeTempo" /><view class="mini-button" aria-role="button" bindtap="resetTempo">重置</view></view>
-      <view class="setting-row"><text>移调 {{transpose > 0 ? '+' : ''}}{{transpose}}</text><slider min="-12" max="12" value="{{transpose}}" block-size="16" activeColor="#255647" bindchange="changeTranspose" /></view>
-      <view class="setting-row">
-        <picker range="{{tones}}" range-key="label" value="{{toneIndex}}" bindchange="chooseTone"><view class="mini-button"><image class="control-icon" src="/icons/{{tones[toneIndex].value}}.png" /><text>{{toneLabel}} ▾</text></view></picker>
-        <view class="mini-button {{metronome ? 'selected' : ''}}" aria-role="button" bindtap="toggleMetronome"><image class="control-icon" src="/icons/metronome.png" /><text>节拍器 {{metronome ? '✓' : ''}}</text></view>
+      <view class="playback-heading"><text>播放设置</text><view aria-role="button" class="panel-close" aria-label="关闭播放设置" bindtap="togglePlaybackSettings">×</view></view>
+      <view class="setting-row"><view class="control-row-label">速度<text>{{bpm}} BPM</text></view><slider min="10" max="360" value="{{bpm}}" block-size="16" activeColor="#176e6e" bindchange="changeTempo" /><view class="mini-button speed-reset" aria-role="button" aria-label="还原速度" bindtap="resetTempo"><image class="control-icon" src="/icons/reset.png" /></view></view>
+      <view class="playback-options">
+        <view class="mini-button" aria-role="button" bindtap="toggleTransposeOptions"><text class="transpose-icon">♯♭</text><text>{{transposeLabel}}</text></view>
+        <view class="mini-button" aria-role="button" bindtap="toggleToneOptions"><image class="control-icon" src="/icons/{{tones[toneIndex].value}}.png" /><text>{{toneLabel}}</text></view>
+        <view class="mini-button {{metronome ? 'selected' : ''}}" aria-role="button" aria-pressed="{{metronome}}" bindtap="toggleMetronome"><image class="control-icon" src="/icons/metronome{{metronome ? '-white' : ''}}.png" /><text>节拍器</text></view>
       </view>
+      <view wx:if="{{toneOptions}}" class="tone-options" aria-label="选择音色"><view wx:for="{{tones}}" wx:key="value" class="mini-button tone-option {{index === toneIndex ? 'selected' : ''}}" aria-role="button" aria-pressed="{{index === toneIndex}}" data-index="{{index}}" bindtap="chooseTone"><image class="control-icon" src="/icons/{{item.value}}{{index === toneIndex ? '-white' : ''}}.png" /><text>{{item.label}}</text></view></view>
+      <view wx:if="{{transposeOptions}}" class="transpose-options"><view class="fifths-heading">选择调性 · {{transposeLabel}}</view><canvas type="2d" id="fifths" class="circle-of-fifths" style="height: {{fifthsHeight}}px" bindtap="chooseFifths" aria-label="五度圈，外圈大调，内圈小调" /><view class="setting-row"><view class="control-row-label">移调<text>{{transpose > 0 ? '+' : ''}}{{transpose}} 半音</text></view><slider min="-12" max="12" value="{{transpose}}" block-size="16" activeColor="#176e6e" bindchange="changeTranspose" /><view class="mini-button speed-reset" aria-role="button" aria-label="还原调性" bindtap="resetTranspose"><image class="control-icon" src="/icons/reset.png" /></view></view></view>
     </view>
   </view>
 </view>

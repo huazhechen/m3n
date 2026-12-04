@@ -5,7 +5,7 @@ const clockLabel = seconds => {
 
 Page({
   data: {
-    safeTop: 24, readingSettings: false, fontsReady: false, playbackSettings: false, immersive: false, follow: true, followDetached: false, progress: 0, bpm: 120, transpose: 0, metronome: false,
+    toneOptions: false, transposeOptions: false, transposeLabel: 'C', fifthsHeight: 260, safeTop: 24, readingSettings: false, fontsReady: false, playbackSettings: false, immersive: false, follow: true, followDetached: false, progress: 0, bpm: 120, transpose: 0, metronome: false,
     title: '乐谱', notation: 'staff', paged: true, keepAwake: true, wakeSupported: false, dynamicsEnabled: true, measureNumbers: false, showLyrics: true, hasLyrics: false, loading: true, error: '', pageIndex: 0, pageCount: 0,
     tones: [], toneIndex: 1, toneLabel: '钢琴', audioError: '',
     canvasHeight: 1, playing: false, starting: false, exporting: false, position: '', duration: '',
@@ -109,7 +109,7 @@ Page({
       const { layoutMiniScore } = this.scoreRenderer
       this.document ??= await readScore(this.slug)
       if (cancelled) return
-      this.setData({ title: this.document.title || '乐谱', hasLyrics: this.document.lyrics.length > 0 })
+      this.setData({ title: this.document.title || '乐谱', hasLyrics: this.document.lyrics.length > 0, transposeLabel: this.settings.transposeLabel(this.document.key, this.data.transpose) })
       if (!this.initialBpm) {
         const performance = require('../../shared/score').compilePlayback(this.document)
         this.initialBpm = (performance.tempos[0]?.qpm || 120) * (performance.meters[0]?.unit || 4) / 4
@@ -193,12 +193,12 @@ Page({
     if (this.data.playing || this.data.starting) this.setData({ playing: false, starting: false })
   },
   chooseTone(event) {
-    const index = Number(event.detail.value)
+    const index = Number(event.currentTarget?.dataset?.index ?? event.detail.value)
     const tone = this.data.tones[index]
     if (!tone || index === this.data.toneIndex) return
     const restart = this.data.playing || this.data.starting
     this.pause()
-    this.setData({ toneIndex: index, toneLabel: tone.label, audioError: '' })
+    this.setData({ toneIndex: index, toneLabel: tone.label, audioError: '', toneOptions: false })
     this.writeSetting('m3n:playback-tone', tone.value)
     if (restart) this.togglePlay()
   },
@@ -253,6 +253,36 @@ Page({
     const paged = String(event.currentTarget.dataset.paged) === 'true'
     if (paged !== this.data.paged) this.toggleReadingSetting({ currentTarget: { dataset: { setting: 'paged' } } })
   },
+  toggleToneOptions() { this.setData({ toneOptions: !this.data.toneOptions, transposeOptions: false }) },
+  toggleTransposeOptions() {
+    this.setData({ transposeOptions: !this.data.transposeOptions, toneOptions: false }, () => { if (this.data.transposeOptions) this.drawFifths() })
+  },
+  drawFifths() {
+    this.createSelectorQuery().select('#fifths').fields({ node: true, size: true }).exec(([result]) => {
+      if (this.closed || !this.data.transposeOptions || !result?.node || !result.width) return
+      const canvas = result.node, width = result.width
+      this.setData({ fifthsHeight: width }, () => {
+        let ratio = 1
+        try { ratio = (typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()).pixelRatio || 1 } catch {}
+        canvas.width = Math.ceil(width * ratio); canvas.height = Math.ceil(width * ratio)
+        const context = canvas.getContext('2d'); context.scale(ratio, ratio)
+        this.settings.drawFifths(context, this.document.key, this.data.transpose, width)
+      })
+    })
+  },
+  chooseFifths(event) {
+    const touch = event.changedTouches?.[0] || event.detail
+    if (!touch) return
+    this.createSelectorQuery().select('#fifths').boundingClientRect(rect => {
+      if (!rect || this.closed) return
+      const x = (touch.clientX - rect.left) * 360 / rect.width - 180, y = (touch.clientY - rect.top) * 360 / rect.width - 180
+      if (Math.hypot(x, y) < 74 || Math.hypot(x, y) > 172) return
+      const index = (Math.round(Math.atan2(x, -y) * 6 / Math.PI) + 12) % 12
+      const target = this.settings.circleKeyTarget(this.settings.CIRCLE_OF_FIFTHS[index][0], this.document.key)
+      this.changeTranspose({ detail: { value: this.settings.nearestKeyTranspose(this.document.key, target) } })
+    }).exec()
+  },
+  resetTranspose() { this.changeTranspose({ detail: { value: 0 } }) },
   togglePlaybackSettings() { this.setData({ playbackSettings: !this.data.playbackSettings, readingSettings: false }) },
   toggleImmersive() { this.setData({ immersive: !this.data.immersive, readingSettings: false, playbackSettings: false }) },
   changeTempo(event) {
@@ -267,7 +297,8 @@ Page({
     const value = Number(event.detail.value)
     if (!Number.isFinite(value)) return
     const transpose = Math.max(-12, Math.min(12, Math.round(value)))
-    this.setData({ transpose }); this.player?.setTranspose(transpose)
+    this.setData({ transpose, transposeLabel: this.settings.transposeLabel(this.document.key, transpose) }); this.player?.setTranspose(transpose)
+    if (this.data.transposeOptions) this.drawFifths()
   },
   toggleMetronome() {
     const metronome = !this.data.metronome

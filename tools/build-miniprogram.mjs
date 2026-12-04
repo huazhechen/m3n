@@ -34,7 +34,7 @@ execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprog
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-icons.tsx')], { cwd: root, stdio: 'inherit', env: { ...process.env, TSX_TSCONFIG_PATH: resolve(root, 'tsconfig.app.json') } })
 const audioManifest = buildMiniAudio(root, output)
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js'], ['reader-settings.ts', 'shared/reader-settings.js'], ['runtime.ts', 'shared/runtime.js']]) {
+for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['harmonica-diagram.ts', 'shared/scales.js'], ['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js'], ['reader-settings.ts', 'shared/reader-settings.js'], ['runtime.ts', 'shared/runtime.js']]) {
   const result = await build({
     entryPoints: [resolve(source, entry)],
     outfile: resolve(output, target),

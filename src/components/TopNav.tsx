@@ -1,3 +1,4 @@
+import { NAV_ACTIONS as navActions } from '../lib/nav-icons'
 import { Link, NavLink } from 'react-router-dom'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import brandIconUrl from '../assets/brand/favicon.svg?no-inline'
@@ -5,24 +6,7 @@ import { buildVersion } from '../lib/build-version'
 
 const siteName = '谱间'
 
-const navActions = {
-  home: { label: '主页', path: 'm3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7' },
-  more: { label: '更多', path: 'M4 6h16M4 12h16M4 18h16' },
-  reading: { label: '阅读设置', path: 'M4 5h7v15H4ZM14 5h6v15h-6M7 9h1m-1 4h1m9-4h1m-1 4h1' },
-  metronome: { label: '节拍器', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },
-  loading: { label: '加载中', path: 'M12 3a9 9 0 1 1-9 9' },
-  retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },
-  tools: { label: '工具', path: 'M9 7V4h6v3M4 7h16v13H4ZM4 12h6m4 0h6M10 11h4v3h-4Z' },
-  scales: { label: '音阶', path: 'M4 18V6m5 12V9m5 9V4m5 14V7M2 18h20' },
-  alphabetical: { label: '首字母排序', path: 'm3 15 3-10 3 10M4 12h4M12 5h6l-6 10h6M21 4v16m-2-2 2 2 2-2' },
-  category: { label: '分类展示', path: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z' },
-  sort: { label: '排序', path: 'M4 6h12M4 12h8M4 18h4M18 10v10m-3-3 3 3 3-3' },
-  print: { label: '打印', path: 'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7ZM16 11h1' },
-  edit: { label: '编辑', path: 'm15 4 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14ZM4 20h16' },
-  library: { label: '乐谱库', path: 'M3 4h5v16H3ZM10 4h5v16h-5ZM17 5l4-1 3 15-4 1Z' },
-  guide: { label: '指南', path: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1ZM12 5v15M6 8h3M6 12h3M15 8h3M15 12h3' },
-  manual: { label: '手册', path: 'M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM5 3v18M11 3v8l3-2 3 2V3M9 16h6' },
-}
+
 
 export type PageHeader = 'library' | 'works' | 'reader' | 'work-reader' | 'editor' | 'tool'
 export const PageHeaderContext = createContext<PageHeader>('library')

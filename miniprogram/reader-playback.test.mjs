@@ -31,7 +31,7 @@ function fixture() {
     },
   })
   const page = { ...definition, data: { ...definition.data, loading: false, tones: [{ value: 'synth', label: '合成' }], toneIndex: 0 },
-    settings: { writeSetting: (key, value) => saved.set(key, value) }, visible: true, document: {},
+    settings: { transposeLabel: (_key, shift) => String(shift), writeSetting: (key, value) => saved.set(key, value) }, visible: true, document: {},
     setData(value) { Object.assign(this.data, value) }, updatePlaybackPosition() {},
   }
   return { page, pending, players, contexts, saved }

@@ -31,3 +31,8 @@ page { --ui-control-size: clamp(36px, 6.25vmin, 48px); --ui-text: calc(var(--ui-
 .score-list .score-row { margin-bottom: 0; }
 .library-group { margin-bottom: 36px; }
 .library { max-width: calc(var(--ui-text) * 90 + 18px); margin: 0 auto; }
+
+.view-toggle { width:44px; padding:0; border:0; background:transparent; }
+.sort-icon { width:calc(var(--ui-control-size) * .6); height:calc(var(--ui-control-size) * .6); }
+.favorite { border:0; }
+.favorite-icon { width:20px; height:20px; }

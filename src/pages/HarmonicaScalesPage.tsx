@@ -1,48 +1,16 @@
 import { useState } from 'react'
 import { TopNav } from '../components/TopNav'
 import { actionLabel, continuityColor, degreeLabel, HARMONICA_KEYS, harmonicaLayout, harmonicaScale, isScaleTone, movableDegree, pitchLabel, scalePitchLabel, type HarmonicaAction } from '../lib/harmonica-scales'
-import { CIRCLE_OF_FIFTHS, keyPitchClass } from '../lib/transpose-key'
+import { HARMONICA_TUNINGS as TUNINGS, HARMONICA_FIFTHS as FIFTHS_KEYS, harmonicaDiagram, harmonicaPosition as position, harmonicaActionId as actionId, difficultyColor } from '../lib/harmonica-diagram'
 import '../styles/tools.css'
 
 const TILE = 44
 const LEFT = 26
 const STEP = 48
-const TUNINGS = ['standard', 'c6', 'diminished', 'full-blow-draw'] as const
 const SCALE_SETS = TUNINGS.map(tuning => HARMONICA_KEYS.map((_, key) => harmonicaScale(key, tuning)))
-const FIFTHS_KEYS = [...CIRCLE_OF_FIFTHS.slice(6), ...CIRCLE_OF_FIFTHS.slice(0, 6)].map(([key]) => keyPitchClass(key))
-function position(action: HarmonicaAction) {
-  return { x: LEFT + (action.hole - 1) * STEP, y: action.breath === 'blow' ? (action.pressed ? 16 : 74) : (action.pressed ? 258 : 200) }
-}
-function actionId(action: HarmonicaAction) { return `${action.hole}-${action.breath}-${action.pressed}` }
-
-function difficultyColor(score: number) {
-  const progress = (Math.max(20, Math.min(150, score)) - 20) / 130
-  // Interpolate directly between green and red at equal lightness and chroma.
-  const hue = 145 - 120 * progress
-  return `oklch(82% 0.18 ${hue})`
-}
-
 function HarmonicaDiagram({ musicalKey, tuning }: { musicalKey: number; tuning: typeof TUNINGS[number] }) {
-  const scale = SCALE_SETS[TUNINGS.indexOf(tuning)]![musicalKey]!
   const layout = harmonicaLayout(tuning)
-  const edges = [
-    ...scale.diagramTransitions.map(edge => ({ ...edge, direction: scale.diagramDescending.some(back => actionId(back.from) === actionId(edge.to) && actionId(back.to) === actionId(edge.from)) ? 'both' : 'up' })),
-    ...scale.diagramDescending.filter(edge => !scale.diagramTransitions.some(up => actionId(up.from) === actionId(edge.to) && actionId(up.to) === actionId(edge.from))).map(edge => ({ ...edge, direction: 'down' })),
-  ]
-  // Same-hole connections can cover the same vertical span when a pitch
-  // switches between the inner and outer rows. Give overlapping pairs lanes.
-  const verticalSpans = edges.map((edge, index) => {
-    const from = position(edge.from), to = position(edge.to)
-    return { index, x: from.x, low: Math.min(from.y, to.y) + TILE + 2, high: Math.max(from.y, to.y) - 2,
-      vertical: from.x === to.x, pitch: Math.min(edge.from.midi, edge.to.midi) }
-  })
-  const laneOffsets = verticalSpans.map(span => {
-    if (!span.vertical) return 0
-    const peers = verticalSpans.filter(other => other.vertical && other.x === span.x
-      && (other.index === span.index || Math.min(span.high, other.high) > Math.max(span.low, other.low)))
-      .sort((a, b) => a.pitch - b.pitch || a.index - b.index)
-    return peers.length < 2 ? 0 : (peers.findIndex(other => other.index === span.index) / (peers.length - 1) - .5) * 28
-  })
+  const { edges } = harmonicaDiagram(musicalKey, tuning)
   const tile = (action: HarmonicaAction) => {
     const { x, y } = position(action)
     const inScale = isScaleTone(action.midi, musicalKey)
@@ -74,17 +42,7 @@ function HarmonicaDiagram({ musicalKey, tuning }: { musicalKey: number; tuning: 
         ].map(([label, y]) => <text key={`${label}-${y}`} x="18" y={Number(y)}>{label}</text>)}</g>
         <g className="harmonica-scale-tiles">{layout.filter(action => isScaleTone(action.midi, musicalKey)).map(tile)}</g>
         <g className="scale-connections">{edges.map((edge, index) => {
-          const from = position(edge.from), to = position(edge.to)
-          const x1 = from.x + TILE / 2, y1 = from.y + TILE / 2
-          const x2 = to.x + TILE / 2, y2 = to.y + TILE / 2
-          const cx = (x1 + x2) / 2
-          const cy = y1 === y2 ? y1 + (y1 < 136 ? -40 : 40) : (y1 + y2) / 2
-          const trim = (x: number, y: number) => {
-            const ratio = (TILE / 2 + 2) / Math.max(Math.abs(cx - x), Math.abs(cy - y))
-            return [x + (cx - x) * ratio, y + (cy - y) * ratio]
-          }
-          const [sx, sy] = trim(x1, y1), [ex, ey] = trim(x2, y2)
-          return <path key={index} data-score={edge.score} data-direction={edge.direction} d={`M${sx + laneOffsets[index]!} ${sy} Q${cx + laneOffsets[index]!} ${cy} ${ex + laneOffsets[index]!} ${ey}`} stroke={continuityColor(edge.score)}>
+          return <path key={index} data-score={edge.score} data-direction={edge.direction} d={edge.path} stroke={continuityColor(edge.score)}>
             <title>{edge.direction === 'both' ? '双向' : edge.direction === 'up' ? '上行' : '下行'} {degreeLabel(edge.from.midi, musicalKey)} → {degreeLabel(edge.to.midi, musicalKey)}；{actionLabel(edge.from)} → {actionLabel(edge.to)}</title>
           </path>
         })}</g>
