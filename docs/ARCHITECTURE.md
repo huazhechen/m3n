@@ -6,13 +6,13 @@ M3N 以乐谱领域模型为中心，网页提供曲库浏览、乐谱阅读、�
 | --- | --- |
 | `packages/notation` | 语法、诊断、格式化、领域模型及演奏编译，不依赖浏览器或 React。 |
 | `packages/numbered-notation` | 简谱渲染、字体资源及两种谱式共用的布局求解。 |
-| `packages/score-core` | 曲库排序与索引、排版编排及演奏时间线。 |
+| `packages/score-core` | 曲库排序与索引、演奏时间线与 MIDI。 |
 | `packages/score-renderer` | 五线谱渲染、播放、PNG 导出。 |
 | `src` | React 页面、编辑器、曲库、独立作品及浏览器适配。 |
 | `worker` | Cloudflare 接口及静态资源服务。 |
 | `tools` | 构建、资源生成及验证工具。 |
 
-应用通过 `@m3n/score-core/library` 复用搜索、排序、分组和索引；谱源选择由网页 Hook 直接连接内置曲库、独立作品和本地作品。本地作品、草稿及收藏由 `src/lib` 对应模块直接访问浏览器存储，沿用既有键、记录格式和读写失败处理。`/playback` 提供演奏时间线和 MIDI；网页播放会话直接管理 AudioContext 及播放器生命周期。`/rendering` 编排语义准备、谱式选择、精确选宽、胜出布局交接、调度与取消。此包使用无 DOM 的 TypeScript 库，依赖仅指向领域模型和纯布局入口。
+应用通过 `@m3n/score-core/library` 复用搜索、排序、分组和索引；谱源选择由网页 Hook 直接连接内置曲库、独立作品和本地作品。本地作品、草稿及收藏由 `src/lib` 对应模块直接访问浏览器存储，沿用既有键、记录格式和读写失败处理。`/playback` 提供演奏时间线和 MIDI；网页播放会话直接管理 AudioContext 及播放器生命周期。此包使用无 DOM 的 TypeScript 库，仅依赖领域模型。网页的 `src/lib/render-score.ts` 直接编排字体准备、谱式选择、调度、取消与 SVG 挂载；两个谱式调用同一个选宽入口，复用共享求解器和胜出布局。
 
 五线谱通过 `@m3n/score-renderer/staff-layout` 提供 SVG 字符串及精确测量结果，并允许注入字体准备和文本度量。浏览器入口 `/staff` 负责挂载 SVG、文字解析和交互元数据。简谱继续提供独立布局及 SVG 字符串入口。两种谱式共用 `@m3n/numbered-notation/layout` 的选宽、断行、分页、合页及评分，候选统一使用 `totalCost`。谱式适配器提供间距和几何，浏览器适配器负责平台服务。应用运行代码不得依赖 `tools/`，共享布局不得反向依赖谱式、字体加载或 SVG 测量。`npm run check:boundaries` 检查导入边界。
 

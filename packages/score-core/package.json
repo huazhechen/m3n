@@ -11,10 +11,6 @@
       "types": "./dist/library.d.ts",
       "import": "./dist/library.js"
     },
-    "./rendering": {
-      "types": "./dist/rendering.d.ts",
-      "import": "./dist/rendering.js"
-    },
     "./playback": {
       "types": "./dist/playback.d.ts",
       "import": "./dist/playback.js"
@@ -24,8 +20,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@m3n/notation": "*",
-    "@m3n/numbered-notation": "*"
+    "@m3n/notation": "*"
   },
   "devDependencies": {
     "vitest": "^4.1.10"

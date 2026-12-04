@@ -21,8 +21,8 @@ async function scan(folder, owner) {
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) specifier = node.moduleSpecifier.text
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && ts.isStringLiteral(node.arguments[0])) specifier = node.arguments[0].text
       if (owner === path.join(root, 'packages/score-core') && !file.endsWith('.test.ts')) {
-        if (specifier && !specifier.startsWith('.') && specifier !== '@m3n/notation' && specifier !== '@m3n/numbered-notation/layout')
-          errors.push(`${path.relative(root, file)}: 共用核心只能依赖领域模型及纯布局入口`)
+        if (specifier && !specifier.startsWith('.') && specifier !== '@m3n/notation')
+          errors.push(`${path.relative(root, file)}: 共用核心只能依赖领域模型`)
       }
       if (specifier) {
         const fail = reason => errors.push(`${path.relative(root, file)}: ${specifier}: ${reason}`)

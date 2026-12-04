@@ -23,7 +23,7 @@ export function rendererInputs() {
     .filter(file => /\.(ts|mts|mjs|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
   inputs.push('tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/subset-score-font.py', 'tools/prepare-staff-glyphs.py', 'tools/fonts/NotoSansCJKsc-Regular.otf')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
-  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts', 'packages/score-core/src/rendering.ts')
+  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts')
   return [...new Set(inputs)].sort()
 }
 

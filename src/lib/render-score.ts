@@ -1,11 +1,12 @@
-import type { ScoreSemantics, ScoreDocument } from '@m3n/notation'
+import { DEFAULT_PREFERRED_WIDTH, assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { scoreDisplayDocument } from './score-display-document'
-import { displaySpacing, layoutScore, prepareLayoutInput, selectScoreLayout, type NotationMode, type PreparedScoreLayout } from '@m3n/score-core/rendering'
+import { exactScoreWidthPolicy, scoreDisplaySpacing, selectBestWidth, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
 import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
+export type NotationMode = 'movable' | 'staff'
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
 export type ScoreRenderInput = {
   semantics?: ScoreSemantics
@@ -39,6 +40,40 @@ const yieldToPaint = () => new Promise<void>(resolve => {
   else setTimeout(resolve, 0)
 })
 
+// The browser supplies one scheduling and cancellation path for both notations.
+async function selectScoreLayout<Prepared>(adapter: {
+  measure(width: number, policy: Parameters<MeasureWidth>[1], onPrepared: (prepared: Prepared) => void): ReturnType<MeasureWidth>
+  prepare(width: number, policy: Parameters<PrepareWidthCandidate>[1], onPrepared: (prepared: Prepared) => void): ReturnType<PrepareWidthCandidate>
+}, signal?: AbortSignal) {
+  let current: Prepared | undefined
+  let winner: Prepared | undefined
+  const onPrepared = (prepared: Prepared) => { current = prepared }
+  const yieldForCandidate = async () => {
+    await yieldToBrowser()
+    signal?.throwIfAborted()
+  }
+  const { best } = await selectBestWidth(async (width, policy) => {
+    await yieldForCandidate()
+    return adapter.measure(width, policy, onPrepared)
+  }, {
+    signal, onBest: () => { winner = current }, prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: async (width, policy) => {
+      await yieldForCandidate()
+      const plan = await adapter.prepare(width, policy, onPrepared)
+      return { ...plan, complete: async completionPolicy => {
+        await yieldForCandidate()
+        return plan.complete(completionPolicy)
+      } }
+    },
+  })
+  return { width: best.width, prepared: winner }
+}
+
+function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged' | 'coreGap'>) {
+  const defaults = scoreDisplaySpacing(settings.notationMode === 'staff' ? 'staff' : 'numbered', settings.paged)
+  return { coreGap: settings.coreGap ?? defaults.coreGap }
+}
+
 type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'fontScope' | 'systemCjk' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers'>
 
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
@@ -49,7 +84,7 @@ async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings:
   const selection = await selectScoreLayout<import('@m3n/numbered-notation').PreparedNumberedNotationScore>({
     measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }).candidate,
     prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }),
-  }, yieldToBrowser, signal)
+  }, signal)
   return { ...selection, settings: taskSettings }
 }
 
@@ -64,7 +99,7 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
   const selection = await selectScoreLayout<Awaited<ReturnType<typeof import('@m3n/score-renderer/staff')['prepareStaffScore']>>>({
     measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
     prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
-  }, yieldToBrowser, signal)
+  }, signal)
   return { width: selection.width, task, render: selection.prepared }
 }
 
@@ -129,7 +164,9 @@ export async function renderScoreImage(scoreDocument: ScoreDocument, settings: S
 type ReaderPages = SVGSVGElement[] | string
 
 export async function renderScoreInto(target: HTMLElement, options: ScoreRenderInput) {
-  const input = prepareLayoutInput(options)
+  const semantics = options.semantics ?? prepareScoreSemantics(options.scoreDocument)
+  assertScoreSemantics(options.scoreDocument, semantics)
+  const input = { ...options, ...displaySpacing(options), semantics }
   const check = () => input.signal?.throwIfAborted()
   check()
   if (input.autoWidth) delete target.dataset.selectedWidth
@@ -143,43 +180,42 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
       ...input, onLoading: () => { check(); input.onPhase?.('loading-fonts') },
     })
   }
-  const { pages, width, message = '' } = await layoutScore<ScoreRenderInput, ReaderPages>(input, {
-    staff: {
-      async prepare() {
-        const [{ prepareStaffScore }] = await Promise.all([loadStaffResources(input.onPhase), fonts()])
-        return async (preferredWidth, autoWidth): Promise<PreparedScoreLayout<ReaderPages>> => {
-          const selection = autoWidth ? await selectStaffScoreLayout(input.scoreDocument, input, input.signal) : undefined
-          const width = selection?.width ?? preferredWidth
-          check()
-          const render = selection?.render ?? await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal, selection?.task)
-          return { pages: render(input.paged), width }
-        }
-      },
-    },
-    movable: {
-      async prepare() {
-        const [{ NumberedNotationScore, NumberedTextMeasurementCache }] = await Promise.all([
-          import('@m3n/numbered-notation'), fonts(),
-        ])
-        return async (preferredWidth, autoWidth): Promise<PreparedScoreLayout<ReaderPages>> => {
-          const textMeasurementCache = input.textMeasurementCache ?? new NumberedTextMeasurementCache()
-          const selection = autoWidth ? await selectNumberedScoreLayout(input.scoreDocument, { ...input, textMeasurementCache }, input.signal) : undefined
-          const width = selection?.width ?? preferredWidth
-          check()
-          const score = NumberedNotationScore.create(input.scoreDocument)
-          const prepared = selection?.prepared
-          const pages = prepared
-            ? input.paged ? prepared.renderPaged(input.coreGap) : prepared.renderContinuous(input.coreGap)
-            : score.render({ ...input, width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask })
-          const message = [...new Set(score.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；')
-          return { pages: pages.join(''), width, message }
-        }
-      },
-    },
-  }, () => {
-    input.onPhase?.('layout')
-    return yieldToPaint()
-  })
+  const preferredWidth = input.width ?? DEFAULT_PREFERRED_WIDTH
+  const autoWidth = input.autoWidth ?? false
+  let render: () => Promise<{ pages: ReaderPages; width: number; message?: string }>
+  if (input.notationMode === 'staff') {
+    const [{ prepareStaffScore }] = await Promise.all([loadStaffResources(input.onPhase), fonts()])
+    render = async () => {
+      const selection = autoWidth ? await selectStaffScoreLayout(input.scoreDocument, input, input.signal) : undefined
+      const width = selection?.width ?? preferredWidth
+      check()
+      const draw = selection?.render ?? await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal, selection?.task)
+      return { pages: draw(input.paged), width }
+    }
+  } else {
+    const [{ NumberedNotationScore, NumberedTextMeasurementCache }] = await Promise.all([
+      import('@m3n/numbered-notation'), fonts(),
+    ])
+    render = async () => {
+      const textMeasurementCache = input.textMeasurementCache ?? new NumberedTextMeasurementCache()
+      const selection = autoWidth ? await selectNumberedScoreLayout(input.scoreDocument, { ...input, textMeasurementCache }, input.signal) : undefined
+      const width = selection?.width ?? preferredWidth
+      check()
+      const score = NumberedNotationScore.create(input.scoreDocument)
+      const prepared = selection?.prepared
+      const pages = prepared
+        ? input.paged ? prepared.renderPaged(input.coreGap) : prepared.renderContinuous(input.coreGap)
+        : score.render({ ...input, width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask })
+      const message = [...new Set(score.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；')
+      return { pages: pages.join(''), width, message }
+    }
+  }
+  check()
+  input.onPhase?.('layout')
+  await yieldToPaint()
+  check()
+  const { pages, width, message = '' } = await render()
+  check()
 
   const restoreReading = preserveScoreReading(target, input.scoreDocument)
   if (typeof pages === 'string') target.innerHTML = pages
