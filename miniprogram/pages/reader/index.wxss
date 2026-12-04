@@ -2,12 +2,26 @@ page { background: #f5f6f0; color: #232629; }
 .reader-shell { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 .reader { width: 92%; max-width: 900px; margin: 14px auto; }
 .reader-title { margin: 0 0 16px; font-size: 22px; font-weight: 600; }
-.reader-header-controls { display: flex; align-items: center; gap: 10px; }
-.header-action { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 6px; color: #255647; font-size: 14px; }
+.reader-top { position: sticky; top: 0; z-index: 20; background: #f5f6f0; }
+.reading-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 640px; margin: 0 auto; padding: 8px 4% 10px; border-bottom: 1px solid #e2e6df; }
+.reading-action { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 10px; color: #255647; font-size: 14px; background: #e8eee7; }
 .control-icon { display: block; width: 22px; height: 22px; flex-shrink: 0; }
-.menu-action { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; color: #255647; font-size: 14px; }
-.menu-divider { height: 1px; background: #dfe5dd; margin: 6px 0; }
-.check { margin-left: auto; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 39; background: #172a2345; }
+.reading-sheet { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: 640px; margin: 0 auto; padding: 0 20px max(20px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #fafbf7; box-shadow: 0 -6px 40px #172a231a; }
+.sheet-heading { display: flex; align-items: center; justify-content: space-between; min-height: 64px; font-size: 18px; font-weight: 600; }
+.sheet-close { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: #255647; font-size: 14px; font-weight: 500; }
+.sheet-body { height: 356px; max-height: calc(100vh - 180px); }
+.setting-caption { margin: 4px 0 10px; color: #778378; font-size: 12px; }
+.mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #e9eee7; border-radius: 12px; }
+.mode-option { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; color: #61766a; font-size: 14px; }
+.mode-option.selected { background: #fff; color: #255647; box-shadow: 0 1px 4px #172a230d; }
+.reading-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0 24px; }
+.reading-option { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 52px; padding: 8px 10px; border: 1px solid #dfe5dc; border-radius: 12px; color: #61766a; font-size: 13px; }
+.reading-option.selected { border-color: #cfddcd; color: #255647; }
+.reading-option .control-icon { width: 18px; height: 18px; }
+.option-state { margin-left: auto; font-size: 11px; }
+.export-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
+.export-action { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; border: 1px solid #d2dcd0; border-radius: 12px; color: #255647; background: #fff; font-size: 14px; }
 .status { padding: 24px 0; }
 .status .mini-button { margin-top: 12px; }
 .score { display: block; width: 100%; background: #fff; border-radius: 4px; }
@@ -26,6 +40,6 @@ page { background: #f5f6f0; color: #232629; }
 .audio-status { font-size: 12px; color: #64756c; padding: 4px 6px; }
 .selected { background: #dcebe6; }
 .resume-follow { position: absolute; right: 0; bottom: calc(100% + 8px); padding: 8px 12px; background: #fffef9; border: 1px solid #d7dfd7; border-radius: 8px; font-size: 13px; }
-.immersive app-navigation { display: none; }
-.exit-immersive { position: fixed; z-index: 26; top: max(30px, env(safe-area-inset-top)); left: 4%; gap: 6px; background: #fffef9e6; }
-.immersive .reader { margin-top: 80px; }
+.immersive .reader-top { display: none; }
+.focus-bar { position: sticky; top: 0; z-index: 26; box-sizing: border-box; background: #f5f6f0; }
+.exit-immersive { display: flex; align-items: center; gap: 6px; min-height: 44px; width: 112px; padding-left: 16px; color: #255647; font-size: 13px; }

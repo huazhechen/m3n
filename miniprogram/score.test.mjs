@@ -193,6 +193,8 @@ test('native navigation returns to the library and reader, practice and lazy aud
       getMenuButtonBoundingClientRect: () => ({ top: 30, bottom: 62, left: 290 }),
       navigateBack: ({ delta }) => destinations.push(`back ${delta}`),
       reLaunch: ({ url }) => destinations.push(url),
+      navigateTo: ({ url }) => destinations.push('push ' + url),
+      redirectTo: ({ url }) => destinations.push('replace ' + url),
     },
   })
   const navigation = { data: { ...definition.data }, ...definition.methods, setData(value) { Object.assign(this.data, value) } }
@@ -204,6 +206,16 @@ test('native navigation returns to the library and reader, practice and lazy aud
   pages = [{ route: 'pages/reader/index' }]
   navigation.goHome()
   assert.deepEqual(destinations, ['back 1', '/pages/library/index'])
+  pages = [{ route: 'pages/library/index' }]
+  navigation.data.section = 'library'
+  navigation.openSection({ currentTarget: { dataset: { section: 'metronome' } } })
+  assert.equal(destinations.at(-1), 'push /pages/metronome/index')
+  pages.push({ route: 'pages/metronome/index' })
+  navigation.data.section = 'metronome'
+  navigation.openSection({ currentTarget: { dataset: { section: 'scales' } } })
+  assert.equal(destinations.at(-1), 'replace /pages/scales/index')
+  navigation.openSection({ currentTarget: { dataset: { section: 'library' } } })
+  assert.equal(destinations.at(-1), 'back 1')
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
   assert.deepEqual(config.pages, ['pages/library/index', 'pages/metronome/index', 'pages/scales/index'])
   assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }, { root: 'tone-piano', pages: [] }, { root: 'tone-instruments', pages: [] }])

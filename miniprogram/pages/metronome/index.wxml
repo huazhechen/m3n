@@ -1,6 +1,6 @@
-<app-navigation />
+<view class="tool-header"><app-navigation section="metronome" /></view>
 <view class="page metro">
-  <view aria-role="heading">节拍器</view>
+  <view class="tool-title" aria-role="heading">节拍器</view><view class="tool-description">选好速度，跟着节拍开始练习。</view>
   <view class="tempo-controls"><view class="step" data-step="-1" aria-label="速度减少 1 BPM" aria-disabled="{{bpm <= 10}}" bindtap="stepTempo" aria-role="button">−</view><view class="tempo">{{bpm}}<text> BPM</text></view><view class="step" data-step="1" aria-label="速度增加 1 BPM" aria-disabled="{{bpm >= 360}}" aria-role="button" bindtap="stepTempo">+</view></view>
   <slider min="10" max="360" value="{{bpm}}" activeColor="#255647" show-value bindchange="changeTempo" />
   <view class="meters"><view class="meter {{beats === item ? 'selected' : ''}}" wx:for="{{beatOptions}}" wx:key="*this" aria-pressed="{{beats === item}}" data-beats="{{item}}" bindtap="changeBeats" aria-role="button">{{item}} 拍</view></view>

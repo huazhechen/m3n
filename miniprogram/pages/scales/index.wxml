@@ -1,6 +1,6 @@
-<app-navigation />
+<view class="tool-header"><app-navigation section="scales" /></view>
 <view class="page scales">
-  <view class="section-title" aria-role="heading">半音阶口琴·音阶</view>
+  <view class="tool-title" aria-role="heading">半音阶口琴·音阶</view>
   <view class="selectors">
     <picker mode="selector" value="{{keyIndex}}" range="{{keys}}" bindchange="changeKey"><view class="select">{{keys[keyIndex]}} 大调　⌄</view></picker>
     <picker mode="selector" value="{{tuningIndex}}" range="{{tunings}}" range-key="label" bindchange="changeTuning"><view class="select">{{tunings[tuningIndex].label}}　⌄</view></picker>

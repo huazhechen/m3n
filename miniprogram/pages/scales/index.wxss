@@ -1,13 +1,16 @@
-.scales { padding-top: 25rpx; }
-.selectors { display: flex; gap: 16rpx; }
-.select { flex: 1; padding: 22rpx; border-radius: 14rpx; background: white; font-size: 27rpx; }
+.tool-header { position: sticky; top: 0; z-index: 20; }
+.scales { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 24px 20px 40px; }
+.tool-title { margin-bottom: 20px; color: #203d33; font-size: 24px; font-weight: 600; }
+.selectors { display: flex; gap: 10px; }
+.selectors picker { flex: 1; min-width: 0; }
+.select { flex: 1; padding: 14px 12px; border-radius: 12px; background: white; font-size: 15px; }
 .holes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10rpx; margin-top: 25rpx; }
-.hole { min-height: 138rpx; padding: 13rpx 5rpx; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border-radius: 12rpx; color: #244438; background: #e3ede7; font-size: 22rpx; }
-.hole text:first-child { font-size: 20rpx; color: #76817a; }
-.hole text:last-child { font-weight: 700; font-size: 27rpx; }
+.hole { min-height: 72px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border-radius: 12rpx; color: #244438; background: #e3ede7; font-size: 12px; }
+.hole text:first-child { font-size: 11px; color: #76817a; }
+.hole text:last-child { font-weight: 700; font-size: 15px; }
 .hole.draw { color: #405574; background: #e8edf5; }
 .hole.pressed { box-shadow: inset 0 0 0 3rpx #d47a58; }
-.section-title { margin: 36rpx 0 12rpx; color: #59645d; font-size: 25rpx; }
-.note-row, .transition { display: flex; gap: 16rpx; align-items: center; padding: 17rpx 10rpx; border-bottom: 1rpx solid #e4e2dc; font-size: 26rpx; }
-.degree { width: 64rpx; font-weight: 700; color: #255647; }
-.actions { margin-left: auto; color: #777e79; font-size: 21rpx; }
+.section-title { margin: 24px 0 10px; color: #59645d; font-size: 14px; }
+.note-row, .transition { display: flex; gap: 12px; align-items: center; padding: 12px 6px; border-bottom: 1rpx solid #e4e2dc; font-size: 14px; }
+.degree { width: 36px; flex-shrink: 0; font-weight: 700; color: #255647; }
+.actions { margin-left: auto; color: #777e79; font-size: 12px; }

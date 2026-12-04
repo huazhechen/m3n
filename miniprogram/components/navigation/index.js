@@ -1,26 +1,24 @@
 const build = require('../../shared/build-info')
 
 Component({
-  options: { multipleSlots: true },
-  properties: { menu: { type: String, value: '' } },
-  data: { open: false, top: 0, height: 44, right: 100, buildHash: build.hash },
+  properties: { section: { type: String, value: '' } },
+  data: { top: 0, height: 44, right: 100, buildHash: build.hash },
   lifetimes: {
     attached() { this.measure() },
   },
   pageLifetimes: {
-    hide() { this.setData({ open: false }) },
     resize() { this.measure() },
   },
   methods: {
-    toggle() { this.setData({ open: !this.data.open }) },
-    openTool(event) {
-      this.setData({ open: false })
-      wx.navigateTo({ url: '/pages/' + event.currentTarget.dataset.tool + '/index' })
-    },
-    async checkNetwork() {
-      this.setData({ open: false })
-      const result = await require('../../network-check').checkConnection()
-      wx.showModal({ title: result.ok ? 'request 连接成功' : 'request 连接失败', content: JSON.stringify(result), showCancel: false })
+    openSection(event) {
+      const section = event.currentTarget.dataset.section
+      if (!['library', 'metronome', 'scales'].includes(section) || section === this.data.section) return
+      if (section === 'library') { this.goHome(); return }
+      const pages = getCurrentPages()
+      const current = pages[pages.length - 1]?.route
+      const options = { url: '/pages/' + section + '/index' }
+      if (current === 'pages/metronome/index' || current === 'pages/scales/index') wx.redirectTo(options)
+      else wx.navigateTo(options)
     },
     measure() {
       try {

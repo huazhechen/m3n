@@ -21,6 +21,7 @@ const exparser = require('miniprogram-exparser')
 // properties so browser snapshots can supply their visual equivalents.
 const components = require('j-component')
 components.register({ id: 'image', tagName: 'wx-image', properties: { src: String }, template: '<slot/>' })
+components.register({ id: 'input', tagName: 'wx-input', properties: { value: String, placeholder: String }, template: '<slot/>' })
 components.register({ id: 'slider', tagName: 'wx-slider', properties: { min: Number, max: Number, value: Number }, template: '<slot/>' })
 // Exercise the actual WXML compiler, including nested loops and custom components.
 const renderTemplate = new Function(compiler.wxmlToJs(testRoot, { maxBuffer: 8 * 1024 * 1024 }))()
@@ -328,7 +329,7 @@ test('alphabetical index keeps every letter and favorites, fits short screens an
       for (const file of ['app.wxss', 'components/navigation/index.wxss', 'pages/library/index.wxss']) stylesheet(file)('')
       const tab = await browser.newPage({ viewport: { width: 390, height }, isMobile: true, hasTouch: true })
       try {
-        await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}wx-view,app-navigation{display:block}</style>' + document.head.innerHTML + page.dom.outerHTML)
+          await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}wx-view,app-navigation{display:block}</style>' + document.head.innerHTML + page.dom.outerHTML)
         await tab.locator('.library-header').evaluate(node => { node.style.height = '140px' })
         // Native IDs are selector metadata; the simulator omits them from its HTML DOM.
         assert.match(readFileSync(resolve(testRoot, 'pages/library/index.wxml'), 'utf8'), /class="group-heading" id="group-\{\{groupIndex\}\}"/)
@@ -391,33 +392,40 @@ test('reader exports its full score and preserves a local PNG for saving', async
   } finally { page.instance.onUnload(); page.detach() }
 })
 
-test('More menu exposes an actual request probe and reader settings', async () => {
+test('direct tool navigation and reading settings work without a More menu or network probe', async () => {
   for (const route of ['library', 'reader']) {
     const { page, sandbox } = route === 'reader' ? reader() : renderLibrary()
-    const requests = [], modals = []
-    sandbox.context.wx.request = options => {
-      requests.push(options.url)
-      options.success({ statusCode: 200, data: { scores: [] } })
-    }
-    sandbox.context.wx.showModal = options => modals.push(options)
+    sandbox.context.wx.request = () => assert.fail('built-in content must not make a request')
+    sandbox.context.wx.downloadFile = () => assert.fail('built-in content must not download')
     try {
+      sandbox.definitions.app.onLaunch()
       page.instance.onLoad(route === 'reader' ? { slug: 'exercise' } : undefined)
       if (route === 'reader') { page.instance.onReady(); await settleReader(page) }
       else await settle(page)
-      dispatch(page, '.nav-more')
-      assert.match(page.dom.textContent, /检查网络连接/)
-      if (route === 'reader') {
+      assert.equal(page.dom.querySelector('.nav-more'), null)
+      assert.doesNotMatch(page.dom.textContent, /检查网络|request/)
+      if (route === 'library') {
+        assert.equal(page.dom.querySelectorAll('.section-tab').length, 3)
+        dispatch(page, '[data-section="metronome"]')
+        dispatch(page, '[data-section="scales"]')
+        assert.deepEqual(sandbox.destinations, ['/pages/metronome/index', '/pages/scales/index'])
+      } else {
+        assert.equal(page.dom.querySelector('.reading-sheet'), null)
+        dispatch(page, '.reading-action:nth-child(2)')
+        assert.ok(page.dom.querySelector('.reading-sheet'))
         assert.match(page.dom.textContent, /导出 PNG/)
         dispatch(page, '[data-setting="dynamicsEnabled"]')
         assert.equal(page.instance.data.dynamicsEnabled, false)
+        dispatch(page, '[data-paged="false"]')
+        await settleReader(page)
+        assert.equal(page.instance.data.paged, false)
+        dispatch(page, '.sheet-close')
+        assert.equal(page.dom.querySelector('.reading-sheet'), null)
+        dispatch(page, '.reading-action:last-child')
+        assert.equal(page.instance.data.immersive, true)
+        dispatch(page, '.exit-immersive')
+        assert.equal(page.instance.data.immersive, false)
       }
-      const actions = [...page.dom.querySelectorAll('.nav-menu .menu-action')]
-      const probe = actions.find(node => node.textContent === '检查网络连接')
-      exparser.Event.dispatchEvent(probe.__wxElement, exparser.Event.create('tap', {}, { bubbles: true, composed: true }))
-      await simulate.sleep(0)
-      assert.deepEqual(requests, ['https://score.cheesefans.com/score-catalog.json'])
-      assert.equal(modals[0].title, 'request 连接成功')
-      assert.equal(JSON.parse(modals[0].content).statusCode, 200)
     } finally { page.instance.onUnload?.(); page.detach() }
   }
 })
@@ -454,21 +462,26 @@ test('compiled native styles keep navigation and controls within mobile widths; 
   mkdirSync(output, { recursive: true })
   try {
     for (const width of [320, 390, 768]) {
-      for (const route of ['library', 'reader']) {
-        const { page, sandbox } = route === 'reader' ? reader() : renderLibrary()
+      for (const route of ['library', 'reader', 'metronome', 'scales']) {
+        const { page, sandbox } = route === 'reader' ? reader() : renderLibrary({ route, globals: { WXWebAssembly: {
+          Memory: WebAssembly.Memory, Table: WebAssembly.Table,
+          instantiate: (file, imports) => WebAssembly.instantiate(readFileSync(resolve(testRoot, file)), imports),
+        } } })
         if (route === 'library') sandbox.scores.forEach((score, index) => Object.assign(score, {
           keySignature: 'C', timeSignature: '4/4', tempo: 120, hasLyrics: true, hasBass: true,
           composer: index % 2 ? '合成练习的作者说明，用于检查长文本不会撑开卡片' : '',
         }))
         const tab = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
         try {
-          sandbox.context.wx.getWindowInfo = () => ({ statusBarHeight: 24, windowWidth: width })
-          sandbox.context.wx.getMenuButtonBoundingClientRect = () => ({ top: 30, bottom: 62, left: width - 100 })
+          const statusTop = width === 320 ? 44 : 24
+          sandbox.context.wx.getWindowInfo = () => ({ statusBarHeight: statusTop, windowWidth: width })
+          sandbox.context.wx.getMenuButtonBoundingClientRect = () => ({ top: statusTop + 6, bottom: statusTop + 38, left: width - 100 })
           const navigation = exparser.Element.getMethodCaller(page.dom.querySelector('app-navigation').__wxElement)
           navigation.measure()
           page.instance.onLoad(route === 'reader' ? { slug: 'exercise' } : undefined)
           if (route === 'library') await settle(page)
-          else { page.instance.onReady(); await settleReader(page); page.instance.setData({ pageCount: 2 }) }
+          else if (route === 'reader') { page.instance.onReady(); await settleReader(page); page.instance.setData({ pageCount: 2 }) }
+          else await simulate.sleep(0)
           document.head.innerHTML = ''
           Object.defineProperty(dom.window.screen, 'width', { configurable: true, value: width })
           const stylesheet = new Function('window', 'document', 'navigator', css)(dom.window, document, dom.window.navigator)
@@ -479,18 +492,24 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           }
           // Native elements supply these base display/button rules in WeChat.
           // The audit applies the official compiled project CSS above them.
-          const baseline = 'body{margin:0;background:#f6f4ef;color:#172a23;font-family:sans-serif}wx-view,app-navigation,wx-scroll-view{display:block}wx-button{display:block;width:184px;margin:0 auto;padding:0 14px;box-sizing:border-box;line-height:2.55555556;font-size:18px;text-align:center;background:#f8f8f8;border-radius:5px}wx-image{display:inline-block}wx-input{display:block}wx-canvas{display:block}input[type=range]{accent-color:#255647;height:20px;padding:0}'
+          const baseline = 'body{margin:0;background:#f6f4ef;color:#172a23;font-family:sans-serif}wx-view,app-navigation,wx-scroll-view{display:block}wx-button{display:block;width:184px;margin:0 auto;padding:0 14px;box-sizing:border-box;line-height:2.55555556;font-size:18px;text-align:center;background:#f8f8f8;border-radius:5px}wx-scroll-view{overflow-y:auto}wx-image{display:inline-block}wx-input{display:block}wx-canvas{display:block}input[type=range]{accent-color:#255647;height:20px;padding:0}'
           for (const node of page.dom.querySelectorAll('wx-image')) {
             const { src } = exparser.Element.getMethodCaller(node.__wxElement).data
             assert.ok(src, 'every rendered image has a source')
             node.setAttribute('src', src)
+          }
+          for (const node of page.dom.querySelectorAll('wx-input,wx-slider')) {
+            const data = exparser.Element.getMethodCaller(node.__wxElement).data
+            for (const [name, value] of Object.entries(data)) node.setAttribute(name, String(value))
           }
           const markup = page.dom.outerHTML.replace(/src="\/pages\/library\/brand-icon.png"/g,
             'src="data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64') + '"')
              .replace(/src="\/icons\/([^"]+)"/g, (_match, file) => 'src="data:image/png;base64,' + readFileSync(resolve(testRoot, 'icons', file)).toString('base64') + '"')
             .replace(/<wx-image\b/g, '<img').replace(/<\/wx-image>/g, '')
             .replace(/<wx-slider([^>]*)><\/wx-slider>/g, '<input type="range"$1 aria-label="播放位置"/>')
-          await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + baseline + '</style>' + document.head.innerHTML + markup)
+            .replace(/<wx-input([^>]*)><\/wx-input>/g, '<input type="text"$1/>')
+          const capsule = '<div class="native-capsule" style="position:fixed;z-index:100;top:' + (statusTop + 6) + 'px;right:7px;width:87px;height:32px;box-sizing:border-box;border:1px solid #ccc;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:12px;font:16px sans-serif;background:#f5f6f0"><span>•••</span><span style="border-left:1px solid #ccc;padding-left:10px">⊙</span></div>'
+          await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + baseline + '</style>' + document.head.innerHTML + markup + capsule)
           await tab.locator('.brand').evaluate((node, src) => { node.src = src }, 'data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64'))
           const boxes = await tab.evaluate(() => {
             const box = selector => {
@@ -498,7 +517,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom }
             }
             return { home: box('.home'), bar: box('.bar'),
-              controls: [...document.querySelectorAll('.header-action,.view-toggle')].map(node => {
+              controls: [...document.querySelectorAll('.reading-action,.view-toggle')].map(node => {
                 const rect = node.getBoundingClientRect()
                 return { x: rect.x, right: rect.right, height: rect.height }
               }), scrollWidth: document.documentElement.scrollWidth }
@@ -514,7 +533,23 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           for (const control of boxes.controls) {
             assert.ok(control.height >= 44 && control.height <= 48)
             assert.ok(control.x >= 0 && control.right <= width)
-            assert.ok(control.right - control.x < 100, 'controls do not inherit the native 184px button width')
+            assert.ok(control.right - control.x < 210, 'controls fit the three-column action bar')
+          }
+          assert.ok(await tab.evaluate(() => {
+            const capsule = document.querySelector('.native-capsule').getBoundingClientRect()
+            const overlaps = rect => rect.left < capsule.right && rect.right > capsule.left && rect.top < capsule.bottom && rect.bottom > capsule.top
+            return [...document.querySelectorAll('.home,.build-hash,.section-tab,.reading-action')].every(node => !overlaps(node.getBoundingClientRect()))
+          }), route + ' leaves native capsule unobstructed')
+          assert.equal(await tab.locator('.nav-more,.nav-menu').count(), 0)
+          if (route !== 'reader') {
+            assert.equal(await tab.locator('.section-tab').count(), 3)
+            assert.ok(await tab.evaluate(() => {
+              const bar = document.querySelector('.bar').getBoundingClientRect()
+              return [...document.querySelectorAll('.section-tab')].every(node => {
+                const rect = node.getBoundingClientRect()
+                return rect.top >= bar.bottom && rect.height >= 44
+              })
+            }), 'tools live in their own row below the native header')
           }
           if (route === 'reader') assert.ok(await tab.evaluate(() => {
             return ['.pagination'].every(selector => {
@@ -650,10 +685,44 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               assert.ok(result.ink > 100, notation + ' renders visible ink with real Canvas and fonts')
               await tab.screenshot({ path: resolve(output, `${route}-${notation}-${width}.png`), fullPage: true })
             }
+            // Open the actual WXML sheet, then audit its compiled layout in the browser.
+            page.instance.toggleReadingSettings()
+            await simulate.sleep(0)
+            for (const node of page.dom.querySelectorAll('wx-image')) {
+              const { src } = exparser.Element.getMethodCaller(node.__wxElement).data
+              node.setAttribute('src', 'data:image/png;base64,' + readFileSync(resolve(testRoot, src.slice(1))).toString('base64'))
+            }
+            const sheet = page.dom.querySelector('.reading-sheet').outerHTML.replace(/<wx-image\b/g, '<img').replace(/<\/wx-image>/g, '')
+            await tab.evaluate(html => document.body.insertAdjacentHTML('beforeend', '<div class="sheet-backdrop"></div>' + html), sheet)
+            assert.ok(await tab.evaluate(() => {
+              const rect = document.querySelector('.reading-sheet').getBoundingClientRect()
+              return rect.left >= 0 && rect.right <= innerWidth && rect.top > 62 && rect.bottom <= innerHeight
+                && [...document.querySelectorAll('.reading-option,.mode-option,.export-action,.sheet-close')].every(node => {
+                  const box = node.getBoundingClientRect()
+                  return box.width >= 44 && box.height >= 44 && box.left >= rect.left && box.right <= rect.right && box.bottom <= rect.bottom
+                })
+            }), 'reading settings and export remain usable on a small screen')
+            await tab.screenshot({ path: resolve(output, `reader-settings-${width}.png`) })
+            if (width === 320) {
+              await tab.setViewportSize({ width, height: 390 })
+              assert.ok(await tab.evaluate(() => {
+                const panel = document.querySelector('.reading-sheet').getBoundingClientRect()
+                const body = document.querySelector('.sheet-body').getBoundingClientRect()
+                const capsule = document.querySelector('.native-capsule').getBoundingClientRect()
+                return panel.top >= capsule.bottom && body.height > 0 && panel.bottom <= innerHeight
+              }), 'short-screen settings scroll within the safe area')
+              await tab.locator('.sheet-body').evaluate(node => { node.scrollTop = node.scrollHeight })
+              assert.ok(await tab.locator('.export-action').evaluate(node => {
+                const rect = node.getBoundingClientRect()
+                const body = document.querySelector('.sheet-body').getBoundingClientRect()
+                return rect.top >= body.top && rect.bottom <= body.bottom
+              }), 'export remains reachable by scrolling on a short screen')
+              await tab.screenshot({ path: resolve(output, 'reader-settings-short.png') })
+            }
           } else {
             await tab.screenshot({ path: resolve(output, `${route}-${width}.png`), fullPage: true })
           }
-        } finally { if (route === 'reader') page.instance.onUnload(); page.detach(); await tab.close() }
+        } finally { page.instance.onUnload?.(); page.detach(); await tab.close() }
       }
     }
   } finally { await browser.close() }

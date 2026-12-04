@@ -1,11 +1,11 @@
-.metro { padding: 86rpx 34rpx; text-align: center; }
-.tempo { color: #203d33; font-size: 100rpx; font-weight: 600; }
-.tempo text { font-size: 30rpx; font-weight: 400; }
-.beat-picker { display: flex; justify-content: space-between; margin: 54rpx 8rpx; font-size: 28rpx; }
-.beat-dots { display: flex; justify-content: center; gap: 22rpx; min-height: 34rpx; margin: 62rpx 0; }
-.dot { width: 24rpx; height: 24rpx; border-radius: 50%; background: #ccd3ce; }
-.dot.active { background: #da754e; transform: scale(1.25); }
-.toggle { width: 100%; color: white; background: #255647; border-radius: 20rpx; padding: 15rpx; }
+.tool-header { position: sticky; top: 0; z-index: 20; }
+.metro { box-sizing: border-box; max-width: 620px; margin: 0 auto; padding: 24px 20px 40px; text-align: center; }
+.tool-title { font-size: 24px; font-weight: 600; color: #203d33; }
+.tool-description { margin: 8px 0 28px; font-size: 13px; color: #778378; }
+.tempo { color: #203d33; font-size: 64px; font-weight: 600; }
+.tempo text { font-size: 16px; font-weight: 400; }
+.beat-dots { display: flex; justify-content: center; gap: 10px; min-height: 44px; margin: 28px 0; }
+.toggle { width: 100%; color: white; background: #255647; border-radius: 12px; padding: 14px; min-height: 50px; }
 
 .tempo-controls, .meters { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .step, .meter, .beat { min-width: 44px; min-height: 44px; margin: 0; color: #255647; font-size: 16px; }

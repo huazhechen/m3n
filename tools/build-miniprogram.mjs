@@ -11,7 +11,7 @@ const source = resolve(root, 'miniprogram')
 const output = resolve(source, 'dist')
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
-for (const entry of ['app.js', 'network-check.js', 'app.json', 'app.wxss', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
+for (const entry of ['app.js', 'app.json', 'app.wxss', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
 // Stamp the actual source revision into the native UI, including local edits.

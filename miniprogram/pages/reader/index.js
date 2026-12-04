@@ -5,7 +5,7 @@ const clockLabel = seconds => {
 
 Page({
   data: {
-    fontsReady: false, playbackSettings: false, immersive: false, follow: true, followDetached: false, progress: 0, bpm: 120, transpose: 0, metronome: false,
+    safeTop: 24, readingSettings: false, fontsReady: false, playbackSettings: false, immersive: false, follow: true, followDetached: false, progress: 0, bpm: 120, transpose: 0, metronome: false,
     title: '乐谱', notation: 'staff', paged: true, keepAwake: true, wakeSupported: false, dynamicsEnabled: true, measureNumbers: false, showLyrics: true, hasLyrics: false, loading: true, error: '', pageIndex: 0, pageCount: 0,
     tones: [], toneIndex: 1, toneLabel: '钢琴', audioError: '',
     canvasHeight: 1, playing: false, starting: false, exporting: false, position: '', duration: '',
@@ -13,6 +13,10 @@ Page({
   onLoad({ slug }) {
     this.slug = slug
     this.visible = true
+    try {
+      const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+      this.setData({ safeTop: Math.max(24, info.statusBarHeight || 0) })
+    } catch { /* Retain a safe top inset on older clients. */ }
     this.initializeSettings()
   },
   initializeSettings() {
@@ -85,7 +89,6 @@ Page({
     this.cancelLayout?.()
     this.player?.destroy()
     this.playbackScore?.destroy()
-
   },
   chooseNotation(event) {
     const notation = event.currentTarget.dataset.notation
@@ -182,7 +185,6 @@ Page({
   releaseKeepAwake() {
     if (this.data.wakeSupported) wx.setKeepScreenOn({ keepScreenOn: false })
   },
-  goHome() { wx.reLaunch({ url: '/pages/library/index' }) },
   previousPage() { if (!this.data.loading) { this.setData({ followDetached: true }); this.showPage(this.data.pageIndex - 1) } },
   nextPage() { if (!this.data.loading) { this.setData({ followDetached: true }); this.showPage(this.data.pageIndex + 1) } },
   pause() {
@@ -245,8 +247,14 @@ Page({
       if (!this.closed && this.playRequest === request) this.setData({ playing, starting: false })
     } catch (error) { this.playbackFailed(error, request, player) }
   },
-  togglePlaybackSettings() { this.setData({ playbackSettings: !this.data.playbackSettings }) },
-  toggleImmersive() { this.setData({ immersive: !this.data.immersive }) },
+  toggleReadingSettings() { this.setData({ readingSettings: !this.data.readingSettings, playbackSettings: false }) },
+  closeReadingSettings() { this.setData({ readingSettings: false }) },
+  chooseReadingMode(event) {
+    const paged = String(event.currentTarget.dataset.paged) === 'true'
+    if (paged !== this.data.paged) this.toggleReadingSetting({ currentTarget: { dataset: { setting: 'paged' } } })
+  },
+  togglePlaybackSettings() { this.setData({ playbackSettings: !this.data.playbackSettings, readingSettings: false }) },
+  toggleImmersive() { this.setData({ immersive: !this.data.immersive, readingSettings: false, playbackSettings: false }) },
   changeTempo(event) {
     const value = Number(event.detail.value)
     if (!Number.isFinite(value)) return
