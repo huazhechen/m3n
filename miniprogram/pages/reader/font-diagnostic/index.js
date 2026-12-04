@@ -15,9 +15,9 @@ Page({
       coldStart = app.globalData.fontDiagnosticColdStart === true
       app.globalData.fontDiagnosticColdStart = false
     } catch {}
-    this.append('字体诊断 v1；构建 ' + build.hash)
+    this.append('字体诊断 v2；构建 ' + build.hash)
     this.append(coldStart ? '启动：独立冷启动，App 未提前注册字体' : '启动：当前会话，可能已有字体缓存；可选择“下次启动独立诊断”作对照')
-    this.append('实验仅含原生 Canvas 与包内字体；不加载谱源、解析器或排版器')
+    this.append('实验仅含微信字体接口、原生 Canvas 与包内数据；不加载谱源、解析器或排版器')
     this.createSelectorQuery().select('#font-diagnostic').fields({ node: true, size: true }).exec(async ([display]) => {
       if (this.closed) return
       if (!display?.node) { this.setData({ status: '无法获取诊断画布' }); return }

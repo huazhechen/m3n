@@ -13,6 +13,7 @@ declare const wx: {
 type DiagnosticCanvas = { width: number; height: number; getContext(type: '2d'): CanvasRenderingContext2D }
 type Observer = { log(line: string): void; cancelled(): boolean }
 type Face = ReturnType<typeof miniFontSources>[number]
+type Registration = { raw: boolean; global?: boolean; scopes?: string[]; mime?: string; invalid?: boolean; descriptors?: boolean }
 const musicText = ['\ue050', '\ue0a2']
 const latinText = ['iiii', 'WWWW']
 
@@ -60,9 +61,9 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
   const context = canvas.getContext('2d')
   log('Canvas', { width: canvas.width, height: canvas.height, context: context?.constructor?.name,
     measureText: typeof context?.measureText, fillText: typeof context?.fillText, getImageData: typeof context?.getImageData })
-  function widths(family: string, texts: string[], weight = '') {
+  function widths(family: string, texts: string[], weight = '', quoted = true) {
     context.font = '10px sans-serif'
-    const requested = `${weight ? weight + ' ' : ''}100px "${family}"`
+    const requested = `${weight ? weight + ' ' : ''}100px ${quoted ? '"' + family + '"' : family}`
     context.font = requested
     return { requested, selected: context.font, values: texts.map(text => Number(context.measureText(text).width.toFixed(3))) }
   }
@@ -70,8 +71,11 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
     check()
     const saved = context.font
     try {
-      log(stage, { music: widths(family, musicText), canonicalMusic: family === music.family ? undefined : widths(music.family, musicText),
+      const measured = widths(family, musicText)
+      const unquoted = widths(family, musicText, '', false)
+      log(stage, { music: measured, unquotedMusic: unquoted, canonicalMusic: family === music.family ? undefined : widths(music.family, musicText),
         latin: widths(latin.family, latinText, '500'), selectedFamilyLatin: widths(family, latinText, '500'), expectedMusic: [67.1, 42.2] })
+      return { quoted: measured.values, unquoted: unquoted.values }
     } finally { context.font = saved }
   }
   function pixels(stage: string, family: string) {
@@ -106,59 +110,64 @@ export async function runFontDiagnostics(canvas: DiagnosticCanvas, observer: Obs
   function source(face: Face, mime?: string) {
     return mime ? `data:${mime};base64,` + face.data.slice(face.data.indexOf(',') + 1) : face.data
   }
-  async function register(label: string, face: Face, family: string, mime?: string, desc = false) {
+  const results: { stage: string; callback: string; quoted: number[]; unquoted: number[]; verified: boolean }[] = []
+  async function register(label: string, face: Face, family: string, settings: Registration) {
     check()
-    const data = source(face, mime)
-    const options = { family, source: 'url("' + data + '")', global: true, scopes: ['native'],
-      ...(desc ? { desc: { style: 'normal', weight: face.weight } } : {}) }
-    log(label + ' 请求', { ...options, source: data.slice(0, data.indexOf(',')), sourceChars: options.source.length, bytesFrom: face.family })
-    await new Promise<void>(resolve => {
+    const data = settings.invalid ? 'data:font/ttf;base64,AAEAAA==' : source(face, settings.mime)
+    const options = { family, source: settings.raw ? data : 'url("' + data + '")',
+      ...(settings.global === undefined ? {} : { global: settings.global }),
+      ...(settings.scopes === undefined ? {} : { scopes: settings.scopes }),
+      ...(settings.descriptors ? { desc: { style: 'normal', weight: face.weight } } : {}) }
+    log(label + ' 请求', { ...options, source: data.slice(0, data.indexOf(',')), sourceSyntax: settings.raw ? '原始DataURL' : 'url("DataURL")',
+      sourceChars: options.source.length, bytesFrom: settings.invalid ? '故意截断为4字节的无效TTF' : face.family })
+    const callback = await new Promise<string>(resolve => {
       let done = false
-      const finish = () => { if (!done) { done = true; clearTimeout(timeout); resolve() } }
-      const timeout = setTimeout(() => { log(label + ' 超时', '2500ms，继续观察实际字宽'); finish() }, 2500)
+      const finish = (status: string) => { if (!done) { done = true; clearTimeout(timeout); resolve(status) } }
+      const timeout = setTimeout(() => { log(label + ' 超时', '2500ms，继续观察实际字宽'); finish('timeout') }, 2500)
       try {
         wx.loadFontFace({ ...options,
-          success: (result: unknown) => { log(label + ' success', result); finish() },
-          fail: (result: unknown) => { log(label + ' fail', result); finish() },
+          success: (result: unknown) => { log(label + ' success', result); finish('success') },
+          fail: (result: unknown) => { log(label + ' fail', result); finish('fail') },
           complete: (result: unknown) => log(label + ' complete', result),
         })
-      } catch (error) { log(label + ' throw', String(error)); finish() }
+      } catch (error) { log(label + ' throw', String(error)); finish('throw') }
     })
     check()
     sample(label + ' 回调后立即', family)
     await wait(100)
     sample(label + ' 回调后100ms', family)
     await wait(500)
-    sample(label + ' 回调后600ms', family)
+    const measured = sample(label + ' 回调后600ms', family)
+    const matches = (values: number[]) => values.every((value, index) => Math.abs(value - [67.1, 42.2][index]!) < 1)
+    results.push({ stage: label, callback, ...measured, verified: !settings.invalid && face === music && (matches(measured.quoted) || matches(measured.unquoted)) })
     pixels(label, family)
   }
   sample('S0 尚未调用诊断注册')
   log('S0 系统字体对照', ['sans-serif', 'serif', 'monospace'].map(family => ({ family, music: widths(family, musicText).values, latin: widths(family, latinText).values })))
   pixels('S0', music.family)
-  // Cold-start sequence contains exactly one font until S2. No application registries run here.
-  await register('S1 单独Bravura/无desc/原始DataURL', music, music.family)
-  const alias = 'M3NProbeMusic'
-  await register('S2 相同来源/新字族(检查来源缓存)', music, alias)
-  await register('S3 新来源font/ttf/新字族', music, alias + 'Ttf', 'font/ttf')
-  await register('S4a Barlow先注册', latin, 'M3NLatinFirst', 'application/octet-stream', true)
-  await register('S4b Bravura后注册', music, 'M3NMusicSecond', 'application/octet-stream', true)
-  // Reverse order uses a different source string to avoid the prior source's deduplication.
-  await register('S5a Bravura先注册', music, 'M3NMusicFirst', 'application/font-sfnt', true)
-  await register('S5b Barlow后注册', latin, 'M3NLatinSecond', 'application/font-sfnt', true)
-  sample('S5c 加载Barlow后再查Bravura', 'M3NMusicFirst')
-  pixels('S5c', 'M3NMusicFirst')
-  log('S5d Barlow别名字宽', ['M3NLatinFirst', 'M3NLatinSecond'].map(family => widths(family, latinText, '500')))
+  log('实验说明', 'T1先尝试原始DataURL和页面局部注册；T2仅改变url包装；全程复用相同字族与字节，避免别名缓存混淆。首次字宽通过后，后续可能复用已生效字体，不能据此判断各配置均有效。')
+  await register('T1 单独Bravura/原始DataURL/页面局部/native', music, music.family, { raw: true, global: false, scopes: ['native'] })
+  await register('T2 同字节/url包装/页面局部/native', music, music.family, { raw: false, global: false, scopes: ['native'] })
+  await register('T3 原始DataURL/页面局部/默认scopes', music, music.family, { raw: true, global: false })
+  await register('T4 原始DataURL/global=true/native(页面调用对照)', music, music.family, { raw: true, global: true, scopes: ['native'] })
+  await register('T5 原始DataURL/页面局部/webview+native', music, music.family, { raw: true, global: false, scopes: ['webview', 'native'] })
+  await register('T6 font/ttf原始DataURL/页面局部/native', music, music.family, { raw: true, global: false, scopes: ['native'], mime: 'font/ttf' })
+  await register('T7 Barlow原始DataURL/页面局部/native', latin, latin.family, { raw: true, global: false, scopes: ['native'], descriptors: true })
+  await register('C1 无效TTF/native负对照', music, 'M3NInvalidControl', { raw: true, global: false, scopes: ['native'], invalid: true })
+  await register('C2 无效TTF/webview负对照', music, 'M3NInvalidControl', { raw: true, global: false, scopes: ['webview'], invalid: true })
   // A fresh backing store and an independent native context separate registration from context caching.
   canvas.width = 641
   canvas.width = 640
-  sample('S6 重置画布后', 'M3NMusicFirst')
+  sample('T8 重置画布后')
   if (wx.createOffscreenCanvas) {
     try {
       const offscreen = wx.createOffscreenCanvas({ type: '2d', width: 320, height: 220 }).getContext('2d')
-      offscreen.font = '100px "M3NMusicFirst"'
-      log('S7 独立离屏Canvas', { font: offscreen.font, music: musicText.map(text => offscreen.measureText(text).width) })
-    } catch (error) { log('S7 离屏Canvas不可用', String(error)) }
-  } else log('S7 离屏Canvas接口不可用')
-  pixels('S8 最终画面', 'M3NMusicFirst')
-  log('完成', 'success不代表字宽或像素成功；S1前仅Bravura；S4/S5比较顺序；S6/S7比较Canvas缓存')
+      offscreen.font = '100px "Bravura"'
+      log('T9 独立离屏Canvas', { font: offscreen.font, music: musicText.map(text => offscreen.measureText(text).width) })
+    } catch (error) { log('T9 离屏Canvas不可用', String(error)) }
+  } else log('T9 离屏Canvas接口不可用')
+  pixels('T10 最终画面', music.family)
+  log('结果汇总', results)
+  log('首次字宽通过', results.find(result => result.verified)?.stage ?? '全部未通过')
+  log('完成', 'C1/C2故意传无效TTF，用于对照回调可信度；它们返回失败属于正常结果，不影响乐谱。global=true页面调用仅作对照，不能替代App注册验证。')
 }
