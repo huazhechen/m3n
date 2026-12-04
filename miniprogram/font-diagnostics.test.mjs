@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
 import { testTextMetrics } from './test-font-metrics.mjs'
 
-function diagnosticSandbox({ api = 'none', invalidReturn = false, corrupt = false } = {}) {
-  const requests = [], logs = [], acquired = [], invocations = [], files = new Map(), globalFonts = new Set()
+function diagnosticSandbox({ broken = false, fail = false } = {}) {
+  const requests = [], logs = [], acquired = [], registered = new Set()
   let cancelled = false
   const sandbox = createSandbox(testRoot, { route: 'reader', globals: {
     setTimeout: callback => setTimeout(callback, 0), clearTimeout,
@@ -13,44 +13,30 @@ function diagnosticSandbox({ api = 'none', invalidReturn = false, corrupt = fals
       getAppBaseInfo: () => ({ SDKVersion: '3.18.2', version: '8.0.80' }),
       getDeviceInfo: () => ({ platform: 'android', model: 'fixture', deviceId: 'must-not-log' }),
       getWindowInfo: () => ({ pixelRatio: 2 }),
-      loadFontFace(options) { requests.push(options); options.success({ status: 'loaded' }) },
-      canIUse: () => false, // Property availability, not canIUse alone, controls probing.
-      env: { USER_DATA_PATH: 'wxfile://usr' },
-      getFileSystemManager: () => ({
-        writeFileSync(path, value, encoding) { assert.equal(encoding, 'base64'); files.set(path, Buffer.from(value, encoding)) },
-        readFileSync(path) { return Uint8Array.from(corrupt ? [0] : files.get(path)).buffer },
-      }),
+      downloadFile() { assert.fail('must not download fonts through downloadFile') },
+      request() { assert.fail('must not request fonts through wx.request') },
+      loadFontFace(options) {
+        requests.push(options)
+        if (fail) options.fail({ errMsg: 'loadFontFace:fail url not in domain list' })
+        else { registered.add(options.family); options.success({ status: 'loaded' }) }
+      },
     },
   } })
-  if (api === 'global') sandbox.context.wx.loadFont = path => {
-    assert.equal(acquired.length, 2)
-    assert.ok(files.has(path))
-    invocations.push('global'); globalFonts.add('NativeReturnedMusic')
-    return invalidReturn ? null : 'NativeReturnedMusic'
-  }
   const acquire = async kind => {
+    assert.equal(requests.length, 2, 'wait for both registrations before creating contexts')
     acquired.push(kind)
-    const localFonts = new Set()
     const context = {
       font: '', scale() {}, clearRect() {}, fillText() {},
       measureText(text) {
         const family = this.font.match(/"([^"\\]+)"/)?.[1]
-        return localFonts.has(family) || globalFonts.has(family) ? testTextMetrics(text, '100px Bravura') : { width: 60 }
+        return !broken && registered.has(family) ? testTextMetrics(text, this.font) : { width: 60 }
       },
       getImageData() { return { data: new Uint8ClampedArray(4) } },
     }
-    const canvas = { width: 1, height: 1, getContext: () => context }
-    if (api === 'canvas') canvas.loadFont = path => {
-      assert.ok(canvas.width > 1 && canvas.height > 1, 'set backing dimensions before registration')
-      assert.equal(acquired.length, 2)
-      assert.ok(files.has(path))
-      invocations.push(kind); localFonts.add('NativeReturnedMusic')
-      return invalidReturn ? null : 'NativeReturnedMusic'
-    }
-    return canvas
+    return { width: 1, height: 1, getContext: () => context }
   }
   const observer = { log: line => logs.push(line), cancelled: () => cancelled }
-  return { sandbox, requests, logs, acquire, acquired, files, invocations, observer, cancel() { cancelled = true } }
+  return { sandbox, requests, logs, acquire, acquired, observer, cancel() { cancelled = true } }
 }
 
 test('direct diagnostic startup leaves all font registration to the minimal experiment', () => {
@@ -82,63 +68,48 @@ test('one-shot cold diagnostic launch skips app fonts and redirects the home pag
   assert.equal(app.globalData.fontDiagnosticColdStart, false, 'cold diagnostics are not sticky across later launches')
 })
 
-test('absent direct-font APIs produce a short capability report without file writes or loadFontFace', async () => {
+test('HTTPS diagnostics register only first-party URLs directly and measure both native contexts', async () => {
   const state = diagnosticSandbox()
   await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
-  const report = state.logs.join('\n')
   assert.deepEqual(state.acquired, ['page', 'component'])
-  assert.equal(state.requests.length, 0)
-  assert.equal(state.files.size, 0)
-  assert.match(report, /"canvas.loadFont":"undefined"/)
-  assert.match(report, /"wx.loadFont":"undefined"/)
-  assert.match(report, /此设备未暴露/)
-  assert.ok(!report.includes('must-not-log') && !report.includes('AAEAAA'))
-  assert.ok(report.length < 1500)
-  assert.ok(!state.sandbox.loaded.some(path => /\/(rendering|score|library|fonts)\.js$/.test(path)))
+  assert.equal(state.requests.length, 2)
+  for (const request of state.requests) {
+    assert.match(request.source, /^url\("https:\/\/score\.cheesefans\.com\/fonts\/[A-Za-z-]+\.ttf\?v=[0-9a-f]+"\)$/)
+    assert.equal(request.scopes.join(','), 'webview,native')
+    assert.equal(request.global, undefined, 'register in the page under test')
+  }
+  assert.equal(state.logs.filter(line => line.includes('"musicPass":true')).length, 2)
+  assert.match(state.logs.join('\n'), /"music":\[67.1,42.2\]/)
+  assert.ok(!state.logs.join('\n').includes('must-not-log'))
+  assert.ok(state.logs.join('\n').length < 4000)
+  assert.ok(!state.sandbox.loaded.some(path => /\/(rendering|score|library)\.js$/.test(path)))
 })
 
-for (const api of ['canvas', 'global']) {
-  test(`${api} direct font registration uses verified local bytes and the returned family`, async () => {
-    const state = diagnosticSandbox({ api })
-    await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
-    const report = state.logs.join('\n')
-    assert.equal(state.requests.length, 0, 'do not repeat loadFontFace')
-    assert.equal(state.files.size, 1)
-    assert.deepEqual([...state.files.values()][0], readFileSync(new URL('./fixtures/M3NProbeTiny.ttf', import.meta.url)))
-    assert.match(report, /"bytesMatch":true/)
-    assert.match(report, /"family":"NativeReturnedMusic"/)
-    assert.match(report, /"widths":\[67.1,42.2\]/)
-    assert.match(report, /"widthPass":true/)
-    assert.match(report, /停止后续候选/)
-    assert.equal(state.invocations.length, 1, 'stop at first success rather than credit cached fonts to later APIs')
-  })
-}
-
-test('null direct-font return is never replaced with a guessed family', async () => {
-  const state = diagnosticSandbox({ api: 'canvas', invalidReturn: true })
+test('successful font callbacks never conceal native fallback', async () => {
+  const state = diagnosticSandbox({ broken: true })
   await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
-  assert.equal(state.invocations.length, 2)
-  assert.match(state.logs.join('\n'), /"family":null/)
-  assert.ok(!state.logs.some(line => line.includes('"widthPass":true')))
-  assert.match(state.logs.at(-1), /均未取得预期字宽/)
+  assert.equal(state.logs.filter(line => line.includes('"musicPass":false')).length, 2)
+  assert.match(state.logs.join('\n'), /"status":"success"/)
+  assert.match(state.logs.join('\n'), /"music":\[60,60\]/)
 })
 
-test('corrupt local bytes stop before invoking a native font method', async () => {
-  const state = diagnosticSandbox({ api: 'canvas', corrupt: true })
+test('domain rejection remains visible and does not trigger an alternate transport', async () => {
+  const state = diagnosticSandbox({ fail: true })
   await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
-  assert.equal(state.invocations.length, 0)
-  assert.match(state.logs.at(-1), /文件读回校验失败/)
+  assert.equal(state.requests.length, 2)
+  assert.match(state.logs.join('\n'), /url not in domain list/)
+  assert.equal(state.logs.filter(line => line.includes('"musicPass":false')).length, 2)
 })
 
-test('diagnostics stop before file writes and registration after cancellation', async () => {
-  const state = diagnosticSandbox({ api: 'canvas' })
+test('leaving diagnostics cancels later registrations and all canvas work', async () => {
+  const state = diagnosticSandbox()
   const promise = state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
   state.cancel()
   const count = state.logs.length
   await assert.rejects(promise, /诊断已取消/)
   assert.equal(state.logs.length, count)
-  assert.equal(state.invocations.length, 0)
-  assert.equal(state.files.size, 0)
+  assert.equal(state.requests.length, 1)
+  assert.equal(state.acquired.length, 0)
 })
 
 test('font metadata describes the exact TTFs shipped in the code package', () => {

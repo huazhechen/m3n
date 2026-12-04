@@ -6,7 +6,7 @@
 
 `npm run build:miniprogram` 将原生工程和共享乐谱代码打包到 `miniprogram/dist/`。构建后在微信开发者工具导入 `miniprogram/`，工程配置的 `miniprogramRoot: "dist/"` 会加载构建产物；也可单独导入 `miniprogram/dist/`，其中的工程配置使用 `miniprogramRoot: "./"`。不要将源码目录设为小程序根目录，源码不包含运行所需的共享模块。
 
-工程已配置实际 AppID。所有运行资源由微信代码包提供，不使用公网 CDN、GitHub、jsDelivr 或其他外部资源，也不需要自有服务或云开发。曲库、字体和 gzip 谱源包位于主包，谱源使用 `.br` 后缀保留字节，读取后用 gzip 解码。阅读分包包含共用排版代码和 Canvas 适配，引用主包唯一的字体注册模块。构建检查每包不超过2 MiB、总大小不超过20 MiB；上传后仍须核对微信编译后的包大小。没有音源分包或音频 WASM。
+工程已配置实际 AppID。正常曲库和读谱资源仍由微信代码包提供，不使用公网 CDN、GitHub、jsDelivr，也不需要云开发。用户授权的临时v6字体诊断页会直接从自有域名 `score.cheesefans.com` 加载两份字体，详见后文。曲库、字体和 gzip 谱源包位于主包，谱源使用 `.br` 后缀保留字节，读取后用 gzip 解码。阅读分包包含共用排版代码和 Canvas 适配，引用主包唯一的字体注册模块。构建检查每包不超过2 MiB、总大小不超过20 MiB；上传后仍须核对微信编译后的包大小。没有音源分包或音频 WASM。
 
 构建完成后可以通过 `miniprogram-ci` 编译、预览和上传。上传产生开发版本，体验版设置及体验成员由具有权限的微信账号管理。微信 CI 编译成功只代表代码包可上传，不能代替真机启动验证；可用 `miniprogram-ci.getCompiledResult` 导出实际编译代码并运行本地视图测试。
 
@@ -76,7 +76,7 @@ Linux 可评估社区移植的[微信开发者工具](https://github.com/msojocs
 
 `pages/reader/font-diagnostic/index` 仅调用微信字体和 Canvas 接口，不加载曲库、谱源、解析器或排版器。首页的临时“字体测试”按钮和阅读错误页的“深入字体诊断”均可进入并复制报告；这些入口会保留当前会话的字体缓存，报告明确标记为非冷启动。不需要预览码。点击“下次启动独立诊断”后，彻底结束微信进程再打开小程序，`App.onLaunch` 消费一次性的本地标志并跳过常规字体注册，首页跳转至诊断页，避免正常读谱注册污染诊断。诊断后返回首页正常使用；后续冷启动恢复常规加载。
 
-当前 v5 检查页面/组件 `canvas.loadFont` 与全局 `wx.loadFont` 是否实际存在，对照用户提供文章里的本地文件直载方案；方法不存在则立即结束，有方法才读写包内两字形子集并尝试。先设置画布尺寸，用接口返回的实际字族进行字宽和像素验收，不调用 `wx.loadFontFace`、不联网。官网只在小游戏文档列出 `wx.loadFont`，小程序 Canvas 方法表未列出 `loadFont`，因此能力探测与真机验收不可省略。`288128b1` 的 Android 冷启动实测中，这些方法在页面和组件均为 `undefined`，两项 `canIUse` 均为 `false`，所以没有写文件或调用字体接口。文章的直接本地加载入口在该环境不可用；仍未解决原生字体问题。完整结果见 [原生字体诊断记录](WECHAT_NATIVE_FONT_DIAGNOSIS.md)。
+当前 v6 按用户授权直接调用 `wx.loadFontFace`，引用 `https://score.cheesefans.com/fonts/BarlowSemiCondensed-Medium.ttf` 与 `Bravura.ttf`（附字体指纹查询参数），不调用 `wx.request` / `wx.downloadFile`，也不修改合法域名和域名校验设置。页面局部注册到WebView/native后，再取得页面/组件的Canvas，分别记录缺字对照、Bravura期望字宽67.1/42.2、Barlow字宽及实绘像素摘要；失败回调原样保留，用于区分域名拒绝、网络/资源失败与字体未生效。独立冷启动仍可跳过App的包内注册。正常读谱加载不在此次测试中改动。v1–v5结果及当前HTTPS测试边界见 [原生字体诊断记录](WECHAT_NATIVE_FONT_DIAGNOSIS.md)。
 
 `c1d52d9b` 的 v1 独立冷启动报告（同一 Android 17 / 微信8.0.80 / 基础库3.18.2）中，两种 TTF 解码后的字节数和指纹均匹配构建；单独注册 Bravura、不同 MIME、别名和字体顺序均返回 `loaded`，原生字宽始终60/60，两个音乐字符的像素指纹始终与注册前相同。重置 Canvas 与新建离屏 Canvas 均无变化；Barlow 也没有呈现字体替换的字宽变化。这支持故障发生在原生字体生效之前，而不是谱面排版或单纯字宽测量错误；仍不能证明微信内部的具体失败位置。
 

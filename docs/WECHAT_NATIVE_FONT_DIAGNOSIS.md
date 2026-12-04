@@ -6,7 +6,7 @@
 
 已测的 Android 和 iOS 设备的原生 Canvas 2D 均没有呈现包内 Data URL 中的 Bravura 和 Barlow 字体。`loadFontFace` 的成功回调不能作为这台设备上字体可用的依据。问题已收敛到原生字体加载、注册或使用路径；尚未获得该版本的内部实现证据，不能进一步指定微信内部的失败函数，也不能推广为所有客户端均不支持此功能。
 
-约束保持为：纯代码包离线、不使用外部字体或云开发、保留 Canvas 文本绘制。
+v1–v5约束为纯代码包离线、不使用外部字体或云开发、保留Canvas文本绘制。用户在v5后授权独立诊断页通过 `wx.loadFontFace` 直接加载自有域名HTTPS字体，不经过下载接口；正常读谱加载暂未改动。
 
 ## 已复现环境
 
@@ -146,3 +146,23 @@ v5只探测两种真实对象上的方法属性（页面/组件 `canvas.loadFont
 至此，已有证据覆盖包内字体字节、大小字体、字族与字重、注册与画布时序、页面/组件/离屏上下文、原生与WebView回调、实际像素，以及本地文件/内存URL/直接字体API。已测纯离线路径均未在该Android设备取得正确的原生Canvas字形；iOS v3也未取得正确字形，但尚无iOS v5能力回报。不要再声称只是漏加某个已测试参数，也不把“已测路径失败”扩大为“所有微信版本都不支持”。
 
 后续需要新的运行时或实现证据（如支持版本的最小复现、当前基础库实现或官方确认），而非再次排列现有参数。当前保留v5诊断入口和错误拦截；不凭此回报发布重复诊断包、不改变纯离线要求、不切换绘制方案。字体问题尚未修复。
+
+
+## v6：自有域名直接 HTTPS 字体测试
+
+用户确认推送Git会触发正式域名自动部署，并授权直接用字体接口测试，不先修改微信合法域名设置。本轮不再尝试不存在的 `loadFont`，而使用小程序标准 `wx.loadFontFace`：
+
+```js
+wx.loadFontFace({
+  family: 'Bravura',
+  source: 'url("https://score.cheesefans.com/fonts/Bravura.ttf?v=3f9c8d25")',
+  scopes: ['webview', 'native'],
+  desc: { style: 'normal', weight: '400' },
+  success: console.log,
+  fail: console.error,
+})
+```
+
+Barlow同样引用本域名的 `BarlowSemiCondensed-Medium.ttf?v=f8e6cc80`，weight为500。不调用 `wx.request`、`wx.downloadFile` 或本地文件接口；不关闭域名校验、不预先认定此字体API必须添加下载合法域名。原样保留回调，真机决定该环境是否存在域名限制。
+
+每个字体最多等待10秒回调；两次注册完成后等待600ms，再创建两个Canvas上下文，记录实际字宽、缺字对照与像素摘要。`musicPass`要求两个Bravura字宽均正确，Barlow额外保留字宽及与缺字对照的变化；回调成功不代表字体生效。该测试仅在首页临时字体测试入口中执行，正常App/读谱仍用原来的包内字体链路，避免未经真机确认直接替换产品路径。

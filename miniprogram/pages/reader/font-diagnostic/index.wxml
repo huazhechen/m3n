@@ -1,7 +1,7 @@
 <app-navigation />
 <view class="diagnostic-page">
   <view class="diagnostic-title">字体精简测试</view>
-  <view class="diagnostic-description">检查此设备是否支持直接从本地文件注册字体。全程离线，完成后请复制报告。</view>
+  <view class="diagnostic-description">从 score.cheesefans.com 加载两份字体，检查实际显示效果。完成后请复制报告。</view>
   <view class="diagnostic-status">{{status}}</view>
   <view class="diagnostic-actions">
     <view class="mini-button" aria-role="button" bindtap="copyReport"><text class="button-label">复制完整诊断</text></view>
