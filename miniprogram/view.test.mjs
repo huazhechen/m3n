@@ -26,10 +26,16 @@ after(() => dom.window.close())
 function renderLibrary(options = {}) {
   const sandbox = createSandbox(testRoot, options)
   const navigation = simulate.load({ ...sandbox.definitions.navigation, template: renderTemplate('components/navigation/index.wxml') })
+  const usingComponents = { 'app-navigation': navigation }
+  if (options.route === 'reader/font-diagnostic') {
+    sandbox.load('pages/reader/font-diagnostic/probe-canvas/index.js')
+    usingComponents['font-probe'] = simulate.load({ ...sandbox.definitions.navigation,
+      template: renderTemplate('pages/reader/font-diagnostic/probe-canvas/index.wxml') })
+  }
   const { data, ...methods } = sandbox.definitions.page
   const page = simulate.render(simulate.load({
     data: structuredClone(data), methods, template: renderTemplate('pages/' + (options.route || 'library') + '/index.wxml'),
-    usingComponents: { 'app-navigation': navigation },
+    usingComponents,
   }))
   // wx.setData serializes across the native logic/view boundary. Preserve that
   // boundary here: the VM's arrays otherwise fail the simulator's instanceof checks.
@@ -156,28 +162,31 @@ test('standalone diagnostic page exposes status, native canvas and a complete co
   let copied = ''
   sandbox.context.wx.setClipboardData = ({ data }) => { copied = data }
   sandbox.context.getApp = () => ({ globalData: { fontDiagnosticColdStart: true } })
-  const context = { font: '', measureText: () => ({ width: 60 }), save() {}, restore() {}, clearRect() {}, fillText() {},
+  const context = { font: '', measureText: () => ({ width: 60 }), scale() {}, translate() {}, clearRect() {}, fillText() {},
     getImageData: () => ({ data: new Uint8ClampedArray(180 * 220 * 4) }),
   }
-  let completion
-  page.instance.createSelectorQuery = () => {
+  const queries = []
+  const queryFor = kind => () => {
+    queries.push(kind)
     const query = { select: () => query, fields: () => query,
-      exec: callback => { completion = callback([{ node: { getContext: () => context } }]) },
+      exec: callback => callback([{ node: { getContext: () => context } }]),
     }
     return query
   }
+  page.instance.createSelectorQuery = queryFor('page')
+  page.instance.selectComponent('#font-probe').createSelectorQuery = queryFor('component')
   try {
     page.instance.onLoad()
-    page.instance.onReady()
-    await completion
+    await page.instance.onReady()
+    assert.deepEqual(queries, ['page', 'component'])
     assert.ok(page.dom.querySelector('wx-canvas'))
     assert.match(page.dom.textContent, /诊断完成，可复制完整报告/)
     dispatch(page, '.diagnostic-actions .mini-button')
     assert.ok(copied.includes(sandbox.load('shared/build-info.js').hash))
     assert.match(copied, /独立冷启动/)
-    assert.match(copied, /字体诊断 v3/)
-    assert.match(copied, /T1 单独Bravura/)
-    assert.match(copied, /"values":\[60,60\]/)
+    assert.match(copied, /字体诊断 v4/)
+    assert.match(copied, /component 两字形子集/)
+    assert.match(copied, /"widths":\[60,60\]/)
     dispatch(page, '.diagnostic-actions .mini-button:last-child')
     assert.equal(sandbox.storage.get('m3n:font-diagnostic-next-launch'), true)
     assert.match(page.dom.textContent, /仅生效一次/)

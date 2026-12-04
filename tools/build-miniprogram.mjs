@@ -58,6 +58,9 @@ for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library
         api.onResolve({ filter: /^m3n-font:/ }, ({ path }) => ({
           path: resolve(fontAssets, path.slice('m3n-font:'.length)), namespace: 'm3n-font',
         }))
+        api.onResolve({ filter: /^m3n-probe:/ }, ({ path }) => ({
+          path: resolve(source, 'fixtures', path.slice('m3n-probe:'.length)), namespace: 'm3n-font',
+        }))
         api.onLoad({ filter: /\.ttf$/, namespace: 'm3n-font' }, ({ path }) => {
           const bytes = readFileSync(path)
           let hash = 2166136261

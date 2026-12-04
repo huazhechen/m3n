@@ -7,7 +7,7 @@ Page({
     this.setData({ report: this.lines.join('\n') })
     console.info('[font-diagnostic] ' + line)
   },
-  onReady() {
+  async onReady() {
     const build = require('../../../shared/build-info')
     let coldStart = false
     try {
@@ -15,22 +15,30 @@ Page({
       coldStart = app.globalData.fontDiagnosticColdStart === true
       app.globalData.fontDiagnosticColdStart = false
     } catch {}
-    this.append('字体诊断 v3；构建 ' + build.hash)
+    this.append('字体诊断 v4（四项精简对照）；构建 ' + build.hash)
     this.append(coldStart ? '启动：独立冷启动，App 未提前注册字体' : '启动：当前会话，可能已有字体缓存；可选择“下次启动独立诊断”作对照')
     this.append('实验仅含微信字体接口、原生 Canvas 与包内数据；不加载谱源、解析器或排版器')
-    this.createSelectorQuery().select('#font-diagnostic').fields({ node: true, size: true }).exec(async ([display]) => {
-      if (this.closed) return
-      if (!display?.node) { this.setData({ status: '无法获取诊断画布' }); return }
-      try {
-        this.setData({ status: '正在诊断，请等待完成…' })
-        await require('../font-diagnostics').runFontDiagnostics(display.node, {
-          log: line => this.append(line), cancelled: () => this.closed,
+    try {
+      this.setData({ status: '正在诊断，请等待完成…' })
+      await require('../font-diagnostics').runFontDiagnostics(kind => {
+        if (kind === 'component') {
+          const component = this.selectComponent('#font-probe')
+          if (!component) return Promise.reject(new Error('无法获取测试组件'))
+          return component.acquire()
+        }
+        return new Promise((resolve, reject) => {
+          this.createSelectorQuery().select('#font-diagnostic').fields({ node: true }).exec(([display]) => {
+            if (display?.node) resolve(display.node)
+            else reject(new Error('无法获取页面画布'))
+          })
         })
-        if (!this.closed) { this.append('诊断完成；请复制上方完整报告'); this.setData({ status: '诊断完成，可复制完整报告' }) }
-      } catch (error) {
-        if (!this.closed) { this.append('诊断中止：' + (error.stack || error.message || String(error))); this.setData({ status: '诊断中止，仍可复制已有报告' }) }
-      }
-    })
+      }, {
+        log: line => this.append(line), cancelled: () => this.closed,
+      })
+      if (!this.closed) { this.append('诊断完成；请复制上方完整报告'); this.setData({ status: '诊断完成，可复制完整报告' }) }
+    } catch (error) {
+      if (!this.closed) { this.append('诊断中止：' + (error.stack || error.message || String(error))); this.setData({ status: '诊断中止，仍可复制已有报告' }) }
+    }
   },
   copyReport() { if (this.data.report) wx.setClipboardData({ data: this.data.report }) },
   armColdStart() {

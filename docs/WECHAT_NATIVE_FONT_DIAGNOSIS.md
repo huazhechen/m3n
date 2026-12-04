@@ -75,3 +75,20 @@ async function compareInvalidFontScopes() {
 - 本地与官方编译包的44项测试验证了应用控制流程、声明格式、字节完整性和诊断记录，不运行 Android 原生字体引擎，不构成真机修复证据。
 
 后续应基于新的证据推进，例如同一最小程序在其他客户端版本上的对照、相应版本的实现或官方确认。无需重复当前设备上的同类字族、字重、MIME 和延时组合。
+
+## v4 精简对照（待真机回报）
+
+v3 已排除的字重、引号、MIME、作用域和反复延时组合不再重复。首页的临时测试入口保留，一次运行只注册两个字体并输出四项结果：
+
+| 来源 | 页面 Canvas | 自定义组件 Canvas |
+| --- | --- | --- |
+| 原始 Bravura（174516字节） | 字宽及实绘像素 | 字宽及实绘像素 |
+| M3NProbeTiny（1424字节，仅两个测试字形） | 字宽及实绘像素 | 字宽及实绘像素 |
+
+对照依据为 [issue #27 的注册示例](https://github.com/ChrisChan13/wxml2canvas-2d/issues/27#issuecomment-3167127406)以及该项目 `99c432e9791d8a98ceff32aa4490ec8f30e2a0fb` 中的组件查询及 Canvas 初始化流程：原始 `data:font/ttf;charset=utf-8;base64,...`、`scopes: ['native']`，不传 global/desc；用 Promise 等待实际回调，两次注册结束后等待600ms，再分别通过页面/组件自身的 `createSelectorQuery` 取得 Canvas 并调用 `getContext('2d')`。两边均按 DPR 初始化、使用显式400字重，保证比较中只有组件上下文不同。此处是最小独立复现，没有引入完整第三方排版库或其 HTTP 字体来源。
+
+该 issue 后续的[作者说明](https://github.com/ChrisChan13/wxml2canvas-2d/issues/27#issuecomment-3168186257)和用户回复仍是“真机 Data URL 不生效、HTTPS 生效，重启解决开发工具问题”，没有确认纯离线真机修复。不能把 v1.3.8 的 transform 修复当作字体修复。
+
+每个 Canvas 额外绘制一个不存在的字族作为缺字对照，报告四项 `widthPass` 及两字形的 alpha 像素摘要、与缺字对照是否相同。回调状态和运行时解码字节校验保留，但不再逐阶段复制完整字体声明。报告不包含字体 base64 或设备标识。
+
+子集由 `tools/prepare-font-diagnostic.py` 生成，重命名以遵守原字体的保留名称约束、减少缓存冲突；生成校验保证两个字形的轮廓、advance及 unitsPerEm 完全保留。它也改变字体表结构和内部字族，成功时只能证明这种小子集可用，不能单独证明存在某个体积阈值。当前会话可能已有完整字体缓存，需继续在报告中区分冷启动；“下次启动独立诊断”仍有效。新的结果尚待同一设备验证。
