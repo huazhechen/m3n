@@ -66,3 +66,17 @@ Cloudflare 根域名部署保留 SPA 页面回退，但 `/assets/*` 必须先经
 线上没有资源清单（404或SPA的HTML回退）时，从当前发布建立资源保留记录。后续读取清单、下载或校验失败时构建失败，避免发布缺失历史资源的版本。需要允许构建环境匿名读取正式站点的清单及资源；启用Cloudflare Access时应改用持久构建制品或独立资源存储。本机制假设同一正式分支串行发布；不要同时发布不同正式构建或在控制台直接回滚后立即发布，以免历史清单分叉。
 
 Pages 保留的旧部署快照不能替代资源恢复，因为旧页面仍向当前正式域名请求旧哈希地址。
+
+## 自有域名字体端点
+
+构建从已提交的共享字体直接生成以下固定地址，不引入第三方字体副本：
+
+- `/fonts/Bravura.ttf`
+- `/fonts/BarlowSemiCondensed-Medium.ttf`
+- `/fonts/OFL-Bravura.txt` 和 `/fonts/OFL-Barlow.txt`：对应 SIL OFL 许可证。
+
+根域名部署后地址为 `https://score.cheesefans.com/fonts/…`；Code Shell 的本地托管路径为 `/score/fonts/…`。这些是固定地址，响应使用 `Cache-Control: public, max-age=0, must-revalidate`，允许 ETag 等条件校验，避免字体更新后长期复用旧文件。两份 TTF 与代码包字体来源相同，字体注册后仍须校验字宽和像素。
+
+`public/_headers` 为 Pages 配置 `Content-Type: font/ttf` 和 `Access-Control-Allow-Origin: *`；Worker 路径同样设置这些响应头，并将 `/fonts/*` 纳入非页面资源检查，缺失字体不得回退成 HTML。仅把字体路径部署到网站不会自动改变小程序的纯离线加载方式。若后续明确启用小程序 HTTPS 字体，需要先将 `https://score.cheesefans.com` 配置到微信下载合法域名，并对正式地址做匿名 GET、字节一致性、响应头及真机验证。
+
+2026-12-04：本地已准备这些端点，但当前工作区的 Wrangler 未登录，尚未以本次修改发布正式域名。正式站点从本环境请求返回403，不能据此宣布资源可被微信下载。

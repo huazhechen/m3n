@@ -20,11 +20,25 @@ describe('Cloudflare static assets', () => {
     if (method === 'HEAD') expect(await response.text()).toBe('')
   })
 
-  it.each(['/score-catalog.json', '/works-catalog.json', '/asset-history.json', '/sw.js'])('rejects SPA fallback for missing data (%s)', async path => {
+  it.each(['/score-catalog.json', '/works-catalog.json', '/asset-history.json', '/sw.js', '/fonts/missing.ttf'])('rejects SPA fallback for missing data (%s)', async path => {
     const { worker } = testWorker(() => new Response('<html>SPA</html>', { headers: { 'content-type': 'text/html' } }))
     const response = await worker.fetch(new Request(`https://m3n.example${path}`))
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('no-store')
+  })
+
+  it.each(['GET', 'HEAD'])('serves revalidated font data with cross-origin access (%s)', async method => {
+    const bytes = new Uint8Array([0, 1, 0, 0, 1, 2])
+    const { worker } = testWorker(() => new Response(method === 'HEAD' ? null : bytes, {
+      headers: { 'content-type': 'application/octet-stream', etag: 'font-version' },
+    }))
+    const response = await worker.fetch(new Request('https://m3n.example/fonts/Bravura.ttf', { method }))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('font/ttf')
+    expect(response.headers.get('access-control-allow-origin')).toBe('*')
+    expect(response.headers.get('cache-control')).toContain('must-revalidate')
+    expect(response.headers.get('etag')).toBe('font-version')
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(method === 'HEAD' ? new Uint8Array() : bytes)
   })
 
   it('preserves valid JavaScript, immutable caching and deep-link HTML', async () => {
