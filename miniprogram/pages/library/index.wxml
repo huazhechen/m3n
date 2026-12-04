@@ -1,5 +1,5 @@
 <view class="library-header">
-  <app-navigation menu="tools" />
+  <app-navigation />
   <view class="library-search-actions">
     <input class="search" value="{{query}}" aria-label="搜索乐谱" placeholder="搜索曲名、词、低、调号、拍号…" confirm-type="search" bindinput="onInput" />
     <button size="mini" class="mini-button view-toggle" aria-label="切换曲库展示方式" bindtap="toggleView">{{alphabetical ? '首字母' : '分类'}}</button>
@@ -7,7 +7,7 @@
 </view>
 <view class="page library {{showIndex ? 'has-index' : ''}}">
   <view wx:if="{{showGuide}}" class="guide">
-    <text>搜索曲名并点击曲目，即可看谱、播放或导出 PNG。右上角“更多”可打开音阶和节拍器。</text>
+    <text>搜索曲名并点击卡片查看乐谱。读谱时可切换简谱、五线谱，右侧首字母索引可快速定位歌曲。</text>
     <button class="mini-button" size="mini" bindtap="dismissGuide">知道了</button>
   </view>
   <view wx:if="{{favoriteError}}" class="status">{{favoriteError}}</view>
@@ -20,15 +20,16 @@
       <view wx:for="{{group.items}}" wx:key="slug" id="score-{{groupIndex}}-{{index}}" class="score-row">
         <view class="score-content" data-slug="{{item.slug}}" bindtap="openScore">
           <view class="score-title">{{item.title}}</view>
-          <view class="score-subtitle">调 {{item.keySignature}}　拍 {{item.timeSignature}}　速 {{item.tempo}} BPM <text wx:if="{{item.hasLyrics}}">　词</text><text wx:if="{{item.hasBass}}">　低</text></view>
-          <view wx:if="{{item.singer || item.composer || item.origin}}" class="score-subtitle">{{item.singer || item.composer || item.origin}}</view>
+          <view class="score-tags"><text class="score-tag">调 {{item.keySignature}}</text><text class="score-tag">拍 {{item.timeSignature}}</text><text class="score-tag">速 {{item.tempo}} BPM</text><text class="score-tag" wx:if="{{item.hasLyrics}}">词</text><text class="score-tag" wx:if="{{item.hasBass}}">低</text></view>
         </view>
+        <view wx:if="{{item.singer || item.composer || item.origin}}" class="score-subtitle">{{item.singer || item.composer || item.origin}}</view>
         <button size="mini" class="mini-button favorite" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite">{{item.favorite ? '★' : '☆'}}</button>
       </view>
     </view>
     <view wx:if="{{!scores.length}}" class="status">没有找到匹配的乐谱。</view>
   </view>
-  <scroll-view wx:if="{{showIndex}}" class="letter-index" style="top: {{headerHeight + 12}}px;" scroll-y aria-label="歌曲首字母索引">
-    <button size="mini" class="mini-button index-button" wx:for="{{indexEntries}}" wx:key="target" data-target="{{item.target}}" aria-label="跳到{{item.title}}" bindtap="jumpToScore">{{item.label}}</button>
-  </scroll-view>
+  <view wx:if="{{showIndex}}" class="letter-index" style="top: {{headerHeight + 12}}px;" aria-label="歌曲首字母索引" catchtouchstart="indexTouchStart" catchtouchmove="indexTouchMove" bindtouchend="indexTouchEnd" bindtouchcancel="indexTouchEnd">
+    <view class="index-button {{indexActiveTarget === item.target ? 'active' : ''}}" wx:for="{{indexEntries}}" wx:key="target" data-target="{{item.target}}" aria-role="button" aria-label="跳到{{item.title}}" bindtap="jumpToScore">{{item.label}}</view>
+  </view>
+  <view wx:if="{{indexDragging}}" class="index-preview" aria-hidden="true">{{indexPreview}}</view>
 </view>

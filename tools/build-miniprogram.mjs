@@ -1,7 +1,6 @@
 import { build } from 'esbuild'
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { buildMiniAudio } from './miniprogram-audio.mjs'
 import { execFileSync } from 'node:child_process'
 import { parse } from 'acorn'
 import rewritePattern from 'regexpu-core'
@@ -25,10 +24,9 @@ for (const file of readdirSync(output, { recursive: true })) {
   writeFileSync(path, readFileSync(path + '.compiled'))
   rmSync(path + '.compiled')
 }
-const audioManifest = buildMiniAudio(root, output)
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-for (const [entry, target] of [['library.ts', 'shared/library.js'], ['reader-settings.ts', 'shared/reader-settings.js'], ['score.ts', 'shared/score.js'], ['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) {
+for (const [entry, target] of [['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js']]) {
   const result = await build({
     entryPoints: [resolve(source, entry)],
     outfile: resolve(output, target),
@@ -42,48 +40,6 @@ for (const [entry, target] of [['library.ts', 'shared/library.js'], ['reader-set
     legalComments: 'none',
     inject: [resolve(source, 'platform-clock.ts')],
     plugins: [{
-      name: 'mini-program-sf3-audio',
-      setup(api) {
-        api.onResolve({ filter: /^m3n-mini-audio$/ }, () => ({ path: 'assets', namespace: 'mini-audio' }))
-        api.onLoad({ filter: /.*/, namespace: 'mini-audio' }, () => ({
-          loader: 'js', contents: `export const manifest = ${JSON.stringify(audioManifest)};`,
-        }))
-        api.onLoad({ filter: /[/]spessasynth_core[/]dist[/]index\.js$/ }, ({ path }) => {
-          let source = readFileSync(path, 'utf8')
-          const start = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_sync.min.js')
-          const end = source.indexOf('//#region src/externals/stbvorbis_sync/stbvorbis_wrapper.ts', start)
-          if (start < 0 || end < start) throw new Error('SpessaSynth 解码器结构已变更，请检查 WXWebAssembly 适配。')
-          let decoder = source.slice(start, end)
-          const binary = /Uint8Array\.from\(atob\("([A-Za-z0-9+/=]+)"\), function\(A\) \{\s*return A\.charCodeAt\(0\);\s*\}\)/
-          const match = decoder.match(binary)
-          if (!match) throw new Error('SpessaSynth Vorbis WASM 未找到。')
-          mkdirSync(resolve(output, 'shared'), { recursive: true })
-          writeFileSync(resolve(output, 'shared/vorbis.wasm'), Buffer.from(match[1], 'base64'))
-          // WeChat accepts a code-package path, while the browser accepts bytes.
-          decoder = decoder.replace(binary, 'new Uint8Array(0)')
-          const replace = (before, after) => {
-            if (!decoder.includes(before)) throw new Error('SpessaSynth Vorbis 初始化结构已变更。')
-            decoder = decoder.replace(before, after)
-          }
-          replace('let isReady = !1, readySolver;', 'let isReady = !1, readySolver, readyReject;')
-          replace('new Promise((A) => readySolver = A);', `new Promise((resolve, reject) => { readySolver = resolve; readyReject = reject; });
-            stbvorbis.isInitialized.catch(() => {});`)
-          replace('(function() {', '(function() { try {')
-          const close = decoder.lastIndexOf('})();')
-          decoder = decoder.slice(0, close) + '} catch (error) { readyReject(error); }' + decoder.slice(close)
-          decoder = decoder.replace(/\bWebAssembly\b/g, 'WXWebAssembly')
-          replace('WXWebAssembly.instantiate(A, E)', 'WXWebAssembly.instantiate("shared/vorbis.wasm", E)')
-          replace('H("failed to asynchronously prepare wasm: " + A), IE(A);',
-            'readyReject(new Error("音频解码器加载失败，请重新进入小程序。", { cause: A }));')
-          source = source.slice(0, start) + decoder + source.slice(end)
-          // Core logs readiness with a second promise. Handle decoder failures there too.
-          const logReady = /this\.processorInitialized\.then\(\(\) => \{\s*SpessaLog\.info\([^\n]+\);\s*\}\);/
-          if (!logReady.test(source)) throw new Error('SpessaSynth 就绪回调结构已变更。')
-          source = source.replace(logReady, text => text.replace('});', '}, () => {});'))
-          return { loader: 'js', contents: source }
-        })
-      },
-    }, {
       name: 'mini-program-font-data',
       setup(api) {
         // Browser font URLs are only used by the browser platform. The native
@@ -125,9 +81,6 @@ const licenseDirectory = resolve(output, 'licenses')
 mkdirSync(licenseDirectory, { recursive: true })
 for (const font of ['barlow', 'bravura']) {
   writeFileSync(resolve(licenseDirectory, `${font}.txt`), readFileSync(resolve(root, 'public/licenses', font, 'LICENSE.txt')))
-}
-for (const [name, path] of [['spessasynth', 'node_modules/spessasynth_core/LICENSE'], ['fluidr3', 'public/licenses/fluidr3/LICENSE.txt']]) {
-  writeFileSync(resolve(licenseDirectory, `${name}.txt`), readFileSync(resolve(root, path)))
 }
 const packageRoots = JSON.parse(readFileSync(resolve(output, 'app.json'), 'utf8')).subPackages.map(pkg => pkg.root + '/')
 const sizes = new Map([['主包', 0], ...packageRoots.map(root => [root, 0])])

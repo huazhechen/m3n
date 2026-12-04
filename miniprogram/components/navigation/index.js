@@ -1,14 +1,10 @@
 Component({
-  properties: {
-    menu: { type: String, value: '' },
-  },
-  data: { top: 0, height: 44, right: 100, open: false },
+  data: { top: 0, height: 44, right: 100 },
   lifetimes: {
     attached() { this.measure() },
   },
   pageLifetimes: {
     resize() { this.measure() },
-    hide() { this.setData({ open: false }) },
   },
   methods: {
     measure() {
@@ -23,8 +19,6 @@ Component({
         })
       } catch { /* Keep the default header usable if device geometry is unavailable. */ }
     },
-    toggle() { this.setData({ open: !this.data.open }) },
-    close() { this.setData({ open: false }) },
     goHome() {
       const pages = getCurrentPages()
       for (let index = pages.length - 1; index >= 0; index--) {
@@ -34,10 +28,6 @@ Component({
         return
       }
       wx.reLaunch({ url: '/pages/library/index' })
-    },
-    openTool(event) {
-      this.close()
-      wx.navigateTo({ url: `/pages/${event.currentTarget.dataset.tool}/index` })
     },
   },
 })

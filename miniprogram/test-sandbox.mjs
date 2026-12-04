@@ -67,7 +67,7 @@ export function createSandbox(root = testRoot, { scores, legacy = false, globals
   `, context)
   function load(file) {
     const path = resolve(root, file)
-    if (faults.readerModule && /\/(?:score|rendering|reader-settings)\.js$/.test(path)) {
+    if (faults.readerModule && /\/(?:score|rendering|library)\.js$/.test(path)) {
       faults.readerModule--
       throw new SyntaxError('Reader module unavailable')
     }
@@ -90,7 +90,7 @@ export function createSandbox(root = testRoot, { scores, legacy = false, globals
   load('pages/' + route + '/index.js')
   assert.ok(definitions.page, 'the home page registers before any feature module loads')
   function page() {
-    return { ...definitions.page, data: structuredClone(definitions.page.data), setData(value) { Object.assign(this.data, value) } }
+    return { ...definitions.page, renderer: 'webview', data: structuredClone(definitions.page.data), setData(value) { Object.assign(this.data, value) } }
   }
   return { context, definitions, page, storage, loaded, destinations, scrolls, faults, scores, load }
 }

@@ -4,7 +4,7 @@ import type { ScoreDiagnosticSeverity } from '@m3n/notation'
 import type { PresetScore } from '../lib/samples'
 import { NavActionIcon, TopNav } from './TopNav'
 import { LibraryIndex } from './LibraryIndex'
-import { groupScoreCards, matchesScoreSearch } from '@m3n/score-core/library'
+import { groupScoreCards, matchesScoreSearch, scoreTitleInitial } from '@m3n/score-core/library'
 import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
 
 type LibraryView = 'alphabetical' | 'category'
@@ -48,7 +48,8 @@ function ScoreCard({
   onDelete,
   favorite,
   onToggleFavorite,
-}: ScoreCardData & { favorite: boolean; onToggleFavorite: () => void }) {
+  target,
+}: ScoreCardData & { favorite: boolean; onToggleFavorite: () => void; target: string }) {
   const hasDiagnostics = severity !== 'none'
   const diagnosticLabel = severity === 'lyric' ? '仅包含歌词对位问题' : '包含乐谱语法或结构错误'
   const className = `score-card${isLocal ? ' is-local-card' : ''}${hasDiagnostics ? ` is-${severity}-score` : ''}`
@@ -71,7 +72,7 @@ function ScoreCard({
     </>
   )
   return (
-    <div className={className}>
+    <div className={className} id={target}>
       <Link className="score-card-content" to={to}
         aria-label={hasDiagnostics ? `${title}，${diagnosticLabel}` : `${title}，查看乐谱`}>
         {content}
@@ -133,7 +134,10 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
   const groups = useMemo(() => {
     return groupScoreCards(scores, categorized, favorites)
   }, [scores, categorized, favorites])
-  const showIndex = view === 'alphabetical' && groups.length >= 3 && scores.length >= 12
+  const showIndex = scores.length >= 12
+  const indexEntries = useMemo(() => groups.flatMap((group, groupIndex) => group.items.map((card, itemIndex) => ({
+    target: `library-score-${groupIndex}-${itemIndex}`, initial: scoreTitleInitial(card.titleSortKey), title: card.title,
+  }))), [groups])
   return (
     <main className="score-library-page">
       <div ref={headerRef} className="library-page-header">
@@ -166,18 +170,18 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
           {!status && scores.length === 0 && (
             <p className="search-empty">没有找到匹配的乐谱。</p>
           )}
-          {groups.map(({ initial, title, items }) => (
+          {groups.map(({ initial, title, items }, groupIndex) => (
             <section className="library-group" id={`library-group-${initial}`} data-library-initial={initial} key={initial} aria-labelledby={`library-heading-${initial}`}>
               <h2 className="library-group-heading" id={`library-heading-${initial}`}>
                 {title}
               </h2>
               <div className="score-list">
-                {items.map(({ key, ...cardProps }) => <ScoreCard key={key} {...cardProps} favorite={favorites.has(key)} onToggleFavorite={() => toggleFavorite(key)} />)}
+                {items.map(({ key, ...cardProps }, itemIndex) => <ScoreCard key={key} {...cardProps} target={`library-score-${groupIndex}-${itemIndex}`} favorite={favorites.has(key)} onToggleFavorite={() => toggleFavorite(key)} />)}
               </div>
             </section>
           ))}
         </div>
-        {showIndex && <LibraryIndex initials={groups.map(group => group.initial)} />}
+        {showIndex && <LibraryIndex entries={indexEntries} />}
       </div>
     </main>
   )

@@ -34,6 +34,8 @@ function renderLibrary(options = {}) {
   // boundary here: the VM's arrays otherwise fail the simulator's instanceof checks.
   const setData = page.instance.setData.bind(page.instance)
   page.instance.setData = (value, callback) => setData(JSON.parse(JSON.stringify(value)), callback)
+  // Native Page instances expose the rendering backend under this reserved name.
+  page.instance.renderer = options.renderer || 'webview'
   page.attach(document.body)
   return { page, sandbox }
 }
@@ -65,7 +67,7 @@ async function settleReader(page) {
   assert.equal(page.instance.data.loading, false, 'reader finishes loading')
 }
 
-test('reader registers without feature imports, renders both notations on legacy APIs, and isolates audio failure', async () => {
+test('native Page renderer property does not shadow score rendering; legacy APIs still render both notations', async () => {
   const { page, sandbox, drawn, canvas } = reader({ legacy: true })
   try {
     assert.equal(sandbox.loaded.length, 3, 'registration loads no feature module')
@@ -74,10 +76,10 @@ test('reader registers without feature imports, renders both notations on legacy
     sandbox.context.wx.getWindowInfo = undefined
     sandbox.context.wx.getSystemInfoSync = () => { throw new Error('Device unavailable') }
     page.instance.onLoad({ slug: 'exercise' })
-    page.instance.onShow()
     page.instance.onReady()
     await settleReader(page)
     assert.equal(page.instance.data.error, '')
+    assert.equal(page.instance.renderer, 'webview')
     assert.equal(page.dom.querySelector('.reader-title').textContent, '画布练习')
     assert.ok(drawn.includes('画布练习'))
     assert.ok(drawn.includes('甲'))
@@ -90,10 +92,6 @@ test('reader registers without feature imports, renders both notations on legacy
     assert.equal(page.instance.data.error, '')
     assert.equal(page.instance.data.notation, 'movable')
     assert.ok(drawn.includes('1') && drawn.includes('甲'))
-    await page.instance.togglePlay()
-    assert.match(page.instance.data.audioError, /音频/)
-    assert.equal(page.instance.data.error, '')
-    assert.ok(page.instance.data.pageCount > 0)
   } finally { page.instance.onUnload(); page.detach() }
 })
 
@@ -129,7 +127,9 @@ test('reader canvas initialization failure leaves visible title and error', asyn
 function dispatch(page, selector, type = 'tap', detail = {}) {
   const element = page.dom.querySelector(selector)
   assert.ok(element, 'Missing control: ' + selector)
-  exparser.Event.dispatchEvent(element.__wxElement, exparser.Event.create(type, detail, { bubbles: true, capturePhase: true, composed: true }))
+  const event = exparser.Event.create(type, detail, { bubbles: true, capturePhase: true, composed: true })
+  if (detail.touches) event.touches = detail.touches
+  exparser.Event.dispatchEvent(element.__wxElement, event)
 }
 
 async function settle(page) {
@@ -157,6 +157,17 @@ test('official WXML renders the home page and handles search, favorites, guide, 
     dispatch(page, '.index-button[data-target="score-1-2"]')
     assert.equal(sandbox.scrolls.at(-1).selector, '#score-1-2')
     assert.equal(sandbox.scrolls.at(-1).offsetTop, -page.instance.data.headerHeight)
+    dispatch(page, '.letter-index', 'touchstart', { touches: [{ clientY: page.instance.data.headerHeight + 13 }] })
+    await settle(page)
+    assert.equal(sandbox.scrolls.at(-1).selector, '#score-0-0')
+    assert.ok(page.dom.querySelector('.index-preview'))
+    dispatch(page, '.letter-index', 'touchmove', { touches: [{ clientY: 2000 }] })
+    await settle(page)
+    assert.equal(sandbox.scrolls.at(-1).selector, '#score-2-3')
+    assert.equal(sandbox.scrolls.at(-1).duration, 0)
+    dispatch(page, '.letter-index', 'touchend')
+    await settle(page)
+    assert.equal(page.dom.querySelector('.index-preview'), null)
     dispatch(page, '.guide wx-button')
     await settle(page)
     assert.equal(page.dom.querySelector('.guide'), null)
@@ -178,12 +189,6 @@ test('official WXML renders the home page and handles search, favorites, guide, 
     await settle(page)
     assert.equal(sandbox.destinations.at(-1), '/pages/reader/index?slug=b1')
 
-    dispatch(page, 'app-navigation .trigger')
-    await settle(page)
-    assert.match(page.dom.textContent, /音阶/)
-    dispatch(page, 'app-navigation .dropdown wx-button')
-    await settle(page)
-    assert.equal(sandbox.destinations.at(-1), '/pages/scales/index')
   } finally { page.detach() }
 })
 
@@ -259,16 +264,14 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               const node = document.querySelector(selector), rect = node.getBoundingClientRect()
               return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom }
             }
-            return { home: box('.home'), more: box('.trigger'), bar: box('.bar'),
+            return { home: box('.home'), bar: box('.bar'),
               controls: [...document.querySelectorAll('.controls .mini-button,.view-toggle')].map(node => {
                 const rect = node.getBoundingClientRect()
                 return { x: rect.x, right: rect.right, height: rect.height }
               }), scrollWidth: document.documentElement.scrollWidth }
           })
           assert.equal(boxes.home.height, 44)
-          assert.equal(boxes.more.height, 44)
-          assert.ok(boxes.home.right <= boxes.more.x, 'header buttons do not overlap')
-          assert.ok(boxes.more.right <= width - 100, 'menu avoids native capsule')
+          assert.ok(boxes.home.right <= width - 100, 'header avoids native capsule')
           assert.ok(boxes.home.bottom <= boxes.bar.bottom)
           assert.ok(boxes.scrollWidth <= width)
           for (const control of boxes.controls) {
@@ -280,7 +283,21 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               const rail = document.querySelector('.letter-index').getBoundingClientRect()
               return [...document.querySelectorAll('.guide,.score-row')].every(node => node.getBoundingClientRect().right <= rail.x)
             }), 'index rail does not cover the introduction or scores')
+            assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.score-row')].every(node => {
+              const box = node.getBoundingClientRect(), style = getComputedStyle(node)
+              return box.height === 160 && style.backgroundColor === 'rgb(255, 255, 255)' && style.borderTopWidth === '1px'
+            })), 'songs retain visible bordered cards')
+            assert.ok(await tab.evaluate(() => {
+              const rail = document.querySelector('.letter-index').getBoundingClientRect()
+              const entries = [...document.querySelectorAll('.index-button')].map(node => node.getBoundingClientRect())
+              return entries.every((box, index) => box.height === 28 && box.y >= rail.y && box.bottom <= innerHeight - 24 && (!index || Math.abs(box.y - entries[index - 1].bottom) < 1))
+            }), 'index cells stay within the viewport with no extra native button spacing')
           }
+          assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.view-toggle,.trigger,.controls .mini-button')].every(node => {
+            const range = document.createRange(); range.selectNodeContents(node)
+            const text = range.getBoundingClientRect(), box = node.getBoundingClientRect()
+            return Math.abs(text.y + text.height / 2 - box.y - box.height / 2) <= 3
+          })), 'button labels are vertically centered')
           if (route === 'reader') {
             const score = JSON.stringify(structuredClone(page.instance.document), (_key, value) =>
               value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] } : value)

@@ -1,5 +1,5 @@
 Page({
-  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 16, favoriteError: '', headerHeight: 160 },
+  data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, indexEntries: [], indexCapacity: 16, indexDragging: false, indexPreview: '', indexActiveTarget: '', favoriteError: '', headerHeight: 160 },
   onLoad() {
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
@@ -51,7 +51,7 @@ Page({
   },
   regroup() {
     const groups = this.library.catalogGroups(this.data.scores, this.favorites, !this.data.alphabetical)
-    this.setData({ groups, showIndex: this.data.scores.length >= 12, indexEntries: this.library.scoreIndex(groups, this.data.indexCapacity) })
+    this.setData({ groups, showIndex: this.data.scores.length >= 12, indexEntries: this.library.scoreIndex(groups, this.data.indexCapacity), indexDragging: false, indexActiveTarget: '' })
   },
   toggleView() {
     if (!this.library) return
@@ -70,6 +70,21 @@ Page({
   jumpToScore(event) {
     wx.pageScrollTo({ selector: '#' + event.currentTarget.dataset.target, offsetTop: -this.data.headerHeight, duration: 150 })
   },
+  indexTouchStart(event) {
+    this.setData({ indexDragging: true, indexActiveTarget: '' })
+    this.indexTouchMove(event)
+  },
+  indexTouchMove(event) {
+    if (!this.data.indexDragging) return
+    const touch = event.touches?.[0]
+    if (!touch || !this.data.indexEntries.length) return
+    const index = Math.max(0, Math.min(this.data.indexEntries.length - 1, Math.floor((touch.clientY - this.data.headerHeight - 12) / 28)))
+    const entry = this.data.indexEntries[index]
+    if (entry.target === this.data.indexActiveTarget) return
+    this.setData({ indexActiveTarget: entry.target, indexPreview: entry.label })
+    wx.pageScrollTo({ selector: '#' + entry.target, offsetTop: -this.data.headerHeight, duration: 0 })
+  },
+  indexTouchEnd() { this.setData({ indexDragging: false, indexPreview: '' }) },
   retry() { this.initializeLibrary() },
   openScore(event) { wx.navigateTo({ url: `/pages/reader/index?slug=${encodeURIComponent(event.currentTarget.dataset.slug)}` }) },
 })

@@ -1678,12 +1678,12 @@ a.action-button {
   position: fixed;
   z-index: 10;
   right: max(env(safe-area-inset-right), var(--ui-space));
-  top: 50%;
-  transform: translateY(-50%);
+  top: calc(var(--ui-safe-top) + var(--library-header-height, 110px) + var(--ui-space));
+  bottom: max(env(safe-area-inset-bottom), var(--ui-space));
   display: flex;
   flex-direction: column;
   width: var(--ui-control-size);
-  max-height: 75dvh;
+  justify-content: center;
   padding: var(--ui-space) 0;
   border-radius: var(--ui-unit);
   background: #f5f6f0ed;
@@ -1692,9 +1692,9 @@ a.action-button {
   -webkit-user-select: none;
 }
 .library-letter-index button {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 1.65em;
+  flex: 0 0 28px;
+  min-height: 28px;
+  height: 28px;
   width: 100%;
   padding: 0;
   border: 0;
@@ -1791,6 +1791,7 @@ main.score-reader-page:not([data-reader-immersive]) {
 .library-page-header .library-toolbar { padding: 8px 0 10px; }
 .score-library-page .library-group { scroll-margin-top: calc(var(--ui-safe-top) + var(--library-header-height, 110px) + var(--ui-space)); }
 .score-library-page .library-group-heading { top: calc(var(--ui-safe-top) + var(--library-header-height, 110px)); }
+.score-library-page .score-card { scroll-margin-top: calc(var(--ui-safe-top) + var(--library-header-height, 110px) + 3.5rem); }
 
 .top-nav a:hover, .top-nav .action-button:hover { background: #eaf0e8; color: #176e6e; }
 .top-nav a:focus-visible, .top-nav .action-button:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
