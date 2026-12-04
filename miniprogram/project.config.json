@@ -3,7 +3,7 @@
   "appid": "wxdc2b080cf0d560b8",
   "compileType": "miniprogram",
   "libVersion": "3.8.12",
-  "miniprogramRoot": "./",
+  "miniprogramRoot": "dist/",
   "projectname": "m3n-miniprogram",
   "setting": { "es6": false, "minified": false, "useCompilerPlugins": false },
   "condition": {}

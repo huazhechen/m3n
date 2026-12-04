@@ -17,7 +17,7 @@ Page({
     }).exec()
   },
   dismissGuide() {
-    this.setData({ showGuide: false, groups: [], alphabetical: false, showIndex: false, favoriteError: '', headerHeight: 160 })
+    this.setData({ showGuide: false })
     try { wx.setStorageSync('m3n:library-guide-dismissed', true) } catch { /* Dismissal still applies to this visit. */ }
   },
   onUnload() { this.pendingSearch = undefined },

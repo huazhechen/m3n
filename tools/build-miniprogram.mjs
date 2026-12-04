@@ -12,6 +12,9 @@ mkdirSync(output, { recursive: true })
 for (const entry of ['app.js', 'app.json', 'pages', 'components', 'project.config.json', 'sitemap.json']) {
   cpSync(resolve(source, entry), resolve(output, entry), { recursive: true })
 }
+// Both the source project and the standalone output must open compiled files.
+const projectConfig = JSON.parse(readFileSync(resolve(source, 'project.config.json'), 'utf8'))
+writeFileSync(resolve(output, 'project.config.json'), JSON.stringify({ ...projectConfig, miniprogramRoot: './' }, null, 2) + '\n')
 // Keep native page scripts compatible with the compiler when ES6 rewriting is disabled.
 for (const file of readdirSync(output, { recursive: true })) {
   if (!file.endsWith('.js')) continue

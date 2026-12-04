@@ -1,6 +1,6 @@
 # 微信小程序
 
-`npm run build:miniprogram` 将原生工程和共享乐谱代码打包到 `miniprogram/dist/`。在微信开发者工具导入该目录。重新构建会重新生成此目录，源码和工程配置在 `miniprogram/` 下。
+`npm run build:miniprogram` 将原生工程和共享乐谱代码打包到 `miniprogram/dist/`。构建后在微信开发者工具导入 `miniprogram/`，工程配置的 `miniprogramRoot: "dist/"` 会加载构建产物；也可单独导入 `miniprogram/dist/`，其中的工程配置使用 `miniprogramRoot: "./"`。重新构建会重新生成产物目录，源码和工程配置在 `miniprogram/` 下。不要将源码目录设为小程序根目录，否则首页无法找到 `shared/runtime.js`，会导致白屏。
 
 工程已配置实际小程序 AppID。小程序通过微信代码包和资源分包提供曲库和音源，不需要自有域名或云开发。发布前使用对应 AppID 完成保存图片涉及的用户隐私保护指引配置。
 
@@ -10,7 +10,7 @@
 
 曲库和谱源从与网页相同的源码生成，随主包发布；打开曲目时读取压缩谱源包。简谱与五线谱复用网页的布局求解，Canvas 测量当前设备的字体后执行动态排版。播放复用演奏编译、MIDI、SpessaSynth 合成引擎、音色补偿与输出限幅，使用原生 WebAudio ScriptProcessor 驱动。保留合成、钢琴、口琴、吉他、小提琴、长笛六种音色，默认钢琴，选择保存在本地。单曲 PNG 在设备上绘制，可以预览并保存到相册。
 
-构建后可运行 `npm run typecheck:miniprogram` 和 `npm run test:miniprogram`。自动测试覆盖曲库读取、合成谱的两种谱式绘制、六种音色的实际合成、播放生命周期，以及分包音源加载、完整性校验和重试。使用开发者工具和真机检查字体、声音、图片预览和相册权限。
+构建后可运行 `npm run typecheck:miniprogram` 和 `npm run test:miniprogram`。自动测试覆盖两种工程导入方式的首页启动、关闭首次提示后保留列表和展示偏好、曲库读取、合成谱的两种谱式绘制、六种音色的实际合成、播放生命周期，以及分包音源加载、完整性校验和重试。使用开发者工具和真机检查字体、声音、图片预览和相册权限。
 
 微信接口以[官方文档 MCP](https://developers.weixin.qq.com/doc/mcp)为准。
 
