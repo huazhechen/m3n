@@ -25,6 +25,7 @@ type ScoreControlsProps = {
   readingControlsTarget?: HTMLElement | null
   readingMenuTarget?: HTMLElement | null
   wakeLockControl?: ReactNode
+  editableWidth?: boolean
   isPlaying: boolean
   isLoading: boolean
   progress: number
@@ -59,6 +60,8 @@ type ScoreControlsProps = {
 }
 
 export function ScoreControls(props: ScoreControlsProps) {
+  const widthDialogRef = useRef<HTMLDialogElement>(null)
+  const widthTitleId = useId()
   const notationDialogRef = useRef<HTMLDialogElement>(null)
   const notationTitleId = useId()
   const notationLabel = NOTATION_MODES.find(mode => mode.value === props.notationMode)!.label
@@ -194,6 +197,11 @@ export function ScoreControls(props: ScoreControlsProps) {
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
+      widthControl={props.editableWidth && <button type="button" className="action-button" aria-label="乐谱宽度" aria-haspopup="dialog" onClick={() => widthDialogRef.current?.showModal()}><ScoreControlIcon name="width" /><span>乐谱宽度</span></button>}
     />, props.readingMenuTarget)}
+    {readerControls && props.editableWidth && <dialog ref={widthDialogRef} className="transpose-dialog score-width-dialog" aria-labelledby={widthTitleId}>
+      <div className="transpose-dialog-header"><h2 id={widthTitleId}>乐谱宽度</h2><button type="button" className="control-button" aria-label="关闭乐谱宽度" onClick={() => widthDialogRef.current?.close()}>×</button></div>
+      <ScoreWidthControl width={props.width} onChange={props.onWidthChange} onReset={props.onResetWidth} />
+    </dialog>}
   </>
 }

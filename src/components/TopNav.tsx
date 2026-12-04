@@ -63,6 +63,13 @@ export function WorksIndexLink() {
   return <Link to="/works"><NavActionIcon action="library" /><span>返回独立作品</span></Link>
 }
 
+export function EditorDocumentationLinks() {
+  return <>
+    <Link to="/editor/docs?doc=guide"><NavActionContent action="guide" /></Link>
+    <Link to="/editor/docs?doc=manual"><NavActionContent action="manual" /></Link>
+  </>
+}
+
 function MoreMenu({ page }: { page: Exclude<PageHeader, 'tool'> }) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -95,10 +102,7 @@ function MoreMenu({ page }: { page: Exclude<PageHeader, 'tool'> }) {
         <PracticeToolLinks />
         <Link to="/editor"><NavActionIcon action="edit" /><span>制谱</span></Link>
       </> : <>
-        {page === 'editor' && <>
-          <Link to="/editor/docs?doc=manual"><NavActionContent action="manual" /></Link>
-          <Link to="/editor/docs?doc=guide"><NavActionContent action="guide" /></Link>
-        </>}
+        {page === 'editor' && <EditorDocumentationLinks />}
         {page === 'work-reader' && <WorksIndexLink />}
         <LibraryHomeLink />
       </>}
@@ -109,7 +113,7 @@ function MoreMenu({ page }: { page: Exclude<PageHeader, 'tool'> }) {
 export function TopNav({ actions, morePopover }: { actions?: ReactNode; morePopover?: MorePopover }) {
   const page = useContext(PageHeaderContext)
   return (
-    <header className={`top-nav${isReaderHeader(page) ? ' reader-top-nav' : ''}`}>
+    <header className={`top-nav${isReaderHeader(page) || morePopover ? ' reader-top-nav' : ''}`}>
       <NavLink to="/" className="brand-mark" aria-label={siteName}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
         {page === 'library' ? <h1 className="brand-library-title">{siteName}</h1>

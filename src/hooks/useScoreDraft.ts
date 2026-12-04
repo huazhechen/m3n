@@ -34,12 +34,6 @@ export function useScoreDraft(initialSource: string, enabled: boolean, scoreId?:
 
   return {
     source, setSource, draftStatus: status,
-    resetDraft: () => {
-      latest.current = initialSource
-      setSource(initialSource)
-      clearScoreDraft(scoreId)
-      setStatus('')
-    },
     pauseDraft: () => { persistenceEnabled.current = false },
     resumeDraft: () => {
       persistenceEnabled.current = true

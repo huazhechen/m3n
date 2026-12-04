@@ -124,6 +124,7 @@ export function ScoreRenderer({
         readingControlsTarget={readingControlsTarget}
         readingMenuTarget={readingMenuTarget}
         wakeLockControl={wakeLockControl}
+        editableWidth={!autoSearchWidth && !compact}
         playbackOnly={playbackOnly}
         contained={containedControls}
         isPlaying={isPlaying}

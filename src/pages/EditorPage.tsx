@@ -1,6 +1,7 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { NotationEditor } from '../components/NotationEditor'
-import { TopNav } from '../components/TopNav'
+import { EditorDocumentationLinks, LibraryHomeLink, TopNav } from '../components/TopNav'
+import { ScoreNavigation } from '../components/ScoreNavigation'
 import { isLocalScoreId, saveLocalScore } from '../lib/local-scores'
 import { useScoreSource } from '../hooks/useScoreSource'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
@@ -16,8 +17,11 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
 
   return (
     <main className="editor-page">
-      <TopNav />
-      <NotationEditor
+      <ScoreNavigation menuActions={() => <>
+        <EditorDocumentationLinks />
+        <LibraryHomeLink />
+      </>}>{readingControls => <NotationEditor
+        readingControls={readingControls}
         key={`${collection}:${scoreId ?? 'blank-editor'}`}
         initialSource={exampleSource ?? source ?? ''}
         draftScope={exampleSource ? `example-${location.key}` : collection === 'works' ? `works-${scoreId}` : undefined}
@@ -26,7 +30,7 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
           const local = saveLocalScore(source, Date.now(), collection === 'scores' && isLocalScoreId(scoreId) ? scoreId : undefined)
           navigate(`/${local.id}`)
         }}
-      />
+      />}</ScoreNavigation>
     </main>
   )
 }

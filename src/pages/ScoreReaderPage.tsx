@@ -1,5 +1,5 @@
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
@@ -8,13 +8,11 @@ import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '@m3n/score-core/library'
 import { useScoreSource } from '../hooks/useScoreSource'
 import { prepareScoreRendering, type ScoreDisplaySettings } from '../lib/render-score'
-import { readNotationMode, readRenderMode, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
+import { readNotationMode, readRenderMode } from '../lib/renderer-settings'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 import { attachScoreSwipe } from '../lib/score-swipe'
-import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
 import { ScoreControlIcon } from '../components/ScoreControlIcon'
-import { MetronomePanel } from '../components/MetronomePanel'
-import { useScreenWakeLock } from '../hooks/useScreenWakeLock'
+import { ScoreNavigation } from '../components/ScoreNavigation'
 import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
 export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
@@ -24,15 +22,6 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     void prepareScoreRendering(readNotationMode()).catch(() => {})
   }, [])
   const navigate = useNavigate()
-  const metronomeRef = useRef<HTMLDivElement>(null)
-  const metronomeId = useId()
-  const [metronomeOpen, setMetronomeOpen] = useState(false)
-  const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
-  const [readingMenuTarget, setReadingMenuTarget] = useState<HTMLDivElement | null>(null)
-  const moreId = useId()
-  const moreRef = useRef<HTMLDivElement>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const practice = usePracticeMetronome()
   const [immersive, setImmersive] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
   const [works, setWorks] = useState<typeof presetScores>([])
@@ -41,8 +30,6 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const orderedScores = useMemo(() => collection === 'works' ? works : sortScoresByCategory(presetScores), [collection, works])
   const score = orderedScores.find((item) => item.slug === slug)
   const { source: scoreSource, status, error, retry, progress } = useScoreSource(slug, collection)
-  const [keepAwake, setKeepAwake] = useState(() => readRendererSetting('m3n:keep-awake', 1, 0, 1) === 1)
-  const wakeLock = useScreenWakeLock(keepAwake && status === 'ready')
   useEffect(() => {
     if (collection !== 'works') return
     let cancelled = false
@@ -99,8 +86,6 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     const selector = paged ? '.score-page-sheet' : 'g.measure'
     const anchor = [...paper?.querySelectorAll(selector) ?? []].find(element => element.getBoundingClientRect().bottom > 100)
     const top = anchor?.getBoundingClientRect().top
-    moreRef.current?.hidePopover()
-    metronomeRef.current?.hidePopover()
     setImmersive(value => !value)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const targetTop = paged && paper
@@ -110,42 +95,24 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     }))
   }
 
-  const wakeLockControl = <button type="button" role="switch" aria-label="屏幕常亮" aria-checked={keepAwake && wakeLock.supported}
-          title={!wakeLock.supported ? '当前浏览器不支持屏幕常亮' : keepAwake ? wakeLock.active ? '保持屏幕常亮' : '等待系统允许屏幕常亮' : '开启屏幕常亮'}
-          disabled={!wakeLock.supported} onClick={() => { const value = !keepAwake; setKeepAwake(value); writeRendererSetting('m3n:keep-awake', value ? 1 : 0) }}>
-          <ScoreControlIcon name="sun" /><span>{wakeLock.supported ? '常亮' : '常亮（不支持）'}</span>
-        </button>
-
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
   if (status !== 'ready') return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
-      <TopNav morePopover={{ id: moreId, open: moreOpen }} actions={<div className="score-reader-actions">
-        <div ref={setReadingControlsTarget} className="reader-reading-controls" />
-        <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>
-      </div>} />
-      <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多选项" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
-        <div ref={setReadingMenuTarget} className="reader-menu-settings" />
-        <hr />
-        <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { moreRef.current?.hidePopover(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
+      <ScoreNavigation immersive={immersive} menuActions={closeMenu => <>
+        <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { closeMenu(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
 
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
         {collection === 'works' && <WorksIndexLink />}
         <LibraryHomeLink />
-      </div>
-      <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
-        <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />
-      </div>
-      <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
+      </>}>{readingControls => <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           key={`${collection}:${slug}`}
           fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
-          readingControlsTarget={readingControlsTarget}
-          readingMenuTarget={readingMenuTarget}
-          wakeLockControl={wakeLockControl}
+          {...readingControls}
           fitPagedToViewport
           scoreId={collection === 'works' ? `works:${slug}` : slug}
           scoreDocument={analysis.score} semantics={analysis.semantics}
@@ -160,7 +127,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
             {result.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}>{formatScoreDiagnostic(item)}</li>)}
           </ul>
         )}
-      </section>
+      </section>}</ScoreNavigation>
     </main>
   )
 }

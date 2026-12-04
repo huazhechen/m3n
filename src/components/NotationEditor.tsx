@@ -7,9 +7,9 @@ import { ScoreRenderer } from './ScoreRenderer'
 import { SourceEditor, type SourceEditorHandle } from './SourceEditor'
 import { useScoreDraft } from '../hooks/useScoreDraft'
 import { useM3NAnalysis } from '../hooks/useM3NAnalysis'
+import type { ScoreReadingControls } from './ScoreNavigation'
 
 const editorActionPaths = {
-  reset: 'M3 10a9 9 0 1 1 2 8M3 4v6h6',
   format: 'M4 5h16M4 10h10M4 15h7M4 20h7m3-4 3 3 5-7',
   save: 'M5 3h12l4 4v14H3V3ZM7 3v6h10V3M7 21v-8h10v8',
 }
@@ -28,6 +28,7 @@ type NotationEditorProps = {
   draftScope?: string
   scoreId?: string
   onBrowse?: (source: string) => Promise<void>
+  readingControls?: ScoreReadingControls
 }
 
 export function NotationEditor({
@@ -40,8 +41,9 @@ export function NotationEditor({
   scoreId,
   draftScope,
   onBrowse,
+  readingControls,
 }: NotationEditorProps) {
-  const { source, setSource, resetDraft, pauseDraft, resumeDraft, discardDraft } = useScoreDraft(initialSource, !embedded, draftScope ?? scoreId)
+  const { source, setSource, pauseDraft, resumeDraft, discardDraft } = useScoreDraft(initialSource, !embedded, draftScope ?? scoreId)
   const [cursorPosition, setCursorPosition] = useState(0)
   const [isCursorHighlightActive, setIsCursorHighlightActive] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -123,12 +125,6 @@ export function NotationEditor({
       <header className="editor-header">
         <div className="editor-header-left"><h2>编辑器</h2></div>
         <div className="editor-header-right">
-          <button type="button" className="action-button editor-action" aria-label="还原原谱" title="还原原谱并清除当前草稿" disabled={saving || isComposing} onClick={() => {
-            resetDraft()
-            setCursorPosition(0)
-            setIsCursorHighlightActive(false)
-            setSaveError(null)
-          }}><EditorActionIcon action="reset" /><span>还原原谱</span></button>
           <button type="button" className="action-button editor-action" aria-label="格式化" title="格式化" onClick={formatSource}><EditorActionIcon action="format" /><span>格式化</span></button>
           {onBrowse && <button type="button" className="action-button editor-action" aria-label="保存" title="保存" aria-busy={saving || undefined} disabled={saving} onClick={() => void browseScore()}><EditorActionIcon action="save" /><span>{saving ? '保存中' : '保存'}</span></button>}
         </div>
@@ -147,6 +143,7 @@ export function NotationEditor({
           onCompositionStart={() => setIsComposing(true)}
           onCompositionEnd={() => setIsComposing(false)}
         />} preview={<ScoreRenderer
+          {...readingControls}
           scoreId={scoreId}
           scoreDocument={analysis.score} semantics={analysis.semantics}
 
