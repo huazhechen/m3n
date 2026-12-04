@@ -8,15 +8,13 @@ declare const wx: {
   getSystemInfoSync?: () => { SDKVersion?: string }
 }
 
-// loadFontFace is page-scoped by default. Each reader's Canvas must prepare
-// its own fonts, even when the shared renderer module remains cached.
+// App-level registration must finish before a native Canvas is created.
+let registration: Promise<void> | undefined
 const pending = new WeakMap<CanvasRenderingContext2D, Promise<void>>()
 const probes = [{ text: '\ue050', advance: .671 }, { text: '\ue0a2', advance: .422 }]
-// Immutable copies of the same shipped TTFs, served with font/ttf and CORS.
-const fontBase = 'https://cdn.jsdelivr.net/gh/huazhechen/m3n@5d54825094e5897b2c793ce25e3280678678e04f/packages/numbered-notation/src/font-assets/'
 const faces = [
-  { family: SCORE_LATIN_FONT, data: barlow, file: 'BarlowSemiCondensed-Medium.ttf', weight: '500' },
-  { family: SCORE_MUSIC_FONT, data: bravura, file: 'Bravura.ttf', weight: '400' },
+  { family: SCORE_LATIN_FONT, data: barlow, weight: '500' },
+  { family: SCORE_MUSIC_FONT, data: bravura, weight: '400' },
 ]
 
 function sdkVersion() {
@@ -44,29 +42,33 @@ async function verifyMusicFont(context: CanvasRenderingContext2D) {
   throw new Error('Canvas 测量 ' + widths.map(width => width.toFixed(1)).join('/') + '，应为 67.1/42.2')
 }
 
+export function registerMiniFonts() {
+  if (registration) return registration
+  const version = sdkVersion()
+  registration = (async () => {
+    if (!supportsDataFonts(version)) throw new Error(`基础库 ${version} 不支持包内字体，请升级微信后重试。`)
+    const errors = await Promise.all(faces.map(({ family, data, weight }) => new Promise<string>(resolve => wx.loadFontFace({
+      family, source: 'url("' + data + '")', global: true, scopes: ['native'], desc: { style: 'normal', weight },
+      success: () => resolve(''),
+      fail: (result: { status?: string; errMsg?: string } = {}) => resolve(`${family}：${result.status || result.errMsg || '未知原因'}`),
+    }))))
+    const failures = errors.filter(Boolean)
+    if (failures.length) throw new Error('包内字体加载失败：' + failures.join('；'))
+  })().catch(error => { registration = undefined; throw error })
+  return registration
+}
+
 export function prepareMiniFonts(context: CanvasRenderingContext2D) {
   const saved = pending.get(context)
   if (saved) return saved
-  const version = sdkVersion()
   const request = (async () => {
-    const failures: string[] = []
-    for (const inline of supportsDataFonts(version) ? [true, false] : [false]) {
-      try {
-        await Promise.all(faces.map(({ family, data, file, weight }) => new Promise<void>((resolve, reject) => wx.loadFontFace({
-          family, source: 'url("' + (inline ? data : fontBase + file) + '")', scopes: ['native'], desc: { style: 'normal', weight },
-          success: () => resolve(),
-          fail: (result: { status?: string; errMsg?: string } = {}) => reject(new Error(`${family}：${result.status || result.errMsg || '未知原因'}`)),
-        }))))
-        // A successful callback alone does not establish native Canvas support.
-        // Some Android clients accept inline data without activating its face.
-        await verifyMusicFont(context)
-        return
-      } catch (error) {
-        failures.push((inline ? '内嵌' : 'HTTPS') + '字体：' + (error instanceof Error ? error.message : String(error)))
-      }
-    }
-    throw new Error(`谱面字体未生效（基础库 ${version || '未知'}；${failures.join('；')}），请检查网络后重试。`)
-  })().catch(error => { pending.delete(context); throw error })
+    await registerMiniFonts()
+    await verifyMusicFont(context)
+  })().catch(error => {
+    pending.delete(context)
+    registration = undefined
+    throw new Error(`包内字体未生效（基础库 ${sdkVersion() || '未知'}；${error instanceof Error ? error.message : String(error)}），请重试。`)
+  })
   pending.set(context, request)
   return request
 }

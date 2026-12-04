@@ -11,7 +11,7 @@ function loadRuntime(wx) {
   return { ...sandbox.load('shared/library.js'), ...sandbox.load('shared/score.js'), ...sandbox.load('pages/reader/rendering.js') }
 }
 
-test('native fonts are registered for each reader Canvas and verified after the success callback', async () => {
+test('bundled fonts are registered globally once and verified for each Canvas', async () => {
   const requests = []
   let available = false
   const api = loadRuntime({
@@ -19,6 +19,8 @@ test('native fonts are registered for each reader Canvas and verified after the 
     loadFontFace(options) {
       requests.push(options)
       assert.deepEqual(Array.from(options.scopes), ['native'])
+      assert.equal(options.global, true)
+      assert.ok(options.source.startsWith('url("data:font/ttf;base64,'))
       options.success({ status: 'loaded' })
     },
   })
@@ -34,40 +36,33 @@ test('native fonts are registered for each reader Canvas and verified after the 
   await api.prepareMiniFonts(first)
   assert.equal(requests.length, 2)
   await api.prepareMiniFonts(canvas())
-  assert.equal(requests.length, 4, 'a new reader cannot reuse a previous page font registration')
+  assert.equal(requests.length, 2, 'global fonts are shared across reader pages')
 })
 
 test('a native font callback that succeeds without applying the font reports measured evidence and can retry', async () => {
   let available = false
   const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.8.12' }), loadFontFace: ({ success }) => success({ status: 'loaded' }) })
   const context = { font: '', measureText: text => available ? testTextMetrics(text, context.font) : { width: 100 } }
-  await assert.rejects(api.prepareMiniFonts(context), /3\.8\.12.*内嵌字体.*100\.0\/100\.0.*HTTPS字体.*100\.0\/100\.0/)
+  await assert.rejects(api.prepareMiniFonts(context), /3\.8\.12.*100\.0\/100\.0.*67\.1\/42\.2/)
   available = true
   await api.prepareMiniFonts(context)
 })
 
-test('native inline success with missing glyphs falls back to the same fonts over HTTPS', async () => {
-  let available = false
+test('missing bundled glyphs never fall back to a network resource', async () => {
   const requests = []
   const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.18.2' }), loadFontFace(options) {
     requests.push(options.source)
-    if (options.source.startsWith('url("https://')) available = true
     options.success({ status: 'loaded' })
-  } })
-  const context = { font: '', measureText: text => available && context.font.includes('"Bravura"') ? testTextMetrics(text, context.font) : { width: 60 } }
-  await api.prepareMiniFonts(context)
-  assert.equal(requests.length, 4)
-  assert.ok(requests.slice(0, 2).every(source => source.startsWith('url("data:')))
-  assert.ok(requests.slice(2).every(source => source.startsWith('url("https://cdn.jsdelivr.net/gh/huazhechen/m3n@')))
+  }, request() { assert.fail('network requests are forbidden') }, downloadFile() { assert.fail('external resources are forbidden') } })
+  const context = { font: '', measureText: () => ({ width: 60 }) }
+  await assert.rejects(api.prepareMiniFonts(context), /包内字体未生效.*60\.0\/60\.0/)
+  assert.equal(requests.length, 2)
+  assert.ok(requests.every(source => source.startsWith('url("data:')))
 })
 
-test('old WeChat base libraries use HTTPS without attempting unsupported Data URLs', async () => {
-  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.7.8' }), loadFontFace({ source, success }) {
-    assert.ok(source.startsWith('url("https://'))
-    success()
-  } })
-  const context = { font: '', measureText: text => testTextMetrics(text, context.font) }
-  await api.prepareMiniFonts(context)
+test('old base libraries report an upgrade requirement without external resources', async () => {
+  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.7.8' }), loadFontFace() { assert.fail('unsupported source must not be loaded') } })
+  await assert.rejects(api.registerMiniFonts(), /3\.7\.8.*升级微信/)
 })
 
 test('library introduction persists dismissal and tolerates unavailable storage', () => {

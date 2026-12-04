@@ -1,7 +1,7 @@
 Page({
   data: {
     title: '乐谱', notation: 'staff', loading: true, error: '',
-    pageIndex: 0, pageCount: 0, canvasHeight: 1,
+    pageIndex: 0, pageCount: 0, canvasHeight: 1, fontsReady: false,
   },
   onLoad({ slug }) {
     this.slug = slug
@@ -18,9 +18,11 @@ Page({
     }
   },
   onReady() { if (this.settings) this.initializeCanvas() },
-  initializeCanvas() {
+  async initializeCanvas() {
     try {
-      this.createSelectorQuery().select('#score').fields({ node: true, size: true }).exec(([display]) => {
+      await require('../../shared/fonts').registerMiniFonts()
+      if (this.closed) return
+      this.setData({ fontsReady: true }, () => this.createSelectorQuery().select('#score').fields({ node: true, size: true }).exec(([display]) => {
         if (this.closed) return
         if (!display?.node) {
           this.setData({ loading: false, error: '无法初始化谱面画布。' })
@@ -29,15 +31,16 @@ Page({
         this.canvas = display.node
         this.width = display.width
         this.renderScore()
-      })
+      }))
     } catch (error) {
       this.setData({ loading: false, error: '画布初始化失败：' + (error.message || '请重试') })
     }
   },
   retry() {
     if (!this.settings && !this.initializeSettings()) return
-    if (this.canvas) this.renderScore()
-    else this.initializeCanvas()
+    this.canvas = undefined
+    this.layouts = undefined
+    this.setData({ fontsReady: false, loading: true, error: '' }, () => this.initializeCanvas())
   },
   onResize() {
     if (!this.canvas) return
@@ -49,6 +52,7 @@ Page({
   },
   onUnload() { this.closed = true; this.cancelLayout?.() },
   chooseNotation(event) {
+    if (this.data.loading) return
     const notation = event.currentTarget.dataset.notation
     if (notation === this.data.notation) return
     this.setData({ notation })
@@ -107,6 +111,6 @@ Page({
       }
     })
   },
-  previousPage() { this.showPage(this.data.pageIndex - 1) },
-  nextPage() { this.showPage(this.data.pageIndex + 1) },
+  previousPage() { if (!this.data.loading && this.data.pageIndex > 0) this.showPage(this.data.pageIndex - 1) },
+  nextPage() { if (!this.data.loading && this.data.pageIndex + 1 < this.data.pageCount) this.showPage(this.data.pageIndex + 1) },
 })

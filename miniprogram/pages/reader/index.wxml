@@ -1,16 +1,16 @@
 <app-navigation />
 <view class="reader">
-  <view class="reader-title">{{title}}</view>
+  <view class="reader-title" wx:if="{{loading || error}}">{{title}}</view>
   <view class="controls">
-    <button disabled="{{loading}}" class="mini-button {{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation"><text class="button-label">简谱</text></button>
-    <button disabled="{{loading}}" class="mini-button {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation"><text class="button-label">五线谱</text></button>
+    <view aria-role="button" aria-disabled="{{loading}}" class="mini-button {{loading ? 'is-disabled' : ''}} {{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation"><text class="button-label">简谱</text></view>
+    <view aria-role="button" aria-disabled="{{loading}}" class="mini-button {{loading ? 'is-disabled' : ''}} {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation"><text class="button-label">五线谱</text></view>
   </view>
   <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
-  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button class="mini-button" bindtap="retry"><text class="button-label">重试</text></button></view>
-  <canvas type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
+  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><view class="mini-button" aria-role="button" bindtap="retry"><text class="button-label">重试</text></view></view>
+  <canvas wx:if="{{fontsReady}}" type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
   <view class="pagination" wx:if="{{pageCount > 1}}">
-    <button class="mini-button" disabled="{{pageIndex === 0}}" bindtap="previousPage"><text class="button-label">上一页</text></button>
+    <view class="mini-button {{pageIndex === 0 ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex === 0}}" bindtap="previousPage"><text class="button-label">上一页</text></view>
     <text>{{pageIndex + 1}} / {{pageCount}}</text>
-    <button class="mini-button" disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage"><text class="button-label">下一页</text></button>
+    <view class="mini-button {{pageIndex + 1 >= pageCount ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage"><text class="button-label">下一页</text></view>
   </view>
 </view>

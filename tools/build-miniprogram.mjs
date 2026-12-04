@@ -26,7 +26,7 @@ for (const file of readdirSync(output, { recursive: true })) {
 }
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-for (const [entry, target] of [['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js']]) {
+for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js']]) {
   const result = await build({
     entryPoints: [resolve(source, entry)],
     outfile: resolve(output, target),
@@ -42,6 +42,8 @@ for (const [entry, target] of [['library.ts', 'shared/library.js'], ['score.ts',
     plugins: [{
       name: 'mini-program-font-data',
       setup(api) {
+        // One App-level font registry, shared by all reader page instances.
+        api.onResolve({ filter: /^\.\/font-loading\.js$/ }, () => ({ path: '../../shared/fonts', external: true }))
         // Browser font URLs are only used by the browser platform. The native
         // adapter installs its TTFs inline and never invokes that loader.
         api.onLoad({ filter: /[/]font-resources\.js$/ }, ({ path }) => ({

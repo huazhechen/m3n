@@ -1,8 +1,8 @@
 <view class="navigation" style="padding-top: {{top}}px;">
   <view class="bar" style="height: {{height}}px; padding-right: {{right}}px;">
-    <button class="nav-button home" aria-label="乐谱库" bindtap="goHome">
+    <view class="nav-button home" aria-role="button" aria-label="乐谱库" bindtap="goHome">
       <image class="brand" src="/pages/library/brand-icon.png" mode="aspectFit" aria-hidden="true" />
       <text class="button-label">乐谱库</text>
-    </button>
+    </view>
   </view>
 </view>

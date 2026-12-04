@@ -2,13 +2,13 @@
   <app-navigation />
   <view class="library-search-actions">
     <input class="search" value="{{query}}" aria-label="搜索乐谱" placeholder="搜索曲名、词、低、调号、拍号…" confirm-type="search" bindinput="onInput" />
-    <button class="mini-button view-toggle" aria-label="切换曲库展示方式" bindtap="toggleView"><text class="button-label">{{alphabetical ? '首字母' : '分类'}}</text></button>
+    <view class="mini-button view-toggle" aria-role="button" aria-label="切换曲库展示方式" bindtap="toggleView"><text class="button-label">{{alphabetical ? '首字母' : '分类'}}</text></view>
   </view>
 </view>
 <view class="page library {{showIndex ? 'has-index' : ''}}">
   <view wx:if="{{showGuide}}" class="guide">
     <text>搜索曲名并点击卡片查看乐谱。读谱时可切换简谱、五线谱，右侧首字母索引可快速定位歌曲。</text>
-    <button class="mini-button" bindtap="dismissGuide"><text class="button-label">知道了</text></button>
+    <view class="mini-button" aria-role="button" bindtap="dismissGuide"><text class="button-label">知道了</text></view>
   </view>
   <view wx:if="{{favoriteError}}" class="status">{{favoriteError}}</view>
   <view wx:if="{{loading}}" class="status">正在载入曲库…</view>
@@ -23,7 +23,7 @@
           <view class="score-tags"><text class="score-tag">调 {{item.keySignature}}</text><text class="score-tag">拍 {{item.timeSignature}}</text><text class="score-tag">速 {{item.tempo}} BPM</text><text class="score-tag" wx:if="{{item.hasLyrics}}">词</text><text class="score-tag" wx:if="{{item.hasBass}}">低</text></view>
         </view>
         <view wx:if="{{item.singer || item.composer || item.origin}}" class="score-subtitle">{{item.singer || item.composer || item.origin}}</view>
-        <button class="mini-button favorite" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite"><text class="button-label">{{item.favorite ? '★' : '☆'}}</text></button>
+        <view class="mini-button favorite" aria-role="button" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite"><text class="button-label">{{item.favorite ? '★' : '☆'}}</text></view>
       </view>
     </view>
     <view wx:if="{{!scores.length}}" class="status">没有找到匹配的乐谱。</view>

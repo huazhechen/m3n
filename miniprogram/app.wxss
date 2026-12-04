@@ -17,3 +17,4 @@
 }
 .mini-button::after { border: 0; }
 .mini-button .button-label { display: block; flex: 0 0 auto; padding: 0; margin: 0; line-height: 20px; }
+.mini-button.is-disabled { color: #929c98; background: #f1f3f0; }

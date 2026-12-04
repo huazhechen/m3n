@@ -82,7 +82,7 @@ test('native Page renderer property does not shadow score rendering; legacy APIs
     await settleReader(page)
     assert.equal(page.instance.data.error, '')
     assert.equal(page.instance.renderer, 'webview')
-    assert.equal(page.dom.querySelector('.reader-title').textContent, '画布练习')
+    assert.equal(page.dom.querySelector('.reader-title'), null, 'the title is already on the score')
     assert.ok(drawn.includes('画布练习'))
     assert.ok(drawn.includes('甲'))
     assert.ok(canvas.width > 0 && canvas.height > 0)
@@ -97,7 +97,7 @@ test('native Page renderer property does not shadow score rendering; legacy APIs
   } finally { page.instance.onUnload(); page.detach() }
 })
 
-for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score file', { score: 1 }], ['font', { font: 4 }]]) {
+for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score file', { score: 1 }], ['font', { font: 1 }]]) {
   test(`reader ${name} failure keeps the header and retries through its rendered control`, async () => {
     const { page, drawn } = reader({ faults })
     try {
@@ -106,7 +106,7 @@ for (const [name, faults] of [['settings module', { readerModule: 1 }], ['score 
       await settleReader(page)
       assert.match(page.dom.textContent, /乐谱库/)
       assert.ok(page.instance.data.error)
-      dispatch(page, '.status wx-button')
+      dispatch(page, '.status .mini-button')
       await settleReader(page)
       assert.equal(page.instance.data.error, '')
       assert.ok(drawn.includes('画布练习'))
@@ -123,6 +123,41 @@ test('reader canvas initialization failure leaves visible title and error', asyn
     assert.match(page.dom.textContent, /乐谱库/)
     assert.match(page.dom.textContent, /无法初始化谱面画布/)
     assert.ok(page.dom.querySelector('.reader-title'))
+  } finally { page.instance.onUnload(); page.detach() }
+})
+
+test('reader creates its Canvas only after bundled fonts are registered', async () => {
+  const { page, sandbox } = reader()
+  const fontCallbacks = []
+  let canvasQueries = 0
+  sandbox.context.wx.loadFontFace = options => {
+    assert.equal(options.global, true)
+    assert.ok(options.source.startsWith('url("data:font/ttf;base64,'))
+    fontCallbacks.push(options.success)
+  }
+  const query = page.instance.createSelectorQuery
+  page.instance.createSelectorQuery = () => { canvasQueries++; return query() }
+  try {
+    page.instance.onLoad({ slug: 'exercise' })
+    page.instance.onReady()
+    assert.equal(page.instance.data.fontsReady, false)
+    assert.equal(page.dom.querySelector('wx-canvas'), null)
+    assert.equal(canvasQueries, 0)
+    dispatch(page, '[data-notation="movable"]')
+    assert.equal(page.instance.data.notation, 'staff', 'loading controls are inert')
+    for (const callback of fontCallbacks) callback()
+    await settleReader(page)
+    assert.equal(page.instance.data.error, '')
+    assert.equal(page.instance.data.fontsReady, true)
+    assert.equal(canvasQueries, 1)
+    page.instance.layout.pages.push(page.instance.layout.pages[0])
+    page.instance.setData({ pageCount: 2 })
+    dispatch(page, '.pagination .mini-button:last-child')
+    assert.equal(page.instance.data.pageIndex, 1)
+    dispatch(page, '.pagination .mini-button:last-child')
+    assert.equal(page.instance.data.pageIndex, 1, 'disabled next page is inert')
+    dispatch(page, '.pagination .mini-button:first-child')
+    assert.equal(page.instance.data.pageIndex, 0)
   } finally { page.instance.onUnload(); page.detach() }
 })
 
@@ -170,7 +205,7 @@ test('official WXML renders the home page and handles search, favorites, guide, 
     dispatch(page, '.letter-index', 'touchend')
     await settle(page)
     assert.equal(page.dom.querySelector('.index-preview'), null)
-    dispatch(page, '.guide wx-button')
+    dispatch(page, '.guide .mini-button')
     await settle(page)
     assert.equal(page.dom.querySelector('.guide'), null)
     assert.equal(page.dom.querySelectorAll('.score-row').length, 12)
@@ -248,7 +283,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           navigation.measure()
           page.instance.onLoad(route === 'reader' ? { slug: 'exercise' } : undefined)
           if (route === 'library') await settle(page)
-          else { page.instance.onReady(); await settleReader(page) }
+          else { page.instance.onReady(); await settleReader(page); page.instance.setData({ pageCount: 2 }) }
           document.head.innerHTML = ''
           Object.defineProperty(dom.window.screen, 'width', { configurable: true, value: width })
           const stylesheet = new Function('window', 'document', 'navigator', css)(dom.window, document, dom.window.navigator)
@@ -277,14 +312,26 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               }), scrollWidth: document.documentElement.scrollWidth }
           })
           assert.equal(boxes.home.height, 44)
+          assert.equal(await tab.locator('wx-button').count(), 0, 'browsing controls must not inherit the native button theme')
           assert.ok(boxes.home.right <= width - 100, 'header avoids native capsule')
           assert.ok(boxes.home.bottom <= boxes.bar.bottom)
           assert.ok(boxes.scrollWidth <= width)
           for (const control of boxes.controls) {
             assert.ok(control.height >= 44 && control.height <= 48)
             assert.ok(control.x >= 0 && control.right <= width)
+            assert.ok(control.right - control.x < 100, 'controls do not inherit the native 184px button width')
           }
+          if (route === 'reader') assert.ok(await tab.evaluate(() => {
+            return ['.controls', '.pagination'].every(selector => {
+              const controls = [...document.querySelectorAll(selector + ' .mini-button')].map(node => node.getBoundingClientRect())
+              return controls.length === 2 && Math.abs(controls[0].y - controls[1].y) < 1 && controls.every(box => box.width < 100)
+            })
+          }), 'notation and pagination controls stay in compact horizontal rows')
           if (route === 'library') {
+            assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.favorite')].every(node => {
+              const star = node.getBoundingClientRect(), card = node.closest('.score-row').getBoundingClientRect()
+              return star.width === 44 && star.height === 44 && Math.abs(star.right - (card.right - 3)) < 1 && Math.abs(star.y - (card.y + 3)) < 1
+            })), 'favorite hit targets stay in the upper right corner')
             assert.ok(await tab.evaluate(() => {
               const rail = document.querySelector('.letter-index').getBoundingClientRect()
               return [...document.querySelectorAll('.guide,.score-row')].every(node => node.getBoundingClientRect().right <= rail.x)
@@ -340,7 +387,8 @@ test('compiled native styles keep navigation and controls within mobile widths; 
             }), 'index cells stay within the viewport with no extra native button spacing')
           }
           assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.mini-button,.nav-button')].every(node => {
-            if (node.hasAttribute('size') || !node.querySelector('.button-label')) return false
+            // The official simulator omits aria attributes from its DOM.
+            if (node.tagName !== 'WX-VIEW' || !node.querySelector('.button-label')) return false
             const range = document.createRange()
             range.selectNodeContents(node.querySelector('.button-label'))
             const text = range.getBoundingClientRect(), box = node.getBoundingClientRect()
@@ -356,11 +404,19 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               } }
               window.module = { exports: {} }
             })
-            await tab.addScriptTag({ content: readFileSync(resolve(testRoot, 'pages/reader/rendering.js'), 'utf8') })
+            // Match CommonJS module isolation; global script variables from separate bundles collide.
+            await tab.addScriptTag({ content: '(function(module, require){' + readFileSync(resolve(testRoot, 'shared/fonts.js'), 'utf8') + '\n})(window.module, window.require)' })
+            await tab.evaluate(() => {
+              const fonts = window.module.exports
+              window.require = name => { if (name !== '../../shared/fonts') throw new Error('Unexpected module: ' + name); return fonts }
+              window.module = { exports: {} }
+            })
+            await tab.addScriptTag({ content: '(function(module, require){' + readFileSync(resolve(testRoot, 'pages/reader/rendering.js'), 'utf8') + '\n})(window.module, window.require)' })
             for (const notation of ['staff', 'movable']) {
               const result = await tab.evaluate(async ({ score, notation }) => {
                 const document = JSON.parse(score, (_key, value) => value?.$map ? new Map(value.$map) : value?.$set ? new Set(value.$set) : value)
                 const api = window.module.exports
+                await api.registerMiniFonts()
                 const host = window.document.querySelector('.score')
                 host.classList.remove('concealed')
                 host.style.height = 'auto'
@@ -368,6 +424,13 @@ test('compiled native styles keep navigation and controls within mobile widths; 
                 host.replaceChildren(canvas)
                 const layout = await api.layoutMiniScore(document, notation, canvas.getContext('2d'))
                 const page = layout.pages[0]
+                const glyphs = []
+                const ctx = canvas.getContext('2d')
+                const fillText = ctx.fillText.bind(ctx)
+                ctx.fillText = (...args) => {
+                  if (/[\ue000-\uf8ff]/u.test(args[0])) glyphs.push({ text: args[0], font: ctx.font, width: ctx.measureText(args[0]).width })
+                  fillText(...args)
+                }
                 const size = api.scoreImageSize(page, host.clientWidth * 2)
                 canvas.width = size.width; canvas.height = size.height
                 canvas.style.width = '100%'
@@ -375,8 +438,13 @@ test('compiled native styles keep navigation and controls within mobile widths; 
                 const pixels = canvas.getContext('2d').getImageData(0, 0, size.width, size.height).data
                 let ink = 0
                 for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 160 && pixels[i + 3]) ink++
-                return { ink, pages: layout.pages.length }
+                return { ink, pages: layout.pages.length, glyphs }
               }, { score, notation })
+              if (notation === 'staff') {
+                assert.ok(result.glyphs.some(glyph => glyph.text === '\ue050'), 'staff draws its clef')
+                assert.equal(result.glyphs.filter(glyph => glyph.text === '\ue0a4').length, 8, 'staff draws every synthetic notehead')
+                for (const glyph of result.glyphs) assert.ok(Math.abs(glyph.width - testTextMetrics(glyph.text, glyph.font).width) < 1, 'drawn music glyph uses the bundled font')
+              }
               assert.ok(result.ink > 100, notation + ' renders visible ink with real Canvas and fonts')
               await tab.screenshot({ path: resolve(output, `${route}-${notation}-${width}.png`), fullPage: true })
             }
