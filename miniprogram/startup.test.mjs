@@ -7,7 +7,7 @@ import { createContext, runInContext } from 'node:vm'
 
 const sourceRoot = fileURLToPath(new URL('.', import.meta.url))
 
-async function openLibrary(projectDirectory) {
+async function openLibrary(projectDirectory, globals = {}) {
   const config = JSON.parse(readFileSync(resolve(projectDirectory, 'project.config.json'), 'utf8'))
   const root = resolve(projectDirectory, config.miniprogramRoot)
   const app = JSON.parse(readFileSync(resolve(root, 'app.json'), 'utf8'))
@@ -27,6 +27,7 @@ async function openLibrary(projectDirectory) {
     },
     Page: value => { definition = value },
     App() {},
+    ...globals,
   })
   const modules = new Map()
   function load(path) {
@@ -52,6 +53,12 @@ async function openLibrary(projectDirectory) {
 for (const directory of ['.', 'dist']) {
   test(`the project imported from ${directory} opens the built library`, async () => {
     await openLibrary(resolve(sourceRoot, directory))
+  })
+}
+
+for (const [name, Intl] of [['missing', undefined], ['without Collator', {}]]) {
+  test(`the home page loads when Intl is ${name}`, async () => {
+    await openLibrary(resolve(sourceRoot, 'dist'), { Intl })
   })
 }
 

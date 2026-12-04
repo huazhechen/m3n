@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { sortScoresByTitle, sortScoresByModifiedTime, sortScoresByCategory, scoreTitleInitial } from './score-order'
 
 const keys: Record<string, string> = { '小星星': 'xiaoxingxing', '《小星星》': 'xiaoxingxing', Zulu: 'zulu',
@@ -25,6 +25,23 @@ describe('score title ordering', () => {
       'Hello 2', 'hello 10', '花海', '欢乐颂', '《小星星》',
     ])
   })
+})
+
+it.each([undefined, {}])('sorts pronunciation keys and numeric suffixes without Intl.Collator (%j)', async intl => {
+  vi.stubGlobal('Intl', intl)
+  vi.resetModules()
+  try {
+    const { sortScoresByTitle } = await import('./score-order')
+    const keys = ['Zulu', 'exercise10', 'xiaoxingxing', 'exercise2', 'aierlan', 'exercise100000000000000000001', 'exercise100000000000000000000']
+    const scores = keys.map(titleSortKey => ({ title: titleSortKey, titleSortKey }))
+    expect(sortScoresByTitle(scores).map(score => score.titleSortKey)).toEqual([
+      'aierlan', 'exercise2', 'exercise10', 'exercise100000000000000000000', 'exercise100000000000000000001', 'xiaoxingxing', 'Zulu',
+    ])
+    expect(scores.map(score => score.titleSortKey)).toEqual(keys)
+  } finally {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  }
 })
 
 it('sorts local and preset scores together from newest to oldest without mutating input', () => {
