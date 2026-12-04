@@ -4,11 +4,52 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { gzipSync } from 'node:zlib'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
+import { testTextMetrics } from './test-font-metrics.mjs'
 
 function loadRuntime(wx) {
   const sandbox = createSandbox(testRoot, { route: 'reader', globals: { wx } })
   return { ...sandbox.load('shared/library.js'), ...sandbox.load('shared/score.js'), ...sandbox.load('pages/reader/rendering.js') }
 }
+
+test('native fonts are registered for each reader Canvas and verified after the success callback', async () => {
+  const requests = []
+  let available = false
+  const api = loadRuntime({
+    getAppBaseInfo: () => ({ SDKVersion: '3.8.12' }),
+    loadFontFace(options) {
+      requests.push(options)
+      assert.deepEqual(Array.from(options.scopes), ['native'])
+      options.success({ status: 'loaded' })
+    },
+  })
+  const canvas = () => {
+    const context = { font: '', measureText: text => available ? testTextMetrics(text, context.font) : { width: 100 } }
+    return context
+  }
+  const first = canvas()
+  const loading = api.prepareMiniFonts(first)
+  setTimeout(() => { available = true }, 40)
+  await loading
+  assert.equal(requests.length, 2)
+  await api.prepareMiniFonts(first)
+  assert.equal(requests.length, 2)
+  await api.prepareMiniFonts(canvas())
+  assert.equal(requests.length, 4, 'a new reader cannot reuse a previous page font registration')
+})
+
+test('a native font callback that succeeds without applying the font reports measured evidence and can retry', async () => {
+  let available = false
+  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.8.12' }), loadFontFace: ({ success }) => success({ status: 'loaded' }) })
+  const context = { font: '', measureText: text => available ? testTextMetrics(text, context.font) : { width: 100 } }
+  await assert.rejects(api.prepareMiniFonts(context), /Canvas.*3\.8\.12.*100\.0\/100\.0.*67\.1\/42\.2/)
+  available = true
+  await api.prepareMiniFonts(context)
+})
+
+test('old WeChat base libraries report the unsupported Data URL font source before layout', async () => {
+  const api = loadRuntime({ getAppBaseInfo: () => ({ SDKVersion: '3.7.8' }), loadFontFace() { assert.fail('unsupported font source must be reported') } })
+  await assert.rejects(api.prepareMiniFonts({}), /3\.7\.8.*内嵌字体.*升级微信/)
+})
 
 test('library introduction persists dismissal and tolerates unavailable storage', () => {
   const source = readFileSync(new URL('./pages/library/index.js', import.meta.url), 'utf8')
@@ -104,7 +145,8 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   let paths = 0
   const context = new Proxy({
     globalAlpha: 1,
-    measureText: text => ({ width: [...text].length * 8 }),
+    font: '10px sans-serif',
+    measureText: text => testTextMetrics(text, context.font),
     fillText: text => {
       textDrawn.add(text)
       if (text === '2') twos++

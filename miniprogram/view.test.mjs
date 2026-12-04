@@ -6,6 +6,7 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
+import { testTextMetrics } from './test-font-metrics.mjs'
 
 const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { pretendToBeVisual: true })
 Object.assign(globalThis, {
@@ -45,7 +46,8 @@ function reader(options = {}) {
   const drawn = []
   const context = new Proxy({
     globalAlpha: 1,
-    measureText: text => ({ width: [...text].length * 8 }),
+    font: '10px sans-serif',
+    measureText: text => testTextMetrics(text, context.font),
     fillText: text => drawn.push(text),
   }, { get: (target, key) => target[key] ?? ((...args) => {
     assert.ok(args.every(value => typeof value !== 'number' || Number.isFinite(value)), String(key))
@@ -293,8 +295,10 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               return entries.every((box, index) => box.height === 28 && box.y >= rail.y && box.bottom <= innerHeight - 24 && (!index || Math.abs(box.y - entries[index - 1].bottom) < 1))
             }), 'index cells stay within the viewport with no extra native button spacing')
           }
-          assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.view-toggle,.trigger,.controls .mini-button')].every(node => {
-            const range = document.createRange(); range.selectNodeContents(node)
+          assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.mini-button,.nav-button')].every(node => {
+            if (node.hasAttribute('size') || !node.querySelector('.button-label')) return false
+            const range = document.createRange()
+            range.selectNodeContents(node.querySelector('.button-label'))
             const text = range.getBoundingClientRect(), box = node.getBoundingClientRect()
             return Math.abs(text.y + text.height / 2 - box.y - box.height / 2) <= 3
           })), 'button labels are vertically centered')

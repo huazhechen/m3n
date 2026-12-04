@@ -1,5 +1,5 @@
 import { type ScoreDocument } from '@m3n/notation'
-import { NumberedNotationScore, NumberedLayoutTask, NumberedTextMeasurementCache, SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_TEXT_FONT, scoreFontFamily, type NumberedNotationRenderOptions, type PreparedNumberedNotationScore } from '@m3n/numbered-notation'
+import { NumberedNotationScore, NumberedLayoutTask, NumberedTextMeasurementCache, SCORE_TEXT_FONT, scoreFontFamily, type NumberedNotationRenderOptions, type PreparedNumberedNotationScore } from '@m3n/numbered-notation'
 import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 import { prepareStaffLayout, prepareStaffMeasurementTask, type StaffMeasurementPlatform } from '@m3n/score-renderer/staff-layout'
 import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
@@ -7,28 +7,16 @@ import { displaySpacing, selectScoreLayout, type NotationMode, type RenderCancel
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { parse, type TNode } from 'txml/txml'
 import svgpath from 'svgpath'
-import barlow from 'm3n-font:BarlowSemiCondensed-Medium.ttf'
-import bravura from 'm3n-font:Bravura.ttf'
-
-declare const wx: { loadFontFace(options: Record<string, unknown>): void }
-
-let fonts: Promise<void> | undefined
-function prepareFonts() {
-  fonts ??= Promise.all([
-    [SCORE_LATIN_FONT, barlow, '500'], [SCORE_MUSIC_FONT, bravura, '400'],
-  ].map(([family, data, weight]) => new Promise<void>((resolve, reject) => wx.loadFontFace({
-    family, source: 'url("' + data + '")', scopes: ['native'], desc: { weight },
-    success: () => resolve(), fail: () => reject(new Error('谱面字体加载失败，请重试。')),
-  })))).then(() => {}).catch(error => { fonts = undefined; throw error })
-  return fonts
-}
+import { prepareMiniFonts } from './font-loading.js'
 
 function canvasFont(family: string, size: number, weight: number | string, style: string) {
   const names = scoreFontFamily(family, true).split(',').map(name => {
     const trimmed = name.trim()
     return trimmed.includes(' ') ? '"' + trimmed + '"' : trimmed
   }).join(', ')
-  return style + ' ' + weight + ' ' + size + 'px ' + names
+  const stylePrefix = style === 'normal' ? '' : style + ' '
+  const weightPrefix = String(weight) === '400' || weight === 'normal' ? '' : weight + ' '
+  return stylePrefix + weightPrefix + size + 'px ' + names
 }
 
 function canvasMeasure(context: CanvasRenderingContext2D) {
@@ -51,7 +39,7 @@ const metric = (value: number, fallback: number) => Number.isFinite(value) ? val
 const yieldToWechat = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 export async function layoutMiniScore(document: ScoreDocument, notation: NotationMode, context: CanvasRenderingContext2D, signal?: RenderCancellation, options: { paged?: boolean; measureNumbers?: boolean } = {}) {
-  await prepareFonts()
+  await prepareMiniFonts(context)
   signal?.throwIfAborted()
   const paged = options.paged !== false
   const spacing = displaySpacing({ notationMode: notation, paged })
@@ -59,7 +47,7 @@ export async function layoutMiniScore(document: ScoreDocument, notation: Notatio
   const { regularWeight, textWeight, boldWeight } = scoreLayoutConfig.fonts
   if (notation === 'staff') {
     const measurementPlatform: StaffMeasurementPlatform = {
-      prepareFonts,
+      prepareFonts: () => prepareMiniFonts(context),
       textMeasurer: () => (text, size, bold = false, italic = false, family = SCORE_TEXT_FONT) => {
         const m = measure(text, family, size, bold ? boldWeight : textWeight, italic ? 'italic' : 'normal')
         return { width: m.width, left: -metric(m.actualBoundingBoxLeft, 0), right: metric(m.actualBoundingBoxRight, m.width),

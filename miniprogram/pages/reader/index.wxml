@@ -2,15 +2,15 @@
 <view class="reader">
   <view class="reader-title">{{title}}</view>
   <view class="controls">
-    <button size="mini" disabled="{{loading}}" class="mini-button {{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation">简谱</button>
-    <button size="mini" disabled="{{loading}}" class="mini-button {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation">五线谱</button>
+    <button disabled="{{loading}}" class="mini-button {{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation"><text class="button-label">简谱</text></button>
+    <button disabled="{{loading}}" class="mini-button {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation"><text class="button-label">五线谱</text></button>
   </view>
   <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
-  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button class="mini-button" size="mini" bindtap="retry">重试</button></view>
+  <view class="status" wx:elif="{{error}}"><text>{{error}}</text><button class="mini-button" bindtap="retry"><text class="button-label">重试</text></button></view>
   <canvas type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
   <view class="pagination" wx:if="{{pageCount > 1}}">
-    <button class="mini-button" size="mini" disabled="{{pageIndex === 0}}" bindtap="previousPage">上一页</button>
+    <button class="mini-button" disabled="{{pageIndex === 0}}" bindtap="previousPage"><text class="button-label">上一页</text></button>
     <text>{{pageIndex + 1}} / {{pageCount}}</text>
-    <button class="mini-button" size="mini" disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage">下一页</button>
+    <button class="mini-button" disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage"><text class="button-label">下一页</text></button>
   </view>
 </view>
