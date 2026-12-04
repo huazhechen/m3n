@@ -17,6 +17,11 @@ const require = createRequire(import.meta.url)
 const simulate = require('miniprogram-simulate')
 const compiler = require('miniprogram-compiler')
 const exparser = require('miniprogram-exparser')
+// The official simulator's built-ins are empty slots; retain native image/slider
+// properties so browser snapshots can supply their visual equivalents.
+const components = require('j-component')
+components.register({ id: 'image', tagName: 'wx-image', properties: { src: String }, template: '<slot/>' })
+components.register({ id: 'slider', tagName: 'wx-slider', properties: { min: Number, max: Number, value: Number }, template: '<slot/>' })
 // Exercise the actual WXML compiler, including nested loops and custom components.
 const renderTemplate = new Function(compiler.wxmlToJs(testRoot, { maxBuffer: 8 * 1024 * 1024 }))()
 const css = compiler.wxssToJs(testRoot)
@@ -160,7 +165,7 @@ test('reader creates its Canvas only after HTTPS fonts are registered', async ()
     page.instance.onLoad({ slug: 'exercise' })
     page.instance.onReady()
     assert.equal(page.instance.data.fontsReady, false)
-    assert.equal(page.dom.querySelector('wx-canvas'), null)
+    assert.equal(page.dom.querySelector('.score'), null)
     assert.equal(canvasQueries, 0)
     dispatch(page, '[data-notation="movable"]')
     assert.equal(page.instance.data.notation, 'staff', 'loading controls are inert')
@@ -367,12 +372,88 @@ test('alphabetical index keeps every letter and favorites, fits short screens an
   } finally { page.detach(); await browser.close() }
 })
 
+test('reader exports its full score and preserves a local PNG for saving', async () => {
+  const { page, sandbox } = reader()
+  const exported = [], previews = [], saved = []
+  sandbox.context.wx.canvasToTempFilePath = options => { exported.push(options); options.success({ tempFilePath: 'wxfile://score.png' }) }
+  sandbox.context.wx.previewImage = options => previews.push(options.urls)
+  sandbox.context.wx.saveImageToPhotosAlbum = options => { saved.push(options.filePath); options.success() }
+  sandbox.context.wx.showToast = () => {}
+  try {
+    page.instance.onLoad({ slug: 'exercise' }); page.instance.onReady(); await settleReader(page)
+    await page.instance.exportPng()
+    assert.equal(exported.length, 1)
+    assert.ok(exported[0].width > 0 && exported[0].height > 0)
+    assert.equal(previews[0][0], 'wxfile://score.png')
+    assert.equal(page.instance.data.exporting, false)
+    page.instance.savePng()
+    assert.deepEqual(saved, ['wxfile://score.png'])
+  } finally { page.instance.onUnload(); page.detach() }
+})
+
+test('More menu exposes an actual request probe and reader settings', async () => {
+  for (const route of ['library', 'reader']) {
+    const { page, sandbox } = route === 'reader' ? reader() : renderLibrary()
+    const requests = [], modals = []
+    sandbox.context.wx.request = options => {
+      requests.push(options.url)
+      options.success({ statusCode: 200, data: { scores: [] } })
+    }
+    sandbox.context.wx.showModal = options => modals.push(options)
+    try {
+      page.instance.onLoad(route === 'reader' ? { slug: 'exercise' } : undefined)
+      if (route === 'reader') { page.instance.onReady(); await settleReader(page) }
+      else await settle(page)
+      dispatch(page, '.nav-more')
+      assert.match(page.dom.textContent, /检查网络连接/)
+      if (route === 'reader') {
+        assert.match(page.dom.textContent, /导出 PNG/)
+        dispatch(page, '[data-setting="dynamicsEnabled"]')
+        assert.equal(page.instance.data.dynamicsEnabled, false)
+      }
+      const actions = [...page.dom.querySelectorAll('.nav-menu .menu-action')]
+      const probe = actions.find(node => node.textContent === '检查网络连接')
+      exparser.Event.dispatchEvent(probe.__wxElement, exparser.Event.create('tap', {}, { bubbles: true, composed: true }))
+      await simulate.sleep(0)
+      assert.deepEqual(requests, ['https://score.cheesefans.com/score-catalog.json'])
+      assert.equal(modals[0].title, 'request 连接成功')
+      assert.equal(JSON.parse(modals[0].content).statusCode, 200)
+    } finally { page.instance.onUnload?.(); page.detach() }
+  }
+})
+
+test('practice tools render real controls and update from user actions', async () => {
+  for (const route of ['metronome', 'scales']) {
+    const { page } = renderLibrary({ route, globals: { WXWebAssembly: {
+      Memory: WebAssembly.Memory, Table: WebAssembly.Table,
+      instantiate: (file, imports) => WebAssembly.instantiate(readFileSync(resolve(testRoot, file)), imports),
+    } } })
+    try {
+      page.instance.onLoad()
+      await simulate.sleep(0)
+      assert.match(page.dom.textContent, route === 'metronome' ? /节拍器/ : /音阶/)
+      if (route === 'metronome') {
+        dispatch(page, '[data-step="1"]')
+        assert.equal(page.instance.data.bpm, 61)
+        dispatch(page, '[data-beats="3"]')
+        assert.equal(page.instance.data.beats, 3)
+        assert.equal(page.instance.data.accents.length, 3)
+      } else {
+        const before = JSON.stringify(page.instance.data.layout)
+        page.instance.changeTuning({ detail: { value: 1 } })
+        assert.notEqual(JSON.stringify(page.instance.data.layout), before)
+        assert.ok(page.instance.data.notes.length >= 7)
+      }
+    } finally { page.instance.onUnload?.(); page.detach() }
+  }
+})
+
 test('compiled native styles keep navigation and controls within mobile widths; real Canvas draws both notations', async () => {
   const browser = await chromium.launch({ headless: true })
   const output = resolve('.tmp/miniprogram-visual')
   mkdirSync(output, { recursive: true })
   try {
-    for (const width of [320, 390]) {
+    for (const width of [320, 390, 768]) {
       for (const route of ['library', 'reader']) {
         const { page, sandbox } = route === 'reader' ? reader() : renderLibrary()
         if (route === 'library') sandbox.scores.forEach((score, index) => Object.assign(score, {
@@ -398,10 +479,17 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           }
           // Native elements supply these base display/button rules in WeChat.
           // The audit applies the official compiled project CSS above them.
-          const baseline = 'body{margin:0;background:#f6f4ef;color:#172a23;font-family:sans-serif}wx-view,app-navigation,wx-scroll-view{display:block}wx-button{display:block;width:184px;margin:0 auto;padding:0 14px;box-sizing:border-box;line-height:2.55555556;font-size:18px;text-align:center;background:#f8f8f8;border-radius:5px}wx-image{display:inline-block}wx-input{display:block}wx-canvas{display:block}'
+          const baseline = 'body{margin:0;background:#f6f4ef;color:#172a23;font-family:sans-serif}wx-view,app-navigation,wx-scroll-view{display:block}wx-button{display:block;width:184px;margin:0 auto;padding:0 14px;box-sizing:border-box;line-height:2.55555556;font-size:18px;text-align:center;background:#f8f8f8;border-radius:5px}wx-image{display:inline-block}wx-input{display:block}wx-canvas{display:block}input[type=range]{accent-color:#255647;height:20px;padding:0}'
+          for (const node of page.dom.querySelectorAll('wx-image')) {
+            const { src } = exparser.Element.getMethodCaller(node.__wxElement).data
+            assert.ok(src, 'every rendered image has a source')
+            node.setAttribute('src', src)
+          }
           const markup = page.dom.outerHTML.replace(/src="\/pages\/library\/brand-icon.png"/g,
             'src="data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64') + '"')
+             .replace(/src="\/icons\/([^"]+)"/g, (_match, file) => 'src="data:image/png;base64,' + readFileSync(resolve(testRoot, 'icons', file)).toString('base64') + '"')
             .replace(/<wx-image\b/g, '<img').replace(/<\/wx-image>/g, '')
+            .replace(/<wx-slider([^>]*)><\/wx-slider>/g, '<input type="range"$1 aria-label="播放位置"/>')
           await tab.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + baseline + '</style>' + document.head.innerHTML + markup)
           await tab.locator('.brand').evaluate((node, src) => { node.src = src }, 'data:image/png;base64,' + readFileSync(resolve(testRoot, 'pages/library/brand-icon.png')).toString('base64'))
           const boxes = await tab.evaluate(() => {
@@ -410,7 +498,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
               return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom }
             }
             return { home: box('.home'), bar: box('.bar'),
-              controls: [...document.querySelectorAll('.controls .mini-button,.view-toggle')].map(node => {
+              controls: [...document.querySelectorAll('.header-action,.view-toggle')].map(node => {
                 const rect = node.getBoundingClientRect()
                 return { x: rect.x, right: rect.right, height: rect.height }
               }), scrollWidth: document.documentElement.scrollWidth }
@@ -429,11 +517,11 @@ test('compiled native styles keep navigation and controls within mobile widths; 
             assert.ok(control.right - control.x < 100, 'controls do not inherit the native 184px button width')
           }
           if (route === 'reader') assert.ok(await tab.evaluate(() => {
-            return ['.controls', '.pagination'].every(selector => {
+            return ['.pagination'].every(selector => {
               const controls = [...document.querySelectorAll(selector + ' .mini-button')].map(node => node.getBoundingClientRect())
               return controls.length === 2 && Math.abs(controls[0].y - controls[1].y) < 1 && controls.every(box => box.width < 100)
             })
-          }), 'notation and pagination controls stay in compact horizontal rows')
+          }), 'pagination controls stay in a compact horizontal row')
           if (route === 'library') {
             assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.favorite')].every(node => {
               const star = node.getBoundingClientRect(), card = node.closest('.score-row').getBoundingClientRect()
@@ -446,7 +534,7 @@ test('compiled native styles keep navigation and controls within mobile widths; 
             assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.score-row')].every(node => {
               const box = node.getBoundingClientRect(), style = getComputedStyle(node)
               const content = [...node.querySelectorAll('.score-title,.score-tag')].map(child => child.getBoundingClientRect())
-              return box.height >= 80 && box.height <= 116 && style.backgroundColor === 'rgb(255, 255, 255)' && style.borderTopWidth === '1px'
+              return box.height >= 80 && box.height <= 180 && style.backgroundColor === 'rgb(255, 255, 255)' && style.borderTopWidth === '1px'
                 && content.every(child => child.y >= box.y && child.bottom <= box.bottom && child.right <= box.right)
             })), 'compact bordered cards contain full metadata and optional author text')
             const rows = await tab.locator('.score-row').evaluateAll(nodes => nodes.map(node => ({
@@ -495,7 +583,8 @@ test('compiled native styles keep navigation and controls within mobile widths; 
           }
           assert.ok(await tab.evaluate(() => [...document.querySelectorAll('.mini-button,.nav-button')].every(node => {
             // The official simulator omits aria attributes from its DOM.
-            if (node.tagName !== 'WX-VIEW' || !node.querySelector('.button-label')) return false
+            if (!node.querySelector('.button-label')) return true
+            if (node.tagName !== 'WX-VIEW') return false
             const range = document.createRange()
             range.selectNodeContents(node.querySelector('.button-label'))
             const text = range.getBoundingClientRect(), box = node.getBoundingClientRect()

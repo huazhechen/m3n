@@ -1,6 +1,8 @@
 {
   "pages": [
-    "pages/library/index"
+    "pages/library/index",
+    "pages/metronome/index",
+    "pages/scales/index"
   ],
   "window": {
     "navigationBarTitleText": "M3N",
@@ -17,6 +19,14 @@
       "pages": [
         "index"
       ]
+    },
+    {
+      "root": "tone-piano",
+      "pages": []
+    },
+    {
+      "root": "tone-instruments",
+      "pages": []
     }
   ]
 }

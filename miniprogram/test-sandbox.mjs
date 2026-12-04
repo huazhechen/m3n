@@ -67,7 +67,7 @@ export function createSandbox(root = testRoot, { scores, legacy = false, globals
   `, context)
   function load(file) {
     const path = resolve(root, file)
-    if (faults.readerModule && /\/(?:score|rendering|library)\.js$/.test(path)) {
+    if (faults.readerModule && /\/(?:score|rendering|library|reader-settings)\.js$/.test(path)) {
       faults.readerModule--
       throw new SyntaxError('Reader module unavailable')
     }

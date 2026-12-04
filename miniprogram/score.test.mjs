@@ -181,7 +181,7 @@ test('library introduction persists dismissal and tolerates unavailable storage'
   assert.equal(noStorage.data.showGuide, false)
 })
 
-test('native navigation returns to the library and only browsing pages are packaged', () => {
+test('native navigation returns to the library and reader, practice and lazy audio packages are registered', () => {
   let definition
   let pages = [{ route: 'pages/library/index' }, { route: 'pages/reader/index' }]
   const destinations = []
@@ -205,8 +205,8 @@ test('native navigation returns to the library and only browsing pages are packa
   navigation.goHome()
   assert.deepEqual(destinations, ['back 1', '/pages/library/index'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
-  assert.deepEqual(config.pages, ['pages/library/index'])
-  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }])
+  assert.deepEqual(config.pages, ['pages/library/index', 'pages/metronome/index', 'pages/scales/index'])
+  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }, { root: 'tone-piano', pages: [] }, { root: 'tone-instruments', pages: [] }])
 })
 
 test('reads compressed catalog sources and draws both notations with Canvas and no DOM', async () => {
@@ -236,6 +236,7 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
   assert.equal(score.title, title)
 
   const textDrawn = new Set()
+  const drawnColors = []
   let twos = 0
   let paths = 0
   const context = new Proxy({
@@ -248,6 +249,7 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
     fillText: text => {
       assert.match(context.font, /^(?:(?:normal|italic|oblique) )?(?:[1-9]00|bold) [\d.]+px /, 'native drawing must preserve an explicit font weight')
       textDrawn.add(text)
+      drawnColors.push(context.fillStyle)
       if (text === '2') twos++
     },
     beginPath: () => { paths++ },
@@ -266,6 +268,17 @@ test('reads compressed catalog sources and draws both notations with Canvas and 
       assert.ok(textDrawn.has(title), notation + ' title')
       assert.ok(textDrawn.has('甲'), notation + ' lyrics')
       assert.ok(paths > 0, notation + ' paths')
+      const anchors = api.scoreElementAnchors(page)
+      assert.ok(anchors.length >= 8, notation + ' playable note anchors')
+      const first = anchors[0]
+      assert.ok(Number.isFinite(first.x) && Number.isFinite(first.y))
+      const element = { xmlId: first.id, rendition: 1 }
+      assert.equal(api.scorePageHasElements(page, [element]), true)
+      assert.equal(api.scorePageHasElements(page, [{ xmlId: 'missing', rendition: 1 }]), false)
+      drawnColors.length = 0
+      api.drawScorePage(context, page, image.width, image.height, [element])
+      assert.ok(drawnColors.includes('#1683ff'), notation + ' active note highlighted')
+      assert.ok(drawnColors.some(color => color !== '#1683ff'), notation + ' other notes retain color')
     }
     const withoutLyrics = api.scoreDisplayDocument(score, false)
     let notesWithPitchTwo = 0

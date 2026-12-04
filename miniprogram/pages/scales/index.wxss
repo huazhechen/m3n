@@ -1,0 +1,13 @@
+.scales { padding-top: 25rpx; }
+.selectors { display: flex; gap: 16rpx; }
+.select { flex: 1; padding: 22rpx; border-radius: 14rpx; background: white; font-size: 27rpx; }
+.holes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10rpx; margin-top: 25rpx; }
+.hole { min-height: 138rpx; padding: 13rpx 5rpx; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border-radius: 12rpx; color: #244438; background: #e3ede7; font-size: 22rpx; }
+.hole text:first-child { font-size: 20rpx; color: #76817a; }
+.hole text:last-child { font-weight: 700; font-size: 27rpx; }
+.hole.draw { color: #405574; background: #e8edf5; }
+.hole.pressed { box-shadow: inset 0 0 0 3rpx #d47a58; }
+.section-title { margin: 36rpx 0 12rpx; color: #59645d; font-size: 25rpx; }
+.note-row, .transition { display: flex; gap: 16rpx; align-items: center; padding: 17rpx 10rpx; border-bottom: 1rpx solid #e4e2dc; font-size: 26rpx; }
+.degree { width: 64rpx; font-weight: 700; color: #255647; }
+.actions { margin-left: auto; color: #777e79; font-size: 21rpx; }

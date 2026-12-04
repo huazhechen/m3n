@@ -19,3 +19,5 @@ export async function readScore(slug: string) {
   if (typeof source !== 'string') throw new Error('曲目源文件缺失。')
   return analyzeM3N(source).score
 }
+
+export { compileScorePerformance as compilePlayback } from '@m3n/notation'

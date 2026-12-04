@@ -17,6 +17,7 @@
     <view class="sort-label">{{alphabetical ? '首字母' : '音乐类型'}}</view>
     <view wx:for="{{groups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="initial" class="library-group" style="min-height: {{alphabetical && showIndex && groupIndex === groups.length - 1 ? indexViewportHeight : 0}}px;">
       <view class="group-heading" id="group-{{groupIndex}}">{{group.title}}</view>
+      <view class="score-list">
       <view wx:for="{{group.items}}" wx:key="slug" id="score-{{groupIndex}}-{{index}}" class="score-row">
         <view class="score-content" data-slug="{{item.slug}}" bindtap="openScore">
           <view class="score-title">{{item.title}}</view>
@@ -24,6 +25,7 @@
         </view>
         <view wx:if="{{item.singer || item.composer || item.origin}}" class="score-subtitle">{{item.singer || item.composer || item.origin}}</view>
         <view class="mini-button favorite" aria-role="button" aria-label="收藏《{{item.title}}》" aria-pressed="{{item.favorite}}" data-slug="{{item.slug}}" catchtap="toggleFavorite"><text class="button-label">{{item.favorite ? '★' : '☆'}}</text></view>
+      </view>
       </view>
     </view>
     <view wx:if="{{!scores.length}}" class="status">没有找到匹配的乐谱。</view>

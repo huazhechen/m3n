@@ -4,7 +4,8 @@ import { BasicMIDI, KeyModifier, SoundBankLoader, SpessaSynthProcessor, SpessaSy
 import { createSyntheticSoundFont } from './synthetic-soundfont.js'
 import { createPlaybackMastering } from './playback-mastering.js'
 import { PeakLimiter } from './peak-limiter.js'
-import { Metronome, extractUnpitchedBeats } from './metronome.js'
+import { Metronome, buildMetronomeBeats, initialBeatDurationSeconds, extractUnpitchedBeats } from './metronome.js'
+import { playbackRateAtBpm, seekTimeAtProgress } from './playback-transport.js'
 import type { InstrumentTone, PlaybackTone } from './tone-catalog.js'
 
 export { PLAYBACK_TONES, isPlaybackTone, type InstrumentTone, type PlaybackTone } from './tone-catalog.js'
@@ -15,14 +16,30 @@ type Listener = {
   dynamicsEnabled?(): boolean
 }
 
+/** Core 4.3 replaces pausedTime with the next MIDI event during a seek.
+ * Keep the requested clock even when seeking between events or inside a sustain. */
+class NativeSequencer extends SpessaSynthSequencer {
+  override get currentTime() { return super.currentTime }
+  override set currentTime(time: number) {
+    const paused = this.paused
+    super.currentTime = time
+    if (paused) this.pausedTime = time
+    this.isFinished = false
+  }
+}
+
 /** The same SoundFont engine as web playback, driven by native WebAudio. */
 export class NativeSynthPlayer {
   private readonly synth: SpessaSynthProcessor
-  private readonly sequencer: SpessaSynthSequencer
+  private readonly sequencer: NativeSequencer
   private readonly source: ScriptProcessorNode
   private readonly limiter: ScriptProcessorNode
   private readonly mastering: ReturnType<typeof createPlaybackMastering>
   private readonly rhythm: Metronome
+  private readonly metronome: Metronome
+  private readonly initialBpm: number
+  private metronomeEnabled = false
+  private transpose = 0
   private readonly midi: BasicMIDI
   private tone: PlaybackTone | undefined
   private toneVersion = 0
@@ -37,11 +54,12 @@ export class NativeSynthPlayer {
   constructor(performance: ScorePerformance, private readonly context: AudioContext, private readonly listener: Listener,
     private readonly loadTone: (tone: InstrumentTone) => Promise<ArrayBuffer>) {
     this.midi = BasicMIDI.fromArrayBuffer(writePerformanceMidi(performance))
+    this.initialBpm = 60 / initialBeatDurationSeconds(this.midi)
     const beats = extractUnpitchedBeats(this.midi)
     // Removing percussion events invalidates the core sequencer's event indices.
     if (beats.length) this.midi.flush()
     this.synth = new SpessaSynthProcessor(context.sampleRate, { eventsEnabled: false })
-    this.sequencer = new SpessaSynthSequencer(this.synth)
+    this.sequencer = new NativeSequencer(this.synth)
     this.sequencer.skipToFirstNoteOn = false
     this.sequencer.loopCount = 0
     this.mastering = createPlaybackMastering(context, 'piano')
@@ -65,6 +83,7 @@ export class NativeSynthPlayer {
     }
     this.mastering.output.connect(this.limiter)
     this.rhythm = new Metronome(context, beats, 0, 0, this.limiter)
+    this.metronome = new Metronome(context, buildMetronomeBeats(this.midi), 0, 0, this.limiter)
   }
 
   async setTone(tone: PlaybackTone) {
@@ -85,6 +104,7 @@ export class NativeSynthPlayer {
       this.sequencer.pause()
       this.loaded = true
     } else this.sequencer.currentTime = position
+    this.applyTranspose()
     this.mastering.setTone(tone)
     this.tone = tone
     if (playing) this.sequencer.play()
@@ -106,7 +126,7 @@ export class NativeSynthPlayer {
     this.connected = true
     this.finishedAt = undefined
     this.sequencer.play()
-    this.rhythm.start(this.sequencer.currentTime, 1, false, () => ({ time: this.sequencer.currentTime, rate: 1 }))
+    this.syncClocks()
     this.timer = setInterval(() => {
       this.listener.onTime(this.sequencer.currentTime, this.sequencer.duration)
       if (!this.sequencer.isFinished) return
@@ -127,11 +147,51 @@ export class NativeSynthPlayer {
     this.sequencer.pause()
     this.synth.stopAllChannels(true)
     this.rhythm.stop()
+    this.metronome.stop()
     if (this.timer !== undefined) clearInterval(this.timer)
     this.timer = undefined
     this.source.disconnect()
     this.limiter.disconnect()
     this.connected = false
+  }
+
+  get duration() { return this.midi.duration }
+  get currentTime() { return this.loaded ? this.sequencer.currentTime : 0 }
+
+  seek(progress: number) {
+    if (this.disposed || !this.loaded || !Number.isFinite(progress)) return
+    this.synth.stopAllChannels(true)
+    this.sequencer.currentTime = seekTimeAtProgress(this.sequencer.duration, progress)
+    this.applyTranspose()
+    this.finishedAt = undefined
+    if (this.connected) this.syncClocks()
+    this.listener.onTime(this.sequencer.currentTime, this.sequencer.duration)
+  }
+
+  setTempo(bpm: number) {
+    if (this.disposed) return
+    this.sequencer.playbackRate = playbackRateAtBpm(bpm, this.initialBpm)
+    if (this.connected) this.syncClocks()
+  }
+
+  setTranspose(semitones: number) {
+    if (this.disposed || !Number.isFinite(semitones)) return
+    this.transpose = Math.max(-12, Math.min(12, Math.trunc(semitones)))
+    this.applyTranspose()
+  }
+
+  private applyTranspose() { this.synth.setSystemParameter('fineTune', this.transpose * 100) }
+
+  setMetronomeEnabled(enabled: boolean) {
+    this.metronomeEnabled = enabled
+    if (this.connected) this.syncClocks()
+  }
+
+  private syncClocks() {
+    const clock = () => ({ time: this.sequencer.currentTime, rate: this.sequencer.playbackRate })
+    this.rhythm.start(this.sequencer.currentTime, this.sequencer.playbackRate, false, clock)
+    if (this.metronomeEnabled) this.metronome.start(this.sequencer.currentTime, this.sequencer.playbackRate, false, clock)
+    else this.metronome.stop()
   }
 
   destroy() {

@@ -1,19 +1,51 @@
-<app-navigation />
-<view class="reader">
-  <view class="reader-title" wx:if="{{loading || error}}">{{title}}</view>
-  <view class="controls">
-    <view aria-role="button" aria-disabled="{{loading}}" class="mini-button {{loading ? 'is-disabled' : ''}} {{notation === 'movable' ? 'selected' : ''}}" data-notation="movable" bindtap="chooseNotation"><text class="button-label">简谱</text></view>
-    <view aria-role="button" aria-disabled="{{loading}}" class="mini-button {{loading ? 'is-disabled' : ''}} {{notation === 'staff' ? 'selected' : ''}}" data-notation="staff" bindtap="chooseNotation"><text class="button-label">五线谱</text></view>
+<view class="reader-shell {{immersive ? 'immersive' : ''}}">
+  <app-navigation menu="reader">
+    <view slot="actions" class="reader-header-controls">
+      <view aria-role="button" aria-label="切换谱式" class="header-action" data-notation="{{notation === 'staff' ? 'movable' : 'staff'}}" bindtap="chooseNotation"><image class="control-icon" src="/icons/{{notation === 'staff' ? 'staff' : 'movableDo'}}.png" /><text>{{notation === 'staff' ? '五线谱' : '简谱'}}</text></view>
+      <view class="header-action" aria-role="button" aria-label="沉浸阅读" bindtap="toggleImmersive"><image class="control-icon" src="/icons/immersion.png" /></view>
+    </view>
+    <view slot="menu">
+      <view class="menu-action" aria-role="button" data-setting="paged" bindtap="toggleReadingSetting"><image class="control-icon" src="/icons/paged.png" /><text>分页</text><text class="check">{{paged ? '✓' : ''}}</text></view>
+      <view class="menu-action" aria-role="button" data-setting="keepAwake" bindtap="toggleReadingSetting"><image class="control-icon" src="/icons/sun.png" /><text>屏幕常亮</text><text class="check">{{keepAwake ? '✓' : ''}}</text></view>
+      <view class="menu-action" aria-role="button" data-setting="dynamicsEnabled" bindtap="toggleReadingSetting"><image class="control-icon" src="/icons/dynamics.png" /><text>力度模式</text><text class="check">{{dynamicsEnabled ? '✓' : ''}}</text></view>
+      <view class="menu-action" aria-role="button" data-setting="measureNumbers" bindtap="toggleReadingSetting"><image class="control-icon" src="/icons/measureNumbers.png" /><text>小节号</text><text class="check">{{measureNumbers ? '✓' : ''}}</text></view>
+      <view wx:if="{{hasLyrics}}" class="menu-action" aria-role="button" data-setting="showLyrics" bindtap="toggleReadingSetting"><image class="control-icon" src="/icons/lyrics.png" /><text>歌词</text><text class="check">{{showLyrics ? '✓' : ''}}</text></view>
+      <view class="menu-divider" />
+      <view class="menu-action" aria-role="button" bindtap="exportPng">{{exporting ? '正在导出…' : '导出 PNG'}}</view>
+      <view wx:if="{{exportPath}}" class="menu-action" aria-role="button" bindtap="savePng">保存 PNG 到相册</view>
+      <view class="menu-action" aria-role="button" bindtap="goHome">回到主页</view>
+    </view>
+  </app-navigation>
+  <view wx:if="{{immersive}}" class="exit-immersive mini-button" aria-role="button" bindtap="toggleImmersive"><image class="control-icon" src="/icons/exitImmersion.png" /><text>退出沉浸</text></view>
+  <view class="reader">
+    <view class="reader-title" wx:if="{{loading || error}}">{{title}}</view>
+    <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
+    <view class="status" wx:elif="{{error}}"><text>{{error}}</text><view class="mini-button" aria-role="button" bindtap="retry"><text class="button-label">重试</text></view></view>
+    <canvas wx:if="{{fontsReady}}" type="2d" id="score" bindtap="seekScore" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
+    <view class="pagination" wx:if="{{pageCount > 1}}">
+      <view class="mini-button {{pageIndex === 0 ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex === 0}}" bindtap="previousPage"><text class="button-label">上一页</text></view>
+      <text>{{pageIndex + 1}} / {{pageCount}}</text>
+      <view class="mini-button {{pageIndex + 1 >= pageCount ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage"><text class="button-label">下一页</text></view>
+    </view>
+    <canvas type="2d" id="export" class="export" />
   </view>
-  <view class="status" wx:if="{{loading}}">正在载入和排版…</view>
-  <view class="status" wx:elif="{{error}}">
-    <text>{{error}}</text>
-    <view class="mini-button" aria-role="button" bindtap="retry"><text class="button-label">重试</text></view>
-  </view>
-  <canvas wx:if="{{fontsReady}}" type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />
-  <view class="pagination" wx:if="{{pageCount > 1}}">
-    <view class="mini-button {{pageIndex === 0 ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex === 0}}" bindtap="previousPage"><text class="button-label">上一页</text></view>
-    <text>{{pageIndex + 1}} / {{pageCount}}</text>
-    <view class="mini-button {{pageIndex + 1 >= pageCount ? 'is-disabled' : ''}}" aria-role="button" aria-disabled="{{pageIndex + 1 >= pageCount}}" bindtap="nextPage"><text class="button-label">下一页</text></view>
+  <view wx:if="{{!loading && !error}}" class="transport">
+    <view wx:if="{{followDetached && playing}}" class="resume-follow" aria-role="button" bindtap="resumeFollow">恢复播放跟随</view>
+    <view class="transport-main">
+      <view class="play-button" aria-role="button" aria-label="{{playing || starting ? '暂停' : '播放'}}" bindtap="togglePlay"><image class="control-icon" src="/icons/{{playing || starting ? 'pause' : 'play'}}.png" /></view>
+      <slider class="playback-progress" min="0" max="1000" value="{{progress}}" block-size="14" activeColor="#255647" backgroundColor="#d7dfd7" bindtouchstart="seekStart" bindchanging="seekPreview" bindchange="seekEnd" aria-label="播放位置" />
+      <text class="clock">{{position || '0:00'}} / {{duration || '0:00'}}</text>
+      <view class="settings-button" aria-role="button" aria-label="播放设置" bindtap="togglePlaybackSettings"><image class="control-icon" src="/icons/settings.png" /></view>
+    </view>
+    <view wx:if="{{starting}}" class="audio-status">正在准备{{toneLabel}}音色…</view>
+    <view wx:if="{{audioError}}" class="audio-status" aria-role="button" bindtap="togglePlay">{{audioError}}　重试</view>
+    <view wx:if="{{playbackSettings}}" class="playback-settings">
+      <view class="setting-row"><text>速度 {{bpm}} BPM</text><slider min="10" max="360" value="{{bpm}}" block-size="16" activeColor="#255647" bindchange="changeTempo" /><view class="mini-button" aria-role="button" bindtap="resetTempo">重置</view></view>
+      <view class="setting-row"><text>移调 {{transpose > 0 ? '+' : ''}}{{transpose}}</text><slider min="-12" max="12" value="{{transpose}}" block-size="16" activeColor="#255647" bindchange="changeTranspose" /></view>
+      <view class="setting-row">
+        <picker range="{{tones}}" range-key="label" value="{{toneIndex}}" bindchange="chooseTone"><view class="mini-button"><image class="control-icon" src="/icons/{{tones[toneIndex].value}}.png" /><text>{{toneLabel}} ▾</text></view></picker>
+        <view class="mini-button {{metronome ? 'selected' : ''}}" aria-role="button" bindtap="toggleMetronome"><image class="control-icon" src="/icons/metronome.png" /><text>节拍器 {{metronome ? '✓' : ''}}</text></view>
+      </view>
+    </view>
   </view>
 </view>

@@ -1,0 +1,11 @@
+<app-navigation />
+<view class="page metro">
+  <view aria-role="heading">节拍器</view>
+  <view class="tempo-controls"><view class="step" data-step="-1" aria-label="速度减少 1 BPM" aria-disabled="{{bpm <= 10}}" bindtap="stepTempo" aria-role="button">−</view><view class="tempo">{{bpm}}<text> BPM</text></view><view class="step" data-step="1" aria-label="速度增加 1 BPM" aria-disabled="{{bpm >= 360}}" aria-role="button" bindtap="stepTempo">+</view></view>
+  <slider min="10" max="360" value="{{bpm}}" activeColor="#255647" show-value bindchange="changeTempo" />
+  <view class="meters"><view class="meter {{beats === item ? 'selected' : ''}}" wx:for="{{beatOptions}}" wx:key="*this" aria-pressed="{{beats === item}}" data-beats="{{item}}" bindtap="changeBeats" aria-role="button">{{item}} 拍</view></view>
+  <view class="beat-dots"><view wx:for="{{accents}}" wx:key="index" class="beat {{running && index === currentBeat ? 'active' : ''}}" data-index="{{index}}" aria-label="第 {{index + 1}} 拍：{{item.label}}，点击切换" bindtap="changeAccent" aria-role="button">{{index + 1}}<text>{{item.label}}</text></view></view>
+  <view class="toggle" bindtap="toggle" aria-role="button">{{starting ? '启动中…' : running ? '暂停' : '开始'}}</view>
+  <view wx:if="{{error}}" class="status">{{error}}</view>
+  <view class="totals"><view>今日练习<text>{{today}}</text></view><view>累计练习<text>{{total}}</text></view></view>
+</view>

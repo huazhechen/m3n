@@ -6,4 +6,14 @@
     </view>
     <text class="build-hash" aria-label="构建版本 {{buildHash}}">{{buildHash}}</text>
   </view>
+  <view wx:if="{{menu === 'reader'}}" class="reader-actions"><slot name="actions" /></view>
+  <view class="menu-backdrop" wx:if="{{open}}" bindtap="toggle" />
+  <view class="nav-menu" wx:if="{{open}}">
+    <slot name="menu" />
+    <view class="menu-divider" wx:if="{{menu === 'reader'}}" />
+    <view class="menu-action" aria-role="button" data-tool="metronome" bindtap="openTool">节拍器</view>
+    <view class="menu-action" aria-role="button" data-tool="scales" bindtap="openTool">音阶图</view>
+    <view class="menu-action" aria-role="button" bindtap="checkNetwork">检查网络连接</view>
+  </view>
+  <view class="nav-more" style="{{menu === 'reader' ? '' : 'top: ' + top + 'px; right: ' + right + 'px;'}}" aria-role="button" aria-label="更多" aria-expanded="{{open}}" bindtap="toggle">•••</view>
 </view>
