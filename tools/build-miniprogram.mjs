@@ -31,7 +31,7 @@ for (const file of readdirSync(output, { recursive: true })) {
 }
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js']]) {
+for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library.ts', 'shared/library.js'], ['score.ts', 'shared/score.js'], ['rendering.ts', 'pages/reader/rendering.js'], ['font-diagnostics.ts', 'pages/reader/font-diagnostics.js']]) {
   const result = await build({
     entryPoints: [resolve(source, entry)],
     outfile: resolve(output, target),
@@ -58,9 +58,12 @@ for (const [entry, target] of [['font-loading.ts', 'shared/fonts.js'], ['library
         api.onResolve({ filter: /^m3n-font:/ }, ({ path }) => ({
           path: resolve(fontAssets, path.slice('m3n-font:'.length)), namespace: 'm3n-font',
         }))
-        api.onLoad({ filter: /\.ttf$/, namespace: 'm3n-font' }, ({ path }) => ({
-          loader: 'js', contents: `export default "data:font/truetype;charset=utf-8;base64,${readFileSync(path).toString('base64')}"`,
-        }))
+        api.onLoad({ filter: /\.ttf$/, namespace: 'm3n-font' }, ({ path }) => {
+          const bytes = readFileSync(path)
+          let hash = 2166136261
+          for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0
+          return { loader: 'js', contents: `export const metadata = ${JSON.stringify({ bytes: bytes.length, fnv1a: hash.toString(16) })}; export default "data:font/truetype;charset=utf-8;base64,${bytes.toString('base64')}"` }
+        })
       },
     }],
   })

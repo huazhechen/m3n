@@ -2,6 +2,8 @@
    max-width:720px rules. view.test.mjs compares these with the web stylesheet. */
 page { background: #f5f6f0; color: #232629; font-family: system-ui, sans-serif; font-size: 13.5px; line-height: 1.5; }
 .library { box-sizing: border-box; padding: 0 calc(9px + 3vw) 48px; }
+.diagnostic-entry { display: flex; margin-bottom: 12px; }
+.diagnostic-entry .mini-button { margin: 0; }
 .guide { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 16px; border-radius: 8px; background: #e8efe8; font-size: 13.5px; line-height: 1.5; }
 .guide .mini-button { align-self: flex-end; margin: 0; background: white; color: #255647; }
 .search { box-sizing: border-box; height: 38px; padding: 7px 10px; border: 1px solid #b8cfca; border-radius: 4px; background: #fffef9; color: #1f2326; font-size: 13.5px; line-height: 1.5; }

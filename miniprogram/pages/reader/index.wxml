@@ -12,6 +12,7 @@
     <view class="font-diagnostics" wx:if="{{fontDiagnostics}}">
       <text selectable>{{fontDiagnostics}}</text>
       <view class="mini-button" aria-role="button" bindtap="copyFontDiagnostics"><text class="button-label">复制诊断</text></view>
+      <view class="mini-button" aria-role="button" bindtap="openFontDiagnostics"><text class="button-label">深入字体诊断</text></view>
     </view>
   </view>
   <canvas wx:if="{{fontsReady}}" type="2d" id="score" class="score {{loading || error ? 'concealed' : ''}}" style="height: {{canvasHeight}}px" />

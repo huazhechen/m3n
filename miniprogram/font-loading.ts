@@ -1,5 +1,5 @@
-import barlow from 'm3n-font:BarlowSemiCondensed-Medium.ttf'
-import bravura from 'm3n-font:Bravura.ttf'
+import barlow, { metadata as barlowMetadata } from 'm3n-font:BarlowSemiCondensed-Medium.ttf'
+import bravura, { metadata as bravuraMetadata } from 'm3n-font:Bravura.ttf'
 import { SCORE_LATIN_FONT, SCORE_MUSIC_FONT } from '@m3n/numbered-notation'
 
 declare const wx: {
@@ -23,8 +23,8 @@ let offlineRecovery: Promise<void> | undefined
 const pending = new WeakMap<CanvasRenderingContext2D, Promise<void>>()
 const probes = [{ text: '\ue050', advance: .671 }, { text: '\ue0a2', advance: .422 }]
 const faces = [
-  { family: SCORE_LATIN_FONT, data: barlow, weight: '500' },
-  { family: SCORE_MUSIC_FONT, data: bravura, weight: '400' },
+  { family: SCORE_LATIN_FONT, data: barlow, weight: '500', metadata: barlowMetadata },
+  { family: SCORE_MUSIC_FONT, data: bravura, weight: '400', metadata: bravuraMetadata },
 ]
 
 function sdkVersion() {
@@ -195,3 +195,6 @@ export function inspectMiniFonts(context?: CanvasRenderingContext2D) {
   }
   return { sdk: base.SDKVersion || '未知', wechat: base.version || '未知', ...device, registration: { ...registrationStatus }, canvas, offline: offlineAttempts.map(attempt => ({ ...attempt })) }
 }
+
+// Diagnostic consumers reuse the exact package bytes without invoking registration.
+export function miniFontSources() { return faces.map(face => ({ ...face })) }

@@ -139,12 +139,59 @@ test('font diagnostics distinguish native fallback from WebView metrics and incl
     dispatch(page, '.font-diagnostics .mini-button')
     assert.ok(copied.includes(build.hash) && copied.includes(page.instance.data.error))
     assert.equal(context.font, fontBefore, 'diagnostics preserve the drawing state')
+    dispatch(page, '.font-diagnostics .mini-button:last-child')
+    assert.equal(sandbox.destinations.at(-1), '/pages/reader/font-diagnostic/index')
     context.measureText = text => testTextMetrics(text, context.font)
     page.instance.retry()
     await settleReader(page)
     assert.equal(page.instance.data.error, '')
     assert.equal(page.instance.data.fontDiagnostics, '')
   } finally { page.instance.onUnload(); page.detach() }
+})
+
+test('standalone diagnostic page exposes status, native canvas and a complete copyable report', async () => {
+  const { page, sandbox } = renderLibrary({ route: 'reader/font-diagnostic', globals: {
+    console: { info() {} }, setTimeout: callback => setTimeout(callback, 0),
+  } })
+  let copied = ''
+  sandbox.context.wx.setClipboardData = ({ data }) => { copied = data }
+  sandbox.context.getApp = () => ({ globalData: { fontDiagnosticColdStart: true } })
+  const context = { font: '', measureText: () => ({ width: 60 }), save() {}, restore() {}, clearRect() {}, fillText() {},
+    getImageData: () => ({ data: new Uint8ClampedArray(180 * 220 * 4) }),
+  }
+  let completion
+  page.instance.createSelectorQuery = () => {
+    const query = { select: () => query, fields: () => query,
+      exec: callback => { completion = callback([{ node: { getContext: () => context } }]) },
+    }
+    return query
+  }
+  try {
+    page.instance.onLoad()
+    page.instance.onReady()
+    await completion
+    assert.ok(page.dom.querySelector('wx-canvas'))
+    assert.match(page.dom.textContent, /诊断完成，可复制完整报告/)
+    dispatch(page, '.diagnostic-actions .mini-button')
+    assert.ok(copied.includes(sandbox.load('shared/build-info.js').hash))
+    assert.match(copied, /独立冷启动/)
+    assert.match(copied, /S1 单独Bravura/)
+    assert.match(copied, /"values":\[60,60\]/)
+    dispatch(page, '.diagnostic-actions .mini-button:last-child')
+    assert.equal(sandbox.storage.get('m3n:font-diagnostic-next-launch'), true)
+    assert.match(page.dom.textContent, /仅生效一次/)
+    page.instance.onUnload()
+    page.instance.append('must not append after leaving')
+    assert.ok(!page.instance.data.report.includes('must not append'))
+  } finally { page.instance.onUnload(); page.detach() }
+})
+
+test('home page temporary font test button opens the standalone diagnostic page', () => {
+  const { page, sandbox } = renderLibrary()
+  try {
+    dispatch(page, '.diagnostic-entry .mini-button')
+    assert.equal(sandbox.destinations.at(-1), '/pages/reader/font-diagnostic/index')
+  } finally { page.detach() }
 })
 
 test('reader canvas initialization failure leaves visible title and error', async () => {

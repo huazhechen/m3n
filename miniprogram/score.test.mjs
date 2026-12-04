@@ -205,7 +205,7 @@ test('native navigation returns to the library and only browsing pages are packa
   assert.deepEqual(destinations, ['back 1', '/pages/library/index'])
   const config = JSON.parse(readFileSync(new URL('./app.json', import.meta.url)))
   assert.deepEqual(config.pages, ['pages/library/index'])
-  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index'] }])
+  assert.deepEqual(config.subPackages, [{ root: 'pages/reader', pages: ['index', 'font-diagnostic/index'] }])
 })
 
 test('reads compressed catalog sources and draws both notations with Canvas and no DOM', async () => {

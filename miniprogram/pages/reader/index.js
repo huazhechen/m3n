@@ -111,6 +111,7 @@ Page({
     try { this.createSelectorQuery().selectAll('.font-probe').boundingClientRect(finish).exec() }
     catch { finish([]) }
   },
+  openFontDiagnostics() { wx.navigateTo({ url: '/pages/reader/font-diagnostic/index' }) },
   copyFontDiagnostics() {
     if (this.data.fontDiagnostics) wx.setClipboardData({ data: this.data.error + '\n' + this.data.fontDiagnostics })
   },

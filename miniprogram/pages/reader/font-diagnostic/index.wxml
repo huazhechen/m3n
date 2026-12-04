@@ -1,0 +1,13 @@
+<app-navigation />
+<view class="diagnostic-page">
+  <view class="diagnostic-title">字体深入诊断</view>
+  <view class="diagnostic-description">独立于乐谱排版，全程离线。完成后请复制完整报告。</view>
+  <view class="diagnostic-status">{{status}}</view>
+  <view class="diagnostic-actions">
+    <view class="mini-button" aria-role="button" bindtap="copyReport"><text class="button-label">复制完整诊断</text></view>
+    <view class="mini-button" aria-role="button" bindtap="armColdStart"><text class="button-label">下次启动独立诊断</text></view>
+  </view>
+  <view wx:if="{{restartMessage}}" class="diagnostic-description">{{restartMessage}}</view>
+  <canvas type="2d" id="font-diagnostic" class="diagnostic-canvas" />
+  <view class="diagnostic-report"><text selectable>{{report}}</text></view>
+</view>
