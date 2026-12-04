@@ -1,36 +1,14 @@
-import { analyzeM3N, compileScorePerformance, type ScoreDocument, type PresetScoreMetadata } from '@m3n/notation'
-import { matchesScoreSearch, sortScoresByTitle, favoriteFirst, groupScoreCards } from '@m3n/score-core/library'
-import { createScoreFavorites } from '@m3n/score-core/local'
+import { analyzeM3N, compileScorePerformance, type ScoreDocument } from '@m3n/notation'
 import { scoreDisplayDocument } from '../src/lib/score-display-document.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { harmonicaScale, harmonicaLayout, HARMONICA_KEYS, actionLabel, degreeLabel } from '../src/lib/harmonica-scales.js'
+import { loadCatalog } from './library.js'
+
+export { loadCatalog, searchCatalog, catalogGroups, readSetting, writeSetting, readScoreFavorites, writeScoreFavorites } from './library.js'
 
 declare const wx: {
-  getStorageSync(key: string): unknown
-  setStorageSync(key: string, value: string): void
-  removeStorageSync(key: string): void
   getFileSystemManager(): { readFileSync(path: string): ArrayBuffer }
   createWebAudioContext(): AudioContext
-}
-
-type CatalogScore = PresetScoreMetadata & { sourcePath: string; titleSortKey: string; category?: { id: string; title: string; order: number; itemOrder: number } }
-type Catalog = { scores: CatalogScore[] }
-
-let catalogRequest: Promise<Catalog> | undefined
-export function loadCatalog() {
-  catalogRequest ??= Promise.resolve().then(() => {
-    const value = wx.getFileSystemManager().readFileSync('library/catalog.json')
-    const catalog = JSON.parse(strFromU8(new Uint8Array(value))) as Catalog
-    if (!Array.isArray(catalog.scores)) throw new Error('曲库目录格式无效。')
-    return catalog
-  }).catch(error => { catalogRequest = undefined; throw error })
-  return catalogRequest
-}
-
-export async function searchCatalog(query = '') {
-  const catalog = await loadCatalog()
-  const scores = catalog.scores.filter(score => matchesScoreSearch({ ...score, isLocal: false, hasLyrics: Boolean(score.hasLyrics), hasBass: Boolean(score.hasBass), keySignature: score.keySignature ?? '', timeSignature: score.timeSignature ?? '' }, query))
-  return sortScoresByTitle(scores)
 }
 
 let sourcesRequest: Promise<Record<string, string>> | undefined
@@ -56,24 +34,5 @@ export function createAudioContext() {
 export { harmonicaScale, harmonicaLayout, HARMONICA_KEYS, actionLabel, degreeLabel }
 
 export { scoreDisplayDocument }
-export function readSetting(key: string, fallback: string) {
-  try {
-    const value = wx.getStorageSync(key)
-    return typeof value === 'string' && value ? value : fallback
-  } catch { return fallback }
-}
-export function writeSetting(key: string, value: string) {
-  try { wx.setStorageSync(key, value); return true } catch { return false }
-}
-export const { readScoreFavorites, writeScoreFavorites } = createScoreFavorites({
-  getItem: key => readSetting(key, ''),
-  setItem: (key, value) => wx.setStorageSync(key, value),
-  removeItem: key => wx.removeStorageSync(key),
-})
-export function catalogGroups(scores: CatalogScore[], favorites: ReadonlySet<string>, categorized: boolean) {
-  const cards = scores.map(score => ({ ...score, key: `preset:${score.slug}`, isLocal: false, favorite: favorites.has(`preset:${score.slug}`) }))
-  return groupScoreCards(favoriteFirst(cards, favorites), categorized, favorites)
-}
-
 export { METRONOME_BEATS, defaultAccents } from '../src/lib/metronome-settings.js'
 export { PRACTICE_TIME_KEY, localDay, readPracticeDays, addPracticeTime, formatPracticeTime } from '../src/lib/practice-time.js'

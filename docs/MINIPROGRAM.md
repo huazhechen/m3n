@@ -10,9 +10,13 @@
 
 曲库和谱源从与网页相同的源码生成，随主包发布；打开曲目时读取压缩谱源包。简谱与五线谱复用网页的布局求解，Canvas 测量当前设备的字体后执行动态排版。播放复用演奏编译、MIDI、SpessaSynth 合成引擎、音色补偿与输出限幅，使用原生 WebAudio ScriptProcessor 驱动。保留合成、钢琴、口琴、吉他、小提琴、长笛六种音色，默认钢琴，选择保存在本地。单曲 PNG 在设备上绘制，可以预览并保存到相册。
 
-构建后可运行 `npm run typecheck:miniprogram` 和 `npm run test:miniprogram`。自动测试覆盖两种工程导入方式的首页启动、关闭首次提示后保留列表和展示偏好、曲库读取、合成谱的两种谱式绘制、六种音色的实际合成、播放生命周期，以及分包音源加载、完整性校验和重试。使用开发者工具和真机检查字体、声音、图片预览和相册权限。
+构建后可运行 `npm run typecheck:miniprogram` 和 `npm run test:miniprogram`。自动测试使用短合成曲库，覆盖两种工程导入方式的首页启动、关闭首次提示后保留列表和展示偏好、曲库读取、合成谱的两种谱式绘制、六种音色的实际合成、播放生命周期，以及分包音源加载、完整性校验和重试。`view.test.mjs` 使用微信官方 WXML/WXSS 编译器和组件模拟器，运行真实页面及导航组件的模板与生命周期，验证搜索、收藏、分类切换、导航和错误重试；它不是真机或微信客户端。使用开发者工具和真机检查字体、声音、图片预览和相册权限。
 
 首页路径为 `pages/library/index`。部分真机 JavaScript 环境没有 `Intl` 或 `Intl.Collator`，共享曲库排序在这些环境中按预生成的拼音键和数字段比较，避免在页面注册前因初始化排序器失败而白屏。首页启动测试同时覆盖这两种缺失情况。微信 CI 编译成功只代表代码包可上传，不能代替真机启动验证；排查时可用 `miniprogram-ci.getCompiledResult` 导出实际编译代码并复现启动错误。
+
+首页先注册页面，再在 `onLoad` 中载入独立的 `shared/library.js`；它只包含曲库搜索、排序、收藏和设置，不引入解析器、排版器或音频合成器。`lazyCodeLoading: "requiredComponents"` 让其他页面及组件按需加载。模块加载失败时，导航、搜索框和错误重试界面仍可渲染；屏幕信息接口不可用时保留默认导航栏。启动与视图测试还覆盖缺少 `Object.fromEntries`、类型数组 `from`、Unicode 正则、音频和现代数组方法的环境，以及模块、目录读取、存储和屏幕信息故障。
+
+可对微信 CI 导出的代码复用视图测试：`M3N_MINIPROGRAM_TEST_ROOT=/path/to/compiled node --test --test-concurrency=1 miniprogram/view.test.mjs`。该测试会再次用官方编译器处理导出的 WXML/WXSS，执行导出的 JavaScript 和真实事件绑定；执行时仍应使用聚合内存守护。模拟器验证通过不能证明特定手机已正常显示，验收需区分自动测试与真机结果。
 
 微信接口以[官方文档 MCP](https://developers.weixin.qq.com/doc/mcp)为准。
 

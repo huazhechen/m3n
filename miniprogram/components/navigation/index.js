@@ -12,14 +12,16 @@ Component({
   },
   methods: {
     measure() {
-      const windowInfo = wx.getWindowInfo()
-      const capsule = wx.getMenuButtonBoundingClientRect()
-      const top = windowInfo.statusBarHeight || 0
-      this.setData({
-        top,
-        height: Math.max(44, capsule.bottom + capsule.top - 2 * top),
-        right: windowInfo.windowWidth - capsule.left + 8,
-      })
+      try {
+        const windowInfo = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+        const capsule = wx.getMenuButtonBoundingClientRect()
+        const top = windowInfo.statusBarHeight || 0
+        this.setData({
+          top,
+          height: Math.max(44, capsule.bottom + capsule.top - 2 * top),
+          right: windowInfo.windowWidth - capsule.left + 8,
+        })
+      } catch { /* Keep the default header usable if device geometry is unavailable. */ }
     },
     toggle() { this.setData({ open: !this.data.open }) },
     close() { this.setData({ open: false }) },

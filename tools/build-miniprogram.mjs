@@ -26,7 +26,7 @@ for (const file of readdirSync(output, { recursive: true })) {
 const audioManifest = buildMiniAudio(root, output)
 execFileSync(process.execPath, ['--import', 'tsx', resolve(root, 'tools/miniprogram-catalog.ts')], { cwd: root, stdio: 'inherit' })
 const fontAssets = resolve(root, 'packages/numbered-notation/src/font-assets')
-for (const [entry, target] of [['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) await build({
+for (const [entry, target] of [['library.ts', 'shared/library.js'], ['runtime.ts', 'shared/runtime.js'], ['rendering.ts', 'pages/reader/rendering.js']]) await build({
   entryPoints: [resolve(source, entry)],
   outfile: resolve(output, target),
   bundle: true,

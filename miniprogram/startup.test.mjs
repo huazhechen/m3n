@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
+import { createSandbox, testRoot } from './test-sandbox.mjs'
 
 const sourceRoot = fileURLToPath(new URL('.', import.meta.url))
 
@@ -75,4 +76,29 @@ test('dismissing the introduction preserves the loaded catalog and view preferen
   assert.equal(page.data.showIndex, true)
   assert.equal(page.data.headerHeight, 123)
   assert.equal(page.data.favoriteError, '收藏暂存于本次页面')
+})
+
+test('the home page boots without parser, audio, or modern optional APIs', async () => {
+  const sandbox = createSandbox(testRoot, { legacy: true })
+  const page = sandbox.page()
+  page.onLoad()
+  await page.pendingSearch
+  assert.equal(page.data.error, '')
+  assert.equal(page.data.scores.length, 12)
+  assert.equal(page.data.groups.length, 3)
+  assert.deepEqual(sandbox.loaded.map(path => path.slice(testRoot.length + 1)), [
+    'app.js', 'components/navigation/index.js', 'pages/library/index.js', 'shared/library.js',
+  ])
+})
+
+test('a feature module startup failure leaves a registered page with an error and working retry', async () => {
+  const sandbox = createSandbox(testRoot, { faults: { module: 1 } })
+  const page = sandbox.page()
+  page.onLoad()
+  assert.equal(page.data.loading, false)
+  assert.match(page.data.error, /Module unavailable/)
+  page.retry()
+  await page.pendingSearch
+  assert.equal(page.data.error, '')
+  assert.equal(page.data.scores.length, 12)
 })

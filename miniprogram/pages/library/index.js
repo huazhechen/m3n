@@ -1,13 +1,20 @@
-const { searchCatalog, catalogGroups, readScoreFavorites, writeScoreFavorites, readSetting, writeSetting } = require('../../shared/runtime')
-
 Page({
   data: { query: '', scores: [], loading: true, error: '', showGuide: false, groups: [], alphabetical: false, showIndex: false, favoriteError: '', headerHeight: 160 },
   onLoad() {
     let dismissed = false
     try { dismissed = wx.getStorageSync('m3n:library-guide-dismissed') === true } catch { /* Keep the guide available when storage is unavailable. */ }
-    this.favorites = readScoreFavorites()
-    this.setData({ showGuide: !dismissed, alphabetical: readSetting('m3n:library-view', 'category') === 'alphabetical' })
-    this.search()
+    this.setData({ showGuide: !dismissed })
+    this.initializeLibrary()
+  },
+  initializeLibrary() {
+    try {
+      this.library = require('../../shared/library')
+      this.favorites = this.library.readScoreFavorites()
+      this.setData({ alphabetical: this.library.readSetting('m3n:library-view', 'category') === 'alphabetical' })
+      this.search()
+    } catch (error) {
+      this.setData({ loading: false, error: '曲库启动失败：' + (error.message || String(error)) })
+    }
   },
   onReady() { this.measureHeader() },
   onResize() { this.measureHeader() },
@@ -23,7 +30,8 @@ Page({
   onUnload() { this.pendingSearch = undefined },
   onInput(event) { this.setData({ query: event.detail.value }); this.search() },
   async search() {
-    const search = searchCatalog(this.data.query)
+    if (!this.library) return this.initializeLibrary()
+    const search = this.library.searchCatalog(this.data.query)
     this.pendingSearch = search
     if (!this.data.scores.length) this.setData({ loading: true, error: '' })
     try {
@@ -34,25 +42,26 @@ Page({
     }
   },
   regroup() {
-    const groups = catalogGroups(this.data.scores, this.favorites, !this.data.alphabetical)
+    const groups = this.library.catalogGroups(this.data.scores, this.favorites, !this.data.alphabetical)
     this.setData({ groups, showIndex: this.data.alphabetical && groups.length >= 3 && this.data.scores.length >= 12 })
   },
   toggleView() {
+    if (!this.library) return
     const alphabetical = !this.data.alphabetical
     this.setData({ alphabetical })
-    writeSetting('m3n:library-view', alphabetical ? 'alphabetical' : 'category')
+    this.library.writeSetting('m3n:library-view', alphabetical ? 'alphabetical' : 'category')
     this.regroup()
   },
   toggleFavorite(event) {
     const key = `preset:${event.currentTarget.dataset.slug}`
     if (this.favorites.has(key)) this.favorites.delete(key)
     else this.favorites.add(key)
-    this.setData({ favoriteError: writeScoreFavorites(this.favorites) ? '' : '收藏暂存于本次页面，设备未能保存。' })
+    this.setData({ favoriteError: this.library.writeScoreFavorites(this.favorites) ? '' : '收藏暂存于本次页面，设备未能保存。' })
     this.regroup()
   },
   jumpToGroup(event) {
     wx.pageScrollTo({ selector: `#group-${event.currentTarget.dataset.index}`, offsetTop: -this.data.headerHeight, duration: 150 })
   },
-  retry() { this.search() },
+  retry() { this.initializeLibrary() },
   openScore(event) { wx.navigateTo({ url: `/pages/reader/index?slug=${encodeURIComponent(event.currentTarget.dataset.slug)}` }) },
 })
