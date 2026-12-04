@@ -4,40 +4,53 @@ import { readFileSync } from 'node:fs'
 import { createSandbox, testRoot } from './test-sandbox.mjs'
 import { testTextMetrics } from './test-font-metrics.mjs'
 
-function diagnosticSandbox({ accepts = () => false, late = false } = {}) {
-  const requests = [], registered = new Set(), logs = [], pending = [], acquired = []
+function diagnosticSandbox({ api = 'none', invalidReturn = false, corrupt = false } = {}) {
+  const requests = [], logs = [], acquired = [], invocations = [], files = new Map(), globalFonts = new Set()
   let cancelled = false
   const sandbox = createSandbox(testRoot, { route: 'reader', globals: {
-    setTimeout(callback) { pending.push(callback); queueMicrotask(() => { const at = pending.indexOf(callback); if (at >= 0) { pending.splice(at, 1); callback() } }); return callback },
-    clearTimeout(callback) { const at = pending.indexOf(callback); if (at >= 0) pending.splice(at, 1) },
+    setTimeout: callback => setTimeout(callback, 0), clearTimeout,
     wx: {
       getAppBaseInfo: () => ({ SDKVersion: '3.18.2', version: '8.0.80' }),
       getDeviceInfo: () => ({ platform: 'android', model: 'fixture', deviceId: 'must-not-log' }),
       getWindowInfo: () => ({ pixelRatio: 2 }),
-      base64ToArrayBuffer: value => Uint8Array.from(Buffer.from(value, 'base64')).buffer,
-      loadFontFace(options) {
-        requests.push(options)
-        if (accepts(options)) registered.add(options.family)
-        if (late) queueMicrotask(() => options.fail({ errMsg: 'delayed native error' }))
-        else options.success({ status: 'loaded' })
-      },
+      loadFontFace(options) { requests.push(options); options.success({ status: 'loaded' }) },
+      canIUse: () => false, // Property availability, not canIUse alone, controls probing.
+      env: { USER_DATA_PATH: 'wxfile://usr' },
+      getFileSystemManager: () => ({
+        writeFileSync(path, value, encoding) { assert.equal(encoding, 'base64'); files.set(path, Buffer.from(value, encoding)) },
+        readFileSync(path) { return Uint8Array.from(corrupt ? [0] : files.get(path)).buffer },
+      }),
     },
   } })
+  if (api === 'global') sandbox.context.wx.loadFont = path => {
+    assert.equal(acquired.length, 2)
+    assert.ok(files.has(path))
+    invocations.push('global'); globalFonts.add('NativeReturnedMusic')
+    return invalidReturn ? null : 'NativeReturnedMusic'
+  }
   const acquire = async kind => {
-    assert.equal(requests.length, 2, 'register both fonts before obtaining either canvas')
     acquired.push(kind)
+    const localFonts = new Set()
     const context = {
-      font: '', scale() {}, translate() {}, clearRect() {}, fillText() {},
+      font: '', scale() {}, clearRect() {}, fillText() {},
       measureText(text) {
-        const family = this.font.split(' ').at(-1)
-        return registered.has(family) ? testTextMetrics(text, '100px Bravura') : { width: 60 }
+        const family = this.font.match(/"([^"\\]+)"/)?.[1]
+        return localFonts.has(family) || globalFonts.has(family) ? testTextMetrics(text, '100px Bravura') : { width: 60 }
       },
       getImageData() { return { data: new Uint8ClampedArray(4) } },
     }
-    return { width: 1, height: 1, getContext: () => context }
+    const canvas = { width: 1, height: 1, getContext: () => context }
+    if (api === 'canvas') canvas.loadFont = path => {
+      assert.ok(canvas.width > 1 && canvas.height > 1, 'set backing dimensions before registration')
+      assert.equal(acquired.length, 2)
+      assert.ok(files.has(path))
+      invocations.push(kind); localFonts.add('NativeReturnedMusic')
+      return invalidReturn ? null : 'NativeReturnedMusic'
+    }
+    return canvas
   }
   const observer = { log: line => logs.push(line), cancelled: () => cancelled }
-  return { sandbox, requests, logs, acquire, acquired, observer, cancel() { cancelled = true } }
+  return { sandbox, requests, logs, acquire, acquired, files, invocations, observer, cancel() { cancelled = true } }
 }
 
 test('direct diagnostic startup leaves all font registration to the minimal experiment', () => {
@@ -69,54 +82,63 @@ test('one-shot cold diagnostic launch skips app fonts and redirects the home pag
   assert.equal(app.globalData.fontDiagnosticColdStart, false, 'cold diagnostics are not sticky across later launches')
 })
 
-test('four focused comparisons use offline full/subset fonts, both contexts, and actual evidence', async () => {
+test('absent direct-font APIs produce a short capability report without file writes or loadFontFace', async () => {
   const state = diagnosticSandbox()
   await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
   const report = state.logs.join('\n')
   assert.deepEqual(state.acquired, ['page', 'component'])
-  assert.equal(state.requests.length, 2)
-  assert.equal(state.requests[0].family, 'Bravura')
-  assert.equal(state.requests[1].family, 'M3NProbeTiny')
-  for (const request of state.requests) {
-    assert.equal(request.scopes.join(','), 'native')
-    assert.equal(request.global, undefined)
-    assert.ok(request.source.startsWith('data:font/ttf;charset=utf-8;base64,'))
-  }
-  const bytes = request => Buffer.from(request.source.split(',')[1], 'base64')
-  assert.deepEqual(bytes(state.requests[1]), readFileSync(new URL('./fixtures/M3NProbeTiny.ttf', import.meta.url)))
-  assert.ok(bytes(state.requests[1]).length < 2048)
-  assert.equal(state.logs.filter(line => line.includes('"bytesMatch":true')).length, 2)
-  assert.equal(state.logs.filter(line => line.includes('"widthPass":false')).length, 4)
-  assert.match(report, /"widths":\[60,60\]/)
-  assert.match(report, /"expected":\[67.1,42.2\]/)
-  assert.match(report, /"sameFallbackPixels":true/)
+  assert.equal(state.requests.length, 0)
+  assert.equal(state.files.size, 0)
+  assert.match(report, /"canvas.loadFont":"undefined"/)
+  assert.match(report, /"wx.loadFont":"undefined"/)
+  assert.match(report, /此设备未暴露/)
   assert.ok(!report.includes('must-not-log') && !report.includes('AAEAAA'))
-  assert.ok(report.length < 4000, 'keep the report short enough to copy')
-  assert.ok(!state.sandbox.loaded.some(path => /\/(rendering|score|library)\.js$/.test(path)))
+  assert.ok(report.length < 1500)
+  assert.ok(!state.sandbox.loaded.some(path => /\/(rendering|score|library|fonts)\.js$/.test(path)))
 })
 
-for (const family of ['Bravura', 'M3NProbeTiny']) {
-  test(`diagnostic records only the actually measured success for ${family}`, async () => {
-    const state = diagnosticSandbox({ accepts: options => options.family === family })
+for (const api of ['canvas', 'global']) {
+  test(`${api} direct font registration uses verified local bytes and the returned family`, async () => {
+    const state = diagnosticSandbox({ api })
     await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
-    const results = state.logs.filter(line => line.includes('"widthPass":'))
-    assert.equal(results.length, 4)
-    assert.equal(results.filter(line => line.includes('"widthPass":true')).length, 2)
-    for (const line of results.filter(line => line.includes('"widthPass":true'))) {
-      assert.ok(line.includes('400 100px ' + family))
-    }
+    const report = state.logs.join('\n')
+    assert.equal(state.requests.length, 0, 'do not repeat loadFontFace')
+    assert.equal(state.files.size, 1)
+    assert.deepEqual([...state.files.values()][0], readFileSync(new URL('./fixtures/M3NProbeTiny.ttf', import.meta.url)))
+    assert.match(report, /"bytesMatch":true/)
+    assert.match(report, /"family":"NativeReturnedMusic"/)
+    assert.match(report, /"widths":\[67.1,42.2\]/)
+    assert.match(report, /"widthPass":true/)
+    assert.match(report, /停止后续候选/)
+    assert.equal(state.invocations.length, 1, 'stop at first success rather than credit cached fonts to later APIs')
   })
 }
 
-test('diagnostics stop registration and canvas acquisition after cancellation', async () => {
-  const state = diagnosticSandbox({ late: true })
+test('null direct-font return is never replaced with a guessed family', async () => {
+  const state = diagnosticSandbox({ api: 'canvas', invalidReturn: true })
+  await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
+  assert.equal(state.invocations.length, 2)
+  assert.match(state.logs.join('\n'), /"family":null/)
+  assert.ok(!state.logs.some(line => line.includes('"widthPass":true')))
+  assert.match(state.logs.at(-1), /均未取得预期字宽/)
+})
+
+test('corrupt local bytes stop before invoking a native font method', async () => {
+  const state = diagnosticSandbox({ api: 'canvas', corrupt: true })
+  await state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
+  assert.equal(state.invocations.length, 0)
+  assert.match(state.logs.at(-1), /文件读回校验失败/)
+})
+
+test('diagnostics stop before file writes and registration after cancellation', async () => {
+  const state = diagnosticSandbox({ api: 'canvas' })
   const promise = state.sandbox.load('pages/reader/font-diagnostics.js').runFontDiagnostics(state.acquire, state.observer)
   state.cancel()
   const count = state.logs.length
   await assert.rejects(promise, /诊断已取消/)
   assert.equal(state.logs.length, count)
-  assert.equal(state.requests.length, 1)
-  assert.equal(state.acquired.length, 0)
+  assert.equal(state.invocations.length, 0)
+  assert.equal(state.files.size, 0)
 })
 
 test('font metadata describes the exact TTFs shipped in the code package', () => {

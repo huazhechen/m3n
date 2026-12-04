@@ -15,9 +15,9 @@ Page({
       coldStart = app.globalData.fontDiagnosticColdStart === true
       app.globalData.fontDiagnosticColdStart = false
     } catch {}
-    this.append('字体诊断 v4（四项精简对照）；构建 ' + build.hash)
+    this.append('字体诊断 v5（直接本地字体能力）；构建 ' + build.hash)
     this.append(coldStart ? '启动：独立冷启动，App 未提前注册字体' : '启动：当前会话，可能已有字体缓存；可选择“下次启动独立诊断”作对照')
-    this.append('实验仅含微信字体接口、原生 Canvas 与包内数据；不加载谱源、解析器或排版器')
+    this.append('仅探测 canvas.loadFont / wx.loadFont；存在才读写包内子集并试绘，不调用 loadFontFace')
     try {
       this.setData({ status: '正在诊断，请等待完成…' })
       await require('../font-diagnostics').runFontDiagnostics(kind => {

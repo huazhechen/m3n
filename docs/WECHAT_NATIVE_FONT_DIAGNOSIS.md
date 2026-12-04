@@ -16,7 +16,7 @@
 | 基础库 | 3.18.2 |
 | 设备 | Xiaomi 24129PN74C；Android 17；arm64-v8a |
 | Canvas | 页面内 `type="2d"`；另测独立 OffscreenCanvas |
-| 最后诊断包 | 0.1.15；`3a071490`；字体诊断 v3 |
+| 最后已回报诊断包 | 0.1.16；`9f5f7af0`；字体诊断 v4 |
 | 启动条件 | 独立冷启动，App 未提前注册字体，未加载谱源或排版器 |
 | Bravura | TTF，174516 字节，FNV-1a `3f9c8d25` |
 | Barlow Semi Condensed | TTF，105560 字节，FNV-1a `f8e6cc80` |
@@ -76,7 +76,7 @@ async function compareInvalidFontScopes() {
 
 后续应基于新的证据推进，例如同一最小程序在其他客户端版本上的对照、相应版本的实现或官方确认。无需重复当前设备上的同类字族、字重、MIME 和延时组合。
 
-## v4 精简对照（待真机回报）
+## v4 精简对照（Android 冷启动四项均失败）
 
 v3 已排除的字重、引号、MIME、作用域和反复延时组合不再重复。首页的临时测试入口保留，一次运行只注册两个字体并输出四项结果：
 
@@ -91,7 +91,7 @@ v3 已排除的字重、引号、MIME、作用域和反复延时组合不再重�
 
 每个 Canvas 额外绘制一个不存在的字族作为缺字对照，报告四项 `widthPass` 及两字形的 alpha 像素摘要、与缺字对照是否相同。回调状态和运行时解码字节校验保留，但不再逐阶段复制完整字体声明。报告不包含字体 base64 或设备标识。
 
-子集由 `tools/prepare-font-diagnostic.py` 生成，重命名以遵守原字体的保留名称约束、减少缓存冲突；生成校验保证两个字形的轮廓、advance及 unitsPerEm 完全保留。它也改变字体表结构和内部字族，成功时只能证明这种小子集可用，不能单独证明存在某个体积阈值。当前会话可能已有完整字体缓存，需继续在报告中区分冷启动；“下次启动独立诊断”仍有效。新的结果尚待同一设备验证。
+子集由 `tools/prepare-font-diagnostic.py` 生成，重命名以遵守原字体的保留名称约束、减少缓存冲突；生成校验保证两个字形的轮廓、advance及 unitsPerEm 完全保留。它也改变字体表结构和内部字族，成功时只能证明这种小子集可用，不能单独证明存在某个体积阈值。当前会话可能已有完整字体缓存，需继续在报告中区分冷启动；“下次启动独立诊断”仍有效。同一 Android 设备已回报四项均失败；详见下表。
 
 
 ## 补充：iOS v3 冷启动结果
@@ -101,3 +101,29 @@ v3 已排除的字重、引号、MIME、作用域和反复延时组合不再重�
 Bravura 注册前后所有组合均为100/63.379，与该设备的 sans-serif/serif/monospace 音乐字符对照完全相同；Barlow 的拉丁字宽88.867/377.539也没有变化。两个音乐字符的像素分别为 ink6006、hash `395c1056` 和 ink2162、hash `dfed6161`，从注册前到最终画面保持一致。不存在的字族及无效字体同样得到这些字宽和像素。因此，即使系统回退能显示不同的音乐符号，也没有证据表明 Bravura 加载成功。
 
 与 Android 一样，4字节无效字体在 native 作用域回调 loaded，而 webview 回调 error；重置画布和独立离屏 Canvas 均没有改变。现有证据不再仅限 Android，但两个设备使用不同客户端、基础库和系统，仍不能据此确认微信内部的单一根因。v4 四项实验继续适用于两边，不增加已重复过的参数排列。
+
+
+### v4 Android 实测
+
+构建 `9f5f7af0`，仍为微信8.0.80 / 基础库3.18.2 / Android17 / Xiaomi24129PN74C，独立冷启动，App 未提前注册字体。
+
+| 字体 | 字节校验 | 页面 Canvas | 组件 Canvas |
+| --- | --- | --- | --- |
+| Bravura 174516字节，`3f9c8d25` | 通过 | 60/60，widthPass=false | 60/60，widthPass=false |
+| M3NProbeTiny 1424字节，`b3b80496` | 通过 | 60/60，widthPass=false | 60/60，widthPass=false |
+
+两次注册均回调 loaded。所有字形像素均与缺字对照一致（DPR3.25：ink11032、hash `6ffbee6f`），不是仅字宽接口未刷新。将体积缩至1.4KB、改为组件上下文、注册后再取得绘图上下文均未解决本机问题；停止重复这些参数组合。此对照不能证明所有字体文件结构均无问题，但不支持继续把大文件作为主要解释。
+
+## 新线索：直接本地字体方法（v5 待真机验证）
+
+用户提供的[《做了个「句拾」小程序，最难的不是业务，是字体》](https://jishuzhan.net/article/2088108940960612353)提出 `canvas.loadFont(USER_DATA_PATH里的文件)`，并要求先设置画布尺寸、使用返回的实际字族名。这与此前将本地文件 URL 传给 `wx.loadFontFace` 不同，是此前没有验证的入口。
+
+2026-12-04重新核对官方文档：
+
+- [小程序 Canvas](https://developers.weixin.qq.com/miniprogram/dev/api/canvas/Canvas.html)的方法表没有列出 `loadFont`；对应的 `Canvas.loadFont.html` 返回404。因此不能把文章中的方法视为已证实的小程序标准接口。
+- [小游戏 wx.loadFont](https://developers.weixin.qq.com/minigame/dev/api/render/font/wx.loadFont.html)明确支持本地路径/代码包路径，返回字族字符串或null。这是小游戏文档，不能自动推导普通小程序也有同名能力。
+- [小程序 wx.loadFontFace](https://developers.weixin.qq.com/miniprogram/dev/api/ui/font/wx.loadFontFace.html)仍明确 native 用于Canvas2D，3.7.9起支持DataURL，未写只限WebView。因此文章将 native 归为旧Canvas的说法不采用。
+
+v5只探测两种真实对象上的方法属性（页面/组件 `canvas.loadFont`、全局 `wx.loadFont`），并附带 `wx.canIUse` 结果。`canIUse`不代替实际属性检查。没有方法时立即结束，不写文件、不调用 `loadFontFace`；有方法时才将包内两字形子集写入 USER_DATA，读回验证字节/指纹，尝试直接本地注册。两个 Canvas 都先完成尺寸及上下文初始化，后续不重设尺寸。
+
+只接受接口返回的非空字族字符串，绝不以猜测的family掩盖null/失败。按返回字族绘制，120ms检查字宽及像素，失败时再观察到600ms；首次通过后结束其他候选，避免将已生效缓存算作后续API成功。保留冷启动入口，不接入正常乐谱链路，不引入网络字体。测试验证不存在方法、返回null、读回损坏、取消与返回字族使用等控制流程，不代替真机能力证明。
