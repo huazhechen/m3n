@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 128,
+  "sourceCount": 129,
   "sections": [
     {
       "id": "basics",
@@ -1064,6 +1064,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "李健演唱版，两遍反复、D.S.与Coda、B至D分遍升调及跨小节延音"
+    },
+    {
+      "id": "yi_lu_xiang_bei",
+      "file": "yi_lu_xiang_bei_01.m3n",
+      "title": "一路向北",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "F调、附点与十六分节奏、跨小节延音、分遍结尾及尾声拍号变化"
     }
   ],
   "edition": "第七十五版",
