@@ -1,7 +1,7 @@
 {
   "version": 2,
   "inputs": {
-    "config/scorebook/editorial-plan.json": "14e069944e052d1a56db762db8206e98a45a503777d204b0e6fe55b86c6c5efc",
+    "config/scorebook/editorial-plan.json": "3897000d28d15dcec9763dfb581f521abc79395c6ecd8224ec4950e23f5e79e7",
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
     "src/examples/huan_le_song.m3n": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
@@ -20,7 +20,7 @@
     "src/scores/beer_barrel_polka_01.m3n": "90722b5e6b30adf19843a3257647b4ff47db796e03c52ec3dddd51dee2dab724",
     "src/scores/bei_jia_er_hu_pan_01.m3n": "a1b8e1734105c93d59a4cbde007c6a4a98ad362a8611d4c2dc142c0162978ca1",
     "src/scores/besame_mucho_01.m3n": "ca2ae84e05787ea5d126b4f1fbcd338b49617f94404a969e653ce6055859d5cb",
-    "src/scores/bu_neng_shuo_de_mi_mi_01.m3n": "0774e79b91ceae461b9508ed62bd71c2309a0620b1b40b0b860ba579d7b9ac35",
+    "src/scores/bu_neng_shuo_de_mi_mi_01.m3n": "8428fe465384311eebf96c6d1608b3c5dcecd03d28ba34567038c72d9cbc754b",
     "src/scores/butter_fly_01.m3n": "b1607399b5d353ab6cbd4d1a33974b4bf3b3d0b568185317b25cf30d6b6dbf79",
     "src/scores/cai_yun_zhui_yue_01.m3n": "9bd84893ffe90d6e718f655082d00329d3e400b5cf17ab0e580fb2c9da9a2d47",
     "src/scores/canon_01.m3n": "7de9279e79d63c25eb90f5b0f93b91ff13e5e24150f578fd0f880968d181f8ae",
@@ -105,7 +105,7 @@
     "src/scores/tong_hua_zhen_01.m3n": "769373336495a3e28e768267968949701064dd68e714de1cf6e603b319ab6652",
     "src/scores/tong_zhuo_de_ni_01.m3n": "5599c85e66541f2bae52e8b516b1a52c04a9260c8b83b6b7da5bc6f3ea9adf8b",
     "src/scores/tu_ran_hao_xiang_ni_01.m3n": "7c63d88b879be8553429eb3d4ee5d221a4888337d5109c60f7d390be2f2c6184",
-    "src/scores/tui_hou_01.m3n": "4c1ce6be070c3882d4598f33508977d6c8cb9e71a63cc18b0e39a0545092ff17",
+    "src/scores/tui_hou_01.m3n": "32b8ad2ef1e9b5eaeca6c8ee903d44d70ae9674769420ca775d3a0b127dea4ee",
     "src/scores/turkish_march_01.m3n": "311086ea87b724988590e85326eb18d523ad500666e65fe359dd587bf7426ec1",
     "src/scores/valsentino_01.m3n": "954060c943b345f92b4d33e00c194d7a9858efe70871080dd033de66f39d15bf",
     "src/scores/wen_rou_de_qing_su_01.m3n": "251e96e80b94dc810c77d62c2b3044f435046081d45ca6e634ea4cfc7218feac",
