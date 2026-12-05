@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 130,
+  "sourceCount": 133,
   "sections": [
     {
       "id": "basics",
@@ -1079,7 +1079,31 @@
       "title": "Melody",
       "section": "pop",
       "group": "切分与延音",
-      "reason": "陶喆演唱版，十六分节奏与倚音、两遍反复及短结尾、变速和G调第三遍副歌展开"
+      "reason": "陶喆演唱版，十六分节奏、两遍反复及短结尾、变速和G调第三遍副歌展开"
+    },
+    {
+      "id": "an_jing",
+      "file": "an_jing_01.m3n",
+      "title": "安静",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "G调、主歌与副歌再现、末遍副歌展开及尾声拍号变化"
+    },
+    {
+      "id": "bu_neng_shuo_de_mi_mi",
+      "file": "bu_neng_shuo_de_mi_mi_01.m3n",
+      "title": "不能说的秘密",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "G调、十六分弱起、附点节奏、跨小节延音与长拖腔"
+    },
+    {
+      "id": "tui_hou",
+      "file": "tui_hou_01.m3n",
+      "title": "退后",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "C调、十六分切分、跨小节延音、钢琴前奏与吉他间奏及尾奏"
     }
   ],
   "edition": "第七十五版",
