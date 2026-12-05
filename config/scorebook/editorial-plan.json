@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 129,
+  "sourceCount": 130,
   "sections": [
     {
       "id": "basics",
@@ -1072,6 +1072,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "F调、附点与十六分节奏、跨小节延音、分遍结尾及尾声拍号变化"
+    },
+    {
+      "id": "melody",
+      "file": "melody_01.m3n",
+      "title": "Melody",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "陶喆演唱版，十六分节奏与倚音、三遍歌词及副歌变奏、变速和D.S.升至G调收尾"
     }
   ],
   "edition": "第七十五版",
