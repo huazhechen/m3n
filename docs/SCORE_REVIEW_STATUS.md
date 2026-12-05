@@ -9,8 +9,8 @@
 | 一路向北 | 已审阅归档 | [yi_lu_xiang_bei_01.m3n](../src/scores/yi_lu_xiang_bei_01.m3n) |
 | Melody | 待用户最终审阅确认 | [melody_01.m3n](../src/scores/melody_01.m3n) |
 | 安静 | 已审阅归档 | [an_jing_01.m3n](../src/scores/an_jing_01.m3n) |
-| 不能说的秘密 | 待用户最终审阅确认 | [bu_neng_shuo_de_mi_mi_01.m3n](../src/scores/bu_neng_shuo_de_mi_mi_01.m3n) |
-| 退后 | 待用户最终审阅确认 | [tui_hou_01.m3n](../src/scores/tui_hou_01.m3n) |
+| 不能说的秘密 | 已按新截图重录，待用户最终审阅确认 | [bu_neng_shuo_de_mi_mi_01.m3n](../src/scores/bu_neng_shuo_de_mi_mi_01.m3n) |
+| 退后 | 已调整分遍收尾，待用户最终审阅确认 | [tui_hou_01.m3n](../src/scores/tui_hou_01.m3n) |
 | 暗号 | 已审阅归档 | [an_hao_01.m3n](../src/scores/an_hao_01.m3n) |
 
 已完成3首，待最终审阅3首。“待最终审阅”不表示尚未录入或未校订，仅表示本轮尚未收到用户明确的最终确认。
