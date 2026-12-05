@@ -1,14 +1,14 @@
 {
   "version": 2,
   "inputs": {
-    "config/scorebook/editorial-plan.json": "dd6fbe77d802d52ba70fe15e5566c093044c653611727b038e0c97bb2f559e83",
+    "config/scorebook/editorial-plan.json": "b85aeab51cd6556e422c547a4ae4450a6cd0feb075b1ab7e98813b8f321abdee",
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
     "src/examples/huan_le_song.m3n": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
     "src/scores/ai_de_li_zan_01.m3n": "110925eea3245da61459769729a418b3d0e238fa38d808b2a61cf4fe76640231",
     "src/scores/ai_er_lan_hua_mei_01.m3n": "1c65de4898f0368676d48298b403bb35b4af168863812deecd843d4ea78d3071",
     "src/scores/ai_ru_chao_shui_01.m3n": "5d18a7fcfdce5c7726e00947bc0529d8e4d8a018f2e2679bdd4c1c21590d1d00",
-    "src/scores/an_hao_01.m3n": "13f39c7fb52e47edb9e65e7ac03a0b61bac57ad018c66ea06d5d4bb674131b00",
+    "src/scores/an_hao_01.m3n": "063f56426ebfbbe8bd64ba15b3cfa272f9744ff7726031a2e13c3b24d5b82643",
     "src/scores/an_jing_01.m3n": "9ed8fbc8336515eeb668e91dfbce0c1977b8cbe21ac7b9dfd3213874a13de66e",
     "src/scores/an_lian_01.m3n": "2bc36df7c6e0d7a0657f57e0b0f1ff7e8076e586d8618466d8b4e39484dadf12",
     "src/scores/an_xiang_01.m3n": "b3d569aa83074ee00d5a6ff3457494e1d828e6ed0aef820899883d28b0149fad",
