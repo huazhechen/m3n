@@ -5,12 +5,13 @@ import { projectStaffDocument } from './staff-document.js'
 import { planStaffLines } from './line-layout.js'
 import { engraveStaffSystems } from './staff-system.js'
 import { findAll, hasClass, textMeasurer } from './layout-svg.js'
+import { staffMusicSize } from './staff-music-font.js'
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
 describe('staff alternate-ending connections', () => {
   it.each([false, true])('draws separate shared and house arcs, wrapped=%s', async wrapped => {
     const br = wrapped ? '{br}' : ''
-    const a = analyzeM3N(`{2/4}\nN: {lg}1 2~ |\nL: 甲乙\n---V1\nN: ${br}2 3{/} :||\nL: 丙\n---V2\nN: ${br}2 4{/} |||\nL: 丁`)
+    const a = analyzeM3N(`{2/4}\nN: {lg}1 2~ |\nL: 甲乙\n---V1\nN: ${br}2{/} 3 :||\nL: 丙\n---V2\nN: ${br}2{/} 4 |||\nL: 丁`)
     expect(a.diagnostics).toEqual([])
     const document = projectStaffDocument(a.score)
     const measureText = textMeasurer()
@@ -25,6 +26,10 @@ describe('staff alternate-ending connections', () => {
         expect(paths[0]!.attributes.d).not.toMatch(/NaN|Infinity/)
         expect(paths[0]!.attributes.d).toContain('C')
       }
+      const tail = findAll(arcs.at(-1)!, node => node.tagName === 'path')[0]!.attributes.d!
+      const coordinates = tail.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number)
+      // Tie ports attach inside the head; the slur ends at its center.
+      expect(coordinates[8]! - coordinates[0]!).toBeGreaterThanOrEqual(staffMusicSize() * .65)
     }
   })
 })

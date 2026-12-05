@@ -359,7 +359,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
           const entryStave = tie.openStart ? modelFor(tie.start.id)?.staves[lane] : undefined
           const from = entryStave && last ? Math.max(entryStave.x + engine.endingBarInset,
-            Math.min(entryStave.noteStartX, last.first.headLeft - staffMusicSize() / 4 * 1.2)) : undefined
+            last.first.headLeft - staffMusicSize()) : undefined
           const lastStave = tie.openEnd ? modelFor(tie.end.id)?.staves[lane] : undefined
           staff.children.push(element('g', { class: 'tie', 'data-m3n-join': barJoins }, drawStaffTie(a, b, from ?? models[0]!.staves[lane]!.noteStartX,
             lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset, tieSignatures[lane])))
@@ -377,7 +377,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           // Use the existing clearance after the row signature to enter from
           // the left; an incoming bow terminates over the ending note's center.
           const branchLeft = firstStave && startAnchor ? Math.max(firstStave.x + engine.endingBarInset,
-            Math.min(firstStave.noteStartX, startAnchor.first.headLeft - staffMusicSize() / 4 * 1.2)) : undefined
+            startAnchor.first.headLeft - staffMusicSize()) : undefined
           const left = a?.first.headLeft ?? branchLeft ?? (incomingSlur
             ? models[0]!.staves[lane]!.noteStartX - staffMusicSize() / 4 * 1.2
             : models[0]!.start + staffMusicSize() / 4 * .2)

@@ -60,7 +60,7 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   // open right end reaches the system boundary. Glyph side bearings must not
   // indent this edge; the real ink still participates in collision checks.
   const left = firstHere ? relation.first.x : relation.openStart && firstMeasureHere
-    ? Math.max(firstMeasureHere.start, relation.first.x - (relation.first.musicLeft ?? relation.first.left) - nativeStyle.music * .45)
+    ? Math.max(firstMeasureHere.start, relation.first.x - (relation.first.arcEntry ?? nativeStyle.music * 1.2))
     : system.arcContinuationLeft ?? Math.min(...members.map(glyph => glyph.x - (glyph.musicLeft ?? glyph.left)))
   const right = lastHere ? relation.last.x : relation.openEnd && lastMeasureHere ? lastMeasureHere.end : system.measures.at(-1)!.end
   const complete = firstHere && lastHere

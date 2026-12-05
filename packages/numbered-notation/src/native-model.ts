@@ -32,6 +32,8 @@ export type NativeGlyph = {
   tieTop?: number; coreInk?: NativeInk[]; musicInk?: NativeInk[]
   left: number; right: number; top: number; bottom: number; x: number; y: number; naturalX?: number; multiRest?: number; interlude?: boolean; paragraph: string
   instrumental?: boolean; parenthesisLeft?: number; parenthesisRight?: number; parenthesisGap?: number
+  /** Reserved horizontal turn for an incoming alternate-ending curve. */
+  arcEntry?: number
 }
 export type NativeColumn = {
   time: number; glyphs: NativeGlyph[]; left: number; right: number; x: number
@@ -320,6 +322,7 @@ export function cloneNativeProjection(source: NativeProjection): NativeProjectio
     top:glyph.top,bottom:glyph.bottom,x:glyph.x,y:glyph.y,naturalX:glyph.naturalX,multiRest:glyph.multiRest,
     interlude:glyph.interlude,paragraph:glyph.paragraph,instrumental:glyph.instrumental,
     parenthesisLeft:glyph.parenthesisLeft,parenthesisRight:glyph.parenthesisRight,parenthesisGap:glyph.parenthesisGap,
+    arcEntry:glyph.arcEntry,
     controls: glyph.controls.map(control => {
       let copy = controls.get(control)
       if (!copy) { copy = {...control}; controls.set(control,copy) }

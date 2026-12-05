@@ -336,6 +336,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     if (timings) timings.relationPlanBuilds = (timings.relationPlanBuilds ?? 0) + 1
   }
+  for (const relation of relations) if (relation.openStart)
+    relation.first.arcEntry = nativeStyle.music * 1.2
   recordPart('relationPreparationMs', relationPreparationStarted)
   const available = options.width - 2 * margin
   const headerStarted = timings ? performance.now() : 0

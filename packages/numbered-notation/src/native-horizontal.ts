@@ -230,6 +230,10 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       if (insets?.left) cell.left = Math.max(cell.left, (glyph.inkLeft ?? 0) + left)
       if (insets?.right) cell.right = Math.max(cell.right, (glyph.inkRight ?? 0) + right)
       cell.left += insets?.left ?? 0; cell.right += insets?.right ?? 0
+      if (glyph.arcEntry) {
+        cell.left = Math.max(cell.left, glyph.arcEntry)
+        item.left = Math.max(item.left, glyph.arcEntry)
+      }
     }
   }
   // Lyrics collide with other lyrics in the same visual tier, independently

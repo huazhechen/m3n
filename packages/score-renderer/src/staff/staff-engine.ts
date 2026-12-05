@@ -6,6 +6,7 @@ import type { StaffLyricText } from './staff-lyric-drawing.js'
 import { staffCommandPath, staffBeamPath, staffLinePath, staffLineInk, type StaffNumericPath } from './staff-glyph-primitive.js'
 import { staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
 import { staffDuration } from './staff-duration.js'
+import { engravedScoreIntervals, engravedScoreTies } from '@m3n/notation'
 export { staffDuration } from './staff-duration.js'
 
 const style = scoreLayoutConfig.staff
@@ -108,6 +109,11 @@ export type StaffPreparation = {
 export function createStaffPreparation(document?: StaffDocument): StaffPreparation {
   const attachmentGap = scoreAttachmentGap('staff')
   const incomingTies = new Set<string>()
+  const branchStarts = new Set(document ? [
+    ...engravedScoreIntervals(document.score).filter(interval => interval.openStart).map(interval => interval.start),
+    ...[...document.score.parts.values()].flatMap(part => ['melody', 'bass'].flatMap(lane =>
+      engravedScoreTies(part[lane as 'melody' | 'bass']).filter(tie => tie.openStart).map(tie => tie.end.sourceStart))),
+  ] : [])
   for (const lane of ['melody', 'bass'] as const) {
     let previous: StaffEvent | undefined
     for (const measure of document?.measures ?? []) for (const entry of measure[lane]) {
@@ -125,6 +131,8 @@ export function createStaffPreparation(document?: StaffDocument): StaffPreparati
       let prepared = variants.get(key)
       if (!prepared) {
         prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE)
+        if ([...measure.melody, ...measure.bass].some(entry => branchStarts.has(entry.event.sourceStart)))
+          prepared.metrics.tieLeading = Math.max(prepared.metrics.tieLeading ?? 0, staffMusicSize())
         variants.set(key, prepared)
       }
       return prepared
