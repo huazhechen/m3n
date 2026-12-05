@@ -10,6 +10,8 @@ describe('painted ink audits', () => {
     await page.setContent('<main></main>')
     await page.addScriptTag({ content: readFileSync(new URL('../packages/numbered-notation/src/audit/svg-ink-bounds.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
     await page.addScriptTag({ content: readFileSync(new URL('../packages/numbered-notation/src/audit/native-ink-collisions.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
+    await page.addScriptTag({ content: readFileSync(new URL('../packages/numbered-notation/src/audit/ink-overlap-pairs.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
+    await page.addScriptTag({ content: readFileSync(new URL('../packages/numbered-notation/src/audit/score-geometry.mjs', import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace('export function', 'function') })
     await page.addScriptTag({ content: readFileSync(new URL('./lib/numbered-svg-metrics.mjs', import.meta.url), 'utf8').replace('export function', 'function') })
     await page.addScriptTag({ content: readFileSync(new URL('../packages/score-renderer/src/staff/ink-audit.mjs', import.meta.url), 'utf8').replace(/^import .*\n/, '').replaceAll('export function', 'function') })
   })
@@ -23,6 +25,20 @@ describe('painted ink audits', () => {
     const result = await check('<g class="note" id="note"><rect x="30" y="40" width="30" height="30"/></g><text data-m3n-role="annotation" x="40" y="60" font-size="16">p</text>')
     assert.equal(result.collisions.length, 1)
     assert.ok(result.collisions[0].opaquePixelsAt2x > 0)
+  })
+  test('page audit includes section frames and instrumental parentheses', async () => {
+    const result = await page.evaluate(() => {
+      document.querySelector('main').innerHTML = `<svg width="120" height="100" viewBox="0 0 120 100"><g class="system">
+        <g data-m3n-role="control" data-m3n-control="section"><rect x="10" y="30" width="30" height="30" fill="none" stroke="black"/></g>
+        <g data-m3n-relation="inst"><text data-m3n-role="instrument-parenthesis" x="38" y="55" font-size="30">(</text></g>
+        </g></svg>`
+      const svg = document.querySelector('svg'), failed = inspectScorePages([svg])
+      svg.querySelector('text').setAttribute('x', '52')
+      return { failed, clear: inspectScorePages([svg]) }
+    })
+    assert.equal(result.failed.overlaps.length, 1)
+    assert.equal(result.clear.overlaps.length, 0)
+    assert.equal(result.failed.outside.length, 0)
   })
   test('staff audit detects repeat dots against notes and rests using the current bar class', async () => {
     for (const kind of ['note', 'rest']) {

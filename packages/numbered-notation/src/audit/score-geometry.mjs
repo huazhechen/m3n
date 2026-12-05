@@ -1,5 +1,6 @@
 import { inkOverlapPairs } from './ink-overlap-pairs.mjs'
 import { createSvgInkMeasurer } from './svg-ink-bounds.mjs'
+import { auditNativeInkCollisions } from './native-ink-collisions.mjs'
 
 /** Inspect painted SVG in a mounted browser DOM. */
 export function inspectScorePages(pages, timings = {}) {
@@ -25,6 +26,10 @@ export function inspectScorePages(pages, timings = {}) {
     const boxes = nodes.map(node => ink(node))
     for (const [i, j] of inkOverlapPairs(boxes, .5, timings)) {
       overlaps.push({ page: index + 1, a: nodes[i].textContent, b: nodes[j].textContent })
+    }
+    for (const [systemIndex, system] of [...svg.querySelectorAll('g.system')].entries()) {
+      const result = auditNativeInkCollisions(system)
+      overlaps.push(...result.collisions.map(collision => ({ page: index + 1, system: systemIndex + 1, ...collision })))
     }
     timings.collisionsMs = (timings.collisionsMs ?? 0) + performance.now() - started
     timings.collisionNodes = (timings.collisionNodes ?? 0) + nodes.length

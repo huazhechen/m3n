@@ -6,6 +6,7 @@ import { DefaultTextMeasurer, type TextMeasurer } from './native-measure.js';
 import { cloneNativeProjection, projectNativeScore } from './native-model.js';
 import { lyricSpacing } from './lyric-spacing.js';
 import { nativeLayoutQuality } from './native-quality.js';
+import { nativeSvgInk } from './native-ink.js';
 // Barlow advance widths with deterministic offline em-height estimates.
 // inkBottom distinguishes that estimate's blank tail from a real descender.
 // Ordinary prose is irrelevant to these examples' horizontal music positions.
@@ -138,6 +139,18 @@ describe('native spacing and measured note envelopes', () => {
             const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer });
             measureNativeHorizontal(projection.measures, { minimumNoteGap: 9 });
             expect(projection.measures[1]!.minimum).toBeCloseTo(measure.minimum, 8);
+        }
+    });
+    it.each([320, 640, 800])('keeps inline labels clear of instrumental parentheses at %ipx', width => {
+        const source = '{4/4}\nN: 1 2 3 4 |\n===Instrument\nN: {inst}(1 2) 3 4 5{/} |';
+        for (const equalMeasures of [false, true]) {
+            const result = layout(source, width, { equalMeasures });
+            const glyph = result.projection.glyphs.find(g => g.controls.some(c => c.kind === 'section'))!;
+            const heading = glyph.controls.find(c => c.kind === 'section')!;
+            const system = result.systems.find(s => s.measures.some(m => m.columns.some(c => c.glyphs.includes(glyph))))!;
+            const relation = system.relations.find(r => r.kind === 'inst')!;
+            const left = nativeSvgInk(system.relationLayout!.get(relation)!.svg, result.measurer).left;
+            expect(left - heading.x! - heading.width).toBeCloseTo(12, 8);
         }
     });
     it('keeps inline labels 12px from their following symbol', () => {

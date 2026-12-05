@@ -289,7 +289,8 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
     if (!next) continue
     const left = next.controls ? Math.max(...next.controls.map(control =>
       control.anchor - (control.ink.length ? Math.min(...control.ink.map(ink => ink.left)) : 0)))
-      : next.column ? Math.max(...next.column.glyphs.map(glyph => glyph.inkLeft ?? glyph.musicLeft ?? glyph.left)) : next.left
+      : next.column ? Math.max(...next.column.glyphs.map(glyph =>
+        Math.max(glyph.inkLeft ?? 0, glyph.musicLeft ?? glyph.left) + (glyph.parenthesisLeft ?? 0))) : next.left
     item.fixedAfter = item.right + nativeStyle.inlineSectionGap + left
   }
   if(cache){cache.set(measures,items);horizontalSolutions.set(items,new Map());equalPositions.set(items,new Map());equalSlices.set(items,[]);cacheScoreMinimumSpacing(items)}

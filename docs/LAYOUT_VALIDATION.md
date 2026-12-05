@@ -10,7 +10,7 @@
 
 ## 手动审阅
 
-`node tools/compare-notation-density.mjs --scores=<slug> --widths=640` 检查指定曲目的双谱式实绘；`--all` 检查全部曲库、作品与首页谱例。可加 `--screenshots` 保存谱面。只测量尺寸不能作为墨迹验收。
+`node tools/compare-notation-density.mjs --scores=<slug> --widths=640` 检查指定曲目的双谱式实绘；`--all` 检查全部曲库、作品与首页谱例。可加 `--screenshots` 保存谱面。简谱同时检查歌词／数字间距和每个谱行内全部独立图元的实际墨迹，包含段名框、器乐括号、连线及附件；交叠包围盒须由不透明像素重合确认。只测量尺寸不能作为墨迹验收。
 
 `node tools/compare-optimal-notation-pages.mjs` 检查两种谱式各自选宽后的页数与墨迹。跨浏览器字体检查使用 `tools/verify-numbered-font-design.mjs` 和 `tools/verify-staff-font-design.mjs`，覆盖 Chromium 与 WebKit。
 
