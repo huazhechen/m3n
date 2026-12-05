@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 133,
+  "sourceCount": 134,
   "sections": [
     {
       "id": "basics",
@@ -1104,9 +1104,17 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "C调、十六分切分、跨小节延音、两遍反复后D.S.回副歌"
+    },
+    {
+      "id": "an_hao",
+      "file": "an_hao_01.m3n",
+      "title": "暗号",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "E调、十六分切分与三连音、两遍反复及D.S.回副歌，不含器乐间奏"
     }
   ],
-  "edition": "第七十五版",
+  "edition": "第七十六版",
   "baseWidth": 720,
   "contents": {
     "rowHeightEm": 1.25,
