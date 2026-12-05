@@ -38,4 +38,5 @@ export * from './notation/beat-fraction.js'
 export { lyricGroupEnd } from './notation/lyrics.js'
 
 export * from './notation/score-semantics.js'
+export * from './notation/ending-connections.js'
 export * from './notation/source-range-index.js'

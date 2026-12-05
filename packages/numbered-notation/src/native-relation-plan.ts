@@ -1,4 +1,5 @@
 import type { ScoreDocument, ScoreEvent } from '@m3n/notation'
+import { engravedScoreIntervals, engravedScoreTies } from '@m3n/notation'
 import type { NativeGlyph, NativeProjection } from './native-model.js'
 import type { NativeRelation } from './native-layout-model.js'
 
@@ -19,10 +20,6 @@ export function relationsFor(document: ScoreDocument, projection: NativeProjecti
       const first = glyphs[0]!, pitched = [...glyphs].reverse().find(glyph => !glyph.sustain && glyph.pitches.some(pitch => pitch.degree !== '0')) ?? first
       const origin = first.sustain && previous ? head.get(previous) ?? first : event.kind === 'tuplet' ? pitched : first
       head.set(event, origin)
-      if (previous?.tie && !first.sustain) {
-        const start = head.get(previous)
-        if (start) relations.push({ kind: 'tie', first: start, last: first, level: 0 })
-      }
       previous = event
       for (const slot of event.tupletTies ?? []) {
         const start = glyphs[slot], end = glyphs[slot + 1]
@@ -35,8 +32,13 @@ export function relationsFor(document: ScoreDocument, projection: NativeProjecti
       if (event.kind === 'tuplet') relations.push({ kind: 'tuplet', first, last: glyphs.at(-1)!, label: event.tuplet && event.tuplet.numbase !== 2 ** Math.floor(Math.log2(event.tuplet.num))
         ? `${event.tuplet.num}:${event.tuplet.numbase}` : String(event.tuplet?.num ?? glyphs.length), level: 0 })
     }
+    for (const tie of engravedScoreTies(part[staff])) {
+      const first = head.get(tie.start), last = byEvent.get(tie.end)?.[0]
+      if (first && last && (!last.sustain || tie.openEnd)) relations.push({ kind: 'tie', first, last, level: 0,
+        openStart: tie.openStart, openEnd: tie.openEnd })
+    }
   }
-  const intervals = document.intervals
+  const intervals = engravedScoreIntervals(document)
   for (const interval of intervals) {
     if (interval.start === undefined || interval.endStart === undefined) continue
     // Octave scopes are already resolved into each pitch's dots. A second
@@ -48,7 +50,7 @@ export function relationsFor(document: ScoreDocument, projection: NativeProjecti
     if (!first || !last) continue
     const kind = interval.kind === 'lg' ? 'slur' : interval.kind
     const end = kind === 'slur' ? head.get(last.event!) ?? [...glyphs].reverse().find(glyph => !glyph.sustain && glyph.pitches.some(pitch => pitch.degree !== '0')) ?? last : last
-    relations.push({ kind, first, last: end, level: 0 })
+    relations.push({ kind, first, last: end, level: 0, openStart: interval.openStart, openEnd: interval.openEnd })
   }
   // Adjacent instrumental declarations form one passage, just as their shared
   // horizontal occupancy does. Part and voice boundaries remain independent.

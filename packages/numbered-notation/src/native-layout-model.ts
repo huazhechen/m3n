@@ -21,7 +21,7 @@ export type NativeRenderOptions = {
   lineBreakMinimumNoteGap?: number
   equalMeasures?: boolean; wrapWidthRatio?: number
 }
-export type NativeRelation = { kind: 'tie' | 'slur' | 'cresc' | 'decres' | 'inst' | 'tuplet'; first: NativeGlyph; last: NativeGlyph; label?: string; level: number }
+export type NativeRelation = { kind: 'tie' | 'slur' | 'cresc' | 'decres' | 'inst' | 'tuplet'; first: NativeGlyph; last: NativeGlyph; label?: string; level: number; openStart?: boolean; openEnd?: boolean }
 export type NativeLane = { id: string; y: number; top: number; bottom: number; bodyBottom?: number; lyricBottom?: number; rows: number[] }
 export type NativeSystem = { fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; sectionEnding?: boolean; targetWidth?: number; availableWidth?: number; horizontalDensity?: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[]; index: number; measures: NativeMeasure[]; lanes: NativeLane[]; top: number; bottom: number; page: number; volta: boolean; relations: NativeRelation[]; arcContinuationLeft?: number; decorationLayout?: { lane: string; svg: string; hidden?: boolean; measureNumber?: boolean; ink?: NativeInk[] }[]; relationLayout?: Map<NativeRelation, NativeRelationLayout>; voltas?: { left: number; right: number; ending: string; top: number; svg: string }[] }
 export type NativePage = { coreGap?: number; header?: string; index: number; width: number; height: number; systems: NativeSystem[] }

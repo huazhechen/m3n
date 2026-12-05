@@ -5,6 +5,7 @@ import { m3nPitch } from '../m3n-direct.js'
 import { parseM3NNote } from './m3n-primitives.js'
 import { parseM3NGrace, parseM3NGroupPitches } from './m3n-groups.js'
 import { measurePlaybackPasses, orderedMeasureIndexes, playbackMeasureIndexes } from './repeats.js'
+import { scoreEventSuccessors } from './ending-connections.js'
 
 const EPSILON = 1e-9
 
@@ -243,6 +244,17 @@ export function resolveScoreTrillPitches(measures: readonly ScoreMeasure[], sema
 function validateTies(measures: readonly ScoreMeasure[], source?: string) {
   const diagnostics: ScoreDiagnostic[] = []
   const absolutePitches = resolveScorePitches(measures)
+  const successors = scoreEventSuccessors(measures)
+  // A silent house cannot be skipped while validating another house's target.
+  const interrupted = new Set<ScoreEvent>()
+  let preceding: ScoreEvent | undefined
+  for (const index of playbackMeasureIndexes(measures)) {
+    const measure = measures[index]!
+    if (measure.interlude || measure.multiRest) {
+      if (preceding?.tie) interrupted.add(preceding)
+      preceding = undefined
+    } else if (measure.events.length) preceding = measure.events.at(-1)
+  }
   const events = measures.flatMap((measure, measureIndex) => measure.events.map((event) => ({ event, measureIndex })))
   for (const [index, item] of events.entries()) {
     const { event, measureIndex } = item
@@ -252,19 +264,21 @@ function validateTies(measures: readonly ScoreMeasure[], source?: string) {
       diagnostics.push(createScoreDiagnostic({ code: 'M3N_TIE_TARGET_MISMATCH', message: '连音组内延音目标的绝对音高不匹配', range: { start: event.sourceStart, end: event.sourceEnd } }))
     }
     if (!event.tie || event.kind === 'rest') continue
-    const target = events[index + 1]?.event
+    const targets = successors.get(event) ?? []
     const sourceKind = event.kind === 'tuplet' ? 'note' : event.kind
     const sourcePitches = absolutePitches.get(event) ?? []
     const sourceTail = event.kind === 'tuplet' ? sourcePitches.slice(-1) : sourcePitches
-    const targetPitches = target ? absolutePitches.get(target) : undefined
     const crossesInterlude = measures.slice(measureIndex + 1, (events[index + 1]?.measureIndex ?? measureIndex) + 1).some(measure => measure.interlude)
-    const matches = !crossesInterlude && target && (
-      (target.kind === sourceKind && targetPitches?.join(',') === sourceTail.join(','))
-      // A tuplet is sequential: an incoming tie targets its first pitched
-      // child, while an outgoing tie from a tuplet targets its final child.
-      // Keep the event-level model, but compare against the child pitch here.
-      || (sourceKind === 'note' && target.kind === 'tuplet' && targetPitches?.[0] === sourceTail[0])
-    )
+    const matches = !interrupted.has(event) && !crossesInterlude && targets.length > 0 && targets.every(target => {
+      const targetPitches = absolutePitches.get(target)
+      return (
+        (target.kind === sourceKind && targetPitches?.join(',') === sourceTail.join(','))
+        // A tuplet is sequential: an incoming tie targets its first pitched
+        // child, while an outgoing tie from a tuplet targets its final child.
+        // Keep the event-level model, but compare against the child pitch here.
+        || (sourceKind === 'note' && target.kind === 'tuplet' && targetPitches?.[0] === sourceTail[0])
+      )
+    })
     if (matches) continue
     const message = '延音目标的类型或绝对音高不匹配'
     const line = sourceLine(source, event.sourceStart)

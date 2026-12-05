@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "1fc55b66632448160b6a4139ae6c2d14c1fa3695e868ead1cc3a05f8f394c46c",
+  "rendererSha256": "fcb6d0a145d19441de2cfca75af20efd17141da7c3d6a7c5565ab66683f7cd39",
   "fontManifestSha256": "f07604f87029920f1c6eda1954fc601385a719cbd41ba113c741afcac48e279c",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -670,7 +670,7 @@
       "fontSha256": "140f07eb3cd4202447332f8b9c29f1cecb8343f6e85d92147188db6154e6502c"
     },
     "src/scores/bu_neng_shuo_de_mi_mi_01.m3n": {
-      "sourceSha256": "057509d2e2986aec8df13fc4b9106e712a8a730e6aa614c443ca0e0ab0a31c03",
+      "sourceSha256": "b0510c58a0b3289e900e01e3e43558058e843a2b343e8450861171d9b37841e2",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "140f07eb3cd4202447332f8b9c29f1cecb8343f6e85d92147188db6154e6502c"
     },

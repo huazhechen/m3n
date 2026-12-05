@@ -40,6 +40,18 @@ describe('painted ink audits', () => {
     assert.equal(result.clear.overlaps.length, 0)
     assert.equal(result.failed.outside.length, 0)
   })
+  test('page audit reports a text pair once while retaining pairs outside systems', async () => {
+    const result = await page.evaluate(() => {
+      document.querySelector('main').innerHTML = `<svg width="160" height="100" viewBox="0 0 160 100">
+        <g class="system"><g class="note"><text x="20" y="40">1</text></g><text data-m3n-role="lyric" x="20" y="40">A</text></g>
+        <g class="note"><text x="100" y="40">2</text></g><text data-m3n-role="lyric" x="100" y="40">B</text>
+        </svg>`
+      return inspectScorePages([document.querySelector('svg')])
+    })
+    assert.equal(result.overlaps.length, 2)
+    assert.equal(result.overlaps.filter(collision => collision.opaquePixelsAt2x > 0).length, 1)
+    assert.equal(result.overlaps.filter(collision => collision.a === '2' && collision.b === 'B').length, 1)
+  })
   test('staff audit detects repeat dots against notes and rests using the current bar class', async () => {
     for (const kind of ['note', 'rest']) {
       const result = await page.evaluate(kind => {

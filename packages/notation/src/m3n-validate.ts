@@ -3,6 +3,7 @@ import type { ScoreInteraction } from './notation/score-interaction.js'
 import { locateScoreDiagnostics } from './notation/diagnostic-locations.js'
 import { M3N_INFO_DIRECTIVES as INFO_FIELDS, M3N_INTERVAL_DIRECTIVES, M3N_DYNAMIC_DIRECTIVES as DYNAMICS, M3N_POSTFIX_DIRECTIVES as POSTFIX_FLAGS, M3N_TEXT_DIRECTIVES, decodeM3NText, isM3NDirectiveParameterValid, m3nDirectiveDefinitions } from './notation/directives.js'
 import { m3nIntervalCloseIndex } from './notation/intervals.js'
+import { scoreEventSuccessors } from './notation/ending-connections.js'
 import { validateSectionOrder } from './notation/section-order.js'
 import { durationInBeats, parseKeyWithOctave } from './notation/m3n-primitives.js'
 import { parseM3NGrace, parseM3NTupletPitches } from './notation/m3n-groups.js'
@@ -639,7 +640,7 @@ export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocume
   const end = start + phrase.melody.text.length
   const passesByMeasure = playbackPasses ?? measurePlaybackPasses(part.melody)
   const targets = new Map<number, StrictLyricMeasureTargets>()
-  let previousTied = false
+  const tiedTargets = new Set([...scoreEventSuccessors(part.melody)].flatMap(([event, targets]) => event.tie ? targets : []))
   let openingPasses: Set<number> | undefined
   let segnoInPhrase = false
   for (const measure of part.melody) {
@@ -654,8 +655,7 @@ export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocume
       for (const pass of passes) measureTargets.set(pass, [])
     }
     for (const event of measure.events) {
-      const tied = previousTied
-      previousTied = event.tie
+      const tied = tiedTargets.has(event)
       if (event.sourceStart < start || event.sourceStart >= end || event.kind === 'rest') continue
       const instrumental = document.intervals.some((interval) => interval.kind === 'inst' && interval.staff === 'melody' &&
         interval.start !== undefined && interval.end !== undefined && interval.start <= event.sourceStart && event.sourceEnd <= interval.end)
@@ -749,16 +749,16 @@ function validatePhraseSpans(document: ScoreDocument, structure: M3NDocumentStru
     phrase.melody.start <= position && position <= phrase.melody.start + phrase.melody.text.length
   ))
   const allEvents = [...document.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events))
-  for (const [index, phrase] of phrases.entries()) {
+  for (const phrase of phrases) {
     const end = phrase.melody.start + phrase.melody.text.length
     const events = allEvents.filter((event) => phrase.melody.start <= event.sourceStart && event.sourceStart < end)
-    if (events.at(-1)?.tie && (phrase.passes || phrases[index + 1]?.passes)) {
+    if (events.at(-1)?.tie && phrase.passes) {
       diagnostics.push(phraseDiagnostic('M3N_PHRASE_SPAN', `第 ${phrase.melody.line} 行：延音不能跨越跳房子边界`, phrase.melody))
     }
   }
 
   for (const interval of document.intervals) {
-    if (interval.staff !== 'melody' || interval.kind !== 'lg' || interval.start === undefined || interval.end === undefined) continue
+    if (interval.staff !== 'melody' || interval.kind !== 'lg' || interval.start === undefined || interval.end === undefined || interval.branch) continue
     const startPhrase = phraseAt(interval.start)
     const endPhrase = phraseAt(interval.end)
     if (startPhrase >= 0 && endPhrase > startPhrase && Array.from(

@@ -46,6 +46,8 @@ export type ScoreInterval = {
   start?: number
   end?: number
   endStart?: number
+  /** Shared slur fork: house entry and final common event, in source coordinates. */
+  branch?: { start: number; sharedEnd: number; origin: number }
 }
 
 export type ScoreMeasure = {

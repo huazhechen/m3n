@@ -1,6 +1,6 @@
 import { scoreSectionCoreGap } from '@m3n/numbered-notation/layout'
 import {
-  incomingMeasureKeys, m3nChord, m3nPitch, parseKey, scoreEventIds, parseM3NGrace, parseM3NGroupPitches,
+  incomingMeasureKeys, m3nChord, m3nPitch, parseKey, scoreEventIds, parseM3NGrace, parseM3NGroupPitches, scoreEventSuccessors, engravedScoreIntervals,
   type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreEventLyric, type ScoreMeasure,
 } from '@m3n/notation'
 import { staffDisplayScore } from './display-score.js'
@@ -49,11 +49,8 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
   const ids = scoreEventIds(display.score, displaySemantics)
   const incomingTies = new Set<ScoreEvent>()
   for (const part of display.score.parts.values()) for (const lane of ['melody', 'bass'] as const) {
-    let tied = false
-    for (const event of part[lane].flatMap(measure => measure.events)) {
-      if (tied) incomingTies.add(event)
-      tied = event.tie
-    }
+    for (const [event, targets] of scoreEventSuccessors(part[lane])) if (event.tie)
+      for (const target of targets) incomingTies.add(target)
   }
   const measures: StaffMeasure[] = []
   const hasBass = includeBass && [...display.score.parts.values()].some(p => p.bass.some(m => m.events.length || m.multiRest))
@@ -151,7 +148,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
           onset += event.beats
           return item
         })
-        return mergeStaffTiedNotes(items, display.score.intervals, staff, pickup ? capacity - duration : 0, meterCount, meterUnit)
+        return mergeStaffTiedNotes(items, engravedScoreIntervals(display.score), staff, pickup ? capacity - duration : 0, meterCount, meterUnit)
       }
       const duration = source.events.reduce((sum, event) => sum + event.beats, 0)
       const capacity = meterCount * 4 / meterUnit

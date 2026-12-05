@@ -2,7 +2,7 @@
  * opaque raster overlap confirms a collision, so a curve's empty box is harmless.
  * Every independent painted object participates; compound symbols own their pieces.
  */
-export function auditNativeInkCollisions(system, { groupSelector } = {}) {
+export function auditNativeInkCollisions(system, { groupSelector, onCollision } = {}) {
   const measure = document.createElement('canvas').getContext('2d')
   const colorCanvas = document.createElement('canvas')
   colorCanvas.width = colorCanvas.height = 1
@@ -155,7 +155,10 @@ export function auditNativeInkCollisions(system, { groupSelector } = {}) {
       } else compare(a, b)
       pixels += overlap.reduce((sum, value) => sum + value, 0)
     }
-    if (pixels) collisions.push({ a: { kind: a.kind, label: a.label, id: a.id }, b: { kind: b.kind, label: b.label, id: b.id }, box: [left, top, right, bottom], opaquePixelsAt2x: pixels })
+    if (pixels) {
+      collisions.push({ a: { kind: a.kind, label: a.label, id: a.id }, b: { kind: b.kind, label: b.label, id: b.id }, box: [left, top, right, bottom], opaquePixelsAt2x: pixels })
+      onCollision?.(a.pieces.map(piece => piece.node), b.pieces.map(piece => piece.node))
+    }
   }
   return { candidates, collisions, labels: objects.filter(o => o.kind === 'label').length }
 }

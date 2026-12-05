@@ -49,7 +49,7 @@ export function unfoldScorePerformance(document: ScoreDocument, semantics?: Scor
         if (last.source.sourceStart<previous || last.source.sourceStart>(interval.endStart ?? -1)) break
         previous=last.source.sourceStart
         if (last.source.sourceStart!==interval.endStart) continue
-        intervals.push({...interval,id:intervals.length,start:first.event.sourceStart,end:last.event.sourceEnd,endStart:last.event.sourceStart})
+        intervals.push({...interval,branch:undefined,id:intervals.length,start:first.event.sourceStart,end:last.event.sourceEnd,endStart:last.event.sourceStart})
         break
       }
     }

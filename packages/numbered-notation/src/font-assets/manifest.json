@@ -1,7 +1,7 @@
 {
   "version": 2,
   "inputs": {
-    "config/scorebook/editorial-plan.json": "25f6077402e297da8ad98194f5cbe03fce2ebbb1f28b894f704d85c3b230649f",
+    "config/scorebook/editorial-plan.json": "6c00c150491ec929abd346c521400369324184060c2acc43c15d135d97c4512a",
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
     "src/examples/huan_le_song.m3n": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
@@ -21,7 +21,7 @@
     "src/scores/beer_barrel_polka_01.m3n": "90722b5e6b30adf19843a3257647b4ff47db796e03c52ec3dddd51dee2dab724",
     "src/scores/bei_jia_er_hu_pan_01.m3n": "a1b8e1734105c93d59a4cbde007c6a4a98ad362a8611d4c2dc142c0162978ca1",
     "src/scores/besame_mucho_01.m3n": "ca2ae84e05787ea5d126b4f1fbcd338b49617f94404a969e653ce6055859d5cb",
-    "src/scores/bu_neng_shuo_de_mi_mi_01.m3n": "057509d2e2986aec8df13fc4b9106e712a8a730e6aa614c443ca0e0ab0a31c03",
+    "src/scores/bu_neng_shuo_de_mi_mi_01.m3n": "b0510c58a0b3289e900e01e3e43558058e843a2b343e8450861171d9b37841e2",
     "src/scores/butter_fly_01.m3n": "b1607399b5d353ab6cbd4d1a33974b4bf3b3d0b568185317b25cf30d6b6dbf79",
     "src/scores/cai_yun_zhui_yue_01.m3n": "9bd84893ffe90d6e718f655082d00329d3e400b5cf17ab0e580fb2c9da9a2d47",
     "src/scores/canon_01.m3n": "7de9279e79d63c25eb90f5b0f93b91ff13e5e24150f578fd0f880968d181f8ae",

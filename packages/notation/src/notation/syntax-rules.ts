@@ -2,11 +2,14 @@ import { M3N_INTERVAL_DIRECTIVES as INTERVALS, isM3NDirectiveParameterValid, m3n
 import { m3nIntervalCloseIndex } from './intervals.js'
 import { createScoreDiagnostic, type ScoreDiagnostic } from './diagnostics.js' 
 import type { M3NSyntaxTree } from './syntax-tree.js'
+import { parseM3NDocumentStructure } from './m3n-document.js'
+import { endingPhrases, endingSlurBranches } from './ending-connections.js'
 
 
 export function validateM3NSyntaxTree(tree: M3NSyntaxTree): ScoreDiagnostic[] {
   const diagnostics: ScoreDiagnostic[] = []
-  const stack: Array<{ name: string; node: M3NSyntaxTree['directives'][number] }> = []
+  type Active = { name: string; node: M3NSyntaxTree['directives'][number] }
+  const stacks: Record<string, Active[]> = { melody: [], bass: [] }
   const report = (code: string, message: string, node: M3NSyntaxTree['directives'][number], related?: M3NSyntaxTree['directives'][number]) => {
     diagnostics.push(createScoreDiagnostic({
       code,
@@ -16,8 +19,22 @@ export function validateM3NSyntaxTree(tree: M3NSyntaxTree): ScoreDiagnostic[] {
       related: related ? [{ range: { start: related.start, end: related.end }, message: `相关区间：第 ${related.line} 行 ${related.raw}` }] : undefined,
     }))
   }
+  const structure = parseM3NDocumentStructure(tree.source, tree)
+  const advance = Object.fromEntries(['melody', 'bass'].map(staff => [staff,
+    endingSlurBranches(endingPhrases(structure, staff as 'melody' | 'bass'), item => ({ ...item }), () => {},
+      (item: Active) => report('M3N_DIRECTIVE_UNCLOSED', '圆滑线必须在每个房子内分别闭合', item.node))]))
   const lyricLines = new Set(tree.lines.filter(line => line.row?.kind === 'lyrics').map(line => line.line))
-  for (const directive of tree.directives) {
+  // Include row boundaries without directives, so an omitted branch close is diagnosed.
+  const items = [...tree.directives.map(directive => ({ start: directive.start, directive })),
+    ...tree.lines.filter(line => line.row?.kind === 'melody' || line.row?.kind === 'bass')
+      .map(line => ({ start: line.row!.contentStart, directive: undefined, staff: line.row!.kind }))]
+    .sort((a, b) => a.start - b.start)
+  for (const item of items) {
+    const directive = item.directive
+    const staff = 'staff' in item ? item.staff! : tree.lines[(directive?.line ?? 1) - 1]?.row?.kind === 'bass' ? 'bass' : 'melody'
+    const stack = stacks[staff]!
+    advance[staff]!(item.start, stack)
+    if (!directive) continue
     if (lyricLines.has(directive.line)) continue
     if (directive.name === 'interlude' && (directive.closing || directive.value !== undefined
       || !tree.lines.some(line => line.line === directive.line && line.row?.kind === 'melody'))) {
@@ -57,6 +74,6 @@ export function validateM3NSyntaxTree(tree: M3NSyntaxTree): ScoreDiagnostic[] {
       ? `区间结束指令 ${directive.raw} 必须先关闭后打开的同类区间`
       : `区间结束指令 ${directive.raw} 没有对应的未关闭区间`, directive, stack.findLast(active => active.name === directive.name)?.node ?? stack.at(-1)?.node)
   }
-  for (const active of stack) report('M3N_DIRECTIVE_UNCLOSED', `区间指令未闭合：${active.name}`, active.node)
+  for (const active of Object.values(stacks).flat()) report('M3N_DIRECTIVE_UNCLOSED', `区间指令未闭合：${active.name}`, active.node)
   return diagnostics
 }

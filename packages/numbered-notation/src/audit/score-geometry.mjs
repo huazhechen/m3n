@@ -24,13 +24,25 @@ export function inspectScorePages(pages, timings = {}) {
     const nodes = [...svg.querySelectorAll('text[data-m3n-role="lyric"],text[data-m3n-role="lyric-prefix"],g.note text')]
       .filter(node => node.textContent.trim() && (node.closest('g.note') === null || /^[0-7]$/.test(node.textContent)))
     const boxes = nodes.map(node => ink(node))
-    for (const [i, j] of inkOverlapPairs(boxes, .5, timings)) {
-      overlaps.push({ page: index + 1, a: nodes[i].textContent, b: nodes[j].textContent })
-    }
+    const textPairs = inkOverlapPairs(boxes, .5, timings)
+    const confirmed = new Map(), detailed = []
     for (const [systemIndex, system] of [...svg.querySelectorAll('g.system')].entries()) {
-      const result = auditNativeInkCollisions(system)
-      overlaps.push(...result.collisions.map(collision => ({ page: index + 1, system: systemIndex + 1, ...collision })))
+      const result = auditNativeInkCollisions(system, { onCollision: (left, right) => {
+        for (const a of left) for (const b of right) {
+          if (!confirmed.has(a)) confirmed.set(a, new Set())
+          if (!confirmed.has(b)) confirmed.set(b, new Set())
+          confirmed.get(a).add(b); confirmed.get(b).add(a)
+        }
+      } })
+      detailed.push(...result.collisions.map(collision => ({ page: index + 1, system: systemIndex + 1, ...collision })))
     }
+    // Keep every coarse-only warning, but report a raster-confirmed pair once,
+    // with its richer object identities and painted intersection evidence.
+    for (const [i, j] of textPairs) {
+      if (!confirmed.get(nodes[i])?.has(nodes[j]))
+        overlaps.push({ page: index + 1, a: nodes[i].textContent, b: nodes[j].textContent })
+    }
+    overlaps.push(...detailed)
     timings.collisionsMs = (timings.collisionsMs ?? 0) + performance.now() - started
     timings.collisionNodes = (timings.collisionNodes ?? 0) + nodes.length
     timings.possiblePairs = (timings.possiblePairs ?? 0) + nodes.length * (nodes.length - 1) / 2

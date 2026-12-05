@@ -3,6 +3,7 @@ import { indexSourceRanges, sourceRangesCovering } from './source-range-index.js
 import type { ScoreDocument, ScoreEvent, ScoreMeasure, ScoreLyricSyllable } from './score-document.js'
 import { scoreEventIds } from '../score-event-ids.js'
 import { measurePlaybackPasses, parsePassRange } from './repeats.js'
+import { scoreEventSuccessors } from './ending-connections.js'
 
 export type ScoreEventLyric = ScoreLyricSyllable & { n: string; verseIndex: number; passes?: ReadonlySet<number> }
 
@@ -65,7 +66,7 @@ export function deriveScoreInteraction(document: ScoreDocument, semantics?: Scor
   }
 
   for (const part of document.parts.values()) {
-    let tieEnd = false
+    const tiedTargets = new Set([...scoreEventSuccessors(part.melody)].flatMap(([event, targets]) => event.tie ? targets : []))
     for (const measure of part.melody) {
       for (const event of measure.events) {
         const lyricSlots = event.kind === 'tuplet'
@@ -82,7 +83,7 @@ export function deriveScoreInteraction(document: ScoreDocument, semantics?: Scor
             const index = block.index
             const lyricIndex = melodyIndices[index] ?? 0
             const lyric = block.syllables[lyricIndex]
-            const tiedTarget = (slot === 0 && tieEnd) || !!event.tupletTies?.includes(slot - 1)
+            const tiedTarget = (slot === 0 && tiedTargets.has(event)) || !!event.tupletTies?.includes(slot - 1)
             if (!lyric || lyric.forceTiedTarget !== tiedTarget) return []
             melodyIndices[index] = lyricIndex + 1
             return { ...lyric, n: block.n, verseIndex: block.verseIndex }
@@ -134,7 +135,6 @@ export function deriveScoreInteraction(document: ScoreDocument, semantics?: Scor
           }
         }
         lyricsByEvent.set(event, lyrics)
-        tieEnd = event.tie
       }
     }
   }

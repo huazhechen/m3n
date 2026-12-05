@@ -9,6 +9,7 @@ import { parsePassRange, measurePlaybackPasses, hasVisitEndings, type PlaybackNa
 import type { ScoreDocument, ScoreEvent, ScoreInterval, ScoreLyricBlock, ScoreMeasure, ScorePart } from './notation/score-document.js'
 import { documentSettings } from './notation/document-settings.js'
 import { harmonyTokens, parseHarmonySymbol } from './notation/harmony-syntax.js'
+import { endingPhrases, endingSlurBranches, type EndingPhrase } from './notation/ending-connections.js'
 type DirectSettingEvent = {
   beats: number
   kind: 'key' | 'meter' | 'tempo'
@@ -31,6 +32,7 @@ function parseBody(
   settingEvents: DirectSettingEvent[] = [],
   inheritedSettingEvents: DirectSettingEvent[] = [],
   phrasePasses: ReadonlyArray<{ start: number; end: number; passes: string }> = [],
+  phrases: readonly EndingPhrase[] = [],
 ) {
   let depth = 0
   let currentKey = initialKey
@@ -61,6 +63,17 @@ function parseBody(
   let elapsedBeats = 0
   let inheritedSettingIndex = 0
   const structureStack: Array<{ name: string; interval: ScoreInterval }> = []
+  const advanceBranches = endingSlurBranches<typeof structureStack[number]>(phrases, item => ({ ...item, interval: { ...item.interval } }),
+    (item, phrase) => {
+      if (item.interval.endStart === undefined) return
+      const origin = item.interval.branch?.origin ?? item.interval.id
+      // First branch keeps the original identity; siblings get independent endpoints.
+      if (!intervals.includes(item.interval)) {
+        item.interval.id = intervals.length + 1
+        intervals.push(item.interval)
+      }
+      item.interval.branch = { start: phrase.start, sharedEnd: item.interval.endStart, origin }
+    })
 
   const getPart = () => {
     let part = parts.get('score')
@@ -135,6 +148,7 @@ function parseBody(
   }
 
   for (const token of tokens) {
+    advanceBranches(token.start, structureStack)
     const sourceStart = token.start
     const sourceEnd = token.end
     if (token.kind === 'space' || token.kind === 'comment') continue
@@ -472,8 +486,10 @@ export function parseM3NDocument(source: string, projection: M3NDocumentProjecti
   const phrasePasses = phrases.flatMap(phrase => phrase.melody && phrase.passes
     ? [{ start: phrase.melody.start, end: phrase.melody.start + phrase.melody.text.length, passes: phrase.passes }] : [])
   const melodyTokens = projection.structure.sections.length === 0 ? projection.syntaxTree.tokens : melody
-  parseBody(melodyTokens, 'melody', parts, initialKeyPasses?.join(',') ?? key, meterCount, meterUnit, initialTempo, intervals, settingEvents, [], phrasePasses)
-  if (bass.length > 0) parseBody(bass, 'bass', parts, initialKeyPasses?.join(',') ?? key, meterCount, meterUnit, initialTempo, intervals, [], settingEvents)
+  parseBody(melodyTokens, 'melody', parts, initialKeyPasses?.join(',') ?? key, meterCount, meterUnit, initialTempo, intervals, settingEvents, [], phrasePasses, endingPhrases(projection.structure, 'melody'))
+  const bassPasses = phrases.flatMap(phrase => phrase.bass && phrase.passes
+    ? [{ start: phrase.bass.start, end: phrase.bass.start + phrase.bass.text.length, passes: phrase.passes }] : [])
+  if (bass.length > 0) parseBody(bass, 'bass', parts, initialKeyPasses?.join(',') ?? key, meterCount, meterUnit, initialTempo, intervals, [], settingEvents, bassPasses, endingPhrases(projection.structure, 'bass'))
   const document: ScoreDocument = {
     ...settings,
     paragraphs: phrases.flatMap((phrase, index) => phrase.melody

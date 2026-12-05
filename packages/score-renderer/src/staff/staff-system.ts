@@ -8,7 +8,7 @@ import { staffTempoBeat } from './staff-tempo.js'
 import { staffSlur } from './staff-slur.js'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { scoreDynamicGlyph, lyricSpacing, hasLyricHyphen, connectsLyricWord, lyricHyphenGeometry } from '@m3n/numbered-notation'
-import { displayedTempo } from '@m3n/notation'
+import { displayedTempo, engravedScoreIntervals, engravedScoreTies } from '@m3n/notation'
 import { createStaffPreparation, createStaffMeasure, borrowStaffMeasure, drawStaffMeasure, drawStaffTie, STAFF_SCALE, type StaffMeasureLayout, type StaffPreparation, type StaffNoteAnchor } from './staff-engine.js'
 import { staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
 import type { StaffDocument, StaffEvent } from './staff-document.js'
@@ -25,17 +25,21 @@ const shared = scoreLayoutConfig.numbered
 const relationPlans = new WeakMap<StaffPreparation, WeakMap<StaffDocument, ReturnType<typeof prepareSystemRelations>>>()
 function prepareSystemRelations(document: StaffDocument) {
   const allEvents = document.measures.flatMap(m => [m.melody, m.bass].flat())
-  const intervals = document.score.intervals.flatMap(interval => {
+  const intervals = engravedScoreIntervals(document.score).flatMap(interval => {
     const start = allEvents.find(e => e.event.sourceStart === interval.start && document.measures.some(m => (interval.staff === 'bass' ? m.bass : m.melody).includes(e)))
     const end = allEvents.find(e => e.event.sourceStart === interval.endStart && document.measures.some(m => (interval.staff === 'bass' ? m.bass : m.melody).includes(e)))
     return start && end ? [{ interval, start, end }] : []
   })
   // Build ties from semantic adjacency, including tuplet exits and chords.
-  const ties: Array<{ start: StaffEvent; end: StaffEvent }> = []
+  const ties: Array<{ start: StaffEvent; end: StaffEvent; openStart?: boolean; openEnd?: boolean }> = []
   for (const lane of ['melody', 'bass'] as const) {
-    let previous: StaffEvent | undefined
+    const byEvent = new Map(document.measures.flatMap(m => m[lane]).flatMap(event =>
+      (event.sources ?? [event]).map(source => [source.event, event] as const)))
+    for (const part of document.score.parts.values()) for (const tie of engravedScoreTies(part[lane])) {
+      const start = byEvent.get(tie.start), end = byEvent.get(tie.end)
+      if (start && end && (start !== end || tie.openStart || tie.openEnd)) ties.push({ ...tie, start, end })
+    }
     for (const m of document.measures) for (const e of m[lane]) {
-      if (previous?.event.tie) ties.push({ start: previous, end: e })
       for (const slot of e.event.tupletTies ?? []) {
         const start = e.children?.[slot], end = e.children?.[slot + 1]
         if (start && end) ties.push({ start, end })
@@ -44,7 +48,6 @@ function prepareSystemRelations(document: StaffDocument) {
         const start = e.children?.[from], end = e.children?.[to]
         if (start && end) intervals.push({ interval: { id: -1, kind: 'lg', staff: lane }, start, end })
       }
-      previous = e
     }
   }
   const endpoints = new Set<string>()
@@ -350,24 +353,36 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         for (const tie of localTies) {
           const first = anchors.get(tie.start.id), last = anchors.get(tie.end.id)
           if (!first && !last) continue
-          const a = first?.last, b = last?.first
+          const a = tie.openStart ? undefined : first?.last, b = tie.openEnd ? undefined : last?.first
           const staff = first?.staff ?? last!.staff
-          staff.children.push(element('g', { class: 'tie', 'data-m3n-join': barJoins }, drawStaffTie(a, b, models[0]!.staves[0]!.noteStartX,
-            line.target - inset - engine.endingBarInset, tieSignatures[staff.attributes['data-staff'] === 'bass' ? 1 : 0])))
+          const lane = staff.attributes['data-staff'] === 'bass' ? 1 : 0
+          const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
+          const entryStave = tie.openStart ? modelFor(tie.start.id)?.staves[lane] : undefined
+          const from = entryStave && last ? Math.max(entryStave.x + engine.endingBarInset,
+            Math.min(entryStave.noteStartX, last.first.headLeft - staffMusicSize() / 4 * 1.2)) : undefined
+          const lastStave = tie.openEnd ? modelFor(tie.end.id)?.staves[lane] : undefined
+          staff.children.push(element('g', { class: 'tie', 'data-m3n-join': barJoins }, drawStaffTie(a, b, from ?? models[0]!.staves[lane]!.noteStartX,
+            lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset, tieSignatures[lane])))
         }
         const slurMusic: Array<Ink[] | undefined> = []
         // Place inner bows first so enclosing bows clear existing relation ink.
         const intervalBounds = ({ interval, start, end }: typeof intervals[number]) => {
-          const a = anchors.get(start.id), b = anchors.get(end.id)
+          const startAnchor = anchors.get(start.id), endAnchor = anchors.get(end.id)
+          const a = interval.openStart ? undefined : startAnchor, b = interval.openEnd ? undefined : endAnchor
           const lane = interval.staff === 'bass' ? 1 : 0
+          const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
+          const firstStave = interval.openStart && startAnchor ? modelFor(start.id)?.staves[lane] : undefined
+          const lastStave = interval.openEnd && endAnchor ? modelFor(end.id)?.staves[lane] : undefined
           const incomingSlur = interval.kind === 'lg' && !a
           // Use the existing clearance after the row signature to enter from
           // the left; an incoming bow terminates over the ending note's center.
-          const left = a?.first.headLeft ?? (incomingSlur
+          const branchLeft = firstStave && startAnchor ? Math.max(firstStave.x + engine.endingBarInset,
+            Math.min(firstStave.noteStartX, startAnchor.first.headLeft - staffMusicSize() / 4 * 1.2)) : undefined
+          const left = a?.first.headLeft ?? branchLeft ?? (incomingSlur
             ? models[0]!.staves[lane]!.noteStartX - staffMusicSize() / 4 * 1.2
             : models[0]!.start + staffMusicSize() / 4 * .2)
           const right = b ? incomingSlur ? (b.last.headLeft + b.last.headRight) / 2 : b.last.headRight
-            : line.target - inset - engine.endingBarInset
+            : lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset
           return { a, b, lane, left, right }
         }
         const span = (interval: typeof intervals[number]) => {
@@ -396,7 +411,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             const headTop = (note: StaffNoteAnchor | undefined) => note
             ? Math.min(...note.ys) + staffGlyphMetrics(note.prepared.head, note.prepared.size).top : yTop
           const slur = staffSlur(left, right, yTop, music.filter(p => p.left < right && p.right > left), attachmentGap,
-            { left: headTop(a?.first), right: headTop(b?.last) })
+            { left: headTop(a?.first), right: headTop(b?.last), openStart: !a, openEnd: !b })
             slur.attributes['data-m3n-staff'] = String(lane)
             node.children.push(slur)
             music.push(...tieGeometry.pieces(slur))

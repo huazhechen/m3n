@@ -41,7 +41,9 @@ export type NativeArc = { commands: NativeArcCommand[]; left: number; right: num
  */
 export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem): NativeArc {
   const members = nativeRelationMembers(system,relation.first.lane)
-  const firstHere = members.includes(relation.first), lastHere = members.includes(relation.last)
+  const firstMeasureHere = system.measures.find(measure => measure.columns.some(column => column.glyphs.includes(relation.first)))
+  const lastMeasureHere = system.measures.find(measure => measure.columns.some(column => column.glyphs.includes(relation.last)))
+  const firstHere = members.includes(relation.first) && !relation.openStart, lastHere = members.includes(relation.last) && !relation.openEnd
   const selected = members.filter(glyph => relation.first.event && relation.last.event && glyph.event
     && relation.first.event.sourceStart <= glyph.event.sourceStart && glyph.event.sourceStart <= relation.last.event.sourceStart)
   const covered = selected.length ? selected : members
@@ -57,16 +59,18 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   // A continuation begins at the music cell's allocated edge, just as its
   // open right end reaches the system boundary. Glyph side bearings must not
   // indent this edge; the real ink still participates in collision checks.
-  const left = firstHere ? relation.first.x : system.arcContinuationLeft ?? Math.min(...members.map(glyph => glyph.x - (glyph.musicLeft ?? glyph.left)))
-  const right = lastHere ? relation.last.x : system.measures.at(-1)!.end
+  const left = firstHere ? relation.first.x : relation.openStart && firstMeasureHere
+    ? Math.max(firstMeasureHere.start, relation.first.x - (relation.first.musicLeft ?? relation.first.left) - nativeStyle.music * .45)
+    : system.arcContinuationLeft ?? Math.min(...members.map(glyph => glyph.x - (glyph.musicLeft ?? glyph.left)))
+  const right = lastHere ? relation.last.x : relation.openEnd && lastMeasureHere ? lastMeasureHere.end : system.measures.at(-1)!.end
   const complete = firstHere && lastHere
   // Scale the rise to this local span. A broken phrase retains its open
   // continuation edge instead of acquiring another note-shaped endpoint.
   const localSpan = Math.max(0, right - left)
   const firstMeasure = system.measures[0]!, lastMeasure = system.measures.at(-1)!
-  const naturalLeft = firstHere ? relation.first.naturalX
+  const naturalLeft = firstHere ? relation.first.naturalX : relation.openStart && firstMeasureHere ? firstMeasureHere.naturalStart
     : firstMeasure.continuation ? firstMeasure.columns[0]?.naturalStart : firstMeasure.naturalStart
-  const naturalRight = lastHere ? relation.last.naturalX
+  const naturalRight = lastHere ? relation.last.naturalX : relation.openEnd && lastMeasureHere ? lastMeasureHere.naturalEnd
     : lastMeasure.lastFragment ? lastMeasure.naturalEnd : lastMeasure.columns.at(-1)?.naturalEnd
   // Fix the profile before justification. Stretch affects x coordinates only;
   // exact collision resolution may still lift the finished ribbon as a whole.

@@ -7,6 +7,7 @@ import { scoreEventIds } from './score-event-ids.js'
 import { m3nPitch } from './m3n-direct.js'
 import type { ScoreDocument, ScoreEvent } from './notation/score-document.js'
 import { preparePerformanceDynamics, performanceVelocity } from './performance-dynamics.js'
+import { scoreEventSuccessors } from './notation/ending-connections.js'
 
 /** Positions and durations are quarter-note beats, independent of audio devices. */
 export type PerformanceNote = { start: number; end: number; pitch: number; channel: number; velocity: number }
@@ -47,10 +48,10 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
   const writtenIds = scoreEventIds(document, semantics)
   const dynamics = preparePerformanceDynamics(document)
   const dynamicsById = new Map([...writtenIds].map(([event, id]) => [id, dynamics.get(event)]))
-  const tieTargets = new Map<string, string>()
+  const tieTargets = new Map<string, Set<string>>()
   for (const part of document.parts.values()) for (const staff of ['melody', 'bass'] as const) {
-    const events = part[staff].flatMap(measure => measure.events)
-    events.forEach((event, index) => { const next = events[index + 1]; if (next) tieTargets.set(writtenIds.get(event)!, writtenIds.get(next)!) })
+    for (const [event, targets] of scoreEventSuccessors(part[staff]))
+      tieTargets.set(writtenIds.get(event)!, new Set(targets.map(target => writtenIds.get(target)!)))
   }
   const result: ScorePerformance = {
     notes: [], elements: [], tempos: [{ beat: 0, qpm: document.tempo }],
@@ -75,7 +76,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
   for (const [partName, part] of unfolded.parts) {
     const pitches = { melody: resolveScorePitches(part.melody, semantics?.unfolded), bass: resolveScorePitches(part.bass, semantics?.unfolded) }
     const upperPitches = { melody: resolveScoreTrillPitches(part.melody, semantics?.unfolded), bass: resolveScoreTrillPitches(part.bass, semantics?.unfolded) }
-    const pendingTies = { melody: new Map<number, { note: PerformanceNote; target: string | undefined }>(), bass: new Map<number, { note: PerformanceNote; target: string | undefined }>() }
+    const pendingTies = { melody: new Map<number, { note: PerformanceNote; target: Set<string> | undefined }>(), bass: new Map<number, { note: PerformanceNote; target: Set<string> | undefined }>() }
     let measureStart = partStart
     for (let index = 0; index < Math.max(part.melody.length, part.bass.length); index++) {
       let measureEnd = measureStart
@@ -113,7 +114,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
           const resolved = pitches[staff].get(event) ?? []
           const channel = staff === 'melody' ? 0 : 1
           const previous = pendingTies[staff]
-          const next = new Map<number, { note: PerformanceNote; target: string | undefined }>()
+          const next = new Map<number, { note: PerformanceNote; target: Set<string> | undefined }>()
           let previousTupletNote: PerformanceNote | undefined
           const addNote = (token: string, slot: number, start: number, end: number, outgoing: boolean) => {
             if (token === '0') return
@@ -134,7 +135,7 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
               if (outgoing) next.set(pitch, { note: internal, target: tieTargets.get(xmlId) })
               return
             }
-            if (tied && tied.target === xmlId && Math.abs(tied.note.end - cursor) < 1e-7 && (event.kind !== 'tuplet' || slot === 0)) tied.note.end = end
+            if (tied && tied.target?.has(xmlId) && Math.abs(tied.note.end - cursor) < 1e-7 && (event.kind !== 'tuplet' || slot === 0)) tied.note.end = end
             else {
               const note = { start, end, pitch, channel, velocity: velocityAt(start) }
               result.notes.push(note)
