@@ -10,7 +10,7 @@ import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { scoreDynamicGlyph, lyricSpacing, hasLyricHyphen, connectsLyricWord, lyricHyphenGeometry } from '@m3n/numbered-notation'
 import { displayedTempo, engravedScoreIntervals, engravedScoreTies } from '@m3n/notation'
 import { createStaffPreparation, createStaffMeasure, borrowStaffMeasure, drawStaffMeasure, drawStaffTie, STAFF_SCALE, type StaffMeasureLayout, type StaffPreparation, type StaffNoteAnchor } from './staff-engine.js'
-import { staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
+import { staffArcEntrySpan, staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
 import type { StaffDocument, StaffEvent } from './staff-document.js'
 import { staffLineExtras, type StaffLine } from './line-layout.js'
 import { staffLyricDrawing, staffVerseAttributes } from './staff-lyric-drawing.js'
@@ -359,7 +359,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
           const entryStave = tie.openStart ? modelFor(tie.start.id)?.staves[lane] : undefined
           const from = entryStave && last ? Math.max(entryStave.x + engine.endingBarInset,
-            last.first.headLeft - staffMusicSize()) : undefined
+            last.first.headLeft - staffArcEntrySpan()) : undefined
           const lastStave = tie.openEnd ? modelFor(tie.end.id)?.staves[lane] : undefined
           staff.children.push(element('g', { class: 'tie', 'data-m3n-join': barJoins }, drawStaffTie(a, b, from ?? models[0]!.staves[lane]!.noteStartX,
             lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset, tieSignatures[lane])))
@@ -377,7 +377,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           // Use the existing clearance after the row signature to enter from
           // the left; an incoming bow terminates over the ending note's center.
           const branchLeft = firstStave && startAnchor ? Math.max(firstStave.x + engine.endingBarInset,
-            startAnchor.first.headLeft - staffMusicSize()) : undefined
+            startAnchor.first.headLeft - staffArcEntrySpan()) : undefined
           const left = a?.first.headLeft ?? branchLeft ?? (incomingSlur
             ? models[0]!.staves[lane]!.noteStartX - staffMusicSize() / 4 * 1.2
             : models[0]!.start + staffMusicSize() / 4 * .2)

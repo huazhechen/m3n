@@ -20,7 +20,7 @@ import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignMeasurer } from './font-design.js'
 import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
 import { nativeBarInk, nativeLaneBarPositions } from './native-bars.js'
-import { nativeHeaderGap, nativeStyle } from './native-style.js'
+import { nativeArcEntrySpan, nativeHeaderGap, nativeStyle } from './native-style.js'
 import { placeNativeNavigation, placeNativeBarLabels } from './native-system-labels.js'
 import { placeNativeVoltas } from './native-volta-layout.js'
 import { cacheNativeLyricHeights, releaseNativeLyricHeights, placeNativeLyrics } from './native-lyrics.js'
@@ -337,7 +337,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if (timings) timings.relationPlanBuilds = (timings.relationPlanBuilds ?? 0) + 1
   }
   for (const relation of relations) if (relation.openStart)
-    relation.first.arcEntry = nativeStyle.music * 1.2
+    relation.first.arcEntry = nativeArcEntrySpan()
   recordPart('relationPreparationMs', relationPreparationStarted)
   const available = options.width - 2 * margin
   const headerStarted = timings ? performance.now() : 0
@@ -400,7 +400,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     let leading=0
     for(const glyph of firstByLane.values())for(const relation of incomingArcs.get(glyph) ?? []) {
       if(!measures.some(measure=>measure.columns.some(column=>column.glyphs.includes(relation.first))))
-        leading=Math.max(leading,nativeStyle.music*.45*1.2-(glyph.musicLeft ?? glyph.left))
+        leading=Math.max(leading,nativeArcEntrySpan()-(glyph.musicLeft ?? glyph.left))
     }
     if(key!==undefined)arcLeadingCache!.set(key,leading)
     return leading

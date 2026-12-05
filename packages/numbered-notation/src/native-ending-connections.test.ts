@@ -21,8 +21,10 @@ describe('numbered alternate-ending connections', () => {
           const arc = nativeArcGeometry(relation, system)
           if (relation.openStart) {
             expect(arc.left).toBeGreaterThanOrEqual(measure!.start - .01)
-            expect(arc.right - arc.left).toBeGreaterThanOrEqual(nativeStyle.music * 1.2 - .01)
-            expect(arc.height).toBeGreaterThan(nativeStyle.music * .1)
+            expect(arc.right - arc.left).toBeGreaterThanOrEqual(nativeStyle.music * .5)
+            expect(arc.right - arc.left).toBeLessThan(nativeStyle.music * .75)
+            // The flatter tie still rises beyond its ribbon thickness.
+            expect(arc.height).toBeGreaterThan(nativeStyle.music * (kind === 'tie' ? .07 : .09))
           }
           expect(arc.right).toBeLessThanOrEqual((measure ?? system.measures.at(-1)!).end + .01)
           expect(arc.right).toBeGreaterThan(arc.left)

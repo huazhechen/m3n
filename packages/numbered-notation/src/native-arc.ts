@@ -1,5 +1,5 @@
 import { nativeSvgNumber as n } from './native-svg-number.js'
-import { nativeStyle } from './native-style.js'
+import { nativeArcEntrySpan, nativeStyle } from './native-style.js'
 import type { NativeRelation, NativeSystem } from './native-layout-model.js'
 import { prepareNativeArc, nativeArcInkLift } from './native-curve.js'
 import { nativeTiePortTop } from './native-note-metrics.js'
@@ -60,7 +60,7 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   // open right end reaches the system boundary. Glyph side bearings must not
   // indent this edge; the real ink still participates in collision checks.
   const left = firstHere ? relation.first.x : relation.openStart && firstMeasureHere
-    ? Math.max(firstMeasureHere.start, relation.first.x - (relation.first.arcEntry ?? nativeStyle.music * 1.2))
+    ? Math.max(firstMeasureHere.start, relation.first.x - (relation.first.arcEntry ?? nativeArcEntrySpan()))
     : system.arcContinuationLeft ?? Math.min(...members.map(glyph => glyph.x - (glyph.musicLeft ?? glyph.left)))
   const right = lastHere ? relation.last.x : relation.openEnd && lastMeasureHere ? lastMeasureHere.end : system.measures.at(-1)!.end
   const complete = firstHere && lastHere
@@ -75,7 +75,7 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   // Fix the profile before justification. Stretch affects x coordinates only;
   // exact collision resolution may still lift the finished ribbon as a whole.
   const leading = !firstHere && system.arcContinuationLeft !== undefined
-    ? Math.max(0, nativeStyle.music * .45 * 1.2 - (members[0]!.musicLeft ?? members[0]!.left)) : 0
+    ? Math.max(0, nativeArcEntrySpan() - (members[0]!.musicLeft ?? members[0]!.left)) : 0
   const naturalSpan = naturalLeft !== undefined && naturalRight !== undefined
     ? Math.max(0, naturalRight - naturalLeft) + leading : localSpan
   const tie = relation.kind === 'tie'

@@ -26,10 +26,16 @@ describe('staff alternate-ending connections', () => {
         expect(paths[0]!.attributes.d).not.toMatch(/NaN|Infinity/)
         expect(paths[0]!.attributes.d).toContain('C')
       }
-      const tail = findAll(arcs.at(-1)!, node => node.tagName === 'path')[0]!.attributes.d!
-      const coordinates = tail.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number)
+      // Nested slurs are painted by span, not by written order: the
+      // later house is the rightmost incoming arc in the final system.
+      const coordinates = findAll(systems.at(-1)!.node, node => hasClass(node, cls))
+        .map(arc => findAll(arc, node => node.tagName === 'path')[0]!.attributes.d!
+          .match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number))
+        .sort((a, b) => b[0]! - a[0]!)[0]!
       // Tie ports attach inside the head; the slur ends at its center.
-      expect(coordinates[8]! - coordinates[0]!).toBeGreaterThanOrEqual(staffMusicSize() * .65)
+      const span = coordinates[8]! - coordinates[0]!
+      expect(span).toBeGreaterThanOrEqual(staffMusicSize() * .2)
+      expect(span).toBeLessThan(staffMusicSize() * .75)
     }
   })
 })

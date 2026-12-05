@@ -7,6 +7,9 @@ export const nativeStyle = scoreLayoutConfig.numbered
 
 export const nativeHeaderGap = (rowGap = scoreVerticalSpacing().minimum) => scoreHeaderGap(rowGap)
 
+/** Visible entrance span shared by line continuations and later endings. */
+export const nativeArcEntrySpan = () => nativeStyle.music * .54
+
 /** Ordinary attachment clearance; lyric tiers use their own music-size ratio. */
 export const nativeAttachmentGap = () => nativeStyle.music / scoreLayoutConfig.page.attachmentGapDivisor
 

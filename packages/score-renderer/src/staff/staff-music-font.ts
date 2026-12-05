@@ -5,6 +5,8 @@ import { element, type Ink, type XmlNode, type XmlRenderOptions } from './layout
 export type StaffGlyph = keyof typeof glyphs
 export const staffGlyphCharacter = (name: StaffGlyph): string => glyphs[name].character
 export const staffMusicSize = () => scoreLayoutConfig.staff.music / scoreLayoutConfig.staff.engine.scale // SMuFL: one em = four staff spaces.
+/** Compact entrance allowance for a continuation into a later ending. */
+export const staffArcEntrySpan = () => staffMusicSize() / 2
 export const staffGlyphMetrics = (name: StaffGlyph, size = staffMusicSize()) => {
   const g = glyphs[name]
   return { left: g.left * size, right: g.right * size, top: g.top * size, bottom: g.bottom * size, advance: g.advance * size }

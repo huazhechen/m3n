@@ -4,7 +4,7 @@ import type { StaffDocument, StaffEvent, StaffMeasure } from './staff-document.j
 import { element, setNumericPath, type Ink, type MeasureText, type XmlNode, SvgGeometry } from './layout-svg.js'
 import type { StaffLyricText } from './staff-lyric-drawing.js'
 import { staffCommandPath, staffBeamPath, staffLinePath, staffLineInk, type StaffNumericPath } from './staff-glyph-primitive.js'
-import { staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
+import { staffArcEntrySpan, staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
 import { staffDuration } from './staff-duration.js'
 import { engravedScoreIntervals, engravedScoreTies } from '@m3n/notation'
 export { staffDuration } from './staff-duration.js'
@@ -132,7 +132,7 @@ export function createStaffPreparation(document?: StaffDocument): StaffPreparati
       if (!prepared) {
         prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE)
         if ([...measure.melody, ...measure.bass].some(entry => branchStarts.has(entry.event.sourceStart)))
-          prepared.metrics.tieLeading = Math.max(prepared.metrics.tieLeading ?? 0, staffMusicSize())
+          prepared.metrics.tieLeading = Math.max(prepared.metrics.tieLeading ?? 0, staffArcEntrySpan())
         variants.set(key, prepared)
       }
       return prepared
