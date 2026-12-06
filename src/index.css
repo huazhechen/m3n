@@ -845,6 +845,12 @@ textarea::selection {
   height: auto;
 }
 
+/* Scaled system text can paint across the measured SVG edge. Clip at the
+   outer paper or sheet, as in the framed PNG export. */
+.score-paper svg[data-engine="m3n"] {
+  overflow: visible;
+}
+
 .score-paper[data-render-mode="continuous"] > svg {
   width: calc(100% * var(--score-zoom));
   max-width: none;
