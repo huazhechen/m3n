@@ -289,7 +289,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if (context) measurer = new CanvasTextMeasurer(context, timings, options.textMeasurementCache, true, options.systemCjk)
   }
   measurer ??= new DefaultTextMeasurer()
-  const margin = Math.max(options.pageMargin ?? nativeStyle.defaultPageMargin, measurer.designMetrics ? nativeStyle.designInkEdgeGuard : 0)
+  // Canvas text metrics also need a guard: at the displayed scale, SVG text
+  // can paint pixels outside the measured ink box.
+  const edgeGuard = options.systemCjk || measurer.designMetrics ? nativeStyle.designInkEdgeGuard : 0
+  const margin = Math.max(options.pageMargin ?? nativeStyle.defaultPageMargin, edgeGuard)
   if (margin * 2 + nativeStyle.minimumContentWidth > options.width) throw new Error('简谱页边距过大。')
   if(preparation && !options.textMeasurer)preparation.runtimeMeasurer={timings,value:measurer}
   if(preparation){preparation.lyricHeights ??= new WeakMap();cacheNativeLyricHeights(measurer,preparation.lyricHeights)}
