@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 134,
+  "sourceCount": 135,
   "sections": [
     {
       "id": "basics",
@@ -1112,6 +1112,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "E调、十六分切分与三连音、主歌副歌及末两遍副歌分别普通反复，不含器乐间奏"
+    },
+    {
+      "id": "li_xiang",
+      "file": "li_xiang_01.m3n",
+      "title": "理想",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "赵雷演唱版，十六分切分、分遍结尾及展开的第三遍，仅保留人声旋律和歌词"
     }
   ],
   "edition": "第七十六版",
