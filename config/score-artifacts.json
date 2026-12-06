@@ -2,7 +2,7 @@
   "version": 1,
   "staffGeneration": "deferred",
   "rendererSha256": "1e2d9b91781faa0eb827a90dea515c5eb3c7f0e5e8ed5727688ea700589084f7",
-  "fontManifestSha256": "f5496b663ac7f9d70cf0d8fd42f81528c7f6fc48a3a48cb9a050849b0dde3368",
+  "fontManifestSha256": "9cf24c0b33017991e2d33ecdbba37d900b8d8e624f36aae0162ed292c00cf0be",
   "entries": {
     "src/examples/huan_le_song.m3n": {
       "sourceSha256": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
@@ -522,7 +522,7 @@
     "src/works/snail-mushroom-waves.m3n": {
       "sourceSha256": "2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4",
       "font": "NotoSansSC-works.ttf",
-      "fontSha256": "bc37ffb8eb756533c48b82fb81502937b49893eed782e7d9a9902c7c5fd5b424"
+      "fontSha256": "ccfbfb6c3fef5f8fd2a499cf945d848324e1e5b99c7026b5cacadae05f13e3ef"
     },
     "src/scores/si_le_dou_yao_ai_01.m3n": {
       "sourceSha256": "02facb3aa11477fd99a645fab2050e850f3a5c2059c3f6d3f669e11c12111a33",
@@ -683,6 +683,11 @@
       "sourceSha256": "d2be3c29e9859ecebeb5e396bc945ec4a61ef251c3036f58ea1721d2dda26457",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "1b7a96dd5cb360b1921952b59ac5b2c2a9929e9ca4479137ceb789f45eccdc4f"
+    },
+    "src/works/li-xiang.m3n": {
+      "sourceSha256": "e4a1c54896ba52f472b5158a287ff434184b3a4fe9413c5330877e265c4dccb3",
+      "font": "NotoSansSC-works.ttf",
+      "fontSha256": "ccfbfb6c3fef5f8fd2a499cf945d848324e1e5b99c7026b5cacadae05f13e3ef"
     }
   }
 }
