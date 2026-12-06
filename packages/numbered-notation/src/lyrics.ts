@@ -1,6 +1,6 @@
-import { measurePlaybackPasses, parsePassRange, scoreInstrumentalEvents, indexSourceRanges, sourceRangesWithin, type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreLyricBlock } from '@m3n/notation'
+import { measurePlaybackPasses, parsePassRange, scoreEventSuccessors, scoreInstrumentalEvents, indexSourceRanges, sourceRangesWithin, type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreLyricBlock } from '@m3n/notation'
 import type { LyricWordSyllable } from './lyric-spacing.js'
-type LyricTarget = { event: ScoreEvent; slot: number; tie: boolean }
+type LyricTarget = { event: ScoreEvent; slot: number; tied: boolean }
 type LyricPosition = { index: number; passage: number }
 export type LyricRowData = { texts: string[]; passes: ReadonlySet<number> | undefined; annotation?: string; underlined?: boolean; word?: LyricWordSyllable }
 export type LyricsByEvent = Map<ScoreEvent, Map<number, Map<number, LyricRowData>>>
@@ -22,16 +22,22 @@ export function lyricsByEvent(document: ScoreDocument, semantics?: ScoreSemantic
   // Rests hold horizontal space, but never consume a lyric syllable.
   const instrumental = scoreInstrumentalEvents(document, semantics)
   const melodyEvents = [...document.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events))
+  // Sibling endings get their incoming tie from the common phrase.
+  const tiedTargets = new Set<ScoreEvent>()
+  for (const part of document.parts.values()) {
+    for (const [event, targets] of scoreEventSuccessors(part.melody)) {
+      if (event.tie) for (const target of targets) tiedTargets.add(target)
+    }
+  }
   const targetEvents: LyricTarget[] = melodyEvents
     .filter((event) => event.kind !== 'rest' && !instrumental.has(event))
     .flatMap((event) => event.kind === 'tuplet'
       ? event.pitches.flatMap((pitch, slot) => pitch === '0' ? [] : [{
           event,
           slot,
-          tie: (event.tie && slot === event.tieFromTupletIndex) || !!event.tupletTies?.includes(slot),
+          tied: (slot === 0 && tiedTargets.has(event)) || !!event.tupletTies?.includes(slot - 1),
         }])
-      : [{ event, slot: 0, tie: event.tie }])
-  const tiedContinuations = new Set(targetEvents.filter((_, index) => targetEvents[index - 1]?.tie))
+      : [{ event, slot: 0, tied: tiedTargets.has(event) }])
   const result: LyricsByEvent = new Map()
   const passesByEvent = new Map<ScoreEvent, ReadonlySet<number>>()
   const positions = new Map<ScoreEvent, LyricPosition>()
@@ -120,7 +126,7 @@ export function lyricsByEvent(document: ScoreDocument, semantics?: ScoreSemantic
       // must not consume any continuation events. Forced `+` lyrics are the
       // explicit exception and may target a continuation event directly.
       if (!syllable.forceTiedTarget) {
-        while (targets[targetIndex] && tiedContinuations.has(targets[targetIndex]!)) targetIndex += 1
+        while (targets[targetIndex]?.tied) targetIndex += 1
       }
       const target = targets[targetIndex]
       targetIndex += 1

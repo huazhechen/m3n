@@ -22,6 +22,21 @@ describe('lyrics across phrase boundaries', () => {
     const event = document.parts.get('score')!.melody[1]!.events[0]!
     expect(lyricsByEvent(document).get(event)?.get(0)?.get(0)?.texts).toEqual(['风'])
   })
+
+  it.each([
+    ['2~', '2', '2', '丙', '丁', ['', '丙'], ['', '丁']],
+    ['2~', '2', '2', '丙', '+丁戊', ['', '丙'], ['丁', '戊']],
+    ['2', '3', '5', '%丙', '%丁', ['', '丙'], ['', '丁']],
+  ] as const)('aligns sibling endings for %s → %s / %s with lyrics %s / %s', (tail, first, second, l1, l2, firstText, secondText) => {
+    const source = `{2/4}\nN: {lg}1 ${tail} |\nL: 甲乙\n---V1\nN: ${first}{/} 4 :||\nL: ${l1}\n---V2\nN: ${second}{/} 6 |||\nL: ${l2}`
+    expect(validateM3NDiagnostics(source)).toEqual([])
+    const document = parseM3NDocument(source)
+    const lyrics = lyricsByEvent(document)
+    const [, house1, house2] = document.parts.get('score')!.melody
+    expect([house1, house2].map(house => house!.events.map(event =>
+      [...lyrics.get(event)?.get(0)?.values() ?? []].flatMap(row => row.texts).join(''))))
+      .toEqual([firstText, secondText])
+  })
 })
 
 describe('shared lyric visit labels', () => {
