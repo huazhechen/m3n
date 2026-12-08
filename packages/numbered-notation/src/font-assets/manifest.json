@@ -146,7 +146,6 @@
     "src/scores/zhui_meng_ren_01.m3n": "acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500",
     "src/scores/zui_chang_de_dian_ying_01.m3n": "7b8932448d3bab6215f7a21757081ef83651b26ced2d805fd6c2d83eae72043b",
     "src/works/ming_ming_jiu_01.m3n": "566e194f450f5510fece0b2ecdcadd74d30ec64d28d08b41dc0faae967d8753b",
-    "src/works/ru_guo_ni_ye_ting_shuo_01.m3n": "6170d2a4e1460468a12ca8eb3230a6ced90185d0c9a5baaf57785111cae07f41",
     "src/works/snail-mushroom-waves.m3n": "2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4",
     "tools/fonts/NotoSansCJKsc-Regular.otf": "fb3b8d574150df2fb21d13554d20aae3dc316062e24d34fe3d1ae136d7b4f71f",
     "tools/prepare-score-fonts.py": "0d00c2ae57d2acf4440cd53feb1c6f0fc95cafb07ca790bfe271abe8f62ef582",
@@ -172,12 +171,12 @@
     },
     {
       "file": "NotoSansSC-works.ttf",
-      "characters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u00b7\u2013\u2192\u266f\u3002\u4e00\u4e0b\u4e0d\u4e0e\u4e16\u4e2a\u4e2d\u4e3a\u4e3b\u4e45\u4e48\u4e50\u4e5f\u4e60\u4e86\u4e8b\u4e8e\u4e9b\u4eba\u4ec0\u4ed6\u4ee5\u4f1a\u4f20\u4f26\u4f55\u4f5c\u4f60\u4f9d\u4fe1\u5019\u505a\u50cf\u5173\u518d\u5230\u523b\u5265\u5269\u52a8\u52fe\u536b\u5374\u53cb\u53cd\u53d1\u53d8\u53e3\u53e4\u53ea\u53ef\u542c\u5468\u548c\u54ea\u5531\u56de\u5728\u57ce\u57df\u5821\u591a\u591c\u5927\u592a\u594f\u597d\u5982\u59b9\u59d1\u59d4\u5a18\u5b81\u5b88\u5bb6\u5bc2\u5bc6\u5bde\u5bf9\u5c0f\u5c31\u5c48\u5e02\u5e8f\u5f20\u5f31\u5f55\u5f80\u5f97\u5fae\u5fc3\u5fc6\u5feb\u604b\u606f\u60e0\u60ef\u60f3\u610f\u61c2\u6211\u6233\u624b\u624d\u6289\u628a\u62e9\u62ff\u6389\u649e\u65b9\u65e7\u65f6\u660e\u662f\u663e\u666e\u66f2\u66f4\u6709\u670b\u6765\u6770\u679c\u67d0\u67d4\u6bd4\u6c89\u6ca1\u6d0b\u6d41\u6d6a\u6d77\u6d88\u6e29\u6f14\u70ed\u7136\u7231\u725b\u7275\u73b0\u751c\u7528\u75bc\u767d\u7684\u76ee\u76f8\u7737\u7740\u77e5\u7834\u79d8\u7a81\u7ad9\u7b11\u7b1b\u7cd6\u7eaa\u7ed9\u7f16\u7f50\u800c\u8054\u80f8\u80fd\u8106\u81ea\u822c\u8272\u83c7\u843d\u8471\u8611\u8717\u88ab\u8981\u89e3\u8a00\u8ba4\u8bb8\u8bc9\u8bcd\u8bdd\u8bf4\u8c03\u8d70\u8d77\u8dcc\u8e0f\u8f83\u8fc7\u8fd8\u8fd9\u8fdc\u8fde\u901a\u9053\u90fd\u91c7\u91ca\u91cc\u9632\u9644\u966a\u97f3\u987a\u9898\u989c\u98ce\u98de\u9e1f\u9e25\u9e42\u9ec4\u9ed8\uff0c\uff1a",
+      "characters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u00b7\u2013\u2192\u266f\u3002\u4e0d\u4e0e\u4e16\u4e2d\u4e3a\u4e3b\u4e50\u4e5f\u4e60\u4e86\u4e8b\u4e9b\u4ed6\u4ee5\u4f1a\u4f20\u4f26\u4f55\u4f5c\u4f60\u518d\u5230\u523b\u52a8\u52fe\u5374\u53cb\u53d8\u53e4\u53ea\u53ef\u5468\u5531\u56de\u5728\u57ce\u57df\u5821\u591a\u5927\u592a\u594f\u597d\u59d1\u5a18\u5b88\u5bc6\u5c0f\u5c31\u5e02\u5e8f\u5f55\u5fae\u5fc3\u5fc6\u5feb\u604b\u606f\u60ef\u60f3\u610f\u6211\u6233\u624b\u6289\u628a\u62e9\u65b9\u65f6\u660e\u66f2\u66f4\u6709\u670b\u6765\u6770\u679c\u67d0\u67d4\u6bd4\u6ca1\u6d6a\u6d77\u6d88\u6e29\u6f14\u7231\u725b\u7275\u751c\u7528\u7684\u76ee\u7737\u7740\u7834\u79d8\u7b11\u7b1b\u7cd6\u7eaa\u7ed9\u7f16\u7f50\u800c\u8054\u80fd\u81ea\u8272\u83c7\u8611\u8717\u8bb8\u8bcd\u8c03\u8d70\u8e0f\u8f83\u8fd9\u8fdc\u91c7\u91cc\u97f3\u987a\u989c\u98ce\u98de\u9e1f\u9e25\u9e42\u9ec4\uff0c\uff1a",
       "weight": 400,
       "style": "normal",
       "scope": "works",
-      "bytes": 61628,
-      "sha256": "b11e0a95540742b07f1f3482ae5b976e995f9ad37b9c282bcb82f3649ece85a6"
+      "bytes": 40240,
+      "sha256": "1c8469102c7c12d933ded05aa1007c128fb9c344c50330c2e5c13d46b7620249"
     },
     {
       "file": "NotoSansSC-examples.ttf",
