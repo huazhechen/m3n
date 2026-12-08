@@ -1,7 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process'
 
-/** One coordinator owns both verification lanes and cancels their process groups
- * together on failure. The outer RSS guard continues to own the whole tree. */
+/** Cancel the process groups of concurrent verification stages together on failure. */
 export function createVerificationRunner({ cwd, onStage = () => {}, log = console.log,
   stdio = 'inherit', graceMs = 1000 } = {}) {
   const active = new Set()

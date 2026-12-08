@@ -49,7 +49,7 @@
 运行：
 
 ```sh
-python3 tools/run-low-memory.py node --test tools/playback-loudness.test.mjs
+node --test tools/playback-loudness.test.mjs
 ```
 
-结果保存在 `.tmp/playback-loudness.json`。内存与串行约束遵守[验证](VALIDATION.md)。此审计不读取实际歌曲，也不以某首曲谱或某台设备作为校准基准。
+结果保存在 `.tmp/playback-loudness.json`。此审计不读取实际歌曲，也不以某首曲谱或某台设备作为校准基准。

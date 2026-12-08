@@ -9,12 +9,9 @@ test('local checks and CI use the same pinned browser unless explicitly overridd
   assert.equal(chromiumExecutablePath({ CHROMIUM_PATH: '/custom/chromium' }), '/custom/chromium')
 })
 
-test('audits and context-recreating E2E tests use bounded, multi-process Chromium', () => {
-  for (const lowMemory of [false, true]) {
-    const { args } = chromiumLaunchOptions({ heapMb: 192, exposeGc: true, lowMemory })
-    assert.ok(args.includes('--js-flags=--expose-gc --max-old-space-size=192'))
-    assert.ok(args.includes('--renderer-process-limit=1'))
-    assert.ok(!args.includes('--single-process'))
-    assert.ok(!args.includes('--no-zygote'))
-  }
+test('audits can expose GC while keeping Chromium in multi-process mode', () => {
+  const { args } = chromiumLaunchOptions({ exposeGc: true })
+  assert.ok(args.includes('--js-flags=--expose-gc'))
+  assert.ok(!args.includes('--single-process'))
+  assert.ok(!args.includes('--no-zygote'))
 })

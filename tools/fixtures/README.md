@@ -8,6 +8,6 @@
 - `ending-density.m3n`：反复、第一／第二房子和结尾空间。
 - `grand-staff-density.m3n`：双谱表、力度、发夹及歌词。
 
-运行 `python3 tools/run-low-memory.py npm run test:notation-density`，使用生产字体及640px版宽，同时检查两种谱式的高度、行数、物理字号、事件完整性、强制换行及实际墨迹。功能边界发生变化时先确认语义与几何，再更新受影响的门槛；不通过放宽容差隐藏失败。
+运行 `npm run test:notation-density`，使用生产字体及640px版宽，同时检查两种谱式的高度、行数、物理字号、事件完整性、强制换行及实际墨迹。功能边界发生变化时先确认语义与几何，再更新受影响的门槛；不通过放宽容差隐藏失败。
 
 实际曲目审阅使用 `node tools/compare-notation-density.mjs --scores=<slug>` 或 `--all`，与功能测试分开。

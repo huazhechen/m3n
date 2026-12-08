@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-python3 tools/run-low-memory.py node tools/score-artifacts.mjs --staged
+node tools/score-artifacts.mjs --staged

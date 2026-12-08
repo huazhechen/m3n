@@ -33,7 +33,7 @@ npm run deploy   # 构建并部署到 Cloudflare
 
 当前工作区由 Code Shell 托管于 `/score/`，构建时使用 `VITE_BASE_URL=/score/ npm run build`；默认构建会覆盖托管目录并生成错误的资源路径。详见[托管说明](docs/HOSTING.md)。
 
-`npm run check` 共用一次包构建，在聚合内存守护下协调单 worker 的单元测试与浏览器测试，完整检查必须在60秒内通过。`npm run check:non-e2e` 的独立预算为120秒；`npm run test:e2e` 的性能目标为60秒。覆盖与耗时说明见[门禁与测试去重](docs/VALIDATION.md)。
+`npm run check` 共用一次包构建，并发运行单元测试、浏览器测试和其他独立检查，完整检查必须在60秒内通过。`npm run check:non-e2e` 的独立预算为120秒；`npm run test:e2e` 的性能目标为60秒。覆盖与耗时说明见[门禁与测试去重](docs/VALIDATION.md)。
 
 常用脚本：`npm run build`、`npm run test`、`npm run test:e2e`、`npm run lint`、`npm run typecheck:packages`、`npm run check:boundaries`。
 

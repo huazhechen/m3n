@@ -15,7 +15,7 @@
 ## Completion Workflow
 
 - When a task is complete and verification is finished, create a Git commit immediately. Do not wait for a separate request to commit.
-- After verification and committing each completed change, automatically rebuild the Code Shell hosted site at `/score/` for user review. Follow `docs/HOSTING.md`; use `python3 tools/run-low-memory.py env VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`, serially with other heavy jobs.
+- After verification and committing each completed change, automatically rebuild the Code Shell hosted site at `/score/` for user review. Follow `docs/HOSTING.md`; use `VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build`.
 - Do not start a development server for the user unless the user explicitly asks for one.
 
 ## Functional Tests
@@ -39,8 +39,7 @@
 - Keep `.githooks/pre-commit` enabled (`npm run prepare` installs it). Stage complete score and engraving inputs before committing; do not bypass a failed generation hook.
 - CI uses `npm run check:score-artifacts` to reject stale generated results.
 
-## Memory Limit
+## Concurrent Verification
 
-- All project build, generation, test, and browser processes together must stay below 3 GB of memory (3,000,000,000 bytes). This is the single aggregate project ceiling. The watchdog stops at 2700 MiB by default, with at most 2800 MiB allowed, to leave headroom.
-- Full verification may run two coordinator-owned lanes after one shared package build. The browser lane builds one isolated preview and runs all E2E files once with one worker; after that browser exits, it runs layout and density audits in sequence. The other lane runs unit tests followed by tool checks that build web output or subset fonts; type checking may overlap the unit worker. The remaining lightweight tool checks can join the initial static checks once package output is ready. The source-only audio audit may overlap the initial package and isolated preview builds in its own temporary output directory. When either the preview build or audio audit finishes, the unit worker can take its slot; E2E starts after both initial jobs finish; type checking starts once the audio audit finishes and the unit lane has started. Keep one worker per test runner, bounded Node heaps, and the aggregate memory watchdog at 2700 MiB or lower. Do not run independent verification coordinators together. Font generation and writes to shared build outputs must not overlap other writers. Hosted deployment remains serial with full verification; never publish two builds to the same output directory concurrently.
-- Use one test worker and bounded Node heaps for verification. Monitor aggregate process memory and stop work before the limit is reached.
+- Run independent build and verification tasks concurrently. Keep package builds, score artifact generation, and site publication ordered when they write to shared paths.
+- Use isolated output directories and distinct preview ports for concurrent browser or web build runs. Publish to a given hosted output directory from one build at a time.

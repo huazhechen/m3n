@@ -14,7 +14,7 @@ test('all six tones have useful listening levels, preserved dynamics and bounded
   let browser
   try {
     execFileSync(process.execPath, [join(root, 'tools/playback-loudness-bundle.mjs'), directory], {
-      stdio: 'inherit', env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=256' },
+      stdio: 'inherit',
     })
     browser = await chromium.launch(chromiumLaunchOptions())
     const page = await browser.newPage()

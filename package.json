@@ -14,11 +14,11 @@
     "test:packages": "vitest run packages/",
     "test:hosting": "node --import tsx --test tools/hosting-build.test.mjs",
     "test": "node tools/verify-project.mjs offline",
-    "test:scorebook": "node --test --test-concurrency=1 tools/scorebook-width.test.mjs tools/ink-overlap-pairs.test.mjs tools/scorebook-measurement.test.mjs tools/scorebook-front-font.test.mjs",
+    "test:scorebook": "node --test tools/scorebook-width.test.mjs tools/ink-overlap-pairs.test.mjs tools/scorebook-measurement.test.mjs tools/scorebook-front-font.test.mjs",
     "test:scorebook:browser": "node tools/verify-project.mjs browser",
-    "test:e2e": "python3 tools/run-low-memory.py node tools/verify-project.mjs e2e",
+    "test:e2e": "node tools/verify-project.mjs e2e",
     "typecheck:packages": "npm run typecheck -w @m3n/notation && npm run typecheck -w @m3n/numbered-notation && npm run typecheck -w @m3n/score-renderer && npm run typecheck -w @m3n/score-core",
-    "check": "python3 tools/run-low-memory.py node tools/verify-project.mjs",
+    "check": "node tools/verify-project.mjs",
     "download:fluidr3": "node tools/download-fluidr3-gm.mjs",
     "preview": "vite preview",
     "preview:worker": "npm run build && wrangler dev",
@@ -33,8 +33,8 @@
     "test:staff-spacing-regression": "node tools/benchmark-numbered-spacing.mjs --staff --check",
     "test:spacing-regression": "node tools/benchmark-numbered-spacing.mjs --check",
     "test:tools": "node tools/verify-project.mjs tools",
-    "check:ci": "python3 tools/run-low-memory.py node tools/verify-project.mjs ci",
-    "check:non-e2e": "python3 tools/run-low-memory.py node tools/verify-project.mjs non-e2e"
+    "check:ci": "node tools/verify-project.mjs ci",
+    "check:non-e2e": "node tools/verify-project.mjs non-e2e"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

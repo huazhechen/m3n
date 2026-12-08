@@ -13,7 +13,8 @@ test('staff preloads once, stays in sync during edits and playback, and recovers
   try {
     const wasm: string[] = []
     page.on('request', request => { if (request.url().includes('.wasm')) wasm.push(request.url()) })
-    const source = '{title="五线谱验证"}{key=D}{4/4}{360qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
+    // Leave time after seeking for the notation and key switches during playback.
+    const source = '{title="五线谱验证"}{key=D}{4/4}{96qpm}\nN: [123:2] 4 5 | [135:h] 6 7 1e | 1e 7 6 5 |||\nL: 春夏秋冬天 | 山川天地 | 明月清风\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 1 7d 6d 5d |'
     await page.addInitScript(source => localStorage.setItem('m3n:draft:new', JSON.stringify({
       source, updatedAt: '2026-01-01',
     })), source)

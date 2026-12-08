@@ -25,11 +25,7 @@ journalctl -u codesh-sites-sync.service -n 30 --no-pager
 
 按需仅重建这个托管站点，可在相邻 Code Shell 项目中运行 `node scripts/build-sites.mjs /score`。普通静态页面更新不需要启动开发服务器。
 
-托管构建与完整验证、字体生成等重任务串行执行，所有项目任务合计内存须低于统一的3 GB硬上限；守护默认在2700 MiB提前停止，最大允许2800 MiB，为硬上限留出余量。不要同时向 `dist/` 发布两个构建。使用聚合内存守护运行托管构建：
-
-```sh
-python3 tools/run-low-memory.py --hosted-build env VITE_BASE_URL=/score/ VITE_SUBMIT_MODE=remote npm run build
-```
+使用隔离目录的检查可以并发执行。包输出、字体生成物及托管 `dist/` 各自只允许一个写入任务。
 
 恢复后用真实浏览器打开托管地址，检查首页、资源响应和脚本错误；若页面在更新前已打开，刷新以加载新的入口和资源。
 

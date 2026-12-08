@@ -30,10 +30,10 @@ describe('painted ink audits', () => {
     const result = await page.evaluate(() => {
       document.querySelector('main').innerHTML = `<svg width="120" height="100" viewBox="0 0 120 100"><g class="system">
         <g data-m3n-role="control" data-m3n-control="section"><rect x="10" y="30" width="30" height="30" fill="none" stroke="black"/></g>
-        <g data-m3n-relation="inst"><text data-m3n-role="instrument-parenthesis" x="38" y="55" font-size="30">(</text></g>
+        <g data-m3n-relation="inst"><path data-m3n-role="instrument-parenthesis" d="M45 34 Q35 45 45 56" fill="none" stroke="black" stroke-width="2"/></g>
         </g></svg>`
       const svg = document.querySelector('svg'), failed = inspectScorePages([svg])
-      svg.querySelector('text').setAttribute('x', '52')
+      svg.querySelector('path').setAttribute('transform', 'translate(14 0)')
       return { failed, clear: inspectScorePages([svg]) }
     })
     assert.equal(result.failed.overlaps.length, 1)

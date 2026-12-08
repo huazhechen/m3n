@@ -14,7 +14,7 @@ npm run prepare:scores
 
 依赖版本由 `tools/requirements-fonts.txt` 锁定。生成器依次使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python。保留已安装的虚拟环境；中文字体使用仓库中的 `tools/fonts/NotoSansCJKsc-Regular.otf`，不下载字体，转换中间文件仅缓存在 `.tmp/`。
 
-生成与检查须遵守[验证](VALIDATION.md)中的内存限制。
+生成器写入共享字体和摘要。生成完成后再校验或构建使用这些文件的产物。
 
 ## 提交的结果
 
@@ -36,6 +36,6 @@ npm run prepare:scores
 
 ## 提交与 CI
 
-`npm run prepare` 安装 `.githooks`。提交前钩子在聚合内存守护下运行乐谱生成器的 `--staged` 模式，刷新过期结果并加入提交；相关输入必须完整暂存，部分暂存会阻止提交。不要绕过失败的钩子。
+`npm run prepare` 安装 `.githooks`。提交前钩子运行乐谱生成器的 `--staged` 模式，刷新过期结果并加入提交；相关输入必须完整暂存，部分暂存会阻止提交。不要绕过失败的钩子。
 
 `npm run check:score-artifacts` 只校验文件；CI 和生产构建拒绝过期结果。测试与浏览器验收入口统一见[验证](VALIDATION.md)。

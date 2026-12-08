@@ -22,7 +22,6 @@ export async function buildBrowserTestBundle(options) {
   await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker'], {
       stdio: ['pipe', 'inherit', 'inherit'],
-      env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=256', RAYON_NUM_THREADS: '1' },
     })
     child.on('error', reject)
     child.on('close', code => code === 0 ? resolve() : reject(new Error(`Browser fixture build exited ${code}`)))

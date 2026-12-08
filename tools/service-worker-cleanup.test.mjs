@@ -66,7 +66,7 @@ test('installed cache-first workers recover existing tabs at root and subpaths',
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  const browser = await chromium.launch(chromiumLaunchOptions({ lowMemory: true }))
+  const browser = await chromium.launch(chromiumLaunchOptions())
   try {
     for (const scope of ['/', '/score/']) {
       cleanup = false
