@@ -145,6 +145,23 @@ it('aligns range numerals and separator to the measured music axis', () => {
         expect((ink.top + ink.bottom) / 2).toBeCloseTo(axis, 4);
     }
 });
+it('leaves extra clearance above range numerals with stacked octave dots', () => {
+    const doc = parseM3NDocument('{2/4}\nN: 1 5ee |||');
+    const varied = { measureText(text: string, { fontSize }: { fontSize: number }) {
+        const baseline = fontSize * (text === '5' ? 0.8 : 0.7);
+        return { w: text.length * fontSize * 0.6, h: baseline, baseline };
+    } };
+    const header = nativeHeaderGeometry(doc, 800, 32, varied);
+    const root = new DOMParser().parseFromString(`<svg>${header.svg}</svg>`, 'image/svg+xml');
+    const high = root.querySelector('[data-m3n-role="pitch-range-high"]')!;
+    const numeral = high.querySelector('text')!;
+    const size = Number(numeral.getAttribute('font-size'));
+    const numeralInk = nativeSvgInk(numeral.outerHTML, varied);
+    const dots = [...high.querySelectorAll('circle')].map(dot => nativeSvgInk(dot.outerHTML, varied));
+    expect(dots).toHaveLength(2);
+    expect(numeralInk.top - dots[0]!.bottom).toBeCloseTo(size * 0.18, 4);
+    expect(dots[0]!.top - dots[1]!.bottom).toBeCloseTo(size * 0.08, 4);
+});
 it('reserves a complete numeral body for narrow range digits', () => {
     const varied = { measureText(text: string, style: {
             fontSize: number;
