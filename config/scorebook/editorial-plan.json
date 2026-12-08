@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 141,
+  "sourceCount": 142,
   "sections": [
     {
       "id": "basics",
@@ -544,6 +544,14 @@
       "section": "instrumental-large",
       "group": "综合进阶",
       "reason": "长篇钢琴旋律、切分、跨拍延音与高音区"
+    },
+    {
+      "id": "chen_si",
+      "file": "chen_si_01.m3n",
+      "title": "沉思",
+      "section": "instrumental-large",
+      "group": "综合进阶",
+      "reason": "歌剧间奏旋律、长线条连奏、连音组与高音区"
     },
     {
       "id": "yue_liang_dai_biao_wo_de_xin",
