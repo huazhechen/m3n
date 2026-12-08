@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 136,
+  "sourceCount": 137,
   "sections": [
     {
       "id": "basics",
@@ -1128,6 +1128,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "按上传简谱录入，前两遍共用普通反复与同一长音结尾，保留十六分切分与跨小节延音"
+    },
+    {
+      "id": "hou_lai_de_wo_men",
+      "file": "hou_lai_de_wo_men_01.m3n",
+      "title": "后来的我们",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "五月天演唱版，按上传简谱录入，保留切分、跨小节延音及演唱顺序"
     }
   ],
   "edition": "第七十六版",
