@@ -111,6 +111,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <ScoreRenderer
           key={`${collection}:${slug}`}
           fontScope={collection === 'works' ? 'works' : 'library'}
+          systemCjk={false}
           immersive={immersive}
           {...readingControls}
           fitPagedToViewport
