@@ -8,6 +8,7 @@ import { nativeLanePieces } from './native-lanes.js';
 import { layoutNativeScore } from './native-layout.js';
 import { DefaultTextMeasurer } from './native-measure.js';
 import { NativeNumberedNotationScore } from './native-score.js';
+import { NativeSymbols } from './native-symbols.js';
 const measurer = new DefaultTextMeasurer();
 const source = '{title="演奏顺序"}{4/4}{order=A,B,C,B,D}\n===A\nN: 1 2 3 4 |\n===B\nN: 5 6 7 1e |\n===C\nN: 1 2 3 4 |\n===D\nN: 5 6 7 1e |||';
 describe('header text blocks in the native implementation', () => {
@@ -145,22 +146,34 @@ it('aligns range numerals and separator to the measured music axis', () => {
         expect((ink.top + ink.bottom) / 2).toBeCloseTo(axis, 4);
     }
 });
-it('leaves extra clearance above range numerals with stacked octave dots', () => {
-    const doc = parseM3NDocument('{2/4}\nN: 1 5ee |||');
+it.each([1, 2])('scales %i upper octave dots in the range with the score numeral', octave => {
+    const doc = parseM3NDocument(`{2/4}\nN: 1 5${'e'.repeat(octave)} |||`);
     const varied = { measureText(text: string, { fontSize }: { fontSize: number }) {
-        const baseline = fontSize * (text === '5' ? 0.8 : 0.7);
+        const baseline = fontSize * (text === '5' ? 0.75 : 0.7);
         return { w: text.length * fontSize * 0.6, h: baseline, baseline };
     } };
+    const parseSvg = (svg: string) => new DOMParser().parseFromString(`<svg>${svg}</svg>`, 'image/svg+xml');
     const header = nativeHeaderGeometry(doc, 800, 32, varied);
-    const root = new DOMParser().parseFromString(`<svg>${header.svg}</svg>`, 'image/svg+xml');
-    const high = root.querySelector('[data-m3n-role="pitch-range-high"]')!;
-    const numeral = high.querySelector('text')!;
-    const size = Number(numeral.getAttribute('font-size'));
-    const numeralInk = nativeSvgInk(numeral.outerHTML, varied);
-    const dots = [...high.querySelectorAll('circle')].map(dot => nativeSvgInk(dot.outerHTML, varied));
-    expect(dots).toHaveLength(2);
-    expect(numeralInk.top - dots[0]!.bottom).toBeCloseTo(size * 0.18, 4);
-    expect(dots[0]!.top - dots[1]!.bottom).toBeCloseTo(size * 0.08, 4);
+    const range = parseSvg(header.svg).querySelector('[data-m3n-role="pitch-range-high"]')!;
+    const score = parseSvg(new NativeSymbols(varied).pitch({ degree: '5', accidental: '', octave }, 0, 0));
+    const geometry = (root: ParentNode) => {
+        const numeral = root.querySelector('text')!;
+        const size = Number(numeral.getAttribute('font-size'));
+        const ink = nativeSvgInk(numeral.outerHTML, varied);
+        const dots = [...root.querySelectorAll('circle')].map(dot => nativeSvgInk(dot.outerHTML, varied));
+        expect(dots).toHaveLength(octave);
+        return { size, dots: dots.map((dot, index) => ({
+            diameter: dot.bottom - dot.top,
+            gap: (index ? dots[index - 1]!.top : ink.top) - dot.bottom,
+        })) };
+    };
+    const headerPitch = geometry(range), scorePitch = geometry(score);
+    const scale = headerPitch.size / scorePitch.size;
+    expect(scale).toBeLessThan(1);
+    headerPitch.dots.forEach(({ diameter, gap }, index) => {
+        expect(diameter).toBeCloseTo(scorePitch.dots[index]!.diameter * scale, 4);
+        expect(gap).toBeCloseTo(scorePitch.dots[index]!.gap * scale, 4);
+    });
 });
 it('reserves a complete numeral body for narrow range digits', () => {
     const varied = { measureText(text: string, style: {

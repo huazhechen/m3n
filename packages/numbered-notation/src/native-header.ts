@@ -90,7 +90,7 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
       const size = nativeStyle.text
       const axis = nativeMusicAxis(measurer)
       const pitchBaseline = axis - nativeMusicAxis(measurer, size)
-      const rawPitch = (value:string) => painter.pitch(nativeDisplayPitch(value), 0, pitchBaseline, size, 0, size * 0.1)
+      const rawPitch = (value:string) => painter.pitch(nativeDisplayPitch(value),0,pitchBaseline,size)
       const low = once('low-svg',()=>rawPitch(range[0])), high = once('high-svg',()=>rawPitch(range[1]))
       const lowInk = once('low-ink',()=>nativeSvgInk(low,measurer)), highInk = once('high-ink',()=>nativeSvgInk(high,measurer))
       const separatorMetrics = measurer.measureText('~', { fontSize: size, fontFamily: SCORE_NUMBER_FONT })

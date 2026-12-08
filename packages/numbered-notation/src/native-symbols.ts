@@ -60,7 +60,7 @@ export class NativeSymbols {
     return line(x - (nativeStyle.music * .2), axis, x + (nativeStyle.music * .2), axis, (nativeStyle.music * .09))
   }
 
-  pitch(pitch: NativePitch, x: number, y: number, size = nativeStyle.music, beams = 0, upperOctavePadding = 0): string {
+  pitch(pitch: NativePitch, x: number, y: number, size = nativeStyle.music, beams = 0): string {
     let svg = this.text(pitch.degree, x, y, size, SCORE_NUMBER_FONT, { 'text-anchor': 'middle' })
     if (pitch.accidental) {
       const halfBody = this.measurer.measureText('0', { fontSize: size, fontFamily: SCORE_NUMBER_FONT }).w / 2
@@ -69,14 +69,8 @@ export class NativeSymbols {
         + symbols.glyphs.map(glyph => this.accidental(glyph)).join('') + '</g>'
     }
     const body = nativeNoteBody(this.measurer, size)
-    const above = pitch.octave > 0
-    let upperShift = 0
-    if (above && upperOctavePadding) {
-      const numeral = this.measurer.measureText(pitch.degree, { fontSize: size, fontFamily: SCORE_NUMBER_FONT })
-      upperShift = Math.max(0, body.top + numeral.baseline) + upperOctavePadding
-    }
     for (let index = 0; index < Math.abs(pitch.octave); index++) {
-      const offset = body.octaveY(above, index, beams) - upperShift
+      const offset = body.octaveY(pitch.octave > 0, index, beams)
       svg += circle(x, y + offset, size * nativeStyle.octaveDotRadiusEm, this.measurer)
     }
     return svg
