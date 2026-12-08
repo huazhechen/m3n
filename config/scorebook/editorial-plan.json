@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 135,
+  "sourceCount": 136,
   "sections": [
     {
       "id": "basics",
@@ -1120,6 +1120,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "赵雷演唱版，十六分切分、分遍结尾及展开的第三遍，仅保留人声旋律和歌词"
+    },
+    {
+      "id": "bu_bu",
+      "file": "bu_bu_01.m3n",
+      "title": "步步",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "按上传简谱录入，保留十六分切分、跨小节延音、前奏、尾奏及转调"
     }
   ],
   "edition": "第七十六版",
