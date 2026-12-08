@@ -1,3 +1,4 @@
+import { preparePianoVelocity } from '../packages/score-renderer/src/piano-velocity.ts'
 import { BasicSoundBank, SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core'
 import { createSyntheticSoundFont } from '../packages/score-renderer/src/synthetic-soundfont.ts'
 import { createPlaybackMastering } from '../packages/score-renderer/src/playback-mastering.ts'
@@ -48,7 +49,7 @@ async function measure(tone, { left, right }, reference = false) {
 export async function auditTone(tone) {
   await BasicSoundBank.isSF3DecoderReady
   const data = tone === 'synth' ? createSyntheticSoundFont() : await (await fetch(`/banks/${tone}.sf3`)).arrayBuffer()
-  const bank = SoundBankLoader.fromArrayBuffer(data)
+  const bank = SoundBankLoader.fromArrayBuffer(tone === 'piano' ? preparePianoVelocity(data) : data)
   // Dry voices keep calibration independent of reverb tails and chorus phase.
   // The live E2E audit separately covers the default effects and final worklet.
   const synth = new SpessaSynthProcessor(rate, { effectsEnabled: false })

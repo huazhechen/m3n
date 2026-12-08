@@ -4,6 +4,7 @@ import { BasicMIDI } from 'spessasynth_core'
 import { Sequencer, WorkletSynthesizer } from 'spessasynth_lib' 
 import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
 import { loadSampledTone, type PlaybackTone } from './playback-tones.js'
+import { preparePianoVelocity } from './piano-velocity.js'
 import { createSyntheticSoundFont } from './synthetic-soundfont.js'
 import { Metronome, buildMetronomeBeats, extractUnpitchedBeats, initialBeatDurationSeconds, initialBeatPadding } from './metronome.js'
 import { StartupCue, type StartupBeat } from './startup-cue.js'
@@ -17,6 +18,12 @@ type PlayerListener = {
   onTime: (seconds: number, duration: number) => void
   onStartupBeat?: (beat: StartupBeat | null, seconds: number) => void
   resumeTime?: (seconds: number) => number
+}
+
+async function preparePlaybackBank(tone: PlaybackTone) {
+  if (tone === 'synth') return createSyntheticSoundFont()
+  const bank = await loadSampledTone(tone)
+  return tone === 'piano' ? preparePianoVelocity(bank) : bank
 }
 
 export class SpessaPlayer {
@@ -78,7 +85,7 @@ export class SpessaPlayer {
     let synth: WorkletSynthesizer | undefined
     let sequencer: Sequencer | undefined
     try {
-      const soundBank = tone === 'synth' ? createSyntheticSoundFont() : await loadSampledTone(tone)
+      const soundBank = await preparePlaybackBank(tone)
       await Promise.all([context.audioWorklet.addModule(processorUrl), context.audioWorklet.addModule(limiterUrl)])
       synth = new WorkletSynthesizer(context)
       const output = createPlaybackOutput(context, tone)
@@ -233,7 +240,7 @@ export class SpessaPlayer {
     let preparation = this.soundBanks.get(tone)
     if (!preparation) {
       preparation = (async () => {
-        const data = tone === 'synth' ? createSyntheticSoundFont() : await loadSampledTone(tone)
+        const data = await preparePlaybackBank(tone)
         if (this.destroyed) return
         await this.synth.soundBankManager.addSoundBank(data, tone)
       })()

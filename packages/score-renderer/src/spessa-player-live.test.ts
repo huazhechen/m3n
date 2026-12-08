@@ -59,7 +59,8 @@ it('keeps the current bank during a pending download and ignores a superseded to
   expect(mocks.manager.priorityOrder[0]).toBe('synth')
   expect(instance.paused).toBe(false)
   await instance.setTone('synth')
-  finish(new ArrayBuffer(1)); await pending
+  const { createSyntheticSoundFont } = await vi.importActual<typeof import('./synthetic-soundfont.js')>('./synthetic-soundfont.js')
+  finish(createSyntheticSoundFont()); await pending
   expect(mocks.manager.priorityOrder[0]).toBe('synth')
   expect(mocks.outputTone.mock.calls).toEqual([['synth']])
   await instance.setTone('piano')
