@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { usePracticeMetronome } from '../hooks/usePracticeMetronome'
+import { useScorePopover } from '../hooks/useScorePopover'
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock'
 import { readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 import { MetronomePanel } from './MetronomePanel'
@@ -21,19 +22,17 @@ export function ScoreNavigation({ children, menuActions, immersive = false, show
 }) {
   const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
   const [readingMenuTarget, setReadingMenuTarget] = useState<HTMLDivElement | null>(null)
-  const moreId = useId()
-  const moreRef = useRef<HTMLDivElement>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const metronomeId = useId()
-  const metronomeRef = useRef<HTMLDivElement>(null)
-  const [metronomeOpen, setMetronomeOpen] = useState(false)
+  const more = useScorePopover()
+  const metronome = useScorePopover()
+  const { close: closeMore } = more
+  const { close: closeMetronome } = metronome
   const practice = usePracticeMetronome()
   const [keepAwake, setKeepAwake] = useState(() => readRendererSetting('m3n:keep-awake', 1, 0, 1) === 1)
   const wakeLock = useScreenWakeLock(keepAwake)
   useEffect(() => {
-    moreRef.current?.hidePopover()
-    metronomeRef.current?.hidePopover()
-  }, [immersive])
+    closeMore()
+    closeMetronome()
+  }, [immersive, closeMore, closeMetronome])
 
   const wakeLockControl = <button type="button" role="switch" aria-label="屏幕常亮" aria-checked={keepAwake && wakeLock.supported}
     title={!wakeLock.supported ? '当前浏览器不支持屏幕常亮' : keepAwake ? wakeLock.active ? '保持屏幕常亮' : '等待系统允许屏幕常亮' : '开启屏幕常亮'}
@@ -42,17 +41,17 @@ export function ScoreNavigation({ children, menuActions, immersive = false, show
   </button>
 
   return <>
-    <TopNav morePopover={{ id: moreId, open: moreOpen }} actions={<div className="score-reader-actions">
+    <TopNav morePopover={{ id: more.id, open: more.open, ...more.triggerProps }} actions={<div className="score-reader-actions">
       <div ref={setReadingControlsTarget} className="reader-reading-controls" />
-      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronomeOpen} aria-controls={metronomeId} popoverTarget={metronomeId} title="节拍器"><NavActionContent action="metronome" /></button>}
+      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronome.open} aria-controls={metronome.id} {...metronome.triggerProps} title="节拍器"><NavActionContent action="metronome" /></button>}
     </div>} />
-    <div ref={moreRef} id={moreId} popover="auto" role="dialog" aria-label="更多选项" className="reader-more-popover" onToggle={event => setMoreOpen(event.newState === 'open')}>
+    <div {...more.panelProps} role="dialog" aria-label="更多选项" className="reader-more-popover">
       <div ref={setReadingMenuTarget} className="reader-menu-settings" />
       <hr />
-      {menuActions(() => moreRef.current?.hidePopover())}
+      {menuActions(closeMore)}
     </div>
-    {showMetronome && <div ref={metronomeRef} id={metronomeId} popover="auto" role="dialog" aria-label="节拍器设置" className="reader-metronome-popover" onToggle={event => setMetronomeOpen(event.newState === 'open')}>
-      <MetronomePanel controller={practice} onStarted={() => metronomeRef.current?.hidePopover()} />
+    {showMetronome && <div {...metronome.panelProps} role="dialog" aria-label="节拍器设置" className="reader-metronome-popover">
+      <MetronomePanel controller={practice} onStarted={closeMetronome} />
     </div>}
     {children({ readingControlsTarget, readingMenuTarget, wakeLockControl })}
   </>

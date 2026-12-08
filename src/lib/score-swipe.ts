@@ -15,7 +15,7 @@ export function attachScoreSwipe(root: HTMLElement, navigate: (direction: 'previ
     if (!root.isConnected || !target || !(root.contains(target) || target.contains(root))
       || touch.clientX < 28 || touch.clientX > window.innerWidth - 28
       || (window.visualViewport?.scale ?? 1) > 1
-      || doc.querySelector('dialog[open], :popover-open')
+      || doc.querySelector('dialog[open], [data-popover-fallback]:not([hidden]), :is(:popover-open)')
       || target.closest('a, button, input, select, textarea, [role="slider"], [contenteditable], dialog, [popover], .audio-controls')) return
     for (let node: Element | null = target; node && root.contains(node); node = node.parentElement) {
       if (node.scrollWidth > node.clientWidth + 1) return

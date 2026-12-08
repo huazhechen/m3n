@@ -30,11 +30,11 @@ function PracticeToolLinks() {
   </>
 }
 
-type MorePopover = { id: string; open: boolean }
+type MorePopover = { id: string; open: boolean; popoverTarget?: string; onClick?: () => void }
 
-function MoreButton({ open, id, onClick }: { open: boolean; id?: string; onClick?: () => void }) {
+function MoreButton({ open, id, popoverTarget, onClick }: { open: boolean; id?: string; popoverTarget?: string; onClick?: () => void }) {
   return <button type="button" className="action-button" aria-label="更多" title="更多" aria-expanded={open}
-    aria-haspopup={id ? 'dialog' : undefined} aria-controls={id} popoverTarget={id} onClick={onClick}>
+    aria-haspopup={id ? 'dialog' : undefined} aria-controls={id} popoverTarget={popoverTarget} onClick={onClick}>
     <NavActionContent action="more" />
   </button>
 }
