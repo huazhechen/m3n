@@ -1,3 +1,4 @@
+import { GeneratorTypes, SoundBankLoader } from 'spessasynth_core'
 import type { InstrumentTone, ToneLoadProgress } from './tone-catalog.js'
 import { SAMPLED_TONE_URLS } from './sampled-tone-assets.js'
 export { PLAYBACK_TONES, isPlaybackTone, type PlaybackTone, type InstrumentTone, type ToneLoadProgress } from './tone-catalog.js'
@@ -83,11 +84,26 @@ export function cancelToneLoad(tone: InstrumentTone) {
   pending.delete(tone)
   progress.delete(tone)
 }
+function prepareBank(tone: InstrumentTone, data: ArrayBuffer): ArrayBuffer {
+  if (tone !== 'soft-piano' && tone !== 'soft-piano-long') return data
+
+  const bank = SoundBankLoader.fromArrayBuffer(data)
+  const cutoff = Math.round(1200 * Math.log2(2050 / 8.176))
+  for (const instrument of bank.instruments) {
+    instrument.globalZone.setGenerator(GeneratorTypes.initialFilterFc, cutoff)
+    if (tone === 'soft-piano-long') {
+      // Adding 1200 timecents doubles the volume-envelope release time.
+      instrument.globalZone.addToGenerator(GeneratorTypes.releaseVolEnv, 1200)
+    }
+  }
+  return bank.writeSF2()
+}
+
 /** Load only the selected instrument; never transfer the cached buffer itself. */
 export async function loadSampledTone(tone: InstrumentTone): Promise<ArrayBuffer> {
   let request = pending.get(tone)
   if (!request) {
-    request = download(tone)
+    request = download(tone).then(data => prepareBank(tone, data))
     pending.set(tone, request)
     void request.catch(() => { if (pending.get(tone) === request) pending.delete(tone) })
   }

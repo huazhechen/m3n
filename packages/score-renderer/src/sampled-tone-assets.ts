@@ -9,6 +9,6 @@ import nylonGuitar from '../vendor/soundfonts/FluidR3-nylon-guitar-q8.sf3?url'
 
 // Importing these URLs does not download samples. Fetch only the selected tone.
 export const SAMPLED_TONE_URLS = {
-  piano, harmonica, guitar, violin, flute,
+  piano, 'soft-piano': piano, 'soft-piano-long': piano, harmonica, guitar, violin, flute,
   'electric-piano': electricPiano, vibraphone, 'nylon-guitar': nylonGuitar,
 }

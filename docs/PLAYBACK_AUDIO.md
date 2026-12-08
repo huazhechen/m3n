@@ -10,6 +10,8 @@
 
 试听预设取自 FluidR3 GM 的 Rhodes EP、Vibraphone 和 Nylon String Guitar。用 [FluidR3 GM 镜像](https://github.com/got-feedBack/feedBack-soundfonts/releases/download/soundfonts-v1/FluidR3_GM.sf2) 重生成这三款时，在生成命令末尾指定 `/path/to/FluidR3_GM.sf2 electric-piano vibraphone nylon-guitar`。
 
+「柔和钢琴」和「柔和钢琴·长尾」共用普通钢琴的下载与采样。两款的 SoundFont 基础低通截止频率均设为 2.05 kHz，长尾款另将音量包络的释音时间加倍。两款沿用钢琴的 +4 dB 固定补偿。
+
 ## 信号路径
 
 采样／合成器 → 固定音色补偿 → 25 Hz高通 → 浏览器原生压缩器 → 公共输出增益 → 立体声联动限幅 → 扬声器。
