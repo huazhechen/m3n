@@ -33,20 +33,10 @@ export function scoreFontText(value: unknown): string {
   return ''
 }
 
-function findScoreCjkFont(text: string, scope?: ScoreFontScope) {
+export function scoreCjkFont(text: string, scope?: ScoreFontScope): ScoreFontResource {
   const chars = [...new Set(text)].filter(c => !/\s|[\u200B\u2800]/u.test(c) && !supports(LATIN_FONTS[0], c) && !supports(BRAVURA_FONTS[0], c))
   const fonts: readonly ScoreFontResource[] = CJK_FONTS
-  return fonts.find(font => (!scope || font.scope === scope) && chars.every(c => supports(font, c)))
-}
-
-const scoreFontLabels = '演唱作词作曲编音域：→演奏顺序：'
-
-export function hasScopedScoreFont(value: unknown, scope: ScoreFontScope): boolean {
-  return Boolean(findScoreCjkFont(scoreFontText(value) + scoreFontLabels, scope))
-}
-
-export function scoreCjkFont(text: string, scope?: ScoreFontScope): ScoreFontResource {
-  const font = findScoreCjkFont(text, scope)
+  const font = fonts.find(font => (!scope || font.scope === scope) && chars.every(c => supports(font, c)))
   if (!font) throw new Error('乐谱包含三种字体均未覆盖的字符，请检查文字。')
   return font
 }
@@ -106,7 +96,7 @@ function install(font: ScoreFontResource, family: string) {
 /** Prepare the collection TTF before measurement; reuse it for later layout calls. */
 export async function prepareNumberedNotationFonts(value?: unknown, options: { systemCjk?: boolean; fontScope?: ScoreFontScope; onLoading?: () => void } = {}): Promise<void> {
   if (typeof document === 'undefined' || typeof FontFace === 'undefined') return
-  const text = scoreFontText(value) + scoreFontLabels
+  const text = scoreFontText(value) + '演唱作词作曲编音域：→演奏顺序：'
   const scope = options.fontScope ?? (value && typeof value === 'object' ? scopes.get(value) : undefined)
   if (scope && value && typeof value === 'object') scopes.set(value, scope)
   const cjk = options.systemCjk ? undefined : scoreCjkFont(text, scope)

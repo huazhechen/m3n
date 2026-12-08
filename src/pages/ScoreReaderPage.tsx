@@ -1,8 +1,6 @@
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
-import { hasScopedScoreFont } from '@m3n/numbered-notation/fonts'
-import { isLocalScoreId } from '../lib/local-scores'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
 import { LibraryHomeLink, NavActionContent, NavActionIcon, TopNav, WorksIndexLink } from '../components/TopNav'
@@ -100,8 +98,6 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
   if (status !== 'ready') return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
 
-  const fontScope = collection === 'works' ? 'works' : 'library'
-  const systemCjk = isLocalScoreId(slug) || !hasScopedScoreFont(analysis.score, fontScope)
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
       <ScoreNavigation immersive={immersive} menuActions={closeMenu => <>
@@ -114,8 +110,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           key={`${collection}:${slug}`}
-          fontScope={fontScope}
-          systemCjk={systemCjk}
+          fontScope={collection === 'works' ? 'works' : 'library'}
           immersive={immersive}
           {...readingControls}
           fitPagedToViewport
