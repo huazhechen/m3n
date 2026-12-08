@@ -1787,8 +1787,7 @@ main[data-reader-immersive] .reader-corner-controls { top: var(--ui-safe-top); }
 main[data-reader-immersive] .score-zoom-actions { top: var(--ui-safe-top); }
 
 main.score-reader-page,
-main.score-library-page,
-main.score-reader-page:has(> .score-reader .score-paper[data-viewport-paged="true"]) {
+main.score-library-page {
   width: min(var(--ui-content-width), calc(100vw - 18px));
 }
 main.score-reader-page:not([data-reader-immersive]) {

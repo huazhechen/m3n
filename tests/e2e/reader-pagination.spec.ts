@@ -13,6 +13,20 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('desktop pages use the available width and wrap in a narrower window', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1350 })
+  await page.goto('/local-pages-30', { waitUntil: 'domcontentloaded' })
+  const sheets = page.locator('.score-paper .score-page-sheet')
+  await waitForMount(page, '.score-paper .score-page-sheet')
+  await expect(sheets).toHaveCount(2)
+  const sameRow = () => sheets.evaluateAll(([first, second]) =>
+    Math.abs(first!.getBoundingClientRect().top - second!.getBoundingClientRect().top) < 1,
+  )
+  await expect.poll(sameRow).toBe(true)
+  await page.setViewportSize({ width: 1280, height: 1350 })
+  await expect.poll(sameRow).toBe(false)
+})
+
 test.describe('viewport pagination', () => {
   test.use({ hasTouch: true, isMobile: true })
   test('pages fit and center when resized, including with safe-area insets', async ({ page }) => {
