@@ -53,7 +53,7 @@ describe('measured navigation geometry', () => {
             expect(gap).toBeGreaterThanOrEqual(6.6 - 1e-6);
         }
     });
-    it.each(['segno', 'coda'] as const)('keeps %s quarter-note weight with compact clearance next to the bar', name => {
+    it.each(['segno', 'coda'] as const)('keeps %s at fixed clearance between the bar and first note', name => {
         for (const minimumNoteGap of [9, 15]) {
             const projection = projectNativeScore(parseM3NDocument(`{1/4}\nN: ||: {${name}}((1 2 3 4)) |||`), {textMeasurer:measurer});
             const options = {minimumNoteGap};
@@ -64,8 +64,8 @@ describe('measured navigation geometry', () => {
             const bar = nativeBarMetrics('rptstart');
             const barRight = measure.openingBarX! + bar.width - bar.anchor;
             expect(control.x! - barRight).toBeCloseTo(12, 8);
-            // Zero-time symbols ignore the following sixteenth's duration.
-            expect(note.x - note.musicLeft! - control.x! - control.width).toBeCloseTo(minimumNoteGap, 8);
+            // The entry uses the same clearance as the preceding bar.
+            expect(note.x - note.musicLeft! - control.x! - control.width).toBeCloseTo(12, 8);
         }
     });
     it.each([false, true])('keeps Segno attached to the preceding bar under justification (equalMeasures=%s)', equalMeasures => {
@@ -81,7 +81,7 @@ describe('measured navigation geometry', () => {
                 const bar = nativeBarMetrics(opening ? 'rptstart' : 'single');
                 const anchor = opening ? projection.measures[0]!.openingBarX! : projection.measures[0]!.barX!;
                 expect(control.x! - (anchor + bar.width - bar.anchor)).toBeCloseTo(12, 8);
-                expect(note.x - note.musicLeft! - control.x! - control.width).toBeGreaterThanOrEqual(minimumNoteGap - 1e-6);
+                expect(note.x - note.musicLeft! - control.x! - control.width).toBeCloseTo(12, 8);
             }
         }
     });

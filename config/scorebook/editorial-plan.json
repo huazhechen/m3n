@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 137,
+  "sourceCount": 141,
   "sections": [
     {
       "id": "basics",
@@ -1136,6 +1136,38 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "五月天演唱版，按上传简谱录入，保留切分、跨小节延音及演唱顺序"
+    },
+    {
+      "id": "fu_shi_shan_xia",
+      "file": "fu_shi_shan_xia_01.m3n",
+      "title": "富士山下",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "陈奕迅演唱版，副歌共用反复结尾"
+    },
+    {
+      "id": "da_yu",
+      "file": "da_yu_01.m3n",
+      "title": "大鱼",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "周深演唱版，保留人声旋律与共用收尾"
+    },
+    {
+      "id": "k_ge_zhi_wang",
+      "file": "k_ge_zhi_wang_01.m3n",
+      "title": "K歌之王",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "陈奕迅演唱版，按演唱顺序展开副歌及尾段"
+    },
+    {
+      "id": "ming_ming_jiu",
+      "file": "ming_ming_jiu_01.m3n",
+      "title": "明明就",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "周杰伦演唱版，普通反复共用结尾，尾段保留附点节奏"
     }
   ],
   "edition": "第七十六版",
