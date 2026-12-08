@@ -8,16 +8,24 @@ import { BasicSoundBank, SoundBankLoader, SpessaLog } from 'spessasynth_core'
 // Encode directly from the pinned original PCM bank to avoid generation loss.
 const root = resolve(import.meta.dirname, '..')
 const bytes = await readFile(resolve(process.argv[2] ?? '.tmp/soundfonts/FluidR3_GM.sf2'))
-assert.equal(createHash('sha256').update(bytes).digest('hex'),
-  'eebdac4b1f95625bf2902b77838769111cb478fb9d2c66aa8e9a8ae80fe7d0c0', 'Original FluidR3 checksum mismatch')
+const sourceDigests = [
+  'eebdac4b1f95625bf2902b77838769111cb478fb9d2c66aa8e9a8ae80fe7d0c0',
+  // FluidR3 GM from got-feedBack/feedBack-soundfonts, release soundfonts-v1.
+  '74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0',
+]
+assert(sourceDigests.includes(createHash('sha256').update(bytes).digest('hex')), 'Original FluidR3 checksum mismatch')
 SpessaLog.setLogLevel(false, false, false)
 const source = SoundBankLoader.fromArrayBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 assert.ok(source.samples.every(sample => !sample.isCompressed), 'Source samples must be original PCM')
 await BasicSoundBank.isSF3DecoderReady
 const output = resolve(root, 'packages/score-renderer/vendor/soundfonts')
 await mkdir(output, { recursive: true })
-const tones = [['piano', 0], ['harmonica', 22], ['guitar', 25], ['violin', 40], ['flute', 73]] as const
+const tones = [['piano', 0], ['harmonica', 22], ['guitar', 25], ['violin', 40], ['flute', 73],
+  ['electric-piano', 4], ['vibraphone', 11], ['nylon-guitar', 24]] as const
+const requested = process.argv.slice(3)
+for (const tone of requested) assert(tones.some(([name]) => name === tone), `Unknown tone ${tone}`)
 for (const [tone, program] of tones) {
+  if (requested.length && !requested.includes(tone)) continue
   const preset = source.presets.find(item => item.program === program && item.bankMSB === 0 && item.bankLSB === 0 && !item.isGMGSDrum)
   assert.ok(preset, `Missing original preset ${tone}`)
   const bank = new BasicSoundBank('sf2')

@@ -7,6 +7,7 @@ import type { PlaybackTone } from './tone-catalog.js'
  */
 export const PLAYBACK_TONE_GAIN_DB: Record<PlaybackTone, number> = {
   synth: 0, piano: 4, harmonica: 2, guitar: 4, violin: 2, flute: 0,
+  'electric-piano': 4, vibraphone: 0, 'nylon-guitar': 4,
 }
 export const PLAYBACK_TONE_GAIN = Object.fromEntries(
   Object.entries(PLAYBACK_TONE_GAIN_DB).map(([tone, db]) => [tone, 10 ** (db / 20)]),

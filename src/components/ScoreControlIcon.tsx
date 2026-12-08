@@ -1,4 +1,4 @@
-export type ScoreControlIconName = 'immersion' | 'exitImmersion' | 'play' | 'pause' | 'metronome' | 'settings' | 'piano' | 'synth' | 'harmonica' | 'guitar' | 'violin' | 'flute' | 'paged' | 'movableDo' | 'measureNumbers' | 'staff' | 'reset' | 'lyrics' | 'sun' | 'dynamics'
+export type ScoreControlIconName = 'immersion' | 'exitImmersion' | 'play' | 'pause' | 'metronome' | 'settings' | 'piano' | 'electric-piano' | 'vibraphone' | 'nylon-guitar' | 'synth' | 'harmonica' | 'guitar' | 'violin' | 'flute' | 'paged' | 'movableDo' | 'measureNumbers' | 'staff' | 'reset' | 'lyrics' | 'sun' | 'dynamics'
 
 export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
   const shapes = {
@@ -23,5 +23,9 @@ export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
     reset: <path d="M9 4 5 8l4 4M5 8h8a7 7 0 1 1-6.5 9.6" />,
   }
-  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[name]}</svg>
+  const shape = name === 'electric-piano' ? shapes.piano
+    : name === 'nylon-guitar' ? shapes.guitar
+    : name === 'vibraphone' ? <path d="M4 5v14m4-14v13m4-13v12m4-12v11m4-11v10M3 9h18M3 13h18" />
+    : shapes[name]
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shape}</svg>
 }

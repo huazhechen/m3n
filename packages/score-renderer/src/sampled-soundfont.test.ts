@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { BasicSoundBank, SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core'
 
-const samples = { piano: 40, harmonica: 16, guitar: 10, violin: 28, flute: 18 }
+const samples = {
+  piano: 40, harmonica: 16, guitar: 10, violin: 28, flute: 18,
+  'electric-piano': 26, vibraphone: 26, 'nylon-guitar': 10,
+}
 test.each(Object.entries(samples))('FluidR3 %s keeps compressed samples, loops and a Program 0 preset', async (tone, count) => {
   await BasicSoundBank.isSF3DecoderReady
   const data = readFileSync(new URL(`../vendor/soundfonts/FluidR3-${tone}-q8.sf3`, import.meta.url))
