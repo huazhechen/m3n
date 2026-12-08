@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "59ffe5a1aa0bc1ac7b77c1a686dc66042e8808d7759763fb9fa7866aabebce02",
+  "rendererSha256": "7b76ca703047634e83020fcdf8990e43c13c951c44708ebedfe87ea3bab58410",
   "fontManifestSha256": "ce8c3e34e2b9362d690ac4a6c83b74dccca0a8abd39ab11e6aff978759ebd4d6",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -690,7 +690,7 @@
       "fontSha256": "532accf23969f9c507eceb86dc2b747a976eccafa825a2b93be169b3c662ae22"
     },
     "src/scores/bu_bu_01.m3n": {
-      "sourceSha256": "738b7c5649dbeedd04fec9c9da4f1dce89fb390d1403aa583ad0a694acba2cc9",
+      "sourceSha256": "1aa3ab48a2731256bbbb4a5ac6bff2f40fee23855b26983961396a204c14ec5e",
       "font": "NotoSansSC-library.ttf",
       "fontSha256": "532accf23969f9c507eceb86dc2b747a976eccafa825a2b93be169b3c662ae22"
     }
