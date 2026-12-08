@@ -1,3 +1,4 @@
+import { systemScoreFont } from './lib/system-score-font.mjs'
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -17,14 +18,15 @@ const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/number
 const { prepareFontDesigns } = await import('../packages/numbered-notation/dist/font-design.js')
 const fontRoot = 'packages/numbered-notation/src/font-assets/'
 const fonts = JSON.parse(readFileSync(fontRoot + 'manifest.json', 'utf8')).fonts
-await prepareFontDesigns(fonts.map(font => ({ ...font, url: '', data: new Uint8Array(readFileSync(fontRoot + font.file)) })))
+const cjk = systemScoreFont()
+await prepareFontDesigns([...fonts.map(font => ({ ...font, url: '', data: new Uint8Array(readFileSync(fontRoot + font.file)) })), cjk])
 const files = ['scores', 'works', 'examples'].flatMap(scope => readdirSync('src/' + scope)
   .filter(file => file.endsWith('.m3n')).sort().map(file => scope + '/' + file))
 const entries = []
 const report = {
   complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-  fontHashes: fonts.map(({ file, sha256 }) => ({ file, sha256 })), scope: files,
-  definition: 'Final score row, slack > 1e-6; optimum paged width 540..720 step 5; all tiers; archived font geometry', entries,
+  fontHashes: [...fonts, cjk].map(({ file, sha256 }) => ({ file, sha256 })), scope: files,
+  definition: 'Final score row, slack > 1e-6; optimum paged width 540..720 step 5; all tiers; system CJK font geometry', entries,
 }
 if (before && JSON.stringify(before.fontHashes) !== JSON.stringify(report.fontHashes)) throw new Error('Comparison requires identical font bytes')
 const summarize = rows => ({ scores: rows.length, short: rows.filter(row => row.slack > 1e-6).length,

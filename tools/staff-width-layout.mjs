@@ -13,22 +13,22 @@ function readScore(source) {
 export async function search(source, { auditLayout = false, prune = !auditLayout } = {}) {
   const started = performance.now()
   const score = readScore(source)
-  const task = await prepareStaffMeasurementTask(score)
+  const task = await prepareStaffMeasurementTask(score, { systemCjk: true })
   const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)
-    return measureStaffWidth(score, width, {}, undefined, { auditLayout, task, candidatePolicy })
+    return measureStaffWidth(score, width, { systemCjk: true }, undefined, { auditLayout, task, candidatePolicy })
   }, { prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: (width, candidatePolicy) => prepareStaffWidth(score, width, {}, undefined, { task, candidatePolicy }) })
+    prepareCandidate: (width, candidatePolicy) => prepareStaffWidth(score, width, { systemCjk: true }, undefined, { task, candidatePolicy }) })
   const searchMs = performance.now() - started
   return { ...result, searchMs }
 }
 
 export async function measure(source, width, verify = false, settings = {}) {
-  return measureStaffWidth(readScore(source), width, settings, undefined, { auditLayout: verify })
+  return measureStaffWidth(readScore(source), width, { systemCjk: true, ...settings }, undefined, { auditLayout: verify })
 }
 
 export async function preview(source,width,settings = {}) {
- const render=await prepareStaffScore(readScore(source),{...settings,width})
+ const render=await prepareStaffScore(readScore(source),{systemCjk:true,...settings,width})
  const host=document.createElement('main');document.body.replaceChildren(host)
  const pages=render(true);host.replaceChildren(...pages)
  pages.forEach(svg=>{svg.style.display='block';svg.style.marginBottom=`${scoreLayoutConfig.rendering.previewPageGap}px`})

@@ -1,28 +1,29 @@
-import { WidthSearchPruned } from './layout/width-search-error.js'
+import { systemScoreFont } from './lib/system-score-font.mjs'
+import { WidthSearchPruned } from '../packages/numbered-notation/src/layout/width-search-error.js'
 import { parseM3NDocument } from '@m3n/notation'
 import fontkit from '@pdf-lib/fontkit'
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, it, vi } from 'vitest'
-import { fontDesignGlyphPath, fontDesignPathInk } from './font-design-path.js'
-import { designTextStyle, fontDesignMeasurer, prepareFontDesigns } from './font-design.js'
-import { SCORE_CJK_FONT, SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_TEXT_FONT } from './font-family.js'
-import { scorePageCost } from './layout/quality.js'
-import * as pageBounds from './layout/height-feasibility.js'
-import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
-import { measureNativeControl } from './native-controls.js'
-import { nativeSvgInk } from './native-ink.js'
-import { layoutNativeScore, NativeLayoutTask } from './native-layout.js'
-import { NumberedTextMeasurementCache } from './native-measure.js'
-import { nativeLayoutQuality } from './native-quality.js'
-import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
-import { NativeSymbols } from './native-symbols.js'
-import { scoreLayoutConfig } from './score-layout-config.js'
+import { fontDesignGlyphPath, fontDesignPathInk } from '../packages/numbered-notation/src/font-design-path.js'
+import { designTextStyle, fontDesignMeasurer, prepareFontDesigns } from '../packages/numbered-notation/src/font-design.js'
+import { SCORE_CJK_FONT, SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_TEXT_FONT } from '../packages/numbered-notation/src/font-family.js'
+import { scorePageCost } from '../packages/numbered-notation/src/layout/quality.js'
+import * as pageBounds from '../packages/numbered-notation/src/layout/height-feasibility.js'
+import { withScoreWidthCandidatePolicy } from '../packages/numbered-notation/src/layout/width-candidate-policy.js'
+import { measureNativeControl } from '../packages/numbered-notation/src/native-controls.js'
+import { nativeSvgInk } from '../packages/numbered-notation/src/native-ink.js'
+import { layoutNativeScore, NativeLayoutTask } from '../packages/numbered-notation/src/native-layout.js'
+import { NumberedTextMeasurementCache } from '../packages/numbered-notation/src/native-measure.js'
+import { nativeLayoutQuality } from '../packages/numbered-notation/src/native-quality.js'
+import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from '../packages/numbered-notation/src/native-score.js'
+import { NativeSymbols } from '../packages/numbered-notation/src/native-symbols.js'
+import { scoreLayoutConfig } from '../packages/numbered-notation/src/score-layout-config.js'
 
-const root = new URL('../../../packages/numbered-notation/src/font-assets/', import.meta.url)
+const root = new URL('../packages/numbered-notation/src/font-assets/', import.meta.url)
 const resources = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8')).fonts.map((font: { file: string; characters: string }) => ({
   ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))),
 }))
-beforeAll(() => prepareFontDesigns(resources))
+beforeAll(() => prepareFontDesigns([...resources, systemScoreFont()]))
 
 it('measures and renders Segno with real design fonts', () => {
   const measurer = fontDesignMeasurer()!
@@ -67,7 +68,7 @@ it('shapes kerning and ligatures before accumulating advances and glyph bounds',
   }
 })
 
-it('resolves mixed text through the published three fonts and rejects missing characters', () => {
+it('resolves mixed text through the installed design fonts and rejects missing characters', () => {
   const measurer = fontDesignMeasurer()!, style = { fontSize: 16, fontFamily: SCORE_TEXT_FONT }
   const parts = ['口琴', 'ABC', '\uE522']
   const sum = parts.reduce((sum, text) => sum + measurer.measureText(text, style).advance!, 0)
@@ -128,8 +129,8 @@ it('engraves local hairpins without partition enumeration', () => {
 }, 30000)
 
 it('uses the painted number and white frame as numeric row-edge geometry, including page-edge clamps', async () => {
-  const { placeNativeBarLabels } = await import('./native-system-labels.js')
-  const { nativeSvgPieces } = await import('./native-ink.js')
+  const { placeNativeBarLabels } = await import('../packages/numbered-notation/src/native-system-labels.js')
+  const { nativeSvgPieces } = await import('../packages/numbered-notation/src/native-ink.js')
   const measurer = fontDesignMeasurer()!
   const layout = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||'), {width:528,paged:true,textMeasurer:measurer})
   const system = layout.systems[0]!, measure = system.measures[0]!
@@ -201,8 +202,8 @@ it('rejects losing fixed plans before engraving while preserving exact width can
   expect(timings.fixedPlanPageBoundPrunes).toBeGreaterThan(0)
 })
 
-it('keeps deferred annotation and tuplet proofs conservative with archived design fonts', async () => {
-  const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
+it('keeps deferred annotation and tuplet proofs conservative with system Chinese design fonts', async () => {
+  const { nativeRowCoreLowerBound } = await import('../packages/numbered-notation/src/native-row-geometry.js')
   for (const source of [
     '{4/4}\nN: {text="轻柔"}{lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
     '{4/4}\n===A{br}\nN: {chord=C}{expression="Andante"}{text="继续"}([123:2]) 4 5 6 | ([765:2]) 4 3 2 |||',

@@ -1,15 +1,18 @@
+import { systemScoreFont } from './lib/system-score-font.mjs'
+import { prepareFontDesigns } from '../packages/numbered-notation/src/font-design.js'
 import { beforeAll, afterAll, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { registerScoreFontBundle, prepareNumberedNotationFonts, fontDesignMeasurer, SCORE_TEXT_FONT, SCORE_LATIN_FONT } from '@m3n/numbered-notation'
-import { textMeasurer } from './layout-svg.js'
+import { textMeasurer } from '../packages/score-renderer/src/staff/layout-svg.js'
 
 beforeAll(async () => {
-  const root = new URL('../../../../packages/numbered-notation/src/font-assets/', import.meta.url)
+  const root = new URL('../packages/numbered-notation/src/font-assets/', import.meta.url)
   const fonts = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8')).fonts
   registerScoreFontBundle(fonts.map((font: { file: string }) => ({ ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))) })))
   vi.stubGlobal('FontFace', class { async load() { return this } })
   vi.stubGlobal('document', { fonts: { add() {} }, createElement() { throw new Error('Design measurement must not access Canvas') } })
   await prepareNumberedNotationFonts('口琴')
+  await prepareFontDesigns([...fonts.map(font => ({ ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))) })), systemScoreFont()])
 })
 afterAll(() => vi.unstubAllGlobals())
 

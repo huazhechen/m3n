@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
@@ -12,25 +12,11 @@ export async function validateScoreFonts() {
   const directory = resolve(root, 'packages/numbered-notation/src/font-assets')
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8')) as {
     inputs: Record<string, string>
-    fonts: Array<{ file: string; characters: string; weight: number; style: string; scope?: string; bytes: number; sha256: string }>
+    fonts: Array<{ file: string; characters: string; weight: number; style: string; bytes: number; sha256: string }>
   }
-  const scopes = ['library', 'works', 'examples']
-  const expected = ['BarlowSemiCondensed-Medium.ttf', 'Bravura.ttf', ...scopes.map(scope => `NotoSansSC-${scope}.ttf`)].sort()
-  const actual = manifest.fonts.map(font => font.file).sort()
-  const chineseAssets = (await readdir(directory)).filter(file => file.startsWith('NotoSansSC-')).sort()
-  if (JSON.stringify(actual) !== JSON.stringify(expected)
-    || JSON.stringify(chineseAssets) !== JSON.stringify(scopes.map(scope => `NotoSansSC-${scope}.ttf`).sort())
-    || scopes.some(scope => !manifest.fonts.some(font => font.scope === scope && font.file === `NotoSansSC-${scope}.ttf`))) {
-    throw new Error('共享字体必须只包含三类中文 TTF 及公共西文、音乐字体，请运行 npm run prepare:scores。')
-  }
-  const sources = []
-  for (const directory of ['scores', 'works', 'examples']) {
-    for (const file of await readdir(resolve(root, 'src', directory), { recursive: true })) {
-      if (file.endsWith('.m3n')) sources.push(`src/${directory}/${file.replaceAll('\\', '/')}`)
-    }
-  }
-  if (sources.some(file => !manifest.inputs[file]) || Object.keys(manifest.inputs).filter(file => file.endsWith('.m3n')).length !== sources.length) {
-    throw new Error('全库字体输入已变化，请运行 npm run prepare:scores。')
+  const expected = ['BarlowSemiCondensed-Medium.ttf', 'Bravura.ttf']
+  if (JSON.stringify(manifest.fonts.map(font => font.file).sort()) !== JSON.stringify(expected)) {
+    throw new Error('共享字体清单仅包含西文及音乐字体，请运行 npm run prepare:scores。')
   }
   for (const [file, digest] of Object.entries(manifest.inputs)) {
     if (hash(await readFile(resolve(root, file))) !== digest) throw new Error(`全库字体已过期：${file}。请运行 npm run prepare:scores。`)

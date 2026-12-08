@@ -1,3 +1,4 @@
+import { systemScoreFont } from './lib/system-score-font.mjs'
 /** Synthetic policy calibration; run after npm run build:packages, with node --import tsx. */
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -33,8 +34,8 @@ const admissible = { minimum: Math.max(...cases.filter(c => c.expected === 'fill
 assert(selectedCost >= admissible.minimum && selectedCost < admissible.maximumExclusive)
 
 const fontRoot = 'packages/numbered-notation/src/font-assets/'
-await prepareFontDesigns(JSON.parse(readFileSync(fontRoot + 'manifest.json', 'utf8')).fonts
-  .map(font => ({ ...font, url: '', data: new Uint8Array(readFileSync(fontRoot + font.file)) })))
+await prepareFontDesigns([...JSON.parse(readFileSync(fontRoot + 'manifest.json', 'utf8')).fonts
+  .map(font => ({ ...font, url: '', data: new Uint8Array(readFileSync(fontRoot + font.file)) })), systemScoreFont()])
 const geometry = []
 for (const tail of ['1', '(1 2)']) for (const width of [540, 640, 720]) for (const paged of [false, true]) {
   const document = parseM3NDocument(`{1/4}\nN: (((1 2 3 4 4 5 6 7))) | {br} ${tail} |||`)

@@ -9,7 +9,7 @@ export { renderSharedNumberedNotationScores } from './native-score.js'
 export { PreparedNumberedNotationScore, renderSharedPreparedNumberedNotationScores } from './native-score.js'
 
 export * from './font-family.js'
-export { scoreFontText, scoreCjkFont, scoreFontForCharacter, loadScoreFont } from './fonts.js'
+export { scoreFontText, loadScoreFont } from './fonts.js'
 export type { ScoreFontResource, ScoreFontScope } from './fonts.js'
 export { NumberedTextMeasurementCache } from './native-measure.js'
 export { NativeLayoutTask as NumberedLayoutTask } from './native-layout.js'

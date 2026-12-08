@@ -10,7 +10,7 @@ import { scorebookBrowserEntry } from './lib/scorebook-browser-entry.mjs'
 
 test('scorebook uses identical web pages, source equal-measures, credits and bass; A4 only scales the SVG', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-scorebook-'))
-  const fontAssets = browserTestFontAssets(root, { fontFile: join(temp, 'bundle/fixture-font.ttf') })
+  const fontAssets = browserTestFontAssets(root)
   let page
   try {
     const entry = join(temp, 'entry.mjs')
@@ -31,7 +31,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
         const original = [...document.querySelectorAll('#scratch > svg')].map(svg => svg.outerHTML)
         const doc = api.parseM3NDocument(source)
         const directHost = document.createElement('div')
-        directHost.innerHTML = api.NumberedNotationScore.create(doc).render({ width, paged: true, pageMargin: 0 }).join('')
+        directHost.innerHTML = api.NumberedNotationScore.create(doc).render({ systemCjk: true, width, paged: true, pageMargin: 0 }).join('')
         document.body.append(directHost)
         api.attachScoreReading(directHost, api.describeAccessibleScore(doc, { forDisplay: true }))
         const direct = [...directHost.querySelectorAll(':scope > svg')].map(svg => svg.outerHTML)
@@ -39,7 +39,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
         const ids = api.scoreEventIds(doc)
         const bassIds = [...doc.parts.values()].flatMap(part => part.bass.flatMap(measure => measure.events.map(event => ids.get(event))))
         const web = document.querySelector('#web')
-        await api.renderScoreInto(web, { scoreDocument: api.parseM3NDocument(source), width, paged: true })
+        await api.renderScoreInto(web, { scoreDocument: api.parseM3NDocument(source), systemCjk: true, width, paged: true })
         const webPages = [...web.querySelectorAll(':scope > svg')].map(svg => svg.outerHTML)
         const a4 = await api.a4Pages(source, width)
         const parser = new DOMParser()
@@ -84,7 +84,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
       const api = window.scorebook, host = document.querySelector('#web')
       const widths = []
       for (const [prefix, width] of [['', undefined], ['{preferred-width=680}', undefined], ['{preferred-width=680}', 800]]) {
-        await api.renderScoreInto(host, { scoreDocument: api.parseM3NDocument(prefix + '{4/4}\nN: 1 2 3 4 |||'), paged: false, width })
+        await api.renderScoreInto(host, { scoreDocument: api.parseM3NDocument(prefix + '{4/4}\nN: 1 2 3 4 |||'), systemCjk: true, paged: false, width })
         widths.push(host.querySelector('svg').viewBox.baseVal.width)
       }
       return widths
@@ -152,8 +152,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     assert.equal(geometry.collision.overlaps.length, 1)
     for (const key of ['strokeEdge', 'above', 'below', 'tiny']) assert.equal(geometry[key].outside.length, 1, key)
     const basics = '{title="Test"}{4/4}\nN: ' + '{text="Test"}1 2 3 4 |{br} '.repeat(36)
-    // A fresh browser reproduces the book's real loading order. Overlapping
-    // CJK subsets must all be installed before measuring the opening work.
+    // A fresh browser reproduces the book’s real loading order.
     await page.reload()
     await page.requestGC()
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })

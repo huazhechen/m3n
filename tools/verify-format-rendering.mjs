@@ -45,7 +45,7 @@ try {
       const failures = []
       for (const name of ['NumberedNotationScore']) {
         for (const width of [320, 600, 800, 1000]) for (const paged of [false, true]) {
-          const options = { width, paged }
+          const options = { systemCjk: true, width, paged }
           const original = formatAudit[name].create(before).render(options)
           const changed = formatAudit[name].create(after).render(options)
           if (JSON.stringify(original) !== JSON.stringify(changed)) {

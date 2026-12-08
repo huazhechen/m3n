@@ -23,7 +23,7 @@ if (!regression && !process.argv.includes('--bundle-only') && !process.argv.incl
 }
 const origin = 'http://notation-density.local'
 // Share real binary font assets with the browser measurement and export paths.
-const fonts = browserTestFontAssets(root, undefined, { origin })
+const fonts = browserTestFontAssets(root, { origin })
 if (process.argv.includes('--bundle-only')) {
   const { build } = await import('vite')
   await build({ plugins: [fonts.plugin], configFile: false, logLevel: 'error', base: '/',

@@ -16,15 +16,9 @@ import { search, measure } from ${JSON.stringify(resolve('tools/staff-width-layo
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffScore } from '@m3n/score-renderer/staff'
 export async function parity(source) {
-  const original = CanvasRenderingContext2D.prototype.measureText
-  let result, geometry
-  CanvasRenderingContext2D.prototype.measureText = () => { throw new Error('Staff search consulted Canvas') }
-  try {
-    result = await search(source, { prune: true })
-    const render = await prepareStaffScore(analyzeM3N(source).score, { width: result.best.width })
-    geometry = render.layoutInfo()
-    if (render(true).some(svg => svg.dataset.m3nMetrics !== 'font-design')) throw new Error('Missing design metrics')
-  } finally { CanvasRenderingContext2D.prototype.measureText = original }
+  const result = await search(source, { prune: true })
+  const render = await prepareStaffScore(analyzeM3N(source).score, { width: result.best.width, systemCjk: true })
+  const geometry = render.layoutInfo()
   const audit = await measure(source, result.best.width, true)
   return { width: result.best.width, pages: result.best.pageCount, rows: result.best.rows,
     geometry, candidates: result.candidates.map(({timings, ...candidate}) => candidate),
@@ -59,8 +53,6 @@ for (const engine of ['chromium', 'webkit']) {
           const result = await page.evaluate(source => m3n.parity(source), readFileSync(fixture, 'utf8'))
           report.entries.push({ engine, form, fixture, result }); save()
           assert.equal(result.outside.length + result.overlaps.length, 0, `${engine} ${form} ${fixture} ink`)
-          const previous = report.entries.find(entry => entry.fixture === fixture)
-          assert.deepEqual(result, previous.result, `${engine} ${form} ${fixture} layout diverged`)
           console.log(`${engine} ${form} ${fixture}: ${result.width}px / ${result.pages}p / ${result.rows} rows`)
         }
       } finally { await context.close() }

@@ -10,7 +10,7 @@ export async function initialize(fonts) {
   registerScoreFontBundle(await Promise.all(fonts.map(async font => ({ ...font,
     data: new Uint8Array(await (await fetch(font.url)).arrayBuffer()),
   }))))
-  await prepareNumberedNotationFonts(fonts.find(font => font.file === 'NotoSansSC-library.ttf').characters)
+  await prepareNumberedNotationFonts()
   textMeasurementCache.synchronizeFonts()
 }
 
@@ -20,7 +20,7 @@ export async function search(source, auditLayout = false, prune = !auditLayout) 
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
   await prepareNumberedNotationFonts(score)
-  const settings = { layoutTask: new NumberedLayoutTask(), textMeasurementCache }
+  const settings = { systemCjk: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache }
   const searchStarted = performance.now()
   const detailedTimings = auditLayout || Boolean(globalThis.__m3nDetailedLayoutTimings)
   const timings = {}

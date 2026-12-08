@@ -14,7 +14,7 @@
     "test:packages": "vitest run packages/",
     "test:hosting": "node --import tsx --test tools/hosting-build.test.mjs",
     "test": "node tools/verify-project.mjs offline",
-    "test:scorebook": "node --test tools/scorebook-width.test.mjs tools/ink-overlap-pairs.test.mjs tools/scorebook-measurement.test.mjs tools/scorebook-front-font.test.mjs",
+    "test:scorebook": "node --test tools/scorebook-width.test.mjs tools/ink-overlap-pairs.test.mjs tools/scorebook-measurement.test.mjs",
     "test:scorebook:browser": "node tools/verify-project.mjs browser",
     "test:e2e": "node tools/verify-project.mjs e2e",
     "typecheck:packages": "npm run typecheck -w @m3n/notation && npm run typecheck -w @m3n/numbered-notation && npm run typecheck -w @m3n/score-renderer && npm run typecheck -w @m3n/score-core",

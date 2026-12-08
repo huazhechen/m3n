@@ -54,13 +54,12 @@ async function offlineChecks() {
   await parallel([unitChecks, toolChecks])
 }
 async function browserChecks() {
-  // One freshly generated fixture font per invocation, shared serially by the
-  // browser bundle workers. No prior-run cache participates in verification.
+  // Browser checks share a freshly built harness during each invocation.
   const fontDirectory = mkdtempSync(join(tmpdir(), 'm3n-browser-font-'))
   try {
     await nodeTests([...scorebookTests, 'native-ink-collisions', 'service-worker-cleanup'].map(name => `tools/${name}.test.mjs`), {
       sharedProcess: true,
-      env: { M3N_BROWSER_FIXTURE_FONT_DIR: fontDirectory, M3N_BROWSER_FIXTURE_BUNDLE_DIR: join(fontDirectory, 'bundle') },
+      env: { M3N_BROWSER_FIXTURE_BUNDLE_DIR: join(fontDirectory, 'bundle') },
     })
   } finally { rmSync(fontDirectory, { recursive: true, force: true }) }
 }

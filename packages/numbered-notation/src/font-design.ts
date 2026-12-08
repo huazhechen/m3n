@@ -18,9 +18,12 @@ export async function prepareFontDesigns(resources: readonly (ScoreFontResource 
     if (saved?.data === resource.data) return saved.promise
     const promise = (async () => {
       const { default: fontkit } = await import('@pdf-lib/fontkit')
-      const family = resource.file.startsWith('NotoSansSC') ? SCORE_CJK_FONT
+      const family = resource.file === 'SystemCjk' ? SCORE_CJK_FONT
         : resource.file.startsWith('Barlow') ? SCORE_LATIN_FONT : SCORE_MUSIC_FONT
-      faces.set(resource.file, { resource, data: resource.data, font: fontkit.create(resource.data), family, characters: new Set(resource.characters) })
+      const opened = fontkit.create(resource.data) as Font | { fonts: Font[] }
+      const font = 'fonts' in opened ? opened.fonts[resource.fontIndex ?? 0] : opened
+      if (!font) throw new Error(`Font face unavailable: ${resource.file}`)
+      faces.set(resource.file, { resource, data: resource.data, font, family, characters: new Set(resource.characters) })
       revision++
     })().catch(error => { pending.delete(resource.file); throw error })
     pending.set(resource.file, { data: resource.data, promise })

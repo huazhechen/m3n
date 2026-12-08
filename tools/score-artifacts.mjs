@@ -21,7 +21,7 @@ export function sourceFiles() {
 export function rendererInputs() {
   const inputs = ['packages/notation/src', 'packages/numbered-notation/src', 'packages/score-renderer/src/staff'].flatMap(filesBelow)
     .filter(file => /\.(ts|mts|mjs|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
-  inputs.push('tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/subset-score-font.py', 'tools/prepare-staff-glyphs.py', 'tools/fonts/NotoSansCJKsc-Regular.otf')
+  inputs.push('tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
   inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts')
   return [...new Set(inputs)].sort()
@@ -42,7 +42,6 @@ export function staleScores() {
   const stale = sourceFiles().filter(file => {
     const entry = previous.entries[file]
     return previous.rendererSha256 !== fingerprint || previous.fontManifestSha256 !== hash(read(fontManifestFile)) || !entry || entry.sourceSha256 !== hash(read(file))
-      || !existsSync(join(assetPath, entry.font)) || entry.fontSha256 !== hash(readFileSync(join(assetPath, entry.font)))
   })
   const deleted = Object.keys(previous.entries).filter(file => !existsSync(join(root, file)))
   return { previous, fingerprint, stale, deleted }
@@ -90,16 +89,10 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   // Reject score edits made while shared fonts were generated.
   for (const [file, source] of snapshots) assert.equal(read(file).toString(), source, `乐谱在生成期间发生变化：${file}`)
   const preparedFingerprint = rendererFingerprint()
-  const { CJK_FONTS } = await import('../packages/numbered-notation/src/font-resources.ts?prepared=' + Date.now())
   const entries = { ...previous.entries }
   for (const file of deleted) delete entries[file]
   for (const file of sourceFiles()) {
-    const { numberedWidth: _numberedWidth, numberedPages: _numberedPages, ...previousResult } = previous.entries[file] ?? {}
-    const source = read(file).toString()
-    const scope = file.startsWith('src/scores/') ? 'library' : file.startsWith('src/works/') ? 'works' : 'examples'
-    const font = CJK_FONTS.find(font => font.scope === scope)
-    assert(font, `Missing font subset: ${file}`)
-    entries[file] = { ...previousResult, sourceSha256: hash(source), font: font.file, fontSha256: hash(readFileSync(fileURLToPath(font.url))) }
+    entries[file] = { sourceSha256: hash(read(file)) }
   }
   assert.equal(preparedFingerprint, rendererFingerprint(), 'Renderer changed while preparing score artifacts; rerun the command.')
   const output = JSON.stringify({ version: 1, staffGeneration: 'deferred', rendererSha256: preparedFingerprint, fontManifestSha256: hash(read(fontManifestFile)), entries }, null, 2) + '\n'

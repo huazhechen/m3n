@@ -12,7 +12,7 @@ export async function buildBrowserTestBundle(options) {
     mkdirSync(shared, { recursive: true })
     if (existsSync(join(shared, 'bundle.js'))) {
       mkdirSync(requested, { recursive: true })
-      for (const file of ['bundle.js', 'fixture-font.ttf']) copyFileSync(join(shared, file), join(requested, file))
+      for (const file of ['bundle.js']) copyFileSync(join(shared, file), join(requested, file))
       return
     }
     const entry = join(shared, 'entry.mjs')
@@ -29,7 +29,7 @@ export async function buildBrowserTestBundle(options) {
   })
   if (shared) {
     mkdirSync(requested, { recursive: true })
-    for (const file of ['bundle.js', 'fixture-font.ttf']) copyFileSync(join(shared, file), join(requested, file))
+    for (const file of ['bundle.js']) copyFileSync(join(shared, file), join(requested, file))
   }
 }
 
@@ -40,22 +40,10 @@ if (process.argv[2] === '--worker') {
     const { root, entry, outDir } = JSON.parse(input)
     const { build } = await import('vite')
     const { join } = await import('node:path')
-    const { mkdirSync, readFileSync, writeFileSync, statSync, existsSync, copyFileSync } = await import('node:fs')
-    const { execFileSync } = await import('node:child_process')
+    const { mkdirSync } = await import('node:fs')
     const { browserTestFontAssets } = await import('./browser-test-font-assets.mjs')
     mkdirSync(outDir, { recursive: true })
-    const fontDirectory = process.env.M3N_BROWSER_FIXTURE_FONT_DIR ?? outDir
-    const textFile = join(fontDirectory, 'fixture-characters.txt'), fontFile = join(outDir, 'fixture-font.ttf')
-    const sharedFont = join(fontDirectory, 'fixture-font.ttf'), metadata = join(fontDirectory, 'fixture-font.json')
-    const text = readFileSync(join(root, 'tools/scorebook-notation.test.mjs'), 'utf8') + '演唱作词作曲编音域：→演奏顺序：'
-    writeFileSync(textFile, [...new Set(text)].join(''))
-    const python = process.env.M3N_FONT_PYTHON || (existsSync(join(root, '.tmp/font-subset-env/bin/python')) ? join(root, '.tmp/font-subset-env/bin/python') : 'python3')
-    const font = existsSync(metadata) ? JSON.parse(readFileSync(metadata, 'utf8')) : JSON.parse(execFileSync(python, [join(root, 'tools/prepare-browser-test-font.py'),
-      join(root, 'tools/fonts/NotoSansCJKsc-Regular.otf'), textFile, sharedFont], { encoding: 'utf8' }))
-    writeFileSync(metadata, JSON.stringify(font))
-    if (sharedFont !== fontFile) copyFileSync(sharedFont, fontFile)
-    font.bytes = statSync(fontFile).size
-    const plugins = [browserTestFontAssets(root, { fontFile, ...font }).plugin]
+    const plugins = [browserTestFontAssets(root).plugin]
     await build({ plugins, configFile: false, logLevel: 'error', define: { 'import.meta.url': JSON.stringify('http://scorebook.local/bundle.js') },
       build: { emptyOutDir: false, minify: false, outDir, lib: { entry, name: 'scorebook', formats: ['iife'], fileName: () => 'bundle.js' } } })
     process.exit(0)

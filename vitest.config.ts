@@ -38,7 +38,7 @@ export default defineConfig({
     ...testSettings,
     sequence: { sequencer: LayoutTestSequencer },
     server: { deps: { external: [/[/\\]packages[/\\]notation[/\\]dist[/\\]/] } },
-    include: ['src/**/*.test.ts', 'worker/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'worker/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'tools/{font-design,staff-text-design}.test.ts'],
     testTimeout: 30000,
   },
 })

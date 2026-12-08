@@ -20,7 +20,7 @@ async function compareAtSize(source, width, auditLayout, includeSvg, profile, co
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
   await prepareNumberedNotationFonts(score)
-  const settings = coreGap === undefined ? {} : { coreGap }
+  const settings = { coreGap, systemCjk: true }
   const numbered = measureNumberedWidth(score, width, { auditLayout, settings })
   let render
   const staff = await measureStaffWidth(score, width, settings, undefined, { auditLayout, onPrepared(value) { render = value } })
@@ -99,7 +99,7 @@ export async function preferredStaffWidth(source) {
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   await prepareNumberedNotationFonts(analysis.score)
-  const { best } = await selectBestWidth(width => measureStaffWidth(analysis.score, width))
+  const { best } = await selectBestWidth(width => measureStaffWidth(analysis.score, width, { systemCjk: true }))
   return best.width
 }
 
@@ -110,13 +110,13 @@ export async function optimalPages(source) {
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
   await prepareNumberedNotationFonts(score)
-  const settings = { layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
+  const settings = { systemCjk: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
   const numberedSearch = await selectBestWidth(width => measureNumberedWidth(score, width, { settings }).candidate)
   const numbered = measureNumberedWidth(score, numberedSearch.best.width, { settings, auditLayout: true })
-  const staffTask = await prepareStaffMeasurementTask(score)
-  const staffSearch = await selectBestWidth(width => measureStaffWidth(score, width, {}, undefined, { task: staffTask }))
+  const staffTask = await prepareStaffMeasurementTask(score, { systemCjk: true })
+  const staffSearch = await selectBestWidth(width => measureStaffWidth(score, width, { systemCjk: true }, undefined, { task: staffTask }))
   let staffPrepared
-  const staff = await measureStaffWidth(score, staffSearch.best.width, {}, undefined,
+  const staff = await measureStaffWidth(score, staffSearch.best.width, { systemCjk: true }, undefined,
     { task: staffTask, auditLayout: true, onPrepared(value) { staffPrepared = value } })
   const summarize = (candidate, displayedEvents, search) => ({ width: candidate.width,
     pages: candidate.pageCount, rows: candidate.rows, displayedEvents,

@@ -12,23 +12,20 @@ python3 -m venv .tmp/font-subset-env
 npm run prepare:scores
 ```
 
-依赖版本由 `tools/requirements-fonts.txt` 锁定。生成器依次使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python。保留已安装的虚拟环境；中文字体使用仓库中的 `tools/fonts/NotoSansCJKsc-Regular.otf`，不下载字体，转换中间文件仅缓存在 `.tmp/`。
+依赖版本由 `tools/requirements-fonts.txt` 锁定。生成器依次使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python。网页与浏览器审计使用系统中文字体。离线字形轮廓审计从 Fontconfig 读取系统字体，也可用 `M3N_SYSTEM_CJK_FONT` 指定已安装字体文件，字体集合用 `M3N_SYSTEM_CJK_FONT_INDEX` 指定字面索引（默认 0）。
 
 生成器写入共享字体和摘要。生成完成后再校验或构建使用这些文件的产物。
 
 ## 提交的结果
 
-`packages/numbered-notation/src/font-assets/` 保存以下五份 TTF 和 `manifest.json`：
+`packages/numbered-notation/src/font-assets/` 保存以下两份 TTF 和 `manifest.json`：
 
 | 文件 | 用途 |
 | --- | --- |
-| `NotoSansSC-library.ttf` | 曲库、封面和目录。 |
-| `NotoSansSC-works.ttf` | 独立作品。 |
-| `NotoSansSC-examples.ttf` | 首页谱例。 |
 | `BarlowSemiCondensed-Medium.ttf` | 共用西文和数字。 |
 | `Bravura.ttf` | 共用音乐字形。 |
 
-中文字体覆盖所属类别的谱源及固定谱头文字。清单记录谱源、装订配置、生成器及上游字体的输入摘要，以及输出字符覆盖、长度和 SHA-256。西文及音乐字体同时保留同源 WOFF2，并生成 `display-font-data.ts`，供渲染库内嵌使用；归档 TTF 供设计度量和布局审计使用。生产构建校验内嵌字节与 WOFF2 一致。
+字体清单记录生成器及输入字体的摘要，以及输出字符覆盖、长度和 SHA-256。西文及音乐字体同时保留同源 WOFF2，并生成 `display-font-data.ts`，供渲染库内嵌使用；归档 TTF 供设计度量和布局审计使用。生产构建校验内嵌字节与 WOFF2 一致。
 
 `prepare:scores` 同时更新从分发 Bravura 提取的五线谱字形度量，以及 `config/score-artifacts.json` 中的谱源、排版依赖和字体摘要。新增、删除或修改乐谱会更新受影响结果；影响排版的代码或字体变化会刷新全部乐谱摘要。
 
