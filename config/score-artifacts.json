@@ -2,7 +2,7 @@
   "version": 1,
   "staffGeneration": "deferred",
   "rendererSha256": "1f0f00ff1c566eb5cf3a62e7ba78964d5337b6f4d417e0d24573392ce5b84d0d",
-  "fontManifestSha256": "a361c816b511173666d03ace3525af0012bce247384bc3cbcd2c01ce51861ded",
+  "fontManifestSha256": "4d843c0c4ffeb1e08e28c8293900121d4734d7a2ca2b663559490134bee7dde2",
   "entries": {
     "src/examples/huan_le_song.m3n": {
       "sourceSha256": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f",
@@ -522,7 +522,7 @@
     "src/works/snail-mushroom-waves.m3n": {
       "sourceSha256": "2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4",
       "font": "NotoSansSC-works.ttf",
-      "fontSha256": "75a3f2a32bc68c87b67b0778c1a29060013a1ffdcda99e94eec0aeaf24265883"
+      "fontSha256": "80a5fab9ea22e4d6fd789f5cdcf01ed89ac13052d338ef759d0c4c1aaa64ffe8"
     },
     "src/scores/si_le_dou_yao_ai_01.m3n": {
       "sourceSha256": "02facb3aa11477fd99a645fab2050e850f3a5c2059c3f6d3f669e11c12111a33",
@@ -707,27 +707,22 @@
     "src/works/k_ge_zhi_wang_01.m3n": {
       "sourceSha256": "22509da494068536a1d1c212f3675c3096bcdfe604725b05af4e0d6eadd4fa6f",
       "font": "NotoSansSC-works.ttf",
-      "fontSha256": "75a3f2a32bc68c87b67b0778c1a29060013a1ffdcda99e94eec0aeaf24265883"
+      "fontSha256": "80a5fab9ea22e4d6fd789f5cdcf01ed89ac13052d338ef759d0c4c1aaa64ffe8"
     },
     "src/works/ming_ming_jiu_01.m3n": {
       "sourceSha256": "5df16ce293b43b7d6fca4e72e4187b1e33989d3689869897f19951e7eedf2917",
       "font": "NotoSansSC-works.ttf",
-      "fontSha256": "75a3f2a32bc68c87b67b0778c1a29060013a1ffdcda99e94eec0aeaf24265883"
+      "fontSha256": "80a5fab9ea22e4d6fd789f5cdcf01ed89ac13052d338ef759d0c4c1aaa64ffe8"
     },
     "src/works/qi_feng_le_01.m3n": {
       "sourceSha256": "44229f294bef4cafdbaa8df75d3c323a24137c21bbe36dc30cc686772e29720f",
       "font": "NotoSansSC-works.ttf",
-      "fontSha256": "75a3f2a32bc68c87b67b0778c1a29060013a1ffdcda99e94eec0aeaf24265883"
+      "fontSha256": "80a5fab9ea22e4d6fd789f5cdcf01ed89ac13052d338ef759d0c4c1aaa64ffe8"
     },
     "src/works/ru_guo_ni_ye_ting_shuo_01.m3n": {
       "sourceSha256": "c203cbcef2eddca4fc647af5d4fc7b91b464ae122d04db8ae5caf424ab756573",
       "font": "NotoSansSC-works.ttf",
-      "fontSha256": "75a3f2a32bc68c87b67b0778c1a29060013a1ffdcda99e94eec0aeaf24265883"
-    },
-    "src/works/wen_01.m3n": {
-      "sourceSha256": "57b6b70cc55e7f326f90ef71a7afef00f5ab6bfbacaa2f1beacf9bca124b5ef8",
-      "font": "NotoSansSC-works.ttf",
-      "fontSha256": "75a3f2a32bc68c87b67b0778c1a29060013a1ffdcda99e94eec0aeaf24265883"
+      "fontSha256": "80a5fab9ea22e4d6fd789f5cdcf01ed89ac13052d338ef759d0c4c1aaa64ffe8"
     },
     "src/scores/da_yu_01.m3n": {
       "sourceSha256": "c6a4452fb8ece0820c6d8cb24cb8d924f66e9aac056b619ff3903a5e1253b42a",
