@@ -202,9 +202,10 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       // final text-to-bar clearance uses the constant structural gap.
       const barFacing = previous.item.boundary || item.boundary && !item.navigationMeasure?.navigation?.length
       const parenthesisFacing = Boolean(left?.parenthesisRight || right?.parenthesisLeft)
-      const halfGap = (barFacing || parenthesisFacing ? scoreBarlineGap() : (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight) / 2
+      const navigationFacing = previous.item.controls?.some(control => control.kind === 'segno' || control.kind === 'coda')
+      const halfGap = (barFacing || parenthesisFacing || navigationFacing ? scoreBarlineGap() : (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * weight) / 2
       previous.cell.after = halfGap; cell.before = halfGap
-      const stretch = boundary || parenthesisFacing ? 0 : weight
+      const stretch = boundary || parenthesisFacing || navigationFacing ? 0 : weight
       previous.cell.afterStretch = stretch; cell.beforeStretch = stretch
     }
     previousByLane.set(cell.lane, { item, cell })
@@ -261,11 +262,14 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       }))
     }
   }
-  // A Segno immediately after a bar stays attached to that boundary instead
-  // of absorbing justification surplus. Retain both symbols' minimum margins.
+  // Keep opening navigation attached to its entry, including when the row
+  // starts with the symbol. A preceding bar also stays attached to Segno.
   for (const [index, item] of items.entries()) {
     const next = items[index + 1]
-    if (!item.boundary || !next?.controls?.some(control => control.kind === 'segno')) continue
+    if (!next) continue
+    const opensNavigation = item.controls?.some(control => control.kind === 'segno' || control.kind === 'coda')
+    const barBeforeSegno = item.boundary && next.controls?.some(control => control.kind === 'segno')
+    if (!opensNavigation && !barBeforeSegno) continue
     item.fixedAfter = Math.max(...lanes.map(lane => {
       const left = item.cells.find(cell => cell.lane === lane), right = next.cells.find(cell => cell.lane === lane)
       return (left?.right ?? 0) + (right?.left ?? 0)

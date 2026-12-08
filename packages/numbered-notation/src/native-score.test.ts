@@ -2,6 +2,7 @@
 import { deriveScoreInteraction, parseM3NDocument, scoreEventIds, type ScoreDocument } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import type { NativeRenderOptions as NumberedNotationRenderOptions } from './native-layout-model.js'
+import { placeNativeHorizontal } from './native-horizontal.js'
 import { layoutNativeScore } from './native-layout.js'
 import { renderNativePages } from './native-svg.js'
 import { NativeNumberedNotationScore } from './native-score.js'
@@ -391,6 +392,19 @@ it('retains repeat boundaries, navigation and volta numbers without phantom meas
     expect(root.textContent).toContain('1.')
     expect(root.textContent).toContain('2.')
     expect(root.textContent).toContain('Fine')
+  })
+
+it.each(['segno', 'coda'] as const)('keeps %s at barline clearance from its first note when justified', kind => {
+    const layout = layoutNativeScore(parseM3NDocument(`{2/4}\nN: 1 2 | {${kind}}3 4 | 5 6 |||`), options)
+    const measures = layout.projection.measures
+    const note = measures[1]!.columns[0]!.glyphs[0]!
+    const mark = note.controls.find(control => control.kind === kind)!
+    for (const width of [400, 800]) {
+      for (const minimumNoteGap of [8, 16]) {
+        placeNativeHorizontal(measures, { minimumNoteGap }, 0, width)
+        expect(note.x! - (note.musicLeft ?? note.left) - (mark.x! + mark.width)).toBeCloseTo(12)
+      }
+    }
   })
 
 it('starts a named section after a one-measure introduction on a new system', () => {
