@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
@@ -9,6 +9,7 @@ import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
 import { ReaderHeaderControls, ReaderSettings } from './ReaderSettings'
+import { useScorePopover } from '../hooks/useScorePopover'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
 
@@ -68,15 +69,12 @@ export function ScoreControls(props: ScoreControlsProps) {
   const selectedTone = PLAYBACK_TONES.find(item => item.value === props.tone)!
   const keyDialogRef = useRef<HTMLDialogElement>(null)
   const keyTitleId = useId()
-  const settingsId = useId()
-  const settingsRef = useRef<HTMLDivElement>(null)
+  const settings = useScorePopover()
+  const { close: closeSettings } = settings
   useEffect(() => {
-    if (props.immersive) {
-      settingsRef.current?.hidePopover()
-    }
-  }, [props.immersive])
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const transport = useImmersiveTransport(!!props.immersive, props.immersiveReveal ?? 0, settingsOpen)
+    if (props.immersive) closeSettings()
+  }, [props.immersive, closeSettings])
+  const transport = useImmersiveTransport(!!props.immersive, props.immersiveReveal ?? 0, settings.open)
   const selectedKey = currentKeyIndex(props.originalKey, props.transpose)
   const selectedKeyLabel = isMinorKey(props.originalKey)
     ? CIRCLE_OF_FIFTHS.find(([, minor]) => keyPitchClass(minor) === selectedKey)![1]
@@ -147,13 +145,13 @@ export function ScoreControls(props: ScoreControlsProps) {
         </div>
       {props.playbackOnly ? (<button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
-        </button>) : (<button type="button" className="control-button settings-toggle" aria-label={settingsLabel} aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls={settingsId} popoverTarget={settingsId} title={settingsLabel}>
+        </button>) : (<button type="button" className="control-button settings-toggle" aria-label={settingsLabel} aria-haspopup="dialog" aria-expanded={settings.open} aria-controls={settings.id} {...settings.triggerProps} title={settingsLabel}>
         <ScoreControlIcon name="settings" />
       </button>)}
     </div>
     {!props.playbackOnly && <>
-      <div ref={settingsRef} id={settingsId} popover="auto" role="dialog" aria-label={settingsLabel} className="control-settings-popover" onToggle={event => setSettingsOpen(event.newState === 'open')}>
-        {!readerControls && <div className="control-settings-header"><strong>{settingsLabel}</strong><button type="button" className="control-button" aria-label={`关闭${settingsLabel}`} onClick={() => settingsRef.current?.hidePopover()}>×</button></div>}
+      <div {...settings.panelProps} role="dialog" aria-label={settingsLabel} className="control-settings-popover">
+        {!readerControls && <div className="control-settings-header"><strong>{settingsLabel}</strong><button type="button" className="control-button" aria-label={`关闭${settingsLabel}`} onClick={closeSettings}>×</button></div>}
         <div className="control-sliders">
       <PlaybackSpeedControl bpm={props.bpm} onChange={props.onBpmChange} onReset={props.onResetBpm} />
       {!readerControls && !props.editorMode && <ScoreWidthControl width={props.width} onChange={props.onWidthChange} onReset={props.onResetWidth} />}

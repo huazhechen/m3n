@@ -44,7 +44,11 @@
   box-sizing: border-box; overflow: auto; margin: 0; padding: calc(var(--ui-space) * 2); border: 1px solid #d3dfd9; border-radius: 12px;
   color: #244e50; background: #fff; box-shadow: 0 6px 24px rgb(31 35 38 / 18%); font: inherit;
 }
-.control-settings-popover:popover-open { display: grid; grid-auto-rows: max-content; align-content: start; align-items: start; gap: var(--ui-space); }
+.control-settings-popover:is(:popover-open, [data-popover-fallback]:not([hidden])) { display: grid; grid-auto-rows: max-content; align-content: start; align-items: start; gap: var(--ui-space); }
+.audio-controls .control-settings-popover[data-popover-fallback] {
+  position: absolute; right: 0; bottom: calc(100% + 8px);
+}
+.audio-controls[data-reader-controls] .control-settings-popover[data-popover-fallback] { right: auto; }
 .control-settings-header { display: flex; justify-content: space-between; align-items: center; gap: var(--ui-space); }
 .control-settings-header .control-button { min-height: var(--ui-control-size); width: var(--ui-control-size); padding: 0; font-size: var(--ui-icon-size); line-height: 1; }
 .control-sliders { display: grid; grid-auto-rows: max-content; align-content: start; gap: var(--ui-space); }
