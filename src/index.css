@@ -1896,3 +1896,6 @@ main.score-reader-page:not([data-reader-immersive]) {
 [data-popover-fallback] { position: fixed; z-index: 50; }
 [data-popover-fallback][hidden] { display: none; }
 .reader-more-popover { max-height: calc(100dvh - var(--ui-page-top) - var(--reader-toolbar-height, var(--ui-control-size)) - 24px); overflow-y: auto; }
+
+.document-example-pending { min-height: 240px; }
+.document-example-pending pre { max-height: 260px; overflow: auto; }

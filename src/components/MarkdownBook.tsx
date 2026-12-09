@@ -33,6 +33,32 @@ function MarkdownTitle(props: ComponentPropsWithoutRef<'h1'>) {
   return <div className="document-title-row"><h1 {...props} /><div className="document-notation-selector" role="group" aria-label="文档示例谱式">{NOTATION_MODES.map(mode => <button key={mode.value} type="button" aria-pressed={selected === mode.value} onClick={() => onChange(mode.value)}>{mode.label}</button>)}</div></div>
 }
 
+function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }: {
+  source: string; notationMode: NotationMode; cornerPlayback: boolean; previewWidth: number
+}) {
+  const host = useRef<HTMLDivElement>(null)
+  const [ready, setReady] = useState(() => typeof IntersectionObserver !== 'function')
+  useEffect(() => {
+    if (ready || !host.current) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setReady(true)
+    }, { rootMargin: '800px 0px' })
+    observer.observe(host.current)
+    const preparePrint = () => setReady(true)
+    window.addEventListener('beforeprint', preparePrint)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('beforeprint', preparePrint)
+    }
+  }, [ready])
+  return <div className="document-example" ref={host}>
+    {ready
+      ? <NotationEditor embedded playbackOnly notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={source} />
+      : <div className="document-example-pending"><pre><code>{source}</code></pre></div>}
+    <Link className="action-button" to="/editor" state={{ exampleSource: source }}>在编辑器试改</Link>
+  </div>
+}
+
 function MarkdownCode(props: ComponentPropsWithoutRef<'code'>) {
   const previewWidth = useContext(DocumentScoreWidth)
   const cornerPlayback = useContext(DocumentCornerPlayback)
@@ -40,7 +66,7 @@ function MarkdownCode(props: ComponentPropsWithoutRef<'code'>) {
   const className = props.className ?? ''
   const value = String(props.children ?? '').replace(/\n$/, '')
   if (className.includes('language-m3n')) {
-    return <div className="document-example"><NotationEditor embedded playbackOnly notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={value} /><Link className="action-button" to="/editor" state={{ exampleSource: value }}>在编辑器试改</Link></div>
+    return <DocumentExample source={value} notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} />
   }
   return <code className={className}>{props.children}</code>
 }
