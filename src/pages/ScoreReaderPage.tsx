@@ -42,14 +42,14 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const [exporting, setExporting] = useState(false)
   const [displaySettings, setDisplaySettings] = useState<ScoreDisplaySettings | null>(null)
   const [exportError, setExportError] = useState('')
-  const analysis = useMemo(() => analyzeM3N(scoreSource ?? ''), [scoreSource])
+  const analysis = useMemo(() => scoreSource === undefined ? undefined : analyzeM3N(scoreSource), [scoreSource])
   useEffect(() => {
     setExporting(false)
     setExportError('')
     return () => exportRequestRef.current?.abort()
-  }, [analysis.score])
+  }, [analysis?.score])
   const exportPng = async () => {
-    if (exporting) return
+    if (exporting || !analysis) return
     const controller = new AbortController()
     exportRequestRef.current = controller
     setExporting(true); setExportError('')
@@ -63,9 +63,6 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
       if (exportRequestRef.current === controller) exportRequestRef.current = null
     }
   }
-  const { invalidMeasureIds: invalidMeasures } = analysis
-  const result = { ...analysis.score, ...analysis.interaction, diagnostics: analysis.diagnostics }
-
   const scoreIndex = score ? orderedScores.indexOf(score) : -1
   const previousScore = scoreIndex > 0 ? orderedScores[scoreIndex - 1] : undefined
   const nextScore = scoreIndex >= 0 ? orderedScores[scoreIndex + 1] : undefined
@@ -96,7 +93,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   }
 
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
-  if (status !== 'ready') return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status} progress={progress} error={error} onRetry={retry} /></main>
+  if (status !== 'ready' || !analysis) return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status === 'ready' ? 'missing' : status} progress={progress} error={error} onRetry={retry} /></main>
 
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
@@ -106,7 +103,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
         {collection === 'works' && <WorksIndexLink />}
         <LibraryHomeLink />
-      </>}>{readingControls => <section className="score-reader" aria-label={`${result.title || score?.title || 'Shared'} 乐谱`}>
+      </>}>{readingControls => <section className="score-reader" aria-label={`${analysis.score.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           key={`${collection}:${slug}`}
@@ -117,14 +114,14 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
           scoreId={collection === 'works' ? `works:${slug}` : slug}
           scoreDocument={analysis.score} semantics={analysis.semantics}
 
-          sourceMap={result.sourceMap}
-          invalidMeasureIds={invalidMeasures}
+          sourceMap={analysis.interaction.sourceMap}
+          invalidMeasureIds={analysis.invalidMeasureIds}
           onDisplaySettingsChange={setDisplaySettings}
         />
         {exportError && <p className="render-message" role="alert">{exportError}</p>}
-        {result.diagnostics.length > 0 && (
+        {analysis.diagnostics.length > 0 && (
           <ul className="diagnostics score-reader-diagnostics" aria-label="乐谱校验错误">
-            {result.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}>{formatScoreDiagnostic(item)}</li>)}
+            {analysis.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}>{formatScoreDiagnostic(item)}</li>)}
           </ul>
         )}
       </section>}</ScoreNavigation>
