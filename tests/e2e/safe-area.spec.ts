@@ -16,6 +16,7 @@ test('Android QQ suppresses the host top inset except in fullscreen', async ({ p
   const safeTop = () => page.evaluate(() => getComputedStyle(document.body, '::before').height)
   await expect.poll(safeTop, { intervals: [20, 40, 80, 100] }).toBe('0px')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-safe-bottom').trim())).toBe('20px')
+  await expect(page.locator('.top-nav')).toBeVisible()
   expect((await page.locator('.top-nav').boundingBox())!.y).toBeLessThan(10)
   await page.evaluate(() => {
     const button = document.createElement('button')

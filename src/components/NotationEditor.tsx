@@ -44,7 +44,7 @@ export function NotationEditor({
   onBrowse,
   readingControls,
 }: NotationEditorProps) {
-  const { source, setSource, pauseDraft, resumeDraft, discardDraft } = useScoreDraft(initialSource, !embedded, draftScope ?? scoreId)
+  const { source, setSource, draftError, pauseDraft, resumeDraft, discardDraft } = useScoreDraft(initialSource, !embedded, draftScope ?? scoreId)
   const [cursorPosition, setCursorPosition] = useState(0)
   const [isCursorHighlightActive, setIsCursorHighlightActive] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -159,6 +159,7 @@ export function NotationEditor({
         {analysis.diagnostics.length > 0 && (
           <ul className="diagnostics editor-render-diagnostics">{analysis.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}><button type="button" className="diagnostic-link" disabled={!item.range || analysis.source !== source} onClick={() => { if (item.range) textareaRef.current?.select(item.range.start, item.range.end, true) }}>{formatScoreDiagnostic(item)}</button></li>)}</ul>
         )}
+        {draftError && <p className="editor-save-error" role="alert">{draftError}</p>}
         {saveError && <p className="editor-save-error" role="alert">{saveError}</p>}
         {analysisError && <p className="editor-save-error" role="alert">{analysisError} <button type="button" className="action-button" onClick={retryAnalysis}>重试分析</button></p>}
         {(isAnalyzing || isComposing) && <p className="editor-analysis-status" role="status" aria-label="乐谱分析状态">{isComposing ? '正在输入…' : '正在更新乐谱…'}</p>}

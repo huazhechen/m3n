@@ -61,3 +61,25 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   expect(entries).toHaveLength(1)
   expect(entries[0]).toMatchObject({ source: revised })
 })
+
+test('reports failed draft autosaves and clears the error after a successful retry', async ({ page }) => {
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith('m3n:draft:') && Reflect.get(window, 'rejectDraftWrite')) throw new DOMException('Full', 'QuotaExceededError')
+      return write.call(this, key, value)
+    }
+  })
+  await page.goto('/editor', { waitUntil: 'domcontentloaded' })
+  await waitForEditor(page)
+  const initial = await page.getByLabel('M3N source').innerText()
+  await page.evaluate(() => Reflect.set(window, 'rejectDraftWrite', true))
+  await page.getByLabel('M3N source').fill('{4/4}\nN: 1 2 3 4 |||')
+  await expect(page.getByRole('alert')).toContainText('草稿未能保存')
+  await page.evaluate(() => Reflect.set(window, 'rejectDraftWrite', false))
+  await page.getByLabel('M3N source').fill('{4/4}\nN: 4 3 2 1 |||')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('m3n:draft:new') ?? 'null')?.source)).toBe('{4/4}\nN: 4 3 2 1 |||')
+  await page.getByLabel('M3N source').fill(initial)
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('m3n:draft:new') ?? 'null')?.source)).toBe(initial)
+})
