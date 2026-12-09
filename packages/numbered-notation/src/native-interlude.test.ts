@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
-import { scoreFontText } from './fonts.js'
 import { layoutNativeScore } from './native-layout.js'
 import { renderNativePages } from './native-svg.js'
 import { DefaultTextMeasurer } from './native-measure.js'
@@ -22,7 +21,6 @@ describe('unmeasured interlude engraving', () => {
     expect(rendered.querySelectorAll('line')).toHaveLength(3)
     expect(rendered.querySelector('[stroke-dasharray]')).toBeNull()
     expect(rendered.querySelector('[data-m3n-role="multi-rest"]')).toBeNull()
-    expect(scoreFontText(document)).not.toContain('间奏')
-    expect(scoreFontText(source)).not.toContain('间奏')
+    expect(rendered.textContent).not.toContain('间奏')
   })
 })

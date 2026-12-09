@@ -1,5 +1,5 @@
 import { type ScoreHeightEnvelope } from '@m3n/numbered-notation/layout'
-import { prepareNumberedNotationFonts, type ScoreFontScope } from '@m3n/numbered-notation'
+import { prepareNumberedNotationFonts } from '@m3n/numbered-notation'
 import { prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { projectStaffDocument } from './staff-document.js'
 import type { StaffMeasure } from './staff-document.js'
@@ -8,11 +8,11 @@ import { textMeasurer, type MeasureText } from './layout-svg.js'
 import { createStaffPreparation } from './staff-engine.js'
 
 export type StaffMeasurementPlatform = {
-  prepareFonts(score: ScoreDocument, settings: { fontScope?: ScoreFontScope; systemCjk?: boolean }): Promise<void>
+  prepareFonts(score: ScoreDocument, settings: { systemCjk?: boolean }): Promise<void>
   textMeasurer(systemCjk?: boolean): MeasureText
 }
 const browserPlatform: StaffMeasurementPlatform = { prepareFonts: () => prepareNumberedNotationFonts(), textMeasurer }
-type ProjectionSettings = { measurementPlatform?: StaffMeasurementPlatform; semantics?: ScoreSemantics; fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
+type ProjectionSettings = { measurementPlatform?: StaffMeasurementPlatform; semantics?: ScoreSemantics; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
 /** Created after font preparation for one immutable score and one selection task. */
 export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: { throwIfAborted(): void }) {
   const platform = settings.measurementPlatform ?? browserPlatform

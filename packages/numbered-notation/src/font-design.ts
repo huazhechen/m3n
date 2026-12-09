@@ -1,16 +1,17 @@
 import type { Font } from '@pdf-lib/fontkit'
-import type { ScoreFontResource } from './fonts.js'
 import { SCORE_CJK_FONT, SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_TEXT_FONT, SCORE_TEXT_WEIGHT } from './font-family.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 import type { NumberedTextMeasurementCache, TextMeasurer, TextMetrics, TextStyle } from './native-measure.js'
 import { fontDesignGlyphPath, fontDesignPathInk } from './font-design-path.js'
 
-type DesignFace = { resource: ScoreFontResource; data: Uint8Array; font: Font; family: string; characters: Set<string> }
+export type ScoreFontResource = { file: string; characters: string; weight?: number; style?: string; fontIndex?: number }
+
+type DesignFace = { resource: ScoreFontResource; font: Font; family: string; characters: Set<string> }
 const faces = new Map<string, DesignFace>()
 const pending = new Map<string, { data: Uint8Array; promise: Promise<void> }>()
 let revision = 0
 
-/** Parse the published TTF designs (the shared reader installs these same bytes). No raster or device metrics
+/** Parse the archived TTF designs for offline geometry. No raster or device metrics
  * enter line breaking; glyph shaping and exact curve bounds stay in font units. */
 export async function prepareFontDesigns(resources: readonly (ScoreFontResource & { data: Uint8Array })[]) {
   await Promise.all(resources.map(resource => {
@@ -23,7 +24,7 @@ export async function prepareFontDesigns(resources: readonly (ScoreFontResource 
       const opened = fontkit.create(resource.data) as Font | { fonts: Font[] }
       const font = 'fonts' in opened ? opened.fonts[resource.fontIndex ?? 0] : opened
       if (!font) throw new Error(`Font face unavailable: ${resource.file}`)
-      faces.set(resource.file, { resource, data: resource.data, font, family, characters: new Set(resource.characters) })
+      faces.set(resource.file, { resource, font, family, characters: new Set(resource.characters) })
       revision++
     })().catch(error => { pending.delete(resource.file); throw error })
     pending.set(resource.file, { data: resource.data, promise })
@@ -33,7 +34,7 @@ export async function prepareFontDesigns(resources: readonly (ScoreFontResource 
 
 export const designTextStyle = { boldStrokeEm: .015, italicShear: Math.tan(Math.PI / 15) } as const
 
-/** Available only after the reader's explicit font preparation. System-font
+/** Available after explicit archived font preparation. System-font
  * editor previews and injected test measurers retain their existing contract. */
 export function fontDesignMeasurer(cache?: NumberedTextMeasurementCache, timings?: Record<string, number>): TextMeasurer | undefined {
   if (![SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_CJK_FONT].every(family => [...faces.values()].some(face => face.family === family))) return undefined

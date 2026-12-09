@@ -2,7 +2,7 @@ import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffLineInk } from './staff-glyph-primitive.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
-import { SCORE_TEXT_FONT, type ScoreFontScope } from '@m3n/numbered-notation'
+import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
 import { prepareStaffLineGraph, STAFF_SCALE, type StaffLine } from './line-layout.js'
@@ -21,7 +21,6 @@ import { staffLyricPageBound } from './staff-lyric-page-bound.js'
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
   measurementPlatform?: StaffMeasurementPlatform
-  fontScope?: ScoreFontScope
   systemCjk?: boolean
   semantics?: import('@m3n/notation').ScoreSemantics; width?: number; transpose?: number; tempoScale?: number; measureNumbers?: boolean
   includeBass?: boolean; pageMargin?: number; coreGap?: number

@@ -20,7 +20,7 @@ test('layout reuse keeps font installation, module mocks and global configuratio
     for (const name of readdirSync(resolve(root, folder)).filter(name => name.endsWith('.test.ts'))) {
       const file = resolve(root, folder, name)
       if (!reuseLayoutModules(file)) continue
-      assert.doesNotMatch(readFileSync(file, 'utf8'), /vi\.(?:mock|doMock|stubGlobal|stubEnv|useFakeTimers)\(|registerScoreFontBundle\(|prepareFontDesigns\(|withScoreWidthCandidatePolicy\(/, file)
+      assert.doesNotMatch(readFileSync(file, 'utf8'), /vi\.(?:mock|doMock|stubGlobal|stubEnv|useFakeTimers)\(|prepareFontDesigns\(|withScoreWidthCandidatePolicy\(/, file)
     }
   }
   assert.equal(reuseLayoutModules(resolve(root, 'packages/score-renderer/src/staff/staff-layout.test.ts')), true)

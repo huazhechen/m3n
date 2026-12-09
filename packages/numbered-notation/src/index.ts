@@ -1,7 +1,7 @@
 export { NativeNumberedNotationScore as NumberedNotationScore } from './native-score.js'
 export { numberedLayoutQuality } from './native-score.js'
 export type { NumberedNotationRenderOptions } from './native-score.js'
-export { prepareNumberedNotationFonts, registerScoreFontBundle } from './fonts.js'
+export { prepareNumberedNotationFonts } from './fonts.js'
 export { fontDesignGlyphPath } from './font-design-path.js'
 export { fontDesignMeasurer } from './font-design.js'
 export type { NativeDiagnostic as NumberedNotationDiagnostic } from './native-model.js'
@@ -9,8 +9,7 @@ export { renderSharedNumberedNotationScores } from './native-score.js'
 export { PreparedNumberedNotationScore, renderSharedPreparedNumberedNotationScores } from './native-score.js'
 
 export * from './font-family.js'
-export { scoreFontText, loadScoreFont } from './fonts.js'
-export type { ScoreFontResource, ScoreFontScope } from './fonts.js'
+export type { ScoreFontResource } from './font-design.js'
 export { NumberedTextMeasurementCache } from './native-measure.js'
 export { NativeLayoutTask as NumberedLayoutTask } from './native-layout.js'
 

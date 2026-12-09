@@ -61,8 +61,7 @@ for name, entries in font_groups:
     lines.append(f'export const {name} = [')
     for entry in entries:
         item = json.dumps({key: value for key, value in entry.items() if key != 'web_file'}, ensure_ascii=True)
-        urls = ', url: new URL(' + json.dumps('./font-assets/' + entry['file']) + ', import.meta.url).href'
-        lines.append('  { ' + item[1:-1] + urls + ' },')
+        lines.append('  { ' + item[1:-1] + ' },')
     lines.append('] as const')
 resources.write_text('\n'.join(lines) + '\n')
 display_sources = {entry['file']: 'data:font/woff2;base64,' + base64.b64encode((assets / entry['web_file']).read_bytes()).decode('ascii')

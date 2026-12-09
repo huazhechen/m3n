@@ -3,7 +3,7 @@
   "inputs": {
     "packages/numbered-notation/src/font-assets/Bravura.woff2": "ed50c84185424bccbbd9eef660bc8d57ba37e40ddf38a19fc40434682000bad8",
     "packages/numbered-notation/src/font-data.ts": "a81446924435b4cc1b430b354a704b3c772561401ce98dfc92bb061c15f36a84",
-    "tools/prepare-score-fonts.py": "5a8f90bfb1e9dee41c962426a5b9c4725ea8b5999bcdd5335e4a90a4613e1926"
+    "tools/prepare-score-fonts.py": "312ecfbd98a35901931f5f0bd0ad1a93363cb64f7211178f66d3ab1f82aeabbc"
   },
   "fonts": [
     {
