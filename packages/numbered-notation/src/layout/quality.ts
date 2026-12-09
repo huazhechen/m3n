@@ -1,4 +1,5 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
+import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreNumbersEqual } from './row-geometry-cache.js'
 
 /** Dimensionless horizontal quality shared by both notation engines. */
@@ -66,8 +67,8 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
 }
 
 /** Diminishing marginal paper cost, normalized to the first extra page. */
-export function scorePageCost(pages: number) {
-  return Math.max(0, Math.sqrt(pages) - 1) / (Math.SQRT2 - 1)
+export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pageCostWeight ?? 1) {
+  return weight * Math.max(0, Math.sqrt(pages) - 1) / (Math.SQRT2 - 1)
 }
 
 export type ScoreSpacingRow = { ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }

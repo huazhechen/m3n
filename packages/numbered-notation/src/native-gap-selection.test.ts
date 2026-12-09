@@ -44,7 +44,7 @@ it('completes interleaved exact width plans with independent geometry and safe l
   } finally { for (const { plan } of plans) plan.dispose() }
 })
 
-it('compares complete paper and spacing costs and preserves the selected geometry', () => {
+it.each([1, 2])('compares complete paper and spacing costs at weight %s and preserves the selected geometry', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
   const document = parseM3NDocument(source), before = structuredClone(document)
   const fixed = [8, 12, 16].map(minimumNoteGap => layoutNativeScore(document,
     {...options, lineBreakMinimumNoteGap: minimumNoteGap}))
@@ -61,7 +61,7 @@ it('compares complete paper and spacing costs and preserves the selected geometr
   const selected = fixed.find(candidate => candidate.breakSpacing === automatic.breakSpacing)!
   expect(renderNativePages(automatic)).toEqual(renderNativePages(selected))
   expect(document).toEqual(before)
-})
+}))
 
 it('keeps explicit-tier horizontal geometry identical in paged and continuous display', () => {
   const document = parseM3NDocument(source)

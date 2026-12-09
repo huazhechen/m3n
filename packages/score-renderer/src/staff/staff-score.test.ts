@@ -354,3 +354,19 @@ it.each([false, true])('preserves long exact plans across unpositioned core proo
   expect(withScoreWidthCandidatePolicy({ widthBound }, () => candidate.measurementInfo())).toEqual(expected)
   expect(candidate(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
 })
+
+
+it.each([1, 2])('preserves exact multi-page staff geometry under paper weight %s and incumbent proofs', async pageCostWeight => {
+  const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 ||{br} '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)).score
+  const baseline = await prepareStaffScore(score, { width: 564 })
+  const expected = withScoreWidthCandidatePolicy({ pageCostWeight }, () => baseline.measurementInfo())
+  expect(expected.pageCount).toBeGreaterThan(1)
+  const quality = 1 / (1 + expected.quality.totalCost + scorePageCost(expected.pageCount, pageCostWeight))
+  const actual = await prepareStaffScore(score, { width: 564 })
+  expect(withScoreWidthCandidatePolicy({ pageCostWeight, widthBound: { width: 570, quality } }, () => actual.measurementInfo()))
+    .toEqual(expected)
+  const prepared = await prepareStaffScore(score, { width: 564 })
+  const lower = withScoreWidthCandidatePolicy({ pageCostWeight }, () => prepared.prepareMeasurement().lowerBound)
+  expect(lower).toBeLessThanOrEqual(expected.quality.totalCost + scorePageCost(expected.pageCount, pageCostWeight) + 1e-8)
+  expect(actual(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
+})

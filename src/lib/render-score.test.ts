@@ -149,6 +149,14 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     }
   })
 
+  it.each([false, true])('uses the compact paper weight in both notation searches, compact=%s', async compactLayout => {
+    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : width === 600 ? 1.5 : 4 })
+    numberedQuality.mockReset().mockImplementation((_document, { width }) => cost(width))
+    staffPageCount.mockReset().mockImplementation((_paged, width) => cost(width).pageCount)
+    staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: cost(width).totalCost, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
+    expect(await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout })).toBe(compactLayout ? 600 : 540)
+  })
+
   it.each([false, true])('passes the selected spacing to PNG, compact=%s', async compactLayout => {
     const { parseM3NDocument } = await import('@m3n/notation')
     const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 |||')

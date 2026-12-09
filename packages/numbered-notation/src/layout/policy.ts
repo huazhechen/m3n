@@ -6,6 +6,7 @@ export function scoreReadingLayout(compact: boolean) {
   const { pageWidth, numbered, staff, lyrics } = scoreLayoutConfig
   const gap = (tiers: readonly number[]) => compact ? tiers[0]! : tiers.at(-1)!
   return {
+    pageCostWeight: compact ? 2 : 1,
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
     noteGaps: { numbered: gap(numbered.noteGapCandidates), staff: gap(staff.noteGapCandidates) },
     minimumLyricGap: compact ? lyrics.pairGaps[1] : lyrics.pairGaps[2],

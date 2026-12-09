@@ -32,6 +32,7 @@ export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidate
 export type ScoreWidthRange = Readonly<{ minimum: number; maximum: number; step: number }>
 export type WidthSearchOptions = {
   widthRange?: ScoreWidthRange
+  pageCostWeight?: number
   signal?: { throwIfAborted(): void }; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
   onBest?: (measurement: WidthMeasurement) => void
   verify?: (width: number, measurement: WidthMeasurement) => MaybePromise<Partial<WidthMeasurement>>
@@ -58,38 +59,40 @@ export const widthGridStep = config.gridStep
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
 export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-${widthGridStep}-v110-exact-adaptive-plans`
 export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length
-export function scoreWidthQuality(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>) {
-  return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount))
+export function scoreWidthQuality(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>, pageCostWeight = 1) {
+  return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount, pageCostWeight))
 }
 // Both notations combine paper, spacing and font costs.
-export const compareWidthMeasurements = (a: WidthMeasurement, b: WidthMeasurement) => scoreWidthQuality(b) - scoreWidthQuality(a) || a.width - b.width
+export const compareWidthMeasurements = (a: WidthMeasurement, b: WidthMeasurement, pageCostWeight = 1) => scoreWidthQuality(b, pageCostWeight) - scoreWidthQuality(a, pageCostWeight) || a.width - b.width
 
 // Nonnegative spacing and paper costs give a safe font-plus-page lower bound.
 export function widthQualityUpperBound(width: number) {
   return 1 / (1 + scoreNumberedFontCost(width))
 }
-export function widthCannotWin(width: number, best: Pick<WidthMeasurement, 'totalCost' | 'pageCount'> | null, minimumPageCount = 1) {
-  return Boolean(best && 1 / (1 / widthQualityUpperBound(width) + scorePageCost(minimumPageCount)) < scoreWidthQuality(best))
+export function widthCannotWin(width: number, best: Pick<WidthMeasurement, 'totalCost' | 'pageCount'> | null, minimumPageCount = 1, pageCostWeight = 1) {
+  return Boolean(best && 1 / (1 / widthQualityUpperBound(width) + scorePageCost(minimumPageCount, pageCostWeight)) < scoreWidthQuality(best, pageCostWeight))
 }
 
-export function chooseBestWidth(candidates: WidthCandidate[]) {
+export function chooseBestWidth(candidates: WidthCandidate[], pageCostWeight = 1) {
   // Minimize the combined cost; width is the deterministic final tie breaker.
-  return candidates.filter(isSafeWidthMeasurement).sort(compareWidthMeasurements)[0] ?? null
+  return candidates.filter(isSafeWidthMeasurement).sort((a, b) => compareWidthMeasurements(a, b, pageCostWeight))[0] ?? null
 }
 
 /** Cover every interval of the selected grid unless an exact bound proves it cannot win. */
-export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate, onBest, widthRange }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1 }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+  if (!Number.isFinite(pageCostWeight) || pageCostWeight < 0) throw new Error('Invalid score page cost weight')
+  const candidatePolicy = pageCostWeight === (suppliedPolicy?.pageCostWeight ?? 1) ? suppliedPolicy : { ...suppliedPolicy, pageCostWeight }
   const grid = widthSearchGrid(widthRange)
-  if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
-    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure, onBest, grid, widthRange })
+  if (prepareCandidate && prune && !verify && suppliedPolicy === exactScoreWidthPolicy)
+    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy: candidatePolicy ?? exactScoreWidthPolicy, measure, onBest, grid, widthRange })
   const candidates: WidthCandidate[] = []
   const skippedWidths: number[] = []
   let requests = 0
   let best: WidthMeasurement | null = null
   let verifiedWidths = 0
   const measureCandidate = (width: number, incumbent: WidthMeasurement | null) => measure(width,
-    prune && !verify && incumbent && candidatePolicy === exactScoreWidthPolicy
-      ? { ...candidatePolicy, widthBound: { width: incumbent.width, quality: scoreWidthQuality(incumbent) } }
+    prune && !verify && incumbent && suppliedPolicy === exactScoreWidthPolicy
+      ? { ...candidatePolicy, widthBound: { width: incumbent.width, quality: scoreWidthQuality(incumbent, pageCostWeight) } }
       : candidatePolicy)
   const probe = async (width: number) => {
     signal?.throwIfAborted()
@@ -108,12 +111,12 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
     }
     signal?.throwIfAborted()
     candidates.push(result)
-    if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) { best = result; onBest?.(result) }
+    if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best, pageCostWeight) < 0)) { best = result; onBest?.(result) }
   }
   const consider = async (width: number) => {
     signal?.throwIfAborted()
     // Audits intentionally visit every original candidate, including losers.
-    if (prune && !verify && widthCannotWin(width, best)) skippedWidths.push(width)
+    if (prune && !verify && widthCannotWin(width, best, 1, pageCostWeight)) skippedWidths.push(width)
     else await probe(width)
   }
   // Find a strong incumbent at 40px intervals before filling the original
@@ -134,27 +137,28 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
  * Heuristics choose order only; every omitted width needs its own proof. */
 async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure, onBest, grid, widthRange }: { signal?: { throwIfAborted(): void }; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth; onBest?: WidthSearchOptions['onBest']; grid: WidthGrid; widthRange?: ScoreWidthRange }): Promise<WidthSearchResult> {
+  const pageCostWeight = candidatePolicy.pageCostWeight ?? 1
   const pending: PendingWidth[] = [], candidates: WidthCandidate[] = [], skippedWidths: number[] = []
   let best: WidthMeasurement | null = null, requests = 0
-  const bound = () => best ? { width: best.width, quality: scoreWidthQuality(best) } : undefined
+  const bound = () => best ? { width: best.width, quality: scoreWidthQuality(best, pageCostWeight) } : undefined
   const cannotWin = (item: PendingWidth) => {
     if (!best || !Number.isFinite(item.lower)) return false
-    const scale = Math.max(1, Math.abs(item.lower), 1 / scoreWidthQuality(best))
+    const scale = Math.max(1, Math.abs(item.lower), 1 / scoreWidthQuality(best, pageCostWeight))
     const optimistic = 1 / (1 + item.lower - 64 * Number.EPSILON * scale)
-    return optimistic < scoreWidthQuality(best)
-      || optimistic === scoreWidthQuality(best) && item.width >= best.width
+    return optimistic < scoreWidthQuality(best, pageCostWeight)
+      || optimistic === scoreWidthQuality(best, pageCostWeight) && item.width >= best.width
   }
   const complete = async (item: PendingWidth) => {
     try {
       signal?.throwIfAborted()
-      if (cannotWin(item) || widthCannotWin(item.width, best)) { skippedWidths.push(item.width); return }
+      if (cannotWin(item) || widthCannotWin(item.width, best, 1, pageCostWeight)) { skippedWidths.push(item.width); return }
       requests++
       try {
         const incumbent = bound()
         const result = Object.assign({ width: item.width }, await item.plan!.complete(incumbent ? { ...candidatePolicy, widthBound: incumbent } : candidatePolicy))
         signal?.throwIfAborted()
         candidates.push(result)
-        if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best) < 0)) { best = result; onBest?.(result) }
+        if (isSafeWidthMeasurement(result) && (!best || compareWidthMeasurements(result, best, pageCostWeight) < 0)) { best = result; onBest?.(result) }
       } catch (error) {
         signal?.throwIfAborted()
         if (error instanceof WidthSearchPruned) skippedWidths.push(item.width)
@@ -172,7 +176,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
   try {
     for (let width = grid.minimum; width <= grid.maximum; width += grid.step) {
       signal?.throwIfAborted()
-      if (widthCannotWin(width, best)) { skippedWidths.push(width); continue }
+      if (widthCannotWin(width, best, 1, pageCostWeight)) { skippedWidths.push(width); continue }
       let plan
       try { plan = await prepare(width, candidatePolicy) }
       catch {
@@ -187,7 +191,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       // eager order and reuse the minimum-width plan already prepared here.
       if (width === grid.minimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
         const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === grid.minimum
-          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy, onBest, widthRange })
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, onBest, widthRange })
         return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {
@@ -205,7 +209,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       signal?.throwIfAborted()
       queue.sort((a, b) => a.lower - b.lower || a.width - b.width)
       const item = queue.shift()!
-      if (!cannotWin(item) && !widthCannotWin(item.width, best) && !item.refined) {
+      if (!cannotWin(item) && !widthCannotWin(item.width, best, 1, pageCostWeight) && !item.refined) {
         try { item.lower = item.plan!.lowerBound() }
         catch {
           signal?.throwIfAborted()
@@ -229,7 +233,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
 /** Run the common discrete width search and reject a score with no safe candidate. */
 export async function selectBestWidth(measure: MeasureWidth, options?: WidthSearchOptions) {
   const result = await probeWidthCandidates(measure, options)
-  const best = chooseBestWidth(result.candidates)
+  const best = chooseBestWidth(result.candidates, options?.pageCostWeight ?? options?.candidatePolicy?.pageCostWeight)
   if (!best) {
     const errors = [...new Set(result.candidates.map(candidate => candidate.error).filter(Boolean))]
     throw new Error(`没有可用的排版候选。${errors.length ? ` ${errors.join('；')}` : ''}`)

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { scorePageCost } from './quality.js'
+import { withScoreWidthCandidatePolicy, scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreReadingLayout } from './policy.js'
 import { exactScoreWidthPolicy, selectBestWidth, type WidthMeasurement } from './width-search.mjs'
 
@@ -50,4 +52,37 @@ it.each([
   let calls = 0
   await expect(selectBestWidth(() => { calls++; throw new Error('Unexpected measurement') }, { widthRange })).rejects.toThrow('Invalid score width search range')
   expect(calls).toBe(0)
+})
+
+// The narrower two-page choice wins at weight 1; the single page wins at 2.
+// Exercise eager, pilot and prepared search, including overlapping async tasks.
+it.each([undefined, 8, 64])('keeps weighted bounds and ranking consistent with exhaustive search, rows=%s', async rowCount => {
+  const run = async (pageCostWeight: number, prune: boolean) => {
+    const measure = async (width: number, policy?: Parameters<typeof withScoreWidthCandidatePolicy>[0]): Promise<WidthMeasurement> => {
+      await Promise.resolve()
+      return withScoreWidthCandidatePolicy(policy, () => {
+        expect(scorePageCost(2)).toBeCloseTo(pageCostWeight)
+        return { width, rows: 8, pageCount: width === 540 ? 2 : 1,
+          totalCost: width === 540 ? 0 : width === 600 ? 1.5 : 4, outside: [], overlaps: [] }
+      })
+    }
+    return selectBestWidth(measure, {
+      pageCostWeight, prune, widthRange: { minimum: 540, maximum: 640, step: 10 }, candidatePolicy: exactScoreWidthPolicy,
+      prepareCandidate: rowCount === undefined ? undefined : (_width, policy) => {
+        expect(policy?.pageCostWeight ?? 1).toBe(pageCostWeight)
+        return { rowCount, lowerBound: () => 0, complete: completionPolicy => measure(_width, completionPolicy) }
+      },
+    })
+  }
+  await Promise.all([1, 2].map(async weight => {
+    const exhaustive = await run(weight, false), pruned = await run(weight, true)
+    expect(pruned.best).toEqual(exhaustive.best)
+    expect(pruned.best.width).toBe(weight === 1 ? 540 : 600)
+  }))
+  expect(scoreWidthPolicyState()).toBe(exactScoreWidthPolicy)
+})
+
+it.each([-1, NaN, Infinity])('rejects invalid page weights before measurement: %s', async pageCostWeight => {
+  await expect(selectBestWidth(() => { throw new Error('Unexpected measurement') }, { pageCostWeight }))
+    .rejects.toThrow('Invalid score page cost weight')
 })
