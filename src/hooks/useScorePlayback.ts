@@ -44,17 +44,19 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const playbackTone = playbackOnly ? 'synth' : savedPlaybackTone
   const toneRef = useRef(playbackTone)
   toneRef.current = playbackTone
-  const [toneLoading, setToneLoading] = useState(false)
-  const [toneProgress, setToneProgress] = useState<ToneLoadProgress | null>(null)
-  const [toneDownloadStarted, setToneDownloadStarted] = useState(false)
+  const toneChangeVersionRef = useRef(0)
+  const [toneLoad, setToneLoad] = useState<{
+    loading: boolean; progress: ToneLoadProgress | null; downloadStarted: boolean; error: string
+  }>({ loading: false, progress: null, downloadStarted: false, error: '' })
+  const { loading: toneLoading, progress: toneProgress, downloadStarted: toneDownloadStarted, error: toneError } = toneLoad
+  const resetToneLoad = (loading = false) => setToneLoad({ loading, progress: null, downloadStarted: false, error: '' })
+  const finishToneLoad = (error = '') => setToneLoad(current => ({ ...current, loading: false, error }))
   const readyToneRef = useRef<typeof playbackTone>('synth')
   useEffect(() => subscribeToneLoadProgress(progress => {
     if (progress.tone === toneRef.current) {
-      setToneProgress(progress)
-      if (progress.stage === 'download') setToneDownloadStarted(true)
+      setToneLoad(current => ({ ...current, progress, downloadStarted: current.downloadStarted || progress.stage === 'download' }))
     }
   }), [])
-  const [toneError, setToneError] = useState('')
   const [toneRetry, setToneRetry] = useState(0)
   const [isPlayRequest, setIsPlayRequest] = useState(false)
   const [playbackProgress, setPlaybackProgress] = useState(0)
@@ -68,14 +70,10 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const configurationRef = useRef<PlaybackConfiguration>({ tone: playbackTone, bpm: playbackBpm, transpose: playbackTranspose, metronome: metronomeEnabled, dynamics: dynamicsEnabled })
   configurationRef.current = { tone: playbackTone, bpm: playbackBpm, transpose: playbackTranspose, metronome: metronomeEnabled, dynamics: dynamicsEnabled }
   const callbacksRef = useRef({ onEnded: () => {}, onTime: (_seconds: number, _duration: number) => {}, onStartupBeat: (_beat: 1 | 2 | 3 | null, _seconds: number) => {} })
-  const bpmRef = useRef(playbackBpm)
-  bpmRef.current = playbackBpm
-  const transposeRef = useRef(playbackTranspose)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
   const { showResumeFollow, advancePlayback, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
   useEffect(() => {
-    transposeRef.current = DEFAULT_PLAYBACK_TRANSPOSE
     setPlaybackTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
     sessionRef.current?.player?.setTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
   }, [scoreId])
@@ -95,10 +93,11 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     measureSeekTimeRef.current = null
     setPlaybackProgress(0)
     setIsPlayRequest(false)
-    setToneLoading(false)
+    finishToneLoad()
     setIsPlaying(false)
     setIsPlayerLoading(false)
     return () => {
+      toneChangeVersionRef.current++
       isSeekingRef.current = false
       pendingSeekProgressRef.current = 0
       startupBeatRef.current = null
@@ -138,9 +137,10 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   }
 
   const pausePlayback = useCallback(() => {
+    toneChangeVersionRef.current++
     sessionRef.current?.cancelPlay()
     setIsPlayRequest(false)
-    setToneLoading(false)
+    setToneLoad(current => ({ ...current, loading: false }))
     stopPlaybackRef.current()
   }, [])
   useEffect(() => { if (!enabled) pausePlayback() }, [enabled, pausePlayback])
@@ -213,37 +213,31 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   callbacksRef.current = { onEnded: () => stopPlaybackRef.current(), onTime: onPlayerTime, onStartupBeat: showStartupBeat }
 
   useEffect(() => {
-    let cancelled = false
-    setToneError('')
-    setToneLoading(false)
-    setToneProgress(null)
-    setToneDownloadStarted(false)
+    const version = ++toneChangeVersionRef.current
+    resetToneLoad()
+    const session = sessionRef.current
+    const player = session?.player
     // A paused player applies the selection on the next explicit play request.
-    if (!sessionRef.current?.player || sessionRef.current?.player.paused) return
-    setToneLoading(true)
+    if (!player || player.paused) return
+    const isCurrent = () => version === toneChangeVersionRef.current && sessionRef.current === session
+    resetToneLoad(true)
     void (async () => {
       try {
-        const player = sessionRef.current?.player
         if (playbackTone !== 'synth') await loadSampledTone(playbackTone)
-        if (cancelled) return
-        if (player) await player.setTone(playbackTone)
-        if (!cancelled) { readyToneRef.current = playbackTone; setToneLoading(false) }
+        if (!isCurrent()) return
+        await player.setTone(playbackTone)
+        if (isCurrent()) { readyToneRef.current = playbackTone; finishToneLoad() }
       } catch (error) {
-        if (!cancelled) {
-          setToneLoading(false)
-          setToneError(error instanceof Error ? error.message : '无法加载音色，请重试。')
-        }
+        if (isCurrent()) finishToneLoad(error instanceof Error ? error.message : '无法加载音色，请重试。')
       }
     })()
-    return () => { cancelled = true }
-  }, [playbackTone, toneRetry])
+    return () => { toneChangeVersionRef.current++ }
+  }, [playbackTone, toneRetry, scoreDocument, semantics])
 
   const togglePlayback = async () => {
     if (!enabled) return
     if (isPlaying || (sessionRef.current?.player && !sessionRef.current?.player.paused)) {
-      sessionRef.current?.cancelPlay()
-      setIsPlayRequest(false)
-      stopPlaybackRef.current()
+      pausePlayback()
       return
     }
     scorePlaybackCoordinator.claim(playbackLeaseRef.current)
@@ -251,10 +245,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     if (!session) return
     const isCurrent = session.beginPlay()
     setIsPlayRequest(true)
-    setToneError('')
-    setToneProgress(null)
-    setToneDownloadStarted(false)
-    setToneLoading(true)
+    resetToneLoad(true)
     try {
       activateAudio()
       // Cache hits report only readiness; only an actual download opens the dialog.
@@ -269,7 +260,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       }
       if (!isCurrent()) return
       readyToneRef.current = tone
-      setToneLoading(false)
+      finishToneLoad()
       setIsPlaying(true)
       await player.play()
       if (isCurrent()) setIsPlaying(!player.paused)
@@ -277,10 +268,10 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       if (!isCurrent()) return
       scorePlaybackCoordinator.release(playbackLeaseRef.current)
       setIsPlaying(false)
-      setToneError(error instanceof Error ? error.message : '无法加载音色，请重试。')
+      finishToneLoad(error instanceof Error ? error.message : '无法加载音色，请重试。')
     } finally {
       if (isCurrent()) {
-        setToneLoading(false)
+        setToneLoad(current => ({ ...current, loading: false }))
         setIsPlayRequest(false)
       }
     }
@@ -334,7 +325,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const changePlaybackBpm = (value: number) => {
     if (!Number.isFinite(value)) return
     const bpm = clampPlaybackBpm(value)
-    bpmRef.current = bpm
     configurationRef.current.bpm = bpm
     setBpmOverride(bpm)
     sessionRef.current?.player?.setTempo(bpm)
@@ -342,7 +332,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
 
   const changePlaybackTranspose = (value: number) => {
     const transpose = Math.max(PLAYBACK_TRANSPOSE_MIN, Math.min(PLAYBACK_TRANSPOSE_MAX, Math.trunc(value)))
-    transposeRef.current = transpose
     configurationRef.current.transpose = transpose
     setPlaybackTranspose(transpose)
     sessionRef.current?.player?.setTranspose(transpose)
@@ -389,14 +378,15 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     })
   }
   const cancelTone = () => {
+    toneChangeVersionRef.current++
     sessionRef.current?.cancelPlay()
     setIsPlayRequest(false)
-    setToneLoading(false)
+    setToneLoad(current => ({ ...current, loading: false }))
     scorePlaybackCoordinator.release(playbackLeaseRef.current)
     changePlaybackTone(readyToneRef.current)
     if (playbackTone !== 'synth') cancelToneLoad(playbackTone)
   }
-  const changeTone = (tone: PlaybackTone) => { setToneError(''); changePlaybackTone(tone) }
+  const changeTone = (tone: PlaybackTone) => { setToneLoad(current => ({ ...current, error: '' })); changePlaybackTone(tone) }
   const retryTone = () => {
     if (sessionRef.current?.player && !sessionRef.current?.player.paused) setToneRetry(value => value + 1)
     else void togglePlayback()
@@ -404,7 +394,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const resetBpm = () => {
     setBpmOverride(null)
     const bpm = clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
-    bpmRef.current = bpm
     configurationRef.current.bpm = bpm
     sessionRef.current?.player?.setTempo(bpm)
   }

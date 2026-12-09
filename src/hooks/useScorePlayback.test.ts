@@ -3,13 +3,14 @@ import { act, createElement, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { parseM3NDocument, type ScoreDocument } from '@m3n/notation'
+import { loadSampledTone, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { scorePlaybackCoordinator } from '@m3n/score-renderer/view'
 import { useScorePlayback } from './useScorePlayback'
 
-const mocks = vi.hoisted(() => ({ compile: vi.fn(), player: vi.fn() }))
+const mocks = vi.hoisted(() => ({ compile: vi.fn(), player: vi.fn(), tone: 'synth' as PlaybackTone }))
 vi.mock('@m3n/score-renderer/playback', () => ({ PlaybackScore: { create: mocks.compile } }))
 vi.mock('@m3n/score-renderer/player', () => ({ SpessaPlayer: { create: mocks.player } }))
-vi.mock('./usePlaybackTone', () => ({ usePlaybackTone: () => ['synth', vi.fn()] }))
+vi.mock('./usePlaybackTone', () => ({ usePlaybackTone: () => [mocks.tone, vi.fn()] }))
 vi.mock('@m3n/score-renderer/tones', () => ({ subscribeToneLoadProgress: () => () => {}, loadSampledTone: vi.fn(), cancelToneLoad: vi.fn() }))
 
 let state: ReturnType<typeof useScorePlayback>
@@ -36,7 +37,7 @@ beforeEach(() => {
     resume = vi.fn(async () => { this.state = 'running' })
     close = vi.fn(async () => { this.state = 'closed'; contextClose() })
   })
-  mocks.compile.mockReset(); mocks.player.mockReset(); contextClose.mockClear(); message.mockClear()
+  mocks.tone = 'synth'; vi.mocked(loadSampledTone).mockReset(); mocks.compile.mockReset(); mocks.player.mockReset(); contextClose.mockClear(); message.mockClear()
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
 })
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals() })
@@ -190,4 +191,40 @@ it('changes and restores the active player tempo without recompiling or modifyin
   expect(player.setTempo).toHaveBeenLastCalledWith(180)
   expect(mocks.compile).toHaveBeenCalledOnce()
   expect(document.tempo).toBe(90)
+})
+
+
+it.each(['document', 'pause', 'cancel', 'disable'] as const)('discards both late tone success and failure after %s', async action => {
+  for (const fails of [false, true]) {
+    mocks.tone = 'synth'
+    const document = score()
+    const compiled = { ...playback(), elementsAtTime: () => [] }
+    const player = { destroy: vi.fn(), pause: vi.fn(() => { player.paused = true }),
+      play: vi.fn(async () => { player.paused = false }), duration: 4, paused: true,
+      setTone: vi.fn(), setTranspose: vi.fn(), setTempo: vi.fn(), setMetronomeEnabled: vi.fn(), setDynamicsEnabled: vi.fn() }
+    mocks.compile.mockResolvedValue(compiled)
+    mocks.player.mockResolvedValue(player)
+    await act(async () => root.render(createElement(Harness, { score: document })))
+    await act(async () => state.togglePlayback())
+    const pending = deferred<ArrayBuffer>()
+    vi.mocked(loadSampledTone).mockReturnValue(pending.promise)
+    mocks.tone = 'piano'
+    await act(async () => root.render(createElement(Harness, { score: document })))
+    expect(state.toneLoading).toBe(true)
+    await act(async () => {
+      if (action === 'document') root.render(createElement(Harness, { score: score() }))
+      if (action === 'pause') state.pausePlayback()
+      if (action === 'cancel') state.cancelTone()
+      if (action === 'disable') root.render(createElement(Harness, { score: document, enabled: false }))
+    })
+    player.setTone.mockClear()
+    await act(async () => {
+      if (fails) pending.reject(new Error('Stale tone failure'))
+      else pending.resolve(new ArrayBuffer(0))
+    })
+    expect(player.setTone).not.toHaveBeenCalled()
+    expect(state.toneError).toBe('')
+    expect(state.toneLoading).toBe(false)
+    await act(async () => root.render(createElement('div')))
+  }
 })
