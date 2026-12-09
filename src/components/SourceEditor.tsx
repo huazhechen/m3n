@@ -40,29 +40,40 @@ const m3nLanguage = StreamLanguage.define({
 })
 
 const readonlyConfig = new Compartment()
+const editingConfig = new Compartment()
+
+function editingExtensions(latest: RefObject<SourceEditorProps>) {
+  return [
+    history(),
+    keymap.of([...historyKeymap, ...completionKeymap]),
+    autocompletion({ override: [context => {
+      const word = context.matchBefore(/\{[^}\s]*/)
+      if (!word) return null
+      return { from: word.from + 1, options: m3nDirectiveCompletions(context.state.doc.toString(), context.pos, latest.current.syntaxTree).map(item => ({
+        label: item.label, type: 'keyword',
+        apply(view: EditorView, _completion: unknown, from: number, to: number) {
+          const closing = view.state.doc.sliceString(to, to + 1) === '}' ? 1 : 0
+          view.dispatch({ changes: { from, to: to + closing, insert: item.insert }, selection: { anchor: from + (item.cursorOffset ?? item.insert.length) } })
+        },
+      })) }
+    }] }),
+  ]
+}
 
 export function SourceEditor(props: SourceEditorProps) {
   const container = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
+  const editingEnabled = useRef(!props.readOnly)
+  const diagnosed = useRef(false)
   const latest = useRef(props)
   useLayoutEffect(() => { latest.current = props })
   useLayoutEffect(() => {
     if (!container.current) return
     const view = new EditorView({ parent: container.current, state: EditorState.create({ doc: props.value, extensions: [
-      lineNumbers(), history(), drawSelection(), highlightActiveLine(), bracketMatching(),
+      lineNumbers(), drawSelection(), highlightActiveLine(), bracketMatching(),
       m3nLanguage, syntaxHighlighting(defaultHighlightStyle),
-      keymap.of([...defaultKeymap, ...historyKeymap, ...completionKeymap]),
-      autocompletion({ override: [context => {
-        const word = context.matchBefore(/\{[^}\s]*/)
-        if (!word) return null
-        return { from: word.from + 1, options: m3nDirectiveCompletions(context.state.doc.toString(), context.pos, latest.current.syntaxTree).map(item => ({
-          label: item.label, type: 'keyword',
-          apply(view: EditorView, _completion: unknown, from: number, to: number) {
-            const closing = view.state.doc.sliceString(to, to + 1) === '}' ? 1 : 0
-            view.dispatch({ changes: { from, to: to + closing, insert: item.insert }, selection: { anchor: from + (item.cursorOffset ?? item.insert.length) } })
-          },
-        })) }
-      }] }),
+      keymap.of(defaultKeymap),
+      editingConfig.of(props.readOnly ? [] : editingExtensions(latest)),
       EditorView.contentAttributes.of({ 'aria-label': props.ariaLabel, 'aria-multiline': 'true', role: 'textbox', spellcheck: 'false', autocapitalize: 'off' }),
       readonlyConfig.of([EditorState.readOnly.of(Boolean(props.readOnly)), EditorView.editable.of(!props.readOnly)]),
       EditorView.updateListener.of(update => {
@@ -95,10 +106,20 @@ export function SourceEditor(props: SourceEditorProps) {
     if (!view || view.state.doc.toString() === props.value) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: props.value } })
   }, [props.value])
-  useLayoutEffect(() => { viewRef.current?.dispatch({ effects: readonlyConfig.reconfigure([EditorState.readOnly.of(Boolean(props.readOnly)), EditorView.editable.of(!props.readOnly)]) }) }, [props.readOnly])
   useLayoutEffect(() => {
     const view = viewRef.current
     if (!view) return
+    view.dispatch({ effects: readonlyConfig.reconfigure([EditorState.readOnly.of(Boolean(props.readOnly)), EditorView.editable.of(!props.readOnly)]) })
+    if (!props.readOnly && !editingEnabled.current) {
+      view.dispatch({ effects: editingConfig.reconfigure(editingExtensions(latest)) })
+      editingEnabled.current = true
+    }
+  }, [props.readOnly])
+  useLayoutEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    if (props.readOnly && !props.diagnostics?.length && !diagnosed.current) return
+    diagnosed.current = true
     const diagnosedSource = view.state.doc.toString()
     view.dispatch(setDiagnostics(view.state, (props.diagnostics ?? []).filter(item => item.range).map(item => ({
       from: Math.min(item.range!.start, view.state.doc.length), to: Math.min(Math.max(item.range!.start, item.range!.end), view.state.doc.length),
