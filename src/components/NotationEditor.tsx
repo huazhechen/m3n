@@ -1,3 +1,4 @@
+import { createScoreSourceIndex } from '../lib/score-source-index'
 import type { NotationMode } from '../lib/renderer-settings'
 import { EditorSplit } from './EditorSplit'
 import { MOBILE_LAYOUT_QUERY } from '../lib/responsive-layout'
@@ -56,15 +57,8 @@ export function NotationEditor({
   const { analysis, isAnalyzing, error: analysisError, retry: retryAnalysis } = useM3NAnalysis(source, { background: !embedded, suspended: isComposing })
 
   const { interaction: result, invalidMeasureIds } = analysis
-  const cursorXmlId = useMemo(() => {
-    if (analysis.source !== source) return null
-    const containingRange = result.sourceMap.find((item) => (
-      item.sourceStart <= cursorPosition && cursorPosition < item.sourceEnd
-    ))
-    return containingRange?.xmlId ?? result.sourceMap
-      .filter((item) => item.sourceStart < cursorPosition)
-      .at(-1)?.xmlId ?? null
-  }, [analysis.source, source, cursorPosition, result.sourceMap])
+  const sourceIndex = useMemo(() => createScoreSourceIndex(result.sourceMap), [result.sourceMap])
+  const cursorXmlId = analysis.source === source ? sourceIndex.at(cursorPosition)?.xmlId ?? null : null
   const activeXmlId = isCursorHighlightActive ? cursorXmlId : null
 
   const updateCursorPosition = useCallback((position: number) => {
@@ -75,13 +69,13 @@ export function NotationEditor({
 
   const selectScoreNoteInSource = useCallback((xmlId: string) => {
     if (analysis.source !== source) return
-    const mappedRange = result.sourceMap.find((item) => item.xmlId === xmlId)
+    const mappedRange = sourceIndex.byId.get(xmlId)
     const textarea = textareaRef.current
     if (!mappedRange || !textarea) return
 
     textarea.select(mappedRange.sourceStart, mappedRange.sourceEnd, !window.matchMedia(MOBILE_LAYOUT_QUERY).matches)
     updateCursorPosition(mappedRange.sourceEnd)
-  }, [analysis.source, result.sourceMap, source, updateCursorPosition])
+  }, [analysis.source, sourceIndex, source, updateCursorPosition])
 
   const highlightSourceRange = useCallback((xmlId: string | null) => {
     if (analysis.source !== latestSource.current) return
@@ -91,11 +85,11 @@ export function NotationEditor({
     try {
       if (!xmlId) textarea.select(textarea.selection(), undefined, false, { scrollIntoView: false })
       else {
-        const mappedRange = result.sourceMap.find((item) => item.xmlId === xmlId)
+        const mappedRange = sourceIndex.byId.get(xmlId)
         if (mappedRange) textarea.select(mappedRange.sourceStart, mappedRange.sourceEnd, false, { scrollIntoView: false })
       }
     } finally { playbackSelectionRef.current = false }
-  }, [analysis.source, result.sourceMap])
+  }, [analysis.source, sourceIndex])
 
   const formatSource = () => {
     const formatted = formatM3N(source, analysis.source === source ? analysis : undefined)
