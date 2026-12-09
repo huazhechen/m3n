@@ -24,10 +24,18 @@ const shared = scoreLayoutConfig.numbered
 // Projection identity and this map both belong to one measurement task.
 const relationPlans = new WeakMap<StaffPreparation, WeakMap<StaffDocument, ReturnType<typeof prepareSystemRelations>>>()
 function prepareSystemRelations(document: StaffDocument) {
-  const allEvents = document.measures.flatMap(m => [m.melody, m.bass].flat())
+  const endpointsByLane = { melody: new Map<number, StaffEvent>(), bass: new Map<number, StaffEvent>() }
+  for (const measure of document.measures) for (const lane of ['melody', 'bass'] as const) {
+    const endpoints = endpointsByLane[lane]
+    for (const event of measure[lane]) {
+      const position = event.event.sourceStart
+      if (!endpoints.has(position)) endpoints.set(position, event)
+    }
+  }
   const intervals = engravedScoreIntervals(document.score).flatMap(interval => {
-    const start = allEvents.find(e => e.event.sourceStart === interval.start && document.measures.some(m => (interval.staff === 'bass' ? m.bass : m.melody).includes(e)))
-    const end = allEvents.find(e => e.event.sourceStart === interval.endStart && document.measures.some(m => (interval.staff === 'bass' ? m.bass : m.melody).includes(e)))
+    const endpoints = endpointsByLane[interval.staff === 'bass' ? 'bass' : 'melody']
+    const start = interval.start === undefined ? undefined : endpoints.get(interval.start)
+    const end = interval.endStart === undefined ? undefined : endpoints.get(interval.endStart)
     return start && end ? [{ interval, start, end }] : []
   })
   // Build ties from semantic adjacency, including tuplet exits and chords.
