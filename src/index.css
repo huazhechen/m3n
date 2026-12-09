@@ -983,6 +983,12 @@ textarea::selection {
   outline: none;
 }
 
+/* Measure number overlays share the same row and page geometry in both states. */
+.score-paper[data-measure-numbers="false"] [data-m3n-measure-number],
+.score-paper[data-measure-numbers="false"] .mNum {
+  display: none;
+}
+
 .score-paper [data-score-reading-hitarea] {
   fill: transparent !important;
   stroke: none !important;

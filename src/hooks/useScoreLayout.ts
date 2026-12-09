@@ -136,7 +136,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
         const selectedWidth = autoWidthSelectionRef.current
         const autoWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth && (selectedWidth?.scoreDocument !== scoreDocument || selectedWidth.settings !== autoWidthSettings)
         const { message, width } = await renderScoreInto(paper, {
-          scoreDocument, semantics, accessibleText, fontScope, systemCjk, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers, transpose: playbackTranspose,
+          scoreDocument, semantics, accessibleText, fontScope, systemCjk, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers: true, transpose: playbackTranspose,
           sheetClass: 'score-page-sheet', signal: controller.signal,
           onPhase: phase => { if (!controller.signal.aborted) setRenderPhase(phase) },
         })
@@ -164,7 +164,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
     })()
 
     return () => controller.abort()
-  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, accessibleText, measureNumbers, notationMode, playbackTranspose])
+  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, accessibleText, notationMode, playbackTranspose])
 
   useEffect(() => {
     const paper = paperRef.current

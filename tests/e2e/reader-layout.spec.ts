@@ -241,3 +241,23 @@ async function checkZoomReset(page: Page) {
     if (immersive) await page.getByRole('button', { name: '退出沉浸浏览', exact: true }).click()
   }
 }
+
+test('measure numbers toggle in place in both notations', async ({ page }) => {
+  const paper = page.locator('.score-paper')
+  for (const [label, selector] of [['简谱', '[data-m3n-measure-number]'], ['五线谱', 'g.mNum']] as const) {
+    await selectNotationMode(page, label)
+    const number = paper.locator(selector).first()
+    await expect(number).toHaveCount(1)
+    await expect(number).toBeHidden()
+    await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+    const svg = paper.locator('svg').first()
+    await svg.evaluate(element => element.setAttribute('data-layout-sentinel', 'true'))
+    await openScoreSettings(page)
+    const toggle = page.getByRole('switch', { name: '小节号', exact: true })
+    await toggle.click()
+    await expect(number).toBeVisible()
+    await toggle.click()
+    await expect(number).toBeHidden()
+    await expect(svg).toHaveAttribute('data-layout-sentinel', 'true')
+  }
+})
