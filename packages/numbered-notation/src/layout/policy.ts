@@ -1,5 +1,16 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
+/** Reader density changes the allowed width grid and partition proposals only.
+ * Font costs, exact engraving and spacing comfort keep their common scale. */
+export function scoreReadingLayout(compact: boolean) {
+  const { pageWidth, numbered, staff } = scoreLayoutConfig
+  const gap = (tiers: readonly number[]) => compact ? tiers[0]! : tiers.at(-1)!
+  return {
+    widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
+    noteGaps: { numbered: gap(numbered.noteGapCandidates), staff: gap(staff.noteGapCandidates) },
+  }
+}
+
 /** Local clearance follows music size, independent of page stretching. */
 export const scoreAttachmentGap = (_notation: 'numbered' | 'staff' = 'numbered'): number =>
   scoreLayoutConfig.numbered.music / scoreLayoutConfig.page.attachmentGapDivisor

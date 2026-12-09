@@ -63,7 +63,7 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(reading.getByRole('group', { name: '谱式', exact: true }).getByRole('radio')).toHaveCount(3)
   await expect(reading.getByRole('radio', { name: '首调', exact: true })).toBeChecked()
-  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '力度模式', '小节号'])
+  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '紧凑', '屏幕常亮', '力度模式', '小节号'])
   await expect(reading.locator('hr')).toHaveCount(1)
   expect(await reading.locator('a').allTextContents()).toEqual(['编辑', '回到主页'])
   {

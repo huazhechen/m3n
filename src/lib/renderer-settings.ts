@@ -4,6 +4,11 @@ export const PLAYBACK_BPM_KEY = 'm3n:playback-bpm'
 export const METRONOME_ENABLED_KEY = 'm3n:metronome-enabled'
 export const DYNAMICS_ENABLED_KEY = 'm3n:dynamics-enabled'
 export const RENDER_MODE_KEY = 'm3n:render-mode'
+export const COMPACT_LAYOUT_KEY = 'm3n:compact-layout'
+
+export function readCompactLayout(): boolean {
+  try { return localStorage.getItem(COMPACT_LAYOUT_KEY) === '1' } catch { return false }
+}
 
 const widthConfig = scoreLayoutConfig.pageWidth
 export const SCORE_WIDTH_MIN = widthConfig.unit * widthConfig.manualMinimumMultiple

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { CONTINUOUS_READER_WIDTH, scoreWidthMultiple, scoreWidthAtMultiple, clampPlaybackBpm, clampScoreWidth, stepScoreWidth, PLAYBACK_BPM_KEY, readPlaybackBpm, readNotationMode, writeNotationMode } from './renderer-settings'
+import { COMPACT_LAYOUT_KEY, readCompactLayout, CONTINUOUS_READER_WIDTH, scoreWidthMultiple, scoreWidthAtMultiple, clampPlaybackBpm, clampScoreWidth, stepScoreWidth, PLAYBACK_BPM_KEY, readPlaybackBpm, readNotationMode, writeNotationMode, writeRendererSetting } from './renderer-settings'
 
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -9,6 +9,19 @@ beforeEach(() => {
   })
 })
 afterEach(() => vi.unstubAllGlobals())
+
+test('compact reading defaults off and persists an explicit choice', () => {
+  expect(readCompactLayout()).toBe(false)
+  writeRendererSetting(COMPACT_LAYOUT_KEY, 1)
+  expect(readCompactLayout()).toBe(true)
+  writeRendererSetting(COMPACT_LAYOUT_KEY, 0)
+  expect(readCompactLayout()).toBe(false)
+  localStorage.setItem(COMPACT_LAYOUT_KEY, 'invalid')
+  expect(readCompactLayout()).toBe(false)
+  vi.stubGlobal('localStorage', { getItem: () => { throw new Error('unavailable') }, setItem: () => { throw new Error('unavailable') } })
+  expect(readCompactLayout()).toBe(false)
+  expect(() => writeRendererSetting(COMPACT_LAYOUT_KEY, 1)).not.toThrow()
+})
 
 test('manual widths use 10–50 multiples, independently from automatic search', () => {
   expect(CONTINUOUS_READER_WIDTH).toBe(640)

@@ -1,4 +1,4 @@
-export type ScoreControlIconName = 'immersion' | 'exitImmersion' | 'play' | 'pause' | 'metronome' | 'settings' | 'piano' | 'synth' | 'harmonica' | 'guitar' | 'violin' | 'flute' | 'paged' | 'movableDo' | 'fixedDo' | 'measureNumbers' | 'staff' | 'reset' | 'lyrics' | 'sun' | 'dynamics'
+export type ScoreControlIconName = 'immersion' | 'exitImmersion' | 'play' | 'pause' | 'metronome' | 'settings' | 'piano' | 'synth' | 'harmonica' | 'guitar' | 'violin' | 'flute' | 'paged' | 'compact' | 'movableDo' | 'fixedDo' | 'measureNumbers' | 'staff' | 'reset' | 'lyrics' | 'sun' | 'dynamics'
 
 export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
   const shapes = {
@@ -15,6 +15,7 @@ export function ScoreControlIcon({ name }: { name: ScoreControlIconName }) {
     violin: <><path d="m13 9 5-7 2 1-5 7c2 1 2 3 0 4 2 3 0 6-3 7-3 1-7-2-6-5-2-2-1-4 2-4 0-3 2-4 5-3Z" /><path d="m10 17 8-13M3 19 16 3" /></>,
     flute: <><path d="m4 19 15-15 2 2L6 21ZM16 7l2 2M7 16l2 2m0-5 2 2m0-5 2 2m0-5 2 2" /></>,
     paged: <><rect x="3" y="3" width="14" height="17" rx="2" /><path d="M7 7h6M7 11h6M7 15h4M17 7h4v14H7" /></>,
+    compact: <path d="M3 9h18M3 15h18M9 2l3 4 3-4M9 22l3-4 3 4" />,
     staff: <><path d="M2 5h20M2 9h20M2 13h20M2 17h20M2 21h20M15 15V3" /><ellipse cx="12" cy="16" rx="3" ry="2" fill="currentColor" /></>,
     movableDo: <path d="m2 9 3-2v10m-2 0h4M10 9c0-3 5-3 5 0 0 2-5 5-5 8h5M18 7h2a2 2 0 0 1 0 5h-1m1 0a2.5 2.5 0 0 1 0 5h-2" />,
     fixedDo: <path d="M6 4 4 20M12 4l-2 16M2 10l12-2M1 16l12-2m3-5 4-2v10m-2 0h4" />,

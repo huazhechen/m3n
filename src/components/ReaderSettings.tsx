@@ -12,6 +12,8 @@ type Props = LyricsProps & {
   notationMode: NotationMode
   onNotationModeChange: (mode: NotationMode) => void
   paged: boolean
+  compactLayout?: boolean
+  onCompactLayoutChange?: (enabled: boolean) => void
   onPagedChange: (enabled: boolean) => void
   wakeLockControl?: ReactNode
   paginationEnabled?: boolean
@@ -35,6 +37,7 @@ export function ReaderSettings(props: Props) {
       </div>
     </fieldset>
     {props.paginationEnabled !== false && <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="分页" title="分页" aria-checked={props.paged} onClick={() => props.onPagedChange(!props.paged)}><ScoreControlIcon name="paged" /><span className="nav-action-label">分页</span></button>}
+    {props.compactLayout !== undefined && props.onCompactLayoutChange && <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="紧凑" title="优先减少页数" aria-checked={props.compactLayout} onClick={() => props.onCompactLayoutChange?.(!props.compactLayout)}><ScoreControlIcon name="compact" /><span className="nav-action-label">紧凑</span></button>}
     {props.wakeLockControl}
     <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="力度模式" title="按乐谱力度标记播放" aria-checked={props.dynamicsEnabled} onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span className="nav-action-label">力度模式</span></button>
     <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="小节号" title="小节号" aria-checked={props.measureNumbers} onClick={() => props.onMeasureNumbersChange(!props.measureNumbers)}><ScoreControlIcon name="measureNumbers" /><span className="nav-action-label">小节号</span></button>

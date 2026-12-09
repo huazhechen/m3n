@@ -1,5 +1,5 @@
 import { waitForMount } from './page-ready'
-import { openScoreSettings } from './score-settings'
+import { openScoreSettings, selectNotationMode } from './score-settings'
 import { expect, test } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
@@ -25,6 +25,45 @@ test('desktop pages use the available width and wrap in a narrower window', asyn
   await expect.poll(sameRow).toBe(true)
   await page.setViewportSize({ width: 1280, height: 1350 })
   await expect.poll(sameRow).toBe(false)
+})
+
+test('compact reading defaults off, preserves its choice and reselects both notation layouts', async ({ page }) => {
+  await page.goto('/local-pages-1', { waitUntil: 'domcontentloaded' })
+  const paper = page.locator('.score-paper')
+  await waitForMount(page, '.score-paper .score-page-sheet')
+  await expect(paper).toHaveAttribute('data-compact-layout', 'false')
+  await openScoreSettings(page)
+  const toggle = page.getByRole('switch', { name: '紧凑', exact: true })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(paper).toHaveAttribute('data-compact-layout', 'true')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('m3n:compact-layout'))).toBe('1')
+  await page.keyboard.press('Escape')
+  for (const notation of ['五线谱', '首调'] as const) {
+    await selectNotationMode(page, notation)
+    await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+    const svg = paper.locator('.score-page-sheet > svg').first()
+    await expect(svg).toBeVisible()
+    await svg.evaluate(node => node.setAttribute('data-before-density-change', 'true'))
+    await openScoreSettings(page)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(paper.locator('[data-before-density-change]')).toHaveCount(0)
+    await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+    const width = Number(await paper.getAttribute('data-selected-width'))
+    expect(width).toBeGreaterThanOrEqual(540)
+    expect(width).toBeLessThanOrEqual(640)
+    expect(width % 10).toBe(0)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+  }
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.score-paper .score-page-sheet')
+  await expect(paper).toHaveAttribute('data-compact-layout', 'true')
+  await openScoreSettings(page)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
 })
 
 test.describe('viewport pagination', () => {

@@ -18,6 +18,7 @@ export type WidthFailure = { width: number; error: string } & Partial<Record<Exc
 export type WidthCandidate = WidthMeasurement | WidthFailure
 export type WidthSearchStats = {
   strategy: string; requests: number; verifiedWidths: number; skippedWidths: number[]
+  widthRange?: ScoreWidthRange
   preparedWidths?: number; refinedWidths?: number; preparationPilotRows?: number
 }
 export type WidthSearchResult = { candidates: WidthCandidate[]; searchStats: WidthSearchStats }
@@ -28,7 +29,9 @@ export type PreparedWidthCandidate = {
   complete: (policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>; dispose?: () => void
 }
 export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<PreparedWidthCandidate>
+export type ScoreWidthRange = Readonly<{ minimum: number; maximum: number; step: number }>
 export type WidthSearchOptions = {
+  widthRange?: ScoreWidthRange
   signal?: { throwIfAborted(): void }; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
   onBest?: (measurement: WidthMeasurement) => void
   verify?: (width: number, measurement: WidthMeasurement) => MaybePromise<Partial<WidthMeasurement>>
@@ -36,6 +39,18 @@ export type WidthSearchOptions = {
 type PendingWidth = { width: number; plan?: PreparedWidthCandidate; lower: number; refined?: boolean; completed?: boolean }
 
 const config = scoreLayoutConfig.pageWidth
+
+function widthSearchGrid(range?: ScoreWidthRange) {
+  if (!range) return { minimum: widthMinimum, maximum: widthMaximum, step: widthGridStep, coarse: widthCandidates }
+  const { minimum, maximum, step } = range
+  if (![minimum, maximum, step].every(Number.isSafeInteger) || minimum < widthMinimum || maximum > widthMaximum
+    || maximum < minimum || step <= 0 || (maximum - minimum) % step !== 0)
+    throw new Error('Invalid score width search range')
+  const coarseStep = Math.max(1, Math.ceil(widthStep / step)) * step
+  return { minimum, maximum, step,
+    coarse: Array.from({ length: Math.floor((maximum - minimum) / coarseStep) + 1 }, (_, index) => minimum + index * coarseStep) }
+}
+type WidthGrid = ReturnType<typeof widthSearchGrid>
 
 /** Width is the only engraving variable; all candidates use the web defaults. */
 export const widthMinimum = config.minimum, widthMaximum = config.maximum, widthStep = config.coarseStep
@@ -62,10 +77,11 @@ export function chooseBestWidth(candidates: WidthCandidate[]) {
   return candidates.filter(isSafeWidthMeasurement).sort(compareWidthMeasurements)[0] ?? null
 }
 
-/** Cover every 5px interval unless an exact bound proves it cannot win. */
-export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate, onBest }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+/** Cover every interval of the selected grid unless an exact bound proves it cannot win. */
+export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy, prepareCandidate, onBest, widthRange }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+  const grid = widthSearchGrid(widthRange)
   if (prepareCandidate && prune && !verify && candidatePolicy === exactScoreWidthPolicy)
-    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure, onBest })
+    return probePreparedWidths(prepareCandidate, { signal, candidatePolicy, measure, onBest, grid, widthRange })
   const candidates: WidthCandidate[] = []
   const skippedWidths: number[] = []
   let requests = 0
@@ -103,21 +119,21 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
   // Find a strong incumbent at 40px intervals before filling the original
   // 20px grid. A local interval cannot justify discarding other coarse levels.
   const coarseOrder = prune && !verify
-    ? [...widthCandidates.filter((_, index) => index % 2 === 0), ...widthCandidates.filter((_, index) => index % 2 === 1)]
-    : widthCandidates
+    ? [...grid.coarse.filter((_, index) => index % 2 === 0), ...grid.coarse.filter((_, index) => index % 2 === 1)]
+    : grid.coarse
   for (const width of coarseOrder) await consider(width)
   // A break can improve abruptly in any interval, including when every coarse
   // candidate failed. Always cover the entire grid for both notations.
   const measured = new Set([...candidates.map(candidate => candidate.width), ...skippedWidths])
-  for (let width = widthMinimum; width <= widthMaximum; width += widthGridStep)
+  for (let width = grid.minimum; width <= grid.maximum; width += grid.step)
     if (!measured.has(width)) await consider(width)
   return { candidates, searchStats: { strategy: widthSearchStrategy, requests,
-    verifiedWidths, skippedWidths } }
+    verifiedWidths, skippedWidths, ...(widthRange ? { widthRange } : {}) } }
 }
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
  * Heuristics choose order only; every omitted width needs its own proof. */
-async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure, onBest }: { signal?: { throwIfAborted(): void }; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth; onBest?: WidthSearchOptions['onBest'] }): Promise<WidthSearchResult> {
+async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, candidatePolicy, measure, onBest, grid, widthRange }: { signal?: { throwIfAborted(): void }; candidatePolicy: ScoreWidthCandidatePolicy; measure: MeasureWidth; onBest?: WidthSearchOptions['onBest']; grid: WidthGrid; widthRange?: ScoreWidthRange }): Promise<WidthSearchResult> {
   const pending: PendingWidth[] = [], candidates: WidthCandidate[] = [], skippedWidths: number[] = []
   let best: WidthMeasurement | null = null, requests = 0
   const bound = () => best ? { width: best.width, quality: scoreWidthQuality(best) } : undefined
@@ -154,7 +170,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
     }
   }
   try {
-    for (let width = widthMinimum; width <= widthMaximum; width += widthGridStep) {
+    for (let width = grid.minimum; width <= grid.maximum; width += grid.step) {
       signal?.throwIfAborted()
       if (widthCannotWin(width, best)) { skippedWidths.push(width); continue }
       let plan
@@ -169,9 +185,9 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       pending.push(item)
       // Long plans amortize global preparation. Short plans keep the usual
       // eager order and reuse the minimum-width plan already prepared here.
-      if (width === widthMinimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
-        const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === widthMinimum
-          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy, onBest })
+      if (width === grid.minimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
+        const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === grid.minimum
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy, onBest, widthRange })
         return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {
@@ -205,6 +221,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
     }
     return { candidates, searchStats: { strategy: widthSearchStrategy, requests,
       verifiedWidths: 0, skippedWidths,
+      ...(widthRange ? { widthRange } : {}),
       preparedWidths: pending.length, refinedWidths: pending.filter(item => item.refined).length, preparationPilotRows: 32 } }
   } finally { for (const item of pending) item.plan?.dispose?.() }
 }

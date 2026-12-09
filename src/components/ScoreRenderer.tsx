@@ -5,7 +5,7 @@ import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { scoreDisplayDocument } from '../lib/score-display-document'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { CONTINUOUS_READER_WIDTH, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_WIDTH, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
@@ -84,6 +84,7 @@ export function ScoreRenderer({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { accessibleText, zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
+    compactLayout, setCompactLayout,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
     paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
@@ -129,6 +130,8 @@ export function ScoreRenderer({
         bpm={playbackBpm}
         width={renderWidth}
         paged={renderMode === 'paged'}
+        compactLayout={compactLayout}
+        onCompactLayoutChange={enabled => { setCompactLayout(enabled); writeRendererSetting(COMPACT_LAYOUT_KEY, enabled ? 1 : 0) }}
         onPagedChange={paged => {
           if (editorMode) return
           const mode = paged ? 'paged' : 'continuous'
@@ -170,6 +173,7 @@ export function ScoreRenderer({
         data-reader-layout={fitPagedToViewport && !compact && !previewWidth || undefined}
         style={fitPagedToViewport ? { '--reader-continuous-width': `${CONTINUOUS_READER_WIDTH}px` } as CSSProperties : undefined}
         data-render-mode={renderMode}
+        data-compact-layout={compactLayout}
         data-measure-numbers={measureNumbers}
         data-show-lyrics={showLyrics}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}

@@ -194,6 +194,7 @@ const pageWidth = {
   maximum: 720,
   gridStep: 5,
   coarseStep: 20,
+  readingStep: 10,
   middle: 640,
   default: 720,
   // 页面手动滑条范围，独立于自动搜索范围。

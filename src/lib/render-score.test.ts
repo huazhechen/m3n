@@ -6,7 +6,7 @@ import { renderScoreInto, renderScoreImage, type RenderPhase, type ScoreRenderIn
 
 const { numberedQuality, measuredNumbered, measuredStaff } = vi.hoisted(() => ({ numberedQuality: vi.fn(), measuredNumbered: vi.fn(), measuredStaff: vi.fn() }))
 const { prepareFonts, createScore, prepareNumbered } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn(), prepareNumbered: vi.fn() }))
-const { staffPageCount, staffLayoutInfo, prepareStaffTask, staffTaskUses, prepareStaff } = vi.hoisted(() => ({ staffPageCount: vi.fn(), staffLayoutInfo: vi.fn(), prepareStaffTask: vi.fn(async () => ({})), staffTaskUses: vi.fn(), prepareStaff: vi.fn() }))
+const { staffPageCount, staffLayoutInfo, prepareStaffTask, staffTaskUses, prepareStaff } = vi.hoisted(() => ({ staffPageCount: vi.fn(), staffLayoutInfo: vi.fn(), prepareStaffTask: vi.fn(async (..._args: unknown[]) => ({})), staffTaskUses: vi.fn(), prepareStaff: vi.fn() }))
 vi.mock('@m3n/score-renderer/staff', () => ({
   prepareStaffMeasurementTask: prepareStaffTask,
   prepareStaffScore: prepareStaff,
@@ -119,7 +119,7 @@ vi.mock('@m3n/score-renderer/staff-measurement', () => {
     complete: (candidatePolicy: unknown) => adapter.measureStaffWidth(document, width, settings, signal, { ...options, candidatePolicy }) }) }
 })
 
-async function renderMeasuredWidth(notationMode: 'movable' | 'staff', scoreDocument: ScoreDocument, options: Pick<ScoreRenderInput, 'pageMargin' | 'signal'> = {}) {
+async function renderMeasuredWidth(notationMode: 'movable' | 'staff', scoreDocument: ScoreDocument, options: Pick<ScoreRenderInput, 'pageMargin' | 'signal' | 'compactLayout'> = {}) {
   createScore.mockReturnValue({ renderResult: () => ({ pages: [], diagnostics: [] }) })
   prepareStaff.mockResolvedValue(() => [])
   const target = document.createElement('div')
@@ -127,6 +127,38 @@ async function renderMeasuredWidth(notationMode: 'movable' | 'staff', scoreDocum
   expect(target.dataset.selectedWidth).toBe(String(width))
   return width
 }
+
+describe.each(['movable', 'staff'] as const)('%s reader density', notationMode => {
+  afterEach(() => { prepareStaffTask.mockClear(); staffTaskUses.mockClear() })
+  it.each([false, true])('restricts every candidate to the selected width grid, compact=%s', async compactLayout => {
+    numberedQuality.mockReset().mockImplementation((_document, { width }) => ({ pageCount: 1, totalCost: width === 710 ? 1 : 100 }))
+    staffPageCount.mockReset().mockReturnValue(1)
+    staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: width === 710 ? 1 : 100, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
+    staffTaskUses.mockClear()
+    const selected = await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout })
+    expect(selected).toBe(compactLayout ? 710 : 540)
+    if (notationMode === 'movable') {
+      expect(numberedQuality.mock.calls).toHaveLength(compactLayout ? 19 : 11)
+      expect(numberedQuality.mock.calls.every(([, settings]) => settings.lineBreakMinimumNoteGap === (compactLayout ? 8 : 16))).toBe(true)
+    } else {
+      expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
+      const settings = prepareStaffTask.mock.lastCall?.[1] as { lineBreakMinimumNoteGap: number }
+      expect(settings.lineBreakMinimumNoteGap).toBe(compactLayout ? .8 : 2.4)
+    }
+  })
+
+  it.each([false, true])('passes the selected spacing to PNG, compact=%s', async compactLayout => {
+    const { parseM3NDocument } = await import('@m3n/notation')
+    const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 |||')
+    prepareFonts.mockResolvedValue(undefined)
+    const render = vi.fn((_settings: Record<string, unknown>) => ['<svg></svg>'])
+    createScore.mockReset().mockReturnValue({ render })
+    prepareStaff.mockReset().mockReturnValue(() => [])
+    await renderScoreImage(score, { width: 600, paged: false, notationMode, compactLayout }, new AbortController().signal)
+    const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
+    expect(settings).toMatchObject({ width: 600, lineBreakMinimumNoteGap: notationMode === 'staff' ? compactLayout ? .8 : 2.4 : compactLayout ? 8 : 16 })
+  })
+})
 
 describe('numbered automatic width margins', () => {
   it.each([undefined, 0, 32])('uses the display margin %s for every layout pass', async margin => {
