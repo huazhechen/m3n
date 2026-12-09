@@ -59,6 +59,7 @@ async function selectScoreLayout<Prepared>(adapter: {
     return adapter.measure(width, policy, onPrepared)
   }, {
     pageCostWeight: compactLayout === undefined ? 1 : scoreReadingLayout(compactLayout).pageCostWeight,
+    fontCostRange: compactLayout === undefined ? undefined : scoreReadingLayout(compactLayout).widthRange,
     widthRange: compactLayout === undefined ? undefined : scoreReadingLayout(compactLayout).widthRange,
     signal, onBest: () => { winner = current }, prune: true, candidatePolicy: exactScoreWidthPolicy,
     prepareCandidate: async (width, policy) => {

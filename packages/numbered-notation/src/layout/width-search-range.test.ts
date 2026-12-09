@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scorePageCost } from './quality.js'
+import { scoreNumberedFontCost, scorePageCost } from './quality.js'
 import { withScoreWidthCandidatePolicy, scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreReadingLayout } from './policy.js'
 import { exactScoreWidthPolicy, selectBestWidth, type WidthMeasurement } from './width-search.mjs'
@@ -86,3 +86,34 @@ it.each([-1, NaN, Infinity])('rejects invalid page weights before measurement: %
   await expect(selectBestWidth(() => { throw new Error('Unexpected measurement') }, { pageCostWeight }))
     .rejects.toThrow('Invalid score page cost weight')
 })
+
+it.each([undefined, 8, 64])('keeps per-mode font scoring and pruning equal to exhaustive search, rows=%s', async rowCount => {
+  await Promise.all([false, true].map(async compact => {
+    const { widthRange, pageCostWeight } = scoreReadingLayout(compact)
+    const run = (prune: boolean) => selectBestWidth(async (width, policy) => {
+      await Promise.resolve()
+      return withScoreWidthCandidatePolicy(policy, () => ({ width, rows: 8, pageCount: 1, outside: [], overlaps: [],
+        totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) }))
+    }, { widthRange, pageCostWeight, fontCostRange: widthRange, prune, candidatePolicy: exactScoreWidthPolicy,
+      prepareCandidate: rowCount === undefined ? undefined : (width, policy) => ({ rowCount,
+        lowerBound: () => scoreNumberedFontCost(width, policy?.fontCostRange),
+        complete: async completionPolicy => {
+          await Promise.resolve()
+          return withScoreWidthCandidatePolicy(completionPolicy, () => ({ width, rows: 8, pageCount: 1, outside: [], overlaps: [],
+            totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) }))
+        },
+      }),
+    })
+    const exact = await run(false), pruned = await run(true)
+    expect(pruned.best).toEqual(exact.best)
+    expect(pruned.best.width).toBe(compact ? 600 : 540)
+  }))
+  expect(scoreWidthPolicyState()).toBe(exactScoreWidthPolicy)
+})
+
+it.each([{ minimum: 540, maximum: 540 }, { minimum: 640, maximum: 540 }, { minimum: NaN, maximum: 640 }])(
+  'rejects invalid font normalization ranges: %j', async fontCostRange => {
+    await expect(selectBestWidth(() => { throw new Error('Unexpected measurement') }, { fontCostRange }))
+      .rejects.toThrow('Invalid score font cost range')
+  },
+)

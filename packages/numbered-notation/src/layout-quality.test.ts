@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { scoreReadingLayout } from './layout/policy.js'
+import { scoreWidthPolicyState, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { scoreLineQuality } from './layout/quality.js'
 
 it('distinguishes uniformly loose lines from equally uniform readable lines', () => {
@@ -141,4 +143,17 @@ it('continues the quadratic crowding curve below the tightest tier', async () =>
       expect(Number.isFinite(result.spacingCost)).toBe(true)
     })
   }
+})
+
+it.each([false, true])('normalizes font cost within its reading mode and restores the caller, compact=%s', async compact => {
+  const { scoreNumberedFontCost: cost } = await import('./layout/quality.js')
+  const prior = scoreWidthPolicyState(), fontCostRange = scoreReadingLayout(compact).widthRange
+  withScoreWidthCandidatePolicy({ fontCostRange }, () => {
+    expect(cost(540)).toBe(0)
+    expect(cost(fontCostRange.maximum)).toBe(1)
+    expect(cost(600)).toBeCloseTo(compact ? 1 / 9 : .36, 12)
+    expect(cost(720)).toBeCloseTo(compact ? 1 : 3.24, 12)
+  })
+  expect(scoreWidthPolicyState()).toBe(prior)
+  expect(cost(720)).toBe(1)
 })

@@ -1,5 +1,5 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
-import { scoreWidthPolicyState } from './width-candidate-policy.js'
+import { scoreWidthPolicyState, type ScoreFontCostRange } from './width-candidate-policy.js'
 import { scoreNumbersEqual } from './row-geometry-cache.js'
 
 /** Dimensionless horizontal quality shared by both notation engines. */
@@ -15,9 +15,10 @@ export function scoreLineQuality(densities: readonly number[], lastLineSlack: nu
   return { meanLineDensity: mean, lineDensityVariation: variation, lastLineSlack, lineStretchPenalty }
 }
 
-/** Readability loss grows from zero at the largest font to 1 at the smallest. */
-export function scoreNumberedFontCost(width: number) {
-  const config = scoreLayoutConfig.pageWidth
+/** Readability loss is normalized within the current reading mode range.
+ * Generic callers retain the complete default range; the curve is not capped. */
+export function scoreNumberedFontCost(width: number, range: ScoreFontCostRange | undefined = scoreWidthPolicyState().fontCostRange) {
+  const config = range ?? scoreLayoutConfig.pageWidth
   const minimum = config.minimum, maximum = config.maximum
   return Math.max(0, (width - minimum) / (maximum - minimum)) ** 2
 }

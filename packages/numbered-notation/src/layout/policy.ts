@@ -1,7 +1,8 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
 /** Reader density selects width/partition proposals and a hard lyric clearance.
- * Font costs, exact engraving and spacing comfort keep their common scale. */
+ * Font cost normalization follows the selected width range.
+ * Exact engraving and spacing comfort keep their common scale. */
 export function scoreReadingLayout(compact: boolean) {
   const { pageWidth, numbered, staff, lyrics } = scoreLayoutConfig
   const gap = (tiers: readonly number[]) => compact ? tiers[0]! : tiers.at(-1)!

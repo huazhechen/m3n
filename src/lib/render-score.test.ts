@@ -143,6 +143,8 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
       expect(numberedQuality.mock.calls.every(([, settings]) => settings.minimumLyricGap === (compactLayout ? 2 : 4))).toBe(true)
     } else {
       expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
+      expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
+        && policy.fontCostRange.maximum === (compactLayout ? 720 : 640))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { lineBreakMinimumNoteGap: number; minimumLyricGap: number }
       expect(settings.lineBreakMinimumNoteGap).toBe(compactLayout ? .8 : 2.4)
       expect(settings.minimumLyricGap).toBe(compactLayout ? 2 : 4)
