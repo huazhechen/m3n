@@ -61,7 +61,10 @@ if (emitOnly) {
     projects.push(fileURLToPath(new URL('../tsconfig.json', import.meta.url)))
     host.getParsedCommandLine = path => {
       const config = parse(path)
-      if (config && packageProjects.has(path)) config.options.emitDeclarationOnly = true
+      if (config && packageProjects.has(path)) {
+        config.options.emitDeclarationOnly = true
+        config.options.declarationMap = false
+      }
       return config
     }
   }

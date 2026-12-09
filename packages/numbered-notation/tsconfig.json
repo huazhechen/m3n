@@ -11,6 +11,7 @@
     "src/**/*.mts"
   ],
   "exclude": [
-    "src/**/*.test.ts"
+    "src/**/*.test.ts",
+    "src/font-data.ts"
   ]
 }

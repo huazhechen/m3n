@@ -48,6 +48,7 @@ const toolFiles = () => readdirSync(resolve(root, 'tools')).filter(file => /\.te
   && !separateToolTests.some(name => file === `${name}.test.mjs`)).sort().map(file => `tools/${file}`)
 const toolChecks = () => nodeTests(toolFiles())
 const unitChecks = () => run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run',
+  ...(mode === 'full' || mode === 'non-e2e' ? ['--maxWorkers=6'] : []),
   '--reporter=dot', '--reporter=json', '--outputFile=.tmp/vitest-timing.json'])
 async function offlineChecks() {
   await npm('build:packages')
