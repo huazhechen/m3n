@@ -5,24 +5,22 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { buildBrowserTestBundle } from './lib/browser-test-bundle.mjs'
-import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 import { scorebookBrowserEntry } from './lib/scorebook-browser-entry.mjs'
 
 test('scorebook uses identical web pages, source equal-measures, credits and bass; A4 only scales the SVG', async () => {
   const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'm3n-scorebook-'))
-  const fontAssets = browserTestFontAssets(root)
   let page
   try {
     const entry = join(temp, 'entry.mjs')
     writeFileSync(entry, scorebookBrowserEntry(root))
     await buildBrowserTestBundle({ root, entry, outDir: join(temp, 'bundle') })
     page = await newBrowserTestPage()
-    await page.route('**/*', async route => await fontAssets.fulfill(route) ? undefined : new URL(route.request().url()).pathname === '/bundle.js'
+    await page.route('**/*', async route => new URL(route.request().url()).pathname === '/bundle.js'
       ? route.fulfill({ path: join(temp, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' })
       : route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><style>body{margin:0}</style><div id="scratch"></div><div id="web"></div>' }))
     await page.goto('http://scorebook.local/')
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
-    await fontAssets.prepareBookFont(page)
+    await page.evaluate(() => window.scorebook.prepare())
     const source = '{title="统一排版"}{composer="测试作者"}{equal-measures=true}{2/4}\nN: ||: 1 2 |\nB: 1d 2d |\nL1: 甲乙\nL2: 戊己\n---V1\nN: 3 4 :||\nB: 3d 4d |\nL: 丙丁\n---V2\nN: (5 6) 7 |||\nB: 3d 4d |\nL: 庚辛壬'
     for (const width of [640]) {
       const result = await page.evaluate(async ({ source, width }) => {
@@ -156,7 +154,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     await page.reload()
     await page.requestGC()
     await page.addScriptTag({ url: 'http://scorebook.local/bundle.js' })
-    await fontAssets.prepareBookFont(page)
+    await page.evaluate(() => window.scorebook.prepare())
     const bookSources = [
       '{title="春天"}{4/4}\nN: {inst}' + '1 2 3 4 | '.repeat(8) + '{/}1^^ |||',
       '{title="秋天"}{4/4}\nN: 1 2 3 4 | ||: 5 6 7 1e :|| 1^^ |||',

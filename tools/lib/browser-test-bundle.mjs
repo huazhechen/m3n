@@ -37,14 +37,10 @@ if (process.argv[2] === '--worker') {
   try {
     let input = ''
     for await (const chunk of process.stdin) input += chunk
-    const { root, entry, outDir } = JSON.parse(input)
+    const { entry, outDir } = JSON.parse(input)
     const { build } = await import('vite')
-    const { join } = await import('node:path')
-    const { mkdirSync } = await import('node:fs')
-    const { browserTestFontAssets } = await import('./browser-test-font-assets.mjs')
     mkdirSync(outDir, { recursive: true })
-    const plugins = [browserTestFontAssets(root).plugin]
-    await build({ plugins, configFile: false, logLevel: 'error', define: { 'import.meta.url': JSON.stringify('http://scorebook.local/bundle.js') },
+    await build({ configFile: false, logLevel: 'error', define: { 'import.meta.url': JSON.stringify('http://scorebook.local/bundle.js') },
       build: { emptyOutDir: false, minify: false, outDir, lib: { entry, name: 'scorebook', formats: ['iife'], fileName: () => 'bundle.js' } } })
     process.exit(0)
   } catch (error) { console.error(error); process.exit(1) }

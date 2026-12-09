@@ -23,7 +23,7 @@ writeFileSync(join(bundle, 'entry.ts'), staffMode
 // Package exports resolve dist/. Always rebuild before bundling so a source
 // change cannot silently benchmark an outdated implementation.
 execFileSync('npm', ['run', 'build:packages'], { cwd: root, stdio: 'inherit' })
-const bundleFlags = ['--external-fonts', '--minify'].filter(flag => process.argv.includes(flag))
+const bundleFlags = ['--minify'].filter(flag => process.argv.includes(flag))
 execFileSync(process.execPath, [join(root, 'tools/build-numbered-audit-bundle.mjs'), bundle, ...bundleFlags], { stdio: 'inherit' })
 const scores = ['scores', 'works', 'examples'].flatMap(scope => readdirSync(join(sourceRoot, scope))
   .filter(file => file.endsWith('.m3n')).sort().map(file => `${scope}/${file}`))
@@ -74,11 +74,6 @@ const openBrowser=async()=>{
   await page.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><html style="font-synthesis:none"><body></body></html>' })
-    if (path.startsWith('/audit-assets/')) {
-      const asset = join(bundle, 'bundle', path.slice(1))
-      if (!existsSync(asset)) return route.abort()
-      return route.fulfill({ path: asset, contentType: path.endsWith('.woff2') ? 'font/woff2' : 'font/ttf' })
-    }
     return route.fulfill({ path: join(bundle, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' })
   })
   await page.goto(origin)

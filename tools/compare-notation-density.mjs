@@ -1,5 +1,4 @@
 import { densityCases, densityRegressionFailures } from './lib/density-regression.mjs'
-import { browserTestFontAssets } from './lib/browser-test-font-assets.mjs'
 import { browserPages } from './lib/browser-pages.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
@@ -22,11 +21,9 @@ if (!regression && !process.argv.includes('--bundle-only') && !process.argv.incl
   throw new Error('Choose --regression for synthetic checks, or --scores/--all for a manual catalog audit')
 }
 const origin = 'http://notation-density.local'
-// Share real binary font assets with the browser measurement and export paths.
-const fonts = browserTestFontAssets(root, { origin })
 if (process.argv.includes('--bundle-only')) {
   const { build } = await import('vite')
-  await build({ plugins: [fonts.plugin], configFile: false, logLevel: 'error', base: '/',
+  await build({ configFile: false, logLevel: 'error', base: '/',
     define: { 'import.meta.url': JSON.stringify(`${origin}/bundle.js`) },
     build: { outDir: join(output, 'bundle'), emptyOutDir: true, minify: false,
       lib: { entry: join(root, 'tools/notation-density-layout.mjs'), name: 'notationDensity', formats: ['iife'], fileName: () => 'bundle.js' } } })
@@ -75,7 +72,6 @@ if (process.argv.includes('--bundle-only')) {
   const batches = regression ? [inputs] : inputs.map(input => [input])
   for await (const { input: batch, page } of browserPages(batches)) {
     await page.route(`${origin}/**`, async route => {
-      if (await fonts.fulfill(route)) return
       if (new URL(route.request().url()).pathname === '/') {
         await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html lang="zh-CN" style="font-synthesis:none"><body></body></html>' })
       } else await route.fulfill({ path: join(output, 'bundle/bundle.js'), contentType: 'application/javascript' })

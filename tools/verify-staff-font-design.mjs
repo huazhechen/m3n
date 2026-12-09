@@ -25,7 +25,7 @@ export async function parity(source) {
     outside: audit.outside, overlaps: audit.overlaps }
 }
 `)
-execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', output, '--external-fonts', '--minify'], { stdio: 'inherit' })
+execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', output, '--minify'], { stdio: 'inherit' })
 const fixtures = ['src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n', 'src/scores/turkish_march_01.m3n', 'tools/fixtures/grand-staff-density.m3n', 'src/scores/hong_he_gu_01.m3n', 'src/scores/tu_ran_hao_xiang_ni_01.m3n']
 const report = { complete: false, entries: [] }
 const save = () => writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n')
@@ -40,7 +40,6 @@ for (const engine of ['chromium', 'webkit']) {
         await page.route(origin + '/**', route => {
           const path = new URL(route.request().url()).pathname
           if (path === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><html style="font-synthesis:none"><body></body></html>' })
-          if (path.startsWith('/audit-assets/')) return route.fulfill({ path: join(output, 'bundle', path), contentType: 'font/ttf' })
           throw new Error(`Unexpected request: ${path}`)
         })
         await page.goto(origin)
