@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { NumberedNotationScore } from '@m3n/numbered-notation'
 import { NativePlaybackScore } from '@m3n/score-renderer/playback'
-import { queryPlaybackElements } from './score-playback-elements'
+import { scoreElementIndex } from './score-elements'
 
 describe('tuplet playback notes and lyrics', () => {
   it('selects only the sounding subdivision and current verse through repeats and rests', async () => {
@@ -17,7 +17,7 @@ describe('tuplet playback notes and lyrics', () => {
     ] as const) {
       const active = playback.elementsAtTime(time)[0]!
       expect(active).toMatchObject({ tupletSlot: slot, rendition: verse })
-      const elements = queryPlaybackElements(paper, active.xmlId, active.rendition, active.tupletSlot)
+      const elements = scoreElementIndex(paper).elements(active.xmlId, active.rendition, active.tupletSlot)
       const notes = elements.filter(element => element.matches('g.note'))
       expect(notes).toHaveLength(1)
       expect(notes[0]!.getAttribute('data-m3n-tuplet-slot')).toBe(String(slot))
@@ -25,13 +25,13 @@ describe('tuplet playback notes and lyrics', () => {
     }
     const ordinary = playback.elementsAtTime(500)[0]!
     expect(ordinary.tupletSlot).toBeUndefined()
-    expect(queryPlaybackElements(paper, ordinary.xmlId, ordinary.rendition).some(element => element.textContent === '秋')).toBe(true)
+    expect(scoreElementIndex(paper).elements(ordinary.xmlId, ordinary.rendition).some(element => element.textContent === '秋')).toBe(true)
     playback.destroy()
   })
   it('excludes a staff tuplet parent so its descendants cannot all inherit playback color', () => {
     const paper = document.createElement('div')
     paper.innerHTML = '<svg><g data-m3n-id="m3n-e-1" class="tuplet"><g class="note" data-m3n-id="m3n-e-1" data-m3n-tuplet-slot="0"></g><g class="note" data-m3n-id="m3n-e-1" data-m3n-tuplet-slot="1"></g></g><g class="verse" data-m3n-id="m3n-e-1" data-m3n-tuplet-slot="1" data-m3n-rendition="1">春</g></svg>'
-    const elements = queryPlaybackElements(paper, 'm3n-e-1', 1, 1)
+    const elements = scoreElementIndex(paper).elements('m3n-e-1', 1, 1)
     expect(elements).toHaveLength(2)
     expect(elements.some(element => element.matches('.tuplet'))).toBe(false)
     expect(elements.some(element => element.textContent === '春')).toBe(true)
@@ -43,7 +43,7 @@ it('cycles only lyric rows when an unnumbered note contains visible music text',
   const paper = document.createElement('div')
   paper.innerHTML = '<svg><g class="note" data-m3n-id="note"><text>3</text></g><text data-m3n-id="note" data-m3n-role="lyric" data-m3n-rendition="1" data-m3n-passes="1">人</text><text data-m3n-id="note" data-m3n-role="lyric" data-m3n-rendition="2" data-m3n-passes="2">心</text></svg>'
   for (const [pass, lyric] of [[3, '人'], [4, '心']] as const) {
-    const selected = queryPlaybackElements(paper, 'note', pass)
+    const selected = scoreElementIndex(paper).elements('note', pass)
     expect(selected.filter(node => node.matches('[data-m3n-role="lyric"]')).map(node => node.textContent)).toEqual([lyric])
     expect(selected.some(node => node.matches('g.note'))).toBe(true)
   }

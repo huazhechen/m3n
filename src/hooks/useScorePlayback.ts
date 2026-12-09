@@ -5,7 +5,7 @@ import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-rendere
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { usePlaybackTone } from './usePlaybackTone'
 import { ScorePlaybackSession, type PlaybackConfiguration } from '../lib/score-playback-session'
-import { indexPlaybackElements } from '../lib/score-playback-elements'
+import { scoreElementIndex } from '../lib/score-elements'
 import { usePlaybackFollow } from './usePlaybackFollow'
 import { addMeasureHighlight, drawStartupBeat } from '../lib/score-measure-highlight'
 import { measureSeekProgress } from '../lib/score-measure-click'
@@ -36,7 +36,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const playbackProgressRef = useRef(0)
   const measureSeekTimeRef = useRef<number | null>(null)
   const restorePlaybackHighlightRef = useRef<() => void>(() => undefined)
-  const playbackIndexRef = useRef<ReturnType<typeof indexPlaybackElements> | null>(null)
   const sourceIds = useMemo(() => new Set(sourceMap.map(range => range.xmlId)), [sourceMap])
   const highlightedElementsRef = useRef(new Set<Element>())
   const startupPositionRef = useRef(0)
@@ -173,8 +172,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       ? selectedTime : seconds * 1000
     const timedElements = sessionRef.current?.score?.elementsAtTime(milliseconds) ?? []
     const paper = paperRef.current
-    if (paper !== playbackIndexRef.current?.paper) playbackIndexRef.current = paper ? indexPlaybackElements(paper) : null
-    const index = playbackIndexRef.current
+    const index = paper ? scoreElementIndex(paper) : null
     const elements = new Set(timedElements.flatMap(({ xmlId, rendition, tupletSlot }) => index?.elements(xmlId, rendition, tupletSlot) ?? []))
     const orderIndex = timedElements.find(element => element.orderIndex !== undefined)?.orderIndex
     if (orderIndex !== undefined) for (const element of index?.orders.get(orderIndex) ?? []) elements.add(element)
@@ -361,7 +359,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
 
   const restoreAfterLayoutRef = useRef<() => void>(() => undefined)
   restoreAfterLayoutRef.current = () => {
-    playbackIndexRef.current = null
     const startupBeat = startupBeatRef.current
     restorePlaybackHighlightRef.current()
     startupBeatRef.current = startupBeat

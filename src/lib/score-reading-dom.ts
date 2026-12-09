@@ -1,3 +1,4 @@
+import { engravedMeasureId, invalidateScoreElementIndex, scoreElementIndex } from './score-elements'
 import { addMeasureHighlight } from './score-measure-highlight'
 import type { AccessibleScore } from './score-accessibility'
 import type { ScoreDocument } from '@m3n/notation'
@@ -14,10 +15,10 @@ const readingState = (paper: HTMLElement) => {
 
 function resolvePosition(paper: HTMLElement, position?: ReadingPosition) {
   if (!position) return null
-  const notes = [...paper.querySelectorAll<SVGGElement>('[data-reading-event]')]
-  return notes.find(note => note.dataset.readingEvent === position.eventId)
-    ?? notes.find(note => position.sourceId && note.dataset.readingSource === position.sourceId)
-    ?? [...paper.querySelectorAll<SVGGElement>('[data-reading-measure]')].find(measure => measure.dataset.readingMeasure === position.measureId)
+  const { readingEvents, readingSources, readingMeasures } = scoreElementIndex(paper)
+  return (position.eventId ? readingEvents.get(position.eventId) : undefined)
+    ?? (position.sourceId ? readingSources.get(position.sourceId) : undefined)
+    ?? readingMeasures.get(position.measureId)
     ?? null
 }
 
@@ -69,6 +70,7 @@ export function preserveScoreReading(paper: HTMLElement, score: ScoreDocument) {
 
 /** Native SVG titles name the actual music geometry, without painting text. */
 export function attachScoreReading(paper: HTMLElement, text: AccessibleScore) {
+  invalidateScoreElementIndex(paper)
   const measures = new Map(text.measures.map(measure => [measure.id, measure]))
   for (const [page, svg] of [...paper.querySelectorAll('svg')].entries()) {
     const exposed = new Set<Element>([svg])
@@ -95,7 +97,7 @@ export function attachScoreReading(paper: HTMLElement, text: AccessibleScore) {
         area.setAttribute('fill', 'transparent')
         area.setAttribute('pointer-events', 'all')
       }
-      const id = group.getAttribute('data-m3n-measure-id') ?? group.id.replace(/(?:-s\d+|-fragment-\d+)$/, '')
+      const id = engravedMeasureId(group)
       const measure = measures.get(id)
       if (!measure) continue
       name(group, measure.label, 'group')
@@ -132,10 +134,10 @@ export function attachScoreReading(paper: HTMLElement, text: AccessibleScore) {
 }
 
 export function focusScoreMeasure(paper: HTMLElement | null, id: string) {
-  const measure = [...paper?.querySelectorAll<SVGGElement>('[data-reading-measure]') ?? []]
-    .find(element => element.dataset.readingMeasure === id)
+  if (!paper) return
+  const measure = scoreElementIndex(paper).readingMeasures.get(id)
   if (!measure) return
-  rememberScorePosition(paper!, measure)
+  rememberScorePosition(paper, measure)
   measure.scrollIntoView({ block: 'center', inline: 'nearest' })
   measure.focus({ preventScroll: true })
 }

@@ -1,12 +1,3 @@
-export function queryPlaybackElements(paper: HTMLElement | null, xmlId: string, rendition: number, tupletSlot?: number): Element[] {
-  if (!paper) return []
-  const grouped = [...paper.querySelectorAll(`[data-m3n-id="${xmlId}"]`)]
-    .filter(element => tupletSlot === undefined || element.getAttribute('data-m3n-tuplet-slot') === String(tupletSlot))
-  if (grouped.length === 0 && tupletSlot !== undefined) return []
-  if (grouped.length === 0) return [paper.querySelector(`#${xmlId}`)].filter(Boolean) as Element[]
-  return selectRendition(grouped, rendition)
-}
-
 function selectRendition(grouped: Element[], rendition: number) {
   const hasPasses = grouped.some((element) => element.getAttribute('data-m3n-passes') !== null)
   if (hasPasses) {
@@ -51,28 +42,46 @@ function selectRendition(grouped: Element[], rendition: number) {
   })
 }
 
+export function engravedMeasureId(measure: Element) {
+  return measure.getAttribute('data-m3n-measure-id') ?? measure.id.replace(/(?:-s\d+|-fragment-\d+)$/, '')
+}
 
-export function indexPlaybackElements(paper: HTMLElement) {
+function buildScoreElementIndex(paper: HTMLElement) {
   const groups = new Map<string, Element[]>()
   const ids = new Map<string, Element>()
   const orders = new Map<number, Element[]>()
   const measures = new Map<Element, SVGGElement | null>()
+  const measureFragments = new Map<string, SVGGElement[]>()
+  const readingMeasures = new Map<string, SVGGElement>()
+  const readingEvents = new Map<string, SVGGElement>()
+  const readingSources = new Map<string, SVGGElement>()
   const append = <K,>(map: Map<K, Element[]>, key: K, element: Element) => {
     const group = map.get(key)
     if (group) group.push(element)
     else map.set(key, [element])
   }
-  for (const element of paper.querySelectorAll('[data-m3n-id], [id], [data-m3n-order-index]')) {
+  const first = (map: Map<string, SVGGElement>, key: string | undefined, element: SVGGElement) => {
+    if (key !== undefined && !map.has(key)) map.set(key, element)
+  }
+  for (const element of paper.querySelectorAll<SVGGElement>('g.measure, [data-m3n-id], [id], [data-m3n-order-index], [data-reading-event], [data-reading-measure]')) {
     const id = element.getAttribute('data-m3n-id')
     const order = element.getAttribute('data-m3n-order-index')
     if (id !== null) append(groups, id, element)
     if (element.id && !ids.has(element.id)) ids.set(element.id, element)
     if (order !== null) append(orders, Number(order), element)
-    measures.set(element, element.closest<SVGGElement>('g.measure'))
+    if (id !== null || element.id || order !== null) measures.set(element, element.closest<SVGGElement>('g.measure'))
+    if (element.matches('g.measure')) append(measureFragments, engravedMeasureId(element), element)
+    first(readingMeasures, element.dataset.readingMeasure, element)
+    first(readingEvents, element.dataset.readingEvent, element)
+    first(readingSources, element.dataset.readingSource, element)
   }
   const selections = new Map<string, Element[]>()
   return {
-    paper,
+    measureFragments,
+    readingMeasures,
+    readingEvents,
+    readingSources,
+    cursorElement: (id: string) => ids.get(id) ?? groups.get(id)?.[0],
     orders,
     measures,
     elements(xmlId: string, rendition: number, tupletSlot?: number) {
@@ -88,4 +97,23 @@ export function indexPlaybackElements(paper: HTMLElement) {
       return selected
     },
   }
+}
+
+
+const mountedIndexes = new WeakMap<HTMLElement, {
+  root: Element | null
+  index: ReturnType<typeof buildScoreElementIndex>
+}>()
+
+export function scoreElementIndex(paper: HTMLElement) {
+  const root = paper.firstElementChild
+  const mounted = mountedIndexes.get(paper)
+  if (mounted?.root === root) return mounted.index
+  const index = buildScoreElementIndex(paper)
+  mountedIndexes.set(paper, { root, index })
+  return index
+}
+
+export function invalidateScoreElementIndex(paper: HTMLElement) {
+  mountedIndexes.delete(paper)
 }

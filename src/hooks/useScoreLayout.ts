@@ -1,3 +1,4 @@
+import { scoreElementIndex } from '../lib/score-elements'
 import { describeAccessibleScore } from '../lib/score-accessibility'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
@@ -32,10 +33,6 @@ type ScoreLayoutOptions = {
   onDisplaySettingsChange?: (settings: ScoreDisplaySettings) => void
   restoreAfterLayoutRef: RefObject<() => void>
   setMessage: (message: string) => void
-}
-
-function queryScoreElement(paper: HTMLElement | null, xmlId: string) {
-  return paper?.querySelector(`#${xmlId}`) ?? paper?.querySelector(`[data-m3n-id="${xmlId}"]`) ?? null
 }
 
 /** Own one displayed score and discard stale async render results. */
@@ -166,25 +163,27 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
     return () => controller.abort()
   }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, accessibleText, notationMode, playbackTranspose])
 
+  const cursorRef = useRef<{ element?: Element; measure?: SVGGElement }>({})
   useEffect(() => {
     const paper = paperRef.current
-    paper?.querySelectorAll('.is-cursor-active').forEach((element) => {
-      element.classList.remove('is-cursor-active')
-    })
-    paper?.querySelectorAll('.is-cursor-active-measure').forEach((measure) => {
-      measure.classList.remove('is-cursor-active-measure')
-    })
     const xmlId = onNoteClick ? activeXmlId ?? selectedXmlId : null
-    const element = xmlId ? queryScoreElement(paper, xmlId) : null
-    if (element) {
-      element.classList.add('is-cursor-active')
-      const measure = element.closest<SVGGElement>('g.measure')
+    const index = xmlId && paper ? scoreElementIndex(paper) : undefined
+    const element = xmlId ? index?.cursorElement(xmlId) : undefined
+    const measure = element ? index?.measures.get(element) ?? undefined : undefined
+    const previous = cursorRef.current
+    if (previous.element !== element) {
+      previous.element?.classList.remove('is-cursor-active')
+      element?.classList.add('is-cursor-active')
+    }
+    if (previous.measure !== measure) {
+      previous.measure?.classList.remove('is-cursor-active-measure')
       if (measure) {
         addMeasureHighlight(measure, 'measure-cursor-highlight')
         measure.classList.add('is-cursor-active-measure')
       }
     }
-  }, [activeXmlId, isRendering, selectedXmlId, onNoteClick])
+    cursorRef.current = { element, measure }
+  }, [paperRef, activeXmlId, isRendering, selectedXmlId, onNoteClick])
 
   const changeLayoutWidth = (value: number) => {
     const width = clampScoreWidth(value, false)

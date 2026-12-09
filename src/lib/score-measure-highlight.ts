@@ -1,15 +1,16 @@
 import type { PlaybackScore } from '@m3n/score-renderer'
-import { queryPlaybackElements } from './score-playback-elements'
+import { scoreElementIndex } from './score-elements'
 import { scoreInkBounds } from './score-ink-bounds'
 
 export function drawStartupBeat(paper: HTMLElement | null, score: PlaybackScore | null, beat: 1 | 2 | 3, milliseconds: number) {
   const first = score?.nextElementAtTime(milliseconds) ?? score?.elementsAtTime(milliseconds)[0]
-  if (!first) return
-  const measures = new Set(queryPlaybackElements(paper, first.xmlId, first.rendition)
-    .map(element => element.closest<SVGGElement>('g.measure')).filter(measure => measure !== null))
+  if (!first || !paper) return
+  const index = scoreElementIndex(paper)
+  const measures = new Set(index.elements(first.xmlId, first.rendition).map(element => index.measures.get(element)))
   for (const measure of measures) {
-    addMeasureHighlight(measure, 'startup-beat-highlight')
-    const background = measure.querySelector<SVGRectElement>(':scope > .startup-beat-highlight')!
+    if (!measure) continue
+    const background = addMeasureHighlight(measure, 'startup-beat-highlight')
+    if (!background) continue
     background.setAttribute('data-beat', String(beat))
     measure.prepend(background)
   }
@@ -50,13 +51,22 @@ export function addMeasureHighlight(measure: SVGGElement, className: string, pla
   return band
 }
 
+const invalidMeasureOverlays = new WeakMap<HTMLElement, Map<SVGGElement, SVGRectElement>>()
+
 export function addInvalidMeasureHighlights(paper: HTMLElement, invalidMeasureIds: readonly string[]) {
-  const invalidIds = new Set(invalidMeasureIds)
-  paper.querySelectorAll<SVGGElement>('g.measure[id]').forEach((measure) => {
-    if (!invalidIds.has(measure.dataset.m3nMeasureId ?? measure.id)) {
-      measure.querySelector(':scope > .measure-error-highlight')?.remove()
-      return
+  const previous = invalidMeasureOverlays.get(paper)
+  if (!previous && !invalidMeasureIds.length) return
+  const next = new Map<SVGGElement, SVGRectElement>()
+  if (invalidMeasureIds.length) {
+    const { measureFragments } = scoreElementIndex(paper)
+    for (const id of new Set(invalidMeasureIds)) {
+      for (const measure of measureFragments.get(id) ?? []) {
+        const overlay = previous?.get(measure) ?? addMeasureHighlight(measure, 'measure-error-highlight')
+        if (overlay) next.set(measure, overlay)
+      }
     }
-    addMeasureHighlight(measure, 'measure-error-highlight')
-  })
+  }
+  for (const [measure, overlay] of previous ?? []) if (!next.has(measure)) overlay.remove()
+  if (next.size) invalidMeasureOverlays.set(paper, next)
+  else invalidMeasureOverlays.delete(paper)
 }
