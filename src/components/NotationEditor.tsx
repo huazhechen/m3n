@@ -56,9 +56,10 @@ export function NotationEditor({
   const [isComposing, setIsComposing] = useState(false)
   const { analysis, isAnalyzing, error: analysisError, retry: retryAnalysis } = useM3NAnalysis(source, { background: !embedded, suspended: isComposing })
 
-  const { interaction: result, invalidMeasureIds } = analysis
-  const sourceIndex = useMemo(() => createScoreSourceIndex(result.sourceMap), [result.sourceMap])
-  const cursorXmlId = analysis.source === source ? sourceIndex.at(cursorPosition)?.xmlId ?? null : null
+  const result = analysis?.interaction
+  const invalidMeasureIds = analysis?.invalidMeasureIds
+  const sourceIndex = useMemo(() => result ? createScoreSourceIndex(result.sourceMap) : undefined, [result])
+  const cursorXmlId = analysis?.source === source ? sourceIndex?.at(cursorPosition)?.xmlId ?? null : null
   const activeXmlId = isCursorHighlightActive ? cursorXmlId : null
 
   const updateCursorPosition = useCallback((position: number) => {
@@ -68,31 +69,31 @@ export function NotationEditor({
   }, [])
 
   const selectScoreNoteInSource = useCallback((xmlId: string) => {
-    if (analysis.source !== source) return
-    const mappedRange = sourceIndex.byId.get(xmlId)
+    if (analysis?.source !== source) return
+    const mappedRange = sourceIndex?.byId.get(xmlId)
     const textarea = textareaRef.current
     if (!mappedRange || !textarea) return
 
     textarea.select(mappedRange.sourceStart, mappedRange.sourceEnd, !window.matchMedia(MOBILE_LAYOUT_QUERY).matches)
     updateCursorPosition(mappedRange.sourceEnd)
-  }, [analysis.source, sourceIndex, source, updateCursorPosition])
+  }, [analysis?.source, sourceIndex, source, updateCursorPosition])
 
   const highlightSourceRange = useCallback((xmlId: string | null) => {
-    if (analysis.source !== latestSource.current) return
+    if (analysis?.source !== latestSource.current) return
     const textarea = textareaRef.current
     if (!textarea) return
     playbackSelectionRef.current = true
     try {
       if (!xmlId) textarea.select(textarea.selection(), undefined, false, { scrollIntoView: false })
       else {
-        const mappedRange = sourceIndex.byId.get(xmlId)
+        const mappedRange = sourceIndex?.byId.get(xmlId)
         if (mappedRange) textarea.select(mappedRange.sourceStart, mappedRange.sourceEnd, false, { scrollIntoView: false })
       }
     } finally { playbackSelectionRef.current = false }
-  }, [analysis.source, sourceIndex])
+  }, [analysis?.source, sourceIndex])
 
   const formatSource = () => {
-    const formatted = formatM3N(source, analysis.source === source ? analysis : undefined)
+    const formatted = formatM3N(source, analysis?.source === source ? analysis : undefined)
     setSource(formatted)
     updateCursorPosition(Math.min(cursorPosition, formatted.length))
   }
@@ -126,8 +127,8 @@ export function NotationEditor({
       )}
       <EditorSplit source={<SourceEditor
           editorRef={textareaRef}
-          syntaxTree={analysis.syntaxTree}
-          diagnostics={analysis.source === source ? analysis.diagnostics : undefined}
+          syntaxTree={analysis?.syntaxTree}
+          diagnostics={analysis?.source === source ? analysis.diagnostics : undefined}
           value={source}
           ariaLabel="M3N source"
           readOnly={embedded}
@@ -136,12 +137,12 @@ export function NotationEditor({
           onBlur={() => setIsCursorHighlightActive(false)}
           onCompositionStart={() => setIsComposing(true)}
           onCompositionEnd={() => setIsComposing(false)}
-        />} preview={<ScoreRenderer
+        />} preview={analysis ? <ScoreRenderer
           {...readingControls}
           scoreId={scoreId}
           scoreDocument={analysis.score} semantics={analysis.semantics}
 
-          sourceMap={result.sourceMap}
+          sourceMap={analysis.interaction.sourceMap}
           compact={embedded}
           playbackOnly={playbackOnly}
           cornerPlayback={cornerPlayback}
@@ -155,9 +156,9 @@ export function NotationEditor({
           onActiveXmlId={highlightSourceRange}
           onNoteClick={selectScoreNoteInSource}
           onPaperBlur={() => setIsCursorHighlightActive(false)}
-        />}>
-        {analysis.diagnostics.length > 0 && (
-          <ul className="diagnostics editor-render-diagnostics">{analysis.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}><button type="button" className="diagnostic-link" disabled={!item.range || analysis.source !== source} onClick={() => { if (item.range) textareaRef.current?.select(item.range.start, item.range.end, true) }}>{formatScoreDiagnostic(item)}</button></li>)}</ul>
+        /> : null}>
+        {!!analysis?.diagnostics.length && (
+          <ul className="diagnostics editor-render-diagnostics">{analysis.diagnostics.map((item) => <li key={`${item.code}:${item.message}`}><button type="button" className="diagnostic-link" disabled={!item.range || analysis?.source !== source} onClick={() => { if (item.range) textareaRef.current?.select(item.range.start, item.range.end, true) }}>{formatScoreDiagnostic(item)}</button></li>)}</ul>
         )}
         {draftError && <p className="editor-save-error" role="alert">{draftError}</p>}
         {saveError && <p className="editor-save-error" role="alert">{saveError}</p>}
