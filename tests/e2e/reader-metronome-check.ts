@@ -4,8 +4,8 @@ import { expect } from './fixtures'
 export async function checkReaderMetronome(page: Page) {
   await expect(page.getByLabel('剩余时间')).toHaveCount(0)
   const metronome = page.getByRole('button', { name: '节拍器', exact: true })
-  await expect(metronome).toHaveText('节拍器')
-  await expect(metronome.locator('span')).toBeVisible()
+  await expect(metronome.locator('svg')).toBeVisible()
+  await expect(metronome.locator('.nav-action-label')).toHaveText('节拍器')
   await page.getByRole('button', { name: '播放', exact: true }).click()
   const transport = page.locator('.control-transport')
   const pause = transport.getByRole('button', { name: '暂停', exact: true })

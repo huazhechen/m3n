@@ -1897,7 +1897,6 @@ main.score-reader-page:not([data-reader-immersive]) {
 .reader-notation-option:hover .reader-notation-choice { background: #e3ebe5; }
 .reader-notation-option input:checked + .reader-notation-choice { border-color: #176e6e; background: #dcece5; color: #164f4e; font-weight: 600; }
 .reader-notation-option input:focus-visible + .reader-notation-choice { outline: 2px solid #176e6e; outline-offset: 1px; }
-.top-nav .reader-metronome-button { width: auto; padding-inline: 8px; }
 .reader-more-popover hr { width: auto; margin: 5px 8px; border: 0; border-top: 1px solid #dfe5dd; }
 .reader-more-popover button, .reader-more-popover a { min-height: 44px; }
 .reader-menu-settings [role="switch"]::after { content: ''; flex-shrink: 0; width: 18px; margin-left: auto; color: #176e6e; font-weight: 700; }

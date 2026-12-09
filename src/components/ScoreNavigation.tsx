@@ -5,7 +5,7 @@ import { useScreenWakeLock } from '../hooks/useScreenWakeLock'
 import { readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 import { MetronomePanel } from './MetronomePanel'
 import { ScoreControlIcon } from './ScoreControlIcon'
-import { TopNav } from './TopNav'
+import { NavActionContent, TopNav } from './TopNav'
 
 export type ScoreReadingControls = {
   readingMenuTarget: HTMLElement | null
@@ -40,7 +40,7 @@ export function ScoreNavigation({ children, menuActions, immersive = false, show
 
   return <>
     <TopNav morePopover={{ id: more.id, open: more.open, ...more.triggerProps }} actions={<div className="score-reader-actions">
-      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronome.open} aria-controls={metronome.id} {...metronome.triggerProps} title="节拍器"><span>节拍器</span></button>}
+      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronome.open} aria-controls={metronome.id} {...metronome.triggerProps} title="节拍器"><NavActionContent action="metronome" /></button>}
     </div>} />
     <div {...more.panelProps} role="dialog" aria-label="更多选项" className="reader-more-popover">
       <div ref={setReadingMenuTarget} className="reader-menu-settings" />
