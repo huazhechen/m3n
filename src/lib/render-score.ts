@@ -31,10 +31,14 @@ export type ScoreRenderInput = {
   onPhase?: (phase: RenderPhase) => void
 }
 
-const yieldToBrowser = () => new Promise<void>(resolve => {
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 50 })
-  else setTimeout(resolve, 0)
-})
+function yieldToBrowser(): Promise<void> {
+  const scheduler = (globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } }).scheduler
+  if (scheduler?.yield) return scheduler.yield()
+  return new Promise(resolve => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 50 })
+    else setTimeout(resolve, 0)
+  })
+}
 
 // A phase update needs a paint before synchronous layout can occupy the main thread.
 const yieldToPaint = () => new Promise<void>(resolve => {
