@@ -7,6 +7,7 @@ import { WorksPage } from './WorksPage'
 import { ScoresPage } from './ScoresPage'
 
 vi.mock('../lib/samples', () => ({
+  initializeCatalog: async () => {},
   presetScores: ['Alpha', 'Bravo', 'Charlie'].map((title, index) => ({
     slug: `synthetic-${index}`, title, titleSortKey: title.toLowerCase(), modifiedAt: index,
     category: { id: 'synthetic', title: '合成谱例', order: 0, itemOrder: index },

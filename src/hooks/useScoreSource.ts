@@ -1,7 +1,7 @@
 import type { LibraryResourceOptions, LibraryResourceProgress } from '../lib/library-resources'
 import { useEffect, useState } from 'react'
 import { isLocalScoreId, loadLocalScore } from '../lib/local-scores'
-import { loadPresetScore, presetScores, preparePresetScores } from '../lib/samples'
+import { initializeCatalog, loadPresetScore, presetScores, preparePresetScores } from '../lib/samples'
 
 type ScoreSourceState = {
   id: string | undefined
@@ -13,6 +13,8 @@ type ScoreSourceState = {
 export async function loadScoreSource(id: string, collection: 'scores' | 'works' = 'scores', options: LibraryResourceOptions = {}): Promise<string | null> {
   if (collection === 'works') return (await import('../lib/works')).loadWorkScore(id)
   if (isLocalScoreId(id)) return loadLocalScore(id)?.source ?? null
+  await initializeCatalog()
+  options.signal?.throwIfAborted()
   if (!presetScores.some(score => score.slug === id)) return null
   await preparePresetScores(options)
   return loadPresetScore(id)

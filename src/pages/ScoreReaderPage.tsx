@@ -27,9 +27,12 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const [works, setWorks] = useState<typeof presetScores>([])
   const basePath = collection === 'works' ? '/works' : ''
   const navProps = collection === 'works' ? { libraryTo: basePath, libraryLabel: '独立作品' } : {}
-  const orderedScores = useMemo(() => collection === 'works' ? works : sortScoresByCategory(presetScores), [collection, works])
-  const score = orderedScores.find((item) => item.slug === slug)
   const { source: scoreSource, status, error, retry, progress } = useScoreSource(slug, collection)
+  const orderedScores = useMemo(() => {
+    if (collection === 'works') return works
+    return status === 'ready' ? sortScoresByCategory(presetScores) : []
+  }, [collection, works, status])
+  const score = orderedScores.find((item) => item.slug === slug)
   useEffect(() => {
     if (collection !== 'works') return
     let cancelled = false

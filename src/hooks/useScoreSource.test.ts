@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ prepare: vi.fn(), load: vi.fn(), work: vi.fn(), local: vi.fn() }))
-vi.mock('../lib/samples', () => ({ presetScores: [{ slug: 'builtin' }], preparePresetScores: mocks.prepare, loadPresetScore: mocks.load }))
+vi.mock('../lib/samples', () => ({ initializeCatalog: async () => {}, presetScores: [{ slug: 'builtin' }], preparePresetScores: mocks.prepare, loadPresetScore: mocks.load }))
 vi.mock('../lib/works', () => ({ loadWorkScore: mocks.work }))
 vi.mock('../lib/local-scores', () => ({ isLocalScoreId: (id: string) => id.startsWith('local-'), loadLocalScore: mocks.local }))
 import { loadScoreSource } from './useScoreSource'

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { scoreMetadataFromSource } from '@m3n/notation'
 import { ScoreLibrary, type ScoreCardData } from '../components/ScoreLibrary'
 import { deleteLocalScore, listLocalScores, type LocalScore } from '../lib/local-scores'
-import { presetScores, type PresetScore } from '../lib/samples'
+import { initializeCatalog, presetScores, type PresetScore } from '../lib/samples'
 import { sortScoresByTitle } from '@m3n/score-core/library'
+import { TopNav } from '../components/TopNav'
 
 function presetCardData(score: PresetScore): ScoreCardData {
   return {
@@ -49,6 +50,32 @@ function localCardData(score: LocalScore, onDelete: () => void): ScoreCardData {
 }
 
 export function ScoresPage() {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    void initializeCatalog().then(
+      () => { if (current) setStatus('ready') },
+      () => { if (current) setStatus('error') },
+    )
+    return () => { current = false }
+  }, [attempt])
+  if (status === 'ready') return <LoadedScoresPage />
+  return <main className="score-library-page">
+    <div className="library-page-header"><TopNav /></div>
+    {status === 'loading'
+      ? <div className="page-status" role="status">正在加载曲库…</div>
+      : <div className="page-status page-error" role="alert">
+        <p>曲库目录加载失败，请检查网络后重试。</p>
+        <button type="button" className="action-button" onClick={() => {
+          setStatus('loading')
+          setAttempt(value => value + 1)
+        }}>重新加载</button>
+      </div>}
+  </main>
+}
+
+function LoadedScoresPage() {
   const [localScores, setLocalScores] = useState<LocalScore[]>(() => listLocalScores())
   const cards = useMemo(() => {
     const locals = localScores.map((score) => localCardData(score, () => {

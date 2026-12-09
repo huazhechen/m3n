@@ -42,3 +42,19 @@ test('reader prepares rendering and embedded fonts before a slow source package 
   await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
 })
+
+test('catalog failure is isolated to catalog routes and can be retried in place', async ({ page }) => {
+  let requests = 0
+  await page.route('**/score-catalog.json', route => {
+    requests++
+    return requests === 1 ? route.abort() : route.continue()
+  })
+  await page.goto('/tools/metronome', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: '节拍器' })).toBeVisible()
+  expect(requests).toBe(0)
+  await page.getByRole('link', { name: '谱间', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('曲库目录加载失败')
+  await page.getByRole('button', { name: '重新加载' }).click()
+  await expect(page.locator('.score-card').first()).toBeVisible()
+  expect(requests).toBe(2)
+})
