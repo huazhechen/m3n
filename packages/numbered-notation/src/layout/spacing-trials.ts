@@ -53,3 +53,38 @@ export function scoreWidthCandidatePageCeiling(width: number, totalCost: number,
     if (!scoreWidthCandidateCanWin(width, lowerCost, pages, bound)) return pages - 1
   return undefined
 }
+
+/** Combine independent exact bounds for a tier. Undefined leaves that bound open. */
+export function scoreTierPageCeiling(options: {
+  paged: boolean
+  width: number
+  tierCost: number
+  totalCost: number
+  spacing: number
+  maximum: number
+  incumbent?: ScoreSpacingTrial
+  widthBound?: ScoreWidthCandidateBound
+  reorderedTrials: number
+}): number | undefined {
+  const { paged, width, tierCost, totalCost, spacing, maximum, incumbent, widthBound, reorderedTrials } = options
+  if (!paged) return undefined
+  const local = scoreSpacingTrialPageCeiling(tierCost, spacing, incumbent, maximum, reorderedTrials)
+  const global = scoreWidthCandidatePageCeiling(width, totalCost, maximum, widthBound)
+  return local === undefined ? global : global === undefined ? local : Math.min(local, global)
+}
+
+/** Preserve the original tier order when near-equal costs make ties order-sensitive. */
+export function selectScoreSpacingTrial<T>(trials: readonly (T | undefined)[], describe: (trial: T, index: number) => ScoreSpacingTrial) {
+  let selected: { trial: T; ranking: ScoreSpacingTrial } | undefined
+  for (const [index, trial] of trials.entries()) {
+    if (trial === undefined) continue
+    const ranking = describe(trial, index)
+    if (!selected || compareScoreSpacingTrials(ranking, selected.ranking) < 0) selected = { trial, ranking }
+  }
+  return selected
+}
+
+export function scoreTierProofCost(widthCost: number, incumbentCost: number, reorderedTrials: number): number {
+  const limit = Math.min(widthCost, incumbentCost)
+  return Number.isFinite(limit) ? limit + 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(limit)) : limit
+}

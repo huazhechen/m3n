@@ -1,7 +1,7 @@
 import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffLineInk } from './staff-glyph-primitive.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreHeightEnvelope, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, type ScoreFontScope } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -351,10 +351,10 @@ export async function prepareStaffLayout(score: ScoreDocument, settings: StaffSe
         signal?.throwIfAborted()
         const lines = linesFor(ends)
         const horizontal = lines === preparedLines ? planHorizontal : qualityFor(candidateWidth, lines, 0)
-        const localCeiling = planningPaged ? scoreSpacingTrialPageCeiling(horizontal.spacingCost + horizontal.overflowCost, spacing, incumbent, ends.length + 1, reorderedTrials) : undefined
-        const globalCeiling = scoreWidthCandidatePageCeiling(candidateWidth, horizontal.totalCost, ends.length + 1, widthBound)
-        const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
-        const ceiling = Number.isFinite(limit) ? limit : undefined
+        const ceiling = scoreTierPageCeiling({
+          paged: planningPaged, width: candidateWidth, tierCost: horizontal.spacingCost + horizontal.overflowCost,
+          totalCost: horizontal.totalCost, spacing, maximum: ends.length + 1, incumbent, widthBound, reorderedTrials,
+        })
         if (ceiling === 0) return { ends, pages: Infinity, verticalCost: Infinity }
         if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass && denseLyrics) {
           try {
@@ -379,9 +379,8 @@ export async function prepareStaffLayout(score: ScoreDocument, settings: StaffSe
               pageCeiling: ceiling, directional: true,
             })
             if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-            const costLimit = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
-              incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + horizontal.fontSizeCost : Infinity)
-            const maximumCost = costLimit + 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(costLimit))
+            const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
+              incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + horizontal.fontSizeCost : Infinity, reorderedTrials)
             if (!scoreCorePageCostCanWin(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
@@ -447,12 +446,13 @@ export async function prepareStaffLayout(score: ScoreDocument, settings: StaffSe
       reorderedTrials = ordered.some((trial, index) => trial.index !== index) ? completions.length : 1
       const trials = ordered.flatMap(({ trial: complete, index }) => complete().map(trial => ({ trial, index })))
         .sort((a, b) => a.index - b.index).map(({ trial }) => trial)
-    if (!trials.length && widthBound)
-      throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')
-    if (!trials.length) throw new Error('五线谱间距候选为空。')
-    const trial = trials.reduce((best, candidate) => compareScoreSpacingTrials(
-      { pages: candidate.pages, cost: candidate.quality.spacingCost + candidate.quality.overflowCost + candidate.quality.verticalCost, spacing: candidate.spacing },
-      { pages: best.pages, cost: best.quality.spacingCost + best.quality.overflowCost + best.quality.verticalCost, spacing: best.spacing }) < 0 ? candidate : best)
+    const trial = selectScoreSpacingTrial(trials, candidate => ({
+      pages: candidate.pages,
+      cost: candidate.quality.spacingCost + candidate.quality.overflowCost + candidate.quality.verticalCost,
+      spacing: candidate.spacing,
+    }))?.trial
+    if (!trial && widthBound) throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')
+    if (!trial) throw new Error('五线谱间距候选为空。')
     // Candidate rows are already measured and cached at their actual width.
     // Reuse the chosen row nodes for output as well as numeric pagination.
     if (widthBound && !scoreWidthCandidateCanWin(candidateWidth, trial.quality.totalCost, trial.pages, widthBound))

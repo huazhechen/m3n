@@ -131,7 +131,7 @@ it('keeps detached measurements and repagination identical to independent full e
   let reused = 0
   // Complete every tier so common rows are exercised even when a cheaper
   // page proof would normally reject a whole partition before engraving.
-  const ceiling = vi.spyOn(spacingTrials, 'scoreSpacingTrialPageCeiling').mockReturnValue(undefined)
+  const ceiling = vi.spyOn(spacingTrials, 'scoreTierPageCeiling').mockReturnValue(undefined)
   try {
     const sources = [...rowReuseSources,
       '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12)]

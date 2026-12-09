@@ -6,7 +6,7 @@ import { scoreTierDensityTarget } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
 import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
-import { orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling } from './layout/spacing-trials.js'
+import { orderScoreSpacingTrials, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost } from './layout/spacing-trials.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
 import { repaginateNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
@@ -138,25 +138,24 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
     complete: (): NativeLayout => {
   const widthBound = supplied.paged ? scoreWidthPolicyState().widthBound : undefined
-  let selected: NativeLayout | undefined, selectedCost = Infinity, selectedTotalCost = Infinity, selectedSpacing = 0
+  let selected: NativeLayout | undefined, selectedCost = Infinity, selectedSpacing = 0
   const completed: ({ candidate: NativeLayout; quality: ReturnType<typeof nativeLayoutQuality> } | undefined)[] = []
   let oversized: { index: number; error: Error; minimumNoteGap: number; partition: NativeGapTrial['partition'] } | undefined
   const trialOrder = orderScoreSpacingTrials(trials, item => item.trial.tierCost)
   const reorderedTrials = trialOrder.some((trial, index) => trial.index !== index) ? trials.length : 1
   for (const { trial: { minimumNoteGap, trial }, index } of trialOrder) {
-    const localCeiling = supplied.paged ? scoreSpacingTrialPageCeiling(trial.tierCost, minimumNoteGap, selected
-      ? { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing } : undefined, trial.systemCount + 1, reorderedTrials) : undefined
-    const globalCeiling = scoreWidthCandidatePageCeiling(supplied.width, trial.tierTotalCost, trial.systemCount + 1, widthBound)
-    const limit = Math.min(localCeiling ?? Infinity, globalCeiling ?? Infinity)
-    const ceiling = Number.isFinite(limit) ? limit : undefined
+    const ceiling = scoreTierPageCeiling({
+      paged: supplied.paged, width: supplied.width, tierCost: trial.tierCost, totalCost: trial.tierTotalCost,
+      spacing: minimumNoteGap, maximum: trial.systemCount + 1, widthBound, reorderedTrials,
+      incumbent: selected ? { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing } : undefined,
+    })
     if (ceiling === 0) continue
     if (ceiling !== undefined && measurement) {
       const started = timings ? performance.now() : 0
       let impossible = false
-      const maximumCost = Math.min(widthBound ? 1 / widthBound.quality - 1 : Infinity,
-        selected ? selectedCost + scorePageCost(selected.pages.length) + scoreNumberedFontCost(supplied.width) : Infinity)
-      const costMargin = 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(maximumCost))
-      try { impossible = trial.fixedPageFloor(ceiling, Number.isFinite(maximumCost) ? maximumCost + costMargin : undefined) > ceiling }
+      const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
+        selected ? selectedCost + scorePageCost(selected.pages.length) + scoreNumberedFontCost(supplied.width) : Infinity, reorderedTrials)
+      try { impossible = trial.fixedPageFloor(ceiling, Number.isFinite(maximumCost) ? maximumCost : undefined) > ceiling }
       catch { /* An unavailable proof must fall back to exact completion. */ }
       if (timings) timings.fixedPlanPageBoundMs = (timings.fixedPlanPageBoundMs ?? 0) + performance.now() - started
       if (impossible) {
@@ -194,21 +193,18 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     if (!selected || compareScoreSpacingTrials(
       { pages: candidate.pages.length, cost: candidateCost, spacing: minimumNoteGap },
       { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing }) < 0) {
-      selected = candidate; selectedCost = candidateCost; selectedTotalCost = candidateQuality.totalCost; selectedSpacing = minimumNoteGap
+      selected = candidate; selectedCost = candidateCost; selectedSpacing = minimumNoteGap
     }
 
   }
-  // Replay the original tier order, including its roundoff tie semantics.
-  selected = undefined
-  for (const [index, result] of completed.entries()) {
-    if (!result) continue
-    const { candidate, quality } = result, spacing = trials[index]!.minimumNoteGap
-    const cost = quality.spacingCost + quality.overflowCost + quality.verticalCost
-    if (!selected || compareScoreSpacingTrials({ pages: candidate.pages.length, cost, spacing },
-      { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing }) < 0) {
-      selected = candidate; selectedCost = cost; selectedTotalCost = quality.totalCost; selectedSpacing = spacing
-    }
-  }
+  const winner = selectScoreSpacingTrial(completed, ({ candidate, quality }, index) => ({
+    pages: candidate.pages.length,
+    cost: quality.spacingCost + quality.overflowCost + quality.verticalCost,
+    spacing: trials[index]!.minimumNoteGap,
+  }))
+  selected = winner?.trial.candidate
+  const selectedTotalCost = winner?.trial.quality.totalCost ?? Infinity
+  selectedSpacing = winner?.ranking.spacing ?? 0
   if (widthBound && (!selected || !scoreWidthCandidateCanWin(supplied.width, selectedTotalCost, selected.pages.length, widthBound)))
     throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent', timings)
   if (!selected) {
