@@ -1,4 +1,4 @@
-import { scoreInkBounds } from './score-ink-bounds'
+import { addMeasureHighlight } from './score-measure-highlight'
 import type { AccessibleScore } from './score-accessibility'
 import type { ScoreDocument } from '@m3n/notation'
 
@@ -89,21 +89,15 @@ export function attachScoreReading(paper: HTMLElement, text: AccessibleScore) {
     }
     name(svg, `谱面第${page + 1}页`, 'group')
     for (const group of svg.querySelectorAll<SVGGElement>('g.measure')) {
+      const area = addMeasureHighlight(group, 'measure-click-area', 'back')
+      if (area) {
+        area.setAttribute('data-score-reading-hitarea', '')
+        area.setAttribute('fill', 'transparent')
+        area.setAttribute('pointer-events', 'all')
+      }
       const id = group.getAttribute('data-m3n-measure-id') ?? group.id.replace(/(?:-s\d+|-fragment-\d+)$/, '')
       const measure = measures.get(id)
       if (!measure) continue
-      // A small measure may have empty space between its notes. Give the whole
-      // native group a hit area while keeping the painted notes above it.
-      const painted = scoreInkBounds(group)
-      if ((painted || typeof group.getBBox === 'function') && !group.querySelector(':scope > [data-score-reading-hitarea]')) {
-        const bounds = painted ?? group.getBBox()
-        const area = document.createElementNS(svgNamespace, 'rect')
-        area.setAttribute('data-score-reading-hitarea', '')
-        for (const attribute of ['x', 'y', 'width', 'height'] as const) area.setAttribute(attribute, String(bounds[attribute]))
-        area.setAttribute('fill', 'transparent')
-        area.setAttribute('pointer-events', 'all')
-        group.prepend(area)
-      }
       name(group, measure.label, 'group')
       group.dataset.readingMeasure = id
       group.removeAttribute('tabindex')

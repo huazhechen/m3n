@@ -89,7 +89,7 @@ export function ScoreRenderer({
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
-  const { zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
+  const { accessibleText, zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
     paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
@@ -166,7 +166,7 @@ export function ScoreRenderer({
         onMetronomeChange={changeMetronomeEnabled}
         onResetBpm={resetBpm}
       />}
-      <ScoreAccessibleText semantics={displaySemantics} score={displayDocument} notationMode={notationMode} transpose={playbackTranspose} tempoScale={1} />
+      <ScoreAccessibleText text={accessibleText} />
       {immersive && <button type="button" className="immersive-playback-accessible control-button" onClick={() => setImmersiveReveal(value => value + 1)}>显示播放控件</button>}
       <div
         ref={paperRef}

@@ -15,11 +15,13 @@ export function drawStartupBeat(paper: HTMLElement | null, score: PlaybackScore 
   }
 }
 
-export function addMeasureHighlight(measure: SVGGElement, className: string) {
-  if (measure.querySelector(`:scope > .${className}`)) return
+export function addMeasureHighlight(measure: SVGGElement, className: string, placement: 'back' | 'front' = 'front') {
+  const existing = measure.querySelector<SVGRectElement>(`:scope > .${className}`)
+  if (existing) return existing
   const system = measure.closest<SVGGElement>('g.system')
-  const measureBounds = scoreInkBounds(measure) ?? measure.getBBox()
-  const systemBounds = system ? scoreInkBounds(system) ?? system.getBBox() : measureBounds
+  const measureBounds = scoreInkBounds(measure) ?? measure.getBBox?.()
+  if (!measureBounds) return
+  const systemBounds = system ? scoreInkBounds(system) ?? system.getBBox?.() ?? measureBounds : measureBounds
   // Music-font getBBox() includes em-box whitespace well outside the engraved
   // row. Prefer renderer ink bounds, or numbered measured row bounds.
   const numberedSystemTop = Number(system?.dataset.m3nTop)
@@ -43,7 +45,9 @@ export function addMeasureHighlight(measure: SVGGElement, className: string) {
   band.setAttribute('y', String(hasNumberedSystemBounds ? numberedSystemTop : systemBounds.y))
   band.setAttribute('width', String(Math.max(0, right - left)))
   band.setAttribute('height', String(hasNumberedSystemBounds ? numberedSystemBottom - numberedSystemTop : systemBounds.height))
-  measure.appendChild(band)
+  if (placement === 'back') measure.prepend(band)
+  else measure.append(band)
+  return band
 }
 
 export function addInvalidMeasureHighlights(paper: HTMLElement, invalidMeasureIds: readonly string[]) {

@@ -3,13 +3,14 @@ import { scoreLayoutYield } from './score-layout-yield'
 import { scoreDisplayDocument } from './score-display-document'
 import { exactScoreWidthPolicy, scoreDisplaySpacing, selectBestWidth, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
-import { describeAccessibleScore } from './score-accessibility'
+import { describeAccessibleScore, type AccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
 import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
 
 export type NotationMode = 'movable' | 'staff'
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
 export type ScoreRenderInput = {
+  accessibleText?: AccessibleScore
   semantics?: ScoreSemantics
   fontScope?: ScoreFontScope
   systemCjk?: boolean
@@ -218,7 +219,7 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   else target.replaceChildren(...pages)
   for (const page of target.querySelectorAll<SVGSVGElement>('svg')) if (input.fontScope) page.dataset.m3nFontScope = input.fontScope
   if (input.paged && input.sheetClass) wrapScorePagesIntoSheets(target, input.sheetClass)
-  attachScoreReading(target, describeAccessibleScore(input.scoreDocument, { ...input, forDisplay: true }))
+  attachScoreReading(target, input.accessibleText ?? describeAccessibleScore(input.scoreDocument, { ...input, forDisplay: true }))
   restoreReading()
   if (input.autoWidth) target.dataset.selectedWidth = String(width)
   return { message, width }
