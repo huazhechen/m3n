@@ -1,6 +1,6 @@
 import { hasPassKeys } from '@m3n/notation'
 import { m3nPitch, parseM3NGrace, parseM3NGroupPitches, resolveScorePitches, unfoldScorePerformance, type ScoreDocument, type ScoreMeasure } from '@m3n/notation'
-import { absoluteSemitones } from './numbered-pitch.js'
+import { absoluteSemitones, fixedDoPitch } from './numbered-pitch.js'
 
 /** Spell a resolved pitch against the opening key, including inherited accidentals. */
 function relativePitch(absolute: string, key: string): string {
@@ -16,7 +16,7 @@ function relativePitch(absolute: string, key: string): string {
 }
 
 /** Melody range includes chord/tuplet members, grace notes and alternate melodies. */
-export function numberedPitchRange(document: ScoreDocument): [string, string] | undefined {
+export function numberedPitchRange(document: ScoreDocument, options: { fixedDo?: boolean; transpose?: number } = {}): [string, string] | undefined {
   let low: string | undefined, high: string | undefined
   const add = (absolute: string) => {
     const value = absoluteSemitones(absolute)
@@ -39,9 +39,9 @@ export function numberedPitchRange(document: ScoreDocument): [string, string] | 
       }
     }
   }
-  const performance = (document.orderKeys?.some(Boolean) || hasPassKeys(document)) ? unfoldScorePerformance(document) : document
+  const performance = (document.orderKeys?.some(Boolean) || document.orderKeyOctaves?.some(octave => octave !== undefined && octave !== 4) || hasPassKeys(document)) ? unfoldScorePerformance(document) : document
   for (const part of performance.parts.values()) visit(part.melody)
   if (low === undefined || high === undefined) return undefined
-  const spell = (pitch: string) => relativePitch(pitch, document.key)
+  const spell = (pitch: string) => options.fixedDo ? fixedDoPitch(pitch, options.transpose) : relativePitch(pitch, document.key)
   return [spell(low), spell(high)]
 }

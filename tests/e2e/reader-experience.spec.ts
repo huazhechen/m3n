@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import { selectNotationMode } from './score-settings'
 import { waitForMount } from './page-ready'
 
 const source = '{title="阅读交互谱例"}{key=C}{4/4}{360qpm}\nN: '
@@ -42,7 +43,10 @@ test('staff reading preserves playback through settings changes and supports see
   await expect(page.locator('button[role="switch"][aria-label="力度模式"]')).toHaveAttribute('aria-checked', 'false')
   await expect(page.locator('.score-paper [data-expression-drawing]')).toHaveCount(1)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '谱式，当前简谱' }).click()
+  await selectNotationMode(page, '固定调')
+  await ready(page)
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await selectNotationMode(page, '五线谱')
   await ready(page)
   await expect(page.locator('.score-paper .verse').first()).toBeVisible()
   await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-old-drawing', 'true'))

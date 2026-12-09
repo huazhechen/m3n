@@ -120,7 +120,7 @@ it('announces an unmeasured interlude without adding a numbered bar', () => {
 })
 
 it('announces unpitched X attacks and lyrics without inventing a pitch', () => {
-  for (const notationMode of ['movable', 'staff'] as const) {
+  for (const notationMode of ['movable', 'fixed', 'staff'] as const) {
     const text = read('{key=F#}{4/4}\nN: X. (X) X^ |||\nL: 甲乙丙', { notationMode, transpose: 5 })
     expect(text.measures[0]!.voices[0]!.compact).toBe('X X X')
     const events = all(text)
@@ -128,4 +128,15 @@ it('announces unpitched X attacks and lyrics without inventing a pitch', () => {
     expect(events).toContain('歌词“甲”')
     expect(events).not.toMatch(/音级|音高[A-G]|undefined|NaN/)
   }
+})
+
+
+it('reads fixed C digits with sharps and unfolded visit lyrics after transposition', () => {
+  const fixed = read('{key=C}{2/4}{order=A@Eb,A@Ab5}\n===A\nN: 1 2 |||\nL1: 春天\nL2: 秋天', { notationMode: 'fixed', transpose: 1, forDisplay: true })
+  expect(fixed.fixedDo).toBe(true)
+  expect(fixed.measures.map(measure => measure.voices[0]!.compact)).toEqual(['3 升4', '（转调至A大调） 6 7'])
+  expect(all(fixed)).toContain('固定唱名咪')
+  expect(all(fixed)).toContain('歌词“秋”')
+  const chromatic = read('{key=Eb}{4/4}\nN: 1 2 4 5 |||', { notationMode: 'fixed' })
+  expect(chromatic.measures[0]!.voices[0]!.compact).toBe('升2 4 升5 升6')
 })

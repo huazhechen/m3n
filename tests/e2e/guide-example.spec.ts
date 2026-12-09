@@ -22,7 +22,7 @@ test('guide examples play inline and share a persistent notation choice with the
   await waitForMount(page, '.document-example .score-paper svg')
   await expect(example.locator('.score-paper svg').first()).toBeVisible()
   await expect(example.locator('.control-transport')).toHaveCount(0)
-  await expect(selector.getByRole('button', { name: '简谱', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(selector.getByRole('button', { name: '首调', exact: true })).toHaveAttribute('aria-pressed', 'true')
   const play = example.getByRole('button', { name: '播放', exact: true })
   expect(await play.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(23, 110, 110)')
   const score = (await example.locator('.score-renderer').boundingBox())!

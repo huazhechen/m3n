@@ -1,6 +1,7 @@
 import { chooseScoreEndingWidth, fitScoreEndingWidth } from './layout/last-line-width.js'
 import type { ScoreSpacingRow } from './layout/quality.js'
-import { prepareScoreSemantics, assertScoreSemantics } from '@m3n/notation'
+import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
+import { keyedDisplayPerformance } from './display-performance.js'
 import { WidthSearchPruned } from './layout/width-search-error.js'
 import { scoreTierDensityTarget } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
@@ -271,10 +272,14 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const headerDocument = document
   const semantics = supplied.semantics ?? (preparation.semantics ??= prepareScoreSemantics(document))
   assertScoreSemantics(document, semantics)
+  const expanded = preparation.projection ? preparation.expanded
+    : supplied.fixedDo && (hasPassKeys(document) || document.orderKeys?.some(Boolean) || document.orderKeyOctaves?.some(octave => octave !== undefined && octave !== 4))
+      ? keyedDisplayPerformance(document, semantics) : undefined
+  if (expanded) document = expanded.document
   const minimumNoteGap = supplied.minimumNoteGap ?? nativeStyle.minimumNoteGap
   const minimumNoteGapFloor = supplied.minimumNoteGapFloor ?? 0
   if (!Number.isFinite(minimumNoteGapFloor) || minimumNoteGapFloor < 0 || minimumNoteGapFloor > minimumNoteGap) throw new Error('最小间距下限必须非负且不大于最小基础间距。')
-  const options = { ...supplied, semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
+  const options = { ...supplied, semantics: expanded ? semantics.unfolded : semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
   const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.equalMeasures ?? false}`
   const measuredProjection = preparation.measuredProjections.get(horizontalKey)
   let measurer = options.textMeasurer
@@ -311,9 +316,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     if (timings) timings.projectionReuses = (timings.projectionReuses ?? 0) + 1
   } else {
-    const measured = projectNativeScore(document, { ...options, textMeasurer: measurer })
+    const measured = projectNativeScore(document, { ...options, textMeasurer: measurer, displayLyrics: expanded?.lyrics, expandedDisplay: Boolean(expanded) })
     if (timings) timings.projectionBuilds = (timings.projectionBuilds ?? 0) + 1
     preparation.projection = measured
+    preparation.expanded = expanded
     preparation.semantics = semantics
     projection = cloneNativeProjection(measured)
   }

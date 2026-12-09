@@ -5,10 +5,9 @@ import { useScreenWakeLock } from '../hooks/useScreenWakeLock'
 import { readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 import { MetronomePanel } from './MetronomePanel'
 import { ScoreControlIcon } from './ScoreControlIcon'
-import { NavActionContent, TopNav } from './TopNav'
+import { TopNav } from './TopNav'
 
 export type ScoreReadingControls = {
-  readingControlsTarget: HTMLElement | null
   readingMenuTarget: HTMLElement | null
   wakeLockControl: ReactNode
 }
@@ -20,7 +19,6 @@ export function ScoreNavigation({ children, menuActions, immersive = false, show
   immersive?: boolean
   showMetronome?: boolean
 }) {
-  const [readingControlsTarget, setReadingControlsTarget] = useState<HTMLDivElement | null>(null)
   const [readingMenuTarget, setReadingMenuTarget] = useState<HTMLDivElement | null>(null)
   const more = useScorePopover()
   const metronome = useScorePopover()
@@ -42,8 +40,7 @@ export function ScoreNavigation({ children, menuActions, immersive = false, show
 
   return <>
     <TopNav morePopover={{ id: more.id, open: more.open, ...more.triggerProps }} actions={<div className="score-reader-actions">
-      <div ref={setReadingControlsTarget} className="reader-reading-controls" />
-      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronome.open} aria-controls={metronome.id} {...metronome.triggerProps} title="节拍器"><NavActionContent action="metronome" /></button>}
+      {showMetronome && <button type="button" className="action-button reader-metronome-button" aria-label="节拍器" aria-haspopup="dialog" aria-expanded={metronome.open} aria-controls={metronome.id} {...metronome.triggerProps} title="节拍器"><span>节拍器</span></button>}
     </div>} />
     <div {...more.panelProps} role="dialog" aria-label="更多选项" className="reader-more-popover">
       <div ref={setReadingMenuTarget} className="reader-menu-settings" />
@@ -53,6 +50,6 @@ export function ScoreNavigation({ children, menuActions, immersive = false, show
     {showMetronome && <div {...metronome.panelProps} role="dialog" aria-label="节拍器设置" className="reader-metronome-popover">
       <MetronomePanel controller={practice} onStarted={closeMetronome} />
     </div>}
-    {children({ readingControlsTarget, readingMenuTarget, wakeLockControl })}
+    {children({ readingMenuTarget, wakeLockControl })}
   </>
 }

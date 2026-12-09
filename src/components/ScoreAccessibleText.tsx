@@ -19,7 +19,7 @@ export function ScoreAccessibleText({ text }: { text: AccessibleScore }) {
       {panel !== 'unopened' && <>
         <details className="score-accessible-overview">
           <summary>简略全谱</summary>
-          <p>数字表示音级，0表示休止，竖线分隔小节，括号表示同时演奏；省略八度、节奏、歌词和表情。使用首调数字。</p>
+          <p>数字表示音级，0表示休止，竖线分隔小节，括号表示同时演奏；省略八度、节奏、歌词和表情。{text.fixedDo ? '使用固定调数字，1=C，变音统一用升号。' : '使用首调数字。'}</p>
           {groups.map(({ measures, range }, index) => <section key={index}>
             <h3>{range}</h3>
             {[...new Set(measures.flatMap(measure => measure.voices.map(voice => voice.name)))].map(name => <p key={name}>

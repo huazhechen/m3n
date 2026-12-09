@@ -80,7 +80,7 @@ type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' |
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
   const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
-  const taskSettings = { ...settings, pageMargin: settings.pageMargin ?? 0, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
+  const taskSettings = { ...settings, fixedDo: settings.notationMode === 'fixed', pageMargin: settings.pageMargin ?? 0, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
   const selection = await selectScoreLayout<import('@m3n/numbered-notation').PreparedNumberedNotationScore>({
     measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }).candidate,
     prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }),
@@ -156,7 +156,7 @@ export async function renderScoreImage(scoreDocument: ScoreDocument, settings: S
   }
   const { PreparedNumberedNotationScore, NumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
-  const options = { ...settings, ...spacing, systemCjk: true, pageMargin: 0 }
+  const options = { ...settings, ...spacing, fixedDo: settings.notationMode === 'fixed', systemCjk: true, pageMargin: 0 }
   const markup = settings.paged
     ? new PreparedNumberedNotationScore(scoreDocument, options).renderContinuous(spacing.coreGap)
     : NumberedNotationScore.create(scoreDocument).render({ ...options, paged: false })
@@ -204,7 +204,7 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
       const prepared = selection?.prepared
       const result = prepared
         ? prepared.renderResult(input.paged, input.coreGap)
-        : NumberedNotationScore.create(input.scoreDocument).renderResult({ ...input, width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask })
+        : NumberedNotationScore.create(input.scoreDocument).renderResult({ ...input, fixedDo: input.notationMode === 'fixed', width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask })
       const message = [...new Set(result.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；')
       return { pages: result.pages.join(''), width, message }
     }

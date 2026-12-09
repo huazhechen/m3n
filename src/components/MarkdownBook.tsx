@@ -91,7 +91,10 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
   const articleRef = useRef<HTMLElement>(null)
   const [scoreWidth, setScoreWidth] = useState(800)
   const [notationMode, setNotationMode] = useState<NotationMode>(() => {
-    try { return localStorage.getItem('m3n:document-notation-mode') === 'staff' ? 'staff' : 'movable' }
+    try {
+      const mode = localStorage.getItem('m3n:document-notation-mode')
+      return mode === 'staff' || mode === 'fixed' ? mode : 'movable'
+    }
     catch { return 'movable' }
   })
   const changeNotationMode = useCallback((mode: NotationMode) => {

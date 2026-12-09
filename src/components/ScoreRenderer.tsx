@@ -28,7 +28,6 @@ type ScoreRendererProps = {
   editorMode?: boolean
   fitPagedToViewport?: boolean
   immersive?: boolean
-  readingControlsTarget?: HTMLElement | null
   readingMenuTarget?: HTMLElement | null
   wakeLockControl?: ReactNode
   isSourceUpdating?: boolean
@@ -58,7 +57,6 @@ export function ScoreRenderer({
   editorMode = false,
   fitPagedToViewport = false,
   immersive = false,
-  readingControlsTarget,
   readingMenuTarget,
   wakeLockControl,
   isSourceUpdating = false,
@@ -119,7 +117,6 @@ export function ScoreRenderer({
         hasLyrics={scoreDocument.lyrics.length > 0}
         showLyrics={showLyrics}
         onShowLyricsChange={setShowLyrics}
-        readingControlsTarget={readingControlsTarget}
         readingMenuTarget={readingMenuTarget}
         wakeLockControl={wakeLockControl}
         editorMode={editorMode}
@@ -175,6 +172,7 @@ export function ScoreRenderer({
         data-measure-numbers={measureNumbers}
         data-show-lyrics={showLyrics}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}
+        data-notation-mode={notationMode}
         aria-busy={isRendering || isSourceUpdating || undefined}
         aria-hidden="true"
         onClick={(event) => {

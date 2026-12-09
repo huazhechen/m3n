@@ -79,7 +79,7 @@ describe('native display options',()=>{
 it('engraves unpitched attacks as X with lyrics at every pitch display setting', () => {
   const source = '{key=F#}{4/4}\nN: {8va}X. (X){/} ((X X X X)) 1 | X^^ |||\nL: 甲乙丙丁戊己庚 | 辛'
   const document = parseM3NDocument(source)
-  for (const extra of [{}, { transpose: 7 }]) {
+  for (const extra of [{}, { transpose: 7 }, { fixedDo: true, transpose: 7 }]) {
     const layout = layoutNativeScore(document, { ...options, ...extra })
     const attacks = layout.projection.glyphs.filter(glyph => glyph.event?.unpitched && !glyph.sustain)
     expect(attacks).toHaveLength(7)

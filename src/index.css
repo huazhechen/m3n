@@ -1817,7 +1817,6 @@ main.score-reader-page:not([data-reader-immersive]) {
   .top-nav { --ui-control-size: clamp(44px, calc(100vmin / 16), 48px); }
 }
 
-.reader-reading-controls { display: contents; }
 .reader-top-nav { flex-wrap: nowrap; }
 .reader-top-nav > nav, .reader-top-nav .score-reader-actions { gap: 0; }
 @media (max-width: 720px), (pointer: coarse) and (hover: none) {
@@ -1845,7 +1844,7 @@ main.score-reader-page:not([data-reader-immersive]) {
 
 .document-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 1em; }
 .markdown-panel .document-title-row h1 { margin: 0; }
-.document-notation-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 132px; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
+.document-notation-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 0 0 200px; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
 .document-notation-selector button { min-height: 32px; padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: #285b5c; font: inherit; font-size: .9em; cursor: pointer; white-space: nowrap; }
 .document-notation-selector button[aria-pressed="true"] { background: #176e6e; color: #fff; }
 .document-notation-selector button:focus-visible { outline: 2px solid #176e6e; outline-offset: 1px; }
@@ -1889,6 +1888,16 @@ main.score-reader-page:not([data-reader-immersive]) {
 
 
 .reader-menu-settings { display: grid; }
+.reader-notation-selector { min-width: 0; margin: 0; padding: 6px 8px 10px; border: 0; }
+.reader-notation-selector legend { padding: 0; color: #627b74; font-size: .9em; }
+.reader-notation-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 7px; background: #edf2ee; }
+.reader-notation-option { position: relative; min-width: 0; cursor: pointer; }
+.reader-notation-option input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.reader-notation-choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 58px; padding: 5px 2px; box-sizing: border-box; border: 1px solid transparent; border-radius: 5px; color: #315b5d; font-size: .9em; }
+.reader-notation-option:hover .reader-notation-choice { background: #e3ebe5; }
+.reader-notation-option input:checked + .reader-notation-choice { border-color: #176e6e; background: #dcece5; color: #164f4e; font-weight: 600; }
+.reader-notation-option input:focus-visible + .reader-notation-choice { outline: 2px solid #176e6e; outline-offset: 1px; }
+.top-nav .reader-metronome-button { width: auto; padding-inline: 8px; }
 .reader-more-popover hr { width: auto; margin: 5px 8px; border: 0; border-top: 1px solid #dfe5dd; }
 .reader-more-popover button, .reader-more-popover a { min-height: 44px; }
 .reader-menu-settings [role="switch"]::after { content: ''; flex-shrink: 0; width: 18px; margin-left: auto; color: #176e6e; font-weight: 700; }

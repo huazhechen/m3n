@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
 import { ScoreControlIcon } from './ScoreControlIcon'
 
@@ -9,6 +9,8 @@ type LyricsProps = {
 }
 
 type Props = LyricsProps & {
+  notationMode: NotationMode
+  onNotationModeChange: (mode: NotationMode) => void
   paged: boolean
   onPagedChange: (enabled: boolean) => void
   wakeLockControl?: ReactNode
@@ -19,17 +21,19 @@ type Props = LyricsProps & {
   onDynamicsChange: (enabled: boolean) => void
 }
 
-/** Keep notation directly accessible in the header. */
-export function ReaderHeaderControls(props: { notationMode: NotationMode; onNotationModeChange: (mode: NotationMode) => void }) {
-  const notationLabel = NOTATION_MODES.find(mode => mode.value === props.notationMode)!.label
-  return <>
-    <button className="action-button reader-notation-button" type="button" aria-label={`谱式，当前${notationLabel}`} title={`当前${notationLabel}，点击切换`} onClick={() => props.onNotationModeChange(props.notationMode === 'staff' ? 'movable' : 'staff')}><ScoreControlIcon name={props.notationMode === 'staff' ? 'staff' : 'movableDo'} /><span className="nav-action-label">{notationLabel}</span></button>
-  </>
-}
-
 /** Less frequent reading choices share the More menu. */
 export function ReaderSettings(props: Props) {
+  const notationId = useId()
   return <>
+    <fieldset className="reader-notation-selector">
+      <legend>谱式</legend>
+      <div className="reader-notation-options">
+        {NOTATION_MODES.map(mode => <label key={mode.value} className="reader-notation-option">
+          <input type="radio" name={notationId} value={mode.value} checked={mode.value === props.notationMode} onChange={() => props.onNotationModeChange(mode.value)} />
+          <span className="reader-notation-choice"><ScoreControlIcon name={mode.value === 'staff' ? 'staff' : mode.value === 'fixed' ? 'fixedDo' : 'movableDo'} /><span>{mode.label}</span></span>
+        </label>)}
+      </div>
+    </fieldset>
     {props.paginationEnabled !== false && <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="分页" title="分页" aria-checked={props.paged} onClick={() => props.onPagedChange(!props.paged)}><ScoreControlIcon name="paged" /><span className="nav-action-label">分页</span></button>}
     {props.wakeLockControl}
     <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="力度模式" title="按乐谱力度标记播放" aria-checked={props.dynamicsEnabled} onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span className="nav-action-label">力度模式</span></button>

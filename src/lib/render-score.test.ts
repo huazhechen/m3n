@@ -349,13 +349,13 @@ describe('first render at the selected width', () => {
 
 describe('numbered PNG notation', () => {
   afterEach(() => { prepareNumbered.mockReset(); prepareFonts.mockReset() })
-  it.each(['movable'] as const)('derives %s display and export from the same mode', async notationMode => {
+  it.each(['movable', 'fixed'] as const)('derives %s display and export from the same mode', async notationMode => {
     const continuous = vi.fn(() => ['<svg data-page="continuous"></svg>'])
     prepareFonts.mockResolvedValue(undefined)
     prepareNumbered.mockReturnValue({ renderContinuous: continuous })
     const score = {} as ScoreDocument
     const pages = await renderScoreImage(score, { width: 600, paged: true, notationMode }, new AbortController().signal)
-    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: true }))
+    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: true, fixedDo: notationMode === 'fixed' }))
     expect(pages[0]?.dataset.page).toBe('continuous')
     expect(prepareFonts).toHaveBeenCalledWith()
     expect(prepareNumbered).toHaveBeenCalledOnce()
@@ -378,7 +378,7 @@ it.each(['movable', 'staff'] as const)('keeps continuous %s PNG spacing consiste
 })
 
 
-it.each(['movable', 'staff'] as const)('renders the retained winning %s candidate after later losing candidates', async notationMode => {
+it.each(['movable', 'fixed', 'staff'] as const)('renders the retained winning %s candidate after later losing candidates', async notationMode => {
   const host = document.createElement('div')
   const rendered: number[] = []
   const draw = (width: number) => {
@@ -404,7 +404,8 @@ it.each(['movable', 'staff'] as const)('renders the retained winning %s candidat
     expect(result.width).toBe(570)
     expect(host.querySelector('svg')?.getAttribute('data-width')).toBe('570')
     expect(rendered).toEqual([570])
-    expect(result.message).toBe(notationMode === 'movable' ? '测试诊断' : '')
+    expect(result.message).toBe(notationMode !== 'staff' ? '测试诊断' : '')
+    if (notationMode !== 'staff') expect(numberedQuality.mock.lastCall![1].fixedDo).toBe(notationMode === 'fixed')
     expect(createScore).not.toHaveBeenCalled()
     expect(freshRender).not.toHaveBeenCalled()
     expect(prepareStaff).not.toHaveBeenCalled()

@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures'
 import { waitForEditor } from './editor-state'
+import { selectNotationMode } from './score-settings'
 import { waitForMount } from './page-ready'
 import type { Page } from '@playwright/test'
 
@@ -86,9 +87,8 @@ async function checkEditorReadingControls(page: Page) {
   const paper = page.locator('.score-paper')
   const input = page.getByRole('textbox', { name: 'M3N source', exact: true })
   const header = page.locator('.reader-top-nav')
-  await expect(header.getByRole('button')).toHaveCount(2)
+  await expect(header.getByRole('button')).toHaveCount(1)
   await expect(header.getByRole('button', { name: '节拍器', exact: true })).toHaveCount(0)
-  await expect(header.getByRole('button', { name: '谱式，当前简谱' })).toBeVisible()
   const more = page.getByRole('dialog', { name: '更多选项', exact: true })
   await header.getByRole('button', { name: '更多', exact: true }).click()
   expect(await more.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))))
@@ -114,7 +114,7 @@ async function checkEditorReadingControls(page: Page) {
 
   await page.setViewportSize({ width: 320, height: 844 })
   await page.getByRole('tab', { name: '预览', exact: true }).click()
-  await header.getByRole('button', { name: '谱式，当前简谱' }).click()
+  await selectNotationMode(page, '五线谱')
   await expect(paper).toHaveAttribute('data-notation', 'staff')
   await expect(paper.locator('g.staff').first()).toBeVisible()
   await expect(paper).toHaveAttribute('data-render-mode', 'continuous')

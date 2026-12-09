@@ -8,7 +8,7 @@ import { CircleOfFifths } from './CircleOfFifths'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
-import { ReaderHeaderControls, ReaderSettings } from './ReaderSettings'
+import { ReaderSettings } from './ReaderSettings'
 import { useScorePopover } from '../hooks/useScorePopover'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
@@ -23,7 +23,6 @@ type ScoreControlsProps = {
   hasLyrics?: boolean
   showLyrics?: boolean
   onShowLyricsChange?: (enabled: boolean) => void
-  readingControlsTarget?: HTMLElement | null
   readingMenuTarget?: HTMLElement | null
   wakeLockControl?: ReactNode
   editorMode?: boolean
@@ -79,7 +78,7 @@ export function ScoreControls(props: ScoreControlsProps) {
   const selectedKeyLabel = isMinorKey(props.originalKey)
     ? CIRCLE_OF_FIFTHS.find(([, minor]) => keyPitchClass(minor) === selectedKey)![1]
     : TRANSPOSE_KEYS[selectedKey]
-  const readerControls = props.readingControlsTarget !== undefined
+  const readerControls = props.readingMenuTarget !== undefined
   const settingsLabel = readerControls ? '播放设置' : '乐谱设置'
   const playLabel = props.isPlaying ? '暂停' : '播放'
   const playLoading = props.isLoading && !props.isPlaying
@@ -90,7 +89,7 @@ export function ScoreControls(props: ScoreControlsProps) {
       <button type="button" aria-label={`选择记谱方式，当前${notationLabel}`} aria-haspopup="dialog" className="control-button notation-selector" onClick={() => {
         notationDialogRef.current?.showModal()
         notationDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
-      }}><ScoreControlIcon name={props.notationMode === 'staff' ? 'staff' : 'movableDo'} /><span>{notationLabel}</span></button>
+      }}><ScoreControlIcon name={props.notationMode === 'staff' ? 'staff' : props.notationMode === 'fixed' ? 'fixedDo' : 'movableDo'} /><span>{notationLabel}</span></button>
       <button type="button" role="switch" aria-label="小节号" aria-checked={props.measureNumbers} title="显示小节号" className="control-button" onClick={() => props.onMeasureNumbersChange(!props.measureNumbers)}>
           <ScoreControlIcon name="measureNumbers" /><span>小节号</span>
         </button>
@@ -184,10 +183,8 @@ export function ScoreControls(props: ScoreControlsProps) {
   </div>
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
-    {props.readingControlsTarget && createPortal(<ReaderHeaderControls
-      notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
-    />, props.readingControlsTarget)}
     {props.readingMenuTarget && createPortal(<ReaderSettings
+      notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       wakeLockControl={props.wakeLockControl}
       dynamicsEnabled={props.dynamicsEnabled} onDynamicsChange={props.onDynamicsChange}
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}

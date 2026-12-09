@@ -42,7 +42,7 @@ test('reader groups controls without overlap and changes speed without redrawing
 
   await expect(home).toHaveAttribute('href', '/')
   await expect(home.locator('img')).toBeVisible()
-  await expect(header.locator('button')).toHaveCount(3)
+  await expect(header.locator('button')).toHaveCount(2)
   expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   for (const button of await header.getByRole('button').all()) expect(await button.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   await expect(header.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
@@ -61,7 +61,8 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(more.getByRole('link', { name: '回到主页', exact: true })).toHaveAttribute('href', '/')
   const reading = page.getByRole('dialog', { name: '更多选项', exact: true })
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
-  await expect(header.getByRole('button', { name: '谱式，当前简谱', exact: true }).locator('svg')).toBeVisible()
+  await expect(reading.getByRole('group', { name: '谱式', exact: true }).getByRole('radio')).toHaveCount(3)
+  await expect(reading.getByRole('radio', { name: '首调', exact: true })).toBeChecked()
   expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '屏幕常亮', '力度模式', '小节号'])
   await expect(reading.locator('hr')).toHaveCount(1)
   expect(await reading.locator('a').allTextContents()).toEqual(['编辑', '回到主页'])
@@ -244,7 +245,7 @@ async function checkZoomReset(page: Page) {
 
 test('measure numbers toggle in place in both notations', async ({ page }) => {
   const paper = page.locator('.score-paper')
-  for (const [label, selector] of [['简谱', '[data-m3n-measure-number]'], ['五线谱', 'g.mNum']] as const) {
+  for (const [label, selector] of [['首调', '[data-m3n-measure-number]'], ['五线谱', 'g.mNum']] as const) {
     await selectNotationMode(page, label)
     const number = paper.locator(selector).first()
     await expect(number).toHaveCount(1)
@@ -260,4 +261,38 @@ test('measure numbers toggle in place in both notations', async ({ page }) => {
     await expect(number).toBeHidden()
     await expect(svg).toHaveAttribute('data-layout-sentinel', 'true')
   }
+})
+
+
+test('notation menu switches immediately, keeps one selection and restores fixed-do after refresh', async ({ page }) => {
+  const paper = page.locator('.score-paper')
+  await openScoreSettings(page)
+  const menu = page.getByRole('dialog', { name: '更多选项', exact: true })
+  const group = menu.getByRole('group', { name: '谱式', exact: true })
+  expect(await group.getByRole('radio').evaluateAll(nodes => nodes.map(node => node.getAttribute('value')))).toEqual(['staff', 'movable', 'fixed'])
+  const bounds = await group.locator('label').evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect()
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+  }))
+  expect(new Set(bounds.map(box => box.y)).size).toBe(1)
+  for (const box of bounds) { expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44) }
+  await group.getByRole('radio', { name: '固定调', exact: true }).check()
+  await expect(menu).toBeVisible()
+  await expect(group.getByRole('radio', { checked: true })).toHaveCount(1)
+  await expect(group.getByRole('radio', { name: '固定调', exact: true })).toBeChecked()
+  await expect(paper).toHaveAttribute('data-notation-mode', 'fixed')
+  await expect(paper).not.toHaveAttribute('aria-busy', 'true')
+  // Native radio navigation offers the other two choices without closing the menu.
+  await group.getByRole('radio', { name: '固定调', exact: true }).press('ArrowLeft')
+  await expect(group.getByRole('radio', { name: '首调', exact: true })).toBeChecked()
+  await group.getByRole('radio', { name: '固定调', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitForMount(page, '.score-paper svg')
+  await expect(paper).toHaveAttribute('data-notation-mode', 'fixed')
+  await openScoreSettings(page)
+  await expect(group.getByRole('radio', { name: '固定调', exact: true })).toBeChecked()
+  await page.locator('.brand-mark').click()
+  await expect(menu).toHaveCount(0)
 })

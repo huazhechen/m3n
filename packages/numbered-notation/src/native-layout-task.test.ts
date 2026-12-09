@@ -290,7 +290,7 @@ it('isolates all preparation dependencies and retains width-independent caches',
   expect(original.widthCache).not.toBe(widthCache)
   expect(original.widthCache.fixedRowBounds.size).toBe(0)
   expect(widthCache.fixedRowBounds.size).toBe(1)
-  for (const variant of [{ transpose: 1 }, { tempoScale: 2 }, { includeBass: false }, { systemCjk: true }, { textMeasurer: new DefaultTextMeasurer() }]) {
+  for (const variant of [{ fixedDo: true }, { transpose: 1 }, { tempoScale: 2 }, { includeBass: false }, { systemCjk: true }, { textMeasurer: new DefaultTextMeasurer() }]) {
     expect(task.preparationFor(document, { ...options, ...variant }, cache)).not.toBe(original)
   }
   expect(task.preparationFor(document, options, new NumberedTextMeasurementCache())).not.toBe(original)

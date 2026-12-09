@@ -8,6 +8,8 @@ import {
 import type { NotationMode } from './renderer-settings'
 
 const pitchNames = ['C', '升C', 'D', '降E', 'E', 'F', '升F', 'G', '降A', 'A', '降B', 'B']
+const fixedDigits = ['1', '升1', '2', '升2', '3', '4', '升4', '5', '升5', '6', '升6', '7']
+const fixedDigit = (absolute: string, transpose: number) => fixedDigits[((absoluteNumber(absolute) + transpose) % 12 + 12) % 12]!
 const solfege = ['', '哆', '来', '咪', '发', '嗦', '拉', '西']
 const modes: Record<string, string> = { '': '大调', m: '小调', dor: '多利亚调式', phr: '弗里几亚调式', lyd: '利底亚调式', mix: '混合利底亚调式', loc: '洛克里亚调式' }
 const navigation: Record<string, string> = { segno: '返回标记', ds: '返回标记处重奏', dc: '从头重奏', fine: '返回后在此结束', tocoda: '返回后跳至尾声', coda: '尾声起点' }
@@ -44,7 +46,7 @@ function duration(beats: number, unit: number) {
 }
 
 export type AccessibleMeasure = { id: string; label: string; voices: { name: string; events: string[]; eventIds: string[]; compact: string }[] }
-export type AccessibleScore = { title: string; summary: string; measures: AccessibleMeasure[] }
+export type AccessibleScore = { title: string; summary: string; fixedDo?: boolean; measures: AccessibleMeasure[] }
 
 /** Semantic reading text, independent of SVG, pagination and audio scheduling. */
 export function describeAccessibleScore(source: ScoreDocument, options: { notationMode?: NotationMode; transpose?: number; tempoScale?: number; forDisplay?: boolean; semantics?: ScoreSemantics } = {}): AccessibleScore {
@@ -56,9 +58,9 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
   const keyed = Boolean(source.orderKeys?.some(Boolean))
   const octaves = Boolean(source.orderKeyOctaves?.some(octave => octave !== undefined && octave !== 4))
   const expanded = options.forDisplay
-    ? options.notationMode === 'staff' && (hasPassKeys(source) || keyed || octaves)
+    ? (options.notationMode === 'staff' || options.notationMode === 'fixed') && (hasPassKeys(source) || keyed || octaves)
     : keyed || octaves
-  if (options.forDisplay && !expanded && keyed && options.notationMode !== 'staff') {
+  if (options.forDisplay && !expanded && keyed && options.notationMode !== 'staff' && options.notationMode !== 'fixed') {
     const displayLyrics = new Map<ScoreEvent, ScoreEventLyric[]>()
     const project = (measure: ScoreMeasure, section = measure.sectionName) => {
       const entry = section ? sectionEntryKey(source, section) : undefined
@@ -118,6 +120,7 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
         const digits = event.pitches.map((token, slot) => {
           if (token === '0') return '0'
           const absolute = resolved.get(event)?.[slot]
+          if (options.notationMode === 'fixed' && absolute) return fixedDigit(absolute, transpose)
           const degree = /[1-7]/.exec(token)?.[0] ?? token
           const base = m3nPitch(token.replace(/[#b=]/g, ''), event.key)
           const difference = absolute ? absoluteNumber(absolute) - absoluteNumber(`${base.pname}:${base.oct + event.octaveShift}:${base.accidGes ?? base.accid}`) : 0
@@ -136,6 +139,11 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
           const absolute = resolved.get(event)?.[slot]
           const actual = absolute ? absoluteText(absolute, transpose) : token
           if (options.notationMode === 'staff') return actual
+          if (options.notationMode === 'fixed' && absolute) {
+            const digit = fixedDigit(absolute, transpose)
+            const degree = Number(digit.at(-1))
+            return `固定唱名${digit.startsWith('升') ? '升' : ''}${solfege[degree]}，音高${actual}`
+          }
           const degree = /[1-7]/.exec(token)?.[0]
           const accidental = token.includes('#') ? '升' : token.includes('b') ? '降' : token.includes('=') ? '还原' : ''
           return `${accidental}${solfege[Number(degree)] ?? token}，音级${degree ?? token}，音高${actual}`
@@ -216,6 +224,7 @@ export function describeAccessibleScore(source: ScoreDocument, options: { notati
   return {
     title: `${document.title || '乐谱'}，无障碍读谱`,
     summary: [`调性${keyText(document.key, transpose)}`, `${document.meterCount}个${document.meterUnit}分音符为一小节，以${document.meterUnit}分音符为一拍`, `每分钟${number(document.tempo * document.meterUnit / 4 * tempoScale)}拍`, expanded ? '换调再现按演奏顺序展开阅读' : '按书写小节顺序阅读，反复和房子另行说明', '音高使用科学音高记法，中央C为C4', order ? `演奏顺序：${order}` : ''].filter(Boolean).join('；') + '。',
+    fixedDo: options.notationMode === 'fixed',
     measures: measureDescriptions,
   }
 }

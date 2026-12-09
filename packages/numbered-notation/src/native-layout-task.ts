@@ -8,6 +8,7 @@ import type { TextMeasurer, NumberedTextMeasurementCache } from './native-measur
 import type { ScoreLineCandidate } from './layout/line-breaking.js'
 import type { ScorePageBlock } from './layout/pagination.js'
 import { nativeStyle } from './native-style.js'
+import type { keyedDisplayPerformance } from './display-performance.js'
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
 
@@ -25,6 +26,7 @@ export class NativeWidthPreparation {
  * Projection snapshots stay unplaced. Mutable placement workspaces are reset before use. */
 export class NativeLayoutPreparation {
   semantics?: ScoreSemantics
+  expanded?: ReturnType<typeof keyedDisplayPerformance>
   projection?: NativeProjection
   relations?: NativeRelationPlan
   canvas?: CanvasRenderingContext2D
@@ -57,7 +59,7 @@ export class NativeLayoutTask {
   preparationFor(document: ScoreDocument, options: NativeRenderOptions, cache: NumberedTextMeasurementCache): NativeLayoutPreparation {
     let variants = this.scores.get(document)
     if (!variants) { variants = new Map(); this.scores.set(document, variants) }
-    const key = JSON.stringify([options.systemCjk ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true])
+    const key = JSON.stringify([options.systemCjk ?? false, options.fixedDo ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true])
     const width = Math.max(nativeStyle.minimumWidth, Math.round(options.width))
     let entry = variants.get(key)
     if (!entry || entry.cache !== cache || entry.revision !== cache.revision || entry.measurer !== options.textMeasurer) {
