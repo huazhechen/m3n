@@ -44,3 +44,14 @@ describe('image export footer', () => {
     expect(framed.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 800 1200')
   })
 })
+
+it('cancels PNG encoding before a late native blob callback resolves', async () => {
+  const { encodeScorePng } = await import('./score-export')
+  const controller = new AbortController()
+  let finish!: BlobCallback
+  const canvas = { toBlob(callback: BlobCallback) { finish = callback } } as HTMLCanvasElement
+  const encoding = encodeScorePng(canvas, controller.signal)
+  controller.abort()
+  await expect(encoding).rejects.toMatchObject({ name: 'AbortError' })
+  finish(new Blob(['late'], { type: 'image/png' }))
+})

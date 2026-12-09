@@ -1,3 +1,4 @@
+import { waitForScoreExport } from './score-export-task.js'
 import { A4_MARGIN_MM } from '@m3n/notation'
 
 export function downloadBlob(blob: Blob, fileName: string) { 
@@ -57,7 +58,8 @@ export function stackScoreCanvases(canvases: readonly HTMLCanvasElement[]) {
   return canvas
 }
 
-export async function renderScoreCanvas(svg: SVGSVGElement, targetWidth: number, pixelRatio = 1) {
+export async function renderScoreCanvas(svg: SVGSVGElement, targetWidth: number, pixelRatio = 1, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const { width: sourceWidth, height: sourceHeight } = getSvgSize(svg)
   if (sourceWidth <= 0 || sourceHeight <= 0) {
     throw new Error('简谱尺寸无效。')
@@ -78,14 +80,16 @@ export async function renderScoreCanvas(svg: SVGSVGElement, targetWidth: number,
   clone.style.transformOrigin = ''
 
   const { rasterizeScoreText } = await import('./score-canvas-text.js')
-  await rasterizeScoreText(clone, targetWidth / sourceWidth * safePixelRatio)
+  await rasterizeScoreText(clone, targetWidth / sourceWidth * safePixelRatio, signal)
   const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' })
   const url = URL.createObjectURL(blob)
+  const image = new Image()
+  let canvas: HTMLCanvasElement | undefined
   try {
-    const image = new Image()
     image.src = url
-    await image.decode()
-    const canvas = document.createElement('canvas')
+    await waitForScoreExport(image.decode(), signal)
+    signal?.throwIfAborted()
+    canvas = document.createElement('canvas')
     canvas.width = Math.ceil(targetWidth * safePixelRatio)
     canvas.height = Math.ceil(targetHeight * safePixelRatio)
     const context = canvas.getContext('2d')
@@ -97,6 +101,19 @@ export async function renderScoreCanvas(svg: SVGSVGElement, targetWidth: number,
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
     return canvas
   } finally {
+    if (signal?.aborted) {
+      image.src = ''
+      if (canvas) { canvas.width = 0; canvas.height = 0 }
+    }
     URL.revokeObjectURL(url)
   }
+}
+
+
+export async function encodeScorePng(canvas: HTMLCanvasElement, signal?: AbortSignal): Promise<Blob> {
+  signal?.throwIfAborted()
+  const blob = await waitForScoreExport(new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png')), signal)
+  signal?.throwIfAborted()
+  if (!blob) throw new Error('PNG 生成失败，请重试。')
+  return blob
 }

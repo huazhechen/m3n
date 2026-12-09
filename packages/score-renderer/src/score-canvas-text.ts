@@ -1,19 +1,25 @@
+import { scoreExportCheckpoint, waitForScoreExport } from './score-export-task.js'
+
 const ns = 'http://www.w3.org/2000/svg'
 
 /** Freeze text with the document's loaded fonts before SVG image decoding.
  * Canvas uses system fonts and FontFaces directly, including on browsers whose
  * SVG image decoder cannot reliably paint embedded web fonts. */
-export async function rasterizeScoreText(svg: SVGSVGElement, pixelRatio: number) {
+export async function rasterizeScoreText(svg: SVGSVGElement, pixelRatio: number, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const host = document.createElement('div')
   host.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none'
   host.setAttribute('aria-hidden', 'true')
   document.body.append(host); host.append(svg)
   const canvas = document.createElement('canvas')
   try {
-    await document.fonts.ready
+    await waitForScoreExport(document.fonts.ready, signal)
+    const checkpoint = scoreExportCheckpoint(signal)
     const rasters = new Map<string, string>()
     const replacements: Array<{ text: SVGTextElement; image: SVGImageElement }> = []
     for (const text of svg.querySelectorAll('text')) {
+      const pause = checkpoint()
+      if (pause) await pause
       const value = text.textContent ?? ''
       if (!value.trim() || !text.getNumberOfChars()) continue
       const style = getComputedStyle(text), bounds = text.getBBox()
@@ -84,6 +90,7 @@ export async function rasterizeScoreText(svg: SVGSVGElement, pixelRatio: number)
       image.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url)
       replacements.push({ text, image })
     }
+    signal?.throwIfAborted()
     for (const { text, image } of replacements) text.replaceWith(image)
   } finally {
     svg.remove(); host.remove()

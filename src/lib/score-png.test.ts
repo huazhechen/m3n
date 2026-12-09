@@ -4,7 +4,8 @@ import { downloadScorePng } from './score-png'
 import { parseM3NDocument } from '@m3n/notation'
 const mocks = vi.hoisted(() => ({ render: vi.fn(), frame: vi.fn(), canvas: vi.fn(), download: vi.fn() }))
 vi.mock('./render-score', () => ({ renderScoreImage: mocks.render }))
-vi.mock('@m3n/score-renderer/view', () => ({
+vi.mock('@m3n/score-renderer/view', async original => ({
+  encodeScorePng: (await original<typeof import('@m3n/score-renderer/view')>()).encodeScorePng,
   downloadBlob: mocks.download, renderScoreCanvas: mocks.canvas, frameScoreImage: mocks.frame, scoreFileName: (title: string) => title,
 }))
 afterEach(() => vi.resetAllMocks())
@@ -17,6 +18,7 @@ it('downloads one continuous PNG directly with the displayed settings', async ()
   mocks.render.mockResolvedValue(pages); mocks.frame.mockReturnValue(framed)
   mocks.canvas.mockResolvedValue({ toBlob: (callback: (blob: Blob) => void) => callback(blob) })
   await downloadScorePng(doc, '图片', 'https://example.com/', settings, signal)
+  expect(mocks.canvas).toHaveBeenCalledExactlyOnceWith(framed, 672, 4, signal)
   expect(mocks.render).toHaveBeenCalledExactlyOnceWith(doc, settings, signal)
   expect(mocks.frame).toHaveBeenCalledExactlyOnceWith(pages, .06, 'https://example.com/')
   expect(mocks.download).toHaveBeenCalledExactlyOnceWith(blob, '图片.png')
