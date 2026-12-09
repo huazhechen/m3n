@@ -1908,3 +1908,9 @@ main.score-reader-page:not([data-reader-immersive]) {
 
 .document-example-pending { min-height: 240px; }
 .document-example-pending pre { max-height: 260px; overflow: auto; }
+
+.document-example-print { display: none; }
+@media print {
+  .document-example.has-print-score > :not(.document-example-print) { display: none; }
+  .document-example-print { display: block; }
+}

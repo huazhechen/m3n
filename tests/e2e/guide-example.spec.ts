@@ -51,3 +51,29 @@ test('guide examples play inline and share a persistent notation choice with the
   await expect(lastExample.getByLabel('M3N source')).toBeAttached()
   expect(archiveRequests).toEqual([])
 })
+
+for (const notation of ['movable', 'staff']) {
+  test(`native printing includes deferred ${notation} examples before the print snapshot`, async ({ page }) => {
+    await page.addInitScript(notation => {
+      localStorage.setItem('m3n:document-notation-mode', notation)
+      const Observer = window.IntersectionObserver
+      window.IntersectionObserver = class extends Observer {
+        observe(target: Element) {
+          if (target.matches('.document-example') && document.querySelector('.document-example') !== target) return
+          super.observe(target)
+        }
+      }
+    }, notation)
+    await page.goto('/editor/docs?doc=manual', { waitUntil: 'networkidle' })
+    await expect(page.locator('.document-example .score-paper svg')).toHaveCount(1)
+    await page.evaluate(() => {
+      window.addEventListener('beforeprint', () => {
+        document.documentElement.dataset.printedExamples = String(document.querySelectorAll('.document-example-print svg').length)
+      })
+    })
+    await page.pdf()
+    expect(await page.locator('html').getAttribute('data-printed-examples')).toBe(String(await page.locator('.document-example').count()))
+    await expect(page.locator('.document-example-print')).toHaveCount(0)
+    await expect(page.locator('.document-example .score-paper svg')).toHaveCount(1)
+  })
+}

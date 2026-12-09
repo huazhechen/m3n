@@ -30,6 +30,11 @@ export type StaffSettings = {
 }
 export async function prepareStaffLayout(score: ScoreDocument, settings: StaffSettings, signal?: { throwIfAborted(): void }, task?: StaffMeasurementTask) {
   const measurements = task ?? await prepareStaffMeasurementTask(score, settings, signal)
+  return createStaffLayout(score, settings, measurements, signal)
+}
+
+/** Synchronous geometry after the measurement platform has prepared its fonts. */
+export function createStaffLayout(score: ScoreDocument, settings: StaffSettings, measurements: StaffMeasurementTask, signal?: { throwIfAborted(): void }) {
   measurements.assertCompatible(score, settings)
   signal?.throwIfAborted()
   const width = settings.width ?? DEFAULT_PREFERRED_WIDTH

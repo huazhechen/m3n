@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { documentSections, searchForDocument, slugify } from '../lib/docs-navigation'
 import { escapeTableCodePipes } from '../lib/markdown-table'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
+import { prepareDocumentPrint } from '../lib/document-print'
 import { NotationEditor } from './NotationEditor'
 import { NavActionIcon } from './TopNav'
 
@@ -44,13 +45,33 @@ function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }:
       if (entries.some(entry => entry.isIntersecting)) setReady(true)
     }, { rootMargin: '800px 0px' })
     observer.observe(host.current)
-    const preparePrint = () => setReady(true)
-    window.addEventListener('beforeprint', preparePrint)
     return () => {
       observer.disconnect()
-      window.removeEventListener('beforeprint', preparePrint)
     }
   }, [ready])
+  useEffect(() => {
+    let draw: Awaited<ReturnType<typeof prepareDocumentPrint>> | undefined
+    let current = true
+    let printed: HTMLElement | undefined
+    void prepareDocumentPrint(notationMode).then(value => { if (current) draw = value }).catch(() => { /* The score renderer reports resource failures. */ })
+    const cleanup = () => { printed?.remove(); printed = undefined; host.current?.classList.remove('has-print-score') }
+    const print = () => {
+      cleanup()
+      if (draw && host.current) {
+        printed = draw(source, previewWidth)
+        host.current.append(printed)
+        host.current.classList.add('has-print-score')
+      }
+    }
+    window.addEventListener('beforeprint', print)
+    window.addEventListener('afterprint', cleanup)
+    return () => {
+      current = false
+      cleanup()
+      window.removeEventListener('beforeprint', print)
+      window.removeEventListener('afterprint', cleanup)
+    }
+  }, [source, notationMode, previewWidth])
   return <div className="document-example" ref={host}>
     {ready
       ? <NotationEditor embedded playbackOnly notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={source} />

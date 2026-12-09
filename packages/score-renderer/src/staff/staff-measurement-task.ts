@@ -18,6 +18,12 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
   const platform = settings.measurementPlatform ?? browserPlatform
   await platform.prepareFonts(score, settings)
   signal?.throwIfAborted()
+  return createStaffMeasurementTask(score, settings)
+}
+
+/** Fonts must be prepared before synchronous layout, including native beforeprint. */
+export function createStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}) {
+  const platform = settings.measurementPlatform ?? browserPlatform
   const transpose = settings.transpose ?? 0, includeBass = settings.includeBass ?? true, tempoScale = settings.tempoScale ?? 1
   const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
   document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))

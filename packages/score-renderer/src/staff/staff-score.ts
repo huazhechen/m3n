@@ -3,14 +3,24 @@ import { DEFAULT_PREFERRED_WIDTH } from '@m3n/notation'
 import { scoreSvgFontFamilies } from '@m3n/numbered-notation'
 import { needsStaffExpansion } from './display-score.js'
 import { resolveStaffText } from './svg-text.js'
-import { prepareStaffLayout, type StaffSettings } from './staff-layout.js'
-import type { StaffMeasurementTask } from './staff-measurement-task.js'
+import { createStaffLayout, prepareStaffLayout, type StaffSettings } from './staff-layout.js'
+import { createStaffMeasurementTask, type StaffMeasurementTask } from './staff-measurement-task.js'
 export { prepareStaffMeasurementTask, type StaffMeasurementTask } from './staff-measurement-task.js'
 export type { StaffSettings } from './staff-layout.js'
 
 /** Browser mounting and text shaping for the shared staff layout. */
 export async function prepareStaffScore(score: ScoreDocument, settings: StaffSettings, signal?: { throwIfAborted(): void }, task?: StaffMeasurementTask) {
   const layout = await prepareStaffLayout(score, settings, signal, task)
+  return mountStaffLayout(score, settings, layout)
+}
+
+/** Use after font preparation when the browser requires synchronous printing. */
+export function createStaffScore(score: ScoreDocument, settings: StaffSettings) {
+  const task = createStaffMeasurementTask(score, settings)
+  return mountStaffLayout(score, settings, createStaffLayout(score, settings, task))
+}
+
+function mountStaffLayout(score: ScoreDocument, settings: StaffSettings, layout: Awaited<ReturnType<typeof prepareStaffLayout>>) {
   const width = settings.width ?? DEFAULT_PREFERRED_WIDTH
   const expanded = needsStaffExpansion(score)
   const render = (paged: boolean, coreGap = settings.coreGap): SVGSVGElement[] => {
