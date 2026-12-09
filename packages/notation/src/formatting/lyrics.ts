@@ -2,7 +2,7 @@ import { measurePlaybackPasses } from '../notation/repeats.js'
 import { formatContext, type FormatContext } from './shared.js'
 import { parseLyricItems } from '../notation/lyrics.js'
 import { projectM3NDocument } from '../notation/m3n-document.js'
-import { phraseLyricTargets } from '../m3n-validate.js'
+import { phraseLyricTargets } from '../notation/phrase-validation.js'
 import { splitInlineComment, appendComment, mapLiteralSafe } from './text.js'
 import { normalizeLyricWhitespace } from './layout.js'
 
