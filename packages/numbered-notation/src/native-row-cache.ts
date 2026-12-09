@@ -1,3 +1,6 @@
+import { nativeHairpinSegments } from './native-hairpin.js'
+import { nativeRowIdentity } from './native-line-graph.js'
+import type { NativePageTrialCache } from './native-page-trial.js'
 import { copyNativeDecoration } from './native-system-labels.js'
 import type { NativeGlyph } from './native-model.js'
 import type { NativeSystem, NativeRelation } from './native-layout-model.js'
@@ -52,4 +55,65 @@ export function restoreNativeRow(system: NativeSystem, snapshot: NativeRowSnapsh
 }
 export function restoreNativeRowRelations(system: NativeSystem, snapshot: NativeRowSnapshot) {
   system.relationLayout = new Map(system.relations.map(relation=>[relation,snapshot.relations.get(relationKey(relation))!]))
+}
+
+
+/** Cache identity includes exact coordinates and every cross-row dependency.
+ * The cache belongs to this width's tier trials, independently of pagination. */
+export function nativeRowCacheKeys(systems: NativeSystem[], relations: NativeRelation[],
+  systemOf: ReadonlyMap<NativeGlyph, number>, rowCache?: NativePageTrialCache): string[] | undefined {
+  if (!rowCache) return undefined
+  const dependencies=new Map<NativeSystem,number[][]>()
+  for(const relation of relations) {
+    if(relation.kind==='cresc' || relation.kind==='decres')for(const segment of nativeHairpinSegments(relation,systems)) {
+      const values=dependencies.get(segment.system) ?? []
+      values.push([segment.left,segment.right,segment.startHalf,segment.endHalf,segment.stroke]);dependencies.set(segment.system,values)
+    }
+    else if(relation.kind==='tuplet' && systemOf.get(relation.first)!==systemOf.get(relation.last)) {
+      for(let index=systemOf.get(relation.first)!;index<=systemOf.get(relation.last)!;index++) {
+        const system=systems[index]!,values=dependencies.get(system) ?? []
+        values.push([relation.first.x,relation.last.x]);dependencies.set(system,values)
+      }
+    }
+  }
+  const relationContexts = new Map<number, Array<[string, string, string]>>()
+  if (rowCache.equivalentRows) for (const relation of relations) {
+    const first = systemOf.get(relation.first), last = systemOf.get(relation.last)
+    if (first === undefined || last === undefined || first === last) continue
+    const context: [string, string, string] = [relation.kind, nativeRowIdentity(systems[first]!.measures), nativeRowIdentity(systems[last]!.measures)]
+    for (let index = first; index <= last; index++) {
+      let contexts = relationContexts.get(index)
+      if (!contexts) { contexts = []; relationContexts.set(index, contexts) }
+      contexts.push(context)
+    }
+  }
+  let endingPartition: string[] | undefined
+  return systems.map(system => {
+    const identity = nativeRowIdentity(system.measures)
+    if (!rowCache.equivalentRows) return JSON.stringify([
+      identity, system.arcContinuationLeft, dependencies.get(system),
+      system.measures.map(measure => [measure.start, measure.end, measure.columns.map(column => column.x)]),
+    ])
+    const coordinates = [system.arcContinuationLeft ?? 0]
+    for (const dependency of dependencies.get(system) ?? []) coordinates.push(...dependency)
+    for (const measure of system.measures) {
+      coordinates.push(measure.start, measure.end, measure.barX ?? Infinity, measure.openingBarX ?? Infinity)
+      for (const column of measure.columns) {
+        coordinates.push(column.x)
+        for (const glyph of column.glyphs) {
+          coordinates.push(glyph.x, glyph.left, glyph.right, glyph.top, glyph.bottom, glyph.parenthesisGap ?? 0)
+          for (const control of glyph.controls) coordinates.push(control.x ?? Infinity)
+        }
+      }
+    }
+    // Retain cross-row relation order and the complete ending partition.
+    if (system.volta) endingPartition ??= systems.map(row => nativeRowIdentity(row.measures))
+    const context = JSON.stringify([identity, system.volta ? endingPartition : undefined, relationContexts.get(system.index) ?? []])
+    const saved = rowCache.equivalentRows.get(context, coordinates)
+    if (saved !== undefined) return saved
+    const key = `exact-row:${rowCache.nextEquivalentRowId ?? 0}`
+    rowCache.nextEquivalentRowId = (rowCache.nextEquivalentRowId ?? 0) + 1
+    rowCache.equivalentRows.set(context, coordinates, key)
+    return key
+  })
 }

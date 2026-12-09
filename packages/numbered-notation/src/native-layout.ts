@@ -11,7 +11,7 @@ import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-
 import { repaginateNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
 import { cacheNativeArcObstacles, releaseNativeArcObstacles } from './native-arc.js'
-import { captureNativeRowHorizontal, restoreNativeRowHorizontal, captureNativeRow, restoreNativeRow, restoreNativeRowRelations } from './native-row-cache.js'
+import { nativeRowCacheKeys, captureNativeRowHorizontal, restoreNativeRowHorizontal, captureNativeRow, restoreNativeRow, restoreNativeRowRelations } from './native-row-cache.js'
 import { nativeRowGeometry, nativeRowCoreLowerBound } from './native-row-geometry.js'
 import { scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreBarlineGap } from './layout/policy.js'
 import { SCORE_NUMBER_FONT } from './font-family.js'
@@ -24,7 +24,7 @@ import { nativeArcEntrySpan, nativeHeaderGap, nativeStyle } from './native-style
 import { placeNativeNavigation, placeNativeBarLabels } from './native-system-labels.js'
 import { placeNativeVoltas } from './native-volta-layout.js'
 import { cacheNativeLyricHeights, releaseNativeLyricHeights, placeNativeLyrics } from './native-lyrics.js'
-import { cacheNativeHairpins, releaseNativeHairpins, nativeHairpinSegments } from './native-hairpin.js'
+import { cacheNativeHairpins, releaseNativeHairpins } from './native-hairpin.js'
 import { cacheNativeTuplets, releaseNativeTuplets } from './native-tuplet.js'
 import { placeNativeRelation } from './native-relations.js'
 import { nativeMarkStack, nativeInnerMark, nativeMarkRank, nativeMarkInk } from './native-marks.js'
@@ -706,60 +706,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   for (const system of systems) placeSystem(system,rowCache)
   record('horizontalPlacementMs')
   cacheNativeHairpins(systems)
-  const dependencies=new Map<NativeSystem,number[][]>()
-  if(rowCache)for(const relation of relations) {
-    if(relation.kind==='cresc' || relation.kind==='decres')for(const segment of nativeHairpinSegments(relation,systems)) {
-      const values=dependencies.get(segment.system) ?? []
-      values.push([segment.left,segment.right,segment.startHalf,segment.endHalf,segment.stroke]);dependencies.set(segment.system,values)
-    }
-    else if(relation.kind==='tuplet' && systemOf.get(relation.first)!==systemOf.get(relation.last)) {
-      for(let index=systemOf.get(relation.first)!;index<=systemOf.get(relation.last)!;index++) {
-        const system=systems[index]!,values=dependencies.get(system) ?? []
-        values.push([relation.first.x,relation.last.x]);dependencies.set(system,values)
-      }
-    }
-  }
-  const cacheSafe = rowCache
-  const relationContexts = new Map<number, Array<[string, string, string]>>()
-  if (rowCache?.equivalentRows) for (const relation of relations) {
-    const first = systemOf.get(relation.first), last = systemOf.get(relation.last)
-    if (first === undefined || last === undefined || first === last) continue
-    const context: [string, string, string] = [relation.kind, nativeRowIdentity(systems[first]!.measures), nativeRowIdentity(systems[last]!.measures)]
-    for (let index = first; index <= last; index++) {
-      let contexts = relationContexts.get(index)
-      if (!contexts) { contexts = []; relationContexts.set(index, contexts) }
-      contexts.push(context)
-    }
-  }
-  let endingPartition: string[] | undefined
-  const rowKeys = cacheSafe ? systems.map(system => {
-    const identity = nativeRowIdentity(system.measures)
-    if (!rowCache.equivalentRows) return JSON.stringify([
-      identity, system.arcContinuationLeft, dependencies.get(system),
-      system.measures.map(measure => [measure.start, measure.end, measure.columns.map(column => column.x)]),
-    ])
-    const coordinates = [system.arcContinuationLeft ?? 0]
-    for (const dependency of dependencies.get(system) ?? []) coordinates.push(...dependency)
-    for (const measure of system.measures) {
-      coordinates.push(measure.start, measure.end, measure.barX ?? Infinity, measure.openingBarX ?? Infinity)
-      for (const column of measure.columns) {
-        coordinates.push(column.x)
-        for (const glyph of column.glyphs) {
-          coordinates.push(glyph.x, glyph.left, glyph.right, glyph.top, glyph.bottom, glyph.parenthesisGap ?? 0)
-          for (const control of glyph.controls) coordinates.push(control.x ?? Infinity)
-        }
-      }
-    }
-    // Retain cross-row relation order and the complete ending partition.
-    if (system.volta) endingPartition ??= systems.map(row => nativeRowIdentity(row.measures))
-    const context = JSON.stringify([identity, system.volta ? endingPartition : undefined, relationContexts.get(system.index) ?? []])
-    const saved = rowCache.equivalentRows.get(context, coordinates)
-    if (saved !== undefined) return saved
-    const key = `exact-row:${rowCache.nextEquivalentRowId ?? 0}`
-    rowCache.nextEquivalentRowId = (rowCache.nextEquivalentRowId ?? 0) + 1
-    rowCache.equivalentRows.set(context, coordinates, key)
-    return key
-  }) : undefined
+  const rowKeys = nativeRowCacheKeys(systems, relations, systemOf, rowCache)
   const headerBlocks = rowCache?.headers ?? header.blocks.map((block,index) => ({ height: block.height, ink: block.ink,
     atRowGap: (gap: number) => { const resolved = resolvedHeaderAt(gap).blocks[index]!; return {height:resolved.height,ink:resolved.ink} } }))
   if (rowCache) rowCache.headers = headerBlocks
