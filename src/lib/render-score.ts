@@ -114,19 +114,31 @@ function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
   return staffResourcesRequest
 }
 
-function prepareStaffResources() {
-  return Promise.all([loadStaffResources(), import('@m3n/score-renderer/staff-measurement')])
+function prepareNotationResources(staff: boolean) {
+  return staff
+    ? Promise.all([loadStaffResources(), import('@m3n/score-renderer/staff-measurement')])
+    : Promise.all([import('@m3n/numbered-notation'), import('@m3n/numbered-notation/width-measurement')])
 }
 
-/** Prepare both notations early without making numbered display wait for staff. */
 export async function prepareScoreRendering(notationMode: NotationMode = 'movable') {
-  const staff = prepareStaffResources()
-  const selected = notationMode === 'staff' ? staff : Promise.all([import('@m3n/numbered-notation'), import('@m3n/numbered-notation/width-measurement')])
-  if (notationMode !== 'staff') void staff.catch(() => {})
   await Promise.all([
     import('@m3n/numbered-notation/fonts').then(fonts => fonts.prepareNumberedNotationFonts()),
-    selected,
+    prepareNotationResources(notationMode === 'staff'),
   ])
+}
+
+const scheduledNotations = new Set<boolean>()
+function prefetchAlternateNotation(notationMode: NotationMode | undefined) {
+  const staff = notationMode !== 'staff'
+  if (scheduledNotations.has(staff)) return
+  scheduledNotations.add(staff)
+  const load = () => {
+    void prepareNotationResources(staff).catch(() => { scheduledNotations.delete(staff) })
+  }
+  void yieldToPaint().then(() => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(load, { timeout: 300 })
+    else setTimeout(load, 0)
+  })
 }
 
 /** PNG uses the reader's system fonts and current width, as one continuous score. */
@@ -162,8 +174,6 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   const check = () => input.signal?.throwIfAborted()
   check()
   if (input.autoWidth) delete target.dataset.selectedWidth
-  // Also cover editors and embedded scores that do not use reader-route preparation.
-  if (input.notationMode !== 'staff') void prepareStaffResources().catch(() => {})
   input.onPhase?.('loading-library')
   const fonts = async () => {
     const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
@@ -213,5 +223,6 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   attachScoreReading(target, input.accessibleText ?? describeAccessibleScore(input.scoreDocument, { ...input, forDisplay: true }))
   restoreReading()
   if (input.autoWidth) target.dataset.selectedWidth = String(width)
+  prefetchAlternateNotation(input.notationMode)
   return { message, width }
 }

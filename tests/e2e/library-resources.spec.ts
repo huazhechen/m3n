@@ -35,12 +35,13 @@ test('reader prepares rendering and embedded fonts before a slow source package 
       ['Barlow Semi Condensed', 'Bravura'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
     ), { intervals: [20, 40, 80, 100] }).toBe(true)
     await expect.poll(() => requests.some(url => /width-measurement-.*\.js$/.test(url)), { intervals: [20, 40, 80, 100] }).toBe(true)
-    await expect.poll(() => requests.some(url => /staff-score-.*\.js$/.test(url)), { intervals: [20, 40, 80, 100] }).toBe(true)
+    expect(requests.some(url => /staff-score-.*\.js$/.test(url))).toBe(false)
     await expect(page.locator('.score-paper svg')).toHaveCount(0)
     expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)|score-fonts\.bin|fontkit/.test(url))).toEqual([])
   } finally { release() }
   await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
+  await expect.poll(() => requests.some(url => /staff-score-.*\.js$/.test(url))).toBe(true)
 })
 
 test('catalog failure is isolated to catalog routes and can be retried in place', async ({ page }) => {
