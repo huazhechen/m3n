@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '..')
 const staffMode = process.argv.includes('--staff')
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3)
 const sourceRoot = resolve(argument('source-root') ?? join(root, 'src'))
-const fontRoot = resolve(argument('font-root') ?? join(root, 'packages/numbered-notation/src/font-assets'))
+const fontRoot = join(root, 'packages/numbered-notation/src/font-assets')
 const output = resolve(argument('output') ?? '.tmp/numbered-spacing/report.json')
 const baselinePath = argument('baseline') ?? (process.argv.includes('--check') ? join(root, staffMode ? 'config/staff-spacing-baseline.json' : 'config/numbered-spacing-baseline.json') : undefined)
 const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, 'utf8')) : undefined
@@ -63,8 +63,8 @@ report.fontPreparationMs=checkpoint?.fontPreparationMs ?? 0
 if (warmupIterations) report.warmupIterations = warmupIterations
 const save = () => { writeFileSync(output + '.tmp', JSON.stringify(report, null, 2) + '\n'); renameSync(output + '.tmp', output) }
 report.fontRoot = fontRoot
-const fonts = JSON.parse(readFileSync(join(fontRoot, 'manifest.json'), 'utf8')).fonts
-report.fontHashes = fonts.map(({ file, sha256 }) => ({ file, sha256 }))
+report.fontHashes = readdirSync(fontRoot).filter(file => file.endsWith('.woff2')).sort()
+  .map(file => ({ file, sha256: createHash('sha256').update(readFileSync(join(fontRoot, file))).digest('hex') }))
 if(checkpoint)assert.deepEqual(checkpoint.fontHashes,report.fontHashes,'Cannot resume with different font inputs')
 let browser, page, latestFontPreparationMs
 const openBrowser=async()=>{
@@ -79,17 +79,12 @@ const openBrowser=async()=>{
       if (!existsSync(asset)) return route.abort()
       return route.fulfill({ path: asset, contentType: path.endsWith('.woff2') ? 'font/woff2' : 'font/ttf' })
     }
-    if (path.startsWith('/fonts/')) {
-      const font = fonts.find(font => path === '/fonts/' + font.file)
-      if (!font) return route.abort()
-      return route.fulfill({ path: join(fontRoot, font.file), contentType: 'font/ttf' })
-    }
     return route.fulfill({ path: join(bundle, 'bundle/bundle.js'), contentType: 'application/javascript; charset=utf-8' })
   })
   await page.goto(origin)
   await page.addScriptTag({ url: `${origin}/bundle.js` })
   const fontStarted = performance.now()
-  await page.evaluate(fonts => m3n.initialize(fonts), fonts.map(font => ({ ...font, url: origin + '/fonts/' + font.file })))
+  await page.evaluate(() => m3n.initialize())
   latestFontPreparationMs = performance.now() - fontStarted
   report.fontPreparationMs=(report.fontPreparationMs ?? 0)+latestFontPreparationMs
   await page.evaluate(enabled => { globalThis.__m3nTraceWidths = enabled }, process.argv.includes('--trace-widths'))

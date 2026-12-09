@@ -1,15 +1,12 @@
 import { analyzeM3N } from '@m3n/notation'
-import { prepareNumberedNotationFonts, registerScoreFontBundle, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import { prepareNumberedNotationFonts, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
 import { selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
 import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 
 const textMeasurementCache = new NumberedTextMeasurementCache()
 
-/** One batch uses the same installed library fonts and measured glyphs. */
-export async function initialize(fonts) {
-  registerScoreFontBundle(await Promise.all(fonts.map(async font => ({ ...font,
-    data: new Uint8Array(await (await fetch(font.url)).arrayBuffer()),
-  }))))
+/** Reuse installed display faces and measured glyphs across the batch. */
+export async function initialize() {
   await prepareNumberedNotationFonts()
   textMeasurementCache.synchronizeFonts()
 }

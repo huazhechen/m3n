@@ -1,7 +1,7 @@
 import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
-test('work display keeps its source and font scope separate from the library', async ({ page }) => {
+test('work display fetches its own source and uses browser fonts', async ({ page }) => {
   const requests: string[] = []
   const sources: string[] = []
   page.on('request', request => { if (request.url().endsWith('font-scope-work.m3n')) sources.push(request.url()) })
@@ -13,8 +13,8 @@ test('work display keeps its source and font scope separate from the library', a
     contentType: 'text/plain', body: '{title="任意文字蝴蝶🦋"}{key=C}{4/4}\nN: 1 2 3 4 |||',
   }))
   await page.goto('/works/font-scope', { waitUntil: 'domcontentloaded' })
-  await waitForMount(page, '.score-paper svg[data-m3n-font-scope="works"]')
-  await expect(page.locator('.score-paper svg[data-m3n-font-scope="works"]').first()).toBeVisible()
+  await waitForMount(page, '.score-paper svg')
+  await expect(page.locator('.score-paper svg').first()).toBeVisible()
   await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
   await expect(page.getByRole('link', { name: '谱间', exact: true })).toHaveAttribute('href', '/')
   await page.getByRole('button', { name: '更多', exact: true }).click()

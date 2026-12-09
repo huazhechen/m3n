@@ -2,7 +2,6 @@ import { scoreElementIndex } from '../lib/score-elements'
 import { describeAccessibleScore } from '../lib/score-accessibility'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
-import type { ScoreFontScope } from '@m3n/numbered-notation'
 import { renderScoreInto, type RenderPhase, type ScoreDisplaySettings } from '../lib/render-score'
 import { usePagedReaderLayout } from './usePagedReaderLayout'
 import { attachScoreZoom } from '../lib/score-zoom'
@@ -15,8 +14,6 @@ type ScoreLayoutOptions = {
   semantics?: ScoreSemantics
   showLyrics: boolean
   scoreId?: string
-  fontScope: ScoreFontScope
-  systemCjk: boolean
   compact: boolean
   playbackOnly: boolean
   notationMode?: NotationMode
@@ -36,7 +33,7 @@ type ScoreLayoutOptions = {
 }
 
 /** Own one displayed score and discard stale async render results. */
-export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode = false, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
+export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode = false, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
   const zoomRef = useRef<ReturnType<typeof attachScoreZoom> | null>(null)
   const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
@@ -77,7 +74,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
   }, [immersive, fitPagedToViewport, renderMode])
   const [fitWidth, setFitWidth] = useState(compact && !playbackOnly)
   const [measureNumbers, setMeasureNumbers] = useState(() => !playbackOnly && readRendererSetting('m3n:measure-numbers', 0, 0, 1) === 1)
-  const autoWidthSettings = JSON.stringify([fontScope, systemCjk, notationMode, playbackTranspose])
+  const autoWidthSettings = JSON.stringify([notationMode, playbackTranspose])
   const [contentWidth, setContentWidth] = useState(0)
   const [hasAudioControls, setHasAudioControls] = useState(false)
   const [isRendering, setIsRendering] = useState(false)
@@ -103,8 +100,8 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
     setFitWidth(compact && !playbackOnly)
   }, [scoreId, compact, playbackOnly])
   useEffect(() => {
-    onDisplaySettingsChange?.({ fontScope, width: renderWidth, paged: renderMode === 'paged', notationMode, measureNumbers, showLyrics, transpose: playbackTranspose })
-  }, [fontScope, renderWidth, renderMode, notationMode, measureNumbers, showLyrics, playbackTranspose, onDisplaySettingsChange])
+    onDisplaySettingsChange?.({ width: renderWidth, paged: renderMode === 'paged', notationMode, measureNumbers, showLyrics, transpose: playbackTranspose })
+  }, [renderWidth, renderMode, notationMode, measureNumbers, showLyrics, playbackTranspose, onDisplaySettingsChange])
   useEffect(() => { setSelectedXmlId(null) }, [scoreDocument])
   useEffect(() => {
     const paper = paperRef.current
@@ -133,7 +130,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
         const selectedWidth = autoWidthSelectionRef.current
         const autoWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth && (selectedWidth?.scoreDocument !== scoreDocument || selectedWidth.settings !== autoWidthSettings)
         const { message, width } = await renderScoreInto(paper, {
-          scoreDocument, semantics, accessibleText, fontScope, systemCjk, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers: true, transpose: playbackTranspose,
+          scoreDocument, semantics, accessibleText, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers: true, transpose: playbackTranspose,
           sheetClass: 'score-page-sheet', signal: controller.signal,
           onPhase: phase => { if (!controller.signal.aborted) setRenderPhase(phase) },
         })
@@ -161,7 +158,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
     })()
 
     return () => controller.abort()
-  }, [fontScope, systemCjk, autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, accessibleText, notationMode, playbackTranspose])
+  }, [autoSearchWidth, autoWidthSettings, compact, previewWidth, renderMode, requestedWidth, scoreDocument, semantics, accessibleText, notationMode, playbackTranspose])
 
   const cursorRef = useRef<{ element?: Element; measure?: SVGGElement }>({})
   useEffect(() => {

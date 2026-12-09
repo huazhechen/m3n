@@ -5,15 +5,13 @@ import { exactScoreWidthPolicy, scoreDisplaySpacing, selectBestWidth, type Measu
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore, type AccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
-import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
+import type { NumberedTextMeasurementCache } from '@m3n/numbered-notation'
 import type { NotationMode } from './renderer-settings'
 
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
 export type ScoreRenderInput = {
   accessibleText?: AccessibleScore
   semantics?: ScoreSemantics
-  fontScope?: ScoreFontScope
-  systemCjk?: boolean
   notationMode?: NotationMode
   transpose?: number
   tempoScale?: number
@@ -77,7 +75,7 @@ function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged
   return { coreGap: settings.coreGap ?? defaults.coreGap }
 }
 
-type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'fontScope' | 'systemCjk' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers'>
+type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers'> & { systemCjk: boolean }
 
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
@@ -102,7 +100,7 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
 }
 
 /** Screen and PNG downloads share the selected notation and settings. */
-export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'fontScope' | 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap'> & { width: number; showLyrics?: boolean }
+export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap'> & { width: number; showLyrics?: boolean }
 
 let staffResourcesReady = false
 let staffResourcesRequest: Promise<typeof import('@m3n/score-renderer/staff')> | undefined
@@ -160,7 +158,7 @@ type ReaderPages = SVGSVGElement[] | string
 export async function renderScoreInto(target: HTMLElement, options: ScoreRenderInput) {
   const semantics = options.semantics ?? prepareScoreSemantics(options.scoreDocument)
   assertScoreSemantics(options.scoreDocument, semantics)
-  const input = { ...options, ...displaySpacing(options), semantics }
+  const input = { ...options, ...displaySpacing(options), semantics, systemCjk: true }
   const check = () => input.signal?.throwIfAborted()
   check()
   if (input.autoWidth) delete target.dataset.selectedWidth
@@ -211,7 +209,6 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   const restoreReading = preserveScoreReading(target, input.scoreDocument)
   if (typeof pages === 'string') target.innerHTML = pages
   else target.replaceChildren(...pages)
-  for (const page of target.querySelectorAll<SVGSVGElement>('svg')) if (input.fontScope) page.dataset.m3nFontScope = input.fontScope
   if (input.paged && input.sheetClass) wrapScorePagesIntoSheets(target, input.sheetClass)
   attachScoreReading(target, input.accessibleText ?? describeAccessibleScore(input.scoreDocument, { ...input, forDisplay: true }))
   restoreReading()

@@ -305,13 +305,12 @@ describe('first render at the selected width', () => {
     })
 
     const result = await renderScoreInto(host, {
-      scoreDocument: {} as ScoreDocument, fontScope: 'works', width: 720, autoWidth: true, paged: true, notationMode,
+      scoreDocument: {} as ScoreDocument, width: 720, autoWidth: true, paged: true, notationMode,
     })
 
     expect(result.width).toBe(600)
     expect(host.dataset.selectedWidth).toBe('600')
     expect(host.querySelectorAll('svg')).toHaveLength(1)
-    expect(host.querySelector('svg')?.dataset.m3nFontScope).toBe('works')
     expect(prepareFonts).toHaveBeenCalledWith(expect.any(Function))
     expect(paints.length).toBeGreaterThan(0)
     expect(paints.every(markup => markup === '')).toBe(true)
@@ -355,7 +354,7 @@ describe('numbered PNG notation', () => {
     prepareFonts.mockResolvedValue(undefined)
     prepareNumbered.mockReturnValue({ renderContinuous: continuous })
     const score = {} as ScoreDocument
-    const pages = await renderScoreImage(score, { fontScope: 'works', width: 600, paged: true, notationMode }, new AbortController().signal)
+    const pages = await renderScoreImage(score, { width: 600, paged: true, notationMode }, new AbortController().signal)
     expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: true }))
     expect(pages[0]?.dataset.page).toBe('continuous')
     expect(prepareFonts).toHaveBeenCalledWith()

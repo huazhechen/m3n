@@ -16,8 +16,6 @@ type ScoreRendererProps = {
   sourceMap: ScoreSourceRange[]
   scoreDocument: ScoreDocument
   semantics?: ScoreSemantics
-  fontScope?: import('@m3n/numbered-notation').ScoreFontScope
-  systemCjk?: boolean
   scoreId?: string
   compact?: boolean
   playbackOnly?: boolean
@@ -47,8 +45,6 @@ const EMPTY_INVALID_MEASURE_IDS: string[] = []
 
 export function ScoreRenderer({
   sourceMap,
-  fontScope = 'library',
-  systemCjk = true,
   scoreDocument,
   semantics: suppliedSemantics,
   scoreId,
@@ -91,7 +87,7 @@ export function ScoreRenderer({
   })
   const { accessibleText, zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
-    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, fontScope, systemCjk, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
+    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 

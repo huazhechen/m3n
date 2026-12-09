@@ -23,7 +23,7 @@ export async function prepareSources() {
 }
 
 export async function render(source, width, paged = true, coreGap, host = document.querySelector('#scratch')) {
-  await renderScoreInto(host, { scoreDocument: parseM3NDocument(source), systemCjk: true, width, paged, coreGap, textMeasurementCache })
+  await renderScoreInto(host, { scoreDocument: parseM3NDocument(source), width, paged, coreGap, textMeasurementCache })
   return [...host.querySelectorAll(':scope > svg')]
 }
 
