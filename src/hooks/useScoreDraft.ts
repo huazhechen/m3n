@@ -27,7 +27,8 @@ export function useScoreDraft(initialSource: string, enabled: boolean, scoreId?:
   }, [enabled, initialSource, scoreId])
 
   useEffect(() => {
-    if (!enabled || source === savedSource.current) return
+    if (!enabled) return
+    if (source === savedSource.current) { reportError(''); return }
     const timer = window.setTimeout(() => {
       if (!persistenceEnabled.current || source !== latest.current) return
       try {

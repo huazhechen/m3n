@@ -10,6 +10,7 @@ export async function downloadScorePng(score: ScoreDocument, title: string, scor
   const canvas = await renderScoreCanvas(image, image.viewBox.baseVal.width, 4, signal)
   try {
     const blob = await encodeScorePng(canvas, signal)
+    signal.throwIfAborted()
     downloadBlob(blob, `${scoreFileName(title)}.png`)
   } finally {
     canvas.width = 0

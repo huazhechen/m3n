@@ -76,6 +76,8 @@ test('reports failed draft autosaves and clears the error after a successful ret
   await page.evaluate(() => Reflect.set(window, 'rejectDraftWrite', true))
   await page.getByLabel('M3N source').fill('{4/4}\nN: 1 2 3 4 |||')
   await expect(page.getByRole('alert')).toContainText('草稿未能保存')
+  await page.getByLabel('M3N source').fill(initial)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.evaluate(() => Reflect.set(window, 'rejectDraftWrite', false))
   await page.getByLabel('M3N source').fill('{4/4}\nN: 4 3 2 1 |||')
   await expect(page.getByRole('alert')).toHaveCount(0)
