@@ -12,7 +12,7 @@ export type StaffMeasurementPlatform = {
   textMeasurer(systemCjk?: boolean): MeasureText
 }
 const browserPlatform: StaffMeasurementPlatform = { prepareFonts: () => prepareNumberedNotationFonts(), textMeasurer }
-type ProjectionSettings = { measurementPlatform?: StaffMeasurementPlatform; semantics?: ScoreSemantics; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
+type ProjectionSettings = { measurementPlatform?: StaffMeasurementPlatform; semantics?: ScoreSemantics; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean; minimumLyricGap?: number }
 /** Created after font preparation for one immutable score and one selection task. */
 export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: { throwIfAborted(): void }) {
   const platform = settings.measurementPlatform ?? browserPlatform
@@ -25,10 +25,11 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
 export function createStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}) {
   const platform = settings.measurementPlatform ?? browserPlatform
   const transpose = settings.transpose ?? 0, includeBass = settings.includeBass ?? true, tempoScale = settings.tempoScale ?? 1
+  const minimumLyricGap = settings.minimumLyricGap ?? 0
   const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
   document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))
   const measure = platform.textMeasurer(settings.systemCjk)
-  const preparation = createStaffPreparation(document)
+  const preparation = createStaffPreparation(document, minimumLyricGap)
   const minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
   // Complete measures and split spans have stable identities within one task.
   const memberIdentities = new WeakMap<StaffMeasure, number>()
@@ -43,7 +44,7 @@ export function createStaffMeasurementTask(score: ScoreDocument, settings: Proje
     fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number; directions: { width: number; height: number }[]; tuplets: { below: boolean; height: number }[] }>(),
     document, measure, preparation, minimum,
     assertCompatible(candidate: ScoreDocument, next: ProjectionSettings) {
-      if (candidate !== score || next.measurementPlatform !== settings.measurementPlatform || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk))
+      if (candidate !== score || next.measurementPlatform !== settings.measurementPlatform || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk) || (next.minimumLyricGap ?? 0) !== minimumLyricGap)
         throw new Error('五线谱测量任务不能跨乐谱或排版设置复用。')
     },
   }

@@ -59,7 +59,7 @@ export class NativeLayoutTask {
   preparationFor(document: ScoreDocument, options: NativeRenderOptions, cache: NumberedTextMeasurementCache): NativeLayoutPreparation {
     let variants = this.scores.get(document)
     if (!variants) { variants = new Map(); this.scores.set(document, variants) }
-    const key = JSON.stringify([options.systemCjk ?? false, options.fixedDo ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true])
+    const key = JSON.stringify([options.systemCjk ?? false, options.fixedDo ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true, options.minimumLyricGap ?? 0])
     const width = Math.max(nativeStyle.minimumWidth, Math.round(options.width))
     let entry = variants.get(key)
     if (!entry || entry.cache !== cache || entry.revision !== cache.revision || entry.measurer !== options.textMeasurer) {

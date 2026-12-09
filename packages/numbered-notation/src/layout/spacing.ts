@@ -30,15 +30,23 @@ export type SpacingCell = {
 }
 export type SpacingColumn = { cells: SpacingCell[]; fixedAfter?: number }
 /** One hard clearance between successive visible cells in a sparse lane.
- * First/last ink stays flush: gaps never become exterior box padding. */
-export function applyScorePairGap(columns: readonly SpacingColumn[], gap: number, accepts: (lane: string) => boolean) {
+ * Whole-row chains stay flush. Independently composed measure chains may
+ * reserve half their lyric floor at each edge to preserve it across joins. */
+export function applyScorePairGap(columns: readonly SpacingColumn[], gap: number, accepts: (lane: string) => boolean, boundaryGap = 0) {
   const seen = new Set<string>()
+  const last = boundaryGap > 0 ? new Map<string, SpacingCell>() : undefined
   for (const column of columns) for (const cell of column.cells) {
     if (!accepts(cell.lane)) continue
-    cell.before = seen.has(cell.lane) ? gap : 0
+    const first = !seen.has(cell.lane)
+    cell.before = first ? 0 : gap
     cell.after = 0
+    if (last) {
+      if (first) cell.left += boundaryGap
+      last.set(cell.lane, cell)
+    }
     seen.add(cell.lane)
   }
+  if (last) for (const cell of last.values()) cell.right += boundaryGap
 }
 
 export type SpacingSolution = { positions: number[]; minimumWidth: number; stretchWeight: number; naturalWidth?: number; compressionPenalty?: number; stretch?: ScoreStretch }

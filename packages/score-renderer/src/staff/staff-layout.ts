@@ -25,6 +25,8 @@ export type StaffSettings = {
   /** Plan continuous reading without A4 bounds or paper costs. */
   paged?: boolean
   lineBreakMinimumNoteGap?: number
+  /** Hard clearance between visible lyric units, in logical score px. */
+  minimumLyricGap?: number
   /** Detached exports have no pointer/reading hit targets. */
   interactive?: boolean
 }

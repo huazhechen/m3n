@@ -4,11 +4,12 @@ import { scoreLayoutConfig } from './score-layout-config.js'
 export const lyricSpacing = scoreLayoutConfig.lyrics
 
 /** Use the matching music tier. Custom spacings retain the highest tier
- * they have reached, clamped to the configured three lyric gaps. */
-export function lyricPairGap(spacing: number, musicTiers: readonly number[]): number {
+ * they have reached, clamped to the configured three lyric gaps. An explicit
+ * floor also survives canonical music spacing during final engraving. */
+export function lyricPairGap(spacing: number, musicTiers: readonly number[], minimumGap = 0): number {
   let tier = 0
   for (let index = 1; index < musicTiers.length; index++) if (spacing >= musicTiers[index]!) tier = index
-  return lyricSpacing.pairGaps[Math.min(tier, lyricSpacing.pairGaps.length - 1)]!
+  return Math.max(minimumGap, lyricSpacing.pairGaps[Math.min(tier, lyricSpacing.pairGaps.length - 1)]!)
 }
 
 /** Source adjacency distinguishes syllables of one word from nearby words,

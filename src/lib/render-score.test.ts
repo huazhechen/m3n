@@ -140,10 +140,12 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     if (notationMode === 'movable') {
       expect(numberedQuality.mock.calls).toHaveLength(compactLayout ? 19 : 11)
       expect(numberedQuality.mock.calls.every(([, settings]) => settings.lineBreakMinimumNoteGap === (compactLayout ? 8 : 16))).toBe(true)
+      expect(numberedQuality.mock.calls.every(([, settings]) => settings.minimumLyricGap === (compactLayout ? 2 : 4))).toBe(true)
     } else {
       expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
-      const settings = prepareStaffTask.mock.lastCall?.[1] as { lineBreakMinimumNoteGap: number }
+      const settings = prepareStaffTask.mock.lastCall?.[1] as { lineBreakMinimumNoteGap: number; minimumLyricGap: number }
       expect(settings.lineBreakMinimumNoteGap).toBe(compactLayout ? .8 : 2.4)
+      expect(settings.minimumLyricGap).toBe(compactLayout ? 2 : 4)
     }
   })
 
@@ -156,7 +158,7 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     prepareStaff.mockReset().mockReturnValue(() => [])
     await renderScoreImage(score, { width: 600, paged: false, notationMode, compactLayout }, new AbortController().signal)
     const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
-    expect(settings).toMatchObject({ width: 600, lineBreakMinimumNoteGap: notationMode === 'staff' ? compactLayout ? .8 : 2.4 : compactLayout ? 8 : 16 })
+    expect(settings).toMatchObject({ width: 600, lineBreakMinimumNoteGap: notationMode === 'staff' ? compactLayout ? .8 : 2.4 : compactLayout ? 8 : 16, minimumLyricGap: compactLayout ? 2 : 4 })
   })
 })
 

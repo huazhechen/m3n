@@ -1,13 +1,14 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
-/** Reader density changes the allowed width grid and partition proposals only.
+/** Reader density selects width/partition proposals and a hard lyric clearance.
  * Font costs, exact engraving and spacing comfort keep their common scale. */
 export function scoreReadingLayout(compact: boolean) {
-  const { pageWidth, numbered, staff } = scoreLayoutConfig
+  const { pageWidth, numbered, staff, lyrics } = scoreLayoutConfig
   const gap = (tiers: readonly number[]) => compact ? tiers[0]! : tiers.at(-1)!
   return {
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
     noteGaps: { numbered: gap(numbered.noteGapCandidates), staff: gap(staff.noteGapCandidates) },
+    minimumLyricGap: compact ? lyrics.pairGaps[1] : lyrics.pairGaps[2],
   }
 }
 

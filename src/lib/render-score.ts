@@ -75,11 +75,15 @@ async function selectScoreLayout<Prepared>(adapter: {
 function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged' | 'coreGap' | 'compactLayout'>) {
   const notation = settings.notationMode === 'staff' ? 'staff' : 'numbered'
   const defaults = scoreDisplaySpacing(notation, settings.paged)
+  const reading = settings.compactLayout === undefined ? undefined : scoreReadingLayout(settings.compactLayout)
   return { coreGap: settings.coreGap ?? defaults.coreGap,
-    ...(settings.compactLayout === undefined ? {} : { lineBreakMinimumNoteGap: scoreReadingLayout(settings.compactLayout).noteGaps[notation] }) }
+    ...(reading ? {
+      lineBreakMinimumNoteGap: reading.noteGaps[notation],
+      minimumLyricGap: reading.minimumLyricGap,
+    } : {}) }
 }
 
-type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout'> & { systemCjk: boolean }
+type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout'> & ReturnType<typeof displaySpacing> & { systemCjk: boolean }
 
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')

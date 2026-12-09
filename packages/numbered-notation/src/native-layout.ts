@@ -52,6 +52,7 @@ function validate(options: NativeRenderOptions) {
   if (options.transpose !== undefined && !Number.isInteger(options.transpose)) throw new Error('谱面移调必须为整数半音数。')
   if (options.tempoScale !== undefined && (!Number.isFinite(options.tempoScale) || options.tempoScale <= 0)) throw new Error('显示速度倍率必须为正有限数值。')
   if (!Number.isFinite(options.width)) throw new Error('简谱宽度必须为有限数值。')
+  if (options.minimumLyricGap !== undefined && (!Number.isFinite(options.minimumLyricGap) || options.minimumLyricGap < 0)) throw new Error('歌词最小间距必须为非负有限数值。')
   for (const value of [options.pageMargin, options.coreGap]) if (value !== undefined && (!Number.isFinite(value) || value < 0)) throw new Error('简谱页边距和行距必须为非负有限数值。')
   if (options.minimumNoteGap !== undefined && (!Number.isFinite(options.minimumNoteGap) || options.minimumNoteGap < 0)) throw new Error('最小音符间距必须为非负有限数值。')
   if (options.lineBreakMinimumNoteGap !== undefined && !nativeStyle.noteGapCandidates.includes(options.lineBreakMinimumNoteGap)) throw new Error('断行档位必须为8、12或16。')
@@ -280,7 +281,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const minimumNoteGapFloor = supplied.minimumNoteGapFloor ?? 0
   if (!Number.isFinite(minimumNoteGapFloor) || minimumNoteGapFloor < 0 || minimumNoteGapFloor > minimumNoteGap) throw new Error('最小间距下限必须非负且不大于最小基础间距。')
   const options = { ...supplied, semantics: expanded ? semantics.unfolded : semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
-  const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.equalMeasures ?? false}`
+  const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.minimumLyricGap ?? 0}:${options.equalMeasures ?? false}`
   const measuredProjection = preparation.measuredProjections.get(horizontalKey)
   let measurer = options.textMeasurer
   if(!measurer && preparation.runtimeMeasurer?.timings===timings)measurer=preparation.runtimeMeasurer?.value

@@ -31,7 +31,7 @@ export function nativeBarMetrics(kind: string | undefined) {
 }
 
 type HorizontalItem = { measure: NativeMeasure; navigationMeasure?: NativeMeasure; column?: NativeColumn; controlColumn?: NativeColumn; controls?: NativeControl[]; boundary?: boolean; opening?: boolean; prefix?: boolean; left: number; right: number; cells: SpacingCell[]; fixedAfter?: number }
-type HorizontalOptions = { minimumNoteGap?: number; minimumNoteGapFloor?: number; equalMeasures?: boolean }
+type HorizontalOptions = { minimumNoteGap?: number; minimumNoteGapFloor?: number; minimumLyricGap?: number; equalMeasures?: boolean }
 const zeroDurationGap = (options: HorizontalOptions) => (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * nativeStyle.zeroDurationGapRatio
 // A sustain dash keeps its musical duration and identity, but spaces as an eighth.
 const spacingDuration = (glyph?: NativeGlyph) => glyph?.multiRest ? 1 : glyph?.sustain ? .5 : glyph?.beats
@@ -246,7 +246,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
         left: ink.left, right: ink.right, before: 0, after: 0, beforeStretch: 0, afterStretch: 0 })
     }
   }
-  applyScorePairGap(items, lyricPairGap(options.minimumNoteGap ?? nativeStyle.minimumNoteGap, nativeStyle.noteGapCandidates),
+  applyScorePairGap(items, lyricPairGap(options.minimumNoteGap ?? nativeStyle.minimumNoteGap, nativeStyle.noteGapCandidates, options.minimumLyricGap),
     lane => lane.includes(':lyric:'))
   // Multi-measure rest symbols form compact rigid blocks with adjacent bars.
   // All simultaneous lanes still contribute their physical clearance.

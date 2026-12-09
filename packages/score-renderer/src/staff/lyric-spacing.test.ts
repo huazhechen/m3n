@@ -47,6 +47,43 @@ it('keeps 4px between music and lyrics and 3px between lyric rows', () => {
   expect((secondTop - firstBottom) * STAFF_SCALE).toBeCloseTo(3)
 })
 
+it.each([2, 4])('preserves a %spx lyric floor with canonical tight music spacing', gap => {
+  const document = projectStaffDocument(analyzeM3N(source).score)
+  const preparation = createStaffPreparation(document, gap)
+  const measure = document.measures[0]!
+  const model = createStaffMeasure(measure, false, false, measureText, .8, undefined, preparation)
+  const minimum = createStaffMeasureMinimum(false, measureText, preparation)
+  expect(minimum(measure, false, .8)).toBe(model.minimum)
+  drawStaffMeasure(model, model.minimum, 0)
+  const notes = model.entries[0]!.map(entry => entry.notes[0]!)
+  const words = ['Morning', 'evening', 'sunshine', 'moonlight']
+  for (let i = 1; i < notes.length; i++) {
+    const center = (index: number) => (notes[index]!.headLeft + notes[index]!.headRight) / 2
+    const left = center(i) - measureText(words[i]!, lyricSpacing.fontSize / STAFF_SCALE).width / 2
+    const right = center(i - 1) + measureText(words[i - 1]!, lyricSpacing.fontSize / STAFF_SCALE).width / 2
+    expect((left - right) * STAFF_SCALE).toBeCloseTo(gap)
+  }
+})
+
+it.each([2, 4])('keeps the %spx lyric floor across adjacent measure workspaces', gap => {
+  const score = analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: Morning evening sunshine moonlight morning evening sunshine moonlight').score
+  const document = projectStaffDocument(score), preparation = createStaffPreparation(document, gap)
+  const models = document.measures.map((m, i) => createStaffMeasure(m, i === 0, false, measureText, .8, undefined, preparation))
+  let offset = 0
+  const lyricBoxes: Array<{ left: number; right: number }> = []
+  for (const model of models) {
+    drawStaffMeasure(model, model.minimum, offset)
+    for (const entry of model.entries[0]!) {
+      const note = entry.notes[0]!, center = (note.headLeft + note.headRight) / 2
+      const width = measureText(entry.item.lyrics[0]!.text, lyricSpacing.fontSize / STAFF_SCALE).width
+      lyricBoxes.push({ left: center - width / 2, right: center + width / 2 })
+    }
+    offset += model.minimum
+  }
+  for (let i = 1; i < lyricBoxes.length; i++)
+    expect((lyricBoxes[i]!.left - lyricBoxes[i - 1]!.right) * STAFF_SCALE).toBeGreaterThanOrEqual(gap - 1e-7)
+})
+
 it('includes lyric underline stroke caps in the zero-gap minimum clearance', () => {
   const document = projectStaffDocument(analyzeM3N('{2/4}\nN: (1 2 3 4) |||\nL: (Spring) (summer) (autumn) (winter)').score)
   const model = createStaffMeasure(document.measures[0]!, false, false, measureText, 0.25)

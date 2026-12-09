@@ -18,6 +18,8 @@ export type NativeRenderOptions = {
   /** Internal soft occupancy target; explicit spacing overrides omit it. */
   lineDensityTarget?: number
   minimumNoteGap?: number; minimumNoteGapFloor?: number
+  /** Hard clearance between visible lyric units, in logical score px. */
+  minimumLyricGap?: number
   /** Restrict automatic partition proposals without changing final spacing. */
   lineBreakMinimumNoteGap?: number
   equalMeasures?: boolean; wrapWidthRatio?: number
