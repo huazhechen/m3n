@@ -1,6 +1,11 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+
+import type { PlaybackProgressSource } from '../lib/playback-progress'
+
+const noSubscription = () => () => {}
 
 type Props = {
+  source?: PlaybackProgressSource
   progress: number
   isPlaying: boolean
   onSeekStart: () => void
@@ -9,7 +14,8 @@ type Props = {
 }
 
 export function PlaybackProgressControl(props: Props) {
-  const value = Math.round(props.progress * 1000)
+  const progress = useSyncExternalStore(props.source?.subscribe ?? noSubscription, props.source?.getSnapshot ?? (() => props.progress))
+  const value = Math.round(progress * 1000)
   const [readingValue, setReadingValue] = useState(value)
   // Automatic playback ticks must not emit slider value changes to VoiceOver.
   // Pausing and explicit user interactions still expose the current position.

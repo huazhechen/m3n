@@ -79,7 +79,7 @@ export function ScoreRenderer({
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const { showResumeFollow, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
-    toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
+    toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, progressSource, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
     paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
@@ -125,6 +125,7 @@ export function ScoreRenderer({
         isPlaying={isPlaying}
         isLoading={isPlayerLoading || isPlayRequest || isSourceUpdating}
         progress={playbackProgress}
+        progressSource={progressSource}
         bpm={playbackBpm}
         width={renderWidth}
         paged={renderMode === 'paged'}

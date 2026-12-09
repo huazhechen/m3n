@@ -13,7 +13,10 @@ import { useScorePopover } from '../hooks/useScorePopover'
 import { useImmersiveTransport } from '../hooks/useImmersiveTransport'
 import { PlaybackProgressControl } from './PlaybackProgressControl'
 
+import type { PlaybackProgressSource } from '../lib/playback-progress'
+
 type ScoreControlsProps = {
+  progressSource?: PlaybackProgressSource
   playbackOnly?: boolean
   contained?: boolean
   immersive?: boolean
@@ -139,7 +142,7 @@ export function ScoreControls(props: ScoreControlsProps) {
           <ScoreControlIcon name={props.isPlaying ? 'pause' : 'play'} /><span>{playLoading ? '加载中' : playLabel}</span>
         </button>
         <div className="transport-slider">
-          <PlaybackProgressControl progress={props.progress} isPlaying={props.isPlaying}
+          <PlaybackProgressControl source={props.progressSource} progress={props.progress} isPlaying={props.isPlaying}
             onSeekStart={props.onSeekStart} onSeek={props.onSeek} onSeekCommit={props.onSeekCommit} />
         </div>
       {props.playbackOnly ? (<button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>

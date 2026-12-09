@@ -3,6 +3,7 @@ import type { ScoreSemantics, ScoreDocument, ScoreSourceRange } from '@m3n/notat
 import type { SpessaPlayer } from '@m3n/score-renderer'
 import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-renderer/view'
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
+import { createPlaybackProgress } from '../lib/playback-progress'
 import { usePlaybackTone } from './usePlaybackTone'
 import { ScorePlaybackSession, type PlaybackConfiguration } from '../lib/score-playback-session'
 import { scoreElementIndex } from '../lib/score-elements'
@@ -38,6 +39,9 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const restorePlaybackHighlightRef = useRef<() => void>(() => undefined)
   const sourceIds = useMemo(() => new Set(sourceMap.map(range => range.xmlId)), [sourceMap])
   const highlightedElementsRef = useRef(new Set<Element>())
+  const highlightSnapshotRef = useRef<{
+    root: Element | null; events: string; activeCallback: typeof onActiveXmlId
+  } | null>(null)
   const startupPositionRef = useRef(0)
   const startupBeatRef = useRef<1 | 2 | 3 | null>(null)
   const highlightedMeasuresRef = useRef(new Set<SVGGElement>())
@@ -60,7 +64,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   }), [])
   const [toneRetry, setToneRetry] = useState(0)
   const [isPlayRequest, setIsPlayRequest] = useState(false)
-  const [playbackProgress, setPlaybackProgress] = useState(0)
+  const progressSource = useMemo(createPlaybackProgress, [])
   const [bpmOverride, setBpmOverride] = useState<number | null>(null)
   const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
   const [playbackTranspose, setPlaybackTranspose] = useState(DEFAULT_PLAYBACK_TRANSPOSE)
@@ -92,7 +96,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     sessionRef.current = session
     playbackProgressRef.current = 0
     measureSeekTimeRef.current = null
-    setPlaybackProgress(0)
+    progressSource.set(0)
     setIsPlayRequest(false)
     finishToneLoad()
     setIsPlaying(false)
@@ -111,6 +115,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   }, [scoreDocument, semantics])
 
   const clearPlaybackHighlight = () => {
+    highlightSnapshotRef.current = null
     highlightedElementsRef.current.forEach((element) => {
       element.classList.remove('is-playing')
     })
@@ -159,7 +164,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     const progress = duration > 0 ? Math.max(0, Math.min(1, seconds / duration)) : 0
     if (syncProgress) {
       playbackProgressRef.current = progress
-      setPlaybackProgress(progress)
+      progressSource.set(progress)
     }
     if (progress <= 0 || progress >= 1) {
       clearPlaybackHighlight()
@@ -173,6 +178,11 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     const timedElements = sessionRef.current?.score?.elementsAtTime(milliseconds) ?? []
     const paper = paperRef.current
     const index = paper ? scoreElementIndex(paper) : null
+    const events = JSON.stringify(timedElements)
+    const previous = highlightSnapshotRef.current
+    const root = paper?.firstElementChild ?? null
+    if (previous?.root === root && previous.events === events && previous.activeCallback === onActiveXmlId) return
+    highlightSnapshotRef.current = { root, events, activeCallback: onActiveXmlId }
     const elements = new Set(timedElements.flatMap(({ xmlId, rendition, tupletSlot }) => index?.elements(xmlId, rendition, tupletSlot) ?? []))
     const orderIndex = timedElements.find(element => element.orderIndex !== undefined)?.orderIndex
     if (orderIndex !== undefined) for (const element of index?.orders.get(orderIndex) ?? []) elements.add(element)
@@ -277,7 +287,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const previewSeek = (progress: number) => {
     pendingSeekProgressRef.current = progress
     playbackProgressRef.current = progress
-    setPlaybackProgress(progress)
+    progressSource.set(progress)
     const player = sessionRef.current?.player
     if (player) {
       const playbackSeconds = progress * player.duration
@@ -303,7 +313,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     if (isSeekingRef.current) return
     isSeekingRef.current = true
     measureSeekTimeRef.current = null
-    pendingSeekProgressRef.current = playbackProgress
+    pendingSeekProgressRef.current = playbackProgressRef.current
     void seekWithPlayer(player => {
       const progress = pendingSeekProgressRef.current
       const playbackSeconds = progress * player.duration
@@ -395,6 +405,6 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     sessionRef.current?.player?.setTempo(bpm)
   }
   return { showResumeFollow, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
-    toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
+    toneError, isPlayRequest, isPlaying, isPlayerLoading, progressSource, get playbackProgress() { return playbackProgressRef.current }, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm }
 }

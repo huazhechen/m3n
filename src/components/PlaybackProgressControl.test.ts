@@ -40,3 +40,30 @@ it('keeps the accessible value and focus stable during playback, while visual pr
     host.remove()
   }
 })
+
+it('subscribes position updates without rendering its parent and preserves the paused accessible value', async () => {
+  const { createPlaybackProgress } = await import('../lib/playback-progress')
+  const source = createPlaybackProgress()
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  document.body.append(host)
+  let renders = 0
+  const props = { progress: 0, source, isPlaying: true, onSeekStart() {}, onSeek() {}, onSeekCommit() {} }
+  function Parent() {
+    renders++
+    return createElement(PlaybackProgressControl, props)
+  }
+  try {
+    act(() => root.render(createElement(Parent)))
+    for (const progress of [.1, .2, .3]) act(() => source.set(progress))
+    expect(renders).toBe(1)
+    expect(host.querySelector<HTMLInputElement>('[aria-hidden="true"]')!.value).toBe('300')
+    expect(host.querySelector<HTMLInputElement>('[aria-label="播放位置"]')!.value).toBe('0')
+    props.isPlaying = false
+    act(() => root.render(createElement(Parent)))
+    expect(host.querySelector<HTMLInputElement>('[aria-label="播放位置"]')!.value).toBe('300')
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+  }
+})
