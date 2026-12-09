@@ -6,8 +6,8 @@ import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore, type AccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
 import type { NumberedTextMeasurementCache, ScoreFontScope } from '@m3n/numbered-notation'
+import type { NotationMode } from './renderer-settings'
 
-export type NotationMode = 'movable' | 'staff'
 export type RenderPhase = 'loading-library' | 'loading-staff' | 'loading-fonts' | 'layout'
 export type ScoreRenderInput = {
   accessibleText?: AccessibleScore
@@ -86,12 +86,6 @@ async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings:
   return { ...selection, settings: taskSettings }
 }
 
-export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
-  const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
-  await prepareNumberedNotationFonts()
-  return (await selectNumberedScoreLayout(scoreDocument, settings, signal)).width
-}
-
 async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
@@ -101,10 +95,6 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
     prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
   }, signal)
   return { width: selection.width, task, render: selection.prepared }
-}
-
-export async function chooseStaffScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
-  return (await selectStaffScoreLayout(scoreDocument, settings, signal)).width
 }
 
 /** Screen and PNG downloads share the selected notation and settings. */
