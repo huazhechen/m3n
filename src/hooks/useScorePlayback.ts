@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ScoreSemantics, ScoreDocument, ScoreSourceRange } from '@m3n/notation'
 import type { SpessaPlayer } from '@m3n/score-renderer'
 import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-renderer/view'
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { usePlaybackTone } from './usePlaybackTone'
 import { ScorePlaybackSession, type PlaybackConfiguration } from '../lib/score-playback-session'
-import { queryPlaybackElements } from '../lib/score-playback-elements'
+import { indexPlaybackElements } from '../lib/score-playback-elements'
 import { usePlaybackFollow } from './usePlaybackFollow'
 import { addMeasureHighlight, drawStartupBeat } from '../lib/score-measure-highlight'
 import { measureSeekProgress } from '../lib/score-measure-click'
@@ -36,10 +36,12 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const playbackProgressRef = useRef(0)
   const measureSeekTimeRef = useRef<number | null>(null)
   const restorePlaybackHighlightRef = useRef<() => void>(() => undefined)
-  const highlightedElementsRef = useRef<Element[]>([])
+  const playbackIndexRef = useRef<ReturnType<typeof indexPlaybackElements> | null>(null)
+  const sourceIds = useMemo(() => new Set(sourceMap.map(range => range.xmlId)), [sourceMap])
+  const highlightedElementsRef = useRef(new Set<Element>())
   const startupPositionRef = useRef(0)
   const startupBeatRef = useRef<1 | 2 | 3 | null>(null)
-  const highlightedMeasuresRef = useRef<SVGGElement[]>([])
+  const highlightedMeasuresRef = useRef(new Set<SVGGElement>())
   const [savedPlaybackTone, changePlaybackTone] = usePlaybackTone()
   const playbackTone = playbackOnly ? 'synth' : savedPlaybackTone
   const toneRef = useRef(playbackTone)
@@ -104,8 +106,8 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       scorePlaybackCoordinator.release(playbackLease)
       session.destroy()
       if (sessionRef.current === session) sessionRef.current = null
-      highlightedElementsRef.current = []
-      highlightedMeasuresRef.current = []
+      highlightedElementsRef.current = new Set()
+      highlightedMeasuresRef.current = new Set()
     }
   }, [scoreDocument, semantics])
 
@@ -113,13 +115,13 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     highlightedElementsRef.current.forEach((element) => {
       element.classList.remove('is-playing')
     })
-    highlightedElementsRef.current = []
+    highlightedElementsRef.current = new Set()
     paperRef.current?.querySelectorAll('.startup-beat-highlight').forEach(element => element.remove())
     startupBeatRef.current = null
     highlightedMeasuresRef.current.forEach((measure) => {
       measure.classList.remove('is-playing-measure')
     })
-    highlightedMeasuresRef.current = []
+    highlightedMeasuresRef.current = new Set()
     onActiveXmlId?.(null)
   }
 
@@ -170,28 +172,25 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     const milliseconds = selectedTime !== null && Math.abs(seconds * 1000 - selectedTime) <= 1.01
       ? selectedTime : seconds * 1000
     const timedElements = sessionRef.current?.score?.elementsAtTime(milliseconds) ?? []
-    const elements = timedElements.flatMap(({ xmlId, rendition, tupletSlot }) => queryPlaybackElements(paperRef.current, xmlId, rendition, tupletSlot))
+    const paper = paperRef.current
+    if (paper !== playbackIndexRef.current?.paper) playbackIndexRef.current = paper ? indexPlaybackElements(paper) : null
+    const index = playbackIndexRef.current
+    const elements = new Set(timedElements.flatMap(({ xmlId, rendition, tupletSlot }) => index?.elements(xmlId, rendition, tupletSlot) ?? []))
     const orderIndex = timedElements.find(element => element.orderIndex !== undefined)?.orderIndex
-    if (orderIndex !== undefined) elements.push(...paperRef.current?.querySelectorAll(`[data-m3n-order-index="${orderIndex}"]`) ?? [])
-    highlightedElementsRef.current.forEach((element) => {
-      if (!elements.includes(element)) {
-        element.classList.remove('is-playing')
-      }
-    })
-    elements.forEach((element) => {
-      element.classList.add('is-playing')
-    })
+    if (orderIndex !== undefined) for (const element of index?.orders.get(orderIndex) ?? []) elements.add(element)
+    for (const element of highlightedElementsRef.current) if (!elements.has(element)) element.classList.remove('is-playing')
+    const measures = new Set<SVGGElement>()
+    for (const element of elements) {
+      if (!highlightedElementsRef.current.has(element)) element.classList.add('is-playing')
+      const measure = index?.measures.get(element)
+      if (measure) measures.add(measure)
+    }
     highlightedElementsRef.current = elements
-    const measures = [...new Set(elements.map((element) => element.closest<SVGGElement>('g.measure')).filter((measure): measure is SVGGElement => Boolean(measure)))]
-    highlightedMeasuresRef.current.forEach((measure) => {
-      if (!measures.includes(measure)) {
-        measure.classList.remove('is-playing-measure')
-      }
-    })
-    measures.forEach(highlightMeasure)
-    advancePlayback(measures[0], fitPagedToViewport && !!sessionRef.current?.player && !sessionRef.current?.player.paused)
+    for (const measure of highlightedMeasuresRef.current) if (!measures.has(measure)) measure.classList.remove('is-playing-measure')
+    for (const measure of measures) if (!highlightedMeasuresRef.current.has(measure)) highlightMeasure(measure)
+    advancePlayback(measures.values().next().value, fitPagedToViewport && !!sessionRef.current?.player && !sessionRef.current?.player.paused)
     highlightedMeasuresRef.current = measures
-    onActiveXmlId?.(timedElements.map((element) => element.xmlId).find((id) => sourceMap.some((range) => range.xmlId === id)) ?? null)
+    onActiveXmlId?.(timedElements.find(element => sourceIds.has(element.xmlId))?.xmlId ?? null)
   }
 
   restorePlaybackHighlightRef.current = () => {
@@ -362,6 +361,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
 
   const restoreAfterLayoutRef = useRef<() => void>(() => undefined)
   restoreAfterLayoutRef.current = () => {
+    playbackIndexRef.current = null
     const startupBeat = startupBeatRef.current
     restorePlaybackHighlightRef.current()
     startupBeatRef.current = startupBeat

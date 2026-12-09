@@ -4,6 +4,10 @@ export function queryPlaybackElements(paper: HTMLElement | null, xmlId: string, 
     .filter(element => tupletSlot === undefined || element.getAttribute('data-m3n-tuplet-slot') === String(tupletSlot))
   if (grouped.length === 0 && tupletSlot !== undefined) return []
   if (grouped.length === 0) return [paper.querySelector(`#${xmlId}`)].filter(Boolean) as Element[]
+  return selectRendition(grouped, rendition)
+}
+
+function selectRendition(grouped: Element[], rendition: number) {
   const hasPasses = grouped.some((element) => element.getAttribute('data-m3n-passes') !== null)
   if (hasPasses) {
     // Numbered notation marks every lyric with the playback passes its
@@ -47,3 +51,41 @@ export function queryPlaybackElements(paper: HTMLElement | null, xmlId: string, 
   })
 }
 
+
+export function indexPlaybackElements(paper: HTMLElement) {
+  const groups = new Map<string, Element[]>()
+  const ids = new Map<string, Element>()
+  const orders = new Map<number, Element[]>()
+  const measures = new Map<Element, SVGGElement | null>()
+  const append = <K,>(map: Map<K, Element[]>, key: K, element: Element) => {
+    const group = map.get(key)
+    if (group) group.push(element)
+    else map.set(key, [element])
+  }
+  for (const element of paper.querySelectorAll('[data-m3n-id], [id], [data-m3n-order-index]')) {
+    const id = element.getAttribute('data-m3n-id')
+    const order = element.getAttribute('data-m3n-order-index')
+    if (id !== null) append(groups, id, element)
+    if (element.id && !ids.has(element.id)) ids.set(element.id, element)
+    if (order !== null) append(orders, Number(order), element)
+    measures.set(element, element.closest<SVGGElement>('g.measure'))
+  }
+  const selections = new Map<string, Element[]>()
+  return {
+    paper,
+    orders,
+    measures,
+    elements(xmlId: string, rendition: number, tupletSlot?: number) {
+      const key = JSON.stringify([xmlId, rendition, tupletSlot])
+      const cached = selections.get(key)
+      if (cached) return cached
+      const group = groups.get(xmlId) ?? []
+      const matching = tupletSlot === undefined ? group
+        : group.filter(element => element.getAttribute('data-m3n-tuplet-slot') === String(tupletSlot))
+      const fallback = tupletSlot === undefined ? ids.get(xmlId) : undefined
+      const selected = matching.length ? selectRendition(matching, rendition) : fallback ? [fallback] : []
+      selections.set(key, selected)
+      return selected
+    },
+  }
+}
