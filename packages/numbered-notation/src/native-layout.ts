@@ -58,7 +58,7 @@ function validate(options: NativeRenderOptions) {
 }
 
 export { NativeLayoutTask } from './native-layout-task.js'
-import type { NativeLayoutPreparation } from './native-layout-task.js'
+import { NativeLayoutPreparation } from './native-layout-task.js'
 
 export function layoutNativeScore(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>): NativeLayout {
   return selectNativeLayout(document, supplied, timings, false)
@@ -90,7 +90,7 @@ export function measureNativeLayout(document: ScoreDocument, supplied: NativeRen
 export function materializeNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, measurement: Pick<ReturnType<typeof measureNativeLayout>, 'selection'>, timings?: Record<string, number>) {
   const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
   const options = { ...supplied, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
-  const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? { header: new Map() }
+  const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
   try {
     const layout = layoutNativeScoreAtGap(document, options, timings, preparation, measurement.selection.partition)
     layout.breakSpacing = measurement.selection.breakSpacing
@@ -112,7 +112,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   if (cache.synchronizeFonts() && timings) timings.textMeasureCacheResets = (timings.textMeasureCacheResets ?? 0) + 1
   supplied = { ...supplied, textMeasurementCache: cache }
   const taskPreparationStarted = timings ? performance.now() : 0
-  const preparation:NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, supplied, cache) ?? { header: new Map() }
+  const preparation:NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, supplied, cache) ?? new NativeLayoutPreparation(supplied.width)
   if (timings) timings.taskPreparationMs = (timings.taskPreparationMs ?? 0) + performance.now() - taskPreparationStarted
   try {
   // Three tiers propose partitions; canonical page bounds can skip engraving.
@@ -256,6 +256,7 @@ function layoutNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderO
 }
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings?: Record<string, number>, preparation?: NativeLayoutPreparation, measurement = false,
   fixedPartition?: 'plan' | NativePartition, canonicalTrials?: ScoreBreakPlanCache<NativeGapTrial>): NativeGapTrial {
+  const widthCache = preparation?.widthCache
   let stageStarted = timings ? performance.now() : 0
   const record = (name: string) => {
     if (!timings) return
@@ -279,7 +280,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   if (!Number.isFinite(minimumNoteGapFloor) || minimumNoteGapFloor < 0 || minimumNoteGapFloor > minimumNoteGap) throw new Error('最小间距下限必须非负且不大于最小基础间距。')
   const options = { ...supplied, semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
   const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.equalMeasures ?? false}`
-  const measuredProjection = preparation?.measuredProjections?.get(horizontalKey)
+  const measuredProjection = preparation?.measuredProjections.get(horizontalKey)
   let measurer = options.textMeasurer
   if(!measurer && preparation?.runtimeMeasurer?.timings===timings)measurer=preparation?.runtimeMeasurer?.value
   if (!measurer && !options.systemCjk) measurer = fontDesignMeasurer(options.textMeasurementCache, timings)
@@ -292,7 +293,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const margin = Math.max(options.pageMargin ?? nativeStyle.defaultPageMargin, measurer.designMetrics ? nativeStyle.designInkEdgeGuard : 0)
   if (margin * 2 + nativeStyle.minimumContentWidth > options.width) throw new Error('简谱页边距过大。')
   if(preparation && !options.textMeasurer)preparation.runtimeMeasurer={timings,value:measurer}
-  if(preparation){preparation.lyricHeights ??= new WeakMap();cacheNativeLyricHeights(measurer,preparation.lyricHeights)}
+  if (preparation) cacheNativeLyricHeights(measurer, preparation.lyricHeights)
   const projectionStarted = timings ? performance.now() : 0
   let projection: NativeProjection
   let borrowedGlyphs = Boolean(measuredProjection)
@@ -341,10 +342,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   recordPart('relationPreparationMs', relationPreparationStarted)
   const available = options.width - 2 * margin
   const headerStarted = timings ? performance.now() : 0
-  if (preparation) preparation.commonHeader ??= new Map()
   // A deferred candidate owns this width's header cache even after the task
   // prepares another width. Dynamic gap fits must not consult its new cache.
-  const headerPreparation = preparation?.header
+  const headerPreparation = widthCache?.header
   const headerKey=`geometry:${minimumNoteGap}:${scoreVerticalSpacing().minimum}`
   let header=headerPreparation?.get(headerKey) as ReturnType<typeof nativeHeaderGeometry>|undefined
   if(!header){header=nativeHeaderGeometry(headerDocument, options.width, margin, measurer, nativeHeaderGap(), options, headerPreparation, preparation?.commonHeader);headerPreparation?.set(headerKey,header)}
@@ -364,7 +364,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // row splitting and final placement still belong to this candidate alone.
   let templates:NativeHorizontalTemplates|undefined
   if(preparation) {
-    preparation.horizontalTemplates ??= new Map()
     templates=preparation.horizontalTemplates.get(horizontalKey)
     if(!templates)preparation.horizontalTemplates.set(horizontalKey,templates=new Map())
   }
@@ -374,7 +373,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   } else {
     measureNativeHorizontal(projection.measures, options)
     if (preparation) {
-      preparation.measuredProjections ??= new Map()
       // Snapshot before any row is split or placed. Subsequent candidates copy
       // these measured minima with their private placement state in one pass.
       preparation.measuredProjections.set(horizontalKey, cloneNativeProjection(projection))
@@ -388,7 +386,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const incoming=incomingArcs.get(relation.last)
     if(incoming)incoming.push(relation);else incomingArcs.set(relation.last,[relation])
   }
-  const arcLeadingCache=preparation ? preparation.arcLeading ??= new Map<string,number>() : undefined
+  const arcLeadingCache=preparation?.arcLeading
   const arcLeading = (measures: NativeMeasure[]) => {
     const key=arcLeadingCache && measures.length && measures.every(measure=>!measure.continuation && measure.lastFragment)
       ? `${horizontalKey}:${measures[0]!.id}:${measures.at(-1)!.id}` : undefined
@@ -405,14 +403,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if(key!==undefined)arcLeadingCache!.set(key,leading)
     return leading
   }
-  if (preparation) preparation.rowMinimums ??= new Map()
-  let rowMinimums = preparation?.rowMinimums?.get(horizontalKey)
-  if (preparation && !rowMinimums) preparation.rowMinimums!.set(horizontalKey, rowMinimums = new Map())
+  let rowMinimums = preparation?.rowMinimums.get(horizontalKey)
+  if (preparation && !rowMinimums) preparation.rowMinimums.set(horizontalKey, rowMinimums = new Map())
   let graphCache: Map<string,ScoreLineCandidate[][]> | undefined
   if(preparation) {
-    preparation.lineGraphs ??= new Map()
-    graphCache=preparation.lineGraphs.get(horizontalKey)
-    if(!graphCache)preparation.lineGraphs.set(horizontalKey,graphCache=new Map())
+    graphCache=widthCache!.lineGraphs.get(horizontalKey)
+    if(!graphCache)widthCache!.lineGraphs.set(horizontalKey,graphCache=new Map())
   }
   const fixedRows = typeof fixedPartition === 'object' ? fixedPartition : undefined
   const linePlan: ReturnType<typeof breakMeasures> = fixedRows ? (() => {
@@ -464,9 +460,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const width=available-arcLeading(measures)
     const key=measures.every(m=>!m.continuation && m.lastFragment) ? `${horizontalKey}:${width}:${measures.map(m=>m.id).join(':')}` : undefined
     if(preparation && key!==undefined) {
-      preparation.unitGaps ??= new Map()
-      if(preparation.unitGaps.has(key))return preparation.unitGaps.get(key)
-      const gap=nativeRhythmicSpacing(measures,options,width);preparation.unitGaps.set(key,gap);return gap
+      if(widthCache!.unitGaps.has(key))return widthCache!.unitGaps.get(key)
+      const gap=nativeRhythmicSpacing(measures,options,width);widthCache!.unitGaps.set(key,gap);return gap
     }
     return nativeRhythmicSpacing(measures,options,width)
   }
@@ -487,7 +482,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const spacingFor=(measures:NativeMeasure[])=>{
     const key=measures.every(m=>!m.continuation && m.lastFragment) ? `${horizontalKey}:${measures.map(m=>m.id).join(':')}` : undefined
     if(preparation && key!==undefined) {
-      preparation.spacings ??= new Map()
       let spacing=preparation.spacings.get(key)
       if(!spacing){spacing=nativeHorizontalSpacing(measures,options);preparation.spacings.set(key,spacing)}
       return spacing
@@ -584,11 +578,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     // widths share the same interval; wider public API calls get a new key.
     const maximumWidth=Math.max(scoreLayoutConfig.pageWidth.maximum,options.width)-2*margin-arcLeading(measures)
     const key=measures.every(measure=>!measure.continuation && measure.lastFragment) ? `${horizontalKey}:${maximumWidth}:${nativeRowIdentity(measures)}` : undefined
-    if(preparation)preparation.fixedCoreBounds ??= new Map()
-    let block=key===undefined ? undefined : preparation?.fixedCoreBounds?.get(key)
+    let block=key===undefined ? undefined : preparation?.fixedCoreBounds.get(key)
     if(!block) {
       block=nativeRowCoreLowerBound(measures,measurer,{...options,width:maximumWidth},templates)
-      if(key!==undefined)preparation?.fixedCoreBounds?.set(key,block)
+      if(key!==undefined)preparation?.fixedCoreBounds.set(key,block)
     }
     return block
   }
@@ -655,8 +648,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
           const key = preparation && members.every(measure => !measure.continuation && measure.lastFragment)
             ? `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}` : undefined
           if (key !== undefined) {
-            preparation!.fixedRowBounds ??= new Map()
-            const cached = preparation!.fixedRowBounds.get(key)
+            const cached = widthCache!.fixedRowBounds.get(key)
             if (cached) {
               if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
               return saved = cached
@@ -666,7 +658,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
             const floor = fixedCoreLowerBound(first, end)
             saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
           } else saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
-          if (key !== undefined) preparation!.fixedRowBounds!.set(key, saved)
+          if (key !== undefined) widthCache!.fixedRowBounds!.set(key, saved)
           return saved
         }
       })
@@ -692,7 +684,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const started = timings ? performance.now() : 0
     let owned: NativeProjection
     if (measurement && preparation) {
-      preparation.workspaces ??= new WeakMap()
       let workspace = preparation.workspaces.get(projection)
       if (!workspace) { workspace = new NativePlacementWorkspace(projection); preparation.workspaces.set(projection, workspace) }
       owned = workspace.reset()

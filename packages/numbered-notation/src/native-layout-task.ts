@@ -10,43 +10,65 @@ import type { ScorePageBlock } from './layout/pagination.js'
 import { nativeStyle } from './native-style.js'
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
-export type NativeLayoutPreparation = { semantics?: ScoreSemantics; workspaces?: WeakMap<NativeProjection, NativePlacementWorkspace>; canvas?:CanvasRenderingContext2D; runtimeMeasurer?:{timings?:Record<string,number>;value:TextMeasurer}; lyricHeights?:NativeLyricHeightCache; projection?: NativeProjection; header: NativeHeaderPreparation; commonHeader?: NativeHeaderPreparation; relations?: NativeRelationPlan
-  horizontalTemplates?:Map<string,NativeHorizontalTemplates>; lineGraphs?: Map<string,Map<string,ScoreLineCandidate[][]>>; spacings?: Map<string,ReturnType<typeof nativeHorizontalSpacing>>
-  arcLeading?:Map<string,number>; fixedCoreBounds?:Map<string,ScorePageBlock>; fixedRowBounds?:Map<string,ScorePageBlock>; unitGaps?: Map<string,ReturnType<typeof nativeRhythmicSpacing>>; measuredProjections?: Map<string, NativeProjection>; rowMinimums?: Map<string, Map<string, number>>
+
+/** Captured by deferred candidates, so changing width cannot redirect their caches. */
+export class NativeWidthPreparation {
+  header: NativeHeaderPreparation = new Map()
+  readonly lineGraphs = new Map<string, Map<string, ScoreLineCandidate[][]>>()
+  readonly unitGaps = new Map<string, ReturnType<typeof nativeRhythmicSpacing>>()
+  readonly fixedRowBounds = new Map<string, ScorePageBlock>()
+
+  constructor(readonly width: number) {}
 }
 
-/** One selection/export task, with immutable score inputs. Only unplaced
- * preparation is shared: every candidate/trial still owns its placement state.
- * A new task starts empty; changes in fonts, measurer or notation settings
- * cannot reuse a previous preparation. */
+/** Width-independent preparations belong to one immutable document and font variant.
+ * Projection snapshots stay unplaced. Mutable placement workspaces are reset before use. */
+export class NativeLayoutPreparation {
+  semantics?: ScoreSemantics
+  projection?: NativeProjection
+  relations?: NativeRelationPlan
+  canvas?: CanvasRenderingContext2D
+  runtimeMeasurer?: { timings?: Record<string, number>; value: TextMeasurer }
+  readonly workspaces = new WeakMap<NativeProjection, NativePlacementWorkspace>()
+  readonly lyricHeights: NativeLyricHeightCache = new WeakMap()
+  readonly commonHeader: NativeHeaderPreparation = new Map()
+  readonly horizontalTemplates = new Map<string, NativeHorizontalTemplates>()
+  readonly spacings = new Map<string, ReturnType<typeof nativeHorizontalSpacing>>()
+  readonly arcLeading = new Map<string, number>()
+  readonly fixedCoreBounds = new Map<string, ScorePageBlock>()
+  readonly measuredProjections = new Map<string, NativeProjection>()
+  readonly rowMinimums = new Map<string, Map<string, number>>()
+  widthCache: NativeWidthPreparation
+
+  constructor(width: number) {
+    this.widthCache = new NativeWidthPreparation(width)
+  }
+}
+
+/** One selection/export task. Font revisions, measurer identity and display
+ * variants invalidate all preparation. Only the current width is retained by
+ * the task; deferred candidates explicitly retain their own width caches. */
 export class NativeLayoutTask {
   private readonly scores = new WeakMap<ScoreDocument, Map<string, {
     cache: NumberedTextMeasurementCache; revision: number; measurer?: TextMeasurer
-    preparation: NativeLayoutPreparation; headers: Map<string, NativeHeaderPreparation>; width?: number
+    preparation: NativeLayoutPreparation; headers: Map<string, NativeHeaderPreparation>
   }>>()
+
   preparationFor(document: ScoreDocument, options: NativeRenderOptions, cache: NumberedTextMeasurementCache): NativeLayoutPreparation {
     let variants = this.scores.get(document)
     if (!variants) { variants = new Map(); this.scores.set(document, variants) }
     const key = JSON.stringify([options.systemCjk ?? false, options.transpose ?? 0, options.tempoScale ?? 1, options.includeBass ?? true])
+    const width = Math.max(nativeStyle.minimumWidth, Math.round(options.width))
     let entry = variants.get(key)
     if (!entry || entry.cache !== cache || entry.revision !== cache.revision || entry.measurer !== options.textMeasurer) {
-      entry = { cache, revision: cache.revision, measurer: options.textMeasurer, preparation: { header: new Map() }, headers: new Map() }
+      entry = { cache, revision: cache.revision, measurer: options.textMeasurer, preparation: new NativeLayoutPreparation(width), headers: new Map() }
       variants.set(key, entry)
     }
-    const width = Math.max(nativeStyle.minimumWidth, Math.round(options.width))
-    if (entry.width !== width) {
-      // These results contain the current width's candidate graph / gaps.
-      // Keep only that width; completed layouts own their geometry, while a
-      // revisited width can rebuild from the immutable horizontal preparation.
-      entry.preparation.lineGraphs?.clear()
-      entry.preparation.unitGaps?.clear()
-      entry.preparation.fixedRowBounds?.clear()
-      entry.width = width
-    }
+    if (entry.preparation.widthCache.width !== width) entry.preparation.widthCache = new NativeWidthPreparation(width)
     const headerKey = JSON.stringify([width, options.pageMargin ?? nativeStyle.defaultPageMargin])
     let header = entry.headers.get(headerKey)
     if (!header) { header = new Map(); entry.headers.set(headerKey, header) }
-    entry.preparation.header = header
+    entry.preparation.widthCache.header = header
     return entry.preparation
   }
 }

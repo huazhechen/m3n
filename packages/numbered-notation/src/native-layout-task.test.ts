@@ -2,12 +2,12 @@ import { parseM3NDocument } from '@m3n/notation'
 import { afterEach, expect, it, vi } from 'vitest'
 import { exactScoreWidthPolicy, withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { WidthSearchPruned } from './layout/width-search-error.js'
-import { layoutNativeScore, measureNativeLayout, materializeNativeMeasurement, NativeLayoutTask } from './native-layout.js'
+import { layoutNativeScore, measureNativeLayout, prepareNativeMeasurement, materializeNativeMeasurement, NativeLayoutTask } from './native-layout.js'
 import { DefaultTextMeasurer, NumberedTextMeasurementCache } from './native-measure.js'
 import { PreparedNumberedNotationScore } from './native-score.js'
 import { renderNativePages } from './native-svg.js'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 it('measurement arenas preserve retained candidates and final drawings', () => {
   const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '1^^ |||')
@@ -274,4 +274,49 @@ it('materializes measured partitions once without repeating tier selection, incl
   expect(rendered).toEqual(renderNativePages(layoutNativeScore(document, { ...options, layoutTask: undefined })))
   measureNativeLayout(document, { ...options, width: 528 })
   expect(renderNativePages(layout)).toEqual(rendered)
+})
+
+
+it('isolates all preparation dependencies and retains width-independent caches', () => {
+  const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 |')
+  const task = new NativeLayoutTask()
+  const cache = new NumberedTextMeasurementCache()
+  const options = { width: 600, pageMargin: 0 }
+  const original = task.preparationFor(document, options, cache)
+  const widthCache = original.widthCache
+  widthCache.fixedRowBounds.set('retained', { height: 1 } as never)
+  expect(task.preparationFor(document, options, cache)).toBe(original)
+  expect(task.preparationFor(document, { ...options, width: 720 }, cache)).toBe(original)
+  expect(original.widthCache).not.toBe(widthCache)
+  expect(original.widthCache.fixedRowBounds.size).toBe(0)
+  expect(widthCache.fixedRowBounds.size).toBe(1)
+  for (const variant of [{ transpose: 1 }, { tempoScale: 2 }, { includeBass: false }, { systemCjk: true }, { textMeasurer: new DefaultTextMeasurer() }]) {
+    expect(task.preparationFor(document, { ...options, ...variant }, cache)).not.toBe(original)
+  }
+  expect(task.preparationFor(document, options, new NumberedTextMeasurementCache())).not.toBe(original)
+  vi.spyOn(cache, 'revision', 'get').mockReturnValue(cache.revision + 1)
+  expect(task.preparationFor(document, options, cache)).not.toBe(original)
+})
+
+it('completes deferred widths out of order with their captured caches and exact geometry', () => {
+  const document = parseM3NDocument('{4/4}\nN: ' + '1 2 3 4 | '.repeat(4) + '1^^ |||')
+  const layoutTask = new NativeLayoutTask()
+  const textMeasurementCache = new NumberedTextMeasurementCache()
+  const pending = [540, 720, 600].map(width => ({
+    width, plan: prepareNativeMeasurement(document, { width, paged: true, pageMargin: 0, layoutTask, textMeasurementCache }),
+  }))
+  try {
+    for (const { width, plan } of pending.reverse()) {
+      const measured = plan.complete()
+      const reference = measureNativeLayout(document, { width, paged: true, pageMargin: 0 })
+      const { pagination: measuredPagination, ...measuredValues } = measured
+      const { pagination: referencePagination, ...referenceValues } = reference
+      expect(measuredValues).toEqual(referenceValues)
+      const context = { pageHeight: 800, margin: 0, gap: 27, headerGap: 0 }
+      expect(measuredPagination(context)).toEqual(referencePagination(context))
+      const options = { width, paged: true, pageMargin: 0 }
+      expect(renderNativePages(materializeNativeMeasurement(document, options, measured)))
+        .toEqual(renderNativePages(materializeNativeMeasurement(document, options, reference)))
+    }
+  } finally { pending.forEach(({ plan }) => plan.dispose()) }
 })
