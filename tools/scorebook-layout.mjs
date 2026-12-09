@@ -15,8 +15,8 @@ export async function prepare() {
 }
 
 /** Finish font installation before any width is measured. */
-export async function prepareSources(sources) {
-  for (const source of sources) await prepareNumberedNotationFonts(parseM3NDocument(source))
+export async function prepareSources() {
+  await prepareNumberedNotationFonts()
   textMeasurementCache = new NumberedTextMeasurementCache()
   layoutTask = new NumberedLayoutTask()
   measurementSource = measurementDocument = measurementDescription = undefined
@@ -33,7 +33,7 @@ let textMeasurementCache, layoutTask
 async function prepareMeasurement(source) {
   if (source !== measurementSource) {
     const document = parseM3NDocument(source)
-    await prepareNumberedNotationFonts(document)
+    await prepareNumberedNotationFonts()
     measurementSource = source
     measurementDocument = document
     measurementDescription = describeAccessibleScore(document, { forDisplay: true })
@@ -62,7 +62,7 @@ export async function sharedA4Page(sources, width, host = document.querySelector
   if (sources.length < 2) throw new Error('A shared page needs at least two scores')
   const pxPerMm = 96 / 25.4, scale = 186 / width
   const documents = sources.map(source => parseM3NDocument(source))
-  for (const document of documents) await prepareNumberedNotationFonts(document)
+  await prepareNumberedNotationFonts()
   const fitted = renderSharedNumberedNotationScores(documents, { systemCjk: true, width, pageMargin: 0, textMeasurementCache })
   host.innerHTML = fitted.markup.join('')
   const pages = [...host.querySelectorAll(':scope > svg')]

@@ -11,7 +11,7 @@ export type StaffMeasurementPlatform = {
   prepareFonts(score: ScoreDocument, settings: { fontScope?: ScoreFontScope; systemCjk?: boolean }): Promise<void>
   textMeasurer(systemCjk?: boolean): MeasureText
 }
-const browserPlatform: StaffMeasurementPlatform = { prepareFonts: prepareNumberedNotationFonts, textMeasurer }
+const browserPlatform: StaffMeasurementPlatform = { prepareFonts: () => prepareNumberedNotationFonts(), textMeasurer }
 type ProjectionSettings = { measurementPlatform?: StaffMeasurementPlatform; semantics?: ScoreSemantics; fontScope?: ScoreFontScope; transpose?: number; includeBass?: boolean; tempoScale?: number; systemCjk?: boolean }
 /** Created after font preparation for one immutable score and one selection task. */
 export async function prepareStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}, signal?: { throwIfAborted(): void }) {

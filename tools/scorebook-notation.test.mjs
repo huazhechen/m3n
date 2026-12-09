@@ -162,7 +162,7 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
       '{title="秋天"}{4/4}\nN: 1 2 3 4 | ||: 5 6 7 1e :|| 1^^ |||',
       basics,
     ]
-    await page.evaluate(sources => window.scorebook.prepareSources(sources), bookSources)
+    await page.evaluate(() => window.scorebook.prepareSources())
     for (const [source, width] of [[bookSources[0], 620], [bookSources[1], 480]]) {
       const layout = await page.evaluate(({ source, width }) => window.scorebook.auditWidth(source, width), { source, width })
       assert.deepEqual(layout.outside, [], 'Wrapped parentheses and repeat boundaries must fit')
@@ -193,19 +193,19 @@ test('scorebook uses identical web pages, source equal-measures, credits and bas
     assert.deepEqual(paperInk.inside,[],'A scaled font line box must not cause a painted-ink false positive')
     assert.equal(paperInk.outside.length,1,'The same glyph must still fail when its painted ink crosses the paper edge')
 
-    const stable = await page.evaluate(async ({ sources, basics }) => {
+    const stable = await page.evaluate(async basics => {
       const api = window.scorebook
-      await api.prepareSources(sources)
+      await api.prepareSources()
       const results = []
       for (const width of [720]) {
         const before = await api.measure(basics, width)
-        await api.prepareSources([...sources].reverse())
+        await api.prepareSources()
         const after = await api.auditWidth(basics, width)
         const exported = await api.a4Pages(basics, width)
         results.push({ width, before: before.pageCount, after: after.pageCount, exported: exported.length, rowsBefore: before.rows, rowsAfter: after.rows, outside: after.outside, overlaps: after.overlaps })
       }
       return results
-    }, { sources: bookSources, basics })
+    }, basics)
     for (const result of stable) {
       assert.equal(result.before, result.after, `${result.width}px: later font preparation must preserve measured pages`)
       assert.equal(result.before, result.exported, `${result.width}px: final rendering must match measurement`)

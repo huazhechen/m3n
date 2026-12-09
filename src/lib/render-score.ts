@@ -87,7 +87,7 @@ async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings:
 
 export async function chooseNumberedScoreWidth(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
-  await prepareNumberedNotationFonts(scoreDocument, settings)
+  await prepareNumberedNotationFonts()
   return (await selectNumberedScoreLayout(scoreDocument, settings, signal)).width
 }
 
@@ -131,7 +131,7 @@ export async function prepareScoreRendering(notationMode: NotationMode = 'movabl
   const selected = notationMode === 'staff' ? staff : Promise.all([import('@m3n/numbered-notation'), import('@m3n/numbered-notation/width-measurement')])
   if (notationMode !== 'staff') void staff.catch(() => {})
   await Promise.all([
-    import('@m3n/numbered-notation/fonts').then(fonts => fonts.prepareNumberedNotationFonts(undefined, { systemCjk: true })),
+    import('@m3n/numbered-notation/fonts').then(fonts => fonts.prepareNumberedNotationFonts()),
     selected,
   ])
 }
@@ -142,7 +142,7 @@ export async function renderScoreImage(scoreDocument: ScoreDocument, settings: S
   scoreDocument = scoreDisplayDocument(scoreDocument, settings.showLyrics !== false)
   signal.throwIfAborted()
   const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
-  await prepareNumberedNotationFonts(scoreDocument, { systemCjk: true })
+  await prepareNumberedNotationFonts()
   signal.throwIfAborted()
   if (settings.notationMode === 'staff') {
     const { prepareStaffScore } = await loadStaffResources()
@@ -175,9 +175,7 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   const fonts = async () => {
     const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
     check()
-    await prepareNumberedNotationFonts(input.scoreDocument, {
-      ...input, onLoading: () => { check(); input.onPhase?.('loading-fonts') },
-    })
+    await prepareNumberedNotationFonts(() => { check(); input.onPhase?.('loading-fonts') })
   }
   const preferredWidth = input.width ?? DEFAULT_PREFERRED_WIDTH
   const autoWidth = input.autoWidth ?? false

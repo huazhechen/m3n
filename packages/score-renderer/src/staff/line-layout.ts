@@ -1,5 +1,7 @@
 import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, chooseScoreEndingWidth, fitScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
-import { createStaffPreparation, staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, STAFF_SCALE, type StaffMeasureMetrics, type StaffPreparation } from './staff-engine.js'
+import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
+import type { StaffPreparation } from './staff-measure-model.js'
+import { staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, type StaffMeasureMetrics } from './staff-spacing.js'
 import { splitStaffMeasure, type StaffDocument, type StaffMeasure } from './staff-document.js'
 import type { MeasureText } from './layout-svg.js'
 

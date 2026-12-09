@@ -12,7 +12,7 @@ it('prepares only Latin and music faces for arbitrary editor text', async () => 
     constructor(family: string) { families.push(family) }
     async load() { return this }
   })
-  await prepareNumberedNotationFonts('编辑器未收录文字𠮷', { systemCjk: true })
+  await prepareNumberedNotationFonts()
   expect(families.sort()).toEqual(['Barlow Semi Condensed', 'Bravura'])
 })
 

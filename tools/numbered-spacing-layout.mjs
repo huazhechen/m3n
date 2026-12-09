@@ -19,7 +19,7 @@ export async function search(source, auditLayout = false, prune = !auditLayout) 
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
-  await prepareNumberedNotationFonts(score)
+  await prepareNumberedNotationFonts()
   const settings = { systemCjk: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache }
   const searchStarted = performance.now()
   const detailedTimings = auditLayout || Boolean(globalThis.__m3nDetailedLayoutTimings)

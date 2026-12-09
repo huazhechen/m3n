@@ -11,7 +11,7 @@ beforeAll(async () => {
   registerScoreFontBundle(fonts.map((font: { file: string }) => ({ ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))) })))
   vi.stubGlobal('FontFace', class { async load() { return this } })
   vi.stubGlobal('document', { fonts: { add() {} }, createElement() { throw new Error('Design measurement must not access Canvas') } })
-  await prepareNumberedNotationFonts('口琴')
+  await prepareNumberedNotationFonts()
   await prepareFontDesigns([...fonts.map(font => ({ ...font, url: '', data: new Uint8Array(readFileSync(new URL(font.file, root))) })), systemScoreFont()])
 })
 afterAll(() => vi.unstubAllGlobals())

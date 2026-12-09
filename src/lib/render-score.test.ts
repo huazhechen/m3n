@@ -44,7 +44,7 @@ describe('font and layout progress', () => {
   it('finishes fonts and gives the layout message a paint before starting synchronous work', async () => {
     const fonts = deferred()
     const layout = deferred()
-    prepareFonts.mockImplementation((_score, options) => { options.onLoading(); return fonts.promise })
+    prepareFonts.mockImplementation((onLoading) => { onLoading(); return fonts.promise })
     let paint: FrameRequestCallback | undefined
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { paint = callback; return 1 })
     const phases: RenderPhase[] = []
@@ -331,7 +331,7 @@ describe('first render at the selected width', () => {
     expect(host.dataset.selectedWidth).toBe('600')
     expect(host.querySelectorAll('svg')).toHaveLength(1)
     expect(host.querySelector('svg')?.dataset.m3nFontScope).toBe('works')
-    expect(prepareFonts).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fontScope: 'works' }))
+    expect(prepareFonts).toHaveBeenCalledWith(expect.any(Function))
     expect(paints.length).toBeGreaterThan(0)
     expect(paints.every(markup => markup === '')).toBe(true)
     expect(render).toHaveBeenCalledOnce()
@@ -377,7 +377,7 @@ describe('numbered PNG notation', () => {
     const pages = await renderScoreImage(score, { fontScope: 'works', width: 600, paged: true, notationMode }, new AbortController().signal)
     expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: true }))
     expect(pages[0]?.dataset.page).toBe('continuous')
-    expect(prepareFonts).toHaveBeenCalledWith(score, { systemCjk: true })
+    expect(prepareFonts).toHaveBeenCalledWith()
     expect(prepareNumbered).toHaveBeenCalledOnce()
   })
 })

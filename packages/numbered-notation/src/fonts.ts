@@ -7,7 +7,7 @@ export type ScoreFontScope = 'library' | 'works' | 'examples'
 export type ScoreFontResource = { scope?: ScoreFontScope; file: string; url: string; characters: string; weight?: number; style?: string; fontIndex?: number }
 const buffers = new Map<string, Promise<Uint8Array>>()
 const installed = new Map<string, Promise<void>>()
-const preparations = new Map<string, { promise: Promise<void>; ready: boolean }>()
+let preparation: { promise: Promise<void>; ready: boolean } | undefined
 
 /** Seed the archived fonts used for design measurement. */
 export function registerScoreFontBundle(fonts: readonly (ScoreFontResource & { data: Uint8Array })[]): void {
@@ -68,10 +68,8 @@ function install(font: ScoreFontResource, family: string) {
 }
 
 /** Prepare the shared Latin and musical faces before measuring system text. */
-export async function prepareNumberedNotationFonts(_value?: unknown, options: { systemCjk?: boolean; fontScope?: ScoreFontScope; onLoading?: () => void } = {}): Promise<void> {
+export async function prepareNumberedNotationFonts(onLoading?: () => void): Promise<void> {
   if (typeof document === 'undefined' || typeof FontFace === 'undefined') return
-  const key = 'system'
-  let preparation = preparations.get(key)
   if (!preparation) {
     const entry = { ready: false, promise: Promise.resolve() }
     entry.promise = (async () => {
@@ -80,10 +78,9 @@ export async function prepareNumberedNotationFonts(_value?: unknown, options: { 
         install(BRAVURA_FONTS[0], SCORE_MUSIC_FONT),
       ])
       entry.ready = true
-    })().catch(error => { preparations.delete(key); throw error })
-    preparations.set(key, entry)
+    })().catch(error => { preparation = undefined; throw error })
     preparation = entry
   }
-  if (!preparation.ready) options.onLoading?.()
+  if (!preparation.ready) onLoading?.()
   await preparation.promise
 }

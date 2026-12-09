@@ -436,4 +436,3 @@ export function drawStaffTie(first: StaffNoteAnchor | undefined, last: StaffNote
 }
 
 // Read-only recipes shared by exact placement and safe directional proofs.
-export { noteColumns as staffPlacementColumns, noteGeometry as staffFixedNoteGeometry } from './staff-measure-position.js'
