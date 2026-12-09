@@ -5,7 +5,7 @@ import type { NativeRenderOptions as NumberedNotationRenderOptions } from './nat
 import { placeNativeHorizontal } from './native-horizontal.js'
 import { layoutNativeScore } from './native-layout.js'
 import { renderNativePages } from './native-svg.js'
-import { NativeNumberedNotationScore } from './native-score.js'
+import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
 const options = {paged:false,width:800}
 
 function svgHost(pages: readonly string[]) {
@@ -463,7 +463,11 @@ it('uses readable BPM labels for both header and in-score tempos', () => {
 it('reports unsupported marks instead of silently discarding them', () => {
     const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 |||')
     document.parts.values().next().value!.melody[0]!.events[0]!.postfixes.push('unknown')
-    expect(render(document).score.diagnostics.some(item => item.code === 'NUMBERED_UNSUPPORTED_MARK')).toBe(true)
+    const options = { width: 640, paged: true }
+  const ordinary = NativeNumberedNotationScore.create(document).renderResult(options)
+  const prepared = PreparedNumberedNotationScore.measure(document, options).renderResult(true)
+  expect(ordinary.diagnostics.some(item => item.code === 'NUMBERED_UNSUPPORTED_MARK')).toBe(true)
+  expect(prepared).toEqual(ordinary)
   })
 
 it.each([320,800])('prints ordered houses once without duplicating their shared lyric labels at %s', width => {

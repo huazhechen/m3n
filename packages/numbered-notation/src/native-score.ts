@@ -8,6 +8,13 @@ import { fitSharedScorePage } from './layout/pagination.js'
 import { nativeHeaderGap } from './native-style.js'
 import type { NativeDiagnostic } from './native-model.js'
 
+function renderNumberedResult(document: ScoreDocument, layout: ReturnType<typeof layoutNativeScore>) {
+  const diagnostics: NativeDiagnostic[] = [...layout.projection.diagnostics, ...validateScoreDocument(document)
+    .filter(diagnostic => diagnostic.code.startsWith('M3N_METER_'))
+    .map(diagnostic => ({ code: 'W_METER_MISMATCH', message: diagnostic.message, severity: 'warning' as const }))]
+  return { pages: renderNativePages(layout), diagnostics, width: layout.options.width, systemCount: layout.systems.length }
+}
+
 /** Native music engraving, with ScoreDocument as its only musical input. */
 export class NativeNumberedNotationScore {
   diagnostics: NativeDiagnostic[] = []
@@ -17,9 +24,12 @@ export class NativeNumberedNotationScore {
     return layoutNativeScore(this.document, options).pages.length
   }
   render(options: NativeRenderOptions): string[] {
-    const layout = layoutNativeScore(this.document, options)
-    this.diagnostics = [...layout.projection.diagnostics, ...validateScoreDocument(this.document).filter(diagnostic => diagnostic.code.startsWith('M3N_METER_')).map(diagnostic => ({ code: 'W_METER_MISMATCH', message: diagnostic.message, severity: 'warning' as const }))]
-    return renderNativePages(layout)
+    return this.renderResult(options).pages
+  }
+  renderResult(options: NativeRenderOptions) {
+    const result = renderNumberedResult(this.document, layoutNativeScore(this.document, options))
+    this.diagnostics = result.diagnostics
+    return result
   }
 }
 
@@ -108,6 +118,11 @@ export class PreparedNumberedNotationScore {
       ? this.measurement.pagination({ pageHeight: Infinity, margin: this.measurement.margin, gap: coreGap, vertical: scoreVerticalSpacing(), headerGap: nativeHeaderGap(coreGap), headerGapRatio: 2 / 3 }).heights
       : nativeContinuousPagination(this.layout, coreGap).heights
     return Math.ceil(nativeSvgNumber(heights[0] ?? 0))
+  }
+  renderResult(paged: boolean, coreGap?: number) {
+    const gap = paged ? coreGap : coreGap ?? this.minimumCoreGap
+    if (this.layout.options.paged !== paged || this.layout.options.coreGap !== gap) repaginateNativeLayout(this.layout, paged, gap)
+    return renderNumberedResult(this.document, this.layout)
   }
   renderPaged(coreGap?: number) {
     if (!this.layout.options.paged || this.layout.options.coreGap !== coreGap) repaginateNativeLayout(this.layout, true, coreGap)

@@ -310,7 +310,7 @@ describe('first render at the selected width', () => {
       expect(settings.width).toBe(600)
       return render
     })
-    createScore.mockReturnValue({ render, diagnostics: [] })
+    createScore.mockReturnValue({ renderResult: (settings: unknown) => ({ pages: render(settings), diagnostics: [] }) })
     prepareFonts.mockResolvedValue(undefined)
     numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: width < 600 ? 2 : 1, totalCost: scoreNumberedFontCost(width) }))
     staffPageCount.mockImplementation((_paged, width) => width < 600 ? 2 : 1)
@@ -405,7 +405,7 @@ it.each(['movable', 'staff'] as const)('renders the retained winning %s candidat
     rendered.push(width)
     return `<svg data-width="${width}"></svg>`
   }
-  measuredNumbered.mockImplementation(width => ({ renderPaged: () => [draw(width)] }))
+  measuredNumbered.mockImplementation(width => ({ renderResult: () => ({ pages: [draw(width)], diagnostics: [{ code: 'NUMBERED_TEST', message: '测试诊断' }] }) }))
   measuredStaff.mockImplementation(width => () => {
     const container = document.createElement('div')
     container.innerHTML = draw(width)
@@ -413,7 +413,7 @@ it.each(['movable', 'staff'] as const)('renders the retained winning %s candidat
   })
   prepareStaff.mockClear()
   const freshRender = vi.fn()
-  createScore.mockReturnValue({ render: freshRender, diagnostics: [] })
+  createScore.mockClear().mockReturnValue({ renderResult: freshRender })
   prepareFonts.mockResolvedValue(undefined)
   numberedQuality.mockImplementation((_document, { width }) => ({ pageCount: 1, totalCost: width === 570 ? .1 : 4 }))
   staffPageCount.mockReturnValue(1)
@@ -424,6 +424,8 @@ it.each(['movable', 'staff'] as const)('renders the retained winning %s candidat
     expect(result.width).toBe(570)
     expect(host.querySelector('svg')?.getAttribute('data-width')).toBe('570')
     expect(rendered).toEqual([570])
+    expect(result.message).toBe(notationMode === 'movable' ? '测试诊断' : '')
+    expect(createScore).not.toHaveBeenCalled()
     expect(freshRender).not.toHaveBeenCalled()
     expect(prepareStaff).not.toHaveBeenCalled()
   } finally {
