@@ -2,7 +2,7 @@ import { measurePlaybackPasses } from '../notation/repeats.js'
 import { formatContext, type FormatContext } from './shared.js'
 import { parseLyricItems } from '../notation/lyrics.js'
 import { projectM3NDocument } from '../notation/m3n-document.js'
-import { phraseLyricTargets } from '../notation/phrase-validation.js'
+import { phraseLyricTargets, preparePhraseValidation } from '../notation/phrase-validation.js'
 import { splitInlineComment, appendComment, mapLiteralSafe } from './text.js'
 import { normalizeLyricWhitespace } from './layout.js'
 
@@ -26,9 +26,10 @@ export function alignLyrics(source: string, context?: FormatContext) {
   const projection = projectM3NDocument(source, syntaxTree)
   const { structure } = projection
   const playbackPasses = measurePlaybackPasses(document.parts.get('score')?.melody ?? [])
+  const preparation = preparePhraseValidation(document)
   const insertions: Array<{ start: number; end: number }> = []
   for (const section of structure.sections) for (const phrase of section.phrases) {
-    const targetsByPass = phraseLyricTargets(document, structure, section.name, phrase, playbackPasses)
+    const targetsByPass = phraseLyricTargets(document, structure, section.name, phrase, playbackPasses, preparation)
     for (const lyric of phrase.lyrics) {
       if (/^\{L\d+\}$/.test(lyric.text.trim())) continue
       const pass = Number(lyric.label || 1)

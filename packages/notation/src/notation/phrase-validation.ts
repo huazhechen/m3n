@@ -1,4 +1,4 @@
-import type { ScoreDocument } from './score-document.js'
+import type { ScoreDocument, ScoreEvent, ScoreMeasure } from './score-document.js'
 import type { ScoreDiagnostic } from './diagnostics.js'
 import type { M3NDocumentStructure, M3NPhrase } from './m3n-document.js'
 import { measurePlaybackPasses, parsePassRange } from './repeats.js'
@@ -7,7 +7,33 @@ import { parseLyricItems, lyricBarOffsets } from './lyrics.js'
 import { hasForcedLyricOutsideTiedTarget } from '../m3n-lyric-alignment.js'
 import { m3nChord } from '../m3n-harmony.js'
 import { harmonyTokens } from './harmony-syntax.js'
+import { scoreInstrumentalEvents, type ScoreSemantics } from './score-semantics.js'
+import { indexSourceRanges, sourceRangesWithin } from './source-range-index.js'
 import { sourceDiagnostic, phraseDiagnostic } from './source-diagnostics.js'
+
+/** Task-scoped lookup preserves original event and measure ordering, including
+ * duplicate source positions and measures spanning more than one phrase. */
+export function preparePhraseValidation(document: ScoreDocument, semantics?: ScoreSemantics) {
+  const melody = document.parts.get('score')?.melody ?? []
+  const owners = new Map<ScoreEvent, ScoreMeasure>()
+  const melodyEvents = melody.flatMap(measure => measure.events.map(event => { owners.set(event, measure); return event }))
+  const range = (event: ScoreEvent) => ({ start: event.sourceStart, end: event.sourceStart })
+  const melodyIndex = indexSourceRanges(melodyEvents, range)
+  const allIndex = indexSourceRanges([...document.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events)), range)
+  const measureOrder = new Map(melody.map((measure, index) => [measure, index]))
+  const tiedTargets = new Set([...scoreEventSuccessors(melody)].flatMap(([event, targets]) => event.tie ? targets : []))
+  const instrumental = scoreInstrumentalEvents(document, semantics)
+  const hasCoda = melody.some(measure => measure.navigation?.includes('tocoda'))
+  const eventsFor = (phrase: M3NPhrase, all = false) => {
+    const row = phrase.melody
+    if (!row) return []
+    return sourceRangesWithin(all ? allIndex : melodyIndex, row.start, row.start + row.text.length)
+      .filter(event => event.sourceStart < row.start + row.text.length)
+  }
+  const measuresFor = (phrase: M3NPhrase) => [...new Set(eventsFor(phrase).map(event => owners.get(event)!))]
+    .sort((a, b) => measureOrder.get(a)! - measureOrder.get(b)!)
+  return { eventsFor, measuresFor, measureOrder, tiedTargets, instrumental, hasCoda }
+}
 
 type StrictLyricTarget = { tied: boolean }
 type StrictLyricMeasureTargets = StrictLyricTarget[][]
@@ -62,17 +88,17 @@ function validateLyricMeasureAlignment(
   }
 }
 
-export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocumentStructure, sectionName: string, phrase: M3NPhrase, playbackPasses?: ReturnType<typeof measurePlaybackPasses>) {
+export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocumentStructure, sectionName: string, phrase: M3NPhrase, playbackPasses?: ReturnType<typeof measurePlaybackPasses>, preparation = preparePhraseValidation(document)) {
   const part = document.parts.get('score')
   if (!part || !phrase.melody) return new Map<number, StrictLyricMeasureTargets>()
   const start = phrase.melody.start
   const end = start + phrase.melody.text.length
   const passesByMeasure = playbackPasses ?? measurePlaybackPasses(part.melody)
   const targets = new Map<number, StrictLyricMeasureTargets>()
-  const tiedTargets = new Set([...scoreEventSuccessors(part.melody)].flatMap(([event, targets]) => event.tie ? targets : []))
+  const { tiedTargets, instrumental, hasCoda } = preparation
   let openingPasses: Set<number> | undefined
   let segnoInPhrase = false
-  for (const measure of part.melody) {
+  for (const measure of preparation.measuresFor(phrase)) {
     const passes = passesByMeasure.get(measure) ?? new Set([1])
     const belongsToPhrase = measure.events.some((event) => start <= event.sourceStart && event.sourceStart < end)
     if (belongsToPhrase && openingPasses === undefined) openingPasses = passes
@@ -86,9 +112,7 @@ export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocume
     for (const event of measure.events) {
       const tied = tiedTargets.has(event)
       if (event.sourceStart < start || event.sourceStart >= end || event.kind === 'rest') continue
-      const instrumental = document.intervals.some((interval) => interval.kind === 'inst' && interval.staff === 'melody' &&
-        interval.start !== undefined && interval.end !== undefined && interval.start <= event.sourceStart && event.sourceEnd <= interval.end)
-      if (instrumental) continue
+      if (instrumental.has(event)) continue
       const slots = event.kind === 'tuplet' ? event.pitches.flatMap((pitch, slot) => pitch === '0' ? [] : [slot]) : [0]
       for (const pass of passes) {
         const passTargets = measureTargets.get(pass) ?? []
@@ -134,7 +158,6 @@ export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocume
   // Playback passes are global so D.S. and alternate endings can share one
   // state machine. Lyric labels are deliberately local to a phrase.
   // Coda uses the actual itinerary, including visits that bypass all houses.
-  const hasCoda = part.melody.some(measure => measure.navigation?.includes('tocoda'))
   const localTargets = new Map(
     [...targets.entries()]
       .filter(([pass]) => (housePassLimit === undefined || pass <= housePassLimit || segnoInPhrase
@@ -146,7 +169,7 @@ export function phraseLyricTargets(document: ScoreDocument, structure: M3NDocume
   return localTargets
 }
 
-export function validatePhrasePlaybackPasses(document: ScoreDocument, structure: M3NDocumentStructure, playbackPasses?: ReturnType<typeof measurePlaybackPasses>) {
+export function validatePhrasePlaybackPasses(document: ScoreDocument, structure: M3NDocumentStructure, playbackPasses?: ReturnType<typeof measurePlaybackPasses>, preparation = preparePhraseValidation(document)) {
   const diagnostics: ScoreDiagnostic[] = []
   const part = document.parts.get('score')
   if (!part) return diagnostics
@@ -155,32 +178,27 @@ export function validatePhrasePlaybackPasses(document: ScoreDocument, structure:
   for (const section of structure.sections) {
     for (const phrase of section.phrases) {
       if (!phrase.melody) continue
-      const start = phrase.melody.start
-      const end = start + phrase.melody.text.length
-      const measures = part.melody
-        .filter((measure) => measure.events.some((event) => start <= event.sourceStart && event.sourceStart < end))
+      const measures = preparation.measuresFor(phrase)
       const firstPasses = [...(measures[0] ? passesByMeasure.get(measures[0]) ?? new Set([1]) : new Set([1]))].join(',')
       const mismatch = measures.findIndex((measure) => [...(passesByMeasure.get(measure) ?? new Set([1]))].join(',') !== firstPasses)
       const mismatchedMeasure = measures[mismatch]
       if (mismatchedMeasure && mismatch > 0) {
-        diagnostics.push(phraseDiagnostic('M3N_PHRASE_PLAYBACK', `第 ${phrase.melody.line} 行，第 ${part.melody.indexOf(mismatchedMeasure) + 1} 小节：同一乐句内的小节演奏次数必须一致`, phrase.melody))
+        diagnostics.push(phraseDiagnostic('M3N_PHRASE_PLAYBACK', `第 ${phrase.melody.line} 行，第 ${preparation.measureOrder.get(mismatchedMeasure)! + 1} 小节：同一乐句内的小节演奏次数必须一致`, phrase.melody))
       }
     }
   }
   return diagnostics
 }
 
-export function validatePhraseSpans(document: ScoreDocument, structure: M3NDocumentStructure) {
+export function validatePhraseSpans(document: ScoreDocument, structure: M3NDocumentStructure, preparation = preparePhraseValidation(document)) {
   const diagnostics: ScoreDiagnostic[] = []
   const phrases = structure.sections.flatMap((section) => section.phrases
     .filter((phrase): phrase is M3NPhrase & { melody: NonNullable<M3NPhrase['melody']> } => Boolean(phrase.melody)))
   const phraseAt = (position: number) => phrases.findIndex((phrase) => (
     phrase.melody.start <= position && position <= phrase.melody.start + phrase.melody.text.length
   ))
-  const allEvents = [...document.parts.values()].flatMap(part => part.melody.flatMap(measure => measure.events))
   for (const phrase of phrases) {
-    const end = phrase.melody.start + phrase.melody.text.length
-    const events = allEvents.filter((event) => phrase.melody.start <= event.sourceStart && event.sourceStart < end)
+    const events = preparation.eventsFor(phrase, true)
     if (events.at(-1)?.tie && phrase.passes) {
       diagnostics.push(phraseDiagnostic('M3N_PHRASE_SPAN', `第 ${phrase.melody.line} 行：延音不能跨越跳房子边界`, phrase.melody))
     }
@@ -201,7 +219,7 @@ export function validatePhraseSpans(document: ScoreDocument, structure: M3NDocum
   return diagnostics
 }
 
-export function validatePhraseHarmony(document: ScoreDocument, structure: M3NDocumentStructure) {
+export function validatePhraseHarmony(document: ScoreDocument, structure: M3NDocumentStructure, preparation = preparePhraseValidation(document)) {
   const diagnostics: ScoreDiagnostic[] = []
   const part = document.parts.get('score')
   if (!part) return diagnostics
@@ -210,10 +228,7 @@ export function validatePhraseHarmony(document: ScoreDocument, structure: M3NDoc
   for (const section of structure.sections) {
     for (const phrase of section.phrases) {
       if (!phrase.melody || !phrase.harmony) continue
-      const melody = phrase.melody
-      const melodyEnd = melody.start + melody.text.length
-      const measures = part.melody.filter((measure) => measure.events.some((event) =>
-        melody.start <= event.sourceStart && event.sourceStart < melodyEnd))
+      const measures = preparation.measuresFor(phrase)
       const harmonyMeasures = (phrase.harmony.text.split('//')[0] ?? '').split(/\|+/)
       if (harmonyMeasures.at(-1)?.trim() === '') harmonyMeasures.pop()
       if (harmonyMeasures.length !== measures.length) {
@@ -279,12 +294,12 @@ export function validatePhraseHarmony(document: ScoreDocument, structure: M3NDoc
   return diagnostics
 }
 
-export function validatePhraseLyrics(document: ScoreDocument, structure: M3NDocumentStructure, playbackPasses?: ReturnType<typeof measurePlaybackPasses>) {
+export function validatePhraseLyrics(document: ScoreDocument, structure: M3NDocumentStructure, playbackPasses?: ReturnType<typeof measurePlaybackPasses>, preparation = preparePhraseValidation(document)) {
   const diagnostics: ScoreDiagnostic[] = []
   for (const section of structure.sections) {
     for (const phrase of section.phrases) {
       if (phrase.lyrics.length === 0) continue
-      const targets = phraseLyricTargets(document, structure, section.name, phrase, playbackPasses)
+      const targets = phraseLyricTargets(document, structure, section.name, phrase, playbackPasses, preparation)
       const rows = new Map(phrase.lyrics.map((row) => [row.label, row]))
       const generic = rows.get('')
       if (generic) {

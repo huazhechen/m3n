@@ -12,7 +12,7 @@ import { validateScoreDocument } from './notation/score-rules.js'
 import { validateM3NSyntaxTree } from './notation/syntax-rules.js'
 import type { M3NSyntaxTree } from './notation/syntax-tree.js'
 import { validateSourceRules } from './notation/source-validation.js'
-import { validatePhrasePlaybackPasses, validatePhraseSpans, validatePhraseHarmony, validatePhraseLyrics } from './notation/phrase-validation.js'
+import { preparePhraseValidation, validatePhrasePlaybackPasses, validatePhraseSpans, validatePhraseHarmony, validatePhraseLyrics } from './notation/phrase-validation.js'
 export { phraseLyricTargets } from './notation/phrase-validation.js'
 
 type ValidationContext = { semantics?: ScoreSemantics; interaction?: ScoreInteraction; document?: ScoreDocument; projection?: M3NDocumentProjection; syntaxTree?: M3NSyntaxTree }
@@ -22,16 +22,17 @@ function validationResult(source: string, options: { skipBeatValidation?: boolea
   const parsed = context.document ?? parseM3NDocument(source, projected)
   const typedSourceRuleDiagnostics = validateSourceRules(projected.syntaxTree, projected.structure)
   const playbackPasses = projected.structure.sections.length ? measurePlaybackPasses(parsed.parts.get('score')?.melody ?? [], context.semantics) : undefined
+  const phrasePreparation = projected.structure.sections.length ? preparePhraseValidation(parsed, context.semantics) : undefined
   const phraseDiagnostics = projected.structure.sections.length > 0
-    ? validatePhrasePlaybackPasses(parsed, projected.structure, playbackPasses)
+    ? validatePhrasePlaybackPasses(parsed, projected.structure, playbackPasses, phrasePreparation)
     : []
   const phraseSpanDiagnostics = projected.structure.sections.length > 0
-    ? validatePhraseSpans(parsed, projected.structure)
+    ? validatePhraseSpans(parsed, projected.structure, phrasePreparation)
     : []
   const harmonyDiagnostics = projected.structure.sections.length > 0
-    ? validatePhraseHarmony(parsed, projected.structure)
+    ? validatePhraseHarmony(parsed, projected.structure, phrasePreparation)
     : []
-  const lyricDiagnostics = projected.structure.sections.length > 0 ? validatePhraseLyrics(parsed, projected.structure, playbackPasses) : []
+  const lyricDiagnostics = projected.structure.sections.length > 0 ? validatePhraseLyrics(parsed, projected.structure, playbackPasses, phrasePreparation) : []
   const scoreDiagnostics = validateScoreDocument(parsed, { ...options, source })
   const syntaxDiagnostics = validateM3NSyntaxTree(projected.syntaxTree)
   const escapeDiagnostics = projected.structure.sections.flatMap(section => section.phrases.flatMap(phrase => phrase.lyrics.flatMap(lyric => validateLyricEscapes(lyric.text, lyric.start))))
