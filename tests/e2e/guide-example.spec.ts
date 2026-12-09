@@ -68,11 +68,18 @@ for (const notation of ['movable', 'staff']) {
     await expect(page.locator('.document-example .score-paper svg')).toHaveCount(1)
     await page.evaluate(() => {
       window.addEventListener('beforeprint', () => {
-        document.documentElement.dataset.printedExamples = String(document.querySelectorAll('.document-example-print svg').length)
+        const scores = [...document.querySelectorAll('.document-example-print svg')]
+        document.documentElement.dataset.printedExamples = String(scores.length)
+        document.documentElement.dataset.printOverflow = String(scores.some(svg => {
+          const bounds = svg.getBoundingClientRect()
+          const parent = svg.parentElement!.getBoundingClientRect()
+          return bounds.width > parent.width + 1
+        }))
       })
     })
     await page.pdf()
     expect(await page.locator('html').getAttribute('data-printed-examples')).toBe(String(await page.locator('.document-example').count()))
+    await expect(page.locator('html')).toHaveAttribute('data-print-overflow', 'false')
     await expect(page.locator('.document-example-print')).toHaveCount(0)
     await expect(page.locator('.document-example .score-paper svg')).toHaveCount(1)
   })

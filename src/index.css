@@ -1913,4 +1913,5 @@ main.score-reader-page:not([data-reader-immersive]) {
 @media print {
   .document-example.has-print-score > :not(.document-example-print) { display: none; }
   .document-example-print { display: block; }
+  .document-example-print > svg { display: block; width: 100%; max-width: 100%; height: auto; }
 }
