@@ -14,8 +14,11 @@ export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, pl
     document.addEventListener('scroll', updateVisibility, { passive: true, capture: true })
     window.addEventListener('scroll', updateVisibility, { passive: true })
     window.addEventListener('resize', updateVisibility)
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(updateVisibility) : undefined
+    if (paperRef.current) resize?.observe(paperRef.current)
     updateVisibility()
     return () => {
+      resize?.disconnect()
       document.removeEventListener('scroll', updateVisibility, true)
       window.removeEventListener('scroll', updateVisibility)
       window.removeEventListener('resize', updateVisibility)
@@ -29,7 +32,7 @@ export function usePlaybackFollow(paperRef: RefObject<HTMLDivElement | null>, pl
       && !playbackRowIsOffscreen(previous) && playbackRowIsOffscreen(row)) {
       followPlayingMeasure(measure)
     }
-    updateVisibility()
+    if (row !== previous || !running) updateVisibility()
   }
   const resumeFollow = () => {
     const measure = paperRef.current?.querySelector<SVGGElement>('g.is-playing-measure')
