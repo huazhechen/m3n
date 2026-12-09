@@ -444,3 +444,25 @@ it.each(['movable', 'staff'] as const)('omits lyrics from %s PNG geometry withou
   expect(displayed.parts).toBe(score.parts)
   expect(score.lyrics).toHaveLength(1)
 })
+
+
+describe('automatic width scheduling', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([chooseNumberedScoreWidth, chooseStaffScoreWidth])('batches a complete fast search (%#)', async chooseWidth => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    const schedule = vi.fn((callback: () => void) => { queueMicrotask(callback); return 1 })
+    vi.stubGlobal('requestIdleCallback', schedule)
+    numberedQuality.mockReset().mockReturnValue({ pageCount: 1, totalCost: 100 })
+    staffLayoutInfo.mockReset().mockImplementation((width: number) => ({ totalCost: 100, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
+    staffPageCount.mockReset().mockReturnValue(1)
+    staffTaskUses.mockClear()
+    expect(await chooseWidth({} as ScoreDocument, {})).toBe(540)
+    const measured = chooseWidth === chooseNumberedScoreWidth ? numberedQuality : staffTaskUses
+    expect(measured).toHaveBeenCalledTimes(37)
+    expect(schedule).toHaveBeenCalledOnce()
+  })
+})

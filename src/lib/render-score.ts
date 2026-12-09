@@ -1,4 +1,5 @@
 import { DEFAULT_PREFERRED_WIDTH, assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
+import { scoreLayoutYield } from './score-layout-yield'
 import { scoreDisplayDocument } from './score-display-document'
 import { exactScoreWidthPolicy, scoreDisplaySpacing, selectBestWidth, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
@@ -48,10 +49,7 @@ async function selectScoreLayout<Prepared>(adapter: {
   let current: Prepared | undefined
   let winner: Prepared | undefined
   const onPrepared = (prepared: Prepared) => { current = prepared }
-  const yieldForCandidate = async () => {
-    await yieldToBrowser()
-    signal?.throwIfAborted()
-  }
+  const yieldForCandidate = scoreLayoutYield(yieldToBrowser, signal)
   const { best } = await selectBestWidth(async (width, policy) => {
     await yieldForCandidate()
     return adapter.measure(width, policy, onPrepared)
