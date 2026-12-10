@@ -24,12 +24,12 @@ it('preserves the configured staff space and physical print readability', () => 
   const widestAutomaticWidth = scoreLayoutConfig.pageWidth.maximum
   expect(staffHeight / 4 * A4_CONTENT_WIDTH_MM / widestAutomaticWidth).toBeGreaterThanOrEqual(1.6)
 })
-it('uses notation-specific vertical bounds and crowding spans', () => {
+it('uses the same M-based vertical bounds and crowding span for both notations', () => {
   for (const notation of ['numbered', 'staff'] as const) {
     const spacing = scoreVerticalSpacing(notation)
-    expect(spacing.minimum).toBeCloseTo(notation === 'staff' ? 2 * scoreLayoutConfig.staff.space : .5 * scoreLayoutConfig.numbered.music)
-    expect(spacing.comfortable).toBeCloseTo(spacing.minimum * (notation === 'staff' ? 1.5 : 2))
-    expect(spacing.maximum).toBeCloseTo(spacing.minimum * (notation === 'staff' ? 2 : 3))
+    expect(spacing.minimum).toBeCloseTo(.5 * scoreLayoutConfig.numbered.music)
+    expect(spacing.comfortable).toBeCloseTo(spacing.minimum * 2)
+    expect(spacing.maximum).toBeCloseTo(spacing.minimum * 3)
     expect(scoreVerticalCost(spacing.minimum, spacing)).toBeCloseTo(.25)
     expect(scoreVerticalCost(spacing.comfortable, spacing)).toBe(0)
     expect(scoreVerticalCost(spacing.maximum, spacing)).toBe(0)
@@ -43,9 +43,9 @@ it('uses one M as the numbered crowding span while keeping continuous reading at
     withScoreWidthCandidatePolicy(scoreReadingLayout(true), () => expect(scoreVerticalCost(gap!, vertical)).toBe(cost))
   }
   expect(scoreDisplaySpacing('numbered', false)).toEqual({ coreGap: 24 })
-  expect(scoreDisplaySpacing('staff', false)).toEqual({ coreGap: 22.5 })
+  expect(scoreDisplaySpacing('staff', false)).toEqual({ coreGap: 24 })
   expect(scoreLyricGapScale(24)).toBe(.5)
-  expect(scoreLyricGapScale(24, 'staff')).toBe(.75)
+  expect(scoreVerticalSpacing('staff')).toEqual(vertical)
 })
 
 it('gives onset duration the larger share while keeping equal durations and controls stable', () => {
@@ -73,7 +73,7 @@ it('keeps shared gaps and type fixed when S changes, while staff geometry scales
     const before = shared(), bass = staff.engine.bassY, vertical = scoreVerticalSpacing('staff')
     staff.space *= 1.5
     expect(shared()).toEqual(before)
-    expect(scoreVerticalSpacing('staff')).toEqual({ minimum: vertical.minimum * 1.5, comfortable: vertical.comfortable * 1.5, maximum: vertical.maximum * 1.5 })
+    expect(scoreVerticalSpacing('staff')).toEqual(vertical)
     expect(staff.engine.bassY).toBeCloseTo(bass * 1.5)
     expect(staff.music).toBeCloseTo(4 * staff.space)
   } finally { staff.space = previous }

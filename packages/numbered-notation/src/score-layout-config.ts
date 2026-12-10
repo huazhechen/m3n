@@ -5,6 +5,11 @@
  */
 // 歌词横向两两间距随音乐三档选择；纵向净空共用M/8。
 const numberedMusic = 24
+// M is the shared layout unit; staff glyph geometry independently follows S.
+const spacing = {
+  horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
+  vertical: { minimum: numberedMusic / 2, comfortable: numberedMusic, maximum: numberedMusic * 1.5, crowdingSpanRatio: 2 },
+}
 const lyrics = { fontSize: 14, pairGaps: [0, numberedMusic / 12, numberedMusic / 6] } as const
 
 const fontFamilies = {
@@ -47,16 +52,11 @@ const numbered = {
   voltaStroke: numberedMusic * .055,
   voltaTextInset: numberedMusic * .15,
   voltaHookRatio: 1.2,
-  minimumRowGapEm: .5,
-  comfortableRowGapEm: 1,
-  maximumRowGapEm: 1.5,
-  verticalCrowdingSpanRatio: 2,
   lyric: lyrics.fontSize,
 
   // 三档最小净空；时值与组内比例由横向引擎换算。
   minimumNoteGap: numberedMusic / 4,
   noteGapCandidates: [numberedMusic / 4, numberedMusic / 2, numberedMusic * 3 / 4] as readonly number[],
-  horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
   // 标题换行行高随对应文字字号。
   titleLineHeight: typography.title,
   subtitleLineHeight: typography.subtitle,
@@ -112,8 +112,6 @@ const staff = {
   stemDefaultSpaces: 3.5,
   stemCompactMinimumSpaces: 3,
   slurMaximumEndpointSlope: .25,
-  get minimumRowGapEm(): number { return 2 * this.space / numbered.music },
-  lyricMinimumCoreGap: numberedMusic * .75,
   barlineMinimumGapSpaces: .8,
   spacingIncrementSpaces: 1.2,
   get interStaffGap(): number { return 3 * this.space },
@@ -147,8 +145,6 @@ const staff = {
   get rowStartClearance(): number { return 1.6 * this.space },
   minimumNoteGap: .8,
   noteGapCandidates: [.8, 1.6, 2.4] as readonly number[],
-  get horizontalComfort(): { minimum: number; maximum: number } { const minimum = this.noteGapCandidates.at(-1)! * this.space; return { minimum, maximum: 1.5 * minimum } },
-  get verticalSpacing(): { minimum: number; comfortable: number; maximum: number } { return { minimum: 2 * this.space, comfortable: 3 * this.space, maximum: 4 * this.space } },
   get tupletFontSize(): number { return 1.6 * this.space },
   get tupletHookLength(): number { return .48 * this.space },
   get tupletStroke(): number { return .12 * this.space },
@@ -208,4 +204,4 @@ const pageWidth = {
   manualMaximumMultiple: 50,
 } as const
 
-export const scoreLayoutConfig = { page, fonts, numbered, lyrics, staff, imageExport, rendering, scorebook, pageWidth }
+export const scoreLayoutConfig = { page, fonts, spacing, numbered, lyrics, staff, imageExport, rendering, scorebook, pageWidth }

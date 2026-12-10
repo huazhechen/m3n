@@ -36,7 +36,7 @@ describe('staff layout contract', () => {
     }
     const pages = continuous(false)
     expect(pages).toHaveLength(1)
-    expect(pages[0]!.getAttribute('data-m3n-core-gap')).toBe('22.5')
+    expect(pages[0]!.getAttribute('data-m3n-core-gap')).toBe('24')
     expect(scoreDisplaySpacing('staff', true)).toEqual({})
   })
   it('keeps header bounds at title ink while pagination owns the row clearance', () => {
@@ -233,7 +233,7 @@ describe('staff layout contract', () => {
         core: { ...ink, bottom: 0 }, section: false, staffSpacing: 0, hasLyrics }
     }
     const lyrics = make(40, true), plain = make(40, false), next = make(20, false)
-    expect(systemDistance(lyrics, next, 28.8)).toBeCloseTo(49)
+    expect(systemDistance(lyrics, next, 28.8)).toBeCloseTo(46)
     expect(systemDistance(plain, next, 28.8)).toBeCloseTo(54.4)
     expect(systemDistance(lyrics, next, 31.68, 28.8, 31.68)).toBeCloseTo(55.84)
   })

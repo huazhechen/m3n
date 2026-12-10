@@ -26,18 +26,11 @@ export function scoreReadingLayout(compact: boolean) {
   }
 }
 
-/** Physical comfort uses the same exact band in scoring and ending geometry.
- * Numbered comfort is independent of the two hard spacing tiers. */
+/** Both notations use the same M-based comfort band in scoring and endings. */
 export function scoreHorizontalComfort(notation: 'numbered' | 'staff' = 'numbered') {
   const config = scoreLayoutConfig[notation], scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
   const tight = config.noteGapCandidates[0]! * scale, reference = config.noteGapCandidates.at(-1)! * scale
-  if (notation === 'numbered') {
-    const comfort = scoreLayoutConfig.numbered.horizontalComfort
-    return { reference, tight, minimum: comfort.minimum,
-      maximum: comfort.maximum }
-  }
-  return { reference, tight, minimum: reference,
-    maximum: reference * 1.5 }
+  return { reference, tight, ...scoreLayoutConfig.spacing.horizontalComfort }
 }
 
 /** Validate compound rules once, shared by both notation adapters. */
@@ -57,8 +50,8 @@ export const scoreSectionCoreGap = (_notation: 'numbered' | 'staff' = 'numbered'
   scoreLayoutConfig.numbered.music * 1.5
 
 export const scoreMaximumCoreGap = (minimum: number): number => minimum * 1.1
-export const scoreLyricGapScale = (minimum: number, notation: 'numbered' | 'staff' = 'numbered'): number => minimum > 0
-  ? Math.min(1, (notation === 'staff' ? scoreLayoutConfig.staff.lyricMinimumCoreGap : scoreVerticalSpacing().minimum) / minimum) : 1
+export const scoreLyricGapScale = (minimum: number): number => minimum > 0
+  ? Math.min(1, scoreVerticalSpacing().minimum / minimum) : 1
 
 /** Lyrics start closer, but share the ordinary page stretch ceiling. */
 export function interpolateScoreCoreGap(minimum: number, maximum: number, current: number, scale = 1): number {
@@ -96,16 +89,11 @@ export function scoreRhythmicGapWeight(left?: number, right?: number, groupRatio
   return a ** leftShare * b ** (1 - leftShare) * groupRatio
 }
 
-/** Inter-system policy only: measured music, lyrics, headers and attachments
- * retain their measured geometry. Numbered spacing follows M; staff spacing follows S. */
+/** Inter-system policy follows M in both notations; measured glyphs retain
+ * their notation-specific geometry, including the staff's independent S. */
 export type ScoreVerticalSpacing = { minimum: number; comfortable: number; maximum: number; crowdingSpanRatio?: number }
-export function scoreVerticalSpacing(notation: 'numbered' | 'staff' = 'numbered'): ScoreVerticalSpacing {
-  if (notation === 'staff') return scoreLayoutConfig.staff.verticalSpacing
-  const config = scoreLayoutConfig.numbered
-  return { minimum: config.music * config.minimumRowGapEm,
-    comfortable: config.music * config.comfortableRowGapEm,
-    maximum: config.music * config.maximumRowGapEm,
-    crowdingSpanRatio: config.verticalCrowdingSpanRatio }
+export function scoreVerticalSpacing(_notation: 'numbered' | 'staff' = 'numbered'): ScoreVerticalSpacing {
+  return { ...scoreLayoutConfig.spacing.vertical }
 }
 
 /** Continuous screen reading has no paper budget to trade against comfort. */

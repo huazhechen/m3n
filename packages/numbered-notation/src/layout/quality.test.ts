@@ -19,15 +19,16 @@ it.each(['numbered', 'staff'] as const)('gives sparse and dense full-width rows 
   expect(scoreFullWidthSpacing([...rows, ...rows], comfort)).toEqual(cost)
 })
 
-it('derives staff comfort from its highest minimum-gap tier', () => {
+it('uses shared comfort independently of the staff minimum-gap tiers', () => {
   const staff = scoreLayoutConfig.staff
   expect(staff.noteGapCandidates.map(gap => gap * staff.space)).toEqual([6, 12, 18])
-  expect(staff.horizontalComfort).toEqual({ minimum: 18, maximum: 27 })
-  for (const gap of [18, 22.5, 27]) {
-    expect(scoreNumberedSpacing([gap], 18, 6, [gap], staff.horizontalComfort).spacingCost).toBe(0)
+  const comfort = scoreHorizontalComfort('staff')
+  expect(comfort).toEqual({ reference: 18, tight: 6, minimum: 12, maximum: 24 })
+  for (const gap of [12, 18, 24]) {
+    expect(scoreNumberedSpacing([gap], 18, 6, [gap], comfort).spacingCost).toBe(0)
   }
-  expect(scoreNumberedSpacing([6], 18, 6, [6], staff.horizontalComfort).spacingCrampedCost).toBe(1)
-  expect(scoreNumberedSpacing([30], 18, 6, [30], staff.horizontalComfort).spacingExpandedCost).toBeCloseTo(((30 / 27 - 1) / 2) ** 2)
+  expect(scoreNumberedSpacing([6], 18, 6, [6], comfort).spacingCrampedCost).toBe(1)
+  expect(scoreNumberedSpacing([30], 18, 6, [30], comfort).spacingExpandedCost).toBeCloseTo(((30 / 24 - 1) / 2) ** 2)
   expect(scoreNumberedSpacing([12]).spacingCrampedCost).toBeGreaterThan(0)
 })
 
@@ -46,12 +47,12 @@ it.each(['numbered', 'staff'] as const)('scores horizontal discomfort in both di
   }
 })
 
-it('uses staff S for vertical spacing while numbered retains M', () => {
-  expect(scoreVerticalSpacing('staff')).toEqual({ minimum: 15, comfortable: 22.5, maximum: 30 })
+it('uses shared M-based vertical spacing independently of staff S', () => {
+  expect(scoreVerticalSpacing('staff')).toEqual({ minimum: 12, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
   expect(scoreVerticalSpacing('numbered')).toEqual({ minimum: 12, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
   const spacing = scoreVerticalSpacing('staff')
-  expect(scoreVerticalCost(15, spacing)).toBe(.25)
-  expect(scoreVerticalCost(22.5, spacing)).toBe(0)
+  expect(scoreVerticalCost(12, spacing)).toBe(.25)
+  expect(scoreVerticalCost(24, spacing)).toBe(0)
   expect(scoreVerticalCost(30, spacing)).toBe(0)
 })
 
@@ -71,8 +72,8 @@ it.each(['numbered', 'staff'] as const)('scores each mode comfort band and prese
   const vertical = scoreVerticalSpacing(notation)
   for (const compact of [false, true]) withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
     const comfort = scoreHorizontalComfort(notation)
-    const minimum = notation === 'staff' ? 18 : 12
-    const maximum = notation === 'staff' ? 27 : 24
+    const minimum = 12
+    const maximum = 24
     expect(comfort.minimum).toBe(minimum)
     expect(comfort.maximum).toBe(maximum)
     expect(scoreVerticalSpacing(notation)).toEqual(vertical)

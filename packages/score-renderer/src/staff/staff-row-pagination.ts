@@ -17,7 +17,7 @@ export function staffRowBlock(system: StaffSystem, index: number, gap: number): 
   system.materializeInk?.()
   const block: ScorePageBlock = { resolvedInk: true, height: system.ink.bottom - system.ink.top, core: system.core,
     ink: system.spacingPieces, boundaryInk: system.boundaryPieces ?? system.pieces, edgeInk: system.edgePieces,
-    coreGapScale: system.hasLyrics ? scoreLyricGapScale(gap, 'staff') : 1,
+    coreGapScale: system.hasLyrics ? scoreLyricGapScale(gap) : 1,
     coreGapBefore: index === 0 ? undefined : system.coreGapBefore }
   if (!variants) { variants = new Map(); rowBlocks.set(system, variants) }
   variants.set(key, block)

@@ -423,7 +423,7 @@ it.each(['movable', 'staff'] as const)('keeps continuous %s PNG spacing consiste
   const score = {} as ScoreDocument
   await renderScoreImage(score, { width: 640, paged: false, notationMode }, new AbortController().signal)
   if (notationMode === 'staff') {
-    expect(prepareStaff).toHaveBeenCalledWith(score, expect.objectContaining({ paged: false, coreGap: 22.5 }), expect.any(AbortSignal))
+    expect(prepareStaff).toHaveBeenCalledWith(score, expect.objectContaining({ paged: false, coreGap: 24 }), expect.any(AbortSignal))
   } else {
     expect(continuous).toHaveBeenCalledWith(expect.objectContaining({ paged: false, coreGap: 24 }))
   }

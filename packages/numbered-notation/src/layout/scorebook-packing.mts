@@ -41,7 +41,7 @@ function sharedOptions(entries: PackingEntry[], members: number[]): Group[] {
   return sharedWidthCandidates.flatMap(width => {
     const candidates = members.map(index => candidateAt(entries[index]!, width))
     if (!candidates.every(shareable)) return []
-    const usedHeight = candidates.reduce((sum, candidate) => sum + candidate.naturalHeight, Math.max(...candidates.map(candidate=>candidate.minimumRowGap ?? scoreLayoutConfig.numbered.music*scoreLayoutConfig.numbered.minimumRowGapEm)) * scoreLayoutConfig.scorebook.sharedScoreGapRowRatio * (members.length - 1))
+    const usedHeight = candidates.reduce((sum, candidate) => sum + candidate.naturalHeight, Math.max(...candidates.map(candidate=>candidate.minimumRowGap ?? scoreLayoutConfig.spacing.vertical.minimum)) * scoreLayoutConfig.scorebook.sharedScoreGapRowRatio * (members.length - 1))
     if (usedHeight > capacity(width) + .001) return []
     return [{ members, width, pageCount: 1, fill: usedHeight / capacity(width),
       readingCost: candidates.reduce((sum, candidate) => sum + candidate.totalCost, 0) / candidates.length }]
@@ -81,7 +81,7 @@ export async function refineSharedWidths<T extends PackingEntry>(entries: T[], m
           if (other === index) return false
           const candidate = candidateAt(entries[other]!, width)
           return !candidate || (shareable(candidate)
-            && candidate.naturalHeight + (candidate.minimumRowGap ?? scoreLayoutConfig.numbered.music*scoreLayoutConfig.numbered.minimumRowGapEm) * scoreLayoutConfig.scorebook.sharedScoreGapRowRatio <= capacity(width) + .001)
+            && candidate.naturalHeight + (candidate.minimumRowGap ?? scoreLayoutConfig.spacing.vertical.minimum) * scoreLayoutConfig.scorebook.sharedScoreGapRowRatio <= capacity(width) + .001)
         })) continue
       }
       let candidate: WidthCandidate

@@ -19,18 +19,26 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // text resolution here. The browser layout audit covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
-it.each([false, true])('admits the balanced extra-row plan and preserves both compound lyric rules, compact=%s', async compact => {
+it.each([false, true])('compares neighboring-row plans and preserves both compound lyric rules, compact=%s', async compact => {
     const reading = scoreReadingLayout(compact)
     const source = '{4/4}\nN: ' + Array(8).fill('1 2 3 4').join(' | ') + ' |||\nL: ' + '春 天 花 开 '.repeat(8)
     const score = analyzeM3N(source).score
     const options = { width: 540, spacingTiers: reading.spacingTiers.staff }
     const expanded = await prepareStaffLayout(score, options)
     const original = await prepareStaffLayout(score, { ...options, neighboringRows: false })
+    const byTier = await Promise.all(options.spacingTiers.map(tier =>
+      prepareStaffLayout(score, { ...options, spacingTiers: [tier] })))
     withScoreWidthCandidatePolicy(reading, () => {
       const a = expanded.layoutInfo(), b = original.layoutInfo()
-      expect(a.lines.map(line => line.measures.length)).toEqual([2, 2, 2, 2])
-      expect(a.quality.totalCost + scorePageCost(a.pageCount)).toBeLessThan(b.quality.totalCost + scorePageCost(b.pageCount))
-      expect(a.spacingTier).toEqual({ noteGap: 2.4, lyricGap: 4 })
+      const cost = (info: typeof a) => info.quality.totalCost + scorePageCost(info.pageCount)
+      expect(cost(a)).toBeLessThanOrEqual(cost(b) + 1e-12)
+      const candidates = byTier.map((layout, index) => {
+        const info = layout.layoutInfo()
+        expect(info.spacingTier).toEqual(options.spacingTiers[index])
+        return info
+      })
+      expect(cost(a)).toBeCloseTo(Math.min(...candidates.map(cost)), 12)
+      expect(candidates.map(info => info.spacingTier)).toContainEqual(a.spacingTier)
     })
   })
 it('retains each written source identity when a displayed note covers tied continuations', async () => {
