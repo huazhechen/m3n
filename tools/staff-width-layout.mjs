@@ -1,8 +1,9 @@
+import { readingAuditPolicy } from './lib/reading-audit-policy.mjs'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
 import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
-import { selectBestWidth, exactScoreWidthPolicy } from '@m3n/numbered-notation/layout'
+import { selectBestWidth, exactScoreWidthPolicy, describeScoreWidthSearch } from '@m3n/numbered-notation/layout'
 
 function readScore(source) {
   const analysis = analyzeM3N(source)
@@ -10,17 +11,19 @@ function readScore(source) {
   return analysis.score
 }
 
-export async function search(source, { auditLayout = false, prune = !auditLayout } = {}) {
+export async function search(source, { auditLayout = false, prune = !auditLayout, readerMode = 'generic' } = {}) {
   const started = performance.now()
   const score = readScore(source)
-  const task = await prepareStaffMeasurementTask(score, { systemCjk: true })
+  const reading = readingAuditPolicy(readerMode)
+  const settings = { systemCjk: true, ...(reading ? { spacingTiers: reading.spacingTiers.staff } : {}) }
+  const task = await prepareStaffMeasurementTask(score, settings)
   const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)
-    return measureStaffWidth(score, width, { systemCjk: true }, undefined, { auditLayout, task, candidatePolicy })
-  }, { prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: (width, candidatePolicy) => prepareStaffWidth(score, width, { systemCjk: true }, undefined, { task, candidatePolicy }) })
+    return measureStaffWidth(score, width, settings, undefined, { auditLayout, task, candidatePolicy })
+  }, { ...reading, prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: (width, candidatePolicy) => prepareStaffWidth(score, width, settings, undefined, { task, candidatePolicy }) })
   const searchMs = performance.now() - started
-  return { ...result, searchMs }
+  return { ...result, searchMs, diagnostics: describeScoreWidthSearch(result, reading?.pageCostWeight) }
 }
 
 export async function measure(source, width, verify = false, settings = {}) {
@@ -37,10 +40,10 @@ export async function preview(source,width,settings = {}) {
 
 /** Shared all-score benchmark adapter; one browser and font cache per batch. */
 export { initialize } from './numbered-spacing-layout.mjs'
-export async function searchSpacing(source, auditLayout = false, prune = !auditLayout) {
+export async function searchSpacing(source, auditLayout = false, prune = !auditLayout, readerMode = 'generic') {
   const started = performance.now()
-  const result = await search(source, { auditLayout, prune })
+  const result = await search(source, { auditLayout, prune, readerMode })
   const { best } = result
   return { ...best, pages: best.pageCount, searchMs: result.searchMs,
-    totalMs: performance.now() - started, candidates: result.candidates, searchStats: result.searchStats }
+    totalMs: performance.now() - started, diagnostics: result.diagnostics, candidates: result.candidates, searchStats: result.searchStats }
 }

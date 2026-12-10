@@ -75,7 +75,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
   }
   type Layout = {
     systems: StaffSystem[]; pages: StaffPage[]; gutterPublished?: boolean; engraved?: boolean; fittedPages?: StaffPage[]; furniture: XmlNode[]
-    header: ReturnType<typeof staffHeader>; lines: StaffLine[]; spacing: number; paginationError?: Error
+    header: ReturnType<typeof staffHeader>; lines: StaffLine[]; spacing: number; spacingTier: ScoreSpacingTier; paginationError?: Error
     quality: ReturnType<typeof qualityFor>
   }
   type FixedTrial = { lines: StaffLine[]; proxies: StaffSystem[]; quality: ReturnType<typeof qualityFor>; pages: number;
@@ -190,7 +190,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (saved) {
         const candidate = { pages: saved.pages, cost: saved.quality.spacingCost + saved.quality.overflowCost + saved.quality.verticalCost + saved.quality.bottomWhitespaceCost, spacing }
         if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
-        return [{ ...saved, spacing }]
+        return [{ ...saved, spacing, lyricGap }]
       }
       const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
       const rowCache = new Map<string, StaffSystem>()
@@ -360,7 +360,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       })
       const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
       partitions.set(partition, result)
-      return [{ ...result, spacing }]
+      return [{ ...result, spacing, lyricGap }]
       }
     })
     return { get lowerBound() { return lowerBound ??= Math.min(...lowerCosts.map(lower => lower())) }, horizontalLowerBound, rowCount,
@@ -390,7 +390,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (!(error instanceof Error) || !error.message.includes('单个谱行')) throw error
       paginationError = new Error('单个五线谱谱行无法放入A4页面。')
     }
-    const selected: Layout = { systems, pages, paginationError, furniture: [], header, lines: trial.lines, spacing: trial.spacing, quality: trial.quality, engraved: true }
+    const selected: Layout = { systems, pages, paginationError, furniture: [], header, lines: trial.lines, spacing: trial.spacing, spacingTier: { noteGap: trial.spacing, lyricGap: trial.lyricGap }, quality: trial.quality, engraved: true }
     layouts.set(candidateWidth, selected)
     pendingLayouts.delete(candidateWidth)
     return selected
@@ -494,6 +494,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const result = layout(candidateWidth)
       return {
         quality: { ...result.quality },
+        spacingTier: { ...result.spacingTier },
         rows: result.lines.length,
         pageCount: result.paginationError ? 0 : settings.coreGap === undefined ? result.pages.length : outputPages(result, true, candidateWidth).length,
       }
@@ -506,7 +507,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         displayedEvents: new Set(projected.measures.flatMap(measure => [measure.melody, measure.bass]
           .flatMap(lane => lane.flatMap(event => event.children ?? event.sources ?? [event])).map(event => event.id))).size,
         hasBass: projected.hasBass,
-        spacing: result.spacing,
+        spacing: result.spacing, spacingTier: { ...result.spacingTier },
         quality: { ...result.quality },
         headerHeight: result.header.atRowGap(settings.coreGap ?? result.pages[0]?.gap ?? minimumGap).height,
         pageFit: {

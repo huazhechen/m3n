@@ -1,3 +1,4 @@
+import type { ScoreSpacingTier } from './policy.js'
 import type { ScoreWidthCandidatePolicy, ScoreFontCostRange } from './width-candidate-policy.js'
 import { exactScoreWidthPolicy } from './width-candidate-policy.js'
 export { exactScoreWidthPolicy }
@@ -7,10 +8,12 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 import { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
 export { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
 export type WidthMeasurement = {
+  spacingTier?: ScoreSpacingTier; overflowCost?: number
   width: number; error?: undefined; pageCount: number; rows: number; outside: unknown[]; overlaps: unknown[]
   minimumRowGap?: number; naturalHeight?: number; totalCost: number
   lineDensityVariation?: number; meanLineDensity?: number; lineStretchPenalty?: number; lastLineSlack?: number
   lineStretchCost?: number; lineUniformityCost?: number; layoutCost?: number; fontSizeCost?: number; verticalCost?: number; bottomWhitespaceCost?: number
+  meanRowRhythmicGap?: number; rowRhythmicGapStandardDeviation?: number
   endingWhitespaceCost?: number; meanRhythmicGap?: number; spacingUnevenCost?: number; spacingMeanUnevenCost?: number; spacingCrampedCost?: number; spacingExpandedCost?: number; spacingCost?: number
   timings?: WidthTimings
 }

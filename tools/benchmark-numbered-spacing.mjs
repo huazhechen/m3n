@@ -1,3 +1,4 @@
+import { readingAuditScenarios, summarizeReadingAudit } from './lib/reading-audit-policy.mjs'
 import { chromiumLaunchOptions } from './lib/chromium-options.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -10,6 +11,11 @@ const batchStarted = performance.now()
 const root = resolve(import.meta.dirname, '..')
 const staffMode = process.argv.includes('--staff')
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3)
+const readerMode = argument('reader-mode') ?? 'generic'
+const readerMatrix = process.argv.includes('--reader-matrix')
+const scenarios = readingAuditScenarios({ staff: staffMode, mode: readerMode, matrix: readerMatrix })
+if ((readerMatrix || readerMode !== 'generic') && process.argv.includes('--check') && !argument('baseline'))
+  throw new Error('Reader audits require an explicit matching --baseline with --check')
 const sourceRoot = resolve(argument('source-root') ?? join(root, 'src'))
 const fontRoot = join(root, 'packages/numbered-notation/src/font-assets')
 const output = resolve(argument('output') ?? '.tmp/numbered-spacing/report.json')
@@ -17,7 +23,9 @@ const baselinePath = argument('baseline') ?? (process.argv.includes('--check') ?
 const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, 'utf8')) : undefined
 const bundle = join(dirname(output), 'bundle'), origin = 'http://numbered-spacing.local'
 mkdirSync(bundle, { recursive: true })
-writeFileSync(join(bundle, 'entry.ts'), staffMode
+writeFileSync(join(bundle, 'entry.ts'), readerMatrix
+  ? `import {initialize,search as numbered} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\nimport {searchSpacing as staff} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\nexport {initialize};export const search=(source,audit,prune,mode,notation)=>(notation==='staff'?staff:numbered)(source,audit,prune,mode);\n`
+  : staffMode
   ? `export { initialize, searchSpacing as search } from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\n`
   : `export * from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\n`)
 // Package exports resolve dist/. Always rebuild before bundling so a source
@@ -41,7 +49,8 @@ const checkpoint = process.argv.includes('--resume') && existsSync(output) ? JSO
 if (checkpoint) {
   assert.deepEqual(checkpoint.diagnosticProfiles ?? [], diagnosticProfiles, 'Cannot resume with different profiling')
   assert.equal(checkpoint.profileScore, argument('profile-score'), 'Cannot resume with a different profiling score')
-  assert.equal(checkpoint.notation ?? 'numbered', staffMode ? 'staff' : 'numbered', 'Cannot resume with a different notation')
+  assert.equal(checkpoint.notation ?? 'numbered', readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', 'Cannot resume with a different notation')
+  assert.equal(checkpoint.readerMode ?? 'generic', readerMatrix ? 'both' : readerMode, 'Cannot resume with a different reader mode')
   assert.equal(checkpoint.sourceRoot, sourceRoot, 'Cannot resume against a different source root')
   assert.equal(checkpoint.rendererHash, rendererHash, 'Cannot resume after changing the renderer')
   assert.equal(checkpoint.auditLayout, auditLayout, 'Cannot resume with a different ink audit setting')
@@ -52,13 +61,18 @@ if (checkpoint) {
   assert.equal(checkpoint.baselineRevision, baseline?.revision, 'Cannot resume against a different baseline')
 }
 const sourceRevision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: sourceRoot, encoding: 'utf8' }).trim()
-const report = { notation: staffMode ? 'staff' : 'numbered', sourceRoot, sourceRevision, rendererHash, auditLayout, prune, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
+if (baseline) {
+  assert.equal(baseline.notation ?? 'numbered', readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', 'Baseline notation mismatch')
+  assert.equal(baseline.readerMode ?? 'generic', readerMatrix ? 'both' : readerMode, 'Baseline reader mode mismatch')
+}
+const report = { notation: readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', readerMode: readerMatrix ? 'both' : readerMode, sourceRoot, sourceRevision, rendererHash, auditLayout, prune, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
 if (diagnosticProfiles.length) report.diagnosticProfiles = diagnosticProfiles
 if (argument('profile-score')) report.profileScore = argument('profile-score')
 report.bundleFlags = bundleFlags
 report.detailedTimings = auditLayout || process.argv.includes('--detailed-timings')
 if(coldEachScore)report.coldEachScore=true
-report.browserReuse=coldEachScore ? 'fresh-browser-per-score' : 'single-page-shared-fonts-and-metrics'
+report.browserReuse=coldEachScore ? 'fresh-browser-per-score' : 'single-page-shared-fonts'
+report.textMetricScope=readerMatrix || readerMode !== 'generic' ? 'per-score' : 'shared-batch'
 report.fontPreparationMs=checkpoint?.fontPreparationMs ?? 0
 if (warmupIterations) report.warmupIterations = warmupIterations
 const save = () => { writeFileSync(output + '.tmp', JSON.stringify(report, null, 2) + '\n'); renameSync(output + '.tmp', output) }
@@ -66,10 +80,20 @@ report.fontRoot = fontRoot
 report.fontHashes = readdirSync(fontRoot).filter(file => file.endsWith('.woff2')).sort()
   .map(file => ({ file, sha256: createHash('sha256').update(readFileSync(join(fontRoot, file))).digest('hex') }))
 if(checkpoint)assert.deepEqual(checkpoint.fontHashes,report.fontHashes,'Cannot resume with different font inputs')
+// Fontconfig identifies the host fallback when available; other hosts retain
+// the browser/system-font path and record that this optional probe is absent.
+try {
+  const [path, face] = execFileSync('fc-match', ['-f', '%{file}\n%{index}\n', 'sans-serif:lang=zh-cn'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trimEnd().split('\n')
+  report.fontconfigCjkFallback = { path, face, sha256: createHash('sha256').update(readFileSync(path)).digest('hex') }
+} catch { report.fontconfigCjkFallback = null }
+if(checkpoint && 'fontconfigCjkFallback' in checkpoint)assert.deepEqual(checkpoint.fontconfigCjkFallback, report.fontconfigCjkFallback, 'Cannot resume with a different CJK fallback')
 let browser, page, latestFontPreparationMs
 const openBrowser=async()=>{
   browser = await chromium.launch(chromiumLaunchOptions({ exposeGc: true }))
-  page = await browser.newPage()
+  page = await browser.newPage(readerMatrix || readerMode !== 'generic'
+    ? { viewport: { width: 744, height: 1133 }, deviceScaleFactor: 2 } : undefined)
+  report.browser = { chromium: browser.version(), platform: process.platform, viewport: page.viewportSize(),
+    deviceScaleFactor: await page.evaluate(() => devicePixelRatio), systemCjk: true }
   if (process.argv.includes('--trace-widths')) page.on('console', message => console.log(message.text()))
   await page.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname
@@ -86,17 +110,17 @@ const openBrowser=async()=>{
   await page.evaluate(enabled => { globalThis.__m3nDetailedLayoutTimings = enabled }, process.argv.includes('--detailed-timings'))
 }
 try {
-  for (const file of scores) {
+  for (const { notation, readerMode: mode } of scenarios) for (const file of scores) {
     const source = readFileSync(join(sourceRoot, file), 'utf8')
     const sourceHash = createHash('sha256').update(source).digest('hex')
-    const saved = report.entries.find(entry => entry.file === file)
+    const saved = report.entries.find(entry => entry.file === file && (entry.notation ?? report.notation) === notation && (entry.readerMode ?? report.readerMode) === mode)
     if (saved) { assert.equal(saved.sourceHash, sourceHash, `Source changed since checkpoint: ${file}`); continue }
     if(!page || coldEachScore){await browser?.close();await openBrowser()}
     for (let iteration = 0; iteration < warmupIterations; iteration++) {
-      await page.evaluate(async ({ source, prune }) => {
-        await m3n.search(source, false, prune)
+      await page.evaluate(async ({ source, prune, mode, notation }) => {
+        await m3n.search(source, false, prune, mode, notation)
         if (typeof globalThis.gc === 'function') globalThis.gc()
-      }, { source, prune })
+      }, { source, prune, mode, notation })
     }
     const profileSelected = !argument('profile-score') || file.includes(argument('profile-score'))
     const cpuProfile = profileSelected && argument('cpu-profile'), heapProfile = profileSelected && argument('heap-profile')
@@ -104,7 +128,7 @@ try {
     if (cpuProfile) { await profiler.send('Profiler.enable'); await profiler.send('Profiler.start') }
     if (heapProfile) await profiler.send('HeapProfiler.startSampling', { samplingInterval: 32768,
       includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true })
-    const result = await page.evaluate(({ source, audit, prune }) => m3n.search(source, audit, prune), { source, audit: auditLayout, prune })
+    const result = await page.evaluate(({ source, audit, prune, mode, notation }) => m3n.search(source, audit, prune, mode, notation), { source, audit: auditLayout, prune, mode, notation })
     if (cpuProfile) {
       const { profile } = await profiler.send('Profiler.stop')
       writeFileSync(resolve(cpuProfile), JSON.stringify(profile))
@@ -114,12 +138,12 @@ try {
       writeFileSync(resolve(heapProfile), JSON.stringify(profile))
     }
     await profiler?.detach()
-    const previous = baseline?.entries.find(entry => entry.file === file)
+    const previous = baseline?.entries.find(entry => entry.file === file && (entry.notation ?? baseline.notation) === notation && (entry.readerMode ?? baseline.readerMode ?? 'generic') === mode)
     if (baseline) assert(previous && previous.sourceHash === sourceHash, `Baseline/source mismatch: ${file}`)
-    const entry = { file, sourceHash, ...result, ...(coldEachScore ? {fontPreparationMs:latestFontPreparationMs} : {}), ...(previous ? { widthDelta: result.width - previous.width, pageDelta: result.pages - previous.pages } : {}) }
+    const entry = { file, notation, readerMode: mode, sourceHash, ...result, ...(coldEachScore ? {fontPreparationMs:latestFontPreparationMs} : {}), ...(previous ? { widthDelta: result.width - previous.width, pageDelta: result.pages - previous.pages } : {}) }
     report.entries.push(entry)
     save()
-    console.log(`${report.entries.length}/${scores.length} ${file}: ${result.width}px / ${result.pages}p${previous ? ` (${entry.widthDelta >= 0 ? '+' : ''}${entry.widthDelta}px, ${entry.pageDelta}p)` : ''}`)
+    console.log(`${report.entries.length}/${scores.length * scenarios.length} ${notation}/${mode} ${file}: ${result.width}px / ${result.pages}p${previous ? ` (${entry.widthDelta >= 0 ? '+' : ''}${entry.widthDelta}px, ${entry.pageDelta}p)` : ''}`)
     // Release per-score layout graphs while preserving font and metric caches.
     await page.evaluate(() => { if (typeof globalThis.gc === 'function') globalThis.gc() })
   }
@@ -127,6 +151,7 @@ try {
 report.batchMs = performance.now() - batchStarted
 report.searchMs = report.entries.reduce((sum, entry) => sum + entry.searchMs, 0)
 report.complete = true
+report.readingSummary = summarizeReadingAudit(report.entries)
 save()
 if (baseline) {
   report.summary = { scores: report.entries.length,

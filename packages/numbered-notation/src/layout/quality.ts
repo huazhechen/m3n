@@ -43,7 +43,7 @@ export function scoreNumberedCost(width: number, densities: readonly number[]) {
  * expansion is zero at the comfortable maximum and one at its configured multiple.
  * Both quadratic curves continue beyond their unit-cost anchors. */
 export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = scoreLayoutConfig.numbered.noteGapCandidates.at(-1)!, tightGap = referenceGap / 2, rowGaps: readonly number[] = gaps, comfort?: { minimum: number; maximum: number }) {
-  if (!gaps.length) return { meanRhythmicGap: 0, spacingUnevenCost: 0, spacingMeanUnevenCost: 0, spacingCrampedCost: 0, spacingExpandedCost: 0, spacingCost: 0 }
+  if (!gaps.length) return { meanRhythmicGap: 0, meanRowRhythmicGap: 0, rowRhythmicGapStandardDeviation: 0, spacingUnevenCost: 0, spacingMeanUnevenCost: 0, spacingCrampedCost: 0, spacingExpandedCost: 0, spacingCost: 0 }
   const lower = comfort?.minimum ?? referenceGap, upper = comfort?.maximum ?? referenceGap * 1.5
   const expansionScale = scoreLayoutConfig.page.expansionCostUnitRatio - 1
   let gapSum=0, crampedSum=0, expandedSum=0
@@ -64,7 +64,8 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
   const spacingUnevenCost = spacingMeanUnevenCost
   const spacingCrampedCost = crampedSum / gaps.length
   const spacingExpandedCost = expandedSum / gaps.length
-  return { meanRhythmicGap, spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost,
+  return { meanRhythmicGap, meanRowRhythmicGap: meanRowGap,
+    rowRhythmicGapStandardDeviation: Math.sqrt(spacingMeanUnevenCost) * Math.abs(meanRowGap), spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost,
     spacingCost: spacingUnevenCost + spacingCrampedCost + spacingExpandedCost }
 }
 

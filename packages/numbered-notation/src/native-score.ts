@@ -1,4 +1,5 @@
-import { scoreVerticalSpacing } from './layout/policy.js'
+import { scoreVerticalSpacing, type ScoreSpacingTier } from './layout/policy.js'
+import { scoreLayoutConfig } from './score-layout-config.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { nativeSvgNumber } from './native-svg-number.js'
 import { A4_CONTENT_ASPECT_RATIO, validateScoreDocument, type ScoreDocument } from '@m3n/notation'
@@ -102,6 +103,15 @@ export class PreparedNumberedNotationScore {
     this.quality = nativeLayoutQuality(this.layout)
     this.width = this.layout.options.width
     this.minimumCoreGap = scoreVerticalSpacing().minimum
+  }
+  /** Scalar winning rule; numeric width searches must not materialize SVG geometry. */
+  get spacingTier(): ScoreSpacingTier {
+    const selected = (this.measurement ?? this.selectedPlan)?.selection
+    return {
+      noteGap: selected?.breakSpacing ?? this.placedLayout?.breakSpacing ?? selected?.minimumNoteGap
+        ?? this.options.minimumNoteGap ?? scoreLayoutConfig.numbered.minimumNoteGap,
+      lyricGap: selected?.minimumLyricGap ?? this.placedLayout?.options.minimumLyricGap ?? this.options.minimumLyricGap ?? 0,
+    }
   }
   /** Detached logical geometry for cross-notation density diagnostics. */
   layoutInfo() {

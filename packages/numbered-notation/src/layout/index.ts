@@ -34,3 +34,5 @@ export { scoreInkChannel } from './ink-separation.js'
 
 export * from './width-search.mjs'
 export * from './scorebook-packing.mjs'
+
+export { describeScoreWidthSearch } from './width-diagnostics.js'

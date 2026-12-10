@@ -280,7 +280,7 @@ describe('staff page packing', () => {
       const layout = prepared.layoutInfo(width)
       expect(layout.pages).toHaveLength(count)
       if (width === 550) expect(prepared.measurementInfo()).toEqual({
-        quality: layout.quality, rows: layout.lines.length, pageCount: count,
+        quality: layout.quality, rows: layout.lines.length, pageCount: count, spacingTier: layout.spacingTier,
       })
       expect(prepared.pageCount(true, width)).toBe(count)
 

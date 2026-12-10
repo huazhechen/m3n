@@ -47,7 +47,7 @@ export async function measureStaffWidth<Layout extends StaffLayout | StaffRender
   timings.layoutMs = performance.now() - started
   if (!auditLayout) {
     timings.totalMs = performance.now() - started
-    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: 'rows' in info ? info.rows : info.lines.length, outside: [], overlaps: [], ...info.quality, timings }
+    return { width, spacingTier: info.spacingTier, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: 'rows' in info ? info.rows : info.lines.length, outside: [], overlaps: [], ...info.quality, timings }
   }
   let stage = performance.now()
   const pages = render(true)
@@ -78,7 +78,7 @@ export async function measureStaffWidth<Layout extends StaffLayout | StaffRender
     })
     timings.geometryMs = performance.now() - stage
     timings.totalMs = performance.now() - started
-    return { width, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: 'lines' in info ? info.lines.length : info.rows, outside, overlaps,
+    return { width, spacingTier: info.spacingTier, minimumRowGap: scoreVerticalSpacing('staff').minimum, pageCount, rows: 'lines' in info ? info.lines.length : info.rows, outside, overlaps,
       ...info.quality, timings }
   } finally { host.remove() }
 }
