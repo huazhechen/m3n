@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, scoreVerticalSpacing, scoreDisplaySpacing } from '@m3n/numbered-notation/layout'
+import { scoreLayoutConfig, scoreVerticalSpacing, scoreDisplaySpacing, scoreHorizontalComfort, scorePhysicalSpacing } from '@m3n/numbered-notation/layout'
 import { staffMusicSize } from './staff-music-font.js'
 // @vitest-environment jsdom
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
@@ -25,6 +25,12 @@ describe('staff layout contract', () => {
     const settings = { width: 640, paged: false, ...scoreDisplaySpacing('staff', false) }
     const continuous = await prepareStaffScore(score, settings)
     expect(continuous.layoutInfo().lines.length).toBeGreaterThan(1)
+    const { lines, quality } = continuous.layoutInfo(), comfort = scoreHorizontalComfort('staff')
+    const spacing = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps), comfort.reference, comfort.tight,
+      lines.flatMap(line => line.fullWidthRhythmicGap === undefined ? [] : [line.fullWidthRhythmicGap]), comfort)
+    expect(spacing.spacingCost).toBeCloseTo(quality.spacingCost, 12)
+    lines[0]!.fullWidthRhythmicGaps.length = 0
+    expect(continuous.layoutInfo().lines[0]!.fullWidthRhythmicGaps.length).toBeGreaterThan(0)
     for (const lineBreakMinimumNoteGap of [.8, 1.6, 2.4]) {
       const candidate = await prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap })
       expect(continuous.layoutInfo().quality.totalCost).toBeLessThanOrEqual(candidate.layoutInfo().quality.totalCost + 1e-12)

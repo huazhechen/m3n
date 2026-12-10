@@ -13,6 +13,9 @@ const staffMode = process.argv.includes('--staff')
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3)
 const readerMode = argument('reader-mode') ?? 'generic'
 const readerMatrix = process.argv.includes('--reader-matrix')
+const compareAggregation = process.argv.includes('--compare-aggregation')
+if (compareAggregation && ((!readerMatrix && readerMode === 'generic') || process.argv.includes('--audit')))
+  throw new Error('Aggregation comparison requires a reader mode or matrix and cannot perform an ink audit')
 const scenarios = readingAuditScenarios({ staff: staffMode, mode: readerMode, matrix: readerMatrix })
 if ((readerMatrix || readerMode !== 'generic') && process.argv.includes('--check') && !argument('baseline'))
   throw new Error('Reader audits require an explicit matching --baseline with --check')
@@ -23,7 +26,9 @@ const baselinePath = argument('baseline') ?? (process.argv.includes('--check') ?
 const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, 'utf8')) : undefined
 const bundle = join(dirname(output), 'bundle'), origin = 'http://numbered-spacing.local'
 mkdirSync(bundle, { recursive: true })
-writeFileSync(join(bundle, 'entry.ts'), readerMatrix
+writeFileSync(join(bundle, 'entry.ts'), compareAggregation
+  ? `export {initialize,search} from ${JSON.stringify(join(root, 'tools/reading-aggregation-layout.mjs'))};\n`
+  : readerMatrix
   ? `import {initialize,search as numbered} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\nimport {searchSpacing as staff} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\nexport {initialize};export const search=(source,audit,prune,mode,notation)=>(notation==='staff'?staff:numbered)(source,audit,prune,mode);\n`
   : staffMode
   ? `export { initialize, searchSpacing as search } from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\n`
@@ -39,7 +44,7 @@ const scores = ['scores', 'works', 'examples'].flatMap(scope => readdirSync(join
 assert(scores.length, 'No scores selected')
 const rendererHash = createHash('sha256').update(readFileSync(join(bundle, 'bundle/bundle.js'))).digest('hex')
 const auditLayout = process.argv.includes('--audit')
-const prune = !auditLayout && !process.argv.includes('--no-prune')
+const prune = !compareAggregation && !auditLayout && !process.argv.includes('--no-prune')
 const coldEachScore=process.argv.includes('--cold-each-score')
 const warmupIterations = Number(argument('warmup') ?? 0)
 assert(Number.isInteger(warmupIterations) && warmupIterations >= 0 && warmupIterations <= 10, 'Invalid warmup count')
@@ -55,6 +60,7 @@ if (checkpoint) {
   assert.equal(checkpoint.rendererHash, rendererHash, 'Cannot resume after changing the renderer')
   assert.equal(checkpoint.auditLayout, auditLayout, 'Cannot resume with a different ink audit setting')
   assert.equal(checkpoint.prune, prune, 'Cannot resume with a different pruning setting')
+  assert.equal(Boolean(checkpoint.compareAggregation), compareAggregation, 'Cannot resume with different aggregation objectives')
   assert.equal(checkpoint.warmupIterations ?? 0, warmupIterations, 'Cannot resume with a different warmup count')
   assert.equal(Boolean(checkpoint.coldEachScore),coldEachScore,'Cannot resume with a different browser reuse policy')
   assert.equal(Boolean(checkpoint.detailedTimings), auditLayout || process.argv.includes('--detailed-timings'), 'Cannot resume with different timing collection')
@@ -64,8 +70,10 @@ const sourceRevision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: sourceR
 if (baseline) {
   assert.equal(baseline.notation ?? 'numbered', readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', 'Baseline notation mismatch')
   assert.equal(baseline.readerMode ?? 'generic', readerMatrix ? 'both' : readerMode, 'Baseline reader mode mismatch')
+  assert.equal(Boolean(baseline.compareAggregation), compareAggregation, 'Baseline aggregation objective mismatch')
 }
 const report = { notation: readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', readerMode: readerMatrix ? 'both' : readerMode, sourceRoot, sourceRevision, rendererHash, auditLayout, prune, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
+if (compareAggregation) report.compareAggregation = true
 if (diagnosticProfiles.length) report.diagnosticProfiles = diagnosticProfiles
 if (argument('profile-score')) report.profileScore = argument('profile-score')
 report.bundleFlags = bundleFlags

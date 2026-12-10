@@ -25,3 +25,13 @@ node tools/benchmark-numbered-spacing.mjs --staff --reader-mode=compact --output
 基线比较需使用相同谱式和阅读模式。`--check` 在阅读模式下要求显式提供匹配的 `--baseline`，避免误套原通用基线。恢复执行同样检查阅读模式、字体、输入及渲染器身份。
 
 功能验证使用合成谱例；实际曲目仅用于手工审阅和忽略目录中的审计报告，不固定进回归断言。
+
+## 横向成本聚合对照
+
+```sh
+node tools/benchmark-numbered-spacing.mjs --reader-matrix --compare-aggregation --output=.tmp/aggregation/report.json
+```
+
+此审计不修改生产评分。它独立完成每个版宽的两个完整音乐／歌词档位，关闭按旧目标进行的宽度和档位剪枝，对同一份末行撑满几何分别使用按间隔平均与按行平均的拥挤／拉伸成本；均匀度、曲线、字号、页数、纵向及底部留白全部保持原规则。不能把最终缩短末行的几何混入此对照。两种谱式通过 `layoutInfo().lines` 提供分离的撑满／实绘间距副本，共用一个聚合对照函数。
+
+报告的主结果仍是原按间隔目标，`aggregation.rowWinner` 是按行目标的胜出者，`originalWinnerRowCost` 是原胜出排版在按行目标下的成本，`rowObjectiveGain` 包含两者增页成本的差；`trials` 保留各宽度、档位及两种成本。按行目标变优仅表示该目标自身的收益，不证明视觉效果更好。审计耗时包含独立试档及诊断数据整理，不能直接当作阅读器选宽耗时。
