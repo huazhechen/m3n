@@ -152,6 +152,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 }
 .audio-controls .playback-options .control-button svg, .playback-options .transpose-key-icon { width: 18px; height: 18px; font-size: 18px; }
 .playback-options .control-button:hover { background: #edf2ee; }
+.playback-options .playback-dynamics-toggle { grid-column: 1 / -1; }
 .audio-controls .playback-options [role="switch"][aria-checked="true"] { background: #176e6e; color: #fff; border-color: #176e6e; }
 @media (pointer: coarse) {
   .playback-options .control-button { min-height: max(44px, var(--ui-control-size)); }

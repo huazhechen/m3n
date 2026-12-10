@@ -7,10 +7,10 @@ export async function openScoreSettings(page: Page, kind: 'reading' | 'playback'
   await waitForEditor(page, true)
   const reader = await page.locator('.reader-top-nav').count() > 0
   if (reader) await expect(page.locator('.reader-top-nav')).toBeVisible()
-  const label = reader ? (kind === 'playback' ? '播放设置' : '更多选项') : '乐谱设置'
+  const label = reader ? (kind === 'playback' ? '播放设置' : '阅读设置') : '乐谱设置'
   const panel = page.getByRole('dialog', { name: label, exact: true })
   if (!await panel.isVisible()) {
-    await page.getByRole('button', { name: reader && kind !== 'playback' ? '更多' : label, exact: true }).click()
+    await page.getByRole('button', { name: label, exact: true }).click()
   }
 }
 

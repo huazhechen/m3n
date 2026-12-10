@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { selectNotationMode } from './score-settings'
+import { openScoreSettings, selectNotationMode } from './score-settings'
 import { waitForMount } from './page-ready'
 
 const source = '{title="阅读交互谱例"}{key=C}{4/4}{360qpm}\nN: '
@@ -27,9 +27,9 @@ async function ready(page: import('@playwright/test').Page) {
 }
 
 async function toggleReading(page: import('@playwright/test').Page, name: string) {
-  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await openScoreSettings(page, name === '力度模式' ? 'playback' : 'reading')
   await page.getByRole('switch', { name, exact: true }).click()
-  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.keyboard.press('Escape')
 }
 
 test('staff reading preserves playback through settings changes and supports seeking in immersion', async ({ page }) => {

@@ -33,6 +33,7 @@ test('compact reading defaults off, preserves its choice and reselects both nota
   await waitForMount(page, '.score-paper .score-page-sheet')
   await expect(paper).toHaveAttribute('data-compact-layout', 'false')
   await openScoreSettings(page)
+  await expect(page.getByRole('button', { name: '阅读设置', exact: true }).locator('.nav-action-label')).toBeVisible()
   const toggle = page.getByRole('switch', { name: '紧凑', exact: true })
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
@@ -132,8 +133,8 @@ test.describe('viewport pagination', () => {
       // Keep the dynamic inset reset checks here without repeating every menu.
       if (top === 0) continue
       await openScoreSettings(page)
-      const more = page.getByRole('dialog', { name: '更多选项', exact: true })
-      expect((await more.boundingBox())!.y).toBeGreaterThanOrEqual((await header.boundingBox())!.y + (await header.boundingBox())!.height)
+      const reading = page.getByRole('dialog', { name: '阅读设置', exact: true })
+      expect((await reading.boundingBox())!.y).toBeGreaterThanOrEqual((await header.boundingBox())!.y + (await header.boundingBox())!.height)
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: '节拍器', exact: true }).click()
       const metronome = page.getByRole('dialog', { name: '节拍器设置', exact: true })

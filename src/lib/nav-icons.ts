@@ -1,7 +1,7 @@
 export const NAV_ACTIONS = {
   home: { label: '主页', path: 'm3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7' },
   more: { label: '更多', path: 'M4 6h16M4 12h16M4 18h16' },
-  reading: { label: '阅读设置', path: 'M4 5h7v15H4ZM14 5h6v15h-6M7 9h1m-1 4h1m9-4h1m-1 4h1' },
+  reading: { label: '阅读', path: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1ZM12 5v15' },
   metronome: { label: '节拍器', path: 'm9 3-5 18h16L15 3ZM8 16h8M12 16l5-9' },
   loading: { label: '加载中', path: 'M12 3a9 9 0 1 1-9 9' },
   retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },

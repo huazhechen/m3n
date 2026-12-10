@@ -172,11 +172,11 @@ export function ScoreControls(props: ScoreControlsProps) {
         <ScoreControlIcon name={props.tone} /><span>{selectedTone.label}</span>
       </button>
       {!readerControls && readingOptions}
-      {!readerControls && <button type="button" role="switch" aria-label="力度模式" aria-checked={props.dynamicsEnabled} title="按乐谱力度标记播放" className="control-button" onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span>力度模式</span></button>}
       <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading} onClick={() => {
         keyDialogRef.current?.showModal()
         keyDialogRef.current?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
       }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>移调</span></button>
+      <button type="button" role="switch" aria-label="力度模式" aria-checked={props.dynamicsEnabled} title="按乐谱力度标记播放" className={`control-button${readerControls ? ' playback-dynamics-toggle' : ''}`} onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span>力度模式</span></button>
         </div>
     {(props.toneLoading || props.toneError) && <div className="control-tone-status" role="status">{props.toneError || `正在加载${selectedTone.label}音色…`}{props.toneError && <button type="button" className="control-button" onClick={props.onToneRetry}>重试加载音色</button>}</div>}
         {!readerControls && notationDialog}
@@ -191,7 +191,6 @@ export function ScoreControls(props: ScoreControlsProps) {
     {props.readingMenuTarget && createPortal(<ReaderSettings
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       wakeLockControl={props.wakeLockControl}
-      dynamicsEnabled={props.dynamicsEnabled} onDynamicsChange={props.onDynamicsChange}
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
       compactLayout={props.compactLayout} onCompactLayoutChange={props.onCompactLayoutChange}
