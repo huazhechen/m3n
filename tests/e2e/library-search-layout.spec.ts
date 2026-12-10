@@ -78,20 +78,22 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     () => page.getByRole('link', { name: '置顶测试 01，查看乐谱', exact: true }).click())
 })
 
-test('legacy library path falls back to the root and editor owns the documentation menu', async ({ page }) => {
+test('legacy library path falls back to the root and editor exposes a single guide link', async ({ page }) => {
   for (const path of ['/scores/local-retired', '/unknown-score']) {
     await page.goto(path)
     await expect(page).toHaveURL('/')
   }
   await expect(page.getByRole('heading', { name: '谱间', exact: true })).toBeVisible()
+  await waitForMount(page, '.library-toolbar')
   await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.evaluate(() => localStorage.removeItem('m3n:draft:new'))
   await checkPendingPage(page, { module: 'EditorPage', path: '/editor', ready: '.editor-container', header: 'editor' },
     () => page.getByRole('link', { name: '制谱', exact: true }).click())
-  await page.getByRole('button', { name: '更多', exact: true }).click()
-  const menu = page.getByRole('dialog', { name: '更多选项', exact: true })
-  expect(await menu.getByRole('link').allTextContents()).toEqual(['指南', '手册', '回到主页'])
-  await menu.getByRole('link', { name: '手册', exact: true }).click()
-  await expect(page).toHaveURL('/editor/docs?doc=manual')
+  await expect(page.locator('.editor-container .diagnostics')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toHaveCount(0)
+  await expect(page.locator('.top-nav').getByRole('link', { name: '指南', exact: true })).toHaveCount(1)
+  await page.getByRole('link', { name: '指南', exact: true }).click()
+  await expect(page).toHaveURL(/\/editor\/docs(?:#.*)?$/)
   await waitForMount(page, '.book-layout')
   await expect(page.locator('.book-layout')).toBeVisible()
   await page.locator('.brand-mark').click()
@@ -112,7 +114,7 @@ async function checkPendingPage(page: Page, destination: {
     ? page.getByRole('heading', { name: '谱间', exact: true })
     : page.getByRole('link', { name: '谱间', exact: true }).and(brand)
   const more = page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })
-  const menuCount = destination.header === 'tool' || destination.header === 'reader' ? 0 : 1
+  const menuCount = destination.header === 'library' ? 1 : 0
   let loadingLogo
   await page.route(pattern, async route => { await held; await route.continue() })
   try {

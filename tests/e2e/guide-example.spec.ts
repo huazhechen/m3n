@@ -1,7 +1,7 @@
 import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
-test('guide examples play inline and share a persistent notation choice with the manual', async ({ page }) => {
+test('unified guide plays examples, keeps notation and resolves legacy reference links', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('m3n:playback-tone', 'synth'))
   await page.setViewportSize({ width: 320, height: 844 })
   const archiveRequests: string[] = []
@@ -39,16 +39,36 @@ test('guide examples play inline and share a persistent notation choice with the
   await expect(example.locator('g.staff').first()).toBeAttached()
   expect(await example.getByLabel('M3N source').textContent()).toBe(source)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.getByRole('link', { name: 'M3N 手册', exact: true }).first().click()
-  await expect(page).toHaveURL(/doc=manual/)
+  await page.getByRole('link', { name: '完整语法参考', exact: true }).first().click()
+  await expect(page).not.toHaveURL(/doc=/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: '完整语法参考', exact: true })).toBeVisible()
   await expect(selector.getByRole('button', { name: '五线谱', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(example.locator('g.staff').first()).toBeAttached()
-  await expect(example.locator('.control-transport')).toBeVisible()
+  await expect(example.locator('.control-transport')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('m3n:document-notation-mode'))).toBe('staff')
   const lastExample = page.locator('.document-example').last()
   await lastExample.scrollIntoViewIfNeeded()
   await expect(lastExample.locator('.score-paper g.staff').first()).toBeAttached()
   await expect(lastExample.getByLabel('M3N source')).toBeAttached()
+  await toggle.click()
+  const toc = page.locator('#docs-toc')
+  await expect(toc.locator('.toc-root')).toHaveCount(1)
+  await expect(toc.getByRole('button', { name: '测试规则', exact: true })).toBeVisible()
+  await toc.getByRole('button', { name: '测试规则', exact: true }).click()
+  await toggle.click()
+  await toc.getByRole('button', { name: '规则细节', exact: true }).click()
+  await expect(toc).toBeHidden()
+  await expect(page.locator('h4#规则细节')).toBeVisible()
+  await page.goto('/editor/docs?doc=manual#规则细节', { waitUntil: 'domcontentloaded' })
+  await expect(page).not.toHaveURL(/doc=/)
+  await expect(page.locator('h4#规则细节')).toBeVisible()
+  await expect(selector.getByRole('button', { name: '五线谱', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(async () => {
+    const heading = (await page.locator('h4#规则细节').boundingBox())!
+    const header = (await page.locator('.top-nav').boundingBox())!
+    expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
+  }).toPass()
   expect(archiveRequests).toEqual([])
 })
 

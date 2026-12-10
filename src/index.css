@@ -1344,7 +1344,7 @@ a.action-button {
   background: #ffffff;
 }
 
-.toc-section.active .toc-section-heading {
+.toc-section.active > .toc-section-heading {
   border-color: #2f6f73;
   background: #eef7f6;
   color: #174f54;
@@ -1382,6 +1382,10 @@ a.action-button {
 .markdown-panel {
   padding: 28px;
   overflow: hidden;
+}
+
+.markdown-panel :is(h2, h3, h4, h5, h6) {
+  scroll-margin-top: calc(var(--ui-safe-top) + max(44px, var(--ui-control-size)) + 12px);
 }
 
 

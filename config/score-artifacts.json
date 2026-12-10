@@ -435,6 +435,9 @@
     },
     "src/scores/chen_si_01.m3n": {
       "sourceSha256": "3ad26b07987c9d7c475ae5ae04df9d9b18566fb883915ec0cbc7b9d40658995c"
+    },
+    "src/examples/editor-starter.m3n": {
+      "sourceSha256": "e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49"
     }
   }
 }

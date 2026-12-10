@@ -1,13 +1,14 @@
 import { MarkdownBook } from '../components/MarkdownBook'
 import { TopNav } from '../components/TopNav'
 import guide from '../../docs/GUIDE.md?raw'
-import manual from '../../docs/MANUAL.md?raw'
-
-const documents = [
-  { id: 'guide', title: '指南', description: '循序渐进学习 M3N。', source: guide },
-  { id: 'manual', title: '手册', description: '完整语法与约束速查。', source: manual },
-]
+import { Navigate, useLocation } from 'react-router-dom'
+import { documentationLocation } from '../lib/docs-navigation'
 
 export function DocumentationPage() {
-  return <main className="home-page"><TopNav /><MarkdownBook documents={documents} /></main>
+  const location = useLocation()
+  const canonical = documentationLocation(location.search, location.hash)
+  if (canonical.search !== location.search || canonical.hash !== location.hash) {
+    return <Navigate to={{ pathname: location.pathname, ...canonical }} replace />
+  }
+  return <main className="home-page"><TopNav /><MarkdownBook source={guide} /></main>
 }

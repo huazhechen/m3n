@@ -2,7 +2,7 @@
 
 使用说明：
 
-- [使用指南](GUIDE.md)、[语法手册](MANUAL.md)
+- [使用指南（含完整语法参考）](GUIDE.md)
 - [练琴工具](TOOLS.md)、[谱集](SCOREBOOK.md)、[独立作品](WORKS.md)
 - [格式化](FORMATTING.md)、[简谱](NUMBERED_NOTATION.md)、[五线谱](STAFF_NOTATION.md)
 

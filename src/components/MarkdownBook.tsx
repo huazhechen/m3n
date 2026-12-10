@@ -1,28 +1,36 @@
 import type { ComponentPropsWithoutRef, FocusEvent, ReactElement, ReactNode } from 'react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { documentSections, searchForDocument, slugify } from '../lib/docs-navigation'
+import { documentSections, flattenDocumentSections, slugify, type DocumentSection } from '../lib/docs-navigation'
 import { escapeTableCodePipes } from '../lib/markdown-table'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
 import { prepareDocumentPrint } from '../lib/document-print'
 import { NotationEditor } from './NotationEditor'
 import { NavActionIcon } from './TopNav'
 
-type DocumentSource = {
-  id: string
-  title: string
-  description: string
+type MarkdownBookProps = {
   source: string
 }
 
-type DocumentGroup = DocumentSource & {
-  sections: ReturnType<typeof documentSections>
-}
-
-type MarkdownBookProps = {
-  documents: DocumentSource[]
+function TocSection({ section, activeHeadingId, onSelect }: {
+  section: DocumentSection
+  activeHeadingId: string
+  onSelect: (id: string) => void
+}) {
+  const active = flattenDocumentSections([section]).some(heading => heading.id === activeHeadingId)
+  const hasChildren = section.children.length > 0
+  return <section className={`toc-section ${active ? 'active' : ''}`}>
+    <button type="button" className={hasChildren ? 'toc-section-heading' : `toc-leaf ${active ? 'active' : ''}`}
+      aria-current={section.id === activeHeadingId ? 'location' : undefined}
+      aria-expanded={hasChildren ? active : undefined} onClick={() => onSelect(section.id)}>
+      {section.title}
+    </button>
+    {active && hasChildren && <div className="toc-subsections">
+      {section.children.map(child => <TocSection key={child.id} section={child} activeHeadingId={activeHeadingId} onSelect={onSelect} />)}
+    </div>}
+  </section>
 }
 
 const DocumentScoreWidth = createContext(800)
@@ -101,7 +109,7 @@ function isCodeChild(node: ReactNode, language: string) {
   return child.props.className?.includes(`language-${language}`) ?? false
 }
 
-export function MarkdownBook({ documents }: MarkdownBookProps) {
+export function MarkdownBook({ source }: MarkdownBookProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const [isTocOpen, setIsTocOpen] = useState(false)
@@ -145,26 +153,10 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
       window.removeEventListener('resize', updateWidth)
     }
   }, [])
-  const documentGroups = useMemo<DocumentGroup[]>(
-    () =>
-      documents.map((document) => ({
-        ...document,
-        sections: documentSections(document.source),
-      })),
-    [documents],
-  )
-  const pageParams = useMemo(() => new URLSearchParams(location.search), [location.search])
-  const activeDocument = documentGroups.find((document) => document.id === pageParams.get('doc')) ?? documentGroups[0]
-  const activeDocumentHeadings = useMemo(
-    () => activeDocument?.sections.flatMap((section) => [section, ...section.children]) ?? [],
-    [activeDocument],
-  )
+  const sections = useMemo(() => documentSections(source), [source])
+  const headings = useMemo(() => flattenDocumentSections(sections), [sections])
 
   useEffect(() => {
-    if (!activeDocument) {
-      return
-    }
-
     const targetId = location.hash ? decodeURIComponent(location.hash.slice(1)) : ''
     activeHeadingIdRef.current = targetId
     setActiveHeadingId(targetId)
@@ -177,21 +169,15 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [activeDocument, location.hash])
+  }, [source, location.hash])
 
   useEffect(() => {
-    if (!activeDocument) {
-      return
-    }
-
     let frame = 0
-    const headingIds = new Set(activeDocumentHeadings.map((heading) => heading.id))
+    const headingIds = new Set(headings.map((heading) => heading.id))
 
     function updateActiveHeading() {
       frame = 0
-      // A queued observer from the previous document must not replace the new anchor.
-      if (new URLSearchParams(window.location.search).get('doc') !== activeDocument?.id) return
-      const headingElements = [...(articleRef.current?.querySelectorAll<HTMLHeadingElement>('h2[id], h3[id]') ?? [])]
+      const headingElements = [...(articleRef.current?.querySelectorAll<HTMLHeadingElement>('h2[id], h3[id], h4[id], h5[id], h6[id]') ?? [])]
         .filter((heading) => headingIds.has(heading.id))
       const readingPosition = window.scrollY + window.innerHeight * 0.25
       const currentHeading = headingElements.reduce<string>((currentId, heading) => (
@@ -225,7 +211,7 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
       window.removeEventListener('resize', scheduleHeadingUpdate)
       observer?.disconnect()
     }
-  }, [activeDocument, activeDocumentHeadings])
+  }, [headings])
 
   useEffect(() => {
     if (!isTocOpen) {
@@ -258,48 +244,18 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
     setIsTocOpen(false)
   }
 
-  const selectDocument = useCallback((documentId: string, headingId = '') => {
-    navigate({
-      pathname: location.pathname,
-      search: searchForDocument(location.search, documentId),
-      hash: headingId ? `#${headingId}` : '',
-    })
+  const selectSection = useCallback((headingId = '') => {
+    navigate({ pathname: location.pathname, search: location.search, hash: headingId ? `#${headingId}` : '' })
     setIsTocOpen(false)
   }, [location.pathname, location.search, navigate])
 
-  const selectMarkdownLink = useCallback((href: string) => {
-    const match = /^([A-Za-z0-9-]+\.md)(?:#(.+))?$/.exec(href)
-    if (!match) {
-      return false
-    }
-
-    const documentId = match[1].replace(/\.md$/i, '').toLowerCase()
-    const target = documentGroups.find((document) => document.id === documentId)
-
-    if (!target) {
-      return false
-    }
-
-    const anchorTitle = match[2] ? decodeURIComponent(match[2]) : ''
-    const heading = target.sections
-      .flatMap((section) => [section, ...section.children])
-      .find((candidate) => candidate.title === anchorTitle)
-    selectDocument(target.id, heading?.id ?? (anchorTitle ? slugify(anchorTitle) : ''))
-    return true
-  }, [documentGroups, selectDocument])
-
   const markdownComponents = useMemo(() => ({
     h1: MarkdownTitle,
-    h2(props: ComponentPropsWithoutRef<'h2'>) {
+    ...Object.fromEntries((['h2', 'h3', 'h4', 'h5', 'h6'] as const).map(tag => [tag, (props: ComponentPropsWithoutRef<'h2'>) => {
       const title = String(props.children ?? '')
-      const heading = activeDocumentHeadings.find((candidate) => candidate.title === title)
-      return <h2 {...props} id={heading?.id ?? slugify(title)} />
-    },
-    h3(props: ComponentPropsWithoutRef<'h3'>) {
-      const title = String(props.children ?? '')
-      const heading = activeDocumentHeadings.find((candidate) => candidate.title === title)
-      return <h3 {...props} id={heading?.id ?? slugify(title)} />
-    },
+      const heading = headings.find(candidate => candidate.title === title)
+      return createElement(tag, { ...props, id: heading?.id ?? slugify(title) })
+    }])),
     pre(props: ComponentPropsWithoutRef<'pre'>) {
       if (isCodeChild(props.children, 'm3n')) {
         return <>{props.children}</>
@@ -309,22 +265,14 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
     code: MarkdownCode,
     a(props: ComponentPropsWithoutRef<'a'>) {
       const href = props.href ?? ''
-      return (
-        <a
-          {...props}
-          onClick={(event) => {
-            if (selectMarkdownLink(href)) {
-              event.preventDefault()
-            }
-          }}
-        />
-      )
+      return <a {...props} onClick={event => {
+        if (href.startsWith('#')) {
+          event.preventDefault()
+          selectSection(decodeURIComponent(href.slice(1)))
+        }
+      }} />
     },
-  }), [activeDocumentHeadings, selectMarkdownLink])
-
-  if (!activeDocument) {
-    return null
-  }
+  }), [headings, selectSection])
 
   return (
     <div className="book-layout">
@@ -336,68 +284,26 @@ export function MarkdownBook({ documents }: MarkdownBookProps) {
       >
         <span className="eyebrow">目录</span>
         <nav className="toc-tree" aria-label="文档目录">
-          {documentGroups.map((document) => (
-            <section
-              key={document.id}
-              className={`toc-group ${document.id === activeDocument.id ? 'active' : ''}`}
-            >
-              <button
-                type="button"
-                className="toc-root"
-                aria-current={document.id === activeDocument.id ? 'page' : undefined}
-                onClick={() => selectDocument(document.id)}
-              >
-                <strong>{document.title}</strong>
-                <span>{document.description}</span>
-              </button>
-              <div className="toc-children">
-                {document.sections.map((section) => {
-                  const isCurrentSection = document.id === activeDocument.id && (
-                    section.id === activeHeadingId || section.children.some((heading) => heading.id === activeHeadingId)
-                  )
-                  return (
-                    <section key={section.id} className={`toc-section ${isCurrentSection ? 'active' : ''}`}>
-                      <button
-                        type="button"
-                        className="toc-section-heading"
-                        aria-current={section.id === activeHeadingId ? 'location' : undefined}
-                        aria-expanded={section.children.length > 0 ? isCurrentSection : undefined}
-                        onClick={() => selectDocument(document.id, section.id)}
-                      >
-                        {section.title}
-                      </button>
-                      {isCurrentSection && section.children.length > 0 && (
-                        <div className="toc-subsections">
-                          {section.children.map((heading) => (
-                            <button
-                              key={heading.id}
-                              type="button"
-                              className={`toc-leaf ${heading.id === activeHeadingId ? 'active' : ''}`}
-                              aria-current={heading.id === activeHeadingId ? 'location' : undefined}
-                              onClick={() => selectDocument(document.id, heading.id)}
-                            >
-                              {heading.title}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+          <section className="toc-group active">
+            <button type="button" className="toc-root" onClick={() => selectSection()}>
+              <strong>指南</strong>
+              <span>入门教程与完整语法参考</span>
+            </button>
+            <div className="toc-children">
+              {sections.map(section => <TocSection key={section.id} section={section} activeHeadingId={activeHeadingId} onSelect={selectSection} />)}
+            </div>
+          </section>
         </nav>
       </aside>
       <article ref={articleRef} className="markdown-panel">
           <DocumentNotation.Provider value={notationSettings}>
           <DocumentScoreWidth.Provider value={scoreWidth}>
-          <DocumentCornerPlayback.Provider value={activeDocument.id === 'guide'}>
+          <DocumentCornerPlayback.Provider value={true}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={markdownComponents}
           >
-            {escapeTableCodePipes(activeDocument.source)}
+            {escapeTableCodePipes(source)}
           </ReactMarkdown>
           </DocumentCornerPlayback.Provider>
           </DocumentScoreWidth.Provider>

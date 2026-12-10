@@ -2,7 +2,7 @@
 
 M3N 是网页应用，用于浏览曲库、查看简谱与五线谱、实时播放和练琴，支持动态排版、单曲 PNG 导出、音阶图与节拍器。首页直接进入曲库。
 
-应用还提供本地写谱与草稿，以及记谱指南和语法手册。底层文本记谱格式名为 M3N（Max's Markup Music Notation），文件扩展名为 `.m3n`。
+应用还提供本地写谱与草稿，以及包含完整语法参考的记谱指南。底层文本记谱格式名为 M3N（Max's Markup Music Notation），文件扩展名为 `.m3n`。
 
 ## 仓库结构
 
@@ -46,5 +46,5 @@ npm run deploy   # 构建并部署到 Cloudflare
 
 ## 文档
 
-- 指南与手册分别由 `docs/GUIDE.md`、`docs/MANUAL.md` 提供，从网页编辑器右上角“更多”菜单中的“指南”“手册”进入。
+- 教程与完整语法参考统一收在 `docs/GUIDE.md`，从网页编辑器标题栏的“指南”进入；原手册地址继续跳转到对应章节。
 - 项目维护见[架构](docs/ARCHITECTURE.md)、[验证](docs/VALIDATION.md)和[托管](docs/HOSTING.md)。

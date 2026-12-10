@@ -13,12 +13,13 @@ export function e2eDocumentFixtures(): Plugin {
     enforce: 'pre',
     configResolved(config) { base = config.base },
     load(id) {
-      const name = /\/docs\/(GUIDE|MANUAL)\.md\?raw$/.exec(id)?.[1]
-      if (!name) return
-      const title = name === 'GUIDE' ? 'M3N 入门指南' : 'M3N 手册'
-      const markdown = `# ${title}\n\n[M3N 手册](MANUAL.md)\n\n## 播放示例\n\n`
+      if (/\/src\/examples\/editor-starter\.m3n\?raw$/.test(id)) {
+        return `export default ${JSON.stringify('{title="编辑示例"}{key=C}{4/4}\nN: 1 2 3 4 |||')}`
+      }
+      if (!/\/docs\/GUIDE\.md\?raw$/.test(id)) return
+      const markdown = '# M3N 指南\n\n[完整语法参考](#完整语法参考)\n\n## 播放示例\n\n'
         + '```m3n\n{title="示例甲"}{4/4}{240qpm}\nN: 1 2 3 4 |||\n```\n\n'
-        + '## 第二个示例\n\n```m3n\n{title="示例乙"}{4/4}\nN: 4 3 2 1 |||\n```\n'
+        + '## 完整语法参考\n\n### 测试规则\n\n#### 规则细节\n\n```m3n\n{title="示例乙"}{4/4}\nN: 4 3 2 1 |||\n```\n'
       return `export default ${JSON.stringify(markdown)}`
     },
     // Keep real HTTP loading and decompression, with a small synthetic catalog.

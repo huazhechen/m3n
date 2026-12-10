@@ -1,12 +1,12 @@
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { NotationEditor } from '../components/NotationEditor'
-import { EditorDocumentationLinks, LibraryHomeLink, TopNav } from '../components/TopNav'
+import { TopNav } from '../components/TopNav'
 import { ScoreNavigation } from '../components/ScoreNavigation'
 import { isLocalScoreId, saveLocalScore } from '../lib/local-scores'
 import { useScoreSource } from '../hooks/useScoreSource'
 import { ScoreLoadStatus } from '../components/ScoreLoadStatus'
 
-const newScoreSource = '{title="新乐谱"}{1=C}{4/4}\nN: 1 2 3 4 |||'
+import newScoreSource from '../examples/editor-starter.m3n?raw'
 
 export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
   const navigate = useNavigate()
@@ -20,10 +20,7 @@ export function EditorPage({ collection = 'scores' }: { collection?: 'scores' | 
 
   return (
     <main className="editor-page">
-      <ScoreNavigation showMetronome={false} menuActions={() => <>
-        <EditorDocumentationLinks />
-        <LibraryHomeLink />
-      </>}>{readingControls => <NotationEditor
+      <ScoreNavigation showMetronome={false}>{readingControls => <NotationEditor
         readingControls={readingControls}
         key={`${collection}:${scoreId ?? 'blank-editor'}`}
         initialSource={exampleSource ?? source ?? newScoreSource}
