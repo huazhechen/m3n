@@ -3,6 +3,7 @@ import { scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBou
 import { scorePageCost } from './quality.js'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
+import { scoreVerticalSpacing } from './policy.js'
 
 it('directional channels stay optimistic when upper and lower attachments move independently', () => {
   let seed = 853
@@ -98,7 +99,7 @@ it.each(['numbered', 'staff'] as const)('never rejects a winning %s plan when in
     const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
     let rejected = 0
     for (let trial = 0; trial < 100; trial++) {
-      const unit = notation === 'staff' ? 10 : 12
+      const vertical = scoreVerticalSpacing(notation), unit = vertical.minimum
       const core = { top: 0, bottom: unit * 4 }
       const actual: ScorePageBlock[] = [], bounds: ScorePageBlock[] = []
       for (let row = 0; row < 12; row++) {
@@ -108,7 +109,6 @@ it.each(['numbered', 'staff'] as const)('never rejects a winning %s plan when in
         actual.push({ height: bottom - top, core, ink, resolvedInk: true })
         bounds.push({ height: bottom - top, core, lowerBoundGeometry: scoreUnpositionedCoreBound(core, { top, bottom }) })
       }
-      const vertical = { minimum: unit, comfortable: unit * 1.5, maximum: unit * 2 }
       const options = { pageHeight: 280 + random() * 500, margin: 5, gap: unit, headerGap: unit * 2 / 3, vertical }
       const exact = prepareScorePagination(actual)(options)
       const horizontalCost = random(), exactCost = horizontalCost + scorePageCost(exact.heights.length) + exact.verticalCost!

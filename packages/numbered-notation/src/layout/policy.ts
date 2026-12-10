@@ -59,8 +59,8 @@ export const scoreSectionCoreGap = (_notation: 'numbered' | 'staff' = 'numbered'
   scoreLayoutConfig.numbered.music * 1.5
 
 export const scoreMaximumCoreGap = (minimum: number): number => minimum * 1.1
-export const scoreLyricGapScale = (minimum: number): number => minimum > 0
-  ? Math.min(1, scoreVerticalSpacing().minimum / minimum) : 1
+export const scoreLyricGapScale = (minimum: number, notation: 'numbered' | 'staff' = 'numbered'): number => minimum > 0
+  ? Math.min(1, (notation === 'staff' ? scoreLayoutConfig.staff.lyricMinimumCoreGap : scoreVerticalSpacing().minimum) / minimum) : 1
 
 /** Lyrics start closer, but share the ordinary page stretch ceiling. */
 export function interpolateScoreCoreGap(minimum: number, maximum: number, current: number, scale = 1): number {
@@ -100,11 +100,14 @@ export function scoreRhythmicGapWeight(left?: number, right?: number, groupRatio
 
 /** Inter-system policy only: measured music, lyrics, headers and attachments
  * retain their measured geometry. Numbered spacing follows M; staff spacing follows S. */
-export type ScoreVerticalSpacing = { minimum: number; comfortable: number; maximum: number }
+export type ScoreVerticalSpacing = { minimum: number; comfortable: number; maximum: number; crowdingSpanRatio?: number }
 export function scoreVerticalSpacing(notation: 'numbered' | 'staff' = 'numbered'): ScoreVerticalSpacing {
   if (notation === 'staff') return scoreLayoutConfig.staff.verticalSpacing
-  const minimum = scoreLayoutConfig.numbered.music * scoreLayoutConfig.numbered.minimumRowGapEm
-  return { minimum, comfortable: minimum * 1.5, maximum: minimum * 2 }
+  const config = scoreLayoutConfig.numbered
+  return { minimum: config.music * config.minimumRowGapEm,
+    comfortable: config.music * config.comfortableRowGapEm,
+    maximum: config.music * config.maximumRowGapEm,
+    crowdingSpanRatio: config.verticalCrowdingSpanRatio }
 }
 
 /** Continuous screen reading has no paper budget to trade against comfort. */
@@ -117,10 +120,10 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
 export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
   scoreWidthPolicyState().compactSpacing ? spacing.minimum : spacing.comfortable
 
-/** One denominator for exact scoring and its inverse feasibility proof.
- * Doubling the comfort-to-minimum span gives cost .25 at the hard minimum. */
+/** Exact scoring and its inverse proof share a span: numbered reaches cost 1
+ * at the hard minimum; staff and generic callers retain cost .25 there. */
 export const scoreVerticalCostSpan = (spacing: ScoreVerticalSpacing): number =>
-  (scoreVerticalComfort(spacing) - spacing.minimum) * scoreLayoutConfig.page.verticalCrowdingSpanRatio
+  (scoreVerticalComfort(spacing) - spacing.minimum) * (spacing.crowdingSpanRatio ?? scoreLayoutConfig.page.verticalCrowdingSpanRatio)
 
 /** Crowding of the fitted shared row parameter; spacing above comfort is free. */
 export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {

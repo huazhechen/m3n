@@ -43,7 +43,7 @@ export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: 
 }
 
 /** Largest shared core parameter that fits; collisions may make height flat. */
-export function fitScoreCoreGap(heightAt: (gap: number) => number, capacity: number, minimum = scoreVerticalSpacing().minimum, maximum = minimum * 2): number {
+export function fitScoreCoreGap(heightAt: (gap: number) => number, capacity: number, minimum = scoreVerticalSpacing().minimum, maximum = scoreVerticalSpacing().maximum): number {
   if (heightAt(minimum) > capacity + 1e-6) throw new Error('最小核心行距下的谱面超出页面。')
   if (heightAt(maximum) <= capacity) return maximum
   let low = minimum, high = maximum

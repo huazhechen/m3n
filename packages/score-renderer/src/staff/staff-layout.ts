@@ -131,7 +131,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           hasLyrics: members.some(e => e.hasLyrics) }
         // Keep the physical staff origin for composition with positioned bounds.
         const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), baseline: 0, resolvedInk: false,
-          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
+          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap, 'staff') : 1 }
         // Equal full-width staves share a common horizontal domain. Contained
         // music must meet the adjacent row's full-width staff rules. Shortened
         // endings and inline headings do not certify that common domain.

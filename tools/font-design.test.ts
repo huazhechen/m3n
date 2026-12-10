@@ -281,5 +281,7 @@ it('retains exact numbered winners when fixed-plan vertical-cost proofs are bypa
   const timings: Record<string, number> = {}
   expect(() => withScoreWidthCandidatePolicy({widthBound: {width: 534, quality: 1 / (1 + maximumCost)}},
     () => PreparedNumberedNotationScore.measure(document, options, timings))).toThrow('cannot improve')
-  expect(timings.fixedPlanCostBoundPrunes).toBeGreaterThan(0)
+  // The smaller hard row gap can leave the lower bound inconclusive. Its
+  // cached proof must still be consulted before exact geometry rejects it.
+  expect(timings.fixedPlanPageBoundCacheHits).toBeGreaterThan(0)
 })

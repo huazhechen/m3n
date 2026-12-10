@@ -29,7 +29,7 @@ describe('native measured-block pagination', () => {
         expect(() => paginateScoreBlocks([{ height: 361 }], options)).toThrow('单个谱行');
     });
 });
-it('fits paged core gaps while keeping continuous core gaps at the 0.75em minimum', () => {
+it('fits paged core gaps while keeping core defaults at the 0.5em minimum', () => {
     const document = parseM3NDocument('{4/4}\nN: ' + Array.from({ length: 30 }, () => '1 2 3 4 |').join(' '));
     const options = { width: 320, paged: true };
     const natural = layoutNativeScore(document, options);
@@ -43,11 +43,11 @@ it('fits paged core gaps while keeping continuous core gaps at the 0.75em minimu
     };
     expect(step(natural)).toBeGreaterThanOrEqual(natural.pages[0]!.coreGap! - 1e-6);
     for (const page of natural.pages) {
-        expect(page.coreGap).toBeGreaterThanOrEqual(18);
+        expect(page.coreGap).toBeGreaterThanOrEqual(12);
         expect(page.coreGap).toBeLessThanOrEqual(36 + 1e-6);
     }
-    expect(continuous.pages[0]!.coreGap).toBeCloseTo(18);
-    expect(step(continuous)).toBeCloseTo(19.8);
+    expect(continuous.pages[0]!.coreGap).toBeCloseTo(12);
+    expect(step(continuous)).toBeCloseTo(16.8);
     for (const width of [320, 600, 800, 1000]) {
         const paged = layoutNativeScore(document, { width, paged: true });
         const continuous = layoutNativeScore(document, { width, paged: false });
@@ -86,9 +86,9 @@ it('uses the same row parameter after lyric and non-lyric rows, including repagi
         nativeSystemCore(system, layout.measurer)!.top - nativeSystemCore(layout.systems[index]!, layout.measurer)!.bottom);
     expect(layout.systems).toHaveLength(3);
     const continuousGaps = gaps();
-    expect(layout.pages[0]!.coreGap).toBe(18);
-    expect(continuousGaps[0]).toBeGreaterThan(18);
-    expect(continuousGaps[1]).toBeGreaterThanOrEqual(18);
+    expect(layout.pages[0]!.coreGap).toBe(12);
+    expect(continuousGaps[0]).toBeGreaterThan(12);
+    expect(continuousGaps[1]).toBeGreaterThanOrEqual(12);
     repaginateNativeLayout(layout, true);
     // A roomy page can still stretch both gaps to the configured ceiling.
     expect(layout.pages[0]!.coreGap).toBe(36);
@@ -304,7 +304,7 @@ it.each(['numbered', 'staff'] as const)('scores shared N independently of requir
     ink: [{left: 0, right: 20, top: 7, bottom: 7 + bottom}],
   })
   // First gap is enlarged by ink avoidance, second stays at N. The page
-  // fits exactly at minimum N. Both pairs share its .25 crowding cost,
+  // fits exactly at minimum N. Both pairs share its configured crowding cost,
   // even though mandatory ink avoidance enlarges the first actual gap.
   const result = prepareScorePagination([row(40), row(10), row(10)])({
     pageHeight: 60 + 1.5 * n, margin: 0, gap: n, vertical,
@@ -315,7 +315,7 @@ it.each(['numbered', 'staff'] as const)('scores shared N independently of requir
   expect(result.positions[2]!.top - result.positions[1]!.top - 10).toBeCloseTo(n, 5)
   const expandedGap = 30 + .5 * n
   expect(result.positions[1]!.top - result.positions[0]!.top - 10).toBeCloseTo(expandedGap, 5)
-  expect(result.verticalCost).toBeCloseTo(.25, 5)
+  expect(result.verticalCost).toBeCloseTo(notation === 'staff' ? .25 : 1, 5)
 })
 
 it('does not score N when headers and page breaks leave no adjacent musical rows', () => {

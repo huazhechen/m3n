@@ -60,7 +60,7 @@ describe('native spacing and measured note envelopes', () => {
         const expected = Array.from({ length: 4 }, (_, i) => first + (final - first) * i / 3);
         result.projection.glyphs.forEach((glyph, index) => expect(glyph.x).toBeCloseTo(expected[index]!, 6));
         expect(result.projection.measures[0]!.barX).toBeCloseTo(762.7, 6);
-        expect(result.projection.glyphs[0]!.y).toBeCloseTo(95.96, 6);
+        expect(result.projection.glyphs[0]!.y).toBeCloseTo(91.96, 6);
     });
     it('reserves dots for dotted values and gives a plain eighth no phantom dot space', () => {
         const result = layout('{4/4}\nN: (1 2) 3. (4) 5 |||');
@@ -79,7 +79,7 @@ describe('native spacing and measured note envelopes', () => {
         const bass = result.projection.glyphs.find(glyph => glyph.staff === 'bass')!;
         bass.pitchOffsets!.forEach((offset, index) => expect(offset).toBeCloseTo([0, -28.56, -57.12][index]!, 6));
         const lanes = result.systems[0]!.lanes;
-        expect(lanes[1]!.y - lanes[0]!.y).toBeCloseTo(102.12, 6);
+        expect(lanes[1]!.y - lanes[0]!.y).toBeCloseTo(96.12, 6);
     });
     it('counts the repeat opening once across a section boundary', () => {
         // Keep this regression independent of song edits that remove local repeats.

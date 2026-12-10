@@ -47,7 +47,10 @@ const numbered = {
   voltaStroke: numberedMusic * .055,
   voltaTextInset: numberedMusic * .15,
   voltaHookRatio: 1.2,
-  minimumRowGapEm: .75,
+  minimumRowGapEm: .5,
+  comfortableRowGapEm: 1,
+  maximumRowGapEm: 1.5,
+  verticalCrowdingSpanRatio: 1,
   lyric: lyrics.fontSize,
 
   // 三档最小净空；时值与组内比例由横向引擎换算。
@@ -110,6 +113,7 @@ const staff = {
   stemCompactMinimumSpaces: 3,
   slurMaximumEndpointSlope: .25,
   get minimumRowGapEm(): number { return 2 * this.space / numbered.music },
+  lyricMinimumCoreGap: numberedMusic * .75,
   barlineMinimumGapSpaces: .8,
   spacingIncrementSpaces: 1.2,
   get interStaffGap(): number { return 3 * this.space },

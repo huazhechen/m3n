@@ -425,7 +425,7 @@ it.each(['movable', 'staff'] as const)('keeps continuous %s PNG spacing consiste
   if (notationMode === 'staff') {
     expect(prepareStaff).toHaveBeenCalledWith(score, expect.objectContaining({ paged: false, coreGap: 22.5 }), expect.any(AbortSignal))
   } else {
-    expect(continuous).toHaveBeenCalledWith(expect.objectContaining({ paged: false, coreGap: 27 }))
+    expect(continuous).toHaveBeenCalledWith(expect.objectContaining({ paged: false, coreGap: 24 }))
   }
 })
 

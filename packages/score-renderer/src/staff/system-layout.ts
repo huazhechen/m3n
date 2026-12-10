@@ -456,7 +456,7 @@ function finishStaffSystem(node: XmlNode, geometry: SvgGeometry, byClass: (name:
 /** Public adjacent-row distance uses the same collision rule as pagination. */
 export function systemDistance(previous: StaffSystem, next: StaffSystem, gap: number, minimum = gap, maximum = gap): number {
   previous.materializeInk?.(); next.materializeInk?.()
-  const coreGap = next.coreGapBefore ?? interpolateScoreCoreGap(minimum, maximum, gap, previous.hasLyrics ? scoreLyricGapScale(minimum) : 1)
+  const coreGap = next.coreGapBefore ?? interpolateScoreCoreGap(minimum, maximum, gap, previous.hasLyrics ? scoreLyricGapScale(minimum, 'staff') : 1)
   const shape = (system: StaffSystem) => ({ ink: system.spacingPieces.slice().sort((a,b)=>a.left-b.left),
     boundaryInk: system.boundaryPieces ?? system.pieces, edgeInk: system.edgePieces })
   const pair = scorePageCollision(shape(previous), shape(next))

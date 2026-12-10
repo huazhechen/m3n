@@ -21,7 +21,7 @@ it('compares every continuous tier without paper cost at the comfortable core ga
     expect(nativeLayoutQuality(continuous).totalCost).toBeLessThanOrEqual(nativeLayoutQuality(candidate).totalCost + 1e-12)
   }
   expect(continuous.pages).toHaveLength(1)
-  expect(continuous.pages[0]!.coreGap).toBe(27)
+  expect(continuous.pages[0]!.coreGap).toBe(24)
   expect(scoreDisplaySpacing('numbered', true)).toEqual({})
 })
 
@@ -82,7 +82,7 @@ it('keeps explicit-tier horizontal geometry identical in paged and continuous di
 })
 
 it('keeps the tight tier when the loose spacing benefit cannot offset an extra page', () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(42) + '\nL: ' + '春 天 花 开 '.repeat(42))
+  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(48) + '\nL: ' + '春 天 花 开 '.repeat(48))
   const settings = { ...options, width: 432 }
   const tight = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 6 })
   const loose = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 18 })
