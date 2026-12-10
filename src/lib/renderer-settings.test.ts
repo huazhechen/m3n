@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { COMPACT_LAYOUT_KEY, readCompactLayout, CONTINUOUS_READER_WIDTH, scoreWidthMultiple, scoreWidthAtMultiple, clampPlaybackBpm, clampScoreWidth, stepScoreWidth, PLAYBACK_BPM_KEY, readPlaybackBpm, readNotationMode, writeNotationMode, writeRendererSetting } from './renderer-settings'
+import { COMPACT_LAYOUT_KEY, readCompactLayout, CONTINUOUS_READER_DISPLAY_MAXIMUM, continuousReaderLayout, scoreWidthMultiple, scoreWidthAtMultiple, clampPlaybackBpm, clampScoreWidth, stepScoreWidth, PLAYBACK_BPM_KEY, readPlaybackBpm, readNotationMode, writeNotationMode, writeRendererSetting } from './renderer-settings'
 
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -24,7 +24,9 @@ test('compact reading defaults off and persists an explicit choice', () => {
 })
 
 test('manual widths use 10–50 multiples, independently from automatic search', () => {
-  expect(CONTINUOUS_READER_WIDTH).toBe(640)
+  expect(CONTINUOUS_READER_DISPLAY_MAXIMUM).toBe(720)
+  expect(continuousReaderLayout(false)).toEqual({ width: 600, displayMaximum: 720 })
+  expect(continuousReaderLayout(true)).toEqual({ width: 640, displayMaximum: 720 })
   expect(stepScoreWidth(610, -1)).toBe(606)
   expect(stepScoreWidth(610, 1)).toBe(612)
   expect(stepScoreWidth(600, -1)).toBe(594)

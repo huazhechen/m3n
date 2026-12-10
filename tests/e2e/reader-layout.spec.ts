@@ -151,14 +151,24 @@ test('reader groups controls without overlap and changes speed without redrawing
   expect((await playback.boundingBox())!.height).toBeLessThan(240)
   await page.keyboard.press('Escape')
   const continuousSvg = paper.locator(':scope > svg')
+  await expect(continuousSvg).toHaveAttribute('width', '600')
+  const comfortableGeometry = await continuousSvg.evaluate(svg => ({ width: svg.getBoundingClientRect().width, logical: (svg as SVGSVGElement).viewBox.baseVal.width }))
+  await openScoreSettings(page)
+  await page.getByRole('switch', { name: '紧凑', exact: true }).click()
   await expect(continuousSvg).toHaveAttribute('width', '640')
+  const compactGeometry = await continuousSvg.evaluate(svg => ({ width: svg.getBoundingClientRect().width, logical: (svg as SVGSVGElement).viewBox.baseVal.width }))
+  expect(Math.abs(comfortableGeometry.width - compactGeometry.width)).toBeLessThan(.1)
+  expect((comfortableGeometry.width / comfortableGeometry.logical) / (compactGeometry.width / compactGeometry.logical)).toBeCloseTo(640 / 600, 4)
+  await page.getByRole('switch', { name: '紧凑', exact: true }).click()
+  await expect(continuousSvg).toHaveAttribute('width', '600')
+  await page.keyboard.press('Escape')
   await continuousSvg.evaluate(svg => Reflect.set(window, 'continuousScoreSvg', svg))
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await expect.poll(() => paper.evaluate(element => {
       const svg = element.querySelector(':scope > svg')!
       const bounds = svg.getBoundingClientRect(), canvas = element.getBoundingClientRect()
-      const expectedCanvas = Math.min(640 * 1.08, element.parentElement!.clientWidth)
+      const expectedCanvas = Math.min(720 * 1.08, element.parentElement!.clientWidth)
       return Math.abs(bounds.width - expectedCanvas / 1.08) < .1
         && Math.abs(canvas.width - expectedCanvas) < .1
         && Math.abs(canvas.x + canvas.width / 2 - innerWidth / 2) < 1

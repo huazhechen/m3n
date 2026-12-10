@@ -1828,11 +1828,11 @@ main.score-reader-page:not([data-reader-immersive]) {
 }
 
 
-/* A continuous reader keeps its logical score size until the viewport is narrower. */
+/* Logical mode widths share one display cap, independent of window height. */
 .score-reader .score-renderer > .score-paper[data-reader-layout="true"][data-render-mode="continuous"] {
-  width: min(100%, calc(var(--reader-continuous-width) * 1.08));
+  width: min(100%, calc(var(--reader-continuous-display-maximum) * 1.08));
   margin-inline: auto;
-  padding: min(calc(var(--reader-continuous-width) * .04), calc(100% * 4 / 108));
+  padding: min(calc(var(--reader-continuous-display-maximum) * .04), calc(100% * 4 / 108));
 }
 
 .score-example-corner-controls { position: sticky; top: var(--ui-safe-top); z-index: 5; height: 0; display: flex; justify-content: flex-end; pointer-events: none; }

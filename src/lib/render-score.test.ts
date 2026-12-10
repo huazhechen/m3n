@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { scoreNumberedFontCost } from '@m3n/numbered-notation/layout-quality'
+import { scoreReadingLayout, scoreWidthPolicyState } from '@m3n/numbered-notation/layout'
 import type { ScoreDocument } from '@m3n/notation'
 import { renderScoreInto, renderScoreImage, type RenderPhase, type ScoreRenderInput } from './render-score'
 
@@ -157,16 +158,25 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     expect(await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout })).toBe(compactLayout ? 600 : 540)
   })
 
-  it.each([false, true])('passes the selected spacing to PNG, compact=%s', async compactLayout => {
+  it.each([false, true])('shares mode scoring between continuous screen output and PNG, compact=%s', async compactLayout => {
     const { parseM3NDocument } = await import('@m3n/notation')
     const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 |||')
     prepareFonts.mockResolvedValue(undefined)
-    const render = vi.fn((_settings: Record<string, unknown>) => ['<svg></svg>'])
-    createScore.mockReset().mockReturnValue({ render })
-    prepareStaff.mockReset().mockReturnValue(() => [])
-    await renderScoreImage(score, { width: 600, paged: false, notationMode, compactLayout }, new AbortController().signal)
+    const policies: ReturnType<typeof scoreWidthPolicyState>[] = []
+    const capturePolicy = () => { policies.push({ ...scoreWidthPolicyState() }) }
+    const render = vi.fn((_settings: Record<string, unknown>) => { capturePolicy(); return ['<svg></svg>'] })
+    createScore.mockReset().mockReturnValue({ render, renderResult: (settings: Record<string, unknown>) => ({ pages: render(settings), diagnostics: [] }) })
+    prepareStaff.mockReset().mockReturnValue(() => { capturePolicy(); return [] })
+    const settingsForOutput = { width: compactLayout ? 640 : 600, paged: false, notationMode, compactLayout }
+    const prior = { ...scoreWidthPolicyState() }
+    await renderScoreInto(document.createElement('div'), { scoreDocument: score, ...settingsForOutput })
+    expect(scoreWidthPolicyState()).toEqual(prior)
+    await renderScoreImage(score, settingsForOutput, new AbortController().signal)
     const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
-    expect(settings).toMatchObject({ width: 600, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 8, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 16, lyricGap: 4 }] })
+    expect(settings).toMatchObject({ width: settingsForOutput.width, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 8, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 16, lyricGap: 4 }] })
+    const { compactSpacing, pageCostWeight, fontCostRange } = scoreReadingLayout(compactLayout)
+    expect(policies).toEqual([expect.objectContaining({ compactSpacing, pageCostWeight, fontCostRange }), expect.objectContaining({ compactSpacing, pageCostWeight, fontCostRange })])
+    expect(scoreWidthPolicyState()).toEqual(prior)
   })
 })
 

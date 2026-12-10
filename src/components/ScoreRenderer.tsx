@@ -5,7 +5,7 @@ import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { scoreDisplayDocument } from '../lib/score-display-document'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_WIDTH, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_DISPLAY_MAXIMUM, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
@@ -171,7 +171,7 @@ export function ScoreRenderer({
         data-render-phase={renderPhase ?? undefined}
         data-reading-fit={fitWidth}
         data-reader-layout={fitPagedToViewport && !compact && !previewWidth || undefined}
-        style={fitPagedToViewport ? { '--reader-continuous-width': `${CONTINUOUS_READER_WIDTH}px` } as CSSProperties : undefined}
+        style={fitPagedToViewport ? { '--reader-continuous-display-maximum': `${CONTINUOUS_READER_DISPLAY_MAXIMUM}px` } as CSSProperties : undefined}
         data-render-mode={renderMode}
         data-compact-layout={compactLayout}
         data-measure-numbers={measureNumbers}

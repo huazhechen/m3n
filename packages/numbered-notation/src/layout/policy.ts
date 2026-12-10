@@ -10,6 +10,13 @@ export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly Scor
   return [{ noteGap: gaps[0]!, lyricGap: lyrics[1]! }, { noteGap: gaps.at(-1)!, lyricGap: lyrics[2]! }]
 }
 
+/** Continuous reading selects one logical width, with a shared display cap.
+ * The comfortable mode magnifies the same notation by 640/600 at equal space. */
+export function scoreContinuousReadingLayout(compact: boolean) {
+  const { pageWidth } = scoreLayoutConfig
+  return { width: compact ? pageWidth.middle : pageWidth.continuousComfortable, displayMaximum: pageWidth.maximum }
+}
+
 export function scoreReadingLayout(compact: boolean) {
   const { pageWidth } = scoreLayoutConfig
   return {

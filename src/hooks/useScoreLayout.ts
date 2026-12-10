@@ -6,7 +6,7 @@ import { renderScoreInto, type RenderPhase, type ScoreDisplaySettings } from '..
 import { usePagedReaderLayout } from './usePagedReaderLayout'
 import { attachScoreZoom } from '../lib/score-zoom'
 import { addMeasureHighlight, addInvalidMeasureHighlights } from '../lib/score-measure-highlight'
-import { CONTINUOUS_READER_WIDTH, DEFAULT_SCORE_WIDTH, SCORE_WIDTH_MIN, clampScoreWidth, readCompactLayout, readRenderMode, readNotationMode, type NotationMode, type RenderMode, readRendererSetting } from '../lib/renderer-settings'
+import { continuousReaderLayout, DEFAULT_SCORE_WIDTH, SCORE_WIDTH_MIN, clampScoreWidth, readCompactLayout, readRenderMode, readNotationMode, type NotationMode, type RenderMode, readRendererSetting } from '../lib/renderer-settings'
 
 type ScoreLayoutOptions = {
   paperRef: RefObject<HTMLDivElement | null>
@@ -84,7 +84,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
   const [selectedXmlId, setSelectedXmlId] = useState<string | null>(null)
   const automaticWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth
   const continuousReader = fitPagedToViewport && renderMode === 'continuous' && !compact && !previewWidth
-  const renderWidth = editorMode ? DEFAULT_SCORE_WIDTH : previewWidth ?? (continuousReader ? CONTINUOUS_READER_WIDTH : fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
+  const renderWidth = editorMode ? DEFAULT_SCORE_WIDTH : previewWidth ?? (continuousReader ? continuousReaderLayout(compactLayout ?? false).width : fitWidth ? Math.max(SCORE_WIDTH_MIN, contentWidth || layoutWidth) : layoutWidth)
   // Updating the displayed automatic width must not start another layout.
   const requestedWidth = automaticWidth ? undefined : renderWidth
   useLayoutEffect(() => {

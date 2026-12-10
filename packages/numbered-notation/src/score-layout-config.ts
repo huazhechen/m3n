@@ -187,7 +187,7 @@ const scorebook = {
   columnStep: 377, contentsRowsTop: 120, contentsBottomInset: 40, pageNumberOffset: 337,
 } as const
 
-// 自动版宽以逻辑px定义；连续阅读与合页上限共用640px。
+// 逻辑版宽与连续阅读显示上限分别定义；合页仍使用middle。
 const pageWidth = {
   unit: numbered.music,
   minimum: 540,
@@ -196,6 +196,7 @@ const pageWidth = {
   coarseStep: 20,
   readingStep: 10,
   middle: 640,
+  continuousComfortable: 600,
   default: 720,
   // 页面手动滑条范围，独立于自动搜索范围。
   manualMinimumMultiple: 10,

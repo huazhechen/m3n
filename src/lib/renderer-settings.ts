@@ -1,3 +1,4 @@
+export { scoreContinuousReadingLayout as continuousReaderLayout } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 
 export const PLAYBACK_BPM_KEY = 'm3n:playback-bpm'
@@ -16,7 +17,7 @@ export const SCORE_WIDTH_MAX = widthConfig.unit * widthConfig.manualMaximumMulti
 export const SCORE_WIDTH_STEP = widthConfig.unit / 4
 export const SCORE_WIDTH_MULTIPLE_MIN = widthConfig.manualMinimumMultiple
 export const SCORE_WIDTH_MULTIPLE_MAX = widthConfig.manualMaximumMultiple
-export const CONTINUOUS_READER_WIDTH = widthConfig.middle
+export const CONTINUOUS_READER_DISPLAY_MAXIMUM = widthConfig.maximum
 export const DEFAULT_SCORE_WIDTH: number = widthConfig.default
 
 export function clampScoreWidth(width: number, snapToStep = true) {
