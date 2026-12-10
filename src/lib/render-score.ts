@@ -60,7 +60,7 @@ async function selectScoreLayout<Prepared>(adapter: {
     return adapter.measure(width, policy, onPrepared)
   }, {
     pageCostWeight: reading?.pageCostWeight, fontCostRange: reading?.fontCostRange,
-    compactSpacing: reading?.compactSpacing, widthRange: reading?.widthRange,
+    widthRange: reading?.widthRange,
     signal, onBest: () => { winner = current }, prune: true, candidatePolicy: exactScoreWidthPolicy,
     prepareCandidate: async (width, policy) => {
       await yieldForCandidate()
@@ -87,7 +87,7 @@ function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged
 /** Mode scoring applies equally to automatic search and fixed-width output. */
 function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout'>, render: () => T): T {
   const reading = settings.compactLayout === undefined ? undefined : scoreReadingLayout(settings.compactLayout)
-  return withScoreWidthCandidatePolicy(reading ? { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.fontCostRange, compactSpacing: reading.compactSpacing } : undefined, render)
+  return withScoreWidthCandidatePolicy(reading ? { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.fontCostRange } : undefined, render)
 }
 
 type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout'> & ReturnType<typeof displaySpacing> & { systemCjk: boolean }

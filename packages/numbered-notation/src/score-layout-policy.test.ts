@@ -9,6 +9,13 @@ it('keeps music and lyric floors paired while both reading modes compare the sam
     expect(scoreReadingLayout(compact).spacingTiers.numbered).toEqual([{ noteGap: 6, lyricGap: 2 }, { noteGap: 18, lyricGap: 4 }])
     expect(scoreReadingLayout(compact).spacingTiers.staff).toEqual([{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }])
   }
+  const { widthRange: comfortableRange, pageCostWeight: comfortableWeight, ...comfortable } = scoreReadingLayout(false)
+  const { widthRange: compactRange, pageCostWeight: compactWeight, ...compact } = scoreReadingLayout(true)
+  expect(comfortable).toEqual(compact)
+  expect(comfortableRange).toEqual({ minimum: 540, maximum: 640, step: 10 })
+  expect(compactRange).toEqual({ minimum: 540, maximum: 720, step: 10 })
+  expect(comfortableWeight).toBe(1)
+  expect(compactWeight).toBe(2)
 })
 
 it('preserves the configured staff space and physical print readability', () => {
@@ -33,7 +40,7 @@ it('uses one M as the numbered crowding span while keeping continuous reading at
   const vertical = scoreVerticalSpacing('numbered')
   for (const [gap, cost] of [[12, .25], [15, .140625], [18, .0625], [21, .015625], [24, 0], [36, 0]]) {
     expect(scoreVerticalCost(gap!, vertical)).toBe(cost)
-    withScoreWidthCandidatePolicy(scoreReadingLayout(true), () => expect(scoreVerticalCost(gap!, vertical)).toBe(0))
+    withScoreWidthCandidatePolicy(scoreReadingLayout(true), () => expect(scoreVerticalCost(gap!, vertical)).toBe(cost))
   }
   expect(scoreDisplaySpacing('numbered', false)).toEqual({ coreGap: 24 })
   expect(scoreDisplaySpacing('staff', false)).toEqual({ coreGap: 22.5 })

@@ -1,4 +1,3 @@
-import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
 /** One spacing tier is an indivisible set of music and lyric constraints. */
@@ -20,7 +19,6 @@ export function scoreContinuousReadingLayout(compact: boolean) {
 export function scoreReadingLayout(compact: boolean) {
   const { pageWidth } = scoreLayoutConfig
   return {
-    compactSpacing: compact,
     fontCostRange: { minimum: pageWidth.minimum, maximum: pageWidth.maximum },
     pageCostWeight: compact ? 2 : 1,
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
@@ -35,10 +33,10 @@ export function scoreHorizontalComfort(notation: 'numbered' | 'staff' = 'numbere
   const tight = config.noteGapCandidates[0]! * scale, reference = config.noteGapCandidates.at(-1)! * scale
   if (notation === 'numbered') {
     const comfort = scoreLayoutConfig.numbered.horizontalComfort
-    return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? comfort.compactMinimum : comfort.minimum,
+    return { reference, tight, minimum: comfort.minimum,
       maximum: comfort.maximum }
   }
-  return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? tight : reference,
+  return { reference, tight, minimum: reference,
     maximum: reference * 1.5 }
 }
 
@@ -115,10 +113,9 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
   if (paged) return {}
   return { coreGap: scoreVerticalSpacing(notation).comfortable }
 }
-/** Geometry keeps its bounds; compact accepts the minimum as its cost target.
- * Both exact scoring and the inverse cost proof must use this same target. */
+/** Both reading modes and the inverse cost proof share the same comfort target. */
 export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
-  scoreWidthPolicyState().compactSpacing ? spacing.minimum : spacing.comfortable
+  spacing.comfortable
 
 /** Exact scoring and its inverse proof share the doubled comfort-to-minimum
  * span, reaching cost .25 at the hard minimum for both notations. */

@@ -89,20 +89,20 @@ it.each([-1, NaN, Infinity])('rejects invalid page weights before measurement: %
 
 it.each([undefined, 8, 64])('keeps shared font scoring, scoped comfort and pruning equal to exhaustive search, rows=%s', async rowCount => {
   await Promise.all([false, true].map(async compact => {
-    const { widthRange, pageCostWeight, fontCostRange, compactSpacing } = scoreReadingLayout(compact)
+    const { widthRange, pageCostWeight, fontCostRange } = scoreReadingLayout(compact)
     const run = (prune: boolean) => selectBestWidth(async (width, policy) => {
       await Promise.resolve()
       return withScoreWidthCandidatePolicy(policy, () => {
-        expect(scoreHorizontalComfort().minimum).toBe(compact ? 8 : 12)
+        expect(scoreHorizontalComfort().minimum).toBe(12)
         return { width, rows: 8, pageCount: 1, outside: [], overlaps: [],
         totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) } })
-    }, { widthRange, pageCostWeight, fontCostRange, compactSpacing, prune, candidatePolicy: exactScoreWidthPolicy,
+    }, { widthRange, pageCostWeight, fontCostRange, prune, candidatePolicy: exactScoreWidthPolicy,
       prepareCandidate: rowCount === undefined ? undefined : (width, policy) => ({ rowCount,
         lowerBound: () => scoreNumberedFontCost(width, policy?.fontCostRange),
         complete: async completionPolicy => {
           await Promise.resolve()
           return withScoreWidthCandidatePolicy(completionPolicy, () => {
-            expect(scoreHorizontalComfort().minimum).toBe(compact ? 8 : 12)
+            expect(scoreHorizontalComfort().minimum).toBe(12)
             return { width, rows: 8, pageCount: 1, outside: [], overlaps: [],
             totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) } })
         },
