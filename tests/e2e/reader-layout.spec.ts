@@ -47,7 +47,7 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(readingButton.locator('svg')).toBeVisible()
   await expect(readingButton.locator('.nav-action-label')).toHaveText('阅读')
   await expect(readingButton.locator('.nav-action-label')).toBeHidden()
-  expect(await header.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['阅读设置', '节拍器', '导出 PNG'])
+  expect(await header.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['导出 PNG', '节拍器', '阅读设置'])
   expect(await header.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   for (const button of await header.getByRole('button').all()) expect(await button.evaluate(element => getComputedStyle(element).boxShadow)).toBe('none')
   await expect(header.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
