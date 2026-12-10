@@ -1,4 +1,4 @@
-import { readingAuditScenarios, summarizeReadingAudit } from './lib/reading-audit-policy.mjs'
+import { readingAuditScenarios, summarizeReadingAudit, summarizeAggregationAudit } from './lib/reading-audit-policy.mjs'
 import { chromiumLaunchOptions } from './lib/chromium-options.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -160,6 +160,7 @@ report.batchMs = performance.now() - batchStarted
 report.searchMs = report.entries.reduce((sum, entry) => sum + entry.searchMs, 0)
 report.complete = true
 report.readingSummary = summarizeReadingAudit(report.entries)
+if (compareAggregation) report.aggregationSummary = summarizeAggregationAudit(report.entries)
 save()
 if (baseline) {
   report.summary = { scores: report.entries.length,

@@ -1,9 +1,7 @@
 import { analyzeM3N } from '@m3n/notation'
-import { PreparedNumberedNotationScore, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
-import { prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
-import { measureStaffWidth } from '@m3n/score-renderer/staff-measurement'
 import { scoreReadingLayout, scoreHorizontalComfort, withScoreWidthCandidatePolicy, selectScoreSpacingTrial, chooseBestWidth, describeScoreWidthSearch } from '@m3n/numbered-notation/layout'
 import { compareSpacingAggregation } from './lib/spacing-aggregation.mjs'
+import { createReadingObjectiveMeasurer } from './reading-objective-measurement.mjs'
 export { initialize } from './numbered-spacing-layout.mjs'
 
 /** Enumerate both rules independently; old-objective pruning must not discard
@@ -13,24 +11,13 @@ export async function search(source, _audit, _prune, mode, notation) {
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score, reading = scoreReadingLayout(mode === 'compact')
   const settings = { systemCjk: true, spacingTiers: reading.spacingTiers[notation] }
-  const staffTask = notation === 'staff' ? await prepareStaffMeasurementTask(score, settings) : undefined
-  const numberedSettings = { layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
+  const measure = await createReadingObjectiveMeasurer(score, notation, reading)
   const intervalCandidates = [], rowCandidates = [], trials = []
   const { minimum, maximum, step } = reading.widthRange
   for (let width = minimum; width <= maximum; width += step) {
     const widthTrials = []
     for (const tier of settings.spacingTiers) {
-      const options = { ...settings, spacingTiers: [tier] }
-      let candidate, lines
-      if (notation === 'staff') {
-        let prepared
-        candidate = await measureStaffWidth(score, width, options, undefined, { task: staffTask, candidatePolicy: reading, onPrepared: value => { prepared = value } })
-        lines = withScoreWidthCandidatePolicy(reading, () => prepared.layoutInfo().lines)
-      } else {
-        const prepared = withScoreWidthCandidatePolicy(reading, () => new PreparedNumberedNotationScore(score, { ...numberedSettings, ...options, width, pageMargin: 0 }))
-        candidate = { ...prepared.quality, width, pageCount: prepared.pageCount, rows: prepared.systemCount, spacingTier: tier, outside: [], overlaps: [] }
-        lines = prepared.layoutInfo().lines
-      }
+      const { candidate, lines } = await measure(width, tier)
       const costs = withScoreWidthCandidatePolicy(reading, () => compareSpacingAggregation(lines, scoreHorizontalComfort(notation)))
       if (Math.abs(costs.interval.spacingCost - candidate.spacingCost) > 1e-10) throw new Error('Full-width audit differs from production scoring')
       const alternate = { ...candidate, ...costs.row, totalCost: candidate.totalCost - candidate.spacingCost + costs.row.spacingCost }
