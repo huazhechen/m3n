@@ -11,14 +11,10 @@ export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly Scor
 
 export function scoreReadingLayout(compact: boolean) {
   const { pageWidth } = scoreLayoutConfig
-  const allowed = (notation: 'numbered' | 'staff') => {
-    const tiers = scoreSpacingTiers(notation)
-    return compact ? tiers : [tiers.at(-1)!]
-  }
   return {
     pageCostWeight: compact ? 2 : 1,
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
-    spacingTiers: { numbered: allowed('numbered'), staff: allowed('staff') },
+    spacingTiers: { numbered: scoreSpacingTiers('numbered'), staff: scoreSpacingTiers('staff') },
   }
 }
 
