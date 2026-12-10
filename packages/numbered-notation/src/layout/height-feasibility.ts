@@ -1,4 +1,4 @@
-import type { ScoreVerticalSpacing } from './policy.js'
+import { scoreVerticalComfort, type ScoreVerticalSpacing } from './policy.js'
 import { scorePageCost } from './quality.js'
 import { scorePageCollision, scorePageDistance } from './page-collision.js'
 import type { ScorePageGeometry } from './page-geometry.js'
@@ -85,12 +85,13 @@ export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() 
 }): boolean {
   const vertical = options.vertical
   if (!vertical || vertical.maximum <= vertical.minimum) return true
+  const comfortable = scoreVerticalComfort(vertical)
   const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(options.maximumCost), Math.abs(options.horizontalCost))
   for (let pages = options.minimumPages; pages <= options.maximumPages; pages++) {
     const budget = options.maximumCost - options.horizontalCost - scorePageCost(pages) + tolerance
     if (budget < 0) continue
-    if (pages >= options.musicRows || budget >= 1) return true
-    const needed = vertical.comfortable - Math.sqrt(budget) * (vertical.comfortable - vertical.minimum)
+    if (comfortable <= vertical.minimum || pages >= options.musicRows || budget >= 1) return true
+    const needed = comfortable - Math.sqrt(budget) * (comfortable - vertical.minimum)
     const gap = Math.max(vertical.minimum, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
     if (gap <= vertical.minimum || scoreCorePageLowerBound(sources, { ...options, gap, pageCeiling: pages }) <= pages) return true
   }
@@ -103,7 +104,8 @@ export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() 
 export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[],
   options: Parameters<typeof scoreCorePageCostCanWin>[1]): boolean {
   const budget = options.maximumCost - options.horizontalCost - scorePageCost(options.minimumPages)
-  const direct = options.minimumPages === options.maximumPages && budget >= 0 && budget < 1 - 1e-10
+  const penalizesCrowding = options.vertical && scoreVerticalComfort(options.vertical) > options.vertical.minimum
+  const direct = penalizesCrowding && options.minimumPages === options.maximumPages && budget >= 0 && budget < 1 - 1e-10
   const pages = direct ? options.minimumPages : scoreCorePageLowerBound(sources, { ...options, pageCeiling: options.maximumPages })
   return pages <= options.maximumPages && scoreCorePageCostCanWin(sources, { ...options, minimumPages: pages })
 }

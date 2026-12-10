@@ -22,11 +22,11 @@ export function scoreReadingLayout(compact: boolean) {
 }
 
 /** Physical comfort uses the same exact band in scoring and ending geometry.
- * Compact lowers only the lower edge to the mean of the two music tiers. */
+ * Compact accepts the tight-tier minimum without a crowding penalty. */
 export function scoreHorizontalComfort(notation: 'numbered' | 'staff' = 'numbered') {
   const config = scoreLayoutConfig[notation], scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
   const tight = config.noteGapCandidates[0]! * scale, reference = config.noteGapCandidates.at(-1)! * scale
-  return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? (tight + reference) / 2 : reference,
+  return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? tight : reference,
     maximum: reference * 1.5 }
 }
 
@@ -100,10 +100,16 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
   if (paged) return {}
   return { coreGap: scoreVerticalSpacing(notation).comfortable }
 }
+/** Geometry keeps its bounds; compact accepts the minimum as its cost target.
+ * Both exact scoring and the inverse cost proof must use this same target. */
+export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
+  scoreWidthPolicyState().compactSpacing ? spacing.minimum : spacing.comfortable
+
 /** Crowding of the fitted shared row parameter; spacing above comfort is free. */
 export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {
-  if (spacing.maximum <= spacing.minimum) return 0
-  return Math.max(0, (spacing.comfortable - gap) / (spacing.comfortable - spacing.minimum)) ** 2
+  const comfortable = scoreVerticalComfort(spacing)
+  if (comfortable <= spacing.minimum || spacing.maximum <= spacing.minimum) return 0
+  return Math.max(0, (comfortable - gap) / (comfortable - spacing.minimum)) ** 2
 }
 
 /** Explicit pixel overrides still use the same row and collision policy. */

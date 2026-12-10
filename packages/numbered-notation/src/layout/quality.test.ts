@@ -12,7 +12,7 @@ it('derives staff comfort from its highest minimum-gap tier', () => {
     expect(scoreNumberedSpacing([gap], 18, 6, [gap], staff.horizontalComfort).spacingCost).toBe(0)
   }
   expect(scoreNumberedSpacing([6], 18, 6, [6], staff.horizontalComfort).spacingCrampedCost).toBe(1)
-  expect(scoreNumberedSpacing([30], 18, 6, [30], staff.horizontalComfort).spacingExpandedCost).toBeCloseTo((30 / 27 - 1) ** 2)
+  expect(scoreNumberedSpacing([30], 18, 6, [30], staff.horizontalComfort).spacingExpandedCost).toBeCloseTo(((30 / 27 - 1) / 2) ** 2)
   expect(scoreNumberedSpacing([12]).spacingCrampedCost).toBeGreaterThan(0)
 })
 
@@ -24,7 +24,7 @@ it.each(['numbered', 'staff'] as const)('scores horizontal discomfort in both di
   const horizontal = (gap: number) => scoreNumberedSpacing([gap], lower, tight, [gap])
   for (const fraction of [0, .25, .5, .75, 1, 1.5]) {
     expect(horizontal(lower - fraction * (lower - tight)).spacingCrampedCost).toBeCloseTo(fraction ** 2)
-    expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo(fraction ** 2)
+    expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo((fraction / 2) ** 2)
     const vertical = scoreVerticalSpacing(notation)
     expect(scoreVerticalCost(vertical.comfortable - fraction * (vertical.comfortable - vertical.minimum), vertical)).toBeCloseTo(fraction ** 2)
     expect(scoreVerticalCost(vertical.maximum * (1 + fraction), vertical)).toBe(0)
@@ -52,11 +52,11 @@ it('normalizes linear page tails to 0–1 per page and sums them without a coeff
   expect(scoreBottomWhitespace([100], Infinity, 20)).toBe(0)
 })
 
-it.each(['numbered', 'staff'] as const)('lowers only compact horizontal comfort while preserving exact cost anchors (%s)', notation => {
+it.each(['numbered', 'staff'] as const)('accepts compact hard minima and preserves geometry and stretch anchors (%s)', notation => {
   const vertical = scoreVerticalSpacing(notation)
   for (const compact of [false, true]) withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
     const comfort = scoreHorizontalComfort(notation)
-    const minimum = compact ? 12 : notation === 'staff' ? 18 : 16
+    const minimum = compact ? notation === 'staff' ? 6 : 8 : notation === 'staff' ? 18 : 16
     const maximum = notation === 'staff' ? 27 : 24
     expect(comfort.minimum).toBe(minimum)
     expect(comfort.maximum).toBe(maximum)
@@ -64,8 +64,12 @@ it.each(['numbered', 'staff'] as const)('lowers only compact horizontal comfort 
     const cost = (gap: number) => scoreNumberedSpacing([gap], comfort.reference, comfort.tight, [gap], comfort)
     expect(cost(minimum).spacingCost).toBe(0)
     expect(cost(maximum).spacingCost).toBe(0)
-    expect(cost(comfort.tight).spacingCrampedCost).toBe(1)
-    expect(cost((minimum + comfort.tight) / 2).spacingCrampedCost).toBeCloseTo(.25)
-    expect(cost(maximum * 2).spacingExpandedCost).toBe(1)
+    expect(cost(comfort.tight).spacingCrampedCost).toBe(compact ? 0 : 1)
+    expect(cost((minimum + comfort.tight) / 2).spacingCrampedCost).toBeCloseTo(compact ? 0 : .25)
+    expect(cost(maximum * 2).spacingExpandedCost).toBe(.25)
+    expect(cost(maximum * 3).spacingExpandedCost).toBe(1)
+    expect(cost(maximum * 5).spacingExpandedCost).toBe(4)
+    expect(cost(0).spacingCrampedCost).toBe(compact ? 0 : (minimum / (minimum - comfort.tight)) ** 2)
+    expect(scoreVerticalCost(vertical.minimum, vertical)).toBe(compact ? 0 : 1)
   })
 })

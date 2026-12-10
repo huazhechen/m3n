@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound } from './height-feasibility.js'
 import { scorePageCost } from './quality.js'
+import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
 
 it('directional channels stay optimistic when upper and lower attachments move independently', () => {
@@ -92,39 +93,41 @@ it('does not compare an abstract unpositioned peak with a physically placed peak
 })
 
 it.each(['numbered', 'staff'] as const)('never rejects a winning %s plan when inverting its vertical-cost budget', notation => {
-  let seed = 1039
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
-  let rejected = 0
-  for (let trial = 0; trial < 100; trial++) {
-    const unit = notation === 'staff' ? 10 : 12
-    const core = { top: 0, bottom: unit * 4 }
-    const actual: ScorePageBlock[] = [], bounds: ScorePageBlock[] = []
-    for (let row = 0; row < 12; row++) {
-      const top = -random() * unit * 3, bottom = core.bottom + random() * unit * 3
-      const ink = [{ left: 0, right: 200, top: 0, bottom: core.bottom },
-        { left: random() * 100, right: 150, top, bottom }]
-      actual.push({ height: bottom - top, core, ink, resolvedInk: true })
-      bounds.push({ height: bottom - top, core, lowerBoundGeometry: scoreUnpositionedCoreBound(core, { top, bottom }) })
-    }
-    const vertical = { minimum: unit, comfortable: unit * 1.5, maximum: unit * 2 }
-    const options = { pageHeight: 280 + random() * 500, margin: 5, gap: unit, headerGap: unit * 2 / 3, vertical }
-    const exact = prepareScorePagination(actual)(options)
-    const horizontalCost = random(), exactCost = horizontalCost + scorePageCost(exact.heights.length) + exact.verticalCost!
-    const minimumPages = scoreCorePageLowerBound(bounds, { ...options, directional: true })
-    for (const maximumCost of [exactCost, exactCost + .01, exactCost - .1, 0, Infinity]) {
-      const accepted = scoreCorePageCostCanWin(bounds, { ...options, directional: true, minimumPages,
-        maximumPages: exact.heights.length + 1, musicRows: actual.length, horizontalCost, maximumCost })
-      for (const maximumPages of [exact.heights.length, exact.heights.length + 1]) {
-        const planned = scoreCorePagePlanCanWin(bounds, { ...options, directional: true, minimumPages,
-          maximumPages, musicRows: actual.length, horizontalCost, maximumCost })
-        if (maximumCost >= exactCost) expect(planned).toBe(true)
-        if (!planned) expect(exactCost).toBeGreaterThan(maximumCost)
+  for (const compactSpacing of [false, true]) withScoreWidthCandidatePolicy({ compactSpacing }, () => {
+    let seed = 1039
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+    let rejected = 0
+    for (let trial = 0; trial < 100; trial++) {
+      const unit = notation === 'staff' ? 10 : 12
+      const core = { top: 0, bottom: unit * 4 }
+      const actual: ScorePageBlock[] = [], bounds: ScorePageBlock[] = []
+      for (let row = 0; row < 12; row++) {
+        const top = -random() * unit * 3, bottom = core.bottom + random() * unit * 3
+        const ink = [{ left: 0, right: 200, top: 0, bottom: core.bottom },
+          { left: random() * 100, right: 150, top, bottom }]
+        actual.push({ height: bottom - top, core, ink, resolvedInk: true })
+        bounds.push({ height: bottom - top, core, lowerBoundGeometry: scoreUnpositionedCoreBound(core, { top, bottom }) })
       }
-      if (maximumCost >= exactCost) expect(accepted).toBe(true)
-      if (!accepted) { expect(exactCost).toBeGreaterThan(maximumCost); rejected++ }
+      const vertical = { minimum: unit, comfortable: unit * 1.5, maximum: unit * 2 }
+      const options = { pageHeight: 280 + random() * 500, margin: 5, gap: unit, headerGap: unit * 2 / 3, vertical }
+      const exact = prepareScorePagination(actual)(options)
+      const horizontalCost = random(), exactCost = horizontalCost + scorePageCost(exact.heights.length) + exact.verticalCost!
+      const minimumPages = scoreCorePageLowerBound(bounds, { ...options, directional: true })
+      for (const maximumCost of [exactCost, exactCost + .01, exactCost - .1, 0, Infinity]) {
+        const accepted = scoreCorePageCostCanWin(bounds, { ...options, directional: true, minimumPages,
+          maximumPages: exact.heights.length + 1, musicRows: actual.length, horizontalCost, maximumCost })
+        for (const maximumPages of [exact.heights.length, exact.heights.length + 1]) {
+          const planned = scoreCorePagePlanCanWin(bounds, { ...options, directional: true, minimumPages,
+            maximumPages, musicRows: actual.length, horizontalCost, maximumCost })
+          if (maximumCost >= exactCost) expect(planned).toBe(true)
+          if (!planned) expect(exactCost).toBeGreaterThan(maximumCost)
+        }
+        if (maximumCost >= exactCost) expect(accepted).toBe(true)
+        if (!accepted) { expect(exactCost).toBeGreaterThan(maximumCost); rejected++ }
+      }
     }
-  }
-  expect(rejected).toBeGreaterThan(0)
+    expect(rejected).toBeGreaterThan(0)
+  })
 })
 
 it('retains page-per-row plans without a vertical penalty and floating-point ties', () => {
@@ -186,4 +189,21 @@ it('combines independent physical and unpositioned proofs without crossing their
     }
   }
   expect(strengthened).toBeGreaterThan(0)
+})
+
+it('uses the active compact cost target for captured geometry bounds without dropping geometric page proofs', () => {
+  const blocks = Array.from({ length: 5 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
+    ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }))
+  const options = { pageHeight: 100, margin: 0, gap: 1, headerGap: 1,
+    vertical: { minimum: 1, comfortable: 20, maximum: 30 }, minimumPages: 1, maximumPages: 1,
+    musicRows: blocks.length, horizontalCost: 0, maximumCost: 0 }
+  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
+  withScoreWidthCandidatePolicy({ compactSpacing: true }, () => {
+    expect(prepareScorePagination(blocks)(options).verticalCost).toBe(0)
+    expect(scoreCorePageCostCanWin(blocks, options)).toBe(true)
+    expect(scoreCorePagePlanCanWin(blocks, options)).toBe(true)
+    expect(scoreCorePageCostCanWin(blocks, { ...options, horizontalCost: .1 })).toBe(false)
+    expect(scoreCorePagePlanCanWin(blocks, { ...options, pageHeight: 45 })).toBe(false)
+  })
+  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
 })
