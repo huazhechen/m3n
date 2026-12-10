@@ -67,11 +67,12 @@ it('normalizes linear page tails to 0–1 per page and sums them without a coeff
   expect(scoreBottomWhitespace([100], Infinity, 20)).toBe(0)
 })
 
-it.each(['numbered', 'staff'] as const)('accepts compact hard minima and preserves geometry and stretch anchors (%s)', notation => {
+it.each(['numbered', 'staff'] as const)('scores each mode comfort band and preserves geometry and stretch anchors (%s)', notation => {
   const vertical = scoreVerticalSpacing(notation)
   for (const compact of [false, true]) withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
     const comfort = scoreHorizontalComfort(notation)
-    const minimum = compact ? notation === 'staff' ? 6 : 8 : notation === 'staff' ? 18 : 16
+    const minimum = compact ? notation === 'staff' ? 6 : 8 : notation === 'staff' ? 18 : 12
+    const acceptsHardMinimum = compact && notation === 'staff'
     const maximum = notation === 'staff' ? 27 : 24
     expect(comfort.minimum).toBe(minimum)
     expect(comfort.maximum).toBe(maximum)
@@ -79,12 +80,12 @@ it.each(['numbered', 'staff'] as const)('accepts compact hard minima and preserv
     const cost = (gap: number) => scoreNumberedSpacing([gap], comfort.reference, comfort.tight, [gap], comfort)
     expect(cost(minimum).spacingCost).toBe(0)
     expect(cost(maximum).spacingCost).toBe(0)
-    expect(cost(comfort.tight).spacingCrampedCost).toBe(compact ? 0 : 1)
-    expect(cost((minimum + comfort.tight) / 2).spacingCrampedCost).toBeCloseTo(compact ? 0 : .25)
+    expect(cost(comfort.tight).spacingCrampedCost).toBe(acceptsHardMinimum ? 0 : 1)
+    expect(cost((minimum + comfort.tight) / 2).spacingCrampedCost).toBeCloseTo(acceptsHardMinimum ? 0 : .25)
     expect(cost(maximum * 2).spacingExpandedCost).toBe(.25)
     expect(cost(maximum * 3).spacingExpandedCost).toBe(1)
     expect(cost(maximum * 5).spacingExpandedCost).toBe(4)
-    expect(cost(0).spacingCrampedCost).toBe(compact ? 0 : (minimum / (minimum - comfort.tight)) ** 2)
+    expect(cost(0).spacingCrampedCost).toBe(acceptsHardMinimum ? 0 : (minimum / (minimum - comfort.tight)) ** 2)
     expect(scoreVerticalCost(vertical.minimum, vertical)).toBe(compact ? 0 : .25)
   })
 })

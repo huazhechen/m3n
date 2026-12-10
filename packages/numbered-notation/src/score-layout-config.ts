@@ -51,8 +51,9 @@ const numbered = {
   lyric: lyrics.fontSize,
 
   // 三档最小净空；时值与组内比例由横向引擎换算。
-  minimumNoteGap: numberedMusic / 3,
-  noteGapCandidates: [numberedMusic / 3, numberedMusic / 2, numberedMusic * 2 / 3] as readonly number[],
+  minimumNoteGap: numberedMusic / 4,
+  noteGapCandidates: [numberedMusic / 4, numberedMusic / 2, numberedMusic * 3 / 4] as readonly number[],
+  horizontalComfort: { minimum: numberedMusic / 2, compactMinimum: numberedMusic / 3, maximum: numberedMusic },
   // 标题换行行高随对应文字字号。
   titleLineHeight: typography.title,
   subtitleLineHeight: typography.subtitle,

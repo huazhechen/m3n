@@ -136,7 +136,7 @@ describe('native musical arc geometry', () => {
   it('gives a long outgoing span its apex and a short closing span only its tail', () => {
     const layout = layoutNativeScore(parseM3NDocument(
       '{4/4}\nN: {lg}1 2 3 4 | 5 6 7 1e | {br}2e (3e){/} (4e) 5e 6e |||',
-    ), { width: 320, paged: false, pageMargin: 0 })
+    ), { width: 320, paged: false, pageMargin: 0, minimumNoteGap: 8 })
     expect(layout.systems).toHaveLength(2)
     const slur = layout.relations.find(relation => relation.kind === 'slur')!
     const opening = nativeArcGeometry(slur, layout.systems[0]!)

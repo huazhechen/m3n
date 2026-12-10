@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest'
 import { A4_CONTENT_WIDTH_MM } from '@m3n/notation'
 import { scoreLayoutConfig } from './score-layout-config.js'
-import { scoreVerticalSpacing, scoreVerticalCost, scoreRhythmicGapWeight } from './layout/policy.js'
+import { scoreVerticalSpacing, scoreVerticalCost, scoreRhythmicGapWeight, scoreReadingLayout } from './layout/policy.js'
+
+it('keeps music and lyric floors paired while both reading modes compare the same two tiers', () => {
+  for (const compact of [false, true]) {
+    expect(scoreReadingLayout(compact).spacingTiers.numbered).toEqual([{ noteGap: 6, lyricGap: 2 }, { noteGap: 18, lyricGap: 4 }])
+    expect(scoreReadingLayout(compact).spacingTiers.staff).toEqual([{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }])
+  }
+})
 
 it('preserves the configured staff space and physical print readability', () => {
   const staffHeight = scoreLayoutConfig.staff.music

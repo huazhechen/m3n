@@ -41,7 +41,7 @@ describe('native dense-measure wrapping', () => {
 
   it('keeps a following short bar out of the last dense-bar fragment', () => {
     const source = `{10/4}\nN: (${Array(20).fill('1').join(' ')}) | {1/4} 2 |||`
-    const layout = layoutNativeScore(parseM3NDocument(source), { width: 320, paged: false })
+    const layout = layoutNativeScore(parseM3NDocument(source), { width: 320, paged: false, minimumNoteGap: 8 })
     expect(layout.systems).toHaveLength(3)
     expect(layout.systems.map(system => system.measures.map(measure => measure.index + 1))).toEqual([[1], [1], [2]])
   })

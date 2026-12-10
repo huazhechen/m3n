@@ -29,10 +29,15 @@ export function scoreReadingLayout(compact: boolean) {
 }
 
 /** Physical comfort uses the same exact band in scoring and ending geometry.
- * Compact accepts the tight-tier minimum without a crowding penalty. */
+ * Numbered comfort is independent of the two hard spacing tiers. */
 export function scoreHorizontalComfort(notation: 'numbered' | 'staff' = 'numbered') {
   const config = scoreLayoutConfig[notation], scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
   const tight = config.noteGapCandidates[0]! * scale, reference = config.noteGapCandidates.at(-1)! * scale
+  if (notation === 'numbered') {
+    const comfort = scoreLayoutConfig.numbered.horizontalComfort
+    return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? comfort.compactMinimum : comfort.minimum,
+      maximum: comfort.maximum }
+  }
   return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? tight : reference,
     maximum: reference * 1.5 }
 }

@@ -22,7 +22,7 @@ it.each(scoreReadingLayout(true).spacingTiers.numbered)('reserves the tier lyric
   const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer })
   // Final engraving uses canonical tight music spacing, independently of the
   // tier that proposed the partition. The lyric floor remains a hard limit.
-  const options = { minimumNoteGap: 8, minimumLyricGap: tier.lyricGap }
+  const options = { minimumNoteGap: 6, minimumLyricGap: tier.lyricGap }
   measureNativeHorizontal(projection.measures, options)
   const width = nativeHorizontalSpacing(projection.measures, options).minimumWidth
   placeNativeHorizontal(projection.measures, options, 0, width)
@@ -41,7 +41,7 @@ it.each(scoreReadingLayout(true).spacingTiers.numbered)('retains the tier lyric 
   const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春风花开春风花开')
   const layout = layoutNativeScore(score, { width: 640, pageMargin: 0, paged: true, textMeasurer: measurer,
     spacingTiers: [tier] })
-  expect(layout.options.minimumNoteGap).toBe(8)
+  expect(layout.options.minimumNoteGap).toBe(6)
   expect(layout.options.minimumLyricGap).toBe(tier.lyricGap)
 })
 

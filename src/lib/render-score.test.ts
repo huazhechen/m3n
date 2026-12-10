@@ -140,7 +140,7 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     expect(selected).toBe(compactLayout ? 710 : 540)
     if (notationMode === 'movable') {
       expect(numberedQuality.mock.calls).toHaveLength(compactLayout ? 19 : 11)
-      expect(numberedQuality.mock.calls.every(([, settings]) => JSON.stringify(settings.spacingTiers) === JSON.stringify([{ noteGap: 8, lyricGap: 2 }, { noteGap: 16, lyricGap: 4 }]))).toBe(true)
+      expect(numberedQuality.mock.calls.every(([, settings]) => JSON.stringify(settings.spacingTiers) === JSON.stringify([{ noteGap: 6, lyricGap: 2 }, { noteGap: 18, lyricGap: 4 }]))).toBe(true)
     } else {
       expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
@@ -173,7 +173,7 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     expect(scoreWidthPolicyState()).toEqual(prior)
     await renderScoreImage(score, settingsForOutput, new AbortController().signal)
     const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
-    expect(settings).toMatchObject({ width: settingsForOutput.width, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 8, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 16, lyricGap: 4 }] })
+    expect(settings).toMatchObject({ width: settingsForOutput.width, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 6, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 18, lyricGap: 4 }] })
     const { compactSpacing, pageCostWeight, fontCostRange } = scoreReadingLayout(compactLayout)
     expect(policies).toEqual([expect.objectContaining({ compactSpacing, pageCostWeight, fontCostRange }), expect.objectContaining({ compactSpacing, pageCostWeight, fontCostRange })])
     expect(scoreWidthPolicyState()).toEqual(prior)

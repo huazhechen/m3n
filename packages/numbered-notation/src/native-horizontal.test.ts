@@ -93,7 +93,7 @@ describe('native spacing and measured note envelopes', () => {
         expect(opening.minimumEnd! - opening.minimumStart!).toBeCloseTo(152.22542352499693, 5);
         expect(result.systems.map(system => system.measures.length)).toEqual([6, 5]);
     });
-    it.each([[8, 0], [12, 2], [16, 4]])('uses lyric pair gaps instead of accumulating music clearance at tier %s', (minimumNoteGap, pairGap) => {
+    it.each([[6, 0], [12, 2], [18, 4]])('uses lyric pair gaps instead of accumulating music clearance at tier %s', (minimumNoteGap, pairGap) => {
         const textMeasurer: TextMeasurer = { measureText(text, style) {
                 return { w: text === '0' ? 11.154 : [...text].length * 20, h: style.fontSize, baseline: style.fontSize * 0.8 };
             } };
@@ -187,8 +187,8 @@ it('measures physical clearance independently of tiers with a constant bar gap, 
 it('keeps width-ranking row costs on full-width rows', () => {
   const result = layout('{4/4}\nN: 1 2 3 4 | {br} 5 6 7 1e |||', 600)
   expect(result.systems).toHaveLength(2)
-  result.systems[0]!.fullWidthRhythmicGaps = [8]
-  result.systems[1]!.fullWidthRhythmicGaps = [16, 20, 24]
+  result.systems[0]!.fullWidthRhythmicGaps = [6]
+  result.systems[1]!.fullWidthRhythmicGaps = [12, 18, 24]
   for (const system of result.systems) system.fullWidthRhythmicGap = 18
   const quality = nativeLayoutQuality(result)
   expect(quality.spacingCrampedCost).toBeCloseTo(.5)

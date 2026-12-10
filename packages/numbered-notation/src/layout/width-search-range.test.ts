@@ -93,7 +93,7 @@ it.each([undefined, 8, 64])('keeps shared font scoring, scoped comfort and pruni
     const run = (prune: boolean) => selectBestWidth(async (width, policy) => {
       await Promise.resolve()
       return withScoreWidthCandidatePolicy(policy, () => {
-        expect(scoreHorizontalComfort().minimum).toBe(compact ? 8 : 16)
+        expect(scoreHorizontalComfort().minimum).toBe(compact ? 8 : 12)
         return { width, rows: 8, pageCount: 1, outside: [], overlaps: [],
         totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) } })
     }, { widthRange, pageCostWeight, fontCostRange, compactSpacing, prune, candidatePolicy: exactScoreWidthPolicy,
@@ -102,7 +102,7 @@ it.each([undefined, 8, 64])('keeps shared font scoring, scoped comfort and pruni
         complete: async completionPolicy => {
           await Promise.resolve()
           return withScoreWidthCandidatePolicy(completionPolicy, () => {
-            expect(scoreHorizontalComfort().minimum).toBe(compact ? 8 : 16)
+            expect(scoreHorizontalComfort().minimum).toBe(compact ? 8 : 12)
             return { width, rows: 8, pageCount: 1, outside: [], overlaps: [],
             totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) } })
         },

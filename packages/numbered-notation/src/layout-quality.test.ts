@@ -28,7 +28,7 @@ it('keeps stretch in the break diagnostics without defining the final spacing co
 
 it('has zero crowding and expansion cost in the comfort band while retaining uniformity', async () => {
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
-  for (const gaps of [[16], [24], [16, 20, 24], [16, 16, 24, 24]]) {
+  for (const gaps of [[18], [27], [18, 22, 27], [18, 18, 27, 27]]) {
     expect(cost(gaps).spacingCrampedCost).toBe(0)
     expect(cost(gaps).spacingExpandedCost).toBe(0)
     expect(cost(gaps).spacingCost).toBe(cost(gaps).spacingUnevenCost)
@@ -38,7 +38,8 @@ it('has zero crowding and expansion cost in the comfort band while retaining uni
 })
 
 it('scores individual gaps before averaging and includes comfortable gaps in the denominator', async () => {
-  const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
+  const { scoreNumberedSpacing } = await import('./layout/quality.js')
+  const cost = (gaps: number[]) => scoreNumberedSpacing(gaps, 16, 8)
   // Their mean is comfortable, but neither interval is.
   expect(cost([8, 40]).meanRhythmicGap).toBe(24)
   expect(cost([8, 40]).spacingCrampedCost).toBeCloseTo(1 / 2)
@@ -73,11 +74,11 @@ it('uses normalized variance without an extra worst-row penalty', async () => {
 
 it('uses the same comfort rules at each notation scale and both endpoints', async () => {
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
-  expect(cost([16, 24]).spacingCrampedCost + cost([16, 24]).spacingExpandedCost).toBe(0)
-  expect(cost([15.99]).spacingCrampedCost).toBeGreaterThan(0)
-  expect(cost([24.01]).spacingExpandedCost).toBeGreaterThan(0)
-  expect(cost([8.4, 10.5, 12.6], 8.4).spacingCost).toBeCloseTo(cost([16, 20, 24]).spacingCost)
-  expect(cost([6, 48]).spacingCost).toBeCloseTo(cost([3.15, 25.2], 8.4).spacingCost)
+  expect(cost([18, 27]).spacingCrampedCost + cost([18, 27]).spacingExpandedCost).toBe(0)
+  expect(cost([17.99]).spacingCrampedCost).toBeGreaterThan(0)
+  expect(cost([27.01]).spacingExpandedCost).toBeGreaterThan(0)
+  expect(cost([8.4, 10.5, 12.6], 8.4).spacingCost).toBeCloseTo(cost([16, 20, 24], 16).spacingCost)
+  expect(cost([6, 48], 16).spacingCost).toBeCloseTo(cost([3.15, 25.2], 8.4).spacingCost)
   expect(cost([16, 20], 16, 4).spacingCost).toBe(cost([16, 20], 16, 4).spacingUnevenCost)
 })
 

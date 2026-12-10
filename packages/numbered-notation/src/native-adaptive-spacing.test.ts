@@ -34,21 +34,21 @@ it.each(rowReuseSources)('preserves full numbered engraving when cross-tier row 
   } finally { get.mockRestore(); set.mockRestore(); plan.mockRestore() }
   if (!source.includes('{lg}') && !source.includes('{cresc}') && !source.includes('{inst}')) {
     expect((timings.numericRowCacheHits ?? 0) + (timings.equivalentPlanHits ?? 0)).toBeGreaterThan(0)
-    expect(cached.breakSpacing).toBe(16)
+    expect(cached.breakSpacing).toBe(18)
   }
 })
 
 it('reuses an unchanged row even when the remaining tier partitions differ', () => {
   const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12))
   const options = { width: 528, pageMargin: 0, paged: true }, timings: Record<string, number> = {}
-  const counts = [8, 12, 16].map(minimumNoteGap => layoutNativeScore(document,
-    { ...options, minimumNoteGap, lineDensityTarget: minimumNoteGap === 16 ? .5 : 2/3 }).systems.length)
+  const counts = [6, 12, 18].map(minimumNoteGap => layoutNativeScore(document,
+    { ...options, minimumNoteGap, lineDensityTarget: minimumNoteGap === 18 ? .5 : 2/3 }).systems.length)
   expect(new Set(counts).size).toBeGreaterThan(1)
   layoutNativeScore(document, options, timings)
   expect((timings.numericRowCacheHits ?? 0) + (timings.equivalentPlanHits ?? 0)).toBeGreaterThan(0)
 })
 
-describe('tight 8px and loose 16px note spacing', () => {
+describe('tight 6px and loose 18px note spacing', () => {
   const options = { width: 320, pageMargin: 0, paged: true }
   const rows = (layout: ReturnType<typeof layoutNativeScore>) => layout.systems.map(system =>
     system.measures.map(measure => measure.columns.map(column => column.glyphs.map(glyph => [glyph.id, glyph.x]))))
@@ -57,7 +57,7 @@ describe('tight 8px and loose 16px note spacing', () => {
     const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16))
     const before = structuredClone(document), timings: Record<string, number> = {}
     const automatic = layoutNativeScore(document, { ...options, width: 540 }, timings)
-    expect([8, 12, 16]).toContain(automatic.options.minimumNoteGap)
+    expect([6, 12, 18]).toContain(automatic.options.minimumNoteGap)
     expect(timings.lineBreakTrials).toBe(3)
     expect(document).toEqual(before)
   })
@@ -66,7 +66,7 @@ describe('tight 8px and loose 16px note spacing', () => {
     const document = parseM3NDocument('{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(31))
     const settings = { ...options, width: 540 }
     const automatic = layoutNativeScore(document, settings)
-    expect([8, 12, 16]).toContain(automatic.options.minimumNoteGap)
+    expect([6, 12, 18]).toContain(automatic.options.minimumNoteGap)
     const continuous = layoutNativeScore(document, { ...settings, paged: false })
     expect(rows(layoutNativeScore(document, { ...settings, paged: false, coreGap: 32 }))).toEqual(rows(continuous))
     const prepared = new PreparedNumberedNotationScore(document, settings)
@@ -100,7 +100,7 @@ it.each([{width:480}, {width:640}, {width:720}])('isolates projection state betw
 
 it('engraves identical forced partitions independently of their proposing tier', () => {
   const document = parseM3NDocument('{4/4}\nN: {inst}1 2 3 4{/} |{br} {lg}5 6 7 1e |{br} 2e 3e 4e 5e{/} |||\nL: 春夏秋冬山川天地春夏秋冬\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ |')
-  const candidates = [8, 12, 16].map(lineBreakMinimumNoteGap => layoutNativeScore(document,
+  const candidates = [6, 12, 18].map(lineBreakMinimumNoteGap => layoutNativeScore(document,
     { width: 720, pageMargin: 0, paged: true, lineBreakMinimumNoteGap }))
   const reference = normalizedSvg(renderNativePages(candidates[0]!))
   for (const candidate of candidates.slice(1)) expect(normalizedSvg(renderNativePages(candidate))).toEqual(reference)
@@ -108,7 +108,7 @@ it('engraves identical forced partitions independently of their proposing tier',
   const selected = layoutNativeScore(document, { width: 720, pageMargin: 0, paged: true }, timings)
   expect(timings.lineBreakTrials).toBe(3)
   expect(timings.completedLayoutTrials).toBe(1)
-  expect(selected.breakSpacing).toBe(16)
+  expect(selected.breakSpacing).toBe(18)
 })
 
 
