@@ -92,8 +92,8 @@ test('legacy library path falls back to the root and editor exposes a single gui
   await expect(page.locator('.editor-container .diagnostics')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '更多', exact: true })).toHaveCount(0)
   await expect(page.locator('.top-nav').getByRole('link', { name: '指南', exact: true })).toHaveCount(1)
-  await page.getByRole('link', { name: '指南', exact: true }).click()
-  await expect(page).toHaveURL(/\/editor\/docs(?:#.*)?$/)
+  await checkPendingPage(page, { module: 'DocumentationPage', path: '/editor/docs', ready: '.book-layout', header: 'documentation' },
+    () => page.getByRole('link', { name: '指南', exact: true }).click())
   await waitForMount(page, '.book-layout')
   await expect(page.locator('.book-layout')).toBeVisible()
   await page.locator('.brand-mark').click()
@@ -102,9 +102,9 @@ test('legacy library path falls back to the root and editor exposes a single gui
 })
 
 // Every header kind is checked while its actual lazy module is held, inside
-// navigation flows that already visit it. Documentation shares the editor header.
+// navigation flows that already visit it. Documentation has its own notation controls.
 async function checkPendingPage(page: Page, destination: {
-  module: string; path: string; ready: string; header: 'library' | 'tool' | 'reader' | 'editor'
+  module: string; path: string; ready: string; header: 'library' | 'tool' | 'reader' | 'editor' | 'documentation'
 }, navigate: () => Promise<unknown>) {
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })

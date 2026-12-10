@@ -8,7 +8,7 @@ const siteName = '谱间'
 
 
 
-export type PageHeader = 'library' | 'works' | 'reader' | 'work-reader' | 'editor' | 'tool'
+export type PageHeader = 'library' | 'works' | 'reader' | 'work-reader' | 'editor' | 'documentation' | 'tool'
 export const PageHeaderContext = createContext<PageHeader>('library')
 
 export function isReaderHeader(page: PageHeader) {
@@ -83,7 +83,7 @@ export function TopNav({ actions }: { actions?: ReactNode }) {
   const page = useContext(PageHeaderContext)
   const hasMore = page === 'library' || page === 'works'
   return (
-    <header className={`top-nav${isReaderHeader(page) || page === 'editor' ? ' reader-top-nav' : ''}`}>
+    <header className={`top-nav${isReaderHeader(page) || page === 'editor' || page === 'documentation' ? ' reader-top-nav' : ''}`}>
       <NavLink to="/" className="brand-mark" aria-label={siteName}>
         <img src={brandIconUrl} width="28" height="28" alt="" aria-hidden="true" />
         {page === 'library' ? <h1 className="brand-library-title">{siteName}</h1>

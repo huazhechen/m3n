@@ -15,7 +15,7 @@ const metronome = loadablePage(() => import('./pages/MetronomePage').then(module
 export const routes = [
   { path: '/', header: 'library' as const, element: createElement(scores.Page), preload: scores.preload },
   { path: '/editor/:scoreId?', header: 'editor' as const, element: createElement(editor.Page), preload: editor.preload },
-  { path: '/editor/docs', header: 'editor' as const, element: createElement(documentation.Page), preload: documentation.preload },
+  { path: '/editor/docs', header: 'documentation' as const, element: createElement(documentation.Page), preload: documentation.preload },
   { path: '/tools/scales', header: 'tool' as const, element: createElement(scales.Page), preload: scales.preload },
   { path: '/tools/metronome', header: 'tool' as const, element: createElement(metronome.Page), preload: metronome.preload },
   { path: '/:slug', header: 'reader' as const, element: createElement(reader.Page), preload: reader.preload },

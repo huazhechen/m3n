@@ -5,13 +5,14 @@ import remarkGfm from 'remark-gfm'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { documentSections, flattenDocumentSections, slugify, type DocumentSection } from '../lib/docs-navigation'
 import { escapeTableCodePipes } from '../lib/markdown-table'
-import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
+import type { NotationMode } from '../lib/renderer-settings'
 import { prepareDocumentPrint } from '../lib/document-print'
 import { NotationEditor } from './NotationEditor'
 import { NavActionIcon } from './TopNav'
 
 type MarkdownBookProps = {
   source: string
+  notationMode: NotationMode
 }
 
 function TocSection({ section, activeHeadingId, onSelect }: {
@@ -21,13 +22,15 @@ function TocSection({ section, activeHeadingId, onSelect }: {
 }) {
   const active = flattenDocumentSections([section]).some(heading => heading.id === activeHeadingId)
   const hasChildren = section.children.length > 0
+  const [selected, setSelected] = useState(false)
+  const expanded = active || selected
   return <section className={`toc-section ${active ? 'active' : ''}`}>
     <button type="button" className={hasChildren ? 'toc-section-heading' : `toc-leaf ${active ? 'active' : ''}`}
       aria-current={section.id === activeHeadingId ? 'location' : undefined}
-      aria-expanded={hasChildren ? active : undefined} onClick={() => onSelect(section.id)}>
+      aria-expanded={hasChildren ? expanded : undefined} onClick={() => { setSelected(true); onSelect(section.id) }}>
       {section.title}
     </button>
-    {active && hasChildren && <div className="toc-subsections">
+    {expanded && hasChildren && <div className="toc-subsections">
       {section.children.map(child => <TocSection key={child.id} section={child} activeHeadingId={activeHeadingId} onSelect={onSelect} />)}
     </div>}
   </section>
@@ -35,12 +38,7 @@ function TocSection({ section, activeHeadingId, onSelect }: {
 
 const DocumentScoreWidth = createContext(800)
 const DocumentCornerPlayback = createContext(false)
-const DocumentNotation = createContext<{ mode: NotationMode; onChange: (mode: NotationMode) => void }>({ mode: 'movable', onChange: () => {} })
-
-function MarkdownTitle(props: ComponentPropsWithoutRef<'h1'>) {
-  const { mode: selected, onChange } = useContext(DocumentNotation)
-  return <div className="document-title-row"><h1 {...props} /><div className="document-notation-selector" role="group" aria-label="文档示例谱式">{NOTATION_MODES.map(mode => <button key={mode.value} type="button" aria-pressed={selected === mode.value} onClick={() => onChange(mode.value)}>{mode.label}</button>)}</div></div>
-}
+const DocumentNotation = createContext<NotationMode>('movable')
 
 function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }: {
   source: string; notationMode: NotationMode; cornerPlayback: boolean; previewWidth: number
@@ -91,7 +89,7 @@ function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }:
 function MarkdownCode(props: ComponentPropsWithoutRef<'code'>) {
   const previewWidth = useContext(DocumentScoreWidth)
   const cornerPlayback = useContext(DocumentCornerPlayback)
-  const { mode: notationMode } = useContext(DocumentNotation)
+  const notationMode = useContext(DocumentNotation)
   const className = props.className ?? ''
   const value = String(props.children ?? '').replace(/\n$/, '')
   if (className.includes('language-m3n')) {
@@ -109,7 +107,7 @@ function isCodeChild(node: ReactNode, language: string) {
   return child.props.className?.includes(`language-${language}`) ?? false
 }
 
-export function MarkdownBook({ source }: MarkdownBookProps) {
+export function MarkdownBook({ source, notationMode }: MarkdownBookProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const [isTocOpen, setIsTocOpen] = useState(false)
@@ -119,18 +117,6 @@ export function MarkdownBook({ source }: MarkdownBookProps) {
   const activeHeadingIdRef = useRef('')
   const articleRef = useRef<HTMLElement>(null)
   const [scoreWidth, setScoreWidth] = useState(800)
-  const [notationMode, setNotationMode] = useState<NotationMode>(() => {
-    try {
-      const mode = localStorage.getItem('m3n:document-notation-mode')
-      return mode === 'staff' || mode === 'fixed' ? mode : 'movable'
-    }
-    catch { return 'movable' }
-  })
-  const changeNotationMode = useCallback((mode: NotationMode) => {
-    setNotationMode(mode)
-    try { localStorage.setItem('m3n:document-notation-mode', mode) } catch { /* Storage is optional. */ }
-  }, [])
-  const notationSettings = useMemo(() => ({ mode: notationMode, onChange: changeNotationMode }), [notationMode, changeNotationMode])
   useEffect(() => {
     const article = articleRef.current
     if (!article) return
@@ -250,7 +236,6 @@ export function MarkdownBook({ source }: MarkdownBookProps) {
   }, [location.pathname, location.search, navigate])
 
   const markdownComponents = useMemo(() => ({
-    h1: MarkdownTitle,
     ...Object.fromEntries((['h2', 'h3', 'h4', 'h5', 'h6'] as const).map(tag => [tag, (props: ComponentPropsWithoutRef<'h2'>) => {
       const title = String(props.children ?? '')
       const heading = headings.find(candidate => candidate.title === title)
@@ -296,7 +281,7 @@ export function MarkdownBook({ source }: MarkdownBookProps) {
         </nav>
       </aside>
       <article ref={articleRef} className="markdown-panel">
-          <DocumentNotation.Provider value={notationSettings}>
+          <DocumentNotation.Provider value={notationMode}>
           <DocumentScoreWidth.Provider value={scoreWidth}>
           <DocumentCornerPlayback.Provider value={true}>
           <ReactMarkdown

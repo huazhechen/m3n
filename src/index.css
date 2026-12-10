@@ -1262,23 +1262,26 @@ a.action-button {
 
 .book-layout {
   display: grid;
-  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(200px, 230px) minmax(0, 780px);
+  gap: 28px;
   align-items: start;
-  margin-top: 18px;
+  max-width: 1038px;
+  margin: 18px auto 0;
 }
 
 .book-toc {
   position: sticky;
-  top: max(18px, var(--ui-safe-top));
-  max-height: calc(100dvh - max(18px, var(--ui-safe-top)) - max(18px, var(--ui-safe-bottom)));
+  top: calc(var(--ui-safe-top) + 60px);
+  max-height: calc(100dvh - var(--ui-safe-top) - var(--ui-safe-bottom) - 84px);
   overflow: auto;
-  padding: 16px;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .doc-toc-toggle {
   display: none;
-  background: rgb(217 95 42 / 82%);
+  background: #176e6e;
 }
 
 .toc-tree {
@@ -1296,34 +1299,36 @@ a.action-button {
   display: grid;
   gap: 4px;
   width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
+.book-toc button:focus-visible { outline: 2px solid #176e6e; outline-offset: -2px; }
+@media (pointer: coarse) { .book-toc button { min-height: 44px; } }
 
 .toc-root {
-  padding: 10px;
+  padding: 8px;
 }
 
-.toc-root:hover {
-  border-color: #2f6f73;
-}
+.toc-root:hover { background: #edf3f0; }
 
 .toc-group.active .toc-root {
-  border-color: #2f6f73;
   color: #174f54;
 }
 
 .toc-root span {
   color: #697276;
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 
 .toc-children {
   display: grid;
-  gap: 4px;
-  border-left: 1px solid #d9dbd4;
-  margin-left: 10px;
-  padding-left: 10px;
+  gap: 2px;
 }
 
 .toc-section {
@@ -1335,53 +1340,62 @@ a.action-button {
   border-color: transparent;
   background: transparent;
   color: #42494c;
-  font-size: 0.94rem;
-  padding: 7px 8px;
+  font-size: inherit;
+  padding: 8px;
 }
 
-.toc-section-heading:hover {
-  border-color: #cfd3ca;
-  background: #ffffff;
-}
+.toc-section-heading:hover { background: #edf3f0; }
 
 .toc-section.active > .toc-section-heading {
-  border-color: #2f6f73;
-  background: #eef7f6;
   color: #174f54;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .toc-subsections {
   display: grid;
-  gap: 4px;
-  border-left: 1px solid #d9dbd4;
-  margin-left: 10px;
-  padding-left: 10px;
+  gap: 2px;
+  margin-left: 8px;
+  padding-left: 8px;
 }
 
 .toc-leaf {
   border-color: transparent;
   background: transparent;
   color: #42494c;
-  font-size: 0.92rem;
-  padding: 6px 8px;
+  font-size: inherit;
+  padding: 8px;
 }
 
-.toc-leaf:hover {
-  border-color: #cfd3ca;
-  background: #ffffff;
-}
+.toc-leaf:hover { background: #edf3f0; }
 
-.toc-leaf.active {
-  border-color: #2f6f73;
-  background: #eef7f6;
+.book-toc button[aria-current="location"] {
+  background: #e8f2f0;
   color: #174f54;
-  font-weight: 700;
+  box-shadow: inset 3px 0 #176e6e;
+  font-weight: 600;
 }
 
 .markdown-panel {
-  padding: 28px;
+  min-width: 0;
+  padding: 24px 16px;
   overflow: hidden;
+}
+.documentation-page .markdown-panel { font-size: 16px; line-height: 1.75; }
+.documentation-page .markdown-panel h1 { margin: 0 0 .9em; font-size: 1.9em; line-height: 1.25; }
+.documentation-page .markdown-panel h2 { margin: 2em 0 .7em; font-size: 1.45em; line-height: 1.35; }
+.documentation-page .markdown-panel h3 { margin: 1.7em 0 .6em; font-size: 1.18em; line-height: 1.4; }
+.documentation-page .markdown-panel h4 { margin: 1.5em 0 .6em; font-size: 1.05em; line-height: 1.45; }
+.documentation-page .markdown-panel p { margin: 0 0 1em; }
+.documentation-page .markdown-panel :is(ul, ol) { margin: .75em 0 1.25em; padding-inline-start: 1.5em; }
+.documentation-page .markdown-panel li + li { margin-top: .35em; }
+.documentation-page .markdown-panel a { color: #176e6e; text-underline-offset: 3px; }
+.documentation-page .markdown-panel :not(pre) > code { border: 0; background: #edf3f0; font-weight: 500; }
+.documentation-page .markdown-panel table { font-size: 14px; line-height: 1.6; }
+.documentation-page .embedded-editor .cm-editor { font-size: 14px; line-height: 1.6; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .documentation-page > .top-nav { width: min(1038px, var(--ui-header-width)); }
+  .documentation-page .markdown-panel { padding: 32px; font-size: 17px; }
+  .documentation-page .book-toc { border: 0; background: transparent; }
 }
 
 .markdown-panel :is(h2, h3, h4, h5, h6) {
@@ -1458,7 +1472,7 @@ a.action-button {
 
 .doc-toc-toggle svg { display: block; width: var(--ui-icon-size); height: var(--ui-icon-size); }
 
-@media (max-width: 720px), (pointer: coarse) and (hover: none) {
+@media (max-width: 1023px), (pointer: coarse) and (hover: none) {
   .book-layout {
     display: block;
     margin-top: 0;
@@ -1467,6 +1481,7 @@ a.action-button {
   .book-toc {
     display: none;
     position: fixed;
+    top: auto;
     right: 16px;
     bottom: calc(max(16px, var(--ui-safe-bottom)) + 56px);
     z-index: 20;
@@ -1847,13 +1862,11 @@ main.score-reader-page:not([data-reader-immersive]) {
   .score-example-playback svg { width: 18px; height: 18px; }
 }
 
-.document-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 1em; }
-.markdown-panel .document-title-row h1 { margin: 0; }
-.document-notation-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 0 0 200px; gap: 2px; padding: 2px; border-radius: 4px; background: #edf2ee; }
-.document-notation-selector button { min-height: 32px; padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: #285b5c; font: inherit; font-size: .9em; cursor: pointer; white-space: nowrap; }
+.document-notation-selector { display: flex; flex: 0 0 auto; gap: 2px; padding: 0; border-radius: 5px; background: #edf2ee; }
+.document-notation-selector button { min-width: 44px; min-height: 32px; padding: 2px 8px; border: 0; border-radius: 4px; background: transparent; color: #285b5c; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .document-notation-selector button[aria-pressed="true"] { background: #176e6e; color: #fff; }
 .document-notation-selector button:focus-visible { outline: 2px solid #176e6e; outline-offset: 1px; }
-@media (pointer: coarse) { .document-notation-selector button { min-height: 36px; } }
+@media (pointer: coarse) { .document-notation-selector button { min-height: 44px; } }
 
 .score-card-content {
   display: flex;
