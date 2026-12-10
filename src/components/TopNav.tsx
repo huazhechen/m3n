@@ -16,7 +16,11 @@ export function isReaderHeader(page: PageHeader) {
 }
 
 export function NavActionIcon({ action }: { action: keyof typeof navActions }) {
-  return <svg className={action === 'loading' ? 'nav-loading-icon' : undefined} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={navActions[action].path} /></svg>
+  const icon = navActions[action]
+  return <svg className={action === 'loading' ? 'nav-loading-icon' : undefined} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={icon.path} />
+    {'filledCircles' in icon && icon.filledCircles.map((circle, index) => <circle key={index} {...circle} fill="currentColor" stroke="none" />)}
+  </svg>
 }
 
 export function NavActionContent({ action }: { action: keyof typeof navActions }) {
