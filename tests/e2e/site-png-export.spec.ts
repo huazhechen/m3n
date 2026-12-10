@@ -29,7 +29,6 @@ test('mobile PNG keeps text pixels and system fonts in a continuous score', asyn
   })
   await page.evaluate(() => document.fonts.ready)
   const expectedText = await capturePngTextRegions(page, ['中文验证', '春', '1'])
-  await page.getByRole('button', { name: '更多', exact: true }).click()
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
   const download = await downloading

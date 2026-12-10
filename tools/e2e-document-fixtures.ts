@@ -23,14 +23,13 @@ export function e2eDocumentFixtures(): Plugin {
     },
     // Keep real HTTP loading and decompression, with a small synthetic catalog.
     // Unlike context-wide request interception, this preserves browser caching.
-    // The editor's default route ID also resolves to a synthetic score.
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
         const catalogAsset = bundle['score-catalog.json']
         if (!catalogAsset || catalogAsset.type !== 'asset') throw new Error('Missing E2E catalog')
         const source = '{title="目录读取测试"}{4/4}\nN: 1 2 3 4 |||'
-        const entries = [['catalog-probe', 'catalog-probe.m3n'], ['huan_le_song_01', 'editor-default.m3n']] as const
+        const entries = [['catalog-probe', 'catalog-probe.m3n']] as const
         const data = compressedSources(Object.fromEntries(entries.map(([, path]) => [path, source])))
         const hash = createHash('sha256').update(data).digest('hex').slice(0, 16)
         const fileName = `assets/${hash}-scores.json.gz`

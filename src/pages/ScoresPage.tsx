@@ -45,6 +45,7 @@ function localCardData(score: LocalScore, onDelete: () => void): ScoreCardData {
     origin: metadata.origin,
     searchText: metadata.searchText,
     to: `/${score.id}`,
+    editTo: `/editor/${score.id}`,
     onDelete,
   }
 }

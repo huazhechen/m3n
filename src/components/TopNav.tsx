@@ -47,10 +47,6 @@ export function LibraryHomeLink() {
   return <Link to="/"><NavActionIcon action="home" /><span>回到主页</span></Link>
 }
 
-export function WorksIndexLink() {
-  return <Link to="/works"><NavActionIcon action="library" /><span>返回独立作品</span></Link>
-}
-
 export function EditorDocumentationLinks() {
   return <>
     <Link to="/editor/docs?doc=guide"><NavActionContent action="guide" /></Link>
@@ -91,15 +87,15 @@ function MoreMenu({ page }: { page: Exclude<PageHeader, 'tool'> }) {
         <Link to="/editor"><NavActionIcon action="edit" /><span>制谱</span></Link>
       </> : <>
         {page === 'editor' && <EditorDocumentationLinks />}
-        {page === 'work-reader' && <WorksIndexLink />}
         <LibraryHomeLink />
       </>}
     </div>}
   </div>
 }
 
-export function TopNav({ actions, morePopover }: { actions?: ReactNode; morePopover?: MorePopover }) {
+export function TopNav({ actions, morePopover, showMore }: { actions?: ReactNode; morePopover?: MorePopover; showMore?: boolean }) {
   const page = useContext(PageHeaderContext)
+  const hasMore = showMore ?? !isReaderHeader(page)
   return (
     <header className={`top-nav${isReaderHeader(page) || morePopover ? ' reader-top-nav' : ''}`}>
       <NavLink to="/" className="brand-mark" aria-label={siteName}>
@@ -110,7 +106,7 @@ export function TopNav({ actions, morePopover }: { actions?: ReactNode; morePopo
       </NavLink>
       {page !== 'tool' && <nav aria-label="主导航">
         {actions}
-        {morePopover ? <MoreButton {...morePopover} /> : <MoreMenu page={page} />}
+        {hasMore && (morePopover ? <MoreButton {...morePopover} /> : <MoreMenu page={page} />)}
       </nav>}
     </header>
   )

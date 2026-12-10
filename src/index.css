@@ -722,11 +722,13 @@ textarea::selection {
   cursor: pointer;
 }
 
+.score-card-edit,
 .score-card-delete {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 26px;
+  min-width: 44px;
   box-sizing: border-box;
   border: 1px solid #d8b4ae;
   border-radius: 4px;
@@ -738,6 +740,9 @@ textarea::selection {
   line-height: 1;
   cursor: pointer;
 }
+
+.score-card-edit { color: #48665f; border-color: #b8cfca; }
+.score-card-edit:hover { border-color: #2f6f73; background: #eef4ef; }
 
 .score-card-delete:hover {
   border-color: #98241d;
@@ -1878,13 +1883,17 @@ main.score-reader-page:not([data-reader-immersive]) {
 .score-card-favorite[aria-pressed="true"] { color: #9a6a05; }
 .score-card-favorite:hover { background: #42675b12; }
 .score-card-favorite:focus-visible { outline: 2px solid #2f6f73; outline-offset: -4px; }
-.score-card.is-local-card .score-card-delete { top: auto; bottom: 8px; right: 8px; }
-.score-card.is-local-card .score-card-footer { padding-right: 56px; }
+.score-list .score-card.is-local-card { padding-bottom: 48px; }
+.score-card-actions { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 6px; z-index: 1; }
+@media (max-width: 720px), (pointer: coarse) and (hover: none) {
+  .score-list .score-card.is-local-card { padding-bottom: 64px; }
+  .score-card-actions :is(a, button) { min-height: 44px; }
+}
 
 .score-card-content::after { content: ''; position: absolute; inset: 0; }
 .score-card-content:focus-visible { outline: none; }
 .score-card-content:focus-visible::after { outline: 2px solid #2f6f73; outline-offset: -3px; }
-.score-card-favorite, .score-card-delete { z-index: 1; }
+.score-card-favorite { z-index: 1; }
 
 
 .reader-menu-settings { display: grid; }

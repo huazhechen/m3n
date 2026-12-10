@@ -112,7 +112,7 @@ async function checkPendingPage(page: Page, destination: {
     ? page.getByRole('heading', { name: '谱间', exact: true })
     : page.getByRole('link', { name: '谱间', exact: true }).and(brand)
   const more = page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })
-  const menuCount = destination.header === 'tool' ? 0 : 1
+  const menuCount = destination.header === 'tool' || destination.header === 'reader' ? 0 : 1
   let loadingLogo
   await page.route(pattern, async route => { await held; await route.continue() })
   try {

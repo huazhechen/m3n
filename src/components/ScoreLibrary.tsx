@@ -29,6 +29,7 @@ export type ScoreCardData = {
   origin?: string
   searchText: string
   to: string
+  editTo?: string
   onDelete?: () => void
 }
 
@@ -45,6 +46,7 @@ function ScoreCard({
   composer,
   origin,
   to,
+  editTo,
   onDelete,
   favorite,
   onToggleFavorite,
@@ -84,7 +86,10 @@ function ScoreCard({
           <path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.93 1.06-6.2L3 9.54l6.22-.91Z" />
         </svg>
       </button>
-      {onDelete && <button type="button" className="score-card-delete" onClick={onDelete}>删除</button>}
+      {isLocal && (editTo || onDelete) && <div className="score-card-actions">
+        {editTo && <Link className="score-card-edit" to={editTo} aria-label={`编辑《${title}》`}>编辑</Link>}
+        {onDelete && <button type="button" className="score-card-delete" aria-label={`删除《${title}》`} onClick={onDelete}>删除</button>}
+      </div>}
     </div>
   )
 }

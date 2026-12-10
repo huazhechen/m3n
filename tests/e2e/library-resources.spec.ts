@@ -17,10 +17,14 @@ test('work display fetches its own source and uses browser fonts', async ({ page
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
   await expect(page.locator('.score-paper')).not.toHaveAttribute('aria-busy', 'true')
   await expect(page.getByRole('link', { name: '谱间', exact: true })).toHaveAttribute('href', '/')
-  await page.getByRole('button', { name: '更多', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: '更多选项' }).getByRole('link', { name: '返回独立作品', exact: true })).toHaveAttribute('href', '/works')
+  await expect(page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })).toHaveCount(0)
+  await expect(page.locator('.top-nav').getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
   expect(requests).toEqual([])
   expect(sources).toHaveLength(1)
+  await page.goto('/works/font-scope/edit', { waitUntil: 'domcontentloaded' })
+  await expect(page).toHaveURL('/works/font-scope')
+  await expect(page.locator('.editor-container')).toHaveCount(0)
 })
 
 test('reader prepares rendering and embedded fonts before a slow source package finishes', async ({ page }) => {
@@ -42,6 +46,9 @@ test('reader prepares rendering and embedded fonts before a slow source package 
   await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
   await expect.poll(() => requests.some(url => /staff-score-.*\.js$/.test(url))).toBe(true)
+  await page.goto('/editor/catalog-probe', { waitUntil: 'domcontentloaded' })
+  await expect(page).toHaveURL('/catalog-probe')
+  await expect(page.locator('.editor-container')).toHaveCount(0)
 })
 
 test('catalog failure is isolated to catalog routes and can be retried in place', async ({ page }) => {

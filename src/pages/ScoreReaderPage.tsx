@@ -1,9 +1,9 @@
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
-import { LibraryHomeLink, NavActionContent, NavActionIcon, TopNav, WorksIndexLink } from '../components/TopNav'
+import { NavActionIcon, TopNav } from '../components/TopNav'
 import { presetScores } from '../lib/samples'
 import { sortScoresByCategory } from '@m3n/score-core/library'
 import { useScoreSource } from '../hooks/useScoreSource'
@@ -100,13 +100,9 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
 
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
-      <ScoreNavigation immersive={immersive} menuActions={closeMenu => <>
-        <button type="button" aria-label="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => { closeMenu(); void exportPng() }}><NavActionIcon action={exporting ? 'loading' : 'print'} /><span>{exporting ? '导出中…' : '导出 PNG'}</span></button>
-
-        <Link aria-label="编辑" to={collection === 'works' ? `/works/${slug}/edit` : `/editor/${slug}`}><NavActionContent action="edit" /></Link>
-        {collection === 'works' && <WorksIndexLink />}
-        <LibraryHomeLink />
-      </>}>{readingControls => <section className="score-reader" aria-label={`${analysis.score.title || score?.title || 'Shared'} 乐谱`}>
+      <ScoreNavigation immersive={immersive} trailingActions={
+        <button type="button" className="action-button reader-export-button" aria-label="导出 PNG" title="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => void exportPng()}><NavActionIcon action={exporting ? 'loading' : 'download'} /><span className="nav-action-label">{exporting ? '导出中…' : '导出'}</span></button>
+      }>{readingControls => <section className="score-reader" aria-label={`${analysis.score.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           key={`${collection}:${slug}`}
