@@ -1,17 +1,31 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
-/** Reader density selects width/partition proposals and a hard lyric clearance.
- * Font cost normalization follows the selected width range.
- * Exact engraving and spacing comfort keep their common scale. */
+/** One spacing tier is an indivisible set of music and lyric constraints. */
+export type ScoreSpacingTier = Readonly<{ noteGap: number; lyricGap: number }>
+
+/** Notation adapters consume the same two indivisible constraint sets. */
+export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly ScoreSpacingTier[] {
+  const gaps = scoreLayoutConfig[notation].noteGapCandidates, lyrics = scoreLayoutConfig.lyrics.pairGaps
+  return [{ noteGap: gaps[0]!, lyricGap: lyrics[1]! }, { noteGap: gaps.at(-1)!, lyricGap: lyrics[2]! }]
+}
+
 export function scoreReadingLayout(compact: boolean) {
-  const { pageWidth, numbered, staff, lyrics } = scoreLayoutConfig
-  const gap = (tiers: readonly number[]) => compact ? tiers[0]! : tiers.at(-1)!
+  const { pageWidth } = scoreLayoutConfig
+  const allowed = (notation: 'numbered' | 'staff') => {
+    const tiers = scoreSpacingTiers(notation)
+    return compact ? tiers : [tiers.at(-1)!]
+  }
   return {
     pageCostWeight: compact ? 2 : 1,
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
-    noteGaps: { numbered: gap(numbered.noteGapCandidates), staff: gap(staff.noteGapCandidates) },
-    minimumLyricGap: compact ? lyrics.pairGaps[1] : lyrics.pairGaps[2],
+    spacingTiers: { numbered: allowed('numbered'), staff: allowed('staff') },
   }
+}
+
+/** Validate compound rules once, shared by both notation adapters. */
+export function validateScoreSpacingTiers(tiers: readonly ScoreSpacingTier[] | undefined, musicGaps: readonly number[]) {
+  if (tiers && (!tiers.length || tiers.some(tier => !musicGaps.includes(tier.noteGap) || !Number.isFinite(tier.lyricGap) || tier.lyricGap < 0)))
+    throw new Error('排版间距档位无效。')
 }
 
 /** Local clearance follows music size, independent of page stretching. */

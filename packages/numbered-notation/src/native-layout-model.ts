@@ -1,3 +1,4 @@
+import type { ScoreSpacingTier } from './layout/policy.js'
 import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
 import type { NativeLayoutTask } from './native-layout.js'
 import type { NativeGlyph, NativeMeasure, NativeProjection } from './native-model.js'
@@ -22,6 +23,8 @@ export type NativeRenderOptions = {
   minimumLyricGap?: number
   /** Restrict automatic partition proposals without changing final spacing. */
   lineBreakMinimumNoteGap?: number
+  /** Complete music/lyric rules compared by the shared pagination score. */
+  spacingTiers?: readonly ScoreSpacingTier[]
   equalMeasures?: boolean; wrapWidthRatio?: number
 }
 export type NativeRelation = { kind: 'tie' | 'slur' | 'cresc' | 'decres' | 'inst' | 'tuplet'; first: NativeGlyph; last: NativeGlyph; label?: string; level: number; openStart?: boolean; openEnd?: boolean }

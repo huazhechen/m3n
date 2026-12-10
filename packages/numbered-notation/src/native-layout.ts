@@ -1,3 +1,4 @@
+import { validateScoreSpacingTiers } from './layout/policy.js'
 import { chooseScoreEndingWidth, fitScoreEndingWidth } from './layout/last-line-width.js'
 import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
@@ -49,6 +50,7 @@ export type { NativeRenderOptions, NativeRelation, NativeLane, NativeSystem, Nat
 import type { NativeRenderOptions, NativeRelation, NativeSystem, NativeLayout } from './native-layout-model.js'
 
 function validate(options: NativeRenderOptions) {
+  validateScoreSpacingTiers(options.spacingTiers, nativeStyle.noteGapCandidates)
   if (options.transpose !== undefined && !Number.isInteger(options.transpose)) throw new Error('谱面移调必须为整数半音数。')
   if (options.tempoScale !== undefined && (!Number.isFinite(options.tempoScale) || options.tempoScale <= 0)) throw new Error('显示速度倍率必须为正有限数值。')
   if (!Number.isFinite(options.width)) throw new Error('简谱宽度必须为有限数值。')
@@ -80,7 +82,7 @@ function nativeMeasurement(layout: NativeLayout) {
   })))
   return { quality: nativeLayoutQuality(layout), pageCount: layout.pages.length, systemCount: layout.systems.length,
     width: layout.options.width, margin: layout.margin, pagination: layout.pagination,
-    selection: { partition, minimumNoteGap: layout.options.minimumNoteGap, lineDensityTarget: layout.options.lineDensityTarget, breakSpacing: layout.breakSpacing } }
+    selection: { partition, minimumNoteGap: layout.options.minimumNoteGap, lineDensityTarget: layout.options.lineDensityTarget, breakSpacing: layout.breakSpacing, minimumLyricGap: layout.options.minimumLyricGap } }
 }
 
 /** Measurement publishes detached geometry and decisions, never arena glyphs. */
@@ -91,7 +93,7 @@ export function measureNativeLayout(document: ScoreDocument, supplied: NativeRen
 /** Materialize the exact winning partition with independently owned glyphs. */
 export function materializeNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, measurement: Pick<ReturnType<typeof measureNativeLayout>, 'selection'>, timings?: Record<string, number>) {
   const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
-  const options = { ...supplied, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
+  const options = { ...supplied, minimumLyricGap: measurement.selection.minimumLyricGap ?? supplied.minimumLyricGap, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
   const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
   try {
     const layout = layoutNativeScoreAtGap(document, options, timings, preparation, measurement.selection.partition)
@@ -116,36 +118,44 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   const taskPreparationStarted = timings ? performance.now() : 0
   const preparation:NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, supplied, cache) ?? new NativeLayoutPreparation(supplied.width)
   if (timings) timings.taskPreparationMs = (timings.taskPreparationMs ?? 0) + performance.now() - taskPreparationStarted
+  const preparations = new Set([preparation])
   try {
   // Three tiers propose partitions; canonical page bounds can skip engraving.
   // Continuous trials use their actual unbounded canvas; paged trials include paper cost.
   const gaps = supplied.minimumNoteGap !== undefined ? [supplied.minimumNoteGap]
     : supplied.lineBreakMinimumNoteGap !== undefined ? [supplied.lineBreakMinimumNoteGap] : nativeStyle.noteGapCandidates
-  const canonicalTrials = new ScoreBreakPlanCache<NativeGapTrial>()
-  const trials = gaps.map(minimumNoteGap => {
+  const rules = supplied.spacingTiers ?? gaps.map(noteGap => ({ noteGap, lyricGap: supplied.minimumLyricGap ?? 0 }))
+  const canonicalTrials = new Map<number, ScoreBreakPlanCache<NativeGapTrial>>()
+  const trials = rules.map(({ noteGap: minimumNoteGap, lyricGap: minimumLyricGap }) => {
+    const options = { ...supplied, minimumLyricGap }
+    const tierPreparation = minimumLyricGap === (supplied.minimumLyricGap ?? 0) ? preparation
+      : supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
+    preparations.add(tierPreparation)
+    let canonical = canonicalTrials.get(minimumLyricGap)
+    if (!canonical) { canonical = new ScoreBreakPlanCache<NativeGapTrial>(); canonicalTrials.set(minimumLyricGap, canonical) }
     const lineDensityTarget = supplied.lineDensityTarget ?? (supplied.minimumNoteGap === undefined
       ? scoreTierDensityTarget(minimumNoteGap, nativeStyle.noteGapCandidates) : undefined)
-    return {minimumNoteGap, trial: prepareNativeScoreAtGap(document,
-      {...supplied, coreGap: supplied.paged ? undefined : supplied.coreGap, minimumNoteGap, lineDensityTarget}, timings, preparation, measurement,
-      supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonicalTrials)}
+    return { minimumNoteGap, minimumLyricGap, preparation: tierPreparation, trial: prepareNativeScoreAtGap(document,
+      { ...options, coreGap: supplied.paged ? undefined : supplied.coreGap, minimumNoteGap, lineDensityTarget }, timings, tierPreparation, measurement,
+      supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonical) }
   })
   // Plans are prepared for every tier before any row is engraved. Cache only
   // this width's equivalent rows; pagination still runs independently.
-  const equivalentRows: NativePageTrialCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), unifiedSpacing: supplied.minimumNoteGap === undefined }
+  const equivalentRows = new Map<number, NativePageTrialCache>()
   const partitions = new ScoreBreakPlanCache<NativeLayout>()
   return {
     rowCount: Math.min(...trials.map(({trial}) => trial.systemCount)),
     horizontalLowerBound: Math.min(...trials.map(({trial}) => trial.tierTotalCost)),
     lowerBound: () => Math.min(...trials.map(({trial}) => trial.tierTotalCost + (supplied.paged ? scorePageCost(trial.fixedPageFloor()) : 0))),
-    dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
+    dispose: () => { for (const item of preparations) releaseNativeLyricHeights(supplied.textMeasurer ?? item.runtimeMeasurer?.value) },
     complete: (): NativeLayout => {
   const widthBound = supplied.paged ? scoreWidthPolicyState().widthBound : undefined
   let selected: NativeLayout | undefined, selectedCost = Infinity, selectedSpacing = 0
   const completed: ({ candidate: NativeLayout; quality: ReturnType<typeof nativeLayoutQuality> } | undefined)[] = []
-  let oversized: { index: number; error: Error; minimumNoteGap: number; partition: NativeGapTrial['partition'] } | undefined
+  let oversized: { index: number; error: Error; minimumNoteGap: number; minimumLyricGap: number; preparation: NativeLayoutPreparation; partition: NativeGapTrial['partition'] } | undefined
   const trialOrder = orderScoreSpacingTrials(trials, item => item.trial.tierCost)
   const reorderedTrials = trialOrder.some((trial, index) => trial.index !== index) ? trials.length : 1
-  for (const { trial: { minimumNoteGap, trial }, index } of trialOrder) {
+  for (const { trial: { minimumNoteGap, minimumLyricGap, preparation: tierPreparation, trial }, index } of trialOrder) {
     const ceiling = scoreTierPageCeiling({
       paged: supplied.paged, width: supplied.width, tierCost: trial.tierCost, totalCost: trial.tierTotalCost,
       spacing: minimumNoteGap, maximum: trial.systemCount + 1, widthBound, reorderedTrials,
@@ -167,9 +177,11 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     }
     let candidate: NativeLayout
     try {
-      const key = trial.partition.map(row => nativeRowIdentity(row))
+      const key = [String(minimumLyricGap), ...trial.partition.map(row => nativeRowIdentity(row))]
+      let rowCache = equivalentRows.get(minimumLyricGap)
+      if (!rowCache) { rowCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), unifiedSpacing: supplied.minimumNoteGap === undefined }; equivalentRows.set(minimumLyricGap, rowCache) }
       const saved = partitions.get(key)
-      candidate = saved ?? trial.complete(equivalentRows, ceiling)
+      candidate = saved ?? trial.complete(rowCache, ceiling)
       if (!saved) {
         partitions.set(key, candidate)
         if (timings) timings.completedLayoutTrials = (timings.completedLayoutTrials ?? 0) + 1
@@ -182,7 +194,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
         continue
       }
       if (error instanceof Error && error.message.includes('单个谱行')) {
-        if (!oversized || index < oversized.index) oversized = { index, error, minimumNoteGap, partition: trial.partition }
+        if (!oversized || index < oversized.index) oversized = { index, error, minimumNoteGap, minimumLyricGap, preparation: tierPreparation, partition: trial.partition }
         continue
       }
       throw error
@@ -213,7 +225,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     if (!supplied.paged && oversized) {
       const canonical = supplied.minimumNoteGap === undefined
       const fallback = layoutNativeScoreAtGap(document, { ...supplied,
-        minimumNoteGap: canonical ? nativeStyle.noteGapCandidates[0]! : oversized.minimumNoteGap }, timings, preparation,
+        minimumNoteGap: canonical ? nativeStyle.noteGapCandidates[0]! : oversized.minimumNoteGap, minimumLyricGap: oversized.minimumLyricGap }, timings, oversized.preparation,
         canonical ? oversized.partition : undefined)
       fallback.breakSpacing = oversized.minimumNoteGap
       return fallback
@@ -228,7 +240,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     },
   }
   } catch (error) {
-    releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value)
+    for (const item of preparations) releaseNativeLyricHeights(supplied.textMeasurer ?? item.runtimeMeasurer?.value)
     throw error
   }
 }

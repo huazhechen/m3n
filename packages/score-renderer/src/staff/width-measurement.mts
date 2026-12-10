@@ -21,7 +21,7 @@ import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } f
 export async function prepareStaffWidth<Layout extends StaffLayout | StaffRender = StaffRender>(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: { throwIfAborted(): void }, { task, candidatePolicy, onPrepared, prepareLayout }: StaffWidthOptions<Layout> = {}): Promise<PreparedWidthCandidate> {
   const preparedRender = await (prepareLayout ?? prepareStaffScore)(score, { ...settings, width }, signal, task) as Layout
   const metadata = withScoreWidthCandidatePolicy(candidatePolicy, () => preparedRender.prepareMeasurement())
-  return { rowCount: metadata.rowCount, horizontalLowerBound: metadata.horizontalLowerBound, lowerBound: () => metadata.lowerBound,
+  return { rowCount: metadata.rowCount, horizontalLowerBound: metadata.horizontalLowerBound, lowerBound: () => withScoreWidthCandidatePolicy(candidatePolicy, () => metadata.lowerBound),
     complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender, onPrepared }) }
 }
 

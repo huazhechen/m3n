@@ -139,15 +139,13 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     expect(selected).toBe(compactLayout ? 710 : 540)
     if (notationMode === 'movable') {
       expect(numberedQuality.mock.calls).toHaveLength(compactLayout ? 19 : 11)
-      expect(numberedQuality.mock.calls.every(([, settings]) => settings.lineBreakMinimumNoteGap === (compactLayout ? 8 : 16))).toBe(true)
-      expect(numberedQuality.mock.calls.every(([, settings]) => settings.minimumLyricGap === (compactLayout ? 2 : 4))).toBe(true)
+      expect(numberedQuality.mock.calls.every(([, settings]) => JSON.stringify(settings.spacingTiers) === JSON.stringify(compactLayout ? [{ noteGap: 8, lyricGap: 2 }, { noteGap: 16, lyricGap: 4 }] : [{ noteGap: 16, lyricGap: 4 }]))).toBe(true)
     } else {
       expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
         && policy.fontCostRange.maximum === (compactLayout ? 720 : 640))).toBe(true)
-      const settings = prepareStaffTask.mock.lastCall?.[1] as { lineBreakMinimumNoteGap: number; minimumLyricGap: number }
-      expect(settings.lineBreakMinimumNoteGap).toBe(compactLayout ? .8 : 2.4)
-      expect(settings.minimumLyricGap).toBe(compactLayout ? 2 : 4)
+      const settings = prepareStaffTask.mock.lastCall?.[1] as { spacingTiers: unknown }
+      expect(settings.spacingTiers).toEqual(compactLayout ? [{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }] : [{ noteGap: 2.4, lyricGap: 4 }])
     }
   })
 
@@ -168,7 +166,7 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     prepareStaff.mockReset().mockReturnValue(() => [])
     await renderScoreImage(score, { width: 600, paged: false, notationMode, compactLayout }, new AbortController().signal)
     const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
-    expect(settings).toMatchObject({ width: 600, lineBreakMinimumNoteGap: notationMode === 'staff' ? compactLayout ? .8 : 2.4 : compactLayout ? 8 : 16, minimumLyricGap: compactLayout ? 2 : 4 })
+    expect(settings).toMatchObject({ width: 600, spacingTiers: compactLayout ? [{ noteGap: notationMode === 'staff' ? .8 : 8, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 16, lyricGap: 4 }] : [{ noteGap: notationMode === 'staff' ? 2.4 : 16, lyricGap: 4 }] })
   })
 })
 

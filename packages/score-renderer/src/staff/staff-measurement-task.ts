@@ -21,14 +21,7 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
   return createStaffMeasurementTask(score, settings)
 }
 
-/** Fonts must be prepared before synchronous layout, including native beforeprint. */
-export function createStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}) {
-  const platform = settings.measurementPlatform ?? browserPlatform
-  const transpose = settings.transpose ?? 0, includeBass = settings.includeBass ?? true, tempoScale = settings.tempoScale ?? 1
-  const minimumLyricGap = settings.minimumLyricGap ?? 0
-  const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
-  document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))
-  const measure = platform.textMeasurer(settings.systemCjk)
+function createStaffTaskGeometry(document: ReturnType<typeof projectStaffDocument>, measure: MeasureText, minimumLyricGap: number) {
   const preparation = createStaffPreparation(document, minimumLyricGap)
   const minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
   // Complete measures and split spans have stable identities within one task.
@@ -43,10 +36,34 @@ export function createStaffMeasurementTask(score: ScoreDocument, settings: Proje
     lowerEnvelopes: new WeakMap<StaffMeasure, ScoreHeightEnvelope>(),
     fixedMusicExtents: new WeakMap<StaffMeasure, { top: number; bottom: number; directions: { width: number; height: number }[]; tuplets: { below: boolean; height: number }[] }>(),
     document, measure, preparation, minimum,
-    assertCompatible(candidate: ScoreDocument, next: ProjectionSettings) {
-      if (candidate !== score || next.measurementPlatform !== settings.measurementPlatform || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk) || (next.minimumLyricGap ?? 0) !== minimumLyricGap)
-        throw new Error('五线谱测量任务不能跨乐谱或排版设置复用。')
-    },
   }
 }
-export type StaffMeasurementTask = Awaited<ReturnType<typeof prepareStaffMeasurementTask>>
+
+export type StaffMeasurementTask = ReturnType<typeof createStaffTaskGeometry> & {
+  forLyricGap(minimumLyricGap: number): StaffMeasurementTask
+  assertCompatible(candidate: ScoreDocument, settings: ProjectionSettings): void
+}
+
+/** Fonts must be prepared before synchronous layout, including native beforeprint. */
+export function createStaffMeasurementTask(score: ScoreDocument, settings: ProjectionSettings = {}): StaffMeasurementTask {
+  const platform = settings.measurementPlatform ?? browserPlatform
+  const transpose = settings.transpose ?? 0, includeBass = settings.includeBass ?? true, tempoScale = settings.tempoScale ?? 1
+  const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
+  document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))
+  const measure = platform.textMeasurer(settings.systemCjk)
+  const variants = new Map<number, StaffMeasurementTask>()
+  const forLyricGap = (minimumLyricGap: number): StaffMeasurementTask => {
+    const cached = variants.get(minimumLyricGap)
+    if (cached) return cached
+    const task: StaffMeasurementTask = {
+      ...createStaffTaskGeometry(document, measure, minimumLyricGap), forLyricGap,
+      assertCompatible(candidate, next) {
+        if (candidate !== score || next.measurementPlatform !== settings.measurementPlatform || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk) || (next.minimumLyricGap ?? 0) !== minimumLyricGap)
+          throw new Error('五线谱测量任务不能跨乐谱或排版设置复用。')
+      },
+    }
+    variants.set(minimumLyricGap, task)
+    return task
+  }
+  return forLyricGap(settings.minimumLyricGap ?? 0)
+}

@@ -4,7 +4,10 @@ import { projectNativeScore } from './native-model.js'
 import { measureNativeHorizontal, nativeHorizontalSpacing, placeNativeHorizontal } from './native-horizontal.js'
 import { nativeLyricInk } from './native-lyrics.js'
 import type { TextMeasurer } from './native-measure.js'
-import { layoutNativeScore } from './native-layout.js'
+import { layoutNativeScore, measureNativeLayout, materializeNativeMeasurement, NativeLayoutTask } from './native-layout.js'
+import { nativeLayoutQuality } from './native-quality.js'
+import { renderNativePages } from './native-svg.js'
+import { selectScoreSpacingTrial } from './layout/spacing-trials.js'
 import { scoreReadingLayout } from './layout/policy.js'
 
 const measurer: TextMeasurer = { measureText(text, style) {
@@ -13,12 +16,11 @@ const measurer: TextMeasurer = { measureText(text, style) {
 } }
 const source = '{4/4}\nN: 1 0 2 3 | 4 0 5 6 |||\nL1: Morning evening sunshine moonlight morning evening\nL2: (Morning) (evening) (sunshine) (moonlight) (morning) (evening)'
 
-it.each([false, true])('reserves the reader lyric floor across rests, bars and verses, compact=%s', compact => {
-  const policy = scoreReadingLayout(compact)
+it.each(scoreReadingLayout(true).spacingTiers.numbered)('reserves the tier lyric floor across rests, bars and verses, tier=%j', tier => {
   const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer })
   // Final engraving uses canonical tight music spacing, independently of the
   // tier that proposed the partition. The lyric floor remains a hard limit.
-  const options = { minimumNoteGap: 8, minimumLyricGap: policy.minimumLyricGap }
+  const options = { minimumNoteGap: 8, minimumLyricGap: tier.lyricGap }
   measureNativeHorizontal(projection.measures, options)
   const width = nativeHorizontalSpacing(projection.measures, options).minimumWidth
   placeNativeHorizontal(projection.measures, options, 0, width)
@@ -29,15 +31,33 @@ it.each([false, true])('reserves the reader lyric floor across rests, bars and v
       return g.x + nativeLyricInk(g.lyrics.get(row)!, measurer).left
         - prior.x - nativeLyricInk(prior.lyrics.get(row)!, measurer).right
     })
-    expect(gaps.every(gap => gap >= policy.minimumLyricGap - 1e-7)).toBe(true)
+    expect(gaps.every(gap => gap >= tier.lyricGap - 1e-7)).toBe(true)
   }
 })
 
-it.each([false, true])('retains the lyric floor when a partition is completed, compact=%s', compact => {
-  const policy = scoreReadingLayout(compact)
+it.each(scoreReadingLayout(true).spacingTiers.numbered)('retains the tier lyric floor when a partition is completed, tier=%j', tier => {
   const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: 春风花开春风花开')
   const layout = layoutNativeScore(score, { width: 640, pageMargin: 0, paged: true, textMeasurer: measurer,
-    lineBreakMinimumNoteGap: policy.noteGaps.numbered, minimumLyricGap: policy.minimumLyricGap })
+    spacingTiers: [tier] })
   expect(layout.options.minimumNoteGap).toBe(8)
-  expect(layout.options.minimumLyricGap).toBe(compact ? 2 : 4)
+  expect(layout.options.minimumLyricGap).toBe(tier.lyricGap)
+})
+
+it.each([false, true])('compares complete music/lyric tiers and preserves the winner through materialization, paged=%s', paged => {
+  const score = parseM3NDocument('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28))
+  const spacingTiers = scoreReadingLayout(true).spacingTiers.numbered
+  const options = { width: 600, pageMargin: 0, paged, textMeasurer: measurer }
+  const candidates = spacingTiers.map(tier => layoutNativeScore(score, { ...options, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap }))
+  const expected = selectScoreSpacingTrial(candidates, layout => ({ pages: paged ? layout.pages.length : 1,
+    cost: nativeLayoutQuality(layout).totalCost, spacing: layout.breakSpacing! }))!.trial
+  const actual = layoutNativeScore(score, { ...options, spacingTiers, layoutTask: new NativeLayoutTask() })
+  expect(actual.options.minimumLyricGap).toBe(expected.options.minimumLyricGap)
+  expect(nativeLayoutQuality(actual)).toEqual(nativeLayoutQuality(expected))
+  expect(renderNativePages(actual)).toEqual(renderNativePages(expected))
+  if (paged) {
+    const measured = measureNativeLayout(score, { ...options, spacingTiers, layoutTask: new NativeLayoutTask() })
+    const restored = materializeNativeMeasurement(score, { ...options, spacingTiers }, measured)
+    expect(restored.options.minimumLyricGap).toBe(expected.options.minimumLyricGap)
+    expect(renderNativePages(restored)).toEqual(renderNativePages(expected))
+  }
 })

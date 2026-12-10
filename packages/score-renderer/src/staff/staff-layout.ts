@@ -1,7 +1,7 @@
 import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { validateScoreSpacingTiers, type ScoreSpacingTier, orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -25,6 +25,7 @@ export type StaffSettings = {
   /** Plan continuous reading without A4 bounds or paper costs. */
   paged?: boolean
   lineBreakMinimumNoteGap?: number
+  spacingTiers?: readonly ScoreSpacingTier[]
   /** Hard clearance between visible lyric units, in logical score px. */
   minimumLyricGap?: number
   /** Detached exports have no pointer/reading hit targets. */
@@ -51,6 +52,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       throw new Error('五线谱版宽、页边距或行距无效。')
   }
   validate(width)
+  validateScoreSpacingTiers(settings.spacingTiers, scoreLayoutConfig.staff.noteGapCandidates)
   if (settings.lineBreakMinimumNoteGap !== undefined && !scoreLayoutConfig.staff.noteGapCandidates.includes(settings.lineBreakMinimumNoteGap)) throw new Error('五线谱断行档位无效。')
   const projected = measurements.document
   const tempoScale = settings.tempoScale ?? 1
@@ -80,7 +82,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     placement?: ReturnType<typeof paginateStaffBlocks> }
   const layouts = new Map<number, Layout>()
   const cache = new Map<boolean, { coreGap?: number; markup: string[] }>()
-  const lowerEnvelopeFor = (item: (typeof projected.measures)[number]) => staffMeasureLowerEnvelope(measurements, item)
   let proofLyricCount = 0, proofTextCount = 0
   const denseLyrics = projected.measures.some(member => member.melody.some(entry => {
     if (entry.event.text) proofTextCount++
@@ -110,56 +111,61 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const partitions = new ScoreBreakPlanCache<FixedTrial>()
     const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
-    const coarseBlocks = new WeakMap<StaffLine, import('@m3n/numbered-notation/layout').ScorePageBlock>()
-    const coarseBlock = (line: StaffLine) => {
-      const cached = coarseBlocks.get(line)
-      if (cached) return cached
-      const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
-      const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
-      const envelope = { coreAbove, coreBelow,
-        extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
-        extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
-        hasLyrics: members.some(e => e.hasLyrics) }
-      // Keep the physical staff origin for composition with positioned bounds.
-      const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), baseline: 0, resolvedInk: false,
-        coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
-      // Equal full-width staves share a common horizontal domain. Contained
-      // music must meet the adjacent row's full-width staff rules. Shortened
-      // endings and inline headings do not certify that common domain.
-      if (!projected.hasBass && line.target === availableAt(candidateWidth) / STAFF_SCALE
-        && !line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) {
-        const extents = line.measures.map(member => measurements.fixedMusicExtents.get(member.measure)!)
-        let top = Math.min(...extents.map(item => item.top)) + 1e-7
-        for (const extent of extents) for (const label of extent.directions)
-          if (label.width <= musicWidth - scoreLayoutConfig.staff.attachmentWrapInset)
-            top = Math.min(top, block.core!.top - scoreLayoutConfig.staff.annotationGap - label.height + 1e-7)
-        let bottom = Math.max(...extents.map(item => item.bottom)) - 1e-7
-        for (const extent of extents) for (const label of extent.tuplets) {
-          if (label.below) bottom = Math.max(bottom, block.core!.bottom + measurements.preparation.attachmentGap + label.height - 1e-7)
-          else top = Math.min(top, block.core!.top - measurements.preparation.attachmentGap - label.height + 1e-7)
-        }
-        const directional = { ...block, lowerBoundGeometry: scoreUnpositionedCoreBound(block.core!, { top, bottom }, block.ink![0]!) }
-        coarseBlocks.set(line, directional)
-        return directional
-      }
-      coarseBlocks.set(line, block)
-      return block
-    }
-    const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
-      const blocks = lines.map(line => () => coarseBlock(line))
-      return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
-        pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
-      })
-    }
     const completionCosts: number[] = []
     let reorderedTrials = 1
     const tiers = settings.lineBreakMinimumNoteGap === undefined ? scoreLayoutConfig.staff.noteGapCandidates : [settings.lineBreakMinimumNoteGap]
-    const completions = tiers.map(spacing => {
+    const rules = settings.spacingTiers ?? tiers.map(noteGap => ({ noteGap, lyricGap: settings.minimumLyricGap ?? 0 }))
+    const rootMeasurements = measurements
+    const completions = rules.map(({ noteGap: spacing, lyricGap }) => {
+      const measurements = rootMeasurements.forLyricGap(lyricGap)
+      const lowerEnvelopeFor = (item: (typeof projected.measures)[number]) => staffMeasureLowerEnvelope(measurements, item)
+      const coarseBlocks = new WeakMap<StaffLine, import('@m3n/numbered-notation/layout').ScorePageBlock>()
+      const coarseBlock = (line: StaffLine) => {
+        const cached = coarseBlocks.get(line)
+        if (cached) return cached
+        const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
+        const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
+        const envelope = { coreAbove, coreBelow,
+          extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
+          extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
+          hasLyrics: members.some(e => e.hasLyrics) }
+        // Keep the physical staff origin for composition with positioned bounds.
+        const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), baseline: 0, resolvedInk: false,
+          coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
+        // Equal full-width staves share a common horizontal domain. Contained
+        // music must meet the adjacent row's full-width staff rules. Shortened
+        // endings and inline headings do not certify that common domain.
+        if (!projected.hasBass && line.target === availableAt(candidateWidth) / STAFF_SCALE
+          && !line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) {
+          const extents = line.measures.map(member => measurements.fixedMusicExtents.get(member.measure)!)
+          let top = Math.min(...extents.map(item => item.top)) + 1e-7
+          for (const extent of extents) for (const label of extent.directions)
+            if (label.width <= musicWidth - scoreLayoutConfig.staff.attachmentWrapInset)
+              top = Math.min(top, block.core!.top - scoreLayoutConfig.staff.annotationGap - label.height + 1e-7)
+          let bottom = Math.max(...extents.map(item => item.bottom)) - 1e-7
+          for (const extent of extents) for (const label of extent.tuplets) {
+            if (label.below) bottom = Math.max(bottom, block.core!.bottom + measurements.preparation.attachmentGap + label.height - 1e-7)
+            else top = Math.min(top, block.core!.top - measurements.preparation.attachmentGap - label.height + 1e-7)
+          }
+          const directional = { ...block, lowerBoundGeometry: scoreUnpositionedCoreBound(block.core!, { top, bottom }, block.ink![0]!) }
+          coarseBlocks.set(line, directional)
+          return directional
+        }
+        coarseBlocks.set(line, block)
+        return block
+      }
+      const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
+        const blocks = lines.map(line => () => coarseBlock(line))
+        return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
+          pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
+        })
+      }
+
       const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, undefined, { candidatesOnly: true })
       const chosenEnds = planScoreTier(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates))
       if (!chosenEnds) throw new Error('换行候选无法覆盖完整内容。')
       const members = planningGraph.measured.map(member => member.measure)
-      const graphKey = members.map(member => measurements.memberIdentityFor(member)).join(':')
+      const graphKey = `${lyricGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
         graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true })
@@ -167,7 +173,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       const layoutSpacing = tightTier
       const preparedLines = graph.makeLines(chosenEnds)
-      const partition = preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))
+      const partition = [String(lyricGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
       const planHorizontal = qualityFor(candidateWidth, preparedLines, 0)
       completionCosts.push(planHorizontal.totalCost)
       rowCount = Math.min(rowCount, preparedLines.length)
@@ -200,7 +206,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           // near-equal inputs before solving could amplify their roundoff.
           // Matching inputs need no second spacing solve just to query reuse.
           inputs = { context: line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'),
-            coordinates: [line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
+            coordinates: [lyricGap, line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
               ...line.measures.flatMap(member => [member.body, member.head, member.weight])] }
           sharedRows.set(key, inputs)
         }

@@ -1,7 +1,7 @@
 import { DEFAULT_PREFERRED_WIDTH, assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { scoreLayoutYield } from './score-layout-yield'
 import { scoreDisplayDocument } from './score-display-document'
-import { exactScoreWidthPolicy, scoreDisplaySpacing, scoreReadingLayout, selectBestWidth, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
+import { exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreDisplaySpacing, scoreReadingLayout, selectBestWidth, type MeasureWidth, type PrepareWidthCandidate } from '@m3n/numbered-notation/layout'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore, type AccessibleScore } from './score-accessibility'
 import { attachScoreReading, preserveScoreReading } from './score-reading-dom'
@@ -80,9 +80,14 @@ function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged
   const reading = settings.compactLayout === undefined ? undefined : scoreReadingLayout(settings.compactLayout)
   return { coreGap: settings.coreGap ?? defaults.coreGap,
     ...(reading ? {
-      lineBreakMinimumNoteGap: reading.noteGaps[notation],
-      minimumLyricGap: reading.minimumLyricGap,
+      spacingTiers: reading.spacingTiers[notation],
     } : {}) }
+}
+
+/** Mode scoring applies equally to automatic search and fixed-width output. */
+function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout'>, render: () => T): T {
+  const reading = settings.compactLayout === undefined ? undefined : scoreReadingLayout(settings.compactLayout)
+  return withScoreWidthCandidatePolicy(reading ? { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.widthRange } : undefined, render)
 }
 
 type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout'> & ReturnType<typeof displaySpacing> & { systemCjk: boolean }
@@ -162,14 +167,14 @@ export async function renderScoreImage(scoreDocument: ScoreDocument, settings: S
   if (settings.notationMode === 'staff') {
     const { prepareStaffScore } = await loadStaffResources()
     const render = await prepareStaffScore(scoreDocument, { ...settings, ...spacing, systemCjk: true, interactive: false }, signal)
-    return render(false)
+    return withReadingLayout(settings, () => render(false))
   }
   const { PreparedNumberedNotationScore, NumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
   const options = { ...settings, ...spacing, fixedDo: settings.notationMode === 'fixed', systemCjk: true, pageMargin: 0 }
-  const markup = settings.paged
+  const markup = withReadingLayout(settings, () => settings.paged
     ? new PreparedNumberedNotationScore(scoreDocument, options).renderContinuous(spacing.coreGap)
-    : NumberedNotationScore.create(scoreDocument).render({ ...options, paged: false })
+    : NumberedNotationScore.create(scoreDocument).render({ ...options, paged: false }))
   const host = document.createElement('div')
   host.innerHTML = markup.join('')
   return [...host.querySelectorAll<SVGSVGElement>(':scope > svg')]
@@ -200,7 +205,7 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
       const width = selection?.width ?? preferredWidth
       check()
       const draw = selection?.render ?? await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal, selection?.task)
-      return { pages: draw(input.paged), width }
+      return { pages: withReadingLayout(input, () => draw(input.paged)), width }
     }
   } else {
     const [{ NumberedNotationScore, NumberedTextMeasurementCache }] = await Promise.all([
@@ -212,9 +217,9 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
       const width = selection?.width ?? preferredWidth
       check()
       const prepared = selection?.prepared
-      const result = prepared
+      const result = withReadingLayout(input, () => prepared
         ? prepared.renderResult(input.paged, input.coreGap)
-        : NumberedNotationScore.create(input.scoreDocument).renderResult({ ...input, fixedDo: input.notationMode === 'fixed', width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask })
+        : NumberedNotationScore.create(input.scoreDocument).renderResult({ ...input, fixedDo: input.notationMode === 'fixed', width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask }))
       const message = [...new Set(result.diagnostics.filter(item => item.code.startsWith('NUMBERED_')).map(item => item.message))].join('；')
       return { pages: result.pages.join(''), width, message }
     }

@@ -370,3 +370,26 @@ it.each([1, 2])('preserves exact multi-page staff geometry under paper weight %s
   expect(lower).toBeLessThanOrEqual(expected.quality.totalCost + scorePageCost(expected.pageCount, pageCostWeight) + 1e-8)
   expect(actual(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
 })
+
+
+it.each([false, true])('compares compound music/lyric tiers against independent exact staff layouts, paged=%s', async paged => {
+  const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28)).score
+  const spacingTiers = pageBounds.scoreReadingLayout(true).spacingTiers.staff
+  const settings = { width: 600, paged }
+  const candidates = await Promise.all(spacingTiers.map(tier => prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap })))
+  const expected = pageBounds.selectScoreSpacingTrial(candidates, (render, index) => {
+    const info = render.measurementInfo()
+    return { pages: paged ? info.pageCount : 1, cost: info.quality.totalCost, spacing: spacingTiers[index]!.noteGap }
+  })!.trial
+  const actual = await prepareStaffScore(score, { ...settings, spacingTiers })
+  expect(actual.measurementInfo()).toEqual(expected.measurementInfo())
+  expect(actual(paged).map(svg => svg.outerHTML)).toEqual(expected(paged).map(svg => svg.outerHTML))
+  if (paged) {
+    const bounded = await prepareStaffScore(score, { ...settings, spacingTiers })
+    const info = expected.measurementInfo()
+    const quality = 1 / (1 + info.quality.totalCost + scorePageCost(info.pageCount))
+    const lower = bounded.prepareMeasurement().lowerBound
+    expect(lower).toBeLessThanOrEqual(1 / quality - 1 + 1e-8)
+    expect(withScoreWidthCandidatePolicy({ widthBound: { width: 610, quality } }, () => bounded.measurementInfo())).toEqual(info)
+  }
+})
