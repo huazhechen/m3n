@@ -15,7 +15,7 @@ it('uses notation-specific vertical bounds with shared comfort proportions', () 
     expect(spacing.minimum).toBeCloseTo(notation === 'staff' ? 2 * scoreLayoutConfig.staff.space : .75 * scoreLayoutConfig.numbered.music)
     expect(spacing.comfortable).toBeCloseTo(spacing.minimum * 1.5)
     expect(spacing.maximum).toBeCloseTo(spacing.minimum * 2)
-    expect(scoreVerticalCost(spacing.minimum, spacing)).toBeCloseTo(1)
+    expect(scoreVerticalCost(spacing.minimum, spacing)).toBeCloseTo(.25)
     expect(scoreVerticalCost(spacing.comfortable, spacing)).toBe(0)
     expect(scoreVerticalCost(spacing.maximum, spacing)).toBe(0)
   }

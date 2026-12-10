@@ -139,6 +139,22 @@ it('retains page-per-row plans without a vertical penalty and floating-point tie
   expect(scoreCorePageCostCanWin(blocks, { ...options, vertical: { minimum: 10, comfortable: 10, maximum: 10 } })).toBe(true)
 })
 
+it('inverts the doubled vertical-cost span without rejecting feasible reduced-cost plans', () => {
+  const blocks = Array.from({ length: 5 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
+    ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }))
+  const options = { pageHeight: 100, margin: 0, gap: 1, headerGap: 1,
+    vertical: { minimum: 1, comfortable: 20, maximum: 30 }, minimumPages: 1, maximumPages: 1,
+    musicRows: blocks.length, horizontalCost: 0, maximumCost: .04 }
+  const exact = prepareScorePagination(blocks)(options)
+  expect(exact.coreGaps[0]).toBeCloseTo(12.5, 5)
+  expect(exact.verticalCost).toBeCloseTo(((20 - 12.5) / 38) ** 2, 8)
+  for (const maximumCost of [.04, .1, .25]) {
+    expect(scoreCorePageCostCanWin(blocks, { ...options, maximumCost })).toBe(true)
+    expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost })).toBe(true)
+  }
+  expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost: .03 })).toBe(false)
+})
+
 
 it('rejects a sole-page-count plan at its required gap before preparing the suffix', () => {
   let prepared = 0

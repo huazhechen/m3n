@@ -304,7 +304,7 @@ it.each(['numbered', 'staff'] as const)('scores shared N independently of requir
     ink: [{left: 0, right: 20, top: 7, bottom: 7 + bottom}],
   })
   // First gap is enlarged by ink avoidance, second stays at N. The page
-  // fits exactly at minimum N. Both pairs share its unit crowding cost,
+  // fits exactly at minimum N. Both pairs share its .25 crowding cost,
   // even though mandatory ink avoidance enlarges the first actual gap.
   const result = prepareScorePagination([row(40), row(10), row(10)])({
     pageHeight: 60 + 1.5 * n, margin: 0, gap: n, vertical,
@@ -315,7 +315,7 @@ it.each(['numbered', 'staff'] as const)('scores shared N independently of requir
   expect(result.positions[2]!.top - result.positions[1]!.top - 10).toBeCloseTo(n, 5)
   const expandedGap = 30 + .5 * n
   expect(result.positions[1]!.top - result.positions[0]!.top - 10).toBeCloseTo(expandedGap, 5)
-  expect(result.verticalCost).toBeCloseTo(1, 5)
+  expect(result.verticalCost).toBeCloseTo(.25, 5)
 })
 
 it('does not score N when headers and page breaks leave no adjacent musical rows', () => {

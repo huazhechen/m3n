@@ -112,11 +112,16 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
 export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
   scoreWidthPolicyState().compactSpacing ? spacing.minimum : spacing.comfortable
 
+/** One denominator for exact scoring and its inverse feasibility proof.
+ * Doubling the comfort-to-minimum span gives cost .25 at the hard minimum. */
+export const scoreVerticalCostSpan = (spacing: ScoreVerticalSpacing): number =>
+  (scoreVerticalComfort(spacing) - spacing.minimum) * scoreLayoutConfig.page.verticalCrowdingSpanRatio
+
 /** Crowding of the fitted shared row parameter; spacing above comfort is free. */
 export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {
   const comfortable = scoreVerticalComfort(spacing)
   if (comfortable <= spacing.minimum || spacing.maximum <= spacing.minimum) return 0
-  return Math.max(0, (comfortable - gap) / (comfortable - spacing.minimum)) ** 2
+  return Math.max(0, (comfortable - gap) / scoreVerticalCostSpan(spacing)) ** 2
 }
 
 /** Explicit pixel overrides still use the same row and collision policy. */

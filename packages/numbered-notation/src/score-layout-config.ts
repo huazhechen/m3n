@@ -29,7 +29,7 @@ const typography = { title: numberedMusic * 4 / 3, subtitle: numberedMusic * 2 /
   voltaLabel: numberedMusic * .6, repeatCount: numberedMusic * .6 }
 
 // 共用净空不随档位或行距变化；内部净空独立于线宽。
-const page = { expansionCostUnitRatio: 3, endingWhitespaceCost: 1, symbolInnerGap: numberedMusic / 24, collisionGapRatio: 0.5, attachmentGapDivisor: 12, musicLyricGapDivisor: 6, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
+const page = { expansionCostUnitRatio: 3, verticalCrowdingSpanRatio: 2, endingWhitespaceCost: 1, symbolInnerGap: numberedMusic / 24, collisionGapRatio: 0.5, attachmentGapDivisor: 12, musicLyricGapDivisor: 6, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
 
 const numbered = {
   ...typography,
