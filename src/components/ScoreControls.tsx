@@ -165,18 +165,18 @@ export function ScoreControls(props: ScoreControlsProps) {
           <button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
         </button>
+      <button type="button" role="switch" aria-label="力度" aria-checked={props.dynamicsEnabled} title="按乐谱力度标记播放" className="control-button" onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span>力度</span></button>
       <button type="button" aria-label={`选择音色，当前${selectedTone.label}`} aria-haspopup="dialog" aria-busy={props.toneLoading || undefined} title="选择音色" className="control-button tone-selector" onClick={() => {
         toneDialogRef.current?.showModal()
         toneDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
       }}>
-        <ScoreControlIcon name={props.tone} /><span>{selectedTone.label}</span>
+        <ScoreControlIcon name={props.tone} /><span>音色</span>
       </button>
       {!readerControls && readingOptions}
       <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading} onClick={() => {
         keyDialogRef.current?.showModal()
         keyDialogRef.current?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
       }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>移调</span></button>
-      <button type="button" role="switch" aria-label="力度" aria-checked={props.dynamicsEnabled} title="按乐谱力度标记播放" className="control-button" onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span>力度</span></button>
         </div>
     {(props.toneLoading || props.toneError) && <div className="control-tone-status" role="status">{props.toneError || `正在加载${selectedTone.label}音色…`}{props.toneError && <button type="button" className="control-button" onClick={props.onToneRetry}>重试加载音色</button>}</div>}
         {!readerControls && notationDialog}
