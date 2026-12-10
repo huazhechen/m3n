@@ -1,3 +1,4 @@
+import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
 /** One spacing tier is an indivisible set of music and lyric constraints. */
@@ -12,10 +13,21 @@ export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly Scor
 export function scoreReadingLayout(compact: boolean) {
   const { pageWidth } = scoreLayoutConfig
   return {
+    compactSpacing: compact,
+    fontCostRange: { minimum: pageWidth.minimum, maximum: pageWidth.maximum },
     pageCostWeight: compact ? 2 : 1,
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
     spacingTiers: { numbered: scoreSpacingTiers('numbered'), staff: scoreSpacingTiers('staff') },
   }
+}
+
+/** Physical comfort uses the same exact band in scoring and ending geometry.
+ * Compact lowers only the lower edge to the mean of the two music tiers. */
+export function scoreHorizontalComfort(notation: 'numbered' | 'staff' = 'numbered') {
+  const config = scoreLayoutConfig[notation], scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
+  const tight = config.noteGapCandidates[0]! * scale, reference = config.noteGapCandidates.at(-1)! * scale
+  return { reference, tight, minimum: scoreWidthPolicyState().compactSpacing ? (tight + reference) / 2 : reference,
+    maximum: reference * 1.5 }
 }
 
 /** Validate compound rules once, shared by both notation adapters. */

@@ -1,3 +1,4 @@
+import { scoreHorizontalComfort } from '@m3n/numbered-notation/layout'
 import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, chooseScoreEndingWidth, fitScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
 import type { StaffPreparation } from './staff-measure-model.js'
@@ -224,13 +225,8 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
                 endingMetrics.set(key, metrics)
               }
               return { ...metrics, width: target, available }
-            }, { reference: scoreLayoutConfig.staff.music / 4 * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!,
-              tight: scoreLayoutConfig.staff.music / 4 * scoreLayoutConfig.staff.noteGapCandidates[0]!, ...scoreLayoutConfig.staff.horizontalComfort })
-            const staffSpace = scoreLayoutConfig.staff.music / 4
-            const selected = chooseScoreEndingWidth(short, profile(line), preceding, {
-              reference: staffSpace * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!,
-              tight: staffSpace * scoreLayoutConfig.staff.noteGapCandidates[0]!, ...scoreLayoutConfig.staff.horizontalComfort,
-            })
+            }, scoreHorizontalComfort('staff'))
+            const selected = chooseScoreEndingWidth(short, profile(line), preceding, scoreHorizontalComfort('staff'))
             line.target = selected.width
             line.unitRhythmicGap = selected.gap; line.rhythmicGaps = selected.gaps
           }

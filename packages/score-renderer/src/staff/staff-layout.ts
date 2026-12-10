@@ -1,7 +1,7 @@
 import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { validateScoreSpacingTiers, type ScoreSpacingTier, orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTier, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scorePhysicalSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -65,10 +65,10 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
   const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0) => {
     const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
     const spacing = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps ?? line.rhythmicGaps ?? []), staffSpace * looseTier!, staffSpace * tightTier!,
-      lines.flatMap(line => (line.fullWidthRhythmicGap ?? line.unitRhythmicGap) === undefined ? [] : [line.fullWidthRhythmicGap ?? line.unitRhythmicGap!]), scoreLayoutConfig.staff.horizontalComfort)
+      lines.flatMap(line => (line.fullWidthRhythmicGap ?? line.unitRhythmicGap) === undefined ? [] : [line.fullWidthRhythmicGap ?? line.unitRhythmicGap!]), scoreHorizontalComfort('staff'))
     const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [],
       width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
-      { reference: staffSpace * looseTier!, tight: staffSpace * tightTier!, ...scoreLayoutConfig.staff.horizontalComfort })
+      scoreHorizontalComfort('staff'))
     const costs = scoreLayoutCosts(candidateWidth, densities)
     return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
       ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost + bottomWhitespaceCost }

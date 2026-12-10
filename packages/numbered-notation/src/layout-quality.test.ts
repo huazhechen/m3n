@@ -145,14 +145,14 @@ it('continues the quadratic crowding curve below the tightest tier', async () =>
   }
 })
 
-it.each([false, true])('normalizes font cost within its reading mode and restores the caller, compact=%s', async compact => {
+it.each([false, true])('normalizes font cost on the shared reading scale and restores the caller, compact=%s', async compact => {
   const { scoreNumberedFontCost: cost } = await import('./layout/quality.js')
-  const prior = scoreWidthPolicyState(), fontCostRange = scoreReadingLayout(compact).widthRange
+  const prior = scoreWidthPolicyState(), fontCostRange = scoreReadingLayout(compact).fontCostRange
   withScoreWidthCandidatePolicy({ fontCostRange }, () => {
     expect(cost(540)).toBe(0)
     expect(cost(fontCostRange.maximum)).toBe(1)
-    expect(cost(600)).toBeCloseTo(compact ? 1 / 9 : .36, 12)
-    expect(cost(720)).toBeCloseTo(compact ? 1 : 3.24, 12)
+    expect(cost(600)).toBeCloseTo(1 / 9, 12)
+    expect(cost(720)).toBeCloseTo(1, 12)
   })
   expect(scoreWidthPolicyState()).toBe(prior)
   expect(cost(720)).toBe(1)

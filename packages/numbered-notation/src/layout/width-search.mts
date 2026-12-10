@@ -32,6 +32,7 @@ export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidate
 export type ScoreWidthRange = Readonly<{ minimum: number; maximum: number; step: number }>
 export type WidthSearchOptions = {
   widthRange?: ScoreWidthRange
+  compactSpacing?: boolean
   pageCostWeight?: number
   fontCostRange?: ScoreFontCostRange
   signal?: { throwIfAborted(): void }; prune?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; prepareCandidate?: PrepareWidthCandidate
@@ -80,12 +81,12 @@ export function chooseBestWidth(candidates: WidthCandidate[], pageCostWeight = 1
 }
 
 /** Cover every interval of the selected grid unless an exact bound proves it cannot win. */
-export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange, compactSpacing = suppliedPolicy?.compactSpacing }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
   if (!Number.isFinite(pageCostWeight) || pageCostWeight < 0) throw new Error('Invalid score page cost weight')
   if (fontCostRange && (!Number.isFinite(fontCostRange.minimum) || !Number.isFinite(fontCostRange.maximum) || fontCostRange.maximum <= fontCostRange.minimum))
     throw new Error('Invalid score font cost range')
-  const candidatePolicy = pageCostWeight === (suppliedPolicy?.pageCostWeight ?? 1) && fontCostRange === suppliedPolicy?.fontCostRange
-    ? suppliedPolicy : { ...suppliedPolicy, pageCostWeight, ...(fontCostRange ? { fontCostRange } : {}) }
+  const candidatePolicy = pageCostWeight === (suppliedPolicy?.pageCostWeight ?? 1) && fontCostRange === suppliedPolicy?.fontCostRange && compactSpacing === suppliedPolicy?.compactSpacing
+    ? suppliedPolicy : { ...suppliedPolicy, compactSpacing, pageCostWeight, ...(fontCostRange ? { fontCostRange } : {}) }
   const grid = widthSearchGrid(widthRange)
   if (prepareCandidate && prune && !verify && suppliedPolicy === exactScoreWidthPolicy)
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy: candidatePolicy ?? exactScoreWidthPolicy, measure, onBest, grid, widthRange })
@@ -195,7 +196,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       // eager order and reuse the minimum-width plan already prepared here.
       if (width === grid.minimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
         const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === grid.minimum
-          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, fontCostRange, onBest, widthRange })
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, fontCostRange, compactSpacing: candidatePolicy.compactSpacing, onBest, widthRange })
         return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {

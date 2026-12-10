@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { scoreLayoutConfig } from '../score-layout-config.js'
-import { scoreVerticalSpacing, scoreVerticalCost } from './policy.js'
+import { scoreHorizontalComfort, scoreReadingLayout, scoreVerticalSpacing, scoreVerticalCost } from './policy.js'
+import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { scoreBottomWhitespace, scoreNumberedSpacing } from './quality.js'
 
 it('derives staff comfort from its highest minimum-gap tier', () => {
@@ -49,4 +50,22 @@ it('normalizes linear page tails to 0–1 per page and sums them without a coeff
   expect(scoreBottomWhitespace([500], 200, 20)).toBe(0)
   expect(scoreBottomWhitespace([], 200, 20)).toBe(0)
   expect(scoreBottomWhitespace([100], Infinity, 20)).toBe(0)
+})
+
+it.each(['numbered', 'staff'] as const)('lowers only compact horizontal comfort while preserving exact cost anchors (%s)', notation => {
+  const vertical = scoreVerticalSpacing(notation)
+  for (const compact of [false, true]) withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
+    const comfort = scoreHorizontalComfort(notation)
+    const minimum = compact ? 12 : notation === 'staff' ? 18 : 16
+    const maximum = notation === 'staff' ? 27 : 24
+    expect(comfort.minimum).toBe(minimum)
+    expect(comfort.maximum).toBe(maximum)
+    expect(scoreVerticalSpacing(notation)).toEqual(vertical)
+    const cost = (gap: number) => scoreNumberedSpacing([gap], comfort.reference, comfort.tight, [gap], comfort)
+    expect(cost(minimum).spacingCost).toBe(0)
+    expect(cost(maximum).spacingCost).toBe(0)
+    expect(cost(comfort.tight).spacingCrampedCost).toBe(1)
+    expect(cost((minimum + comfort.tight) / 2).spacingCrampedCost).toBeCloseTo(.25)
+    expect(cost(maximum * 2).spacingExpandedCost).toBe(1)
+  })
 })

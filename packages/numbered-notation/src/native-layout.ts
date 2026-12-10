@@ -1,4 +1,5 @@
 import { validateScoreSpacingTiers } from './layout/policy.js'
+import { scoreHorizontalComfort } from './layout/policy.js'
 import { chooseScoreEndingWidth, fitScoreEndingWidth } from './layout/last-line-width.js'
 import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
@@ -508,9 +509,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       if (spacingFor(system.measures).minimumWidth < width) {
         const short = fitScoreEndingWidth(spacingFor(system.measures).minimumWidth, inherited, rowFor(system), preceding,
           target => ({ ...nativeRhythmicSpacing(system.measures, options, target), width: target, available: width }),
-          { reference: nativeStyle.noteGapCandidates.at(-1)!, tight: nativeStyle.noteGapCandidates[0]! })
+          scoreHorizontalComfort())
         const selected = chooseScoreEndingWidth(short, rowFor(system), preceding,
-          { reference: nativeStyle.noteGapCandidates.at(-1)!, tight: nativeStyle.noteGapCandidates[0]! })
+          scoreHorizontalComfort())
         system.targetWidth = selected.width
         system.unitRhythmicGap = selected.gap; system.rhythmicGaps = selected.gaps
       }

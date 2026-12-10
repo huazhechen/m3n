@@ -8,6 +8,7 @@ import { layoutNativeScore, measureNativeLayout, materializeNativeMeasurement, N
 import { nativeLayoutQuality } from './native-quality.js'
 import { renderNativePages } from './native-svg.js'
 import { selectScoreSpacingTrial } from './layout/spacing-trials.js'
+import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { scoreReadingLayout } from './layout/policy.js'
 
 const measurer: TextMeasurer = { measureText(text, style) {
@@ -43,7 +44,7 @@ it.each(scoreReadingLayout(true).spacingTiers.numbered)('retains the tier lyric 
   expect(layout.options.minimumLyricGap).toBe(tier.lyricGap)
 })
 
-it.each([false, true])('compares complete music/lyric tiers and preserves the winner through materialization, paged=%s', paged => {
+it.each([[false, false], [true, false], [false, true], [true, true]])('compares complete music/lyric tiers through materialization, paged=%s compact=%s', (paged, compact) => withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
   const score = parseM3NDocument('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28))
   const spacingTiers = scoreReadingLayout(true).spacingTiers.numbered
   const options = { width: 600, pageMargin: 0, paged, textMeasurer: measurer }
@@ -60,4 +61,4 @@ it.each([false, true])('compares complete music/lyric tiers and preserves the wi
     expect(restored.options.minimumLyricGap).toBe(expected.options.minimumLyricGap)
     expect(renderNativePages(restored)).toEqual(renderNativePages(expected))
   }
-})
+}))

@@ -372,24 +372,25 @@ it.each([1, 2])('preserves exact multi-page staff geometry under paper weight %s
 })
 
 
-it.each([false, true])('compares compound music/lyric tiers against independent exact staff layouts, paged=%s', async paged => {
+it.each([[false, false], [true, false], [false, true], [true, true]])('compares compound tiers against exact staff layouts, paged=%s compact=%s', async (paged, compact) => {
   const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28)).score
-  const spacingTiers = pageBounds.scoreReadingLayout(true).spacingTiers.staff
+  const policy = pageBounds.scoreReadingLayout(compact), spacingTiers = policy.spacingTiers.staff
+  const run = <T,>(measure: () => T) => withScoreWidthCandidatePolicy(policy, measure)
   const settings = { width: 600, paged }
   const candidates = await Promise.all(spacingTiers.map(tier => prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap })))
-  const expected = pageBounds.selectScoreSpacingTrial(candidates, (render, index) => {
+  const expected = run(() => pageBounds.selectScoreSpacingTrial(candidates, (render, index) => {
     const info = render.measurementInfo()
     return { pages: paged ? info.pageCount : 1, cost: info.quality.totalCost, spacing: spacingTiers[index]!.noteGap }
-  })!.trial
+  })!.trial)
   const actual = await prepareStaffScore(score, { ...settings, spacingTiers })
-  expect(actual.measurementInfo()).toEqual(expected.measurementInfo())
-  expect(actual(paged).map(svg => svg.outerHTML)).toEqual(expected(paged).map(svg => svg.outerHTML))
+  expect(run(() => actual.measurementInfo())).toEqual(run(() => expected.measurementInfo()))
+  expect(run(() => actual(paged).map(svg => svg.outerHTML))).toEqual(run(() => expected(paged).map(svg => svg.outerHTML)))
   if (paged) {
     const bounded = await prepareStaffScore(score, { ...settings, spacingTiers })
-    const info = expected.measurementInfo()
-    const quality = 1 / (1 + info.quality.totalCost + scorePageCost(info.pageCount))
-    const lower = bounded.prepareMeasurement().lowerBound
+    const info = run(() => expected.measurementInfo())
+    const quality = 1 / (1 + info.quality.totalCost + scorePageCost(info.pageCount, policy.pageCostWeight))
+    const lower = run(() => bounded.prepareMeasurement().lowerBound)
     expect(lower).toBeLessThanOrEqual(1 / quality - 1 + 1e-8)
-    expect(withScoreWidthCandidatePolicy({ widthBound: { width: 610, quality } }, () => bounded.measurementInfo())).toEqual(info)
+    expect(withScoreWidthCandidatePolicy({ ...policy, widthBound: { width: 610, quality } }, () => bounded.measurementInfo())).toEqual(info)
   }
 })

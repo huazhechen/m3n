@@ -1,7 +1,7 @@
 /** A search bound belongs to one synchronous numeric measurement. */
 export type ScoreWidthCandidateBound = Readonly<{ width: number; quality: number }>
 export type ScoreFontCostRange = Readonly<{ minimum: number; maximum: number }>
-export type ScoreWidthCandidatePolicy = Readonly<{ widthBound?: ScoreWidthCandidateBound; pageCostWeight?: number; fontCostRange?: ScoreFontCostRange }>
+export type ScoreWidthCandidatePolicy = Readonly<{ compactSpacing?: boolean; widthBound?: ScoreWidthCandidateBound; pageCostWeight?: number; fontCostRange?: ScoreFontCostRange }>
 
 export const exactScoreWidthPolicy: ScoreWidthCandidatePolicy = Object.freeze({})
 let activePolicy = exactScoreWidthPolicy
