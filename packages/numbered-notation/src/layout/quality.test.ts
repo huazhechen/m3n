@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreVerticalSpacing, scoreVerticalCost } from './policy.js'
-import { scoreNumberedSpacing } from './quality.js'
+import { scoreBottomWhitespace, scoreNumberedSpacing } from './quality.js'
 
 it('derives staff comfort from its highest minimum-gap tier', () => {
   const staff = scoreLayoutConfig.staff
@@ -37,4 +37,16 @@ it('uses staff S for vertical spacing while numbered retains M', () => {
   expect(scoreVerticalCost(15, spacing)).toBe(1)
   expect(scoreVerticalCost(22.5, spacing)).toBe(0)
   expect(scoreVerticalCost(30, spacing)).toBe(0)
+})
+
+
+it('normalizes linear page tails to 0–1 per page and sums them without a coefficient', () => {
+  for (const ratio of [0, .1, .12, .5, 1]) {
+    const bottom = 20 + 160 * (1 - ratio)
+    expect(scoreBottomWhitespace([bottom], 200, 20)).toBeCloseTo(ratio, 12)
+    expect(scoreBottomWhitespace([bottom, bottom], 200, 20)).toBeCloseTo(2 * ratio, 12)
+  }
+  expect(scoreBottomWhitespace([500], 200, 20)).toBe(0)
+  expect(scoreBottomWhitespace([], 200, 20)).toBe(0)
+  expect(scoreBottomWhitespace([100], Infinity, 20)).toBe(0)
 })

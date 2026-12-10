@@ -10,7 +10,7 @@ export type WidthMeasurement = {
   width: number; error?: undefined; pageCount: number; rows: number; outside: unknown[]; overlaps: unknown[]
   minimumRowGap?: number; naturalHeight?: number; totalCost: number
   lineDensityVariation?: number; meanLineDensity?: number; lineStretchPenalty?: number; lastLineSlack?: number
-  lineStretchCost?: number; lineUniformityCost?: number; layoutCost?: number; fontSizeCost?: number; verticalCost?: number
+  lineStretchCost?: number; lineUniformityCost?: number; layoutCost?: number; fontSizeCost?: number; verticalCost?: number; bottomWhitespaceCost?: number
   endingWhitespaceCost?: number; meanRhythmicGap?: number; spacingUnevenCost?: number; spacingMeanUnevenCost?: number; spacingCrampedCost?: number; spacingExpandedCost?: number; spacingCost?: number
   timings?: WidthTimings
 }

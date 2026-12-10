@@ -67,6 +67,14 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
     spacingCost: spacingUnevenCost + spacingCrampedCost + spacingExpandedCost }
 }
 
+/** Each page pays its unused content-height fraction, without averaging or
+ * an extra coefficient. Infinite continuous canvases have no paper tail. */
+export function scoreBottomWhitespace(bottoms: readonly number[], pageHeight: number, margin: number): number {
+  const capacity = pageHeight - 2 * margin
+  if (!Number.isFinite(pageHeight) || capacity <= 0) return 0
+  return bottoms.reduce((cost, bottom) => cost + Math.max(0, Math.min(1, (pageHeight - margin - bottom) / capacity)), 0)
+}
+
 /** Diminishing marginal paper cost, normalized to the first extra page. */
 export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pageCostWeight ?? 1) {
   return weight * Math.max(0, Math.sqrt(pages) - 1) / (Math.SQRT2 - 1)

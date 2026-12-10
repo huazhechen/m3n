@@ -10,6 +10,7 @@ export function positionNativeLayout(layout: NativeLayout, pagination: ReturnTyp
   const headerBlocks = header.blocks
   layout.headerHeight = header.height
   if (options.paged) layout.verticalCost = pagination.verticalCost ?? 0
+  layout.bottomWhitespaceCost = pagination.bottomWhitespaceCost
   const pages: NativePage[] = pagination.heights.map((height, index) => ({ index, width: options.width, height, systems: [], coreGap: pagination.coreGaps?.[index] }))
   for (const [index, block] of headerBlocks.entries()) {
     const position = pagination.positions[index]!

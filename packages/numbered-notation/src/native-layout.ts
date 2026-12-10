@@ -203,7 +203,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     // combines paper use with common physical spacing cost.
     const candidateQuality = nativeLayoutQuality(candidate)
     completed[index] = { candidate, quality: candidateQuality }
-    const candidateCost = candidateQuality.spacingCost + candidateQuality.overflowCost + candidateQuality.verticalCost
+    const candidateCost = candidateQuality.spacingCost + candidateQuality.overflowCost + candidateQuality.verticalCost + candidateQuality.bottomWhitespaceCost
     if (!selected || compareScoreSpacingTrials(
       { pages: candidate.pages.length, cost: candidateCost, spacing: minimumNoteGap },
       { pages: selected.pages.length, cost: selectedCost, spacing: selectedSpacing }) < 0) {
@@ -213,7 +213,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   }
   const winner = selectScoreSpacingTrial(completed, ({ candidate, quality }, index) => ({
     pages: candidate.pages.length,
-    cost: quality.spacingCost + quality.overflowCost + quality.verticalCost,
+    cost: quality.spacingCost + quality.overflowCost + quality.verticalCost + quality.bottomWhitespaceCost,
     spacing: trials[index]!.minimumNoteGap,
   }))
   selected = winner?.trial.candidate
@@ -607,6 +607,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     // Internal numeric trials need only page membership. The public entry point
     // fits the winner's vertical spacing and publishes coordinates exactly once.
     layout.verticalCost = pagination.verticalCost ?? 0
+    layout.bottomWhitespaceCost = pagination.bottomWhitespaceCost
     layout.pages = pagination.heights.map((height, index) => ({ index, width: options.width, height, systems: [], coreGap: pagination.coreGaps?.[index] }))
     if (timings) timings.pageFitMs = (timings.pageFitMs ?? 0) + performance.now() - pageFitStarted
     record('verticalPaginationMs')

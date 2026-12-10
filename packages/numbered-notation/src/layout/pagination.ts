@@ -1,3 +1,4 @@
+import { scoreBottomWhitespace } from './quality.js'
 import { scorePageGeometry } from './page-geometry.js'
 import { balanceScorePageTail } from './page-tail.js'
 import { interpolateScoreCoreGap, scoreVerticalSpacing, scoreHeaderGap, scoreVerticalCost, type ScoreVerticalSpacing } from './policy.js'
@@ -12,7 +13,7 @@ const immutableCollisions=new WeakMap<ScorePageBlock,WeakMap<ScorePageBlock,Scor
 /** Place measured blocks; elastic pages fit one core parameter after breaking. */
 export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: {
   pageHeight: number; margin: number; gap: number; elastic?: boolean; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing
-}): { positions: ScoreBlockPosition[]; heights: number[]; coreGaps?: number[]; verticalCost?: number } {
+}): { positions: ScoreBlockPosition[]; heights: number[]; coreGaps?: number[]; verticalCost?: number; bottomWhitespaceCost: number } {
   const { pageHeight, margin, gap } = options
   if (options.elastic) return prepareScorePagination(blocks)(options)
   const capacity = pageHeight - margin * 2
@@ -28,16 +29,17 @@ export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: 
     } else occupied += separation + block.height
   }
   if (first < blocks.length) groups.push({ first, end: blocks.length })
-  const positions: ScoreBlockPosition[] = [], heights: number[] = []
+  const positions: ScoreBlockPosition[] = [], heights: number[] = [], bottoms: number[] = []
   groups.forEach((group, page) => {
     let top = margin
     for (let index = group.first; index < group.end; index++) {
       if (index > group.first) top += gap + (blocks[index]!.gapBefore ?? 0)
       positions[index] = { page, top }; top += blocks[index]!.height
     }
+    bottoms[page] = top
     heights[page] = pageHeight === Infinity ? top + margin : pageHeight
   })
-  return { positions, heights }
+  return { positions, heights, bottomWhitespaceCost: scoreBottomWhitespace(bottoms, pageHeight, margin) }
 }
 
 /** Largest shared core parameter that fits; collisions may make height flat. */
@@ -105,7 +107,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     }
     return distance
   }
-  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number} => {
+  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; bottomWhitespaceCost: number} => {
     // Each probe visits a source once and publishes only detached positions.
     // Reuse static placement records between gap probes within this call;
     // dynamic geometry and reentrant pagination retain independent records.
@@ -151,7 +153,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       // minimum page count, no suffix can repair it; publish only final rows.
       let residual = 0
       const arrange = (n: number, maximumPages?: number, publish = true) => {
-        const positions: ScoreBlockPosition[] = [], heights: number[] = []
+        const positions: ScoreBlockPosition[] = [], heights: number[] = [], bottoms: number[] = []
         let page = 0, current: Placed[] = []
         for (let index = 0; index < sources.length; index++) {
           const item = atIndex(n, index)
@@ -169,10 +171,10 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           // during the minimum probe before constructing any remaining rows.
           if (n === vertical.minimum && pageCeiling !== undefined && page + 1 > pageCeiling)
             throw Object.assign(new Error('谱行超过当前候选页数上限。'), { code: 'M3N_PAGE_BOUND_REJECTED', pageCount: page + 1 })
-          if (publish) { positions.push({page, top: baseline - item.axis}); heights[page] = pageHeight }
+          if (publish) { positions.push({page, top: baseline - item.axis}); heights[page] = pageHeight; bottoms[page] = Math.max(bottoms[page] ?? margin, baseline + item.lower) }
           current.push(atBaseline(item, baseline))
         }
-        return {positions, heights}
+        return {positions, heights, bottomWhitespaceCost: scoreBottomWhitespace(bottoms, pageHeight, margin)}
       }
       const minimum = arrange(vertical.minimum)
       if (!minimum) throw new Error('单个谱行无法放入A4页面。')
@@ -245,7 +247,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       return true
     }, (first, end) => blocks.slice(first, end).filter(block => block.core).length,
     index => Boolean(blocks[index - 1]?.core))
-    const positions: ScoreBlockPosition[] = [], heights: number[] = [], coreGaps: number[] = []
+    const positions: ScoreBlockPosition[] = [], heights: number[] = [], coreGaps: number[] = [], bottoms: number[] = []
     for (const [page, group] of balanced.entries()) {
       const arrange = (coreGap: number, publish = false) => {
         const current: Placed[] = []
@@ -260,9 +262,10 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       }
       const coreGap = Number.isFinite(pageHeight) && maxGap > gap ? fitScoreCoreGap(arrange, pageHeight, gap, maxGap) : gap
       const height = arrange(coreGap, true)
+      bottoms.push(height - margin)
       coreGaps.push(coreGap); heights.push(Number.isFinite(pageHeight) ? pageHeight : height)
     }
-    return { positions, heights, coreGaps }
+    return { positions, heights, coreGaps, bottomWhitespaceCost: scoreBottomWhitespace(bottoms, pageHeight, margin) }
   }
 }
 

@@ -37,6 +37,7 @@ export type NativeLayout = {
   document: ScoreDocument; headerDocument: ScoreDocument; projection: NativeProjection; systems: NativeSystem[]; pages: NativePage[]; relations: NativeRelation[]
   options: NativeRenderOptions; measurer: TextMeasurer; headerHeight: number; margin: number
   verticalCost?: number
+  bottomWhitespaceCost?: number
   headerAtGap: (gap: number) => { height:number; blocks: {height:number;svg:string}[] }
   pagination: ReturnType<typeof prepareScorePagination>; verticalBlocks: ScorePageBlock[]; headerBlocks: { height: number; svg: string }[]
 }

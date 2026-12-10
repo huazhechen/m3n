@@ -62,7 +62,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
   const availableAt = (candidateWidth: number) => candidateWidth - 2 * margin
     - (projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter)
     - scoreLayoutConfig.staff.rightGutter - scoreLayoutConfig.staff.contentEdgeInset
-  const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0) => {
+  const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0) => {
     const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
     const spacing = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps ?? line.rhythmicGaps ?? []), staffSpace * looseTier!, staffSpace * tightTier!,
       lines.flatMap(line => (line.fullWidthRhythmicGap ?? line.unitRhythmicGap) === undefined ? [] : [line.fullWidthRhythmicGap ?? line.unitRhythmicGap!]), scoreLayoutConfig.staff.horizontalComfort)
@@ -71,7 +71,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       { reference: staffSpace * looseTier!, tight: staffSpace * tightTier!, ...scoreLayoutConfig.staff.horizontalComfort })
     const costs = scoreLayoutCosts(candidateWidth, densities)
     return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
-      ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost }
+      ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost + bottomWhitespaceCost }
   }
   type Layout = {
     systems: StaffSystem[]; pages: StaffPage[]; gutterPublished?: boolean; engraved?: boolean; fittedPages?: StaffPage[]; furniture: XmlNode[]
@@ -188,7 +188,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       return () => {
       const saved = partitions.get(partition)
       if (saved) {
-        const candidate = { pages: saved.pages, cost: saved.quality.spacingCost + saved.quality.overflowCost + saved.quality.verticalCost, spacing }
+        const candidate = { pages: saved.pages, cost: saved.quality.spacingCost + saved.quality.overflowCost + saved.quality.verticalCost + saved.quality.bottomWhitespaceCost, spacing }
         if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
         return [{ ...saved, spacing }]
       }
@@ -337,7 +337,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         })]
         try {
           const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
-          const cost = horizontal.spacingCost + horizontal.overflowCost + (result.verticalCost ?? 0)
+          const cost = horizontal.spacingCost + horizontal.overflowCost + (result.verticalCost ?? 0) + result.bottomWhitespaceCost
           const candidate = { pages: result.heights.length, cost, spacing }
           if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
           return { ends, pages: result.heights.length, verticalCost: result.verticalCost ?? 0, value: ends, placement: result }
@@ -358,7 +358,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         const end = plan.ends[index]!, system = rowFor(rowStart, end, line)
         rowStart = end; return system
       })
-      const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
+      const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
       partitions.set(partition, result)
       return [{ ...result, spacing }]
       }
@@ -373,7 +373,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         .sort((a, b) => a.index - b.index).map(({ trial }) => trial)
     const trial = selectScoreSpacingTrial(trials, candidate => ({
       pages: candidate.pages,
-      cost: candidate.quality.spacingCost + candidate.quality.overflowCost + candidate.quality.verticalCost,
+      cost: candidate.quality.spacingCost + candidate.quality.overflowCost + candidate.quality.verticalCost + candidate.quality.bottomWhitespaceCost,
       spacing: candidate.spacing,
     }))?.trial
     if (!trial && widthBound) throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')

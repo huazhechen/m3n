@@ -2,7 +2,7 @@ import { scoreLineQuality, scoreNumberedCost, scoreNumberedSpacing, scoreSpacing
 import type { NativeLayout } from './native-layout-model.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
-export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'margin' | 'systems' | 'pages' | 'verticalCost'>) {
+export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'margin' | 'systems' | 'pages' | 'verticalCost' | 'bottomWhitespaceCost'>) {
   const width = layout.options.width
   const available = Math.max(1, width - layout.margin * 2)
   const densities = layout.systems.map(system => system.horizontalDensity ?? system.measures.reduce((sum, measure) => sum + measure.minimum, 0) / available)
@@ -21,5 +21,6 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
     gaps: system.rhythmicGaps ?? [], width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
     { reference: loose, tight })
   const verticalCost = layout.verticalCost ?? 0
-  return { ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
+  const bottomWhitespaceCost = layout.options.paged ? layout.bottomWhitespaceCost ?? 0 : 0
+  return { ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost + bottomWhitespaceCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
 }
