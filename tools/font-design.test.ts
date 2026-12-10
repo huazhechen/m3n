@@ -181,9 +181,9 @@ it('rejects losing fixed plans before engraving while preserving exact width can
   let pruned = 0
   const shared = { pageMargin: 0, textMeasurer: fontDesignMeasurer(), textMeasurementCache: new NumberedTextMeasurementCache() }
   const exhaustiveTask = new NativeLayoutTask(), boundedTask = new NativeLayoutTask()
-  const incumbent = PreparedNumberedNotationScore.measure(document, { ...shared, width: 606, layoutTask: exhaustiveTask })
-  const bound = { width: 606, quality: 1 / (1 + incumbent.quality.totalCost + scorePageCost(incumbent.pageCount)) }
-  for (const width of [528, 606, 720]) {
+  const incumbent = PreparedNumberedNotationScore.measure(document, { ...shared, width: 540, layoutTask: exhaustiveTask })
+  const bound = { width: 540, quality: 1 / (1 + incumbent.quality.totalCost + scorePageCost(incumbent.pageCount)) }
+  for (const width of [480, 528, 540, 606, 720]) {
     const options = { ...shared, width }
     const exact = width === bound.width ? incumbent : PreparedNumberedNotationScore.measure(document, { ...options, layoutTask: exhaustiveTask })
     const quality = 1 / (1 + exact.quality.totalCost + scorePageCost(exact.pageCount))

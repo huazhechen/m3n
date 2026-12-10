@@ -120,8 +120,8 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
 export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
   scoreWidthPolicyState().compactSpacing ? spacing.minimum : spacing.comfortable
 
-/** Exact scoring and its inverse proof share a span: numbered reaches cost 1
- * at the hard minimum; staff and generic callers retain cost .25 there. */
+/** Exact scoring and its inverse proof share the doubled comfort-to-minimum
+ * span, reaching cost .25 at the hard minimum for both notations. */
 export const scoreVerticalCostSpan = (spacing: ScoreVerticalSpacing): number =>
   (scoreVerticalComfort(spacing) - spacing.minimum) * (spacing.crowdingSpanRatio ?? scoreLayoutConfig.page.verticalCrowdingSpanRatio)
 

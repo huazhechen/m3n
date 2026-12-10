@@ -315,7 +315,7 @@ it.each(['numbered', 'staff'] as const)('scores shared N independently of requir
   expect(result.positions[2]!.top - result.positions[1]!.top - 10).toBeCloseTo(n, 5)
   const expandedGap = 30 + .5 * n
   expect(result.positions[1]!.top - result.positions[0]!.top - 10).toBeCloseTo(expandedGap, 5)
-  expect(result.verticalCost).toBeCloseTo(notation === 'staff' ? .25 : 1, 5)
+  expect(result.verticalCost).toBeCloseTo(.25, 5)
 })
 
 it('does not score N when headers and page breaks leave no adjacent musical rows', () => {

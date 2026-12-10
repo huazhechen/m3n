@@ -41,14 +41,14 @@ it.each(['numbered', 'staff'] as const)('scores horizontal discomfort in both di
     expect(horizontal(lower - fraction * (lower - tight)).spacingCrampedCost).toBeCloseTo(fraction ** 2)
     expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo((fraction / 2) ** 2)
     const vertical = scoreVerticalSpacing(notation)
-    expect(scoreVerticalCost(vertical.comfortable - fraction * (vertical.comfortable - vertical.minimum), vertical)).toBeCloseTo((fraction / (notation === 'staff' ? 2 : 1)) ** 2)
+    expect(scoreVerticalCost(vertical.comfortable - fraction * (vertical.comfortable - vertical.minimum), vertical)).toBeCloseTo((fraction / 2) ** 2)
     expect(scoreVerticalCost(vertical.maximum * (1 + fraction), vertical)).toBe(0)
   }
 })
 
 it('uses staff S for vertical spacing while numbered retains M', () => {
   expect(scoreVerticalSpacing('staff')).toEqual({ minimum: 15, comfortable: 22.5, maximum: 30 })
-  expect(scoreVerticalSpacing('numbered')).toEqual({ minimum: 12, comfortable: 24, maximum: 36, crowdingSpanRatio: 1 })
+  expect(scoreVerticalSpacing('numbered')).toEqual({ minimum: 12, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
   const spacing = scoreVerticalSpacing('staff')
   expect(scoreVerticalCost(15, spacing)).toBe(.25)
   expect(scoreVerticalCost(22.5, spacing)).toBe(0)
@@ -86,6 +86,6 @@ it.each(['numbered', 'staff'] as const)('scores each mode comfort band and prese
     expect(cost(maximum * 3).spacingExpandedCost).toBe(1)
     expect(cost(maximum * 5).spacingExpandedCost).toBe(4)
     expect(cost(0).spacingCrampedCost).toBe(acceptsHardMinimum ? 0 : (minimum / (minimum - comfort.tight)) ** 2)
-    expect(scoreVerticalCost(vertical.minimum, vertical)).toBe(compact ? 0 : notation === 'staff' ? .25 : 1)
+    expect(scoreVerticalCost(vertical.minimum, vertical)).toBe(compact ? 0 : .25)
   })
 })

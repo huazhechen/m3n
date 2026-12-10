@@ -50,7 +50,7 @@ const numbered = {
   minimumRowGapEm: .5,
   comfortableRowGapEm: 1,
   maximumRowGapEm: 1.5,
-  verticalCrowdingSpanRatio: 1,
+  verticalCrowdingSpanRatio: 2,
   lyric: lyrics.fontSize,
 
   // 三档最小净空；时值与组内比例由横向引擎换算。
