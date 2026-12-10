@@ -85,6 +85,20 @@ export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pa
 export type ScoreSpacingRow = { ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
 export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: number; maximum?: number }
 
+/** Both adapters rank widths and tiers with full-width rows. The shared row
+ * weighting matches ending decisions; shortened drawing frames cannot change rank. */
+export function scoreFullWidthSpacing(rows: readonly {
+  fullWidthRhythmicGaps?: readonly number[]; fullWidthRhythmicGap?: number
+  rhythmicGaps?: readonly number[]; unitRhythmicGap?: number
+}[], comfort: ScoreSpacingComfort) {
+  return scoreSpacingRows(rows.map(row => ({
+    gaps: row.fullWidthRhythmicGaps ?? row.rhythmicGaps ?? [],
+    gap: row.fullWidthRhythmicGap ?? row.unitRhythmicGap,
+    // These are full-frame trials, so alignment whitespace is always zero.
+    width: 1, available: 1,
+  })), comfort)
+}
+
 /** All horizontal costs share row weighting. A short, sparse ending must have
  * the same comfort vote as a dense row. Whitespace is normalized by ending
  * opportunities, so repeating a score leaves its quality unchanged.

@@ -28,7 +28,7 @@ test('matrix summaries distinguish page savings from same-page type size and ign
 test('alternate aggregation summary separates tier changes, width changes and page savings',async()=>{
  const {summarizeAggregationAudit}=await import('./lib/reading-audit-policy.mjs')
  const entry=(pages,width,otherPages,otherWidth,tier=false)=>({notation:'staff',readerMode:'compact',pages,width,
-  aggregation:{rowWinner:{pages:otherPages,width:otherWidth},changedWidth:width!==otherWidth,changedTier:tier}})
+  aggregation:{intervalWinner:{pages,width},rowWinner:{pages:otherPages,width:otherWidth},changedWidth:width!==otherWidth,changedTier:tier}})
  assert.deepEqual(summarizeAggregationAudit([entry(2,600,1,640),entry(1,600,1,540),entry(1,580,1,610),entry(1,540,1,540,true)]),[
   {notation:'staff',readerMode:'compact',scores:4,changedWidth:3,changedTier:1,fewerPages:1,morePages:0,savedPages:1,samePagesLargerFont:1,samePagesSmallerFont:1}])
 })

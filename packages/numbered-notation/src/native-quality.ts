@@ -1,4 +1,4 @@
-import { scoreLineQuality, scoreNumberedCost, scoreNumberedSpacing, scoreSpacingRows } from './layout/quality.js'
+import { scoreLineQuality, scoreNumberedCost, scoreFullWidthSpacing, scoreSpacingRows } from './layout/quality.js'
 import type { NativeLayout } from './native-layout-model.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
 
@@ -15,8 +15,7 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
   const comfort = scoreHorizontalComfort()
   // Width/tier candidates all pay for a full-width ending. Rendering cannot
   // improve their horizontal rank by shortening a difficult tail.
-  const spacing = scoreNumberedSpacing(layout.systems.flatMap(system => system.fullWidthRhythmicGaps ?? system.rhythmicGaps ?? []), comfort.reference, comfort.tight,
-    layout.systems.flatMap(system => (system.fullWidthRhythmicGap ?? system.unitRhythmicGap) === undefined ? [] : [system.fullWidthRhythmicGap ?? system.unitRhythmicGap!]), comfort)
+  const spacing = scoreFullWidthSpacing(layout.systems, comfort)
   const rendered = scoreSpacingRows(layout.systems.map(system => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
     gaps: system.rhythmicGaps ?? [], width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
     comfort)

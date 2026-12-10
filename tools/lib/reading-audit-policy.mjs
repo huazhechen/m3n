@@ -46,16 +46,16 @@ export function summarizeAggregationAudit(entries) {
   const groups = new Map()
   for (const entry of entries) {
     if (!entry.aggregation) continue
-    const key = `${entry.notation}/${entry.readerMode}`, alternate = entry.aggregation.rowWinner
+    const key = `${entry.notation}/${entry.readerMode}`, alternate = entry.aggregation.rowWinner, base = entry.aggregation.intervalWinner
     if (!groups.has(key)) groups.set(key, { notation: entry.notation, readerMode: entry.readerMode, scores: 0,
       changedWidth: 0, changedTier: 0, fewerPages: 0, morePages: 0, savedPages: 0, samePagesLargerFont: 0, samePagesSmallerFont: 0 })
     const group = groups.get(key)
     group.scores++; group.changedWidth += Number(entry.aggregation.changedWidth); group.changedTier += Number(entry.aggregation.changedTier)
-    group.savedPages += entry.pages - alternate.pages
-    if (alternate.pages < entry.pages) group.fewerPages++
-    else if (alternate.pages > entry.pages) group.morePages++
-    else if (alternate.width < entry.width) group.samePagesLargerFont++
-    else if (alternate.width > entry.width) group.samePagesSmallerFont++
+    group.savedPages += base.pages - alternate.pages
+    if (alternate.pages < base.pages) group.fewerPages++
+    else if (alternate.pages > base.pages) group.morePages++
+    else if (alternate.width < base.width) group.samePagesLargerFont++
+    else if (alternate.width > base.width) group.samePagesSmallerFont++
   }
   return [...groups.values()]
 }

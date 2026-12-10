@@ -3,7 +3,7 @@ import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 // @vitest-environment jsdom
 import { analyzeM3N } from '@m3n/notation'
 import * as pageBounds from '@m3n/numbered-notation/layout'
-import { planScoreTier, scoreLayoutConfig, scorePhysicalSpacing, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
+import { planScoreTier, scoreLayoutConfig, scoreFullWidthSpacing, scoreHorizontalComfort, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { describe, expect, it, vi } from 'vitest'
 import { textMeasurer, xml } from './layout-svg.js'
 import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from './line-layout.js'
@@ -215,9 +215,7 @@ describe('staff page packing', () => {
       const ends = planScoreTier(graph.candidates, spacing === scoreLayoutConfig.staff.noteGapCandidates.at(-1) ? .5 : 2/3)
       if (!ends) continue
       const lines = graph.makeLines(ends)
-      const space = scoreLayoutConfig.staff.music / 4
-      const quality = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps ?? []), space * scoreLayoutConfig.staff.noteGapCandidates.at(-1)!, space * scoreLayoutConfig.staff.noteGapCandidates[0]!,
-        lines.flatMap(line => line.fullWidthRhythmicGap === undefined ? [] : [line.fullWidthRhythmicGap]), scoreLayoutConfig.staff.horizontalComfort)
+      const quality = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'))
       expect(info.quality.spacingCost).toBeLessThanOrEqual(quality.spacingCost + 1e-9)
     }
   })

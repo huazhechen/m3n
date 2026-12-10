@@ -2,7 +2,22 @@ import { expect, it } from 'vitest'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHorizontalComfort, scoreReadingLayout, scoreVerticalSpacing, scoreVerticalCost } from './policy.js'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
-import { scoreBottomWhitespace, scoreNumberedSpacing } from './quality.js'
+import { scoreBottomWhitespace, scoreNumberedSpacing, scoreFullWidthSpacing, scoreSpacingRows } from './quality.js'
+
+it.each(['numbered', 'staff'] as const)('gives sparse and dense full-width rows the same comfort vote (%s)', notation => {
+  const comfort = scoreHorizontalComfort(notation), maximum = comfort.maximum
+  const rows = [
+    { fullWidthRhythmicGaps: Array<number>(100).fill(maximum), fullWidthRhythmicGap: maximum, rhythmicGaps: [comfort.tight] },
+    { fullWidthRhythmicGaps: [3 * maximum, 3 * maximum], fullWidthRhythmicGap: maximum, rhythmicGaps: [comfort.reference] },
+  ]
+  const cost = scoreFullWidthSpacing(rows, comfort)
+  expect(cost.spacingExpandedCost).toBe(.5)
+  expect(cost.spacingCrampedCost).toBe(0)
+  expect(cost.spacingUnevenCost).toBe(0)
+  expect(cost.endingWhitespaceCost).toBe(0)
+  expect(cost).toEqual(scoreSpacingRows(rows.map(row => ({ gap: row.fullWidthRhythmicGap, gaps: row.fullWidthRhythmicGaps, width: 100, available: 100 })), comfort))
+  expect(scoreFullWidthSpacing([...rows, ...rows], comfort)).toEqual(cost)
+})
 
 it('derives staff comfort from its highest minimum-gap tier', () => {
   const staff = scoreLayoutConfig.staff

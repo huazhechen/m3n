@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, scoreVerticalSpacing, scoreDisplaySpacing, scoreHorizontalComfort, scorePhysicalSpacing } from '@m3n/numbered-notation/layout'
+import { scoreLayoutConfig, scoreVerticalSpacing, scoreDisplaySpacing, scoreHorizontalComfort, scoreFullWidthSpacing } from '@m3n/numbered-notation/layout'
 import { staffMusicSize } from './staff-music-font.js'
 // @vitest-environment jsdom
 import { analyzeM3N, scoreEventIds } from '@m3n/notation'
@@ -26,8 +26,7 @@ describe('staff layout contract', () => {
     const continuous = await prepareStaffScore(score, settings)
     expect(continuous.layoutInfo().lines.length).toBeGreaterThan(1)
     const { lines, quality } = continuous.layoutInfo(), comfort = scoreHorizontalComfort('staff')
-    const spacing = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps), comfort.reference, comfort.tight,
-      lines.flatMap(line => line.fullWidthRhythmicGap === undefined ? [] : [line.fullWidthRhythmicGap]), comfort)
+    const spacing = scoreFullWidthSpacing(lines, comfort)
     expect(spacing.spacingCost).toBeCloseTo(quality.spacingCost, 12)
     lines[0]!.fullWidthRhythmicGaps.length = 0
     expect(continuous.layoutInfo().lines[0]!.fullWidthRhythmicGaps.length).toBeGreaterThan(0)

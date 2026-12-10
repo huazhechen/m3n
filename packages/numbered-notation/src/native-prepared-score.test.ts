@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { NativeNumberedNotationScore, numberedLayoutQuality, PreparedNumberedNotationScore, renderSharedNumberedNotationScores, renderSharedPreparedNumberedNotationScores } from './native-score.js'
-import { scoreHorizontalComfort, scorePhysicalSpacing } from './layout/index.js'
+import { scoreHorizontalComfort, scoreFullWidthSpacing } from './layout/index.js'
 
 describe('prepared export layouts', () => {
   it.each([
@@ -18,8 +18,7 @@ describe('prepared export layouts', () => {
     const quality = numberedLayoutQuality(document, { ...options, paged: true })
     expect(prepared.quality).toEqual(quality)
     const lines = prepared.layoutInfo().lines, comfort = scoreHorizontalComfort()
-    const spacing = scorePhysicalSpacing(lines.flatMap(line => line.fullWidthRhythmicGaps), comfort.reference, comfort.tight,
-      lines.flatMap(line => line.fullWidthRhythmicGap === undefined ? [] : [line.fullWidthRhythmicGap]), comfort)
+    const spacing = scoreFullWidthSpacing(lines, comfort)
     expect(spacing.spacingCost).toBeCloseTo(quality.spacingCost, 12)
     lines[0]!.fullWidthRhythmicGaps.length = 0
     expect(prepared.layoutInfo().lines[0]!.fullWidthRhythmicGaps.length).toBeGreaterThan(0)
