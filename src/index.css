@@ -724,28 +724,24 @@ textarea::selection {
 
 .score-card-edit,
 .score-card-delete {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 26px;
-  min-width: 44px;
-  box-sizing: border-box;
-  border: 1px solid #d8b4ae;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
   border-radius: 4px;
-  padding: 0 8px;
-  color: #9a3a25;
-  background: #fffef9;
-  font-size: .875rem;
-  font-weight: 600;
-  line-height: 1;
+  padding: 8px 12px;
+  color: #48665f;
+  background: transparent;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.score-card-edit { color: #48665f; border-color: #b8cfca; }
-.score-card-edit:hover { border-color: #2f6f73; background: #eef4ef; }
+.score-card-edit:hover { background: #eef4ef; }
+.score-card-delete { color: #9a3a25; }
 
 .score-card-delete:hover {
-  border-color: #98241d;
   background: #ffecea;
 }
 
@@ -1865,7 +1861,8 @@ main.score-reader-page:not([data-reader-immersive]) {
   color: inherit;
 }
 .score-list .score-card-content > div:first-child { padding-inline: 24px; }
-.score-card-favorite {
+.score-card-favorite,
+.score-card-actions-trigger {
   position: absolute;
   top: 2px;
   right: 2px;
@@ -1881,19 +1878,19 @@ main.score-reader-page:not([data-reader-immersive]) {
   cursor: pointer;
 }
 .score-card-favorite[aria-pressed="true"] { color: #9a6a05; }
-.score-card-favorite:hover { background: #42675b12; }
-.score-card-favorite:focus-visible { outline: 2px solid #2f6f73; outline-offset: -4px; }
-.score-list .score-card.is-local-card { padding-bottom: 48px; }
-.score-card-actions { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 6px; z-index: 1; }
-@media (max-width: 720px), (pointer: coarse) and (hover: none) {
-  .score-list .score-card.is-local-card { padding-bottom: 64px; }
-  .score-card-actions :is(a, button) { min-height: 44px; }
+.score-card-favorite:hover, .score-card-actions-trigger:hover { background: #42675b12; }
+.score-card-favorite:focus-visible, .score-card-actions-trigger:focus-visible { outline: 2px solid #2f6f73; outline-offset: -4px; }
+.score-card-actions-trigger { right: auto; left: 2px; }
+.score-card-menu {
+  position: fixed; inset: auto; z-index: 50; width: 144px; max-width: calc(100vw - 16px);
+  margin: 0; padding: 4px; border: 1px solid #d3dfd9; border-radius: 8px;
+  background: #fff; box-shadow: 0 4px 16px rgb(31 35 38 / 12%); font: inherit;
 }
 
 .score-card-content::after { content: ''; position: absolute; inset: 0; }
 .score-card-content:focus-visible { outline: none; }
 .score-card-content:focus-visible::after { outline: 2px solid #2f6f73; outline-offset: -3px; }
-.score-card-favorite { z-index: 1; }
+.score-card-favorite, .score-card-actions-trigger { z-index: 1; }
 
 
 .reader-menu-settings { display: grid; }

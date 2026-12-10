@@ -36,9 +36,11 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   await expect(page.locator('.top-nav').getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
   await page.getByRole('link', { name: '谱间', exact: true }).click()
   const localCard = page.locator('.is-local-card').filter({ hasText: 'Local test' })
-  await expect(localCard.getByRole('button', { name: '删除《Local test》', exact: true })).toBeVisible()
+  await localCard.getByRole('button', { name: '操作《Local test》', exact: true }).click()
+  const actions = page.getByRole('dialog', { name: '操作《Local test》', exact: true })
+  await expect(actions.getByRole('button', { name: '删除《Local test》', exact: true })).toBeVisible()
   await expect(page.locator('.score-card:not(.is-local-card)').getByRole('link', { name: /^编辑/ })).toHaveCount(0)
-  await localCard.getByRole('link', { name: '编辑《Local test》', exact: true }).click()
+  await actions.getByRole('link', { name: '编辑《Local test》', exact: true }).click()
   await expect(page).toHaveURL(/\/editor\/local-/)
   await expect(page.getByLabel('M3N source')).toHaveText(source, { useInnerText: true })
   const editorUrl = page.url()
@@ -65,6 +67,59 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   const entries = await page.evaluate(() => JSON.parse(localStorage.getItem('m3n:local-scores') ?? '[]'))
   expect(entries).toHaveLength(1)
   expect(entries[0]).toMatchObject({ source: revised })
+})
+
+test('local actions keep mobile cards compact and support native and fallback dismissal and deletion', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.addInitScript(source => {
+    localStorage.setItem('m3n:local-scores', JSON.stringify([{
+      id: 'local-actions', source, createdAt: '2026-01-01',
+    }]))
+  }, source)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  const card = page.locator('.is-local-card')
+  const trigger = page.getByRole('button', { name: '操作《Local test》', exact: true })
+  const actions = page.getByRole('dialog', { name: '操作《Local test》', exact: true })
+  for (const fallback of [false, true]) {
+    if (fallback) {
+      await page.addInitScript(() => {
+        delete (HTMLElement.prototype as Partial<HTMLElement>).showPopover
+        delete (HTMLElement.prototype as Partial<HTMLElement>).hidePopover
+      })
+      await page.reload({ waitUntil: 'domcontentloaded' })
+    }
+    await expect(trigger).toBeVisible()
+    const before = (await card.boundingBox())!
+    expect(before.height).toBeLessThan(110)
+    const target = (await trigger.boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(44)
+    expect(target.height).toBeGreaterThanOrEqual(44)
+    await trigger.click()
+    await expect(actions).toBeVisible()
+    if (fallback) await expect(actions).toHaveAttribute('data-popover-fallback', '')
+    const bounds = (await actions.boundingBox())!
+    expect(bounds.x).toBeGreaterThanOrEqual(8)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(312)
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(836)
+    expect((await card.boundingBox())!.height).toBe(before.height)
+    await expect(actions.getByRole('link', { name: '编辑《Local test》', exact: true })).toHaveAttribute('href', '/editor/local-actions')
+    await page.keyboard.press('Escape')
+    await expect(actions).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await page.getByRole('searchbox', { name: '搜索乐谱', exact: true }).click()
+    await expect(actions).toBeHidden()
+    await trigger.click()
+    page.once('dialog', dialog => dialog.dismiss())
+    await actions.getByRole('button', { name: '删除《Local test》', exact: true }).click()
+    await expect(actions).toBeHidden()
+    await expect(card).toBeVisible()
+    await expect(page).toHaveURL('/')
+  }
+  await trigger.click()
+  page.once('dialog', dialog => dialog.accept())
+  await actions.getByRole('button', { name: '删除《Local test》', exact: true }).click()
+  await expect(card).toHaveCount(0)
 })
 
 test('reports failed draft autosaves and clears the error after a successful retry', async ({ page }) => {

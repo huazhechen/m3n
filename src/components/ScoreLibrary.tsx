@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { ScoreDiagnosticSeverity } from '@m3n/notation'
 import type { PresetScore } from '../lib/samples'
 import { NavActionIcon, TopNav } from './TopNav'
 import { LibraryIndex } from './LibraryIndex'
 import { groupScoreCards, matchesScoreSearch } from '@m3n/score-core/library'
 import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
+import { useScorePopover } from '../hooks/useScorePopover'
 
 type LibraryView = 'alphabetical' | 'category'
 const nextLibraryView: Record<LibraryView, LibraryView> = { alphabetical: 'category', category: 'alphabetical' }
@@ -31,6 +33,42 @@ export type ScoreCardData = {
   to: string
   editTo?: string
   onDelete?: () => void
+}
+
+function LocalScoreActions({ title, editTo, onDelete }: Pick<ScoreCardData, 'title' | 'editTo' | 'onDelete'>) {
+  const menu = useScorePopover()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const { open, close, panelProps } = menu
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current
+    const panel = panelProps.ref.current
+    if (!open || !trigger || !panel) return
+    const anchor = trigger.getBoundingClientRect()
+    const bounds = panel.getBoundingClientRect()
+    const top = anchor.bottom + 4 + bounds.height <= window.innerHeight - 8
+      ? anchor.bottom + 4 : Math.max(8, anchor.top - bounds.height - 4)
+    panel.style.top = `${top}px`
+    panel.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - bounds.width - 8))}px`
+  }, [open, panelProps.ref])
+  useEffect(() => {
+    if (!open) return
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open, close])
+  return <>
+    <button ref={triggerRef} type="button" className="score-card-actions-trigger" aria-label={`操作《${title}》`} title="编辑或删除"
+      aria-haspopup="dialog" aria-expanded={menu.open} aria-controls={menu.id} {...menu.triggerProps}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+    </button>
+    {createPortal(<div {...panelProps} role="dialog" aria-label={`操作《${title}》`} className="score-card-menu">
+      {editTo && <Link className="score-card-edit" to={editTo} aria-label={`编辑《${title}》`} onClick={close}>编辑</Link>}
+      {onDelete && <button type="button" className="score-card-delete" aria-label={`删除《${title}》`} onClick={() => { close(); onDelete() }}>删除</button>}
+    </div>, document.body)}
+  </>
 }
 
 function ScoreCard({
@@ -86,10 +124,7 @@ function ScoreCard({
           <path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.93 1.06-6.2L3 9.54l6.22-.91Z" />
         </svg>
       </button>
-      {isLocal && (editTo || onDelete) && <div className="score-card-actions">
-        {editTo && <Link className="score-card-edit" to={editTo} aria-label={`编辑《${title}》`}>编辑</Link>}
-        {onDelete && <button type="button" className="score-card-delete" aria-label={`删除《${title}》`} onClick={onDelete}>删除</button>}
-      </div>}
+      {isLocal && (editTo || onDelete) && <LocalScoreActions title={title} editTo={editTo} onDelete={onDelete} />}
     </div>
   )
 }
