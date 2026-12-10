@@ -10,6 +10,7 @@ import { renderNativePages } from './native-svg.js'
 import { selectScoreSpacingTrial } from './layout/spacing-trials.js'
 import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { scoreReadingLayout } from './layout/policy.js'
+import { scorePageCost } from './layout/quality.js'
 
 const measurer: TextMeasurer = { measureText(text, style) {
   const w = text.length * style.fontSize
@@ -51,7 +52,12 @@ it.each([[false, false], [true, false], [false, true], [true, true]])('compares 
   const candidates = spacingTiers.map(tier => layoutNativeScore(score, { ...options, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap }))
   const expected = selectScoreSpacingTrial(candidates, layout => ({ pages: paged ? layout.pages.length : 1,
     cost: nativeLayoutQuality(layout).totalCost, spacing: layout.breakSpacing! }))!.trial
-  const actual = layoutNativeScore(score, { ...options, spacingTiers, layoutTask: new NativeLayoutTask() })
+  const timings: Record<string, number> = {}
+  const actual = layoutNativeScore(score, { ...options, spacingTiers, layoutTask: new NativeLayoutTask() }, timings)
+  const original = layoutNativeScore(score, { ...options, spacingTiers, neighboringRows: false })
+  const cost = (layout: typeof actual) => nativeLayoutQuality(layout).totalCost + (paged ? scorePageCost(layout.pages.length) : 0)
+  expect(cost(actual)).toBeLessThanOrEqual(cost(original) + 1e-12)
+  expect(timings.numericRowCacheHits).toBeGreaterThan(0)
   expect(actual.options.minimumLyricGap).toBe(expected.options.minimumLyricGap)
   expect(nativeLayoutQuality(actual)).toEqual(nativeLayoutQuality(expected))
   expect(renderNativePages(actual)).toEqual(renderNativePages(expected))

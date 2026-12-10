@@ -5,8 +5,8 @@ import { withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 
 /** Both objective audits use the production adapters and the same exact,
  * independently completed tier geometry. Tasks remain scoped to one score. */
-export async function createReadingObjectiveMeasurer(score, notation, reading) {
-  const settings = { systemCjk: true, spacingTiers: reading.spacingTiers[notation] }
+export async function createReadingObjectiveMeasurer(score, notation, reading, { neighboringRows = true } = {}) {
+  const settings = { systemCjk: true, neighboringRows, spacingTiers: reading.spacingTiers[notation] }
   const task = notation === 'staff' ? await prepareStaffMeasurementTask(score, settings) : undefined
   const numbered = { layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
   return async (width, tier) => {

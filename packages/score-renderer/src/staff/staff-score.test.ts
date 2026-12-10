@@ -3,12 +3,13 @@ import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 // @vitest-environment jsdom
 import { analyzeM3N } from '@m3n/notation'
 import * as pageBounds from '@m3n/numbered-notation/layout'
-import { planScoreTier, scoreLayoutConfig, scoreFullWidthSpacing, scoreHorizontalComfort, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
+import { planScoreTier, scoreLayoutConfig, scoreReadingLayout, scoreFullWidthSpacing, scoreHorizontalComfort, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { describe, expect, it, vi } from 'vitest'
 import { textMeasurer, xml } from './layout-svg.js'
 import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from './line-layout.js'
 import { projectStaffDocument } from './staff-document.js'
 import { prepareStaffScore } from './staff-score.js'
+import { prepareStaffLayout } from './staff-layout.js'
 import * as staffBounds from './staff-system-lower-bound.js'
 import * as staffSystems from './staff-system.js'
 import * as lyricBounds from './staff-lyric-page-bound.js'
@@ -18,6 +19,20 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // text resolution here. The browser layout audit covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
+it.each([false, true])('admits the balanced extra-row plan and preserves both compound lyric rules, compact=%s', async compact => {
+    const reading = scoreReadingLayout(compact)
+    const source = '{4/4}\nN: ' + Array(8).fill('1 2 3 4').join(' | ') + ' |||\nL: ' + '春 天 花 开 '.repeat(8)
+    const score = analyzeM3N(source).score
+    const options = { width: 540, spacingTiers: reading.spacingTiers.staff }
+    const expanded = await prepareStaffLayout(score, options)
+    const original = await prepareStaffLayout(score, { ...options, neighboringRows: false })
+    withScoreWidthCandidatePolicy(reading, () => {
+      const a = expanded.layoutInfo(), b = original.layoutInfo()
+      expect(a.lines.map(line => line.measures.length)).toEqual([2, 2, 2, 2])
+      expect(a.quality.totalCost + scorePageCost(a.pageCount)).toBeLessThan(b.quality.totalCost + scorePageCost(b.pageCount))
+      expect(a.spacingTier).toEqual({ noteGap: 2.4, lyricGap: 4 })
+    })
+  })
 it('retains each written source identity when a displayed note covers tied continuations', async () => {
   for (const order of ['', '{order=A,A@D5}\n===A\n']) {
     const score = analyzeM3N(`{4/4}\n${order}N: 1~1~ 1^{tr} |||`).score

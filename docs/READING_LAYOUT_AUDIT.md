@@ -49,3 +49,19 @@ node tools/audit-reading-partitions.mjs --output=.tmp/reading-partitions/report.
 范围仅覆盖这三份谱例在固定版宽下的原小节边界，不声称穷举所有小节内部节拍断点，也不代表曲库收益。此工具是扩展求解方案的对照基准，不进入产品路径。穷举审计工作量呈指数增长，审计耗时不能当作未来优化求解器的预计耗时。
 
 2026-12-10初次对照（按间隔聚合版本）：6144个档位／分区试验中5554个符合指定分区；24组中22组原方案已达该范围的最低成本，另2组均为540px五线谱歌词谱例的宽松／紧凑模式。原分区 `[2,3,3]` 可改为 `[2,2,2,2]`，页数保持1，版宽和字号不变，总成本由0.794182降至0.737993（约7.08%），底部留白成本由0.700000降至0.606186。它证明存在可改善的候选遗漏；生产求解范围仍保持原有语义，精确扩展方案的计算量与曲库收益需单独评估，不能直接将指数级穷举搬入产品路径。
+
+## 相邻行数候选与性能对照
+
+默认每档比较原始、少一行、多一行三个可行方案；边界不可达时保留其余方案。新增行数由共享的精确行数约束动态规划求原档位占宽目标的最优代表，随后由完整的物理、字号、页尾、纵向和页数评分选优。这是明确的候选扩展，不保证最终目标在全部断行分区上的全局最优。
+
+```sh
+# 同一代码和输入，对照关闭／开启相邻行数；均使用生产安全剪枝
+node tools/benchmark-numbered-spacing.mjs --reader-matrix --no-neighbor-rows --output=.tmp/neighbors-before/report.json
+node tools/benchmark-numbered-spacing.mjs --reader-matrix --output=.tmp/neighbors-after/report.json
+# 完整宽度对照，检验包含新增候选的下界与安全剪枝
+node tools/benchmark-numbered-spacing.mjs --reader-matrix --no-prune --output=.tmp/neighbors-exact/report.json
+```
+
+报告记录 `neighboringRows`，恢复执行需使用相同策略。计时应独立于测试、包构建和其他性能审计运行；对照固定谱源与字体、浏览器和视口，报告中位、P95、最慢曲目以及页数／字号／总成本的变化。简谱详细计时增加 `neighborRowPlanningMs` 与 `lineBreakProposals`；原有精确行缓存命中和完成试排计数仍可用于分析复用。
+
+聚合口径专项审计显式关闭相邻扩展，保持各档原始分区相同，隔离样本权重本身的影响。小谱穷举工具同样关闭自动邻居扩展，以便每个指定分区只评价自身的精确几何。

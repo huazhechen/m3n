@@ -17,6 +17,7 @@ export type NativePageTrialCache = {
 }
 
 export type NativeGapTrial = {
+  readonly neighbors?: readonly NativeGapTrial[]
   readonly partition: readonly (readonly NativeMeasure[])[]
   readonly pageFloor: number
   /** A supplied cost budget may certify a loss and return Infinity. */

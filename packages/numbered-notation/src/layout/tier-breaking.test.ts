@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { planScoreTier } from './tier-breaking.js'
+import { planScoreTier, planScoreTierCandidates } from './tier-breaking.js'
 import { prepareScorePagination } from './pagination.js'
 import { scoreVerticalSpacing } from './policy.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -34,6 +34,36 @@ it('matches exhaustive legal break plans with every row scored', () => {
       cost += (Math.max(0, 1-row.density)**2 + Math.max(0, 1-row.density/(2/3))**2) + 100*Math.max(0,row.density-1)**2; start = end}
     expect(cost).toBeCloseTo(best, 10)
   }
+})
+it('adds only adjacent feasible row counts and matches exhaustive tier costs at each count', () => {
+  let seed = 421
+  const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
+  for (let trial = 0; trial < 60; trial++) {
+    const graph: ScoreLineCandidate[][] = Array.from({ length: 7 }, (_, start) =>
+      Array.from({ length: Math.min(3, 7 - start) }, (_, i) => ({ end: start + i + 1, density: .25 + random() * .85 })))
+    // Missing crossing edges encode a mandatory boundary, including sparse rows.
+    if (trial % 2) for (let start = 0; start < 3; start++) graph[start] = graph[start]!.filter(row => row.end <= 3)
+    const objective = (density: number) => Math.max(0, 1 - density) ** 2 + Math.max(0, 1 - density / (2 / 3)) ** 2 + 100 * Math.max(0, density - 1) ** 2
+    const byCount = new Map<number, number>()
+    const visit = (start: number, count: number, cost: number) => {
+      if (start === graph.length) { byCount.set(count, Math.min(byCount.get(count) ?? Infinity, cost)); return }
+      for (const row of graph[start]!) visit(row.end, count + 1, cost + objective(row.density))
+    }
+    visit(0, 0, 0)
+    const original = planScoreTier(graph, 2 / 3)!, plans = planScoreTierCandidates(graph, 2 / 3)
+    expect(plans[0]).toEqual(original)
+    expect(planScoreTierCandidates(graph, 2 / 3, false)).toEqual([original])
+    expect(plans.map(plan => plan.length)).toEqual([original.length, ...[original.length - 1, original.length + 1].filter(count => byCount.has(count))])
+    for (const plan of plans) {
+      let start = 0, cost = 0
+      for (const end of plan) { cost += objective(graph[start]!.find(row => row.end === end)!.density); start = end }
+      expect(cost).toBeCloseTo(byCount.get(plan.length)!, 10)
+      if (trial % 2) expect(plan).toContain(3)
+    }
+  }
+  expect(planScoreTierCandidates([[]], .5)).toEqual([])
+  expect(planScoreTierCandidates([], .5)).toEqual([[]])
+  expect(planScoreTierCandidates([[{ end: 1, density: .4 }]], .5)).toEqual([[1]])
 })
 it.each(['numbered', 'staff'] as const)('maximizes one score-wide gap and repaginates in %s', notation => {
   const vertical = scoreVerticalSpacing(notation), em = vertical.minimum / .8

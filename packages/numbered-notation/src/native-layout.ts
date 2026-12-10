@@ -5,7 +5,7 @@ import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
 import { keyedDisplayPerformance } from './display-performance.js'
 import { WidthSearchPruned } from './layout/width-search-error.js'
-import { scoreTierDensityTarget } from './layout/tier-breaking.js'
+import { scoreTierDensityTarget, planScoreTierCandidates } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
 import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
@@ -127,7 +127,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     : supplied.lineBreakMinimumNoteGap !== undefined ? [supplied.lineBreakMinimumNoteGap] : nativeStyle.noteGapCandidates
   const rules = supplied.spacingTiers ?? gaps.map(noteGap => ({ noteGap, lyricGap: supplied.minimumLyricGap ?? 0 }))
   const canonicalTrials = new Map<number, ScoreBreakPlanCache<NativeGapTrial>>()
-  const trials = rules.map(({ noteGap: minimumNoteGap, lyricGap: minimumLyricGap }) => {
+  const trials = rules.flatMap(({ noteGap: minimumNoteGap, lyricGap: minimumLyricGap }) => {
     const options = { ...supplied, minimumLyricGap }
     const tierPreparation = minimumLyricGap === (supplied.minimumLyricGap ?? 0) ? preparation
       : supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
@@ -136,9 +136,10 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     if (!canonical) { canonical = new ScoreBreakPlanCache<NativeGapTrial>(); canonicalTrials.set(minimumLyricGap, canonical) }
     const lineDensityTarget = supplied.lineDensityTarget ?? (supplied.minimumNoteGap === undefined
       ? scoreTierDensityTarget(minimumNoteGap, nativeStyle.noteGapCandidates) : undefined)
-    return { minimumNoteGap, minimumLyricGap, preparation: tierPreparation, trial: prepareNativeScoreAtGap(document,
+    const trial = prepareNativeScoreAtGap(document,
       { ...options, coreGap: supplied.paged ? undefined : supplied.coreGap, minimumNoteGap, lineDensityTarget }, timings, tierPreparation, measurement,
-      supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonical) }
+      supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonical)
+    return [trial, ...(trial.neighbors ?? [])].map(trial => ({ minimumNoteGap, minimumLyricGap, preparation: tierPreparation, trial }))
   })
   // Plans are prepared for every tier before any row is engraved. Cache only
   // this width's equivalent rows; pagination still runs independently.
@@ -444,23 +445,34 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const { lines } = linePlan
   record('lineBreakMs')
   if (fixedPartition === 'plan') {
-    let canonical: NativeGapTrial | undefined
-    const partition = lines.map(line => line.measures)
-    const key = partition.map(row => nativeRowIdentity(row))
-    const resolve = () => {
-      if (!canonical) {
-        canonical = canonicalTrials?.get(key)
+    const proposalStarted = timings ? performance.now() : 0
+    const fragments = lines.flatMap(line => line.measures)
+    const ends = options.lineDensityTarget === undefined ? [linePlan.ends]
+      : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends)
+    const proposals = ends.map(ends => {
+      let canonical: NativeGapTrial | undefined, start = 0
+      const partition = ends.map(end => { const row = fragments.slice(start, end); start = end; return row })
+      const key = partition.map(row => nativeRowIdentity(row))
+      const resolve = () => {
         if (!canonical) {
-          canonical = prepareNativeScoreAtGap(headerDocument,
-            { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition)
-          canonicalTrials?.set(key, canonical)
+          canonical = canonicalTrials?.get(key)
+          if (!canonical) {
+            canonical = prepareNativeScoreAtGap(headerDocument,
+              { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition)
+            canonicalTrials?.set(key, canonical)
+          }
         }
+        return canonical
       }
-      return canonical
+      return { partition, get pageFloor() { return resolve().pageFloor }, fixedPageFloor: (ceiling?: number, cost?: number) => resolve().fixedPageFloor(ceiling, cost),
+        get score() { return resolve().score }, get tierTotalCost() { return resolve().tierTotalCost }, get tierCost() { return resolve().tierCost },
+        systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number) => resolve().complete(cache, ceiling) }
+    })
+    if (timings) {
+      timings.neighborRowPlanningMs = (timings.neighborRowPlanningMs ?? 0) + performance.now() - proposalStarted
+      timings.lineBreakProposals = (timings.lineBreakProposals ?? 0) + proposals.length
     }
-    return { partition, get pageFloor() { return resolve().pageFloor }, fixedPageFloor: (ceiling, cost) => resolve().fixedPageFloor(ceiling, cost),
-      get score() { return resolve().score }, get tierTotalCost() { return resolve().tierTotalCost }, get tierCost() { return resolve().tierCost },
-      systemCount: lines.length, complete: (cache, ceiling) => resolve().complete(cache, ceiling) }
+    return Object.assign(proposals[0]!, { neighbors: proposals.slice(1) })
   }
   const rhythmicGapFor=(measures:NativeMeasure[])=>{
     const width=available-arcLeading(measures)

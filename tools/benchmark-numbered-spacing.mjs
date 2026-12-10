@@ -14,6 +14,7 @@ const argument = name => process.argv.find(value => value.startsWith(`--${name}=
 const readerMode = argument('reader-mode') ?? 'generic'
 const readerMatrix = process.argv.includes('--reader-matrix')
 const compareAggregation = process.argv.includes('--compare-aggregation')
+const neighboringRows = !compareAggregation && !process.argv.includes('--no-neighbor-rows')
 if (compareAggregation && ((!readerMatrix && readerMode === 'generic') || process.argv.includes('--audit')))
   throw new Error('Aggregation comparison requires a reader mode or matrix and cannot perform an ink audit')
 const scenarios = readingAuditScenarios({ staff: staffMode, mode: readerMode, matrix: readerMatrix })
@@ -29,10 +30,10 @@ mkdirSync(bundle, { recursive: true })
 writeFileSync(join(bundle, 'entry.ts'), compareAggregation
   ? `export {initialize,search} from ${JSON.stringify(join(root, 'tools/reading-aggregation-layout.mjs'))};\n`
   : readerMatrix
-  ? `import {initialize,search as numbered} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\nimport {searchSpacing as staff} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\nexport {initialize};export const search=(source,audit,prune,mode,notation)=>(notation==='staff'?staff:numbered)(source,audit,prune,mode);\n`
+  ? `import {initialize,search as numbered} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\nimport {searchSpacing as staff} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\nexport {initialize};export const search=(source,audit,prune,mode,notation,neighbors)=>(notation==='staff'?staff:numbered)(source,audit,prune,mode,neighbors);\n`
   : staffMode
-  ? `export { initialize, searchSpacing as search } from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};\n`
-  : `export * from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};\n`)
+  ? `import {initialize,searchSpacing as staff} from ${JSON.stringify(join(root, 'tools/staff-width-layout.mjs'))};export {initialize};export const search=(source,audit,prune,mode,_notation,neighbors)=>staff(source,audit,prune,mode,neighbors);\n`
+  : `import {initialize,search as numbered} from ${JSON.stringify(join(root, 'tools/numbered-spacing-layout.mjs'))};export {initialize};export const search=(source,audit,prune,mode,_notation,neighbors)=>numbered(source,audit,prune,mode,neighbors);\n`)
 // Package exports resolve dist/. Always rebuild before bundling so a source
 // change cannot silently benchmark an outdated implementation.
 execFileSync('npm', ['run', 'build:packages'], { cwd: root, stdio: 'inherit' })
@@ -60,6 +61,7 @@ if (checkpoint) {
   assert.equal(checkpoint.rendererHash, rendererHash, 'Cannot resume after changing the renderer')
   assert.equal(checkpoint.auditLayout, auditLayout, 'Cannot resume with a different ink audit setting')
   assert.equal(checkpoint.prune, prune, 'Cannot resume with a different pruning setting')
+  assert.equal(Boolean(checkpoint.neighboringRows), neighboringRows, 'Cannot resume with a different row proposal policy')
   assert.equal(Boolean(checkpoint.compareAggregation), compareAggregation, 'Cannot resume with different aggregation objectives')
   assert.equal(checkpoint.warmupIterations ?? 0, warmupIterations, 'Cannot resume with a different warmup count')
   assert.equal(Boolean(checkpoint.coldEachScore),coldEachScore,'Cannot resume with a different browser reuse policy')
@@ -72,7 +74,7 @@ if (baseline) {
   assert.equal(baseline.readerMode ?? 'generic', readerMatrix ? 'both' : readerMode, 'Baseline reader mode mismatch')
   assert.equal(Boolean(baseline.compareAggregation), compareAggregation, 'Baseline aggregation objective mismatch')
 }
-const report = { notation: readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', readerMode: readerMatrix ? 'both' : readerMode, sourceRoot, sourceRevision, rendererHash, auditLayout, prune, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
+const report = { notation: readerMatrix ? 'both' : staffMode ? 'staff' : 'numbered', readerMode: readerMatrix ? 'both' : readerMode, sourceRoot, sourceRevision, rendererHash, auditLayout, prune, neighboringRows, baselineRevision: baseline?.revision, complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), entries: checkpoint?.entries ?? [] }
 if (compareAggregation) report.compareAggregation = true
 if (diagnosticProfiles.length) report.diagnosticProfiles = diagnosticProfiles
 if (argument('profile-score')) report.profileScore = argument('profile-score')
@@ -125,10 +127,10 @@ try {
     if (saved) { assert.equal(saved.sourceHash, sourceHash, `Source changed since checkpoint: ${file}`); continue }
     if(!page || coldEachScore){await browser?.close();await openBrowser()}
     for (let iteration = 0; iteration < warmupIterations; iteration++) {
-      await page.evaluate(async ({ source, prune, mode, notation }) => {
-        await m3n.search(source, false, prune, mode, notation)
+      await page.evaluate(async ({ source, prune, mode, notation, neighboringRows }) => {
+        await m3n.search(source, false, prune, mode, notation, neighboringRows)
         if (typeof globalThis.gc === 'function') globalThis.gc()
-      }, { source, prune, mode, notation })
+      }, { source, prune, mode, notation, neighboringRows })
     }
     const profileSelected = !argument('profile-score') || file.includes(argument('profile-score'))
     const cpuProfile = profileSelected && argument('cpu-profile'), heapProfile = profileSelected && argument('heap-profile')
@@ -136,7 +138,7 @@ try {
     if (cpuProfile) { await profiler.send('Profiler.enable'); await profiler.send('Profiler.start') }
     if (heapProfile) await profiler.send('HeapProfiler.startSampling', { samplingInterval: 32768,
       includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true })
-    const result = await page.evaluate(({ source, audit, prune, mode, notation }) => m3n.search(source, audit, prune, mode, notation), { source, audit: auditLayout, prune, mode, notation })
+    const result = await page.evaluate(({ source, audit, prune, mode, notation, neighboringRows }) => m3n.search(source, audit, prune, mode, notation, neighboringRows), { source, audit: auditLayout, prune, mode, notation, neighboringRows })
     if (cpuProfile) {
       const { profile } = await profiler.send('Profiler.stop')
       writeFileSync(resolve(cpuProfile), JSON.stringify(profile))

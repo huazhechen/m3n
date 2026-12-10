@@ -12,14 +12,14 @@ export async function initialize() {
   textMeasurementCache.synchronizeFonts()
 }
 
-export async function search(source, auditLayout = false, prune = !auditLayout, readerMode = 'generic') {
+export async function search(source, auditLayout = false, prune = !auditLayout, readerMode = 'generic', neighboringRows = true) {
   const started = performance.now()
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
   await prepareNumberedNotationFonts()
   const reading = readingAuditPolicy(readerMode)
-  const settings = { systemCjk: true, layoutTask: new NumberedLayoutTask(),
+  const settings = { systemCjk: true, neighboringRows, layoutTask: new NumberedLayoutTask(),
     textMeasurementCache: reading ? new NumberedTextMeasurementCache() : textMeasurementCache,
     ...(reading ? { spacingTiers: reading.spacingTiers.numbered } : {}) }
   const searchStarted = performance.now()

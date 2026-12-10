@@ -11,11 +11,11 @@ function readScore(source) {
   return analysis.score
 }
 
-export async function search(source, { auditLayout = false, prune = !auditLayout, readerMode = 'generic' } = {}) {
+export async function search(source, { auditLayout = false, prune = !auditLayout, readerMode = 'generic', neighboringRows = true } = {}) {
   const started = performance.now()
   const score = readScore(source)
   const reading = readingAuditPolicy(readerMode)
-  const settings = { systemCjk: true, ...(reading ? { spacingTiers: reading.spacingTiers.staff } : {}) }
+  const settings = { systemCjk: true, neighboringRows, ...(reading ? { spacingTiers: reading.spacingTiers.staff } : {}) }
   const task = await prepareStaffMeasurementTask(score, settings)
   const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)
@@ -40,9 +40,9 @@ export async function preview(source,width,settings = {}) {
 
 /** Shared all-score benchmark adapter; one browser and font cache per batch. */
 export { initialize } from './numbered-spacing-layout.mjs'
-export async function searchSpacing(source, auditLayout = false, prune = !auditLayout, readerMode = 'generic') {
+export async function searchSpacing(source, auditLayout = false, prune = !auditLayout, readerMode = 'generic', neighboringRows = true) {
   const started = performance.now()
-  const result = await search(source, { auditLayout, prune, readerMode })
+  const result = await search(source, { auditLayout, prune, readerMode, neighboringRows })
   const { best } = result
   return { ...best, pages: best.pageCount, searchMs: result.searchMs,
     totalMs: performance.now() - started, diagnostics: result.diagnostics, candidates: result.candidates, searchStats: result.searchStats }

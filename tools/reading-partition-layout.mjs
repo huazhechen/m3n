@@ -18,7 +18,7 @@ export async function inspect(fixtureIndex, notation, compact, width) {
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid synthetic score')
   const score = analysis.score, count = score.parts.get('score').melody.filter(measure => measure.events.length).length
   if (count !== fixture.bars.length) throw new Error('Unexpected synthetic measure count')
-  const baselineStarted = performance.now(), measure = await createReadingObjectiveMeasurer(score, notation, reading)
+  const baselineStarted = performance.now(), measure = await createReadingObjectiveMeasurer(score, notation, reading, { neighboringRows: false })
   const baselineTrials = []
   for (const tier of tiers) baselineTrials.push(await measure(width, tier))
   const rank = trial => ({ pages: trial.candidate.pageCount, cost: trial.candidate.totalCost, spacing: trial.candidate.spacingTier.noteGap })
@@ -27,7 +27,7 @@ export async function inspect(fixtureIndex, notation, compact, width) {
   const enumerationStarted = performance.now(), accepted = [], partitions = readingPartitions(count)
   let tested = 0, reconstructed = false
   for (const ends of partitions) {
-    const forced = forceReadingPartition(score, ends), measureForced = await createReadingObjectiveMeasurer(forced, notation, reading)
+    const forced = forceReadingPartition(score, ends), measureForced = await createReadingObjectiveMeasurer(forced, notation, reading, { neighboringRows: false })
     for (const tier of tiers) {
       const result = await measureForced(width, tier)
       tested++

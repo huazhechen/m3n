@@ -18,6 +18,8 @@ export type NativeRenderOptions = {
   pageMargin?: number; coreGap?: number
   /** Internal soft occupancy target; explicit spacing overrides omit it. */
   lineDensityTarget?: number
+  /** Exact audit/control path: false retains only the original tier proposal. */
+  neighboringRows?: boolean
   minimumNoteGap?: number; minimumNoteGapFloor?: number
   /** Hard clearance between visible lyric units, in logical score px. */
   minimumLyricGap?: number

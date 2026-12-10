@@ -240,9 +240,10 @@ describe('staff layout contract', () => {
   it('fills a standalone named section without inheriting another section’s spacing', async () => {
     const render = await prepare('{4/4}\n===A\nN: 1 2 3 4 | 5 6 7 1e | 1 2 3 4 | 5 6 7 1e ||\n===Coda\nN: 1^^ |||', 600)
     const lines = render.layoutInfo().lines
-    expect(lines).toHaveLength(2)
-    expect(lines[1]!.target).toBe(lines[0]!.target)
-    expect(lines[1]!.target).toBeGreaterThanOrEqual(lines[1]!.minimum)
+    const last = lines.at(-1)!
+    expect(last.measures).toHaveLength(1)
+    expect(last.target).toBe(render.layoutInfo().availableWidth)
+    expect(last.target).toBeGreaterThanOrEqual(last.minimum)
   })
   it('preserves exact inherited width for a custom adapter without rhythmic metrics', () => {
     const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1e | {br} 1 2 3 4 |||').score)
