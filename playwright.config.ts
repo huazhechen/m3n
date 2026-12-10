@@ -1,5 +1,4 @@
 import { defineConfig } from '@playwright/test'
-import { chromiumLaunchOptions } from './tools/lib/chromium-options.mjs'
 
 const previewPort = Number(process.env.M3N_E2E_PORT ?? 4173)
 const previewOutput = process.env.M3N_E2E_OUTPUT_DIR ?? `.tmp/playwright-dist-${previewPort}`
@@ -15,7 +14,6 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${previewPort}`,
     browserName,
-    launchOptions: browserName === 'chromium' ? chromiumLaunchOptions() : undefined,
     headless: true,
     // Network-failure tests exercise HTTP directly.
     serviceWorkers: 'block',

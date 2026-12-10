@@ -10,6 +10,8 @@
 
 完整检查（包含 E2E 与非 E2E）必须在 60 秒内通过，达到 60 秒即以失败退出。独立 E2E 的性能目标也是 60 秒，计入包输出、隔离网页构建、预览和浏览器。报告 `.tmp/verification-full.json` 和 `.tmp/verification-e2e.json` 保留 60 秒性能判定及原 120 秒预算字段。独立 E2E 从源码重新生成包，类型诊断在全量验证执行。构建检查使用隔离输出目录，避免覆盖托管的 `dist/`。首次使用浏览器测试时运行 `npx playwright install chromium`；WebKit 场景另需安装对应浏览器及系统依赖。默认使用 Playwright 配套浏览器，可通过 `CHROMIUM_PATH` 指定已有 Chromium。
 
+Linux 无头 Chromium 通过共享启动选项从浏览器子进程环境中移除 `DISPLAY`，避免连接无响应的 X11／WSLg 服务后停止派发动画帧；父进程环境、有界面运行及其他平台保持原样。E2E 按最终的 `headless` 选项生成启动配置，支持 `--headed`。回归检查以一个只接收连接、不回复的合成 X11 服务验证：无需截图或替换 `requestAnimationFrame`，连续动画帧和真实按钮点击均可完成。排查宿主 WSLg 时可检查 `/mnt/wslg/stderr.log`、`weston.log` 和 `wlog.log`；`terminated with signal 11` 表示 Weston 崩溃后被守护进程重启，项目的无头测试无需依赖它恢复。
+
 完整检查先并发启动静态检查和包运行时代码构建。包就绪后，单元测试、工具检查、类型检查、浏览器排版及隔离预览构建可并发执行。类型检查只为包生成声明，发布构建另生成声明映射。E2E 在隔离预览就绪后开始，密度审计在排版浏览器检查完成后运行。任一阶段失败时，协调器停止其余任务并保留失败结果。
 
 全量及非 E2E 门禁将 Vitest 限为 6 个 worker，给并行的类型检查和浏览器留出执行资源。独立 Vitest、Node 测试和 Playwright 使用各自的默认 worker 调度。同一浏览器排版流程共享一次生成的 bundle。并发运行独立命令时，应给预览设置不同的 `M3N_E2E_PORT`，并避免多个命令同时写入同一包、字体或报告目录。

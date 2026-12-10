@@ -1,4 +1,5 @@
 import { test as base } from '@playwright/test'
+import { chromiumLaunchOptions } from '../../tools/lib/chromium-options.mjs'
 
 export * from '@playwright/test'
 
@@ -6,6 +7,11 @@ export * from '@playwright/test'
 // Pagination/width tests opt into paged rendering and its complete search.
 // Dedicated notation/audio tests can override either choice with an init script.
 export const test = base.extend<{ readerPreferences: void }>({
+  // Keep the CLI's --headed override available when choosing the environment.
+  headless: [true, { scope: 'worker' }],
+  launchOptions: [async ({ browserName, headless }, use) => {
+    await use(browserName === 'chromium' ? chromiumLaunchOptions({ headless }) : {})
+  }, { scope: 'worker' }],
   readerPreferences: [async ({ context }, use) => {
     await context.addInitScript(() => {
       if (!localStorage.getItem('m3n:draft:new')) localStorage.setItem('m3n:draft:new', JSON.stringify({
