@@ -6,7 +6,7 @@ import type { PresetScore } from '../lib/samples'
 import { NavActionIcon, TopNav } from './TopNav'
 import { LibraryIndex } from './LibraryIndex'
 import { groupScoreCards, matchesScoreSearch } from '@m3n/score-core/library'
-import { favoriteFirst, readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
+import { readScoreFavorites, writeScoreFavorites } from '../lib/score-favorites'
 import { useScorePopover } from '../hooks/useScorePopover'
 
 type LibraryView = 'alphabetical' | 'category'
@@ -168,11 +168,8 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
   }
   const categorized = view === 'category'
   const scores = useMemo(
-    () => {
-      const matching = cards.filter(card => matchesScoreSearch(card, query))
-      return favoriteFirst(matching, favorites)
-    },
-    [cards, query, favorites],
+    () => cards.filter(card => matchesScoreSearch(card, query)),
+    [cards, query],
   )
   const groups = useMemo(() => {
     return groupScoreCards(scores, categorized, favorites)

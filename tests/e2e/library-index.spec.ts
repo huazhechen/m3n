@@ -5,7 +5,7 @@ import { waitForMount } from './page-ready'
 test('shared index keeps complete letters, samples categories compactly and fully exposes jump targets', async ({ page }) => {
   const scores = Array.from({ length: 52 }, (_, index) => ({
     slug: `index-${index}`, title: `索引练习 ${index + 1}`, titleSortKey: String.fromCharCode(97 + index % 26) + String(index).padStart(2, '0'),
-    searchText: `索引练习 ${index + 1}`, sourcePath: `index-${index}.m3n`, diagnosticSeverity: 'none',
+    searchText: `索引练习 ${index + 1}${index < 11 ? ' 门槛练习' : ''}`, sourcePath: `index-${index}.m3n`, diagnosticSeverity: 'none',
     keySignature: 'C', timeSignature: '4/4', tempo: 80, hasLyrics: false, hasBass: false,
     category: { id: `group-${index % 3}`, title: `练习组 ${index % 3 + 1}`, order: index % 3, itemOrder: index },
   }))
@@ -78,8 +78,12 @@ test('shared index keeps complete letters, samples categories compactly and full
   await expect(page.locator('.library-sort-label')).toHaveText('首字母')
   await expect(rail.locator('button')).toHaveCount(26)
   await expect(rail.locator('button')).toHaveText([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])
-  // A favorite keeps its own leading destination in both modes.
+  // A favorite keeps both its leading destination and its original letter.
   await page.locator('.score-card-favorite').first().click()
+  await expect(page.locator('.score-card')).toHaveCount(53)
+  const favoriteCopies = page.getByRole('button', { name: '收藏《索引练习 1》', exact: true })
+  await expect(favoriteCopies).toHaveCount(2)
+  for (const copy of await favoriteCopies.all()) await expect(copy).toHaveAttribute('aria-pressed', 'true')
   await expect(rail.locator('button')).toHaveCount(27)
   await expect(rail.locator('button').first()).toHaveText('★')
   for (const height of [844, 640, 390]) {
@@ -123,6 +127,14 @@ test('shared index keeps complete letters, samples categories compactly and full
   await expect(rail.locator('button').last()).toHaveAttribute('aria-current', 'location')
   await page.getByRole('button', { name: '切换曲库展示方式' }).click()
   await expect(rail.locator('button').first()).toHaveText('★')
+  await expect(favoriteCopies).toHaveCount(2)
+  await page.getByRole('searchbox').fill('门槛练习')
+  await expect(favoriteCopies).toHaveCount(2)
+  await expect(rail).toHaveCount(0) // Eleven unique matches, despite twelve cards.
+  await favoriteCopies.last().click()
+  await expect(favoriteCopies).toHaveCount(1)
+  await expect(favoriteCopies).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-library-initial="★"]')).toHaveCount(0)
   await page.getByRole('searchbox').fill('索引练习 52')
   await expect(page.locator('.score-card')).toHaveCount(1)
   await expect(rail).toHaveCount(0)

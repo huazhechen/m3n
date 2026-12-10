@@ -1,5 +1,3 @@
-export { favoriteFirst } from '@m3n/score-core/library'
-
 const FAVORITES_KEY = 'm3n:score-favorites'
 
 export function readScoreFavorites(): Set<string> {
