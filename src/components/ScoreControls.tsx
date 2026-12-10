@@ -29,6 +29,7 @@ type ScoreControlsProps = {
   readingMenuTarget?: HTMLElement | null
   wakeLockControl?: ReactNode
   editorMode?: boolean
+  settingsShortcuts?: boolean
   isPlaying: boolean
   isLoading: boolean
   progress: number
@@ -189,6 +190,7 @@ export function ScoreControls(props: ScoreControlsProps) {
   return <>
     {props.playbackOnly || props.contained ? controls : createPortal(controls, document.body)}
     {props.readingMenuTarget && createPortal(<ReaderSettings
+      settingsShortcuts={props.settingsShortcuts}
       notationMode={props.notationMode} onNotationModeChange={props.onNotationModeChange}
       wakeLockControl={props.wakeLockControl}
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}

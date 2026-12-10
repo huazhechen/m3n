@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreSourceRange, type ScoreDocument } from '@m3n/notation'
 import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { scoreDisplayDocument } from '../lib/score-display-document'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_DISPLAY_MAXIMUM, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_DISPLAY_MAXIMUM, NOTATION_MODES, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { attachScoreSettingsKeyboard } from '../lib/score-settings-keyboard'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
 import { ScoreAccessibleText } from './ScoreAccessibleText'
@@ -90,6 +91,38 @@ export function ScoreRenderer({
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
 
+  const changeCompactLayout = useCallback((enabled: boolean) => {
+    setCompactLayout(enabled)
+    writeRendererSetting(COMPACT_LAYOUT_KEY, enabled ? 1 : 0)
+  }, [setCompactLayout])
+  const changePaged = useCallback((paged: boolean) => {
+    if (editorMode) return
+    const mode = paged ? 'paged' : 'continuous'
+    setRenderMode(mode)
+    if (!compact) writeRenderMode(mode)
+  }, [editorMode, compact, setRenderMode])
+  const changeNotationMode = useCallback((mode: NotationMode) => {
+    setNotationMode(mode)
+    writeNotationMode(mode)
+  }, [setNotationMode])
+  const changeMeasureNumbers = useCallback((enabled: boolean) => {
+    setMeasureNumbers(enabled)
+    writeRendererSetting('m3n:measure-numbers', enabled ? 1 : 0)
+  }, [setMeasureNumbers])
+  const settingsShortcuts = hasAudioControls && !compact && !playbackOnly && !cornerPlayback
+    && suppliedNotationMode === undefined && (fitPagedToViewport || editorMode)
+  useEffect(() => {
+    const root = paperRef.current?.closest('main')
+    if (!settingsShortcuts || !root) return
+    return attachScoreSettingsKeyboard(root, {
+      notation: () => changeNotationMode(NOTATION_MODES[(NOTATION_MODES.findIndex(mode => mode.value === notationMode) + 1) % NOTATION_MODES.length]!.value),
+      compact: compactLayout === undefined ? undefined : () => changeCompactLayout(!compactLayout),
+      pagination: editorMode ? undefined : () => changePaged(renderMode !== 'paged'),
+      measureNumbers: () => changeMeasureNumbers(!measureNumbers),
+    })
+  }, [settingsShortcuts, notationMode, compactLayout, editorMode, renderMode, measureNumbers,
+    changeNotationMode, changeCompactLayout, changePaged, changeMeasureNumbers])
+
   const cornerLoading = isPlayerLoading || isPlayRequest || isSourceUpdating
   return (
     <section className={`score-card score-renderer${compact ? ' compact' : ''}${cornerPlayback ? ' has-corner-playback' : ''}`}>
@@ -121,6 +154,7 @@ export function ScoreRenderer({
         readingMenuTarget={readingMenuTarget}
         wakeLockControl={wakeLockControl}
         editorMode={editorMode}
+        settingsShortcuts={settingsShortcuts}
         playbackOnly={playbackOnly}
         contained={containedControls}
         isPlaying={isPlaying}
@@ -131,17 +165,12 @@ export function ScoreRenderer({
         width={renderWidth}
         paged={renderMode === 'paged'}
         compactLayout={compactLayout}
-        onCompactLayoutChange={enabled => { setCompactLayout(enabled); writeRendererSetting(COMPACT_LAYOUT_KEY, enabled ? 1 : 0) }}
-        onPagedChange={paged => {
-          if (editorMode) return
-          const mode = paged ? 'paged' : 'continuous'
-          setRenderMode(mode)
-          if (!compact) writeRenderMode(mode)
-        }}
+        onCompactLayoutChange={changeCompactLayout}
+        onPagedChange={changePaged}
         notationMode={notationMode}
-        onNotationModeChange={mode => { setNotationMode(mode); writeNotationMode(mode) }}
+        onNotationModeChange={changeNotationMode}
         measureNumbers={measureNumbers}
-        onMeasureNumbersChange={enabled => { setMeasureNumbers(enabled); writeRendererSetting('m3n:measure-numbers', enabled ? 1 : 0) }}
+        onMeasureNumbersChange={changeMeasureNumbers}
         onWidthChange={changeLayoutWidth}
         onResetWidth={resetWidth}
         originalKey={scoreDocument.key}
