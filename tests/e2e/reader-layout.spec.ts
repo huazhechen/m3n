@@ -132,9 +132,11 @@ test('reader groups controls without overlap and changes speed without redrawing
   const options = await playback.locator('.playback-options > button').all()
   expect(options).toHaveLength(4)
   const boxes = await Promise.all(options.map(option => option.boundingBox()))
-  expect(Math.max(...boxes.slice(0, 3).map(box => box!.y)) - Math.min(...boxes.slice(0, 3).map(box => box!.y))).toBeLessThanOrEqual(1)
-  expect(boxes[3]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height)
-  await expect(playback.getByRole('switch', { name: '力度模式', exact: true })).toBeVisible()
+  expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
+  await expect(playback.getByRole('switch', { name: '力度', exact: true })).toHaveText('力度')
+  for (const option of options) {
+    expect(await option.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  }
   for (const box of boxes) {
     expect(box!.height).toBeGreaterThanOrEqual(44)
     expect(box!.height).toBeLessThanOrEqual(48)

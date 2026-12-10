@@ -27,7 +27,7 @@ async function ready(page: import('@playwright/test').Page) {
 }
 
 async function toggleReading(page: import('@playwright/test').Page, name: string) {
-  await openScoreSettings(page, name === '力度模式' ? 'playback' : 'reading')
+  await openScoreSettings(page, name === '力度' ? 'playback' : 'reading')
   await page.getByRole('switch', { name, exact: true }).click()
   await page.keyboard.press('Escape')
 }
@@ -39,8 +39,8 @@ test('staff reading preserves playback through settings changes and supports see
   await page.getByRole('button', { name: '播放', exact: true }).click()
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await page.locator('.score-paper svg').first().evaluate(node => node.setAttribute('data-expression-drawing', 'true'))
-  await toggleReading(page, '力度模式')
-  await expect(page.locator('button[role="switch"][aria-label="力度模式"]')).toHaveAttribute('aria-checked', 'false')
+  await toggleReading(page, '力度')
+  await expect(page.locator('button[role="switch"][aria-label="力度"]')).toHaveAttribute('aria-checked', 'false')
   await expect(page.locator('.score-paper [data-expression-drawing]')).toHaveCount(1)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await selectNotationMode(page, '固定调')
@@ -92,6 +92,8 @@ test('staff reading preserves playback through settings changes and supports see
   await expect(bar).toBeVisible()
   await page.getByRole('button', { name: '播放设置', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '播放设置' })).toBeVisible()
+  // Native popover visibility changes before its toggle event updates React.
+  await expect(page.getByRole('button', { name: '播放设置', exact: true })).toHaveAttribute('aria-expanded', 'true')
   await page.clock.fastForward(3800)
   await expect(bar).toBeVisible()
   await page.getByRole('button', { name: '播放设置', exact: true }).click()

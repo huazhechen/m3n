@@ -127,7 +127,7 @@ async function checkEditorReadingControls(page: Page) {
   const playback = page.getByRole('dialog', { name: '播放设置', exact: true })
   await expect(playback.getByRole('slider', { name: '播放速度' })).toBeVisible()
   await expect(playback.getByRole('switch', { name: '节拍器', exact: true })).toBeVisible()
-  await expect(playback.getByRole('switch', { name: '力度模式', exact: true })).toBeVisible()
+  await expect(playback.getByRole('switch', { name: '力度', exact: true })).toBeVisible()
   await expect(playback.getByRole('button', { name: /^选择音色/ })).toBeVisible()
   await expect(playback.getByRole('button', { name: /^移调/ })).toBeVisible()
   await expect(playback.getByRole('switch', { name: '分页' })).toHaveCount(0)
