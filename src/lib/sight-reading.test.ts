@@ -1,6 +1,6 @@
 import { analyzeM3N, m3nPitch, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
-import { SIGHT_READING_HOLE_GROUPS, sightReadingHarmonicaNotes } from './harmonica-sight-reading'
+import { SIGHT_READING_HOLES, sightReadingAnswerLabel, sightReadingHarmonicaNotes } from './harmonica-sight-reading'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
   generateSightReadingRound, scoreSightReading, type SightReadingSettings,
@@ -21,8 +21,8 @@ function motif(positions: number[]) {
 }
 
 describe('sight-reading exercises', () => {
-  it('offers every scale degree in two groups of four real holes, including relative minor', () => {
-    expect(SIGHT_READING_HOLE_GROUPS.flat()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  it('offers every scale degree across eight real holes, including relative minor', () => {
+    expect(SIGHT_READING_HOLES).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     for (const [index, key] of SIGHT_READING_KEYS.major.entries()) {
       const notes = sightReadingHarmonicaNotes(key)
       expect(notes).toEqual(sightReadingHarmonicaNotes(SIGHT_READING_KEYS.minor[index]!))
@@ -32,6 +32,15 @@ describe('sight-reading exercises', () => {
     const c = sightReadingHarmonicaNotes('C')
     expect(c.find(note => note.hole === 1 && note.breath === 'blow')).toMatchObject({ degree: 1, midi: 60, pressed: false })
     expect(c.some(note => note.midi === 61)).toBe(false)
+  })
+
+  it('keeps fixed pitch names and octave marks consistent with the written key', () => {
+    const firstBlow = (key: string) => sightReadingHarmonicaNotes(key, 'fixed').find(note => note.hole === 1 && note.breath === 'blow' && !note.pressed)
+    expect(firstBlow('C')).toMatchObject({ label: 'C', octave: 0, degree: 1, midi: 60 })
+    expect(firstBlow('C#')).toMatchObject({ label: 'B♯', octave: -1, degree: 7, midi: 60 })
+    expect(sightReadingHarmonicaNotes('Gm', 'fixed').some(note => note.label === 'B♭')).toBe(true)
+    expect(sightReadingAnswerLabel({ degree: 7, accidental: 'b' }, 'G', 'fixed')).toBe('F♮')
+    expect(sightReadingAnswerLabel({ degree: 7, accidental: 'b' }, 'G', 'movable')).toBe('♭7')
   })
 
   it('keeps eight complete measures, weighted motifs across bar lines, and aligned answers', () => {

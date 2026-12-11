@@ -5,7 +5,7 @@ import { TopNav } from '../components/TopNav'
 import { useNotePlayback } from '../hooks/useNotePlayback'
 import { harmonicaActionId } from '../lib/harmonica-diagram'
 import { actionLabel } from '../lib/harmonica-scales'
-import { SIGHT_READING_HOLE_GROUPS, sightReadingHarmonicaNotes } from '../lib/harmonica-sight-reading'
+import { SIGHT_READING_HOLES, sightReadingAnswerLabel, sightReadingHarmonicaNotes, type SightReadingLabelMode } from '../lib/harmonica-sight-reading'
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
@@ -26,7 +26,6 @@ const HARMONICA_ROWS = [
   { breath: 'draw', pressed: true, label: '按吸', row: 5 },
 ] as const
 type HarmonicaNote = ReturnType<typeof sightReadingHarmonicaNotes>[number]
-const holeColumn = (hole: number) => hole + (hole <= 4 ? 1 : 2)
 
 type Round = { number: number; music: SightReadingRound }
 type RoundResult = ReturnType<typeof scoreSightReading> & {
@@ -37,6 +36,7 @@ type RoundResult = ReturnType<typeof scoreSightReading> & {
 export function SightReadingPage() {
   const [settings, setSettings] = useState(DEFAULT_SIGHT_READING_SETTINGS)
   const [tone, setTone] = useState<PlaybackTone>('harmonica')
+  const [labelMode, setLabelMode] = useState<SightReadingLabelMode>('movable')
   const [round, setRound] = useState<Round>()
   const audio = useNotePlayback(tone)
   const page = useRef<HTMLElement>(null)
@@ -60,11 +60,11 @@ export function SightReadingPage() {
   return <main className="sight-reading-page" ref={page}>
     <TopNav />
     <section className={`sight-reading${round ? ' sight-reading-session' : ''}`} aria-labelledby="sight-reading-title">
-      <h1 id="sight-reading-title">五线谱首调读谱</h1>
+      <h1 id="sight-reading-title">五线谱视奏</h1>
       {!round
-        ? <ReadingSettings settings={settings} onChange={setSettings} tone={tone} onToneChange={setTone}
+        ? <ReadingSettings settings={settings} onChange={setSettings} tone={tone} onToneChange={setTone} labelMode={labelMode} onLabelChange={setLabelMode}
           onStart={() => { audio.prepare(); setRound({ number: 1, music: generateSightReadingRound(settings) }) }} />
-        : <ReadingRound key={round.number} round={round} settings={settings}
+        : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode}
           playNote={audio.play} audioStatus={audio.status}
           onNext={() => setRound({ number: round.number + 1, music: generateSightReadingRound(settings) })}
           onSettings={() => { audio.reset(); setRound(undefined) }} />}
@@ -72,11 +72,13 @@ export function SightReadingPage() {
   </main>
 }
 
-function ReadingSettings({ settings, onChange, tone, onToneChange, onStart }: {
+function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, onLabelChange, onStart }: {
   settings: SightReadingSettings
   onChange: (settings: SightReadingSettings) => void
   tone: PlaybackTone
   onToneChange: (tone: PlaybackTone) => void
+  labelMode: SightReadingLabelMode
+  onLabelChange: (labelMode: SightReadingLabelMode) => void
   onStart: () => void
 }) {
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
@@ -84,10 +86,10 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, onStart }: {
     <div className="sight-reading-fields">
       <label>调性
         <select value={settings.key} onChange={event => onChange({ ...settings, key: event.target.value })}>
-          <optgroup label="大调（主音是 1）">
+          <optgroup label={labelMode === 'movable' ? '大调（主音是 1）' : '大调'}>
             {SIGHT_READING_KEYS.major.map(key => <option value={key} key={key}>{sightReadingKeyLabel(key)}</option>)}
           </optgroup>
-          <optgroup label="小调（主音是 6）">
+          <optgroup label={labelMode === 'movable' ? '小调（主音是 6）' : '小调'}>
             {SIGHT_READING_KEYS.minor.map(key => <option value={key} key={key}>{sightReadingKeyLabel(key)}</option>)}
           </optgroup>
         </select>
@@ -100,6 +102,12 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, onStart }: {
       <label>音色
         <select value={tone} onChange={event => onToneChange(PLAYBACK_TONES[event.target.selectedIndex]!.value)}>
           {PLAYBACK_TONES.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      <label>读谱方式
+        <select value={labelMode} onChange={event => onLabelChange(event.target.value === 'fixed' ? 'fixed' : 'movable')}>
+          <option value="movable">首调 1–7</option>
+          <option value="fixed">固定调 C–B</option>
         </select>
       </label>
     </div>
@@ -168,12 +176,9 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
   </div>
 }
 
-function answerLabel(answer: SightReadingAnswer) {
-  return `${displaySightReadingPitch(answer.accidental)}${answer.degree}`
-}
-
-function HarmonicaAnswers({ notes, disabled, onAnswer }: {
+function HarmonicaAnswers({ notes, labelMode, disabled, onAnswer }: {
   notes: HarmonicaNote[]
+  labelMode: SightReadingLabelMode
   disabled: boolean
   onAnswer: (note: HarmonicaNote) => void
 }) {
@@ -181,19 +186,18 @@ function HarmonicaAnswers({ notes, disabled, onAnswer }: {
     {HARMONICA_ROWS.map(({ label, row, breath, pressed }) => <div className="sight-reading-harmonica-row" key={row}>
       <span className="sight-reading-hole-label" aria-hidden="true" style={{ gridRow: row }}>{label}</span>
       {notes.filter(note => note.breath === breath && note.pressed === pressed).map(note => {
-        const label = `${actionLabel(note)}，唱名 ${note.degree}${note.octave ? `（${note.octave > 0 ? '高' : '低'}${Math.abs(note.octave)}个八度）` : ''}`
+        const label = `${actionLabel(note)}，${labelMode === 'fixed' ? '音名' : '唱名'} ${note.label}${note.octave ? `（${note.octave > 0 ? '高' : '低'}${Math.abs(note.octave)}个八度）` : ''}`
         return <button type="button" key={harmonicaActionId(note)} className="sight-reading-hole-note" disabled={disabled}
-          style={{ gridRow: row, gridColumn: holeColumn(note.hole) }} data-degree={note.degree}
+          style={{ gridRow: row, gridColumn: note.hole + 1 }} data-degree={note.degree}
           aria-label={label} title={label} onClick={() => onAnswer(note)}>
-          <span>{note.degree}</span>
+          <span>{note.label}</span>
           {note.octave !== 0 && <span className="sight-reading-octave" data-high={note.octave > 0} aria-hidden="true">{'•'.repeat(Math.abs(note.octave))}</span>}
         </button>
       })}
     </div>)}
-    {SIGHT_READING_HOLE_GROUPS.map(holes => <div className="sight-reading-holes" key={holes[0]} aria-hidden="true"
-      style={{ gridColumn: `${holeColumn(holes[0])} / span ${holes.length}` }}>
-      {holes.map(hole => <span key={hole}>{hole}</span>)}
-    </div>)}
+    <div className="sight-reading-holes" aria-hidden="true">
+      {SIGHT_READING_HOLES.map(hole => <span key={hole}>{hole}</span>)}
+    </div>
   </div>
 }
 
@@ -205,9 +209,10 @@ type Progress = {
   finishedAt?: number
 }
 
-function ReadingRound({ round, settings, playNote, audioStatus, onSettings, onNext }: {
+function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSettings, onNext }: {
   round: Round
   settings: SightReadingSettings
+  labelMode: SightReadingLabelMode
   playNote: (note: number) => void
   audioStatus?: 'loading' | 'error'
   onSettings: () => void
@@ -217,7 +222,7 @@ function ReadingRound({ round, settings, playNote, audioStatus, onSettings, onNe
   const [progress, setProgress] = useState<Progress>({ index: 0, errors: 0, missed: [] })
   const [accidental, setAccidental] = useState<AnswerAccidental>('')
   const [reviewIndex, setReviewIndex] = useState(0)
-  const notes = useMemo(() => sightReadingHarmonicaNotes(settings.key), [settings.key])
+  const notes = useMemo(() => sightReadingHarmonicaNotes(settings.key, labelMode), [settings.key, labelMode])
   const heading = useRef<HTMLHeadingElement>(null)
   const { answers } = round.music
   const { index, errors, missed, rejected, finishedAt } = progress
@@ -259,10 +264,11 @@ function ReadingRound({ round, settings, playNote, audioStatus, onSettings, onNe
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       if (event.target instanceof Element && event.target.closest('input:not([type="radio"]), textarea, select, [contenteditable="true"]')) return
-      if (/^[1-7]$/.test(event.key)) {
+      const key = event.key.toUpperCase()
+      const note = notes.find(note => (labelMode === 'fixed' ? note.label[0] : note.label) === key)
+      if (note) {
         event.preventDefault()
-        const note = notes.find(note => note.degree === Number(event.key))
-        if (note) submit(note)
+        submit(note)
       } else if (settings.accidentals) {
         const choice = ACCIDENTALS.find(choice => choice.key === event.key)
         if (choice) {
@@ -273,28 +279,29 @@ function ReadingRound({ round, settings, playNote, audioStatus, onSettings, onNe
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [locked, notes, settings.accidentals, submit])
+  }, [labelMode, locked, notes, settings.accidentals, submit])
 
   const { mode, tonic } = parseKey(settings.key)
   const reviewed = result?.missed[reviewIndex]
+  const formatAnswer = (answer: SightReadingAnswer) => sightReadingAnswerLabel(answer, settings.key, labelMode)
   return <div className="sight-reading-round-content">
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>第 {round.number} 轮</h2>
-        <p>{sightReadingKeyLabel(settings.key)} · {mode === 'm' ? '6' : '1'} = {displaySightReadingPitch(tonic)}</p>
+        <p>{sightReadingKeyLabel(settings.key)} · {labelMode === 'fixed' ? '固定调' : `${mode === 'm' ? '6' : '1'} = ${displaySightReadingPitch(tonic)}`}</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
     <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index}
       retrying={!!rejected || !!reviewed} onReady={startTimer} />
-    {result ? <ReadingResult result={result} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
+    {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
         <div className="sight-reading-response" data-accidentals={settings.accidentals}>
           <div>
             <div className="sight-reading-progress">
               <progress aria-label="已读音符" value={index} max={answers.length} />
               <p role="status" data-incorrect={!!rejected}>
-                {rejected ? `第 ${index + 1} 音 · ${answerLabel(rejected)} 不对，再试一次` : `第 ${index + 1} 音／共 ${answers.length} 音`}
+                {rejected ? `第 ${index + 1} 音 · ${formatAnswer(rejected)} 不对，再试一次` : `第 ${index + 1} 音／共 ${answers.length} 音`}
               </p>
             </div>
             {audioStatus && <p className="sight-reading-audio-status" role="status">
@@ -309,15 +316,16 @@ function ReadingRound({ round, settings, playNote, audioStatus, onSettings, onNe
             </label>)}
           </fieldset>}
         </div>
-        <HarmonicaAnswers notes={notes} disabled={locked} onAnswer={submit} />
-        <p className="sight-reading-shortcuts">可用数字键 1–7{settings.accidentals && '，用 + / − / = 键切换变音'}</p>
+        <HarmonicaAnswers notes={notes} labelMode={labelMode} disabled={locked} onAnswer={submit} />
+        <p className="sight-reading-shortcuts">{labelMode === 'fixed' ? '可用字母键 A–G' : '可用数字键 1–7'}{settings.accidentals && '，用 + / − / = 键切换变音'}</p>
       </div>
     )}
   </div>
 }
 
-function ReadingResult({ result, onConfirm, reviewIndex, onReview }: {
+function ReadingResult({ result, formatAnswer, onConfirm, reviewIndex, onReview }: {
   result: RoundResult
+  formatAnswer: (answer: SightReadingAnswer) => string
   onConfirm: () => void
   reviewIndex: number
   onReview: (index: number) => void
@@ -334,7 +342,7 @@ function ReadingResult({ result, onConfirm, reviewIndex, onReview }: {
       <div><dt>平均用时</dt><dd>{result.secondsPerNote.toFixed(1)} <small>秒／音</small></dd></div>
     </dl>
     {missed && <div className="sight-reading-review">
-      <p role="status">错音 {reviewIndex + 1}/{result.missed.length} · 第 {missed.note} 音 · {answerLabel(missed.answer)}</p>
+      <p role="status">错音 {reviewIndex + 1}/{result.missed.length} · 第 {missed.note} 音 · {formatAnswer(missed.answer)}</p>
       {result.missed.length > 1 && <div role="group" aria-label="复盘错音">
         <button type="button" disabled={reviewIndex === 0} onClick={() => onReview(reviewIndex - 1)}>上一处</button>
         <button type="button" disabled={reviewIndex === result.missed.length - 1} onClick={() => onReview(reviewIndex + 1)}>下一处</button>

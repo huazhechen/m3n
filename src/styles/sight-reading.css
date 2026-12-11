@@ -126,7 +126,7 @@
   --hole-gap: 4px;
   --hole-height: clamp(30px, 6vh, 44px);
   display: grid;
-  grid-template-columns: 2em repeat(4, minmax(0, 1fr)) var(--hole-gap) repeat(4, minmax(0, 1fr));
+  grid-template-columns: 2em repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(2, var(--hole-height)) auto repeat(2, var(--hole-height));
   align-items: stretch;
   column-gap: var(--hole-gap);
@@ -140,8 +140,9 @@
 .sight-reading-hole-label { grid-column: 1; align-self: center; text-align: right; color: var(--practice-muted); font-size: .78em; white-space: nowrap; }
 .sight-reading-holes {
   grid-row: 3;
+  grid-column: 2 / -1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: var(--hole-gap);
   border-radius: 5px;
   color: #fff;
@@ -213,7 +214,7 @@
 }
 
 @media (min-width: 480px) {
-  .sight-reading-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sight-reading-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (max-width: 400px) {
