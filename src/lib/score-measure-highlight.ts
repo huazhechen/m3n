@@ -19,6 +19,18 @@ export function drawStartupBeat(paper: HTMLElement | null, score: PlaybackScore 
 export function addMeasureHighlight(measure: SVGGElement, className: string, placement: 'back' | 'front' = 'front') {
   const existing = measure.querySelector<SVGRectElement>(`:scope > .${className}`)
   if (existing) return existing
+  const bounds = measureHighlightBounds(measure)
+  if (!bounds) return
+  const band = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+  band.classList.add(className)
+  band.setAttribute('aria-hidden', 'true')
+  for (const [name, value] of Object.entries(bounds)) band.setAttribute(name, String(value))
+  if (placement === 'back') measure.prepend(band)
+  else measure.append(band)
+  return band
+}
+
+export function measureHighlightBounds(measure: SVGGElement) {
   const system = measure.closest<SVGGElement>('g.system')
   const measureBounds = scoreInkBounds(measure) ?? measure.getBBox?.()
   if (!measureBounds) return
@@ -39,16 +51,8 @@ export function addMeasureHighlight(measure: SVGGElement, className: string, pla
   const right = Number.isFinite(numberedMeasureEnd)
     ? numberedMeasureEnd
     : measureBounds.x + measureBounds.width
-  const band = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-  band.classList.add(className)
-  band.setAttribute('aria-hidden', 'true')
-  band.setAttribute('x', String(left))
-  band.setAttribute('y', String(hasNumberedSystemBounds ? numberedSystemTop : systemBounds.y))
-  band.setAttribute('width', String(Math.max(0, right - left)))
-  band.setAttribute('height', String(hasNumberedSystemBounds ? numberedSystemBottom - numberedSystemTop : systemBounds.height))
-  if (placement === 'back') measure.prepend(band)
-  else measure.append(band)
-  return band
+  return { x: left, y: hasNumberedSystemBounds ? numberedSystemTop : systemBounds.y,
+    width: Math.max(0, right - left), height: hasNumberedSystemBounds ? numberedSystemBottom - numberedSystemTop : systemBounds.height }
 }
 
 const invalidMeasureOverlays = new WeakMap<HTMLElement, Map<SVGGElement, SVGRectElement>>()

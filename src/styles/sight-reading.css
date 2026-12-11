@@ -42,6 +42,7 @@
 .sight-reading-fields label, .sight-reading-key-field { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
 
 .sight-reading-fields select,
+.sight-reading-tempo select,
 .sight-reading .sight-reading-key-button {
   min-width: 0;
   min-height: 46px;
@@ -53,7 +54,7 @@
   font: inherit;
 }
 
-.sight-reading-fields select { font-size: 16px; }
+.sight-reading-fields select, .sight-reading-tempo select { font-size: 16px; }
 .sight-reading .sight-reading-key-button { font-size: 16px; text-align: start; }
 
 .sight-reading-rhythm-button { display: inline-flex; gap: 10px; align-items: center; }
@@ -92,6 +93,8 @@
   cursor: pointer;
 }
 .sight-reading-rhythm-options input { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
+.sight-reading-tempo { display: flex; align-items: center; gap: 10px; margin-bottom: var(--practice-gap); font-weight: 600; }
+.sight-reading-tempo select { flex: 1; min-height: 42px; padding-block: 4px; font-weight: 400; }
 .sight-reading-rhythm-actions { display: flex; justify-content: flex-end; gap: var(--practice-gap); }
 .sight-reading .sight-reading-rhythm-actions .sight-reading-primary { min-width: 84px; }
 
@@ -140,6 +143,7 @@
   fill: var(--practice-note-color);
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--practice-note-color) 45%, transparent));
 }
+.sight-reading-time-cursor { stroke: var(--practice-teal); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 .sight-reading-input { display: grid; min-width: 0; gap: 6px; }
 .sight-reading-progress { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .85em; }
@@ -243,5 +247,6 @@
   .sight-reading-fields select, .sight-reading .sight-reading-key-button { padding-block: 4px; }
   .sight-reading-rhythm-dialog { width: min(480px, calc(100% - 24px)); }
   .sight-reading-rhythm-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sight-reading-tempo select { min-height: 36px; }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }
 }

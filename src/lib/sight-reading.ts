@@ -1,11 +1,11 @@
-import { m3nPitch } from '@m3n/notation'
+import { m3nPitch, type PerformanceNote } from '@m3n/notation'
 import { harmonicaLayout } from './harmonica-scales'
 
 export const SIGHT_READING_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'] as const
 
-export const SIGHT_READING_FIRST_HOLES = [5, 4, 3, 2, 1] as const
-export const SIGHT_READING_LAST_HOLE = 8
-const practiceActions = harmonicaLayout().filter(action => action.hole <= SIGHT_READING_LAST_HOLE)
+export const SIGHT_READING_LAST_HOLES = [4, 5, 6, 7, 8] as const
+export const SIGHT_READING_TEMPOS = ['free', 30, 60, 90] as const
+const practiceActions = harmonicaLayout()
 
 export const SIGHT_READING_RHYTHMS = [
   { value: 'eighth', label: '八分音符', patterns: ['(* *) * (* *) *', '* (* *) * (* *)'] },
@@ -25,15 +25,24 @@ const CONTOURS = [
 
 export type SightReadingSettings = {
   key: (typeof SIGHT_READING_KEYS)[number]
-  firstHole: (typeof SIGHT_READING_FIRST_HOLES)[number]
+  lastHole: (typeof SIGHT_READING_LAST_HOLES)[number]
   rhythms: ReadonlyArray<(typeof SIGHT_READING_RHYTHMS)[number]['value']>
+  tempo: (typeof SIGHT_READING_TEMPOS)[number]
 }
 export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
-  key: 'C', firstHole: 4, rhythms: [],
+  key: 'C', lastHole: 4, rhythms: [], tempo: 'free',
 }
 
 export type SightReadingAnswer = { degree: number; midi: number; name: string; octave: number; movableOctave: number }
 export type SightReadingRound = { source: string; answers: SightReadingAnswer[] }
+export type SightReadingProgress = {
+  index: number
+  errors: number
+  missed: number[]
+  rejected?: SightReadingAnswer
+  accepted?: boolean
+  finishedAt?: number
+}
 
 const QUARTER_MEASURE = '* * * *'
 const CONNECTION_WEIGHTS = [3, 8, 4, 2, 1]
@@ -76,11 +85,11 @@ function exercisePitch(step: number, key: string) {
 
 type PracticePitch = ReturnType<typeof exercisePitch>
 
-export function sightReadingActions(firstHole: SightReadingSettings['firstHole']) {
-  return practiceActions.filter(action => action.hole >= firstHole)
+export function sightReadingActions(lastHole: SightReadingSettings['lastHole']) {
+  return practiceActions.filter(action => action.hole <= lastHole)
 }
 
-export function sightReadingPitches(settings: SightReadingSettings, actions = sightReadingActions(settings.firstHole)) {
+export function sightReadingPitches(settings: SightReadingSettings, actions = sightReadingActions(settings.lastHole)) {
   const { key } = settings
   const playable = new Set(actions.map(action => action.midi))
   const tonicMidi = exercisePitch(0, key).answer.midi
@@ -179,9 +188,38 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
   return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }
 }
 
-export function scoreSightReading(noteCount: number, errors: number, elapsedMs: number) {
-  const errorRate = errors / (noteCount + errors)
+export function startTimedSightReading(notes: readonly Pick<PerformanceNote, 'start' | 'end'>[], bpm: number, startedAt: number) {
+  const millisecondsPerBeat = 60_000 / bpm
+  const windows = notes.map(({ start, end }) => ({ start: startedAt + start * millisecondsPerBeat, end: startedAt + end * millisecondsPerBeat }))
+  let progress: SightReadingProgress = { index: 0, errors: 0, missed: [] }
+  return {
+    get progress() { return progress },
+    advance(now: number) {
+      let { index } = progress
+      if (!windows[index] || now < windows[index]!.end) return progress
+      const missed = [...progress.missed]
+      do {
+        if (index !== progress.index || !progress.accepted) missed.push(index)
+        index++
+      } while (windows[index] && now >= windows[index]!.end)
+      progress = { index, missed, errors: missed.length,
+        finishedAt: index === windows.length ? windows.at(-1)!.end : undefined }
+      return progress
+    },
+    accept() {
+      if (!progress.accepted && progress.finishedAt === undefined) progress = { ...progress, accepted: true }
+      return progress
+    },
+    fraction(now: number) {
+      const window = windows[progress.index]!
+      return Math.max(0, Math.min(1, (now - window.start) / (window.end - window.start)))
+    },
+  }
+}
+
+export function scoreSightReading(noteCount: number, errors: number, elapsedMs: number, tempo: SightReadingSettings['tempo'] = 'free') {
+  const errorRate = errors / (tempo === 'free' ? noteCount + errors : noteCount)
   const secondsPerNote = elapsedMs / 1000 / noteCount
-  const speed = Math.min(1, 2 / secondsPerNote)
-  return { score: Math.round((1 - errorRate) * (80 + 20 * speed)), errorRate, secondsPerNote }
+  const maximum = tempo === 'free' ? 80 + 20 * Math.min(1, 2 / secondsPerNote) : 100
+  return { score: Math.round((1 - errorRate) * maximum), errorRate, secondsPerNote }
 }

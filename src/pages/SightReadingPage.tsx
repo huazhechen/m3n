@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { compileScorePerformance, parseM3NDocument } from '@m3n/notation'
+import { compileScorePerformance, parseM3NDocument, type PerformanceNote } from '@m3n/notation'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
 import { TopNav } from '../components/TopNav'
@@ -8,11 +8,12 @@ import { harmonicaActionId } from '../lib/harmonica-diagram'
 import { actionLabel } from '../lib/harmonica-scales'
 import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, type SightReadingHoleNote, type SightReadingLabelMode } from '../lib/harmonica-sight-reading'
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
+import { createSightReadingCursor } from '../lib/sight-reading-cursor'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLE, SIGHT_READING_RHYTHMS,
-  displaySightReadingPitch, generateSightReadingRound, scoreSightReading,
-  type SightReadingAnswer, type SightReadingRound, type SightReadingSettings,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHMS, SIGHT_READING_TEMPOS,
+  displaySightReadingPitch, generateSightReadingRound, scoreSightReading, startTimedSightReading,
+  type SightReadingAnswer, type SightReadingProgress, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
 
@@ -98,8 +99,8 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
         </select>
       </label>}
       <label>孔位
-        <select value={settings.firstHole} onChange={event => onChange({ ...settings, firstHole: SIGHT_READING_FIRST_HOLES[event.target.selectedIndex]! })}>
-          {SIGHT_READING_FIRST_HOLES.map(hole => <option value={hole} key={hole}>{hole}–{SIGHT_READING_LAST_HOLE} 孔</option>)}
+        <select value={settings.lastHole} onChange={event => onChange({ ...settings, lastHole: SIGHT_READING_LAST_HOLES[event.target.selectedIndex]! })}>
+          {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>1–{hole} 孔</option>)}
         </select>
       </label>
       <label>音色
@@ -114,15 +115,17 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
         </select>
       </label>
     </div>
-    <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => onChange({ ...settings, rhythms })} />
+    <RhythmSettings selected={settings} hasModal={hasModal} onConfirm={draft => onChange({ ...settings, ...draft })} />
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
 }
 
+type RhythmOptions = Pick<SightReadingSettings, 'rhythms' | 'tempo'>
+
 function RhythmSettings({ selected, hasModal, onConfirm }: {
-  selected: SightReadingSettings['rhythms']
+  selected: RhythmOptions
   hasModal: boolean
-  onConfirm: (rhythms: SightReadingSettings['rhythms']) => void
+  onConfirm: (settings: RhythmOptions) => void
 }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -148,14 +151,15 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
 
   return <div className="sight-reading-rhythm" data-fallback-open={fallbackOpen || undefined}>
     <button type="button" className="sight-reading-rhythm-button" ref={trigger} aria-haspopup="dialog" aria-controls={id} onClick={open}>
-      复杂节奏 <small>{selected.length ? `已选 ${selected.length} 项` : '仅四分音符'}</small>
+      复杂节奏 <small>{selected.rhythms.length ? `已选 ${selected.rhythms.length} 项` : '仅四分音符'}
+        {selected.tempo !== 'free' && ` · ${selected.tempo} BPM`}</small>
     </button>
     <dialog ref={dialog} id={id} className="sight-reading-rhythm-dialog" role="dialog" aria-labelledby={`${id}-title`}
       open={fallbackOpen || undefined} aria-modal={fallbackOpen || undefined} onKeyDown={event => {
         if (!fallbackOpen) return
         if (event.key === 'Escape') { event.preventDefault(); close(); return }
         if (event.key !== 'Tab') return
-        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button'))
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, select, button'))
         const edge = event.shiftKey ? controls[0] : controls.at(-1)
         if (event.target !== edge) return
         event.preventDefault()
@@ -165,12 +169,17 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
       <h2 id={`${id}-title`}>复杂节奏</h2>
       <div className="sight-reading-rhythm-options">
         {SIGHT_READING_RHYTHMS.map(({ value, label }) => <label key={value}>
-          <input type="checkbox" checked={draft.includes(value)} onChange={event => {
-            setDraft(event.target.checked ? [...draft, value] : draft.filter(rhythm => rhythm !== value))
+          <input type="checkbox" checked={draft.rhythms.includes(value)} onChange={event => {
+            setDraft({ ...draft, rhythms: event.target.checked ? [...draft.rhythms, value] : draft.rhythms.filter(rhythm => rhythm !== value) })
           }} />
           {label}
         </label>)}
       </div>
+      <label className="sight-reading-tempo">速度
+        <select value={draft.tempo} onChange={event => setDraft({ ...draft, tempo: SIGHT_READING_TEMPOS[event.target.selectedIndex]! })}>
+          {SIGHT_READING_TEMPOS.map(tempo => <option key={tempo} value={tempo}>{tempo === 'free' ? '自由' : `${tempo} BPM`}</option>)}
+        </select>
+      </label>
       <div className="sight-reading-rhythm-actions">
         <button type="button" onClick={close}>取消</button>
         <button type="button" className="sight-reading-primary" onClick={() => { onConfirm(draft); close() }}>确认</button>
@@ -179,11 +188,14 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
   </div>
 }
 
-function ReadingStaff({ round, activeIndex, retrying, onReady }: {
+type ReadingCursor = ReturnType<typeof createSightReadingCursor>
+
+function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
   round: SightReadingRound
   activeIndex: number
   retrying: boolean
-  onReady: () => void
+  timed: boolean
+  onReady: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
 }) {
   const paper = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
@@ -196,7 +208,7 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
     let active = true
     void import('@m3n/score-renderer/staff').then(async ({ prepareStaffScoreForRows }) => {
       if (!active) return
-      const render = await prepareStaffScoreForRows(score, 4, { interactive: false, pageMargin: 8, systemCjk: true })
+      const render = await prepareStaffScoreForRows(score, 4, { interactive: timed, pageMargin: 8, systemCjk: true })
       if (!active) return
       const pages = render(false)
       const engraved = new Map(pages.flatMap(svg => [...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note] as const)))
@@ -217,12 +229,13 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
       }
       host.replaceChildren(...pages)
+      const cursor = timed ? createSightReadingCursor(targets) : undefined
       setNotes(targets)
       setFailed(false)
-      onReady()
+      onReady(notes, cursor)
     }).catch(() => { if (active) setFailed(true) })
     return () => { active = false }
-  }, [attempt, onReady, round.answers.length, score])
+  }, [attempt, onReady, round.answers, score, timed])
 
   useEffect(() => {
     for (const [index, note] of notes.entries()) {
@@ -272,14 +285,6 @@ function octaveDescription(octave: number) {
   return octave ? `（${octave > 0 ? '高' : '低'}${Math.abs(octave)}个八度）` : ''
 }
 
-type Progress = {
-  index: number
-  errors: number
-  missed: number[]
-  rejected?: SightReadingAnswer
-  finishedAt?: number
-}
-
 function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSettings, onNext }: {
   round: Round
   settings: SightReadingSettings
@@ -289,32 +294,68 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
   onSettings: () => void
   onNext: () => void
 }) {
+  const { tempo } = settings
   const [startedAt, setStartedAt] = useState<number>()
-  const [progress, setProgress] = useState<Progress>({ index: 0, errors: 0, missed: [] })
+  const [progress, setProgress] = useState<SightReadingProgress>({ index: 0, errors: 0, missed: [] })
+  const timing = useRef<{ clock: ReturnType<typeof startTimedSightReading>; cursor: ReadingCursor }>(undefined)
   const [reviewIndex, setReviewIndex] = useState(0)
   const harmonica = useMemo(() => sightReadingHarmonica(settings), [settings])
   const { notes } = harmonica
   const heading = useRef<HTMLHeadingElement>(null)
   const { answers } = round.music
-  const { index, errors, missed, rejected, finishedAt } = progress
+  const { index, errors, missed, rejected, accepted, finishedAt } = progress
   const locked = startedAt === undefined || finishedAt !== undefined
   const result = useMemo(() => startedAt === undefined || finishedAt === undefined ? undefined : {
-    ...scoreSightReading(answers.length, errors, finishedAt - startedAt),
+    ...scoreSightReading(answers.length, errors, finishedAt - startedAt, tempo),
     number: round.number,
     missed: missed.map(index => ({ note: index + 1, answer: answers[index]! })),
-  }, [answers, errors, finishedAt, missed, round.number, startedAt])
+  }, [answers, errors, finishedAt, missed, round.number, startedAt, tempo])
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
   }, [round.number])
 
-  const startTimer = useCallback(() => {
+  const startTimer = useCallback((notes: readonly PerformanceNote[], cursor?: ReadingCursor) => {
     const now = performance.now()
+    if (tempo !== 'free' && cursor) {
+      timing.current = { clock: startTimedSightReading(notes, tempo, now), cursor }
+      cursor.show(0, 0)
+    }
     setStartedAt(current => current ?? now)
+  }, [tempo])
+
+  const syncTimedProgress = useCallback((now: number) => {
+    const timed = timing.current
+    if (!timed) return
+    const before = timed.clock.progress
+    const current = timed.clock.advance(now)
+    if (current !== before) setProgress(current)
+    if (current.finishedAt === undefined) timed.cursor.show(current.index, timed.clock.fraction(now))
+    else timed.cursor.clear()
+    return current
   }, [])
-  const submit = useCallback((guess: SightReadingAnswer) => {
+
+  useEffect(() => {
+    if (locked || tempo === 'free') return
+    const draw = () => {
+      const current = syncTimedProgress(performance.now())
+      if (current && current.finishedAt === undefined) frame = requestAnimationFrame(draw)
+    }
+    let frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
+  }, [locked, syncTimedProgress, tempo])
+
+  const submit = useCallback((guess: SightReadingAnswer, now = performance.now()) => {
     if (locked) return
-    const now = performance.now()
+    const timed = timing.current
+    if (timed) {
+      const current = syncTimedProgress(now)!
+      const answer = answers[current.index]
+      if (!answer) return
+      playNote(guess.midi)
+      if (guess.midi === answer.midi && !current.accepted) setProgress(timed.clock.accept())
+      return
+    }
     playNote(guess.midi)
     setProgress(current => {
       const answer = answers[current.index]
@@ -326,7 +367,7 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       const index = current.index + 1
       return { ...current, index, rejected: undefined, finishedAt: index === answers.length ? now : undefined }
     })
-  }, [answers, locked, playNote])
+  }, [answers, locked, playNote, syncTimedProgress])
 
   useEffect(() => {
     if (locked) return
@@ -334,7 +375,9 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       if (event.target instanceof Element && event.target.closest('input:not([type="radio"]), textarea, select, [contenteditable="true"]')) return
       const key = event.key.toUpperCase()
-      const targetMidi = answers[index]!.midi
+      const now = performance.now()
+      const targetMidi = answers[syncTimedProgress(now)?.index ?? index]?.midi
+      if (targetMidi === undefined) return
       let note: SightReadingHoleNote | undefined
       for (const candidate of notes) {
         const label = labelMode === 'fixed' ? candidate.answer.name[0] : String(candidate.answer.degree)
@@ -342,12 +385,12 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       }
       if (note) {
         event.preventDefault()
-        submit(note.answer)
+        submit(note.answer, now)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [answers, index, labelMode, locked, notes, submit])
+  }, [answers, index, labelMode, locked, notes, submit, syncTimedProgress])
 
   const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
@@ -359,18 +402,20 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>第 {round.number} 轮</h2>
-        <p>{keyLabel} 调 · {labelMode === 'fixed' ? '固定调' : `1 = ${keyLabel}`} · {settings.firstHole}–{SIGHT_READING_LAST_HOLE} 孔</p>
+        <p>{keyLabel} 调 · {labelMode === 'fixed' ? '固定调' : `1 = ${keyLabel}`} · 1–{settings.lastHole} 孔
+          {tempo !== 'free' && ` · ${tempo} BPM`}</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
-    <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index}
+    <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index} timed={tempo !== 'free'}
       retrying={!!rejected || !!reviewed} onReady={startTimer} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
         <div className="sight-reading-progress">
           <progress aria-label="已读音符" value={index} max={answers.length} />
           <p role="status" data-incorrect={!!rejected}>
-            {rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次` : `第 ${index + 1} 音／共 ${answers.length} 音`}
+            {rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次`
+              : `第 ${index + 1} 音／共 ${answers.length} 音${accepted ? ' · 已答对' : ''}`}
           </p>
         </div>
         {audioStatus && <p className="sight-reading-audio-status" role="status">

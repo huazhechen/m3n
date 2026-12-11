@@ -1,11 +1,11 @@
-import { analyzeM3N, compileScorePerformance, m3nPitch, resolveScorePitches } from '@m3n/notation'
+import { analyzeM3N, compileScorePerformance, m3nPitch, parseM3NDocument, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica } from './harmonica-sight-reading'
 import { harmonicaLayout, isScaleTone } from './harmonica-scales'
 import { keyPitchClass } from './transpose-key'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_RHYTHMS,
-  generateSightReadingRound, scoreSightReading, sightReadingPitches, type SightReadingSettings,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_LAST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_RHYTHMS,
+  generateSightReadingRound, scoreSightReading, sightReadingPitches, startTimedSightReading, type SightReadingSettings,
 } from './sight-reading'
 
 function staffPosition(token: string, key: string) {
@@ -23,19 +23,19 @@ function motif(positions: number[]) {
 }
 
 describe('sight-reading exercises', () => {
-  it('adds one lower hole at a time and retains the same upper endpoint', () => {
-    expect(DEFAULT_SIGHT_READING_SETTINGS.firstHole).toBe(4)
-    const ranges = SIGHT_READING_FIRST_HOLES.map(firstHole => {
-      const chart = sightReadingHarmonica({ ...DEFAULT_SIGHT_READING_SETTINGS, firstHole })
-      expect(chart.holes).toEqual(Array.from({ length: 9 - firstHole }, (_, index) => firstHole + index))
+  it('adds one higher hole at a time and retains the lowest hole', () => {
+    expect(DEFAULT_SIGHT_READING_SETTINGS.lastHole).toBe(4)
+    const ranges = SIGHT_READING_LAST_HOLES.map(lastHole => {
+      const chart = sightReadingHarmonica({ ...DEFAULT_SIGHT_READING_SETTINGS, lastHole })
+      expect(chart.holes).toEqual(Array.from({ length: lastHole }, (_, index) => index + 1))
       const diatonic = chart.notes.map(note => note.midi)
-      const all = harmonicaLayout().filter(action => action.hole >= firstHole && action.hole <= 8).map(note => note.midi)
+      const all = harmonicaLayout().filter(action => action.hole <= lastHole).map(note => note.midi)
       return [Math.min(...diatonic), Math.max(...diatonic), Math.min(...all), Math.max(...all)]
     })
-    expect(ranges).toEqual([[72, 84, 72, 85], [71, 84, 71, 85], [67, 84, 67, 85], [64, 84, 64, 85], [60, 84, 60, 85]])
+    expect(ranges).toEqual([[60, 72, 60, 73], [60, 74, 60, 75], [60, 77, 60, 78], [60, 81, 60, 82], [60, 84, 60, 85]])
 
-    const narrow = sightReadingHarmonica({ ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db', firstHole: 5 })
-    expect(narrow.notes.find(note => note.midi === 85)).toMatchObject({ hole: 8, breath: 'blow', pressed: true, answer: { name: 'D♭' } })
+    const narrow = sightReadingHarmonica({ ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db' })
+    expect(narrow.notes.find(note => note.midi === 73)).toMatchObject({ hole: 4, breath: 'blow', pressed: true, answer: { name: 'D♭' } })
   })
 
   it('keeps fixed pitch names and octave marks consistent with the written key', () => {
@@ -58,13 +58,13 @@ describe('sight-reading exercises', () => {
     const patterns = { scale: 0, thirds: 0, fifths: 0, arpeggio: 0 }
     let crossingBarlines = 0
     let variedRounds = 0
-    const take = (key: SightReadingSettings['key'], firstHole: SightReadingSettings['firstHole'], advanced: boolean) => {
+    const take = (key: SightReadingSettings['key'], lastHole: SightReadingSettings['lastHole'], advanced: boolean) => {
       const settings: SightReadingSettings = {
-        ...DEFAULT_SIGHT_READING_SETTINGS, key, firstHole, rhythms: advanced ? ['eighth', 'sixteenth'] : [],
+        ...DEFAULT_SIGHT_READING_SETTINGS, key, lastHole, rhythms: advanced ? ['eighth', 'sixteenth'] : [],
       }
       const round = generateSightReadingRound(settings, random)
       const chart = sightReadingHarmonica(settings)
-      const actions = harmonicaLayout().filter(action => action.hole >= firstHole && action.hole <= 8)
+      const actions = harmonicaLayout().filter(action => action.hole <= lastHole)
       const playable = new Set(actions.map(action => action.midi))
       const { score, diagnostics } = analyzeM3N(round.source)
       const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
@@ -107,9 +107,9 @@ describe('sight-reading exercises', () => {
       }
     }
     for (const key of SIGHT_READING_KEYS) {
-      for (const firstHole of SIGHT_READING_FIRST_HOLES) {
-        take(key, firstHole, false)
-        take(key, firstHole, true)
+      for (const lastHole of SIGHT_READING_LAST_HOLES) {
+        take(key, lastHole, false)
+        take(key, lastHole, true)
       }
     }
     expect(Object.values(patterns).every(count => count > 0)).toBe(true)
@@ -162,5 +162,26 @@ describe('sight-reading exercises', () => {
     expect(scoreSightReading(16, 0, 12_000)).toEqual({ score: 100, errorRate: 0, secondsPerNote: .75 })
     expect(scoreSightReading(16, 0, 64_000)).toEqual({ score: 90, errorRate: 0, secondsPerNote: 4 })
     expect(scoreSightReading(16, 4, 12_000)).toEqual({ score: 80, errorRate: .2, secondsPerNote: .75 })
+    expect(scoreSightReading(16, 4, 64_000, 30)).toEqual({ score: 75, errorRate: .25, secondsPerNote: 4 })
+    expect(scoreSightReading(16, 16, 64_000, 30)).toEqual({ score: 0, errorRate: 1, secondsPerNote: 4 })
+  })
+
+  it.each([30, 60, 90])('sets triplet, tied and dotted deadlines at %i BPM', bpm => {
+    const { notes } = compileScorePerformance(parseM3NDocument('{4/4}\nN: ([1 2 3:2]) 4~ 4 5 | 1^. 3 |||'))
+    const startedAt = 500
+    const clock = startTimedSightReading(notes, bpm, startedAt)
+    const at = (beat: number) => startedAt + beat * (60_000 / bpm)
+    expect(clock.fraction(at(1 / 6))).toBeCloseTo(.5)
+    const accepted = clock.accept()
+    expect(clock.accept()).toBe(accepted)
+    expect(clock.advance(at(1 / 3) - 1)).toBe(accepted)
+    expect(clock.advance(at(1 / 3))).toMatchObject({ index: 1, missed: [] })
+    expect(clock.advance(at(2))).toMatchObject({ index: 3, missed: [1, 2] })
+    expect(clock.fraction(at(2))).toBeCloseTo(.5)
+    clock.accept()
+    expect(clock.advance(at(3))).toMatchObject({ index: 4, missed: [1, 2] })
+    expect(clock.advance(at(6.5))).toMatchObject({ index: 5, missed: [1, 2, 4] })
+    expect(clock.fraction(at(6.5))).toBeCloseTo(5 / 6)
+    expect(clock.advance(at(10))).toMatchObject({ index: 7, missed: [1, 2, 4, 5, 6], errors: 5, finishedAt: at(8) })
   })
 })

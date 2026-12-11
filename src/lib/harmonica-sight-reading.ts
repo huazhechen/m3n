@@ -1,5 +1,5 @@
 import type { HarmonicaAction } from './harmonica-scales'
-import { SIGHT_READING_LAST_HOLE, sightReadingActions, sightReadingPitches, type SightReadingAnswer, type SightReadingSettings } from './sight-reading'
+import { sightReadingActions, sightReadingPitches, type SightReadingAnswer, type SightReadingSettings } from './sight-reading'
 
 export type SightReadingLabelMode = 'movable' | 'fixed'
 
@@ -18,10 +18,10 @@ export function sightReadingAnswerOctave(answer: SightReadingAnswer, labelMode: 
 }
 
 export function sightReadingHarmonica(settings: SightReadingSettings): SightReadingHarmonica {
-  const actions = sightReadingActions(settings.firstHole)
+  const actions = sightReadingActions(settings.lastHole)
   const answers = new Map([...sightReadingPitches(settings, actions).values()].map(({ answer }) => [answer.midi, answer]))
   return {
-    holes: Array.from({ length: SIGHT_READING_LAST_HOLE - settings.firstHole + 1 }, (_, index) => settings.firstHole + index),
+    holes: Array.from({ length: settings.lastHole }, (_, index) => index + 1),
     notes: actions.flatMap(action => {
       const answer = answers.get(action.midi)
       return answer ? [{ ...action, answer }] : []

@@ -926,10 +926,12 @@ textarea::selection {
   pointer-events: none;
 }
 
-.score-paper .is-playing-measure > .measure-playback-highlight {
+.score-paper .is-playing-measure > .measure-playback-highlight,
+.sight-reading-note-band {
   display: block;
   fill: #f0c66b;
   opacity: 0.18;
+  pointer-events: none;
 }
 
 .score-paper .is-cursor-active-measure > .measure-cursor-highlight {
