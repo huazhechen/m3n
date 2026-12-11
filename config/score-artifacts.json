@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "867cfeaa0521cebe711b74aa947a84d6e7d5ec79e9c56ff711851ffb134d914d",
+  "rendererSha256": "96e2e36f8e34d6e98234e0347af415bb88ac3d363f5fba21d41a2be80d63271b",
   "fontManifestSha256": "d92de363a797a3d112d9701b8ef8bb8e04eaa036c6a0b1d2c0e25a422b7ce605",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -439,11 +439,11 @@
     "src/examples/editor-starter.m3n": {
       "sourceSha256": "e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49"
     },
-    "src/works/hungarian-dance-no-5.m3n": {
-      "sourceSha256": "9caf47a9f9b717dc2eff75ecb9f874f51887fb45dcd1b386c722c824a4486573"
-    },
-    "src/works/la-cumparsita.m3n": {
+    "src/scores/hua_zhuang_wu_hui_01.m3n": {
       "sourceSha256": "82b58d5ac064d5568705d1bae05cbfc053e35d1e4ca59fee574b73b143f167b1"
+    },
+    "src/scores/xiong_ya_li_wu_qu_di_wu_hao_01.m3n": {
+      "sourceSha256": "9caf47a9f9b717dc2eff75ecb9f874f51887fb45dcd1b386c722c824a4486573"
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 142,
+  "sourceCount": 144,
   "sections": [
     {
       "id": "basics",
@@ -552,6 +552,22 @@
       "section": "instrumental-large",
       "group": "综合进阶",
       "reason": "歌剧间奏旋律、长线条连奏、连音组与高音区"
+    },
+    {
+      "id": "xiong_ya_li_wu_qu_di_wu_hao",
+      "file": "xiong_ya_li_wu_qu_di_wu_hao_01.m3n",
+      "title": "匈牙利舞曲第五号",
+      "section": "instrumental-large",
+      "group": "浪漫派舞曲与快速音型",
+      "reason": "降B调、附点与连续十六分音符、临时升音、音区转换及多段反复"
+    },
+    {
+      "id": "hua_zhuang_wu_hui",
+      "file": "hua_zhuang_wu_hui_01.m3n",
+      "title": "化妆舞会",
+      "section": "instrumental-large",
+      "group": "探戈舞曲与半音衔接",
+      "reason": "探戈节奏、十六分音符、半音经过、分遍结尾与主题再现"
     },
     {
       "id": "yue_liang_dai_biao_wo_de_xin",
