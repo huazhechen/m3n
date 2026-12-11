@@ -21,24 +21,24 @@ function motif(positions: number[]) {
 }
 
 describe('sight-reading exercises', () => {
-  it('offers every scale degree across eight real holes, including relative minor', () => {
-    expect(SIGHT_READING_HOLES).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-    for (const [index, key] of SIGHT_READING_KEYS.major.entries()) {
+  it('offers every major scale degree in holes 4–9 for every key', () => {
+    expect(SIGHT_READING_HOLES).toEqual([4, 5, 6, 7, 8, 9])
+    for (const key of SIGHT_READING_KEYS) {
       const notes = sightReadingHarmonicaNotes(key)
-      expect(notes).toEqual(sightReadingHarmonicaNotes(SIGHT_READING_KEYS.minor[index]!))
       expect([...new Set(notes.map(note => note.degree))].sort()).toEqual([1, 2, 3, 4, 5, 6, 7])
-      expect(Math.max(...notes.map(note => note.hole))).toBe(8)
+      expect(Math.min(...notes.map(note => note.hole))).toBe(4)
+      expect(Math.max(...notes.map(note => note.hole))).toBe(9)
     }
     const c = sightReadingHarmonicaNotes('C')
-    expect(c.find(note => note.hole === 1 && note.breath === 'blow')).toMatchObject({ degree: 1, midi: 60, pressed: false })
-    expect(c.some(note => note.midi === 61)).toBe(false)
+    expect(c.find(note => note.hole === 4 && note.breath === 'blow')).toMatchObject({ degree: 1, midi: 72, pressed: false })
+    expect(c.some(note => note.midi === 73)).toBe(false)
   })
 
   it('keeps fixed pitch names and octave marks consistent with the written key', () => {
-    const firstBlow = (key: string) => sightReadingHarmonicaNotes(key, 'fixed').find(note => note.hole === 1 && note.breath === 'blow' && !note.pressed)
-    expect(firstBlow('C')).toMatchObject({ label: 'C', octave: 0, degree: 1, midi: 60 })
-    expect(firstBlow('C#')).toMatchObject({ label: 'B♯', octave: -1, degree: 7, midi: 60 })
-    expect(sightReadingHarmonicaNotes('Gm', 'fixed').some(note => note.label === 'B♭')).toBe(true)
+    const firstBlow = (key: SightReadingSettings['key']) => sightReadingHarmonicaNotes(key, 'fixed').find(note => note.hole === 4 && note.breath === 'blow' && !note.pressed)
+    expect(firstBlow('C')).toMatchObject({ label: 'C', octave: 1, degree: 1, midi: 72 })
+    expect(firstBlow('C#')).toMatchObject({ label: 'B♯', octave: 0, degree: 7, midi: 72 })
+    expect(sightReadingHarmonicaNotes('F', 'fixed').some(note => note.label === 'B♭')).toBe(true)
     expect(sightReadingAnswerLabel({ degree: 7, accidental: 'b' }, 'G', 'fixed')).toBe('F♮')
     expect(sightReadingAnswerLabel({ degree: 7, accidental: 'b' }, 'G', 'movable')).toBe('♭7')
   })
@@ -53,7 +53,7 @@ describe('sight-reading exercises', () => {
     const patterns = { scale: 0, thirds: 0, fifths: 0, arpeggio: 0 }
     let crossingBarlines = 0
     let variedRounds = 0
-    const take = (key: string, ledgerLines: SightReadingSettings['ledgerLines'], advanced: boolean) => {
+    const take = (key: SightReadingSettings['key'], ledgerLines: SightReadingSettings['ledgerLines'], advanced: boolean) => {
       const round = generateSightReadingRound({
         ...DEFAULT_SIGHT_READING_SETTINGS, key, ledgerLines, complexRhythm: advanced, accidentals: advanced,
       }, random)
@@ -61,7 +61,6 @@ describe('sight-reading exercises', () => {
       const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
       expect(diagnostics).toEqual([])
       expect(measures.map(measure => measure.events.reduce((sum, event) => sum + event.beats, 0))).toEqual(Array(8).fill(4))
-      const tonicDegree = key.endsWith('m') ? '6' : '1'
       // The treble staff runs from E4 (30) to F5 (38), with two diatonic steps per ledger line.
       const low = 30 - 2 * ledgerLines
       const high = 38 + 2 * ledgerLines
@@ -85,7 +84,7 @@ describe('sight-reading exercises', () => {
       }
       expect(roundPatterns.size).toBeGreaterThan(0)
       if (roundPatterns.size < 4) variedRounds++
-      expect(round.answers.at(-1)).toEqual({ degree: Number(tonicDegree), accidental: '' })
+      expect(round.answers.at(-1)).toEqual({ degree: 1, accidental: '' })
       const notes = notesByMeasure.flat()
       expect(notes.some(event => event.beats < 1)).toBe(advanced)
       expect(round.answers.filter(answer => answer.accidental)).toHaveLength(advanced ? 1 : 0)
@@ -101,7 +100,7 @@ describe('sight-reading exercises', () => {
         expect(resolved.get(event)?.[0]?.replace(/:n$/, ':')).toBe(`${pname}:${oct}:${accidGes === 'n' ? '' : accidGes}`)
       }
     }
-    for (const key of [...SIGHT_READING_KEYS.major, ...SIGHT_READING_KEYS.minor]) {
+    for (const key of SIGHT_READING_KEYS) {
       for (const ledgerLines of SIGHT_READING_LEDGER_LINES) {
         take(key, ledgerLines, false)
         take(key, ledgerLines, true)

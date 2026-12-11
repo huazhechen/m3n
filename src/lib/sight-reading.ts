@@ -1,9 +1,6 @@
-import { m3nPitch, parseKey } from '@m3n/notation'
+import { m3nPitch } from '@m3n/notation'
 
-export const SIGHT_READING_KEYS = {
-  major: ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'],
-  minor: ['Am', 'Em', 'Bm', 'F#m', 'C#m', 'G#m', 'D#m', 'A#m', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm', 'Abm'],
-}
+export const SIGHT_READING_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'] as const
 
 export const SIGHT_READING_LEDGER_LINES = [0, 1, 2, 3] as const
 
@@ -15,7 +12,7 @@ const CONTOURS = [
 ] as const
 
 export type SightReadingSettings = {
-  key: string
+  key: (typeof SIGHT_READING_KEYS)[number]
   ledgerLines: (typeof SIGHT_READING_LEDGER_LINES)[number]
   complexRhythm: boolean
   accidentals: boolean
@@ -48,20 +45,13 @@ export function displaySightReadingPitch(value: string) {
   return value.replaceAll('#', '♯').replaceAll('b', '♭')
 }
 
-export function sightReadingKeyLabel(key: string) {
-  const { tonic, mode } = parseKey(key)
-  return `${displaySightReadingPitch(tonic)} ${mode === 'm' ? '小调' : '大调'}`
+function pitchInfo(step: number) {
+  const octave = Math.floor(step / 7)
+  return { degree: mod(step, 7) + 1, suffix: (octave < 0 ? 'd' : 'e').repeat(Math.abs(octave)) }
 }
 
-function pitchInfo(step: number, minor: boolean) {
-  // In the project's movable-do convention, the minor tonic is 6.
-  const relativeMajorStep = step + (minor ? 5 : 0)
-  const octave = Math.floor(relativeMajorStep / 7)
-  return { degree: mod(relativeMajorStep, 7) + 1, suffix: (octave < 0 ? 'd' : 'e').repeat(Math.abs(octave)) }
-}
-
-function trebleRange(key: string, ledgerLines: number, minor: boolean) {
-  const pitch = m3nPitch(minor ? '6' : '1', key)
+function trebleRange(key: string, ledgerLines: number) {
+  const pitch = m3nPitch('1', key)
   const tonic = pitch.oct * 7 + 'cdefgab'.indexOf(pitch.pname)
   const bottomLine = 4 * 7 + 2 // E4
   const topLine = 5 * 7 + 3 // F5
@@ -121,16 +111,16 @@ function generateMelody(noteCount: number, low: number, high: number, random: ()
   return melody
 }
 
-function chooseAlteration(steps: number[], key: string, minor: boolean, random: () => number) {
+function chooseAlteration(steps: number[], key: string, random: () => number) {
   // The semitone gaps from one scale step to the next, beginning at the tonic.
-  const gaps = minor ? [2, 1, 2, 2, 1, 2, 2] : [2, 2, 1, 2, 2, 2, 1]
+  const gaps = [2, 2, 1, 2, 2, 2, 1]
   const candidates = steps.flatMap((step, index) => {
     if (index === 0 || index === steps.length - 1) return []
     const next = steps[index + 1]!
     const distance = Math.abs(next - step)
     if (distance === 0 || (distance === 1 && gaps[mod(Math.min(step, next), 7)] !== 2)) return []
     const accidental: AnswerAccidental = next > step ? '#' : 'b'
-    const { degree, suffix } = pitchInfo(step, minor)
+    const { degree, suffix } = pitchInfo(step)
     const { accid } = m3nPitch(`${degree}${accidental}${suffix}`, key)
     return [{ index, accidental, distance, double: accid === 'x' || accid === 'ff' }]
   })
@@ -141,8 +131,7 @@ function chooseAlteration(steps: number[], key: string, minor: boolean, random: 
 }
 
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
-  const minor = parseKey(settings.key).mode === 'm'
-  const { key, low, high } = trebleRange(settings.key, settings.ledgerLines, minor)
+  const { key, low, high } = trebleRange(settings.key, settings.ledgerLines)
   const enrichedMeasure = settings.complexRhythm ? Math.floor(random() * (MEASURE_COUNT - 1)) : -1
   const rhythms = Array.from({ length: MEASURE_COUNT }, (_, index) => {
     if (index === MEASURE_COUNT - 1) return '* * * *'
@@ -152,13 +141,13 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
 
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
   const melody = generateMelody(noteCount, low, high, random)
-  const altered = settings.accidentals ? chooseAlteration(melody, key, minor, random) : undefined
+  const altered = settings.accidentals ? chooseAlteration(melody, key, random) : undefined
   const answers: SightReadingAnswer[] = []
   const measures = rhythms.map(rhythm => {
     let changedStep: number | undefined
     return rhythm.replaceAll('*', () => {
       const step = melody[answers.length]!
-      const { degree, suffix } = pitchInfo(step, minor)
+      const { degree, suffix } = pitchInfo(step)
       const accidental = altered?.index === answers.length ? altered.accidental : ''
       answers.push({ degree, accidental })
       if (accidental) {

@@ -5,7 +5,7 @@ import type { Locator, Page } from '@playwright/test'
 
 test.use({ hasTouch: true, isMobile: true })
 
-test('sounds the selected instrument and swaps the eight-hole diagram for results on one screen', async ({ page }) => {
+test('sounds the selected instrument and swaps holes 4–9 for results on one screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 })
   await page.addInitScript(() => {
     Math.random = () => .5
@@ -37,7 +37,10 @@ test('sounds the selected instrument and swaps the eight-hole diagram for result
   await expect(range).toHaveValue('1')
   const labelMode = page.getByLabel('读谱方式')
   await expect(labelMode).toHaveValue('movable')
-  await page.getByLabel('调性').selectOption('C#')
+  const key = page.getByRole('combobox', { name: '调', exact: true })
+  await expect(key.locator('option[value="C#"]')).toHaveText('C♯')
+  await expect(key.locator('option[value$="m"]')).toHaveCount(0)
+  await key.selectOption('C#')
   await range.selectOption('0')
   await range.selectOption('3')
   const tone = page.getByLabel('音色')
@@ -56,14 +59,14 @@ test('sounds the selected instrument and swaps the eight-hole diagram for result
   await expect(staff).toBeVisible()
   await expect(paper.locator('g.measure')).toHaveCount(8)
   await expect(paper.locator('g.note[id]')).toHaveCount(round.answers.length)
-  await expect(page.getByText('C♯ 大调 · 1 = C♯')).toBeVisible()
-  const diagram = page.getByRole('group', { name: '8 孔半音阶口琴音阶图' })
+  await expect(page.getByText('C♯ 调 · 1 = C♯')).toBeVisible()
+  const diagram = page.getByRole('group', { name: '半音阶口琴第 4 至 9 孔' })
   const answerButton = (value: number) => diagram.locator(`button[data-degree="${value}"]`).first()
   const holeNumbers = diagram.locator('.sight-reading-holes')
-  await expect(holeNumbers).toHaveText('12345678')
+  await expect(holeNumbers).toHaveText('456789')
   const holePositions = await holeNumbers.locator('span').evaluateAll(holes => holes.map(hole => hole.getBoundingClientRect().x))
-  expect(holePositions[4]! - holePositions[3]!).toBeCloseTo(holePositions[3]! - holePositions[2]!, 1)
-  await expect(diagram.getByRole('button', { name: /^1孔吸·松键/ })).toHaveCount(0)
+  expect(holePositions[5]! - holePositions[4]!).toBeCloseTo(holePositions[1]! - holePositions[0]!, 1)
+  await expect(diagram.getByRole('button', { name: /^5孔吸·松键/ })).toHaveCount(0)
   await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
   await expect(paper.locator('.sight-reading-current .notehead text')).toHaveCSS('fill', 'rgb(0, 119, 110)')
   await expectFits(page, answerButton(7))
@@ -111,14 +114,14 @@ test('sounds the selected instrument and swaps the eight-hole diagram for result
   await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
   await expectFits(page, answerButton(7))
   await page.getByRole('button', { name: '调整设置' }).click()
-  await expect(page.getByLabel('调性')).toHaveValue('C#')
+  await expect(key).toHaveValue('C#')
   await expect(range).toHaveValue('3')
   await expect(tone).toHaveValue('flute')
   await expectFits(page, start)
   await labelMode.selectOption('fixed')
   await start.click()
-  await expect(page.getByText('C♯ 大调 · 固定调')).toBeVisible()
-  await expect(diagram.getByRole('button', { name: /^1孔吹·松键，音名 B♯/ })).toBeEnabled()
+  await expect(page.getByText('C♯ 调 · 固定调')).toBeVisible()
+  await expect(diagram.getByRole('button', { name: /^4孔吹·松键，音名 B♯/ })).toBeEnabled()
   await expect(diagram.getByRole('button', { name: /唱名/ })).toHaveCount(0)
   const fixedRound = generateSightReadingRound({
     ...DEFAULT_SIGHT_READING_SETTINGS, key: 'C#', ledgerLines: 3, complexRhythm: true, accidentals: true,

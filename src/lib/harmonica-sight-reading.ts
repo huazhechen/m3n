@@ -1,11 +1,11 @@
-import { m3nPitch, parseKey } from '@m3n/notation'
+import { m3nPitch } from '@m3n/notation'
 import { harmonicaLayout, isScaleTone, movableDegree } from './harmonica-scales'
-import { displaySightReadingPitch, type SightReadingAnswer } from './sight-reading'
+import { displaySightReadingPitch, type SightReadingAnswer, type SightReadingSettings } from './sight-reading'
 import { keyPitchClass } from './transpose-key'
 
 export type SightReadingLabelMode = 'movable' | 'fixed'
-export const SIGHT_READING_HOLES = [1, 2, 3, 4, 5, 6, 7, 8] as const
-const eightHoles = harmonicaLayout().filter(action => action.hole <= 8)
+export const SIGHT_READING_HOLES = [4, 5, 6, 7, 8, 9] as const
+const practiceActions = harmonicaLayout().filter(action => SIGHT_READING_HOLES.some(hole => hole === action.hole))
 const PITCH_ACCIDENTALS: Record<string, readonly [mark: string, semitones: number]> = {
   s: ['♯', 1], f: ['♭', -1], n: ['♮', 0], ss: ['𝄪', 2], x: ['𝄪', 2], ff: ['𝄫', -2],
 }
@@ -20,11 +20,10 @@ export function sightReadingAnswerLabel(answer: SightReadingAnswer, key: string,
   return labelMode === 'fixed' ? writtenPitch(answer, key).name : `${displaySightReadingPitch(answer.accidental)}${answer.degree}`
 }
 
-export function sightReadingHarmonicaNotes(key: string, labelMode: SightReadingLabelMode = 'movable') {
-  // A natural minor and its relative major share the same notes and movable-do numbers.
-  const relativeMajor = (keyPitchClass(key) + (parseKey(key).mode === 'm' ? 3 : 0)) % 12
-  return eightHoles.filter(action => isScaleTone(action.midi, relativeMajor)).map(action => {
-    const { degree, octave } = movableDegree(action.midi, relativeMajor)
+export function sightReadingHarmonicaNotes(key: SightReadingSettings['key'], labelMode: SightReadingLabelMode = 'movable') {
+  const tonic = keyPitchClass(key)
+  return practiceActions.filter(action => isScaleTone(action.midi, tonic)).map(action => {
+    const { degree, octave } = movableDegree(action.midi, tonic)
     const pitch = { degree: Number(degree), accidental: '' as const }
     if (labelMode === 'movable') return { ...action, degree: pitch.degree, octave, label: degree }
     const { name, semitones } = writtenPitch(pitch, key)

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { parseKey, parseM3NDocument, scoreEventIds } from '@m3n/notation'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { parseM3NDocument, scoreEventIds } from '@m3n/notation'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { TopNav } from '../components/TopNav'
 import { useNotePlayback } from '../hooks/useNotePlayback'
@@ -9,7 +9,7 @@ import { SIGHT_READING_HOLES, sightReadingAnswerLabel, sightReadingHarmonicaNote
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
-  displaySightReadingPitch, generateSightReadingRound, scoreSightReading, sightReadingKeyLabel,
+  displaySightReadingPitch, generateSightReadingRound, scoreSightReading,
   type AnswerAccidental, type SightReadingAnswer, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
@@ -84,14 +84,9 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
     <p>每轮八小节，点口琴图上的调内音作答。</p>
     <div className="sight-reading-fields">
-      <label>调性
-        <select value={settings.key} onChange={event => onChange({ ...settings, key: event.target.value })}>
-          <optgroup label={labelMode === 'movable' ? '大调（主音是 1）' : '大调'}>
-            {SIGHT_READING_KEYS.major.map(key => <option value={key} key={key}>{sightReadingKeyLabel(key)}</option>)}
-          </optgroup>
-          <optgroup label={labelMode === 'movable' ? '小调（主音是 6）' : '小调'}>
-            {SIGHT_READING_KEYS.minor.map(key => <option value={key} key={key}>{sightReadingKeyLabel(key)}</option>)}
-          </optgroup>
+      <label>调
+        <select value={settings.key} onChange={event => onChange({ ...settings, key: SIGHT_READING_KEYS[event.target.selectedIndex]! })}>
+          {SIGHT_READING_KEYS.map(key => <option value={key} key={key}>{displaySightReadingPitch(key)}</option>)}
         </select>
       </label>
       <label>音域
@@ -182,13 +177,14 @@ function HarmonicaAnswers({ notes, labelMode, disabled, onAnswer }: {
   disabled: boolean
   onAnswer: (note: HarmonicaNote) => void
 }) {
-  return <div className="sight-reading-harmonica" role="group" aria-label="8 孔半音阶口琴音阶图">
+  return <div className="sight-reading-harmonica" role="group" aria-label="半音阶口琴第 4 至 9 孔"
+    style={{ '--hole-count': SIGHT_READING_HOLES.length } as CSSProperties}>
     {HARMONICA_ROWS.map(({ label, row, breath, pressed }) => <div className="sight-reading-harmonica-row" key={row}>
       <span className="sight-reading-hole-label" aria-hidden="true" style={{ gridRow: row }}>{label}</span>
       {notes.filter(note => note.breath === breath && note.pressed === pressed).map(note => {
         const label = `${actionLabel(note)}，${labelMode === 'fixed' ? '音名' : '唱名'} ${note.label}${note.octave ? `（${note.octave > 0 ? '高' : '低'}${Math.abs(note.octave)}个八度）` : ''}`
         return <button type="button" key={harmonicaActionId(note)} className="sight-reading-hole-note" disabled={disabled}
-          style={{ gridRow: row, gridColumn: note.hole + 1 }} data-degree={note.degree}
+          style={{ gridRow: row, gridColumn: note.hole - SIGHT_READING_HOLES[0] + 2 }} data-degree={note.degree}
           aria-label={label} title={label} onClick={() => onAnswer(note)}>
           <span>{note.label}</span>
           {note.octave !== 0 && <span className="sight-reading-octave" data-high={note.octave > 0} aria-hidden="true">{'•'.repeat(Math.abs(note.octave))}</span>}
@@ -281,14 +277,14 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
     return () => document.removeEventListener('keydown', onKey)
   }, [labelMode, locked, notes, settings.accidentals, submit])
 
-  const { mode, tonic } = parseKey(settings.key)
+  const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
   const formatAnswer = (answer: SightReadingAnswer) => sightReadingAnswerLabel(answer, settings.key, labelMode)
   return <div className="sight-reading-round-content">
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>第 {round.number} 轮</h2>
-        <p>{sightReadingKeyLabel(settings.key)} · {labelMode === 'fixed' ? '固定调' : `${mode === 'm' ? '6' : '1'} = ${displaySightReadingPitch(tonic)}`}</p>
+        <p>{keyLabel} 调 · {labelMode === 'fixed' ? '固定调' : `1 = ${keyLabel}`}</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>

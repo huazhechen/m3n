@@ -126,7 +126,7 @@
   --hole-gap: 4px;
   --hole-height: clamp(30px, 6vh, 44px);
   display: grid;
-  grid-template-columns: 2em repeat(8, minmax(0, 1fr));
+  grid-template-columns: 2em repeat(var(--hole-count), minmax(0, 1fr));
   grid-template-rows: repeat(2, var(--hole-height)) auto repeat(2, var(--hole-height));
   align-items: stretch;
   column-gap: var(--hole-gap);
@@ -142,7 +142,7 @@
   grid-row: 3;
   grid-column: 2 / -1;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--hole-count), minmax(0, 1fr));
   gap: var(--hole-gap);
   border-radius: 5px;
   color: #fff;
