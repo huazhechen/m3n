@@ -34,12 +34,9 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(page.getByRole('region', { name: '五线谱视奏' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '五线谱视奏' })).toHaveCount(0)
   const start = page.getByRole('button', { name: '开始练习' })
-  await expectFits(page, start)
+  await expectSettingsLayout(page, start)
   const fields = page.locator('.sight-reading-field')
   expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '读谱', '孔位', '节奏', '速度', '音色'])
-  const rows = await fields.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
-  expect(rows).toEqual([rows[0], rows[0], rows[2], rows[2], rows[4], rows[4]])
-  expect(new Set(rows).size).toBe(3)
   const range = page.getByRole('combobox', { name: '孔位', exact: true })
   await expect(range).toHaveValue('4')
   expect(await range.locator('option').allTextContents()).toEqual(['1–4', '1–5', '1–6', '1–7', '1–8'])
@@ -70,6 +67,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(rhythmDialog).toHaveCount(0)
   await expect(rhythms).toBeFocused()
   await page.setViewportSize({ width: 568, height: 256 })
+  await expectSettingsLayout(page, start)
   await rhythms.click()
   await expect(rhythmDialog.getByLabel('附点')).not.toBeChecked()
   await expectFits(page, rhythmDialog)
@@ -359,6 +357,28 @@ async function expectStaffFit(staff: Locator) {
   expect(fit.scale).toBeGreaterThan(0)
   expect(fit.scale).toBeCloseTo(fit.maximumScale, 4)
   expect(fit.width).toBeLessThanOrEqual(720)
+}
+
+async function expectSettingsLayout(page: Page, start: Locator) {
+  await expectFits(page, start)
+  const columns = await page.locator('.sight-reading-field').evaluateAll(fields => fields.map(field => {
+    const title = field.firstElementChild!.getBoundingClientRect()
+    const value = field.querySelector('.sight-reading-setting-value')!.getBoundingClientRect()
+    return { top: title.top, titleBottom: title.bottom, valueTop: value.top, titleLeft: title.left, valueLeft: value.left, valueRight: value.right }
+  }))
+  expect(columns).toHaveLength(6)
+  for (const field of columns) {
+    expect(field.valueTop).toBeGreaterThan(field.titleBottom)
+    expect(field.titleLeft).toBeCloseTo(field.valueLeft, 2)
+  }
+  for (let index = 0; index < columns.length; index += 2) {
+    expect(columns[index]!.top).toBe(columns[index + 1]!.top)
+    expect(columns[index + 1]!.valueLeft - columns[index]!.valueRight).toBeGreaterThanOrEqual(16)
+  }
+  expect(new Set(columns.map(field => field.top)).size).toBe(3)
+  const button = (await start.boundingBox())!
+  const form = (await start.locator('..').boundingBox())!
+  expect(button.x + button.width / 2).toBeCloseTo(form.x + form.width / 2, 2)
 }
 
 async function expectFits(page: Page, control: Locator) {

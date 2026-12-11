@@ -38,8 +38,8 @@
 .sight-reading p { margin: 0; }
 .sight-reading :focus-visible { outline: 2px solid var(--practice-teal); outline-offset: 3px; }
 .sight-reading-settings { display: grid; gap: var(--practice-gap); }
-.sight-reading-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap); }
-.sight-reading-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--practice-gap); font-weight: 600; }
+.sight-reading-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap) clamp(16px, 4vw, 32px); }
+.sight-reading-field { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
 .sight-reading-setting-value { position: relative; min-width: 0; }
 .sight-reading-setting-value::after {
   content: '';
@@ -124,6 +124,7 @@
 .sight-reading button:disabled { opacity: .47; cursor: default; }
 .sight-reading button:not(:disabled):hover { border-color: var(--practice-teal); }
 .sight-reading .sight-reading-primary { justify-self: start; min-width: 132px; background: var(--practice-teal); border-color: var(--practice-teal); color: #fff; }
+.sight-reading-settings > .sight-reading-primary { justify-self: center; }
 .sight-reading .sight-reading-primary:hover { background: #105958; }
 .sight-reading .sight-reading-secondary { white-space: nowrap; font-size: .88em; }
 
@@ -250,9 +251,16 @@
   .sight-reading-harmonica { --hole-height: 25px; }
 }
 
+@media (max-height: 350px) {
+  .sight-reading-settings, .sight-reading-fields { row-gap: 3px; }
+  .sight-reading-field { gap: 2px; line-height: 1.1; }
+  .sight-reading .sight-reading-setting-value > :is(button, select) { min-height: 32px; padding-block: 3px; }
+}
+
 @media (min-width: 540px) and (max-height: 280px) {
   .sight-reading-page .top-nav { --ui-control-size: 34px; }
-  .sight-reading .sight-reading-setting-value > :is(button, select), .sight-reading button { min-height: 36px; }
+  .sight-reading:not(.sight-reading-session) { padding-block: 4px; }
+  .sight-reading button { min-height: 36px; }
   .sight-reading-rhythm-dialog { width: min(480px, calc(100% - 24px)); }
   .sight-reading-rhythm-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }
