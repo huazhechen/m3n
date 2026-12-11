@@ -87,7 +87,7 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
   }
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
     <div className="sight-reading-fields">
-      <ReadingSettingField label="调式" dialog={hasModal && <KeySelectionDialog dialogRef={keyDialog} selectedKey={keyIndex} onSelect={chooseKey} />}>
+      <ReadingSettingField label="调式" dialog={hasModal && <KeySelectionDialog dialogRef={keyDialog} originalKey={DEFAULT_SIGHT_READING_SETTINGS.key} selectedKey={keyIndex} onSelect={chooseKey} />}>
         {hasModal ? <button type="button" aria-label={`调式，当前 ${keyName}`} aria-haspopup="dialog"
           onClick={() => openKeySelectionDialog(keyDialog.current)}>{keyName}</button>
           : <select value={keyIndex} onChange={event => chooseKey(Number(event.target.value))}>
@@ -387,12 +387,9 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
     setProgress(current => {
       const answer = answers[current.index]
       if (!answer) return current
-      if (guess.midi !== answer.midi) {
-        return { ...current, errors: current.errors + 1, rejected: guess.midi,
-          missed: current.missed.at(-1) === current.index ? current.missed : [...current.missed, current.index] }
-      }
+      const missed = guess.midi === answer.midi ? current.missed : [...current.missed, current.index]
       const index = current.index + 1
-      return { ...current, index, rejected: undefined, finishedAt: index === answers.length ? now : undefined }
+      return { ...current, index, missed, errors: missed.length, finishedAt: index === answers.length ? now : undefined }
     })
   }, [answers, locked, playNote, syncTimedProgress, tempo])
 

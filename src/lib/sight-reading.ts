@@ -236,7 +236,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
 }
 
 export function scoreSightReading(noteCount: number, errors: number, elapsedMs: number, tempo: SightReadingSettings['tempo'] = 'free') {
-  const errorRate = errors / (tempo === 'free' ? noteCount + errors : noteCount)
+  const errorRate = errors / noteCount
   const secondsPerNote = elapsedMs / 1000 / noteCount
   const maximum = tempo === 'free' ? 80 + 20 * Math.min(1, 2 / secondsPerNote) : 100
   return { score: Math.round((1 - errorRate) * maximum), errorRate, secondsPerNote }

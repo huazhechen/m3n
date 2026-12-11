@@ -3,7 +3,7 @@ import { CircleOfFifths } from './CircleOfFifths'
 
 export function KeySelectionDialog({ dialogRef, originalKey, selectedKey, disabled = false, onSelect }: {
   dialogRef: RefObject<HTMLDialogElement | null>
-  originalKey?: string
+  originalKey: string
   selectedKey: number
   disabled?: boolean
   onSelect: (target: number) => void

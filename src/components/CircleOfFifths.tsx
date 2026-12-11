@@ -3,19 +3,18 @@ import { CIRCLE_OF_FIFTHS, circleKeyTarget, isMinorKey, keyPitchClass } from '..
 import { point, sector } from '../lib/circle-of-fifths-geometry'
 
 export function CircleOfFifths({ originalKey, selectedKey, disabled, onSelect }: {
-  originalKey?: string
+  originalKey: string
   selectedKey: number
   disabled: boolean
   onSelect: (target: number) => void
 }) {
-  const minor = originalKey !== undefined && isMinorKey(originalKey)
-  const originalIndex = originalKey === undefined ? -1
-    : CIRCLE_OF_FIFTHS.findIndex(([major]) => circleKeyTarget(major, originalKey) === keyPitchClass(originalKey))
-  return <svg className="circle-of-fifths" viewBox="0 0 360 360" role="group" aria-label={originalKey === undefined ? '五度圈，大调' : '五度圈，外圈大调，内圈小调'}>
-    {CIRCLE_OF_FIFTHS.map(([major, relativeMinor], index) => {
-      const target = originalKey === undefined ? keyPitchClass(major) : circleKeyTarget(major, originalKey)
+  const minor = isMinorKey(originalKey)
+  const originalIndex = CIRCLE_OF_FIFTHS.findIndex(([major]) => circleKeyTarget(major, originalKey) === keyPitchClass(originalKey))
+  return <svg className="circle-of-fifths" viewBox="0 0 360 360" role="group" aria-label="五度圈，外圈大调，内圈小调">
+    {CIRCLE_OF_FIFTHS.map((pair, index) => {
+      const target = circleKeyTarget(pair[0], originalKey)
       const paired = target === selectedKey
-      return (originalKey === undefined ? [major] : [major, relativeMinor]).map((label, ring) => {
+      return pair.map((label, ring) => {
         const selected = paired && (ring === 1) === minor
         const [x, y] = point(ring === 0 ? 147 : 98, index * 30)
         return <g key={label} role="button" tabIndex={disabled ? -1 : 0} aria-label={`${label}${ring === 0 ? '大调' : '小调'}`} aria-pressed={selected} aria-disabled={disabled}

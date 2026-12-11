@@ -161,7 +161,8 @@ describe('sight-reading exercises', () => {
   it('prioritizes accuracy and caps the speed contribution', () => {
     expect(scoreSightReading(16, 0, 12_000)).toEqual({ score: 100, errorRate: 0, secondsPerNote: .75 })
     expect(scoreSightReading(16, 0, 64_000)).toEqual({ score: 90, errorRate: 0, secondsPerNote: 4 })
-    expect(scoreSightReading(16, 4, 12_000)).toEqual({ score: 80, errorRate: .2, secondsPerNote: .75 })
+    expect(scoreSightReading(16, 4, 12_000)).toEqual({ score: 75, errorRate: .25, secondsPerNote: .75 })
+    expect(scoreSightReading(16, 16, 12_000)).toEqual({ score: 0, errorRate: 1, secondsPerNote: .75 })
     expect(scoreSightReading(16, 4, 64_000, 30)).toEqual({ score: 75, errorRate: .25, secondsPerNote: 4 })
     expect(scoreSightReading(16, 16, 64_000, 30)).toEqual({ score: 0, errorRate: 1, secondsPerNote: 4 })
   })
