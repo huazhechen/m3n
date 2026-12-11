@@ -94,9 +94,10 @@ function ReadingSettings({ settings, onChange, onStart }: {
   </form>
 }
 
-function ReadingStaff({ round, activeIndex, retrying, onReady }: {
+function ReadingStaff({ round, activeIndex, complexRhythm, retrying, onReady }: {
   round: SightReadingRound
   activeIndex: number
+  complexRhythm: boolean
   retrying: boolean
   onReady: () => void
 }) {
@@ -109,7 +110,9 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
 
   useEffect(() => {
     const host = paper.current!
-    const updateWidth = () => setWidth(Math.max(320, Math.round(host.clientWidth)))
+    // Dense measures need enough logical width to share a row on a phone.
+    const minimumWidth = complexRhythm ? 420 : 320
+    const updateWidth = () => setWidth(Math.max(minimumWidth, Math.round(host.clientWidth)))
     updateWidth()
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(updateWidth)
     observer?.observe(host)
@@ -118,7 +121,7 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
       observer?.disconnect()
       if (!observer) window.removeEventListener('resize', updateWidth)
     }
-  }, [])
+  }, [complexRhythm])
 
   useEffect(() => {
     if (!width) return
@@ -246,7 +249,7 @@ function ReadingRound({ round, settings, onSettings, onNext }: {
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
     {result ? <ReadingResult result={result} onConfirm={onNext} /> : <>
-      <ReadingStaff round={round.music} activeIndex={index} retrying={!!rejected} onReady={startTimer} />
+      <ReadingStaff round={round.music} activeIndex={index} complexRhythm={settings.complexRhythm} retrying={!!rejected} onReady={startTimer} />
       <div className="sight-reading-input">
         <div className="sight-reading-progress">
           <progress aria-label="已读音符" value={index} max={answers.length} />

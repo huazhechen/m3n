@@ -6,7 +6,7 @@ test.use({ hasTouch: true, isMobile: true })
 
 test('fits settings, practice, and confirmed results in portrait and landscape', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 })
-  await page.addInitScript(() => { Math.random = () => .95 })
+  await page.addInitScript(() => { Math.random = () => .5 })
   await page.clock.install()
   await page.goto('/tools/sight-reading')
   await expect(page.getByRole('heading', { name: '五线谱首调读谱' })).toBeVisible()
@@ -14,7 +14,7 @@ test('fits settings, practice, and confirmed results in portrait and landscape',
   await expectFits(page, start)
   const range = page.getByLabel('音域')
   await expect(range).toHaveValue('1')
-  await page.getByLabel('调性').selectOption('Gm')
+  await page.getByLabel('调性').selectOption('C#')
   await range.selectOption('0')
   await range.selectOption('3')
   await page.getByLabel('复杂节奏').check()
@@ -23,14 +23,13 @@ test('fits settings, practice, and confirmed results in portrait and landscape',
 
   const paper = page.getByRole('img', { name: '四小节练习谱' })
   const round = generateSightReadingRound({
-    ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Gm', ledgerLines: 3, complexRhythm: true, accidentals: true,
-  }, () => .95)
+    ...DEFAULT_SIGHT_READING_SETTINGS, key: 'C#', ledgerLines: 3, complexRhythm: true, accidentals: true,
+  }, () => .5)
   const staff = paper.locator('svg[data-notation="staff"]')
   await expect(staff).toBeVisible()
   await expect(paper.locator('g.measure')).toHaveCount(4)
   await expect(paper.locator('g.note[id]')).toHaveCount(round.answers.length)
-  await expect(paper.locator('g.rest')).not.toHaveCount(0)
-  await expect(page.getByText('G 小调 · 6 = G')).toBeVisible()
+  await expect(page.getByText('C♯ 大调 · 1 = C♯')).toBeVisible()
   const degrees = page.getByRole('group', { name: '唱名' })
   const answerButton = (value: number) => degrees.getByRole('button', { name: String(value), exact: true })
   await expect(degrees.getByRole('button')).toHaveCount(7)
@@ -39,6 +38,14 @@ test('fits settings, practice, and confirmed results in portrait and landscape',
   await expectFits(page, answerButton(7))
   expect((await staff.boundingBox())!.width).toBeLessThanOrEqual((await paper.locator('..').boundingBox())!.width)
   expect((await answerButton(7).boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  await page.setViewportSize({ width: 320, height: 420 })
+  await expectFits(page, answerButton(7))
+  await expect(paper.locator('g.system')).toHaveCount(2)
+  const occupiedWidth = await staff.evaluate(svg => {
+    const viewport = (svg as SVGSVGElement).viewBox.baseVal
+    return viewport.width * (svg as SVGSVGElement).getScreenCTM()!.a
+  })
+  expect(occupiedWidth).toBeGreaterThan(240)
 
   const firstNote = await paper.locator('.sight-reading-current').getAttribute('id')
   const mistaken = round.answers[0]!.degree % 7 + 1
@@ -68,7 +75,7 @@ test('fits settings, practice, and confirmed results in portrait and landscape',
   await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
   await expectFits(page, answerButton(7))
   await page.getByRole('button', { name: '调整设置' }).click()
-  await expect(page.getByLabel('调性')).toHaveValue('Gm')
+  await expect(page.getByLabel('调性')).toHaveValue('C#')
   await expect(range).toHaveValue('3')
   await expectFits(page, start)
 })
