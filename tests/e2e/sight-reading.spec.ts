@@ -1,11 +1,11 @@
 import { expect, test } from './fixtures'
 import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound } from '../../src/lib/sight-reading'
-import { sightReadingAnswerLabel } from '../../src/lib/harmonica-sight-reading'
+import { sightReadingAnswerLabel, sightReadingHarmonica } from '../../src/lib/harmonica-sight-reading'
 import type { Locator, Page } from '@playwright/test'
 
 test.use({ hasTouch: true, isMobile: true })
 
-test('sounds the selected instrument and swaps holes 4–9 for results on one screen', async ({ page }) => {
+test('matches harmonica holes to the selected range and shows results on one screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 })
   await page.addInitScript(() => {
     Math.random = () => .5
@@ -52,21 +52,23 @@ test('sounds the selected instrument and swaps holes 4–9 for results on one sc
   await start.click()
 
   const paper = page.getByRole('img', { name: '八小节练习谱' })
-  const round = generateSightReadingRound({
+  const settings = {
     ...DEFAULT_SIGHT_READING_SETTINGS, key: 'C#', ledgerLines: 3, complexRhythm: true, accidentals: true,
-  }, () => .5)
+  } as const
+  const round = generateSightReadingRound(settings, () => .5)
+  const chart = sightReadingHarmonica(settings)
   const staff = paper.locator('svg[data-notation="staff"]')
   await expect(staff).toBeVisible()
   await expect(paper.locator('g.measure')).toHaveCount(8)
   await expect(paper.locator('g.note[id]')).toHaveCount(round.answers.length)
-  await expect(page.getByText('C♯ 调 · 1 = C♯')).toBeVisible()
-  const diagram = page.getByRole('group', { name: '半音阶口琴第 4 至 9 孔' })
+  await expect(page.getByText('C♯ 调 · 1 = C♯ · 16 孔')).toBeVisible()
+  const diagram = page.getByRole('group', { name: '半音阶口琴孔位' })
   const answerButton = (value: number) => diagram.locator(`button[data-degree="${value}"]`).first()
   const holeNumbers = diagram.locator('.sight-reading-holes')
-  await expect(holeNumbers).toHaveText('456789')
+  await expect(holeNumbers).toHaveText(chart.holes.join(''))
   const holePositions = await holeNumbers.locator('span').evaluateAll(holes => holes.map(hole => hole.getBoundingClientRect().x))
   expect(holePositions[5]! - holePositions[4]!).toBeCloseTo(holePositions[1]! - holePositions[0]!, 1)
-  await expect(diagram.getByRole('button', { name: /^5孔吸·松键/ })).toHaveCount(0)
+  await expect(diagram.locator('button[data-midi="62"]')).toHaveCount(0)
   await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
   await expect(paper.locator('.sight-reading-current .notehead text')).toHaveCSS('fill', 'rgb(0, 119, 110)')
   await expectFits(page, answerButton(7))
@@ -79,12 +81,16 @@ test('sounds the selected instrument and swaps holes 4–9 for results on one sc
   await expectStaffFit(staff)
 
   const firstNote = await paper.locator('.sight-reading-current').getAttribute('id')
-  const mistaken = round.answers[0]!.degree % 7 + 1
+  const firstAnswer = round.answers[0]!
+  const alteration = round.answers.find(answer => answer.accidental)!
+  await page.keyboard.press(alteration.accidental === '#' ? '+' : '-')
+  await expect(diagram.locator(`button[data-midi="${alteration.midi}"][data-degree="${alteration.degree}"]`).first()).toBeEnabled()
+  await page.keyboard.press('=')
   await sample
   await expect(page.locator('.sight-reading-audio-status')).toHaveCount(0)
-  await answerButton(mistaken).tap()
+  await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'practiceAudio').peak)).toBeGreaterThan(0.015)
-  await expect(page.getByRole('status').filter({ hasText: '不对，再试一次' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '八度不对，再试一次' })).toBeVisible()
   await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', firstNote!)
   await expect(paper.locator('.sight-reading-retry')).toHaveCount(1)
   for (const [index, answer] of round.answers.entries()) {
@@ -123,12 +129,20 @@ test('sounds the selected instrument and swaps holes 4–9 for results on one sc
   await expect(page.getByText('C♯ 调 · 固定调')).toBeVisible()
   await expect(diagram.getByRole('button', { name: /^4孔吹·松键，音名 B♯/ })).toBeEnabled()
   await expect(diagram.getByRole('button', { name: /唱名/ })).toHaveCount(0)
-  const fixedRound = generateSightReadingRound({
-    ...DEFAULT_SIGHT_READING_SETTINGS, key: 'C#', ledgerLines: 3, complexRhythm: true, accidentals: true,
-  }, () => .05)
-  const firstLetter = sightReadingAnswerLabel(fixedRound.answers[0]!, 'C#', 'fixed')[0]!
+  const fixedRound = generateSightReadingRound(settings, () => .05)
+  const firstLetter = sightReadingAnswerLabel(fixedRound.answers[0]!, 'fixed')[0]!
   await page.keyboard.press(firstLetter.toLowerCase())
   await expect(page.getByRole('status').filter({ hasText: '第 2 音' })).toBeVisible()
+  await expectFits(page, diagram)
+
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await key.selectOption('C')
+  await range.selectOption('1')
+  await page.getByLabel('临时升降号').uncheck()
+  await start.click()
+  await expect(page.getByText('C 调 · 固定调 · 12 孔')).toBeVisible()
+  await expect(holeNumbers).toHaveText('1234567')
+  await expect(diagram.getByRole('button', { name: /^1孔吹·松键，音名 C4/ })).toBeEnabled()
   await expectFits(page, diagram)
 })
 

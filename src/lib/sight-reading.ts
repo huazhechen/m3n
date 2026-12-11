@@ -22,13 +22,17 @@ export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
 }
 
 export type AnswerAccidental = '' | '#' | 'b'
-export type SightReadingAnswer = { degree: number; accidental: AnswerAccidental }
+export type SightReadingAnswer = { degree: number; accidental: AnswerAccidental; midi: number; name: string; octave: number; movableOctave: number }
 export type SightReadingRound = { source: string; answers: SightReadingAnswer[] }
 
 const SIMPLE_RHYTHMS = ['* * * *', '*^ * *', '* * *^']
 const COMPLEX_RHYTHMS = ['(* *) * (* *) *', '(*. (*)) * * *', '((* * * *)) * * *', '(* *) 0 * (* *)']
 const CONNECTION_WEIGHTS = [3, 8, 4, 2, 1]
 const MEASURE_COUNT = 8
+const NATURAL_SEMITONES: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
+const PITCH_ACCIDENTALS: Record<string, readonly [mark: string, semitones: number]> = {
+  s: ['♯', 1], f: ['♭', -1], n: ['♮', 0], ss: ['𝄪', 2], x: ['𝄪', 2], ff: ['𝄫', -2],
+}
 const mod = (value: number, divisor: number) => (value % divisor + divisor) % divisor
 const pick = <T,>(choices: readonly T[], random: () => number) => choices[Math.floor(random() * choices.length)]!
 
@@ -63,6 +67,22 @@ function trebleRange(key: string, ledgerLines: number) {
     low: bottomLine - 2 * ledgerLines - reference,
     high: topLine + 2 * ledgerLines - reference,
   }
+}
+
+function exercisePitch(step: number, anchoredKey: string, key: string, accidental: AnswerAccidental) {
+  const { degree, suffix } = pitchInfo(step)
+  const token = `${degree}${accidental}${suffix}`
+  const { pname, oct, accidGes } = m3nPitch(token, anchoredKey)
+  const [mark, semitones] = PITCH_ACCIDENTALS[accidGes ?? ''] ?? ['', 0]
+  const midi = 12 * (oct + 1) + NATURAL_SEMITONES[pname]! + semitones
+  const answer: SightReadingAnswer = { degree, accidental, midi, name: pname.toUpperCase() + mark, octave: oct,
+    movableOctave: oct - m3nPitch(String(degree), key).oct }
+  return { token, suffix, answer }
+}
+
+export function sightReadingRangePitches(settings: SightReadingSettings, accidental: AnswerAccidental) {
+  const { key, low, high } = trebleRange(settings.key, settings.ledgerLines)
+  return Array.from({ length: high - low + 1 }, (_, index) => exercisePitch(low + index, key, settings.key, accidental).answer)
 }
 
 function connectionWeight(from: number, to: number) {
@@ -147,16 +167,16 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
     let changedStep: number | undefined
     return rhythm.replaceAll('*', () => {
       const step = melody[answers.length]!
-      const { degree, suffix } = pitchInfo(step)
       const accidental = altered?.index === answers.length ? altered.accidental : ''
-      answers.push({ degree, accidental })
+      const { token, suffix, answer } = exercisePitch(step, key, settings.key, accidental)
+      answers.push(answer)
       if (accidental) {
         changedStep = step
-        return `${degree}${accidental}${suffix}`
+        return token
       }
       const restore = changedStep === step
       if (restore) changedStep = undefined
-      return `${degree}${restore ? '=' : ''}${suffix}`
+      return restore ? `${answer.degree}=${suffix}` : token
     })
   })
   return { source: `{key=${key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }

@@ -222,6 +222,11 @@
   .sight-reading-harmonica { --hole-gap: 2px; padding-inline: 3px; }
 }
 
+@media (max-width: 700px) {
+  .sight-reading-harmonica[data-wide="true"] { --hole-gap: 2px; grid-template-columns: 1.65em repeat(var(--hole-count), minmax(0, 1fr)); }
+  .sight-reading-harmonica[data-wide="true"] .sight-reading-hole-note { font-size: .95em; white-space: nowrap; }
+}
+
 @media (max-height: 460px) {
   .sight-reading-session > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .sight-reading-session { grid-template-rows: minmax(0, 1fr); }

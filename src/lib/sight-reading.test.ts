@@ -1,9 +1,9 @@
-import { analyzeM3N, m3nPitch, resolveScorePitches } from '@m3n/notation'
+import { analyzeM3N, compileScorePerformance, m3nPitch, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
-import { SIGHT_READING_HOLES, sightReadingAnswerLabel, sightReadingHarmonicaNotes } from './harmonica-sight-reading'
+import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica } from './harmonica-sight-reading'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
-  generateSightReadingRound, scoreSightReading, type SightReadingSettings,
+  generateSightReadingRound, scoreSightReading, sightReadingRangePitches, type SightReadingSettings,
 } from './sight-reading'
 
 function staffPosition(token: string, key: string) {
@@ -21,26 +21,29 @@ function motif(positions: number[]) {
 }
 
 describe('sight-reading exercises', () => {
-  it('offers every major scale degree in holes 4–9 for every key', () => {
-    expect(SIGHT_READING_HOLES).toEqual([4, 5, 6, 7, 8, 9])
-    for (const key of SIGHT_READING_KEYS) {
-      const notes = sightReadingHarmonicaNotes(key)
-      expect([...new Set(notes.map(note => note.degree))].sort()).toEqual([1, 2, 3, 4, 5, 6, 7])
-      expect(Math.min(...notes.map(note => note.hole))).toBe(4)
-      expect(Math.max(...notes.map(note => note.hole))).toBe(9)
-    }
-    const c = sightReadingHarmonicaNotes('C')
-    expect(c.find(note => note.hole === 4 && note.breath === 'blow')).toMatchObject({ degree: 1, midi: 72, pressed: false })
-    expect(c.some(note => note.midi === 73)).toBe(false)
+  it('covers the selected register with standard holes or a 16-hole low extension', () => {
+    const settings = DEFAULT_SIGHT_READING_SETTINGS
+    const normal = sightReadingHarmonica(settings)
+    expect(normal.instrument).toBe(12)
+    expect(normal.holes).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(normal.notes[''].find(note => note.hole === 1 && note.breath === 'blow')).toMatchObject({ midi: 60, pressed: false })
+    expect(normal.notes[''].some(note => note.midi === 73)).toBe(false)
+    const wide = sightReadingHarmonica({ ...settings, ledgerLines: 3, accidentals: true })
+    expect(wide.instrument).toBe(16)
+    expect(wide.holes.length).toBeGreaterThan(normal.holes.length)
+    expect(wide.notes.b.some(note => note.midi === 52 && note.answer.name === 'F♭')).toBe(true)
+    expect(wide.notes['#'].find(note => note.hole === 5 && note.answer.name === 'C♯' && note.answer.octave === 4)).toMatchObject({ breath: 'blow', pressed: true, midi: 61 })
   })
 
   it('keeps fixed pitch names and octave marks consistent with the written key', () => {
-    const firstBlow = (key: SightReadingSettings['key']) => sightReadingHarmonicaNotes(key, 'fixed').find(note => note.hole === 4 && note.breath === 'blow' && !note.pressed)
-    expect(firstBlow('C')).toMatchObject({ label: 'C', octave: 1, degree: 1, midi: 72 })
-    expect(firstBlow('C#')).toMatchObject({ label: 'B♯', octave: 0, degree: 7, midi: 72 })
-    expect(sightReadingHarmonicaNotes('F', 'fixed').some(note => note.label === 'B♭')).toBe(true)
-    expect(sightReadingAnswerLabel({ degree: 7, accidental: 'b' }, 'G', 'fixed')).toBe('F♮')
-    expect(sightReadingAnswerLabel({ degree: 7, accidental: 'b' }, 'G', 'movable')).toBe('♭7')
+    const range = (key: SightReadingSettings['key']) => sightReadingRangePitches({ ...DEFAULT_SIGHT_READING_SETTINGS, key }, '')
+    const c = range('C#').find(answer => answer.midi === 72)!
+    expect(c).toMatchObject({ name: 'B♯', octave: 4, degree: 7, midi: 72 })
+    expect(sightReadingAnswerOctave(c, 'fixed')).toBe(0)
+    expect(range('F').some(note => note.name === 'B♭')).toBe(true)
+    const flatSeven = sightReadingRangePitches({ ...DEFAULT_SIGHT_READING_SETTINGS, key: 'G' }, 'b').find(answer => answer.degree === 7)!
+    expect(sightReadingAnswerLabel(flatSeven, 'fixed')).toBe('F♮')
+    expect(sightReadingAnswerLabel(flatSeven, 'movable')).toBe('♭7')
   })
 
   it('keeps eight complete measures, weighted motifs across bar lines, and aligned answers', () => {
@@ -54,9 +57,11 @@ describe('sight-reading exercises', () => {
     let crossingBarlines = 0
     let variedRounds = 0
     const take = (key: SightReadingSettings['key'], ledgerLines: SightReadingSettings['ledgerLines'], advanced: boolean) => {
-      const round = generateSightReadingRound({
+      const settings = {
         ...DEFAULT_SIGHT_READING_SETTINGS, key, ledgerLines, complexRhythm: advanced, accidentals: advanced,
-      }, random)
+      }
+      const round = generateSightReadingRound(settings, random)
+      const chart = sightReadingHarmonica(settings)
       const { score, diagnostics } = analyzeM3N(round.source)
       const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
       expect(diagnostics).toEqual([])
@@ -84,15 +89,22 @@ describe('sight-reading exercises', () => {
       }
       expect(roundPatterns.size).toBeGreaterThan(0)
       if (roundPatterns.size < 4) variedRounds++
-      expect(round.answers.at(-1)).toEqual({ degree: 1, accidental: '' })
+      expect(round.answers.at(-1)).toMatchObject({ degree: 1, accidental: '' })
       const notes = notesByMeasure.flat()
       expect(notes.some(event => event.beats < 1)).toBe(advanced)
       expect(round.answers.filter(answer => answer.accidental)).toHaveLength(advanced ? 1 : 0)
 
       const resolved = resolveScorePitches(measures)
       expect(round.answers).toHaveLength(notes.length)
+      expect(round.answers.map(answer => answer.midi)).toEqual(compileScorePerformance(score).notes.map(note => note.pitch))
+      for (const mode of ['', '#', 'b'] as const) {
+        if (mode && !advanced) continue
+        const keys = new Set(chart.notes[mode].map(note => note.midi))
+        expect(keys).toEqual(new Set(sightReadingRangePitches(settings, mode).map(answer => answer.midi)))
+      }
       for (const [index, event] of notes.entries()) {
         const answer = round.answers[index]!
+        expect(chart.notes[answer.accidental].some(note => note.midi === answer.midi && note.answer.degree === answer.degree)).toBe(true)
         const token = event.pitches[0]!
         expect(answer.degree).toBe(Number(token[0]))
         const suffix = /[ed]+$/.exec(token)?.[0] ?? ''
