@@ -246,7 +246,10 @@
   .sight-reading-fields select, .sight-reading .sight-reading-key-button, .sight-reading button { min-height: 36px; }
   .sight-reading-fields select, .sight-reading .sight-reading-key-button { padding-block: 4px; }
   .sight-reading-rhythm-dialog { width: min(480px, calc(100% - 24px)); }
+  .sight-reading-rhythm-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+  .sight-reading-rhythm-dialog h2, .sight-reading-rhythm-options { grid-column: 1 / -1; }
   .sight-reading-rhythm-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sight-reading-tempo { margin-bottom: 0; }
   .sight-reading-tempo select { min-height: 36px; }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }
 }
