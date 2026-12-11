@@ -1,8 +1,11 @@
 import { m3nPitch } from '@m3n/notation'
+import { harmonicaLayout } from './harmonica-scales'
 
 export const SIGHT_READING_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'] as const
 
-export const SIGHT_READING_LEDGER_LINES = [0, 1, 2, 3] as const
+export const SIGHT_READING_FIRST_HOLES = [5, 4, 3, 2, 1] as const
+export const SIGHT_READING_LAST_HOLE = 8
+const practiceActions = harmonicaLayout().filter(action => action.hole <= SIGHT_READING_LAST_HOLE)
 
 const CONTOURS = [
   { value: 'scale', weight: 6, shapes: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 1, 0]] },
@@ -13,16 +16,14 @@ const CONTOURS = [
 
 export type SightReadingSettings = {
   key: (typeof SIGHT_READING_KEYS)[number]
-  ledgerLines: (typeof SIGHT_READING_LEDGER_LINES)[number]
+  firstHole: (typeof SIGHT_READING_FIRST_HOLES)[number]
   complexRhythm: boolean
-  accidentals: boolean
 }
 export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
-  key: 'C', ledgerLines: 1, complexRhythm: false, accidentals: false,
+  key: 'C', firstHole: 4, complexRhythm: false,
 }
 
-export type AnswerAccidental = '' | '#' | 'b'
-export type SightReadingAnswer = { degree: number; accidental: AnswerAccidental; midi: number; name: string; octave: number; movableOctave: number }
+export type SightReadingAnswer = { degree: number; midi: number; name: string; octave: number; movableOctave: number }
 export type SightReadingRound = { source: string; answers: SightReadingAnswer[] }
 
 const SIMPLE_RHYTHMS = ['* * * *', '*^ * *', '* * *^']
@@ -31,7 +32,7 @@ const CONNECTION_WEIGHTS = [3, 8, 4, 2, 1]
 const MEASURE_COUNT = 8
 const NATURAL_SEMITONES: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const PITCH_ACCIDENTALS: Record<string, readonly [mark: string, semitones: number]> = {
-  s: ['♯', 1], f: ['♭', -1], n: ['♮', 0], ss: ['𝄪', 2], x: ['𝄪', 2], ff: ['𝄫', -2],
+  s: ['♯', 1], f: ['♭', -1],
 }
 const mod = (value: number, divisor: number) => (value % divisor + divisor) % divisor
 const pick = <T,>(choices: readonly T[], random: () => number) => choices[Math.floor(random() * choices.length)]!
@@ -54,35 +55,35 @@ function pitchInfo(step: number) {
   return { degree: mod(step, 7) + 1, suffix: (octave < 0 ? 'd' : 'e').repeat(Math.abs(octave)) }
 }
 
-function trebleRange(key: string, ledgerLines: number) {
-  const pitch = m3nPitch('1', key)
-  const tonic = pitch.oct * 7 + 'cdefgab'.indexOf(pitch.pname)
-  const bottomLine = 4 * 7 + 2 // E4
-  const topLine = 5 * 7 + 3 // F5
-  const center = (bottomLine + topLine) / 2
-  const octaveShift = Math.round((center - tonic) / 7)
-  const reference = tonic + 7 * octaveShift
-  return {
-    key: octaveShift ? `${key}${4 + octaveShift}` : key,
-    low: bottomLine - 2 * ledgerLines - reference,
-    high: topLine + 2 * ledgerLines - reference,
-  }
-}
-
-function exercisePitch(step: number, anchoredKey: string, key: string, accidental: AnswerAccidental) {
+function exercisePitch(step: number, key: string) {
   const { degree, suffix } = pitchInfo(step)
-  const token = `${degree}${accidental}${suffix}`
-  const { pname, oct, accidGes } = m3nPitch(token, anchoredKey)
+  const token = `${degree}${suffix}`
+  const { pname, oct, accidGes } = m3nPitch(token, key)
   const [mark, semitones] = PITCH_ACCIDENTALS[accidGes ?? ''] ?? ['', 0]
   const midi = 12 * (oct + 1) + NATURAL_SEMITONES[pname]! + semitones
-  const answer: SightReadingAnswer = { degree, accidental, midi, name: pname.toUpperCase() + mark, octave: oct,
+  const answer: SightReadingAnswer = { degree, midi, name: pname.toUpperCase() + mark, octave: oct,
     movableOctave: oct - m3nPitch(String(degree), key).oct }
-  return { token, suffix, answer }
+  return { token, answer }
 }
 
-export function sightReadingRangePitches(settings: SightReadingSettings, accidental: AnswerAccidental) {
-  const { key, low, high } = trebleRange(settings.key, settings.ledgerLines)
-  return Array.from({ length: high - low + 1 }, (_, index) => exercisePitch(low + index, key, settings.key, accidental).answer)
+type PracticePitch = ReturnType<typeof exercisePitch>
+
+export function sightReadingActions(firstHole: SightReadingSettings['firstHole']) {
+  return practiceActions.filter(action => action.hole >= firstHole)
+}
+
+export function sightReadingPitches(settings: SightReadingSettings, actions = sightReadingActions(settings.firstHole)) {
+  const { key } = settings
+  const playable = new Set(actions.map(action => action.midi))
+  const tonicMidi = exercisePitch(0, key).answer.midi
+  const firstOctave = Math.floor((Math.min(...playable) - tonicMidi) / 12)
+  const lastOctave = Math.floor((Math.max(...playable) - tonicMidi) / 12)
+  const pitches = new Map<number, PracticePitch>()
+  for (let step = firstOctave * 7; step < (lastOctave + 1) * 7; step++) {
+    const pitch = exercisePitch(step, key)
+    if (playable.has(pitch.answer.midi)) pitches.set(step, pitch)
+  }
+  return pitches
 }
 
 function connectionWeight(from: number, to: number) {
@@ -107,9 +108,12 @@ function chooseContour(limit: number, positions: number[], previous: number, ran
   return weightedPick(choices, random).value
 }
 
-function generateMelody(noteCount: number, low: number, high: number, random: () => number) {
-  const positions = Array.from({ length: high - low + 1 }, (_, index) => low + index)
-  const melody = [pick([0, 2, 4].filter(step => positions.includes(step)), random)]
+function generateMelody(noteCount: number, positions: number[], random: () => number) {
+  const low = positions[0]!
+  const high = positions.at(-1)!
+  const tonicNear = (step: number) => 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), Math.round(step / 7)))
+  const center = tonicNear((low + high) / 2)
+  const melody = [pick([center, center + 2, center + 4].filter(step => positions.includes(step)), random)]
   // Plan the stream before assigning bar lines, so a contour can start on any note.
   const contourStart = 1 + Math.floor(random() * (noteCount - 5))
   const endingStart = noteCount - 2
@@ -124,34 +128,14 @@ function generateMelody(noteCount: number, low: number, high: number, random: ()
     }
   }
   const previous = melody.at(-1)!
-  const nearestOctave = Math.round(previous / 7)
-  const tonic = 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), nearestOctave))
+  const tonic = tonicNear(previous)
   const approach = [tonic - 1, tonic + 1, tonic - 3, tonic + 4].filter(step => positions.includes(step))
   melody.push(weightedPick(approach.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value, tonic)
   return melody
 }
 
-function chooseAlteration(steps: number[], key: string, random: () => number) {
-  // The semitone gaps from one scale step to the next, beginning at the tonic.
-  const gaps = [2, 2, 1, 2, 2, 2, 1]
-  const candidates = steps.flatMap((step, index) => {
-    if (index === 0 || index === steps.length - 1) return []
-    const next = steps[index + 1]!
-    const distance = Math.abs(next - step)
-    if (distance === 0 || (distance === 1 && gaps[mod(Math.min(step, next), 7)] !== 2)) return []
-    const accidental: AnswerAccidental = next > step ? '#' : 'b'
-    const { degree, suffix } = pitchInfo(step)
-    const { accid } = m3nPitch(`${degree}${accidental}${suffix}`, key)
-    return [{ index, accidental, distance, double: accid === 'x' || accid === 'ff' }]
-  })
-  const simple = candidates.filter(candidate => !candidate.double)
-  const choices = simple.length ? simple : candidates
-  const closest = Math.min(...choices.map(candidate => candidate.distance))
-  return pick(choices.filter(candidate => candidate.distance === closest), random)
-}
-
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
-  const { key, low, high } = trebleRange(settings.key, settings.ledgerLines)
+  const pitches = sightReadingPitches(settings)
   const enrichedMeasure = settings.complexRhythm ? Math.floor(random() * (MEASURE_COUNT - 1)) : -1
   const rhythms = Array.from({ length: MEASURE_COUNT }, (_, index) => {
     if (index === MEASURE_COUNT - 1) return '* * * *'
@@ -160,26 +144,14 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
   })
 
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
-  const melody = generateMelody(noteCount, low, high, random)
-  const altered = settings.accidentals ? chooseAlteration(melody, key, random) : undefined
+  const melody = generateMelody(noteCount, [...pitches.keys()], random)
   const answers: SightReadingAnswer[] = []
-  const measures = rhythms.map(rhythm => {
-    let changedStep: number | undefined
-    return rhythm.replaceAll('*', () => {
-      const step = melody[answers.length]!
-      const accidental = altered?.index === answers.length ? altered.accidental : ''
-      const { token, suffix, answer } = exercisePitch(step, key, settings.key, accidental)
-      answers.push(answer)
-      if (accidental) {
-        changedStep = step
-        return token
-      }
-      const restore = changedStep === step
-      if (restore) changedStep = undefined
-      return restore ? `${answer.degree}=${suffix}` : token
-    })
-  })
-  return { source: `{key=${key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }
+  const measures = rhythms.map(rhythm => rhythm.replaceAll('*', () => {
+    const { token, answer } = pitches.get(melody[answers.length]!)!
+    answers.push(answer)
+    return token
+  }))
+  return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }
 }
 
 export function scoreSightReading(noteCount: number, errors: number, elapsedMs: number) {

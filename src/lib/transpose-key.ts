@@ -34,3 +34,8 @@ export function nearestKeyTranspose(originalKey: string, target: number): number
   const distance = ((target - keyPitchClass(originalKey)) % 12 + 12) % 12
   return distance > 6 ? distance - 12 : distance
 }
+
+export function openKeySelectionDialog(dialog: HTMLDialogElement | null) {
+  dialog?.showModal()
+  dialog?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
+}

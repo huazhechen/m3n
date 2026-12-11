@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { NOTATION_MODES, type NotationMode } from '../lib/renderer-settings'
 
-import { CIRCLE_OF_FIFTHS, TRANSPOSE_KEYS, currentKeyIndex, isMinorKey, keyPitchClass, nearestKeyTranspose } from '../lib/transpose-key'
-import { CircleOfFifths } from './CircleOfFifths'
+import { CIRCLE_OF_FIFTHS, TRANSPOSE_KEYS, currentKeyIndex, isMinorKey, keyPitchClass, nearestKeyTranspose, openKeySelectionDialog } from '../lib/transpose-key'
+import { KeySelectionDialog } from './KeySelectionDialog'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreWidthControl } from './ScoreWidthControl'
 import { PlaybackSpeedControl } from './PlaybackSpeedControl'
@@ -73,7 +73,6 @@ export function ScoreControls(props: ScoreControlsProps) {
   const toneTitleId = useId()
   const selectedTone = PLAYBACK_TONES.find(item => item.value === props.tone)!
   const keyDialogRef = useRef<HTMLDialogElement>(null)
-  const keyTitleId = useId()
   const settings = useScorePopover()
   const { close: closeSettings } = settings
   useEffect(() => {
@@ -123,18 +122,6 @@ export function ScoreControls(props: ScoreControlsProps) {
         }}><ScoreControlIcon name={tone.value} /><span>{tone.label}</span></button>)}
       </div>
     </dialog>
-  const keyDialog = <dialog ref={keyDialogRef} className="transpose-dialog" aria-labelledby={keyTitleId} onClick={event => {
-      if (event.target === event.currentTarget) {
-        const bounds = event.currentTarget.getBoundingClientRect()
-        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close()
-      }
-    }}>
-      <div className="transpose-dialog-header"><h2 id={keyTitleId}>选择调性</h2><button type="button" className="control-button" aria-label="关闭调性选择" onClick={() => keyDialogRef.current?.close()}>×</button></div>
-      <CircleOfFifths originalKey={props.originalKey} selectedKey={selectedKey} disabled={props.isLoading} onSelect={target => {
-        props.onTransposeChange(nearestKeyTranspose(props.originalKey, target))
-        keyDialogRef.current?.close()
-      }} />
-    </dialog>
   const controls = <div className={props.playbackOnly ? 'audio-controls playback-only' : `audio-controls floating-controls${props.contained ? ' contained-controls' : ''}`} data-immersive={props.immersive || undefined} data-revealed={transport.visible || undefined}
     onPointerDown={transport.hold} onPointerMove={transport.touch} onPointerUp={transport.release} onPointerCancel={transport.release}
     onFocusCapture={event => { if (event.target.matches(':focus-visible')) transport.hold() }}
@@ -174,15 +161,14 @@ export function ScoreControls(props: ScoreControlsProps) {
         <ScoreControlIcon name={props.tone} /><span>音色</span>
       </button>
       {!readerControls && readingOptions}
-      <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading} onClick={() => {
-        keyDialogRef.current?.showModal()
-        keyDialogRef.current?.querySelector<SVGElement>('[aria-pressed="true"]')?.focus()
-      }}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>移调</span></button>
+      <button type="button" className="control-button transpose-key-button" aria-label={`移调，当前${selectedKeyLabel}调`} aria-haspopup="dialog" title="选择调性" disabled={props.isLoading}
+        onClick={() => openKeySelectionDialog(keyDialogRef.current)}><span className="transpose-key-icon" aria-hidden="true">{selectedKeyLabel}</span><span>移调</span></button>
         </div>
     {(props.toneLoading || props.toneError) && <div className="control-tone-status" role="status">{props.toneError || `正在加载${selectedTone.label}音色…`}{props.toneError && <button type="button" className="control-button" onClick={props.onToneRetry}>重试加载音色</button>}</div>}
         {!readerControls && notationDialog}
         {toneDialog}
-        {keyDialog}
+        <KeySelectionDialog dialogRef={keyDialogRef} originalKey={props.originalKey} selectedKey={selectedKey} disabled={props.isLoading}
+          onSelect={target => props.onTransposeChange(nearestKeyTranspose(props.originalKey, target))} />
       </div>
 
     </>}

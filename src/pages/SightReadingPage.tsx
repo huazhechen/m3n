@@ -1,29 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { parseM3NDocument, scoreEventIds } from '@m3n/notation'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
+import { KeySelectionDialog } from '../components/KeySelectionDialog'
 import { TopNav } from '../components/TopNav'
 import { useNotePlayback } from '../hooks/useNotePlayback'
 import { harmonicaActionId } from '../lib/harmonica-diagram'
 import { actionLabel } from '../lib/harmonica-scales'
 import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, type SightReadingHoleNote, type SightReadingLabelMode } from '../lib/harmonica-sight-reading'
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
+import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLE,
   displaySightReadingPitch, generateSightReadingRound, scoreSightReading,
-  type AnswerAccidental, type SightReadingAnswer, type SightReadingRound, type SightReadingSettings,
+  type SightReadingAnswer, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
 
-const ACCIDENTALS = [
-  { value: '', label: '调内', key: '=' },
-  { value: '#', label: '升半音', key: '+' },
-  { value: 'b', label: '降半音', key: '-' },
-] as const
 const HARMONICA_ROWS = [
-  { breath: 'blow', pressed: true, label: '按吹', row: 1 },
-  { breath: 'blow', pressed: false, label: '吹', row: 2 },
-  { breath: 'draw', pressed: false, label: '吸', row: 4 },
-  { breath: 'draw', pressed: true, label: '按吸', row: 5 },
+  { breath: 'blow', pressed: true, row: 1 },
+  { breath: 'blow', pressed: false, row: 2 },
+  { breath: 'draw', pressed: false, row: 4 },
+  { breath: 'draw', pressed: true, row: 5 },
 ] as const
 
 type Round = { number: number; music: SightReadingRound }
@@ -58,8 +55,7 @@ export function SightReadingPage() {
 
   return <main className="sight-reading-page" ref={page}>
     <TopNav />
-    <section className={`sight-reading${round ? ' sight-reading-session' : ''}`} aria-labelledby="sight-reading-title">
-      <h1 id="sight-reading-title">五线谱视奏</h1>
+    <section className={`sight-reading${round ? ' sight-reading-session' : ''}`} aria-label="五线谱视奏">
       {!round
         ? <ReadingSettings settings={settings} onChange={setSettings} tone={tone} onToneChange={setTone} labelMode={labelMode} onLabelChange={setLabelMode}
           onStart={() => { audio.prepare(); setRound({ number: 1, music: generateSightReadingRound(settings) }) }} />
@@ -80,17 +76,30 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
   onLabelChange: (labelMode: SightReadingLabelMode) => void
   onStart: () => void
 }) {
+  const keyDialog = useRef<HTMLDialogElement>(null)
+  const hasModal = typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal === 'function'
+  const keyIndex = keyPitchClass(settings.key)
+  const keyName = displaySightReadingPitch(settings.key)
+  const chooseKey = (target: number) => {
+    const key = SIGHT_READING_KEYS.find(key => displaySightReadingPitch(key) === TRANSPOSE_KEYS[target])
+    if (key) onChange({ ...settings, key })
+  }
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
     <p>每轮八小节，点口琴图上的对应音高作答。</p>
     <div className="sight-reading-fields">
-      <label>调
-        <select value={settings.key} onChange={event => onChange({ ...settings, key: SIGHT_READING_KEYS[event.target.selectedIndex]! })}>
-          {SIGHT_READING_KEYS.map(key => <option value={key} key={key}>{displaySightReadingPitch(key)}</option>)}
+      {hasModal ? <div className="sight-reading-key-field">
+        <span>调</span>
+        <button type="button" className="sight-reading-key-button" aria-label={`选择调性，当前 ${keyName}`} aria-haspopup="dialog"
+          onClick={() => openKeySelectionDialog(keyDialog.current)}>{keyName}</button>
+        <KeySelectionDialog dialogRef={keyDialog} selectedKey={keyIndex} onSelect={chooseKey} />
+      </div> : <label>调
+        <select value={keyIndex} onChange={event => chooseKey(Number(event.target.value))}>
+          {TRANSPOSE_KEYS.map((name, index) => <option value={index} key={name}>{name}</option>)}
         </select>
-      </label>
-      <label>音域
-        <select value={settings.ledgerLines} onChange={event => onChange({ ...settings, ledgerLines: SIGHT_READING_LEDGER_LINES[event.target.selectedIndex]! })}>
-          {SIGHT_READING_LEDGER_LINES.map(lines => <option value={lines} key={lines}>{lines === 0 ? '仅谱表内' : `上下各加 ${lines} 线`}</option>)}
+      </label>}
+      <label>孔位
+        <select value={settings.firstHole} onChange={event => onChange({ ...settings, firstHole: SIGHT_READING_FIRST_HOLES[event.target.selectedIndex]! })}>
+          {SIGHT_READING_FIRST_HOLES.map(hole => <option value={hole} key={hole}>{hole}–{SIGHT_READING_LAST_HOLE} 孔</option>)}
         </select>
       </label>
       <label>音色
@@ -105,16 +114,10 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
         </select>
       </label>
     </div>
-    <div className="sight-reading-options">
-      <label>
-        <input type="checkbox" checked={settings.complexRhythm} onChange={event => onChange({ ...settings, complexRhythm: event.target.checked })} />
-        <span>复杂节奏<small>加入八分、十六分、附点或休止符</small></span>
-      </label>
-      <label>
-        <input type="checkbox" checked={settings.accidentals} onChange={event => onChange({ ...settings, accidentals: event.target.checked })} />
-        <span>临时升降号<small>先选相对调号的升降，再点孔位</small></span>
-      </label>
-    </div>
+    <label className="sight-reading-complex">
+      <input type="checkbox" checked={settings.complexRhythm} onChange={event => onChange({ ...settings, complexRhythm: event.target.checked })} />
+      <span>复杂节奏<small>加入八分、十六分、附点或休止符</small></span>
+    </label>
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
 }
@@ -178,15 +181,14 @@ function HarmonicaAnswers({ holes, notes, labelMode, disabled, onAnswer }: {
   onAnswer: (answer: SightReadingAnswer) => void
 }) {
   return <div className="sight-reading-harmonica" role="group" aria-label="半音阶口琴孔位"
-    data-wide={holes.length > 9} style={{ '--hole-count': holes.length } as CSSProperties}>
-    {HARMONICA_ROWS.map(({ label, row, breath, pressed }) => <div className="sight-reading-harmonica-row" key={row}>
-      <span className="sight-reading-hole-label" aria-hidden="true" style={{ gridRow: row }}>{label}</span>
+    style={{ '--hole-count': holes.length } as CSSProperties}>
+    {HARMONICA_ROWS.map(({ row, breath, pressed }) => <div className="sight-reading-harmonica-row" key={row}>
       {notes.filter(note => note.breath === breath && note.pressed === pressed).map(note => {
         const name = sightReadingAnswerLabel(note.answer, labelMode)
         const octave = sightReadingAnswerOctave(note.answer, labelMode)
         const label = `${actionLabel(note)}，${labelMode === 'fixed' ? `音名 ${name}${note.answer.octave}` : `唱名 ${name}${octaveDescription(octave)}`}`
         return <button type="button" key={harmonicaActionId(note)} className="sight-reading-hole-note" disabled={disabled}
-          style={{ gridRow: row, gridColumn: note.hole - holes[0]! + 2 }} data-degree={note.answer.degree} data-midi={note.midi}
+          style={{ gridRow: row, gridColumn: note.hole - holes[0]! + 1 }} data-degree={note.answer.degree} data-midi={note.midi}
           aria-label={label} title={label} onClick={() => onAnswer(note.answer)}>
           <span>{name}</span>
           {octave !== 0 && <span className="sight-reading-octave" data-high={octave > 0} aria-hidden="true">{'•'.repeat(Math.abs(octave))}</span>}
@@ -222,10 +224,9 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
 }) {
   const [startedAt, setStartedAt] = useState<number>()
   const [progress, setProgress] = useState<Progress>({ index: 0, errors: 0, missed: [] })
-  const [accidental, setAccidental] = useState<AnswerAccidental>('')
   const [reviewIndex, setReviewIndex] = useState(0)
   const harmonica = useMemo(() => sightReadingHarmonica(settings), [settings])
-  const notes = harmonica.notes[accidental]
+  const { notes } = harmonica
   const heading = useRef<HTMLHeadingElement>(null)
   const { answers } = round.music
   const { index, errors, missed, rejected, finishedAt } = progress
@@ -251,14 +252,13 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
     setProgress(current => {
       const answer = answers[current.index]
       if (!answer) return current
-      if (guess.degree !== answer.degree || guess.accidental !== answer.accidental || guess.midi !== answer.midi) {
+      if (guess.midi !== answer.midi) {
         return { ...current, errors: current.errors + 1, rejected: guess,
           missed: current.missed.at(-1) === current.index ? current.missed : [...current.missed, current.index] }
       }
       const index = current.index + 1
       return { ...current, index, rejected: undefined, finishedAt: index === answers.length ? now : undefined }
     })
-    setAccidental('')
   }, [answers, locked, playNote])
 
   useEffect(() => {
@@ -276,29 +276,23 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       if (note) {
         event.preventDefault()
         submit(note.answer)
-      } else if (settings.accidentals) {
-        const choice = ACCIDENTALS.find(choice => choice.key === event.key)
-        if (choice) {
-          event.preventDefault()
-          setAccidental(choice.value)
-        }
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [answers, index, labelMode, locked, notes, settings.accidentals, submit])
+  }, [answers, index, labelMode, locked, notes, submit])
 
   const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
   const formatAnswer = (answer: SightReadingAnswer) => labelMode === 'fixed' ? `${answer.name}${answer.octave}`
     : `${sightReadingAnswerLabel(answer, labelMode)}${octaveDescription(answer.movableOctave)}`
   const currentAnswer = answers[index]
-  const wrongOctave = rejected && currentAnswer?.degree === rejected.degree && currentAnswer.accidental === rejected.accidental
+  const wrongOctave = rejected && currentAnswer?.degree === rejected.degree
   return <div className="sight-reading-round-content">
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>第 {round.number} 轮</h2>
-        <p>{keyLabel} 调 · {labelMode === 'fixed' ? '固定调' : `1 = ${keyLabel}`} · {harmonica.instrument} 孔</p>
+        <p>{keyLabel} 调 · {labelMode === 'fixed' ? '固定调' : `1 = ${keyLabel}`} · {settings.firstHole}–{SIGHT_READING_LAST_HOLE} 孔</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
@@ -306,28 +300,17 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       retrying={!!rejected || !!reviewed} onReady={startTimer} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
-        <div className="sight-reading-response" data-accidentals={settings.accidentals}>
-          <div>
-            <div className="sight-reading-progress">
-              <progress aria-label="已读音符" value={index} max={answers.length} />
-              <p role="status" data-incorrect={!!rejected}>
-                {rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次` : `第 ${index + 1} 音／共 ${answers.length} 音`}
-              </p>
-            </div>
-            {audioStatus && <p className="sight-reading-audio-status" role="status">
-              {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
-            </p>}
-          </div>
-          {settings.accidentals && <fieldset className="sight-reading-accidentals" aria-label="相对调号" disabled={locked}>
-            {ACCIDENTALS.map(choice => <label key={choice.key}>
-              <input type="radio" name="sight-reading-accidental" value={choice.value} checked={accidental === choice.value}
-                onChange={() => setAccidental(choice.value)} />
-              <span>{choice.value ? displaySightReadingPitch(choice.value) : '—'} {choice.label}</span>
-            </label>)}
-          </fieldset>}
+        <div className="sight-reading-progress">
+          <progress aria-label="已读音符" value={index} max={answers.length} />
+          <p role="status" data-incorrect={!!rejected}>
+            {rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次` : `第 ${index + 1} 音／共 ${answers.length} 音`}
+          </p>
         </div>
+        {audioStatus && <p className="sight-reading-audio-status" role="status">
+          {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
+        </p>}
         <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked} onAnswer={submit} />
-        <p className="sight-reading-shortcuts">{labelMode === 'fixed' ? '字母键 A–G' : '数字键 1–7'}按谱音区作答{settings.accidentals && '，+ / − / = 切换变音'}</p>
+        <p className="sight-reading-shortcuts">{labelMode === 'fixed' ? '字母键 A–G' : '数字键 1–7'}按谱音区作答</p>
       </div>
     )}
   </div>

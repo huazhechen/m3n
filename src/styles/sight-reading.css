@@ -17,8 +17,7 @@
 
 .sight-reading {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--practice-gap);
+  grid-template-rows: minmax(0, 1fr);
   align-self: center;
   width: min(100%, 760px);
   min-height: 0;
@@ -34,24 +33,17 @@
 
 .sight-reading-session { height: 100%; max-height: 640px; }
 
-.sight-reading h1 {
-  margin: 0;
-  font-size: clamp(20px, 3.5vmin, 30px);
-  letter-spacing: .015em;
-  line-height: 1.25;
-}
-
 .sight-reading h2 { margin: 0; font-size: 1.1em; }
 .sight-reading p { margin: 0; }
 .sight-reading :focus-visible { outline: 2px solid var(--practice-teal); outline-offset: 3px; }
 .sight-reading-settings { display: grid; gap: var(--practice-gap); }
 .sight-reading-settings > p { color: var(--practice-muted); }
-.sight-reading-fields,
-.sight-reading-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap); }
-.sight-reading-fields label { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
+.sight-reading-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap); }
+.sight-reading-fields label, .sight-reading-key-field { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
 
 .sight-reading-fields select,
-.sight-reading-options label {
+.sight-reading .sight-reading-key-button,
+.sight-reading-complex {
   min-width: 0;
   min-height: 46px;
   padding: 8px 10px;
@@ -62,10 +54,11 @@
   font: inherit;
 }
 
-.sight-reading-options label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.sight-reading-complex { display: flex; gap: 10px; align-items: center; justify-self: start; cursor: pointer; }
 .sight-reading-fields select { font-size: 16px; }
-.sight-reading-options input { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
-.sight-reading-options small { display: block; margin-top: 1px; color: var(--practice-muted); font-size: .8em; }
+.sight-reading .sight-reading-key-button { font-size: 16px; text-align: start; }
+.sight-reading-complex input { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
+.sight-reading-complex small { display: block; margin-top: 1px; color: var(--practice-muted); font-size: .8em; }
 
 .sight-reading button {
   min-height: 44px;
@@ -114,7 +107,6 @@
 }
 
 .sight-reading-input { display: grid; min-width: 0; gap: 6px; }
-.sight-reading-response { display: grid; align-items: center; gap: 6px; }
 .sight-reading-progress { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .85em; }
 .sight-reading-progress progress { flex: 1; min-width: 36px; height: 7px; accent-color: var(--practice-teal); }
 .sight-reading-progress [data-incorrect="true"] { color: #ad3b34; }
@@ -126,7 +118,7 @@
   --hole-gap: 4px;
   --hole-height: clamp(30px, 6vh, 44px);
   display: grid;
-  grid-template-columns: 2em repeat(var(--hole-count), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--hole-count), minmax(0, 1fr));
   grid-template-rows: repeat(2, var(--hole-height)) auto repeat(2, var(--hole-height));
   align-items: stretch;
   column-gap: var(--hole-gap);
@@ -137,10 +129,9 @@
   background: #fafcf9;
 }
 .sight-reading-harmonica-row { display: contents; }
-.sight-reading-hole-label { grid-column: 1; align-self: center; text-align: right; color: var(--practice-muted); font-size: .78em; white-space: nowrap; }
 .sight-reading-holes {
   grid-row: 3;
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(var(--hole-count), minmax(0, 1fr));
   gap: var(--hole-gap);
@@ -164,31 +155,6 @@
 .sight-reading button.sight-reading-hole-note:not(:disabled):hover { background: #d6eade; }
 .sight-reading-octave { position: absolute; inset: auto 0 0; font-size: 9px; letter-spacing: 1px; line-height: 1; }
 .sight-reading-octave[data-high="true"] { inset: 0 0 auto; }
-
-.sight-reading-accidentals {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  min-width: 0;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--practice-muted);
-  font-size: .86em;
-}
-.sight-reading-accidentals label { position: relative; cursor: pointer; }
-.sight-reading-accidentals input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
-.sight-reading-accidentals span {
-  display: grid;
-  place-content: center;
-  min-height: 44px;
-  border: 1px solid var(--practice-line);
-  border-radius: 7px;
-  text-align: center;
-}
-.sight-reading-accidentals input:checked + span { border-color: var(--practice-teal); background: #e8f3ee; color: var(--practice-ink); font-weight: 600; }
-.sight-reading-accidentals input:focus-visible + span { outline: 2px solid var(--practice-teal); outline-offset: 2px; }
-.sight-reading-accidentals:disabled label { cursor: default; opacity: .6; }
 
 .sight-reading-result {
   display: grid;
@@ -218,23 +184,12 @@
 }
 
 @media (max-width: 400px) {
-  .sight-reading-options label { gap: 6px; padding-inline: 7px; }
+  .sight-reading-complex { gap: 6px; padding-inline: 7px; }
   .sight-reading-harmonica { --hole-gap: 2px; padding-inline: 3px; }
 }
 
-@media (max-width: 700px) {
-  .sight-reading-harmonica[data-wide="true"] { --hole-gap: 2px; grid-template-columns: 1.65em repeat(var(--hole-count), minmax(0, 1fr)); }
-  .sight-reading-harmonica[data-wide="true"] .sight-reading-hole-note { font-size: .95em; white-space: nowrap; }
-}
-
 @media (max-height: 460px) {
-  .sight-reading-session > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .sight-reading-session { grid-template-rows: minmax(0, 1fr); }
   .sight-reading-harmonica { --hole-height: 28px; }
-  .sight-reading-response[data-accidentals="true"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
-  .sight-reading-response[data-accidentals="true"] progress { display: none; }
-  .sight-reading-accidentals { gap: 3px; }
-  .sight-reading-accidentals span { min-height: 34px; }
 }
 
 @media (min-width: 540px) and (max-height: 460px) {
@@ -244,15 +199,14 @@
 }
 
 @media (max-height: 360px) {
-  .sight-reading-options small { display: none; }
+  .sight-reading-complex small { display: none; }
   .sight-reading-harmonica { --hole-height: 25px; }
 }
 
 @media (min-width: 540px) and (max-height: 280px) {
   .sight-reading-page .top-nav { --ui-control-size: 34px; }
   .sight-reading-settings > p { display: none; }
-  .sight-reading-fields select, .sight-reading-options label, .sight-reading button { min-height: 36px; }
-  .sight-reading-fields select, .sight-reading-options label { padding-block: 4px; }
+  .sight-reading-fields select, .sight-reading .sight-reading-key-button, .sight-reading-complex, .sight-reading button { min-height: 36px; }
+  .sight-reading-fields select, .sight-reading .sight-reading-key-button, .sight-reading-complex { padding-block: 4px; }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }
-  .sight-reading-accidentals span { min-height: 28px; }
 }

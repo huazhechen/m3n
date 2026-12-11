@@ -79,6 +79,10 @@ body:has(> .floating-controls) main { padding-bottom: var(--ui-controls-reserve)
 .transpose-dialog-header h2 { margin: 0; font-size: var(--ui-unit); }
 .transpose-dialog-header button { width: var(--ui-control-size); padding: 0; font-size: var(--ui-icon-size); line-height: 1; }
 .circle-of-fifths { display: block; width: 100%; height: auto; overflow: visible; }
+.key-selection-dialog .circle-of-fifths {
+  max-height: calc(100vh - 26px - max(44px, var(--ui-control-size)) - var(--ui-space) * 6);
+  max-height: calc(100dvh - 26px - max(44px, var(--ui-control-size)) - var(--ui-space) * 6);
+}
 .fifths-key { cursor: pointer; outline: none; }
 .fifths-key path { fill: #fff; stroke: #d3dfd9; stroke-width: 1; }
 .fifths-key text { fill: #315b5d; font-size: 19px; font-weight: 600; pointer-events: none; }
