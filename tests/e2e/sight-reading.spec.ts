@@ -1,0 +1,65 @@
+import { expect, test } from './fixtures'
+import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound } from '../../src/lib/sight-reading'
+
+test.use({ hasTouch: true, isMobile: true })
+
+test('reads a narrow-screen staff with keyboard and touch, then generates the next round', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 })
+  await page.addInitScript(() => { Math.random = () => .95 })
+  await page.clock.install()
+  await page.goto('/tools/sight-reading')
+  await expect(page.getByRole('heading', { name: '五线谱首调读谱' })).toBeVisible()
+  await page.getByLabel('调性').selectOption('Gm')
+  await page.getByLabel('音域').selectOption('fifth')
+  await page.getByLabel('复杂节奏').check()
+  await page.getByLabel('临时升降号').check()
+  await page.getByRole('button', { name: '开始练习' }).click()
+
+  const paper = page.getByRole('img', { name: '四小节练习谱' })
+  const round = generateSightReadingRound({
+    ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Gm', range: 'fifth', complexRhythm: true, accidentals: true,
+  }, () => .95)
+  const staff = paper.locator('svg[data-notation="staff"]')
+  await expect(staff).toBeVisible()
+  await expect(paper.locator('g.measure')).toHaveCount(4)
+  await expect(paper.locator('g.note[id]')).toHaveCount(round.answers.length)
+  await expect(paper.locator('g.rest')).not.toHaveCount(0)
+  await expect(page.getByText('G 小调 · 6 = G')).toBeVisible()
+  const degrees = page.getByRole('group', { name: '唱名' })
+  const answerButton = (value: number) => degrees.getByRole('button', { name: String(value), exact: true })
+  await expect(degrees.getByRole('button')).toHaveCount(7)
+  await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
+  await expect(paper.locator('.sight-reading-current .notehead text')).toHaveCSS('fill', 'rgb(0, 119, 110)')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  expect((await staff.boundingBox())!.width).toBeLessThanOrEqual((await paper.locator('..').boundingBox())!.width)
+  expect((await answerButton(7).boundingBox())!.width).toBeGreaterThanOrEqual(44)
+
+  const firstNote = await paper.locator('.sight-reading-current').getAttribute('id')
+  const mistaken = round.answers[0]!.degree % 7 + 1
+  await answerButton(mistaken).tap()
+  await expect(page.getByRole('status').filter({ hasText: '不对，再试一次' })).toBeVisible()
+  await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', firstNote!)
+  await expect(paper.locator('.sight-reading-retry')).toHaveCount(1)
+  for (const answer of round.answers) {
+    if (answer.accidental === '#') await page.keyboard.press('+')
+    if (answer.accidental === 'b') await page.keyboard.press('-')
+    await page.keyboard.press(String(answer.degree))
+  }
+  await expect(page.getByRole('status').filter({ hasText: '本轮完成' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '第 1 轮得分' })).toBeVisible()
+  await expect(paper.locator('.sight-reading-current')).toHaveCount(0)
+  const review = page.getByText('复盘 1 个错音', { exact: true })
+  await review.click()
+  await expect(page.getByText('合上错音后继续自动出题')).toBeVisible()
+  await page.clock.fastForward(5_100)
+  await expect(page.getByRole('heading', { name: '第 1 轮', exact: true })).toBeVisible()
+  await review.click()
+  await expect(page.getByText('5 秒后自动开始下一轮')).toBeVisible()
+  await page.evaluate(() => { Math.random = () => .05 })
+  await page.clock.fastForward(5_100)
+  await expect(page.getByRole('heading', { name: '第 2 轮', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '第 1 轮得分' })).toBeVisible()
+  await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await expect(page.getByLabel('调性')).toHaveValue('Gm')
+})

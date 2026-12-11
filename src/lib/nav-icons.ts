@@ -7,6 +7,7 @@ export const NAV_ACTIONS = {
   retry: { label: '重新加载', path: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5' },
   tools: { label: '工具', path: 'M9 7V4h6v3M4 7h16v13H4ZM4 12h6m4 0h6M10 11h4v3h-4Z' },
   scales: { label: '音阶', path: 'M4 18V6m5 12V9m5 9V4m5 14V7M2 18h20' },
+  sightReading: { label: '首调读谱', path: 'M3 5h18M3 10h18M3 15h18M3 20h18M10 15V7l7-2v8', filledCircles: [{ cx: 8.3, cy: 15.5, r: 2.1 }, { cx: 15.3, cy: 13.5, r: 2.1 }] },
   alphabetical: { label: '首字母排序', path: 'm3 15 3-10 3 10M4 12h4M12 5h6l-6 10h6M21 4v16m-2-2 2 2 2-2' },
   category: { label: '分类展示', path: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z' },
   sort: { label: '排序', path: 'M4 6h12M4 12h8M4 18h4M18 10v10m-3-3 3 3 3-3' },

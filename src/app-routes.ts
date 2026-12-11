@@ -11,6 +11,7 @@ const works = loadablePage(() => import('./pages/WorksPage').then(module => modu
 const worksLayout = loadablePage(() => import('./pages/WorksLayout').then(module => module.WorksLayout))
 const scales = loadablePage(() => import('./pages/HarmonicaScalesPage').then(module => module.HarmonicaScalesPage))
 const metronome = loadablePage(() => import('./pages/MetronomePage').then(module => module.MetronomePage))
+const sightReading = loadablePage(() => import('./pages/SightReadingPage').then(module => module.SightReadingPage))
 
 export const routes = [
   { path: '/', header: 'library' as const, element: createElement(scores.Page), preload: scores.preload },
@@ -18,6 +19,7 @@ export const routes = [
   { path: '/editor/docs', header: 'documentation' as const, element: createElement(documentation.Page), preload: documentation.preload },
   { path: '/tools/scales', header: 'tool' as const, element: createElement(scales.Page), preload: scales.preload },
   { path: '/tools/metronome', header: 'tool' as const, element: createElement(metronome.Page), preload: metronome.preload },
+  { path: '/tools/sight-reading', header: 'tool' as const, element: createElement(sightReading.Page), preload: sightReading.preload },
   { path: '/:slug', header: 'reader' as const, element: createElement(reader.Page), preload: reader.preload },
   { path: '/works', element: createElement(worksLayout.Page), preload: worksLayout.preload, children: [
     { index: true as const, header: 'works' as const, element: createElement(works.Page), preload: works.preload },
