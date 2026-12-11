@@ -7,6 +7,15 @@ export const SIGHT_READING_FIRST_HOLES = [5, 4, 3, 2, 1] as const
 export const SIGHT_READING_LAST_HOLE = 8
 const practiceActions = harmonicaLayout().filter(action => action.hole <= SIGHT_READING_LAST_HOLE)
 
+export const SIGHT_READING_RHYTHMS = [
+  { value: 'eighth', label: '八分音符', patterns: ['(* *) * (* *) *', '* (* *) * (* *)'] },
+  { value: 'sixteenth', label: '十六分音符', patterns: ['((* * * *)) * * *', '* * ((* * * *)) *'] },
+  { value: 'dotted', label: '附点', patterns: ['*. *. *', '*^. *', '* *^.'] },
+  { value: 'triplet', label: '三连音', patterns: ['([* * *:2]) * * *', '* * ([* * *:2]) *'] },
+  { value: 'syncopation', label: '切分', patterns: ['(*) * (*) * *', '* * (*) * (*)'] },
+  { value: 'tie', label: '跨拍（同音连线）', patterns: ['* *~ = *'] },
+] as const
+
 const CONTOURS = [
   { value: 'scale', weight: 6, shapes: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 1, 0]] },
   { value: 'thirds', weight: 3, shapes: [[0, 2, 1], [0, 2, 0], [0, 2, 1, 3], [0, 2, 1, 3, 2]] },
@@ -17,17 +26,16 @@ const CONTOURS = [
 export type SightReadingSettings = {
   key: (typeof SIGHT_READING_KEYS)[number]
   firstHole: (typeof SIGHT_READING_FIRST_HOLES)[number]
-  complexRhythm: boolean
+  rhythms: ReadonlyArray<(typeof SIGHT_READING_RHYTHMS)[number]['value']>
 }
 export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
-  key: 'C', firstHole: 4, complexRhythm: false,
+  key: 'C', firstHole: 4, rhythms: [],
 }
 
 export type SightReadingAnswer = { degree: number; midi: number; name: string; octave: number; movableOctave: number }
 export type SightReadingRound = { source: string; answers: SightReadingAnswer[] }
 
-const SIMPLE_RHYTHMS = ['* * * *', '*^ * *', '* * *^']
-const COMPLEX_RHYTHMS = ['(* *) * (* *) *', '(*. (*)) * * *', '((* * * *)) * * *', '(* *) 0 * (* *)']
+const QUARTER_MEASURE = '* * * *'
 const CONNECTION_WEIGHTS = [3, 8, 4, 2, 1]
 const MEASURE_COUNT = 8
 const NATURAL_SEMITONES: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
@@ -134,23 +142,40 @@ function generateMelody(noteCount: number, positions: number[], random: () => nu
   return melody
 }
 
+function generateRhythms(selected: SightReadingSettings['rhythms'], random: () => number) {
+  const options = SIGHT_READING_RHYTHMS.filter(option => selected.includes(option.value))
+  const patterns: string[] = options.map(option => pick(option.patterns, random))
+  while (patterns.length < MEASURE_COUNT - 1) {
+    patterns.push(options.length && random() < .55 ? pick(pick(options, random).patterns, random) : QUARTER_MEASURE)
+  }
+  if (options.length) {
+    for (let index = patterns.length - 1; index > 0; index--) {
+      const other = Math.floor(random() * (index + 1))
+      const pattern = patterns[index]!
+      patterns[index] = patterns[other]!
+      patterns[other] = pattern
+    }
+  }
+  return [...patterns, QUARTER_MEASURE]
+}
+
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
   const pitches = sightReadingPitches(settings)
-  const enrichedMeasure = settings.complexRhythm ? Math.floor(random() * (MEASURE_COUNT - 1)) : -1
-  const rhythms = Array.from({ length: MEASURE_COUNT }, (_, index) => {
-    if (index === MEASURE_COUNT - 1) return '* * * *'
-    const complex = settings.complexRhythm && (index === enrichedMeasure || random() < .55)
-    return pick(complex ? COMPLEX_RHYTHMS : SIMPLE_RHYTHMS, random)
-  })
-
+  const rhythms = generateRhythms(settings.rhythms, random)
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
   const melody = generateMelody(noteCount, [...pitches.keys()], random)
   const answers: SightReadingAnswer[] = []
-  const measures = rhythms.map(rhythm => rhythm.replaceAll('*', () => {
-    const { token, answer } = pitches.get(melody[answers.length]!)!
-    answers.push(answer)
-    return token
-  }))
+  const measures = rhythms.map(rhythm => {
+    let previousToken = ''
+    return rhythm.replace(/[*=]/g, marker => {
+      // A tied continuation reuses the written pitch without consuming an attack.
+      if (marker === '=') return previousToken
+      const { token, answer } = pitches.get(melody[answers.length]!)!
+      previousToken = token
+      answers.push(answer)
+      return token
+    })
+  })
   return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }
 }
 

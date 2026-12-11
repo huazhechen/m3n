@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { parseM3NDocument, scoreEventIds } from '@m3n/notation'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { compileScorePerformance, parseM3NDocument } from '@m3n/notation'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
 import { TopNav } from '../components/TopNav'
@@ -10,7 +10,7 @@ import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonic
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLE,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLE, SIGHT_READING_RHYTHMS,
   displaySightReadingPitch, generateSightReadingRound, scoreSightReading,
   type SightReadingAnswer, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
@@ -114,12 +114,69 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
         </select>
       </label>
     </div>
-    <label className="sight-reading-complex">
-      <input type="checkbox" checked={settings.complexRhythm} onChange={event => onChange({ ...settings, complexRhythm: event.target.checked })} />
-      <span>复杂节奏<small>加入八分、十六分、附点或休止符</small></span>
-    </label>
+    <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => onChange({ ...settings, rhythms })} />
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
+}
+
+function RhythmSettings({ selected, hasModal, onConfirm }: {
+  selected: SightReadingSettings['rhythms']
+  hasModal: boolean
+  onConfirm: (rhythms: SightReadingSettings['rhythms']) => void
+}) {
+  const id = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [draft, setDraft] = useState(selected)
+  const [fallbackOpen, setFallbackOpen] = useState(false)
+  useEffect(() => {
+    if (fallbackOpen) dialog.current?.querySelector('input')?.focus()
+  }, [fallbackOpen])
+
+  const open = () => {
+    setDraft(selected)
+    if (hasModal) dialog.current?.showModal()
+    else setFallbackOpen(true)
+  }
+  const close = () => {
+    if (hasModal) dialog.current?.close()
+    else {
+      setFallbackOpen(false)
+      trigger.current?.focus()
+    }
+  }
+
+  return <div className="sight-reading-rhythm" data-fallback-open={fallbackOpen || undefined}>
+    <button type="button" className="sight-reading-rhythm-button" ref={trigger} aria-haspopup="dialog" aria-controls={id} onClick={open}>
+      复杂节奏 <small>{selected.length ? `已选 ${selected.length} 项` : '仅四分音符'}</small>
+    </button>
+    <dialog ref={dialog} id={id} className="sight-reading-rhythm-dialog" role="dialog" aria-labelledby={`${id}-title`}
+      open={fallbackOpen || undefined} aria-modal={fallbackOpen || undefined} onKeyDown={event => {
+        if (!fallbackOpen) return
+        if (event.key === 'Escape') { event.preventDefault(); close(); return }
+        if (event.key !== 'Tab') return
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button'))
+        const edge = event.shiftKey ? controls[0] : controls.at(-1)
+        if (event.target !== edge) return
+        event.preventDefault()
+        const next = event.shiftKey ? controls.at(-1) : controls[0]
+        next?.focus()
+      }}>
+      <h2 id={`${id}-title`}>复杂节奏</h2>
+      <div className="sight-reading-rhythm-options">
+        {SIGHT_READING_RHYTHMS.map(({ value, label }) => <label key={value}>
+          <input type="checkbox" checked={draft.includes(value)} onChange={event => {
+            setDraft(event.target.checked ? [...draft, value] : draft.filter(rhythm => rhythm !== value))
+          }} />
+          {label}
+        </label>)}
+      </div>
+      <div className="sight-reading-rhythm-actions">
+        <button type="button" onClick={close}>取消</button>
+        <button type="button" className="sight-reading-primary" onClick={() => { onConfirm(draft); close() }}>确认</button>
+      </div>
+    </dialog>
+  </div>
 }
 
 function ReadingStaff({ round, activeIndex, retrying, onReady }: {
@@ -143,14 +200,24 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
       if (!active) return
       const pages = render(false)
       const engraved = new Map(pages.flatMap(svg => [...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note] as const)))
-      const targets = [...scoreEventIds(score)].filter(([event]) => event.kind === 'note').map(([, id]) => engraved.get(id))
-      if (targets.length !== round.answers.length || targets.some(note => !note)) throw new Error('练习音符无法和谱面对齐')
+      const { elements, notes } = compileScorePerformance(score)
+      const elementsByBeat = new Map(elements.map(element => [element.start, element]))
+      if (notes.length !== round.answers.length) throw new Error('练习音符数与答案数不符')
+      // Only playback attacks take answers. Each tuplet slot has its own staff note.
+      const targets = notes.map((note, index) => {
+        const element = elementsByBeat.get(note.start)
+        if (!element || note.pitch !== round.answers[index]!.midi) throw new Error('练习音符无法和谱面对齐')
+        const { xmlId, tupletSlot } = element
+        const target = engraved.get(tupletSlot === undefined ? xmlId : `${xmlId}-n${tupletSlot + 1}`)
+        if (!target) throw new Error('练习音符无法和谱面对齐')
+        return target
+      })
       for (const svg of pages) {
         svg.setAttribute('aria-hidden', 'true')
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
       }
       host.replaceChildren(...pages)
-      setNotes(targets as SVGGElement[])
+      setNotes(targets)
       setFailed(false)
       onReady()
     }).catch(() => { if (active) setFailed(true) })

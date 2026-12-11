@@ -4,7 +4,7 @@ import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonic
 import { harmonicaLayout, isScaleTone } from './harmonica-scales'
 import { keyPitchClass } from './transpose-key'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_FIRST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_RHYTHMS,
   generateSightReadingRound, scoreSightReading, sightReadingPitches, type SightReadingSettings,
 } from './sight-reading'
 
@@ -59,8 +59,8 @@ describe('sight-reading exercises', () => {
     let crossingBarlines = 0
     let variedRounds = 0
     const take = (key: SightReadingSettings['key'], firstHole: SightReadingSettings['firstHole'], advanced: boolean) => {
-      const settings = {
-        ...DEFAULT_SIGHT_READING_SETTINGS, key, firstHole, complexRhythm: advanced,
+      const settings: SightReadingSettings = {
+        ...DEFAULT_SIGHT_READING_SETTINGS, key, firstHole, rhythms: advanced ? ['eighth', 'sixteenth'] : [],
       }
       const round = generateSightReadingRound(settings, random)
       const chart = sightReadingHarmonica(settings)
@@ -116,6 +116,46 @@ describe('sight-reading exercises', () => {
     expect(patterns.scale).toBeGreaterThan(patterns.fifths)
     expect(crossingBarlines).toBeGreaterThan(0)
     expect(variedRounds).toBeGreaterThan(0)
+  })
+
+  it('generates full measures with each selected rhythm and one answer per attack', () => {
+    const options = SIGHT_READING_RHYTHMS.map(option => option.value)
+    for (const rhythms of [[], ...options.map(option => [option]), options]) {
+      for (const seed of [.05, .5, .8]) {
+        const round = generateSightReadingRound({ ...DEFAULT_SIGHT_READING_SETTINGS, rhythms }, () => seed)
+        const { score, diagnostics } = analyzeM3N(round.source)
+        const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
+        expect(diagnostics).toEqual([])
+        expect(measures).toHaveLength(8)
+        const found = new Set<SightReadingSettings['rhythms'][number]>()
+        let continuations = 0
+        for (const { events } of measures) {
+          expect(events.reduce((sum, event) => sum + event.beats, 0)).toBeCloseTo(4)
+          let beat = 0
+          const syncopated = events.some(event => {
+            const offbeatQuarter = beat % 1 === .5 && event.beats === 1
+            beat += event.beats
+            return offbeatQuarter
+          })
+          if (events.some(event => event.kind === 'tuplet')) found.add('triplet')
+          if (events.some(event => event.beats === .25)) found.add('sixteenth')
+          if (events.some(event => event.beats === 1.5 || event.beats === 3)) found.add('dotted')
+          if (syncopated) found.add('syncopation')
+          else if (events.some(event => event.beats === .5)) found.add('eighth')
+          for (const [index, event] of events.entries()) {
+            if (!event.tie) continue
+            expect(events[index + 1]?.pitches).toEqual(event.pitches)
+            found.add('tie')
+            continuations++
+          }
+        }
+        const performance = compileScorePerformance(score)
+        expect(found).toEqual(new Set(rhythms))
+        expect(performance.elements).toHaveLength(round.answers.length + continuations)
+        expect(performance.notes.map(note => note.pitch)).toEqual(round.answers.map(answer => answer.midi))
+        if (!rhythms.length) expect(performance.notes.map(note => note.end - note.start)).toEqual(Array(32).fill(1))
+      }
+    }
   })
 
   it('prioritizes accuracy and caps the speed contribution', () => {

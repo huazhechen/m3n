@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
-import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound } from '../../src/lib/sight-reading'
+import { parseM3NDocument, scoreEventIds } from '@m3n/notation'
+import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound, SIGHT_READING_RHYTHMS } from '../../src/lib/sight-reading'
 import { sightReadingAnswerLabel, sightReadingHarmonica } from '../../src/lib/harmonica-sight-reading'
 import type { Locator, Page } from '@playwright/test'
 
@@ -51,21 +52,46 @@ test('matches harmonica holes to the selected range and shows results on one scr
   const tone = page.getByLabel('音色')
   await expect(tone).toHaveValue('harmonica')
   await tone.selectOption('flute')
-  await page.getByLabel('复杂节奏').check()
+  const rhythms = page.getByRole('button', { name: /^复杂节奏/ })
+  const rhythmDialog = page.getByRole('dialog', { name: '复杂节奏' })
+  await expect(rhythms).toHaveText(/仅四分音符/)
+  await rhythms.click()
+  await expect(rhythmDialog.getByRole('checkbox')).toHaveCount(6)
+  await expect(rhythmDialog.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await rhythmDialog.getByLabel('附点').check()
+  await page.keyboard.press('Escape')
+  await expect(rhythmDialog).toHaveCount(0)
+  await expect(rhythms).toBeFocused()
+  await page.setViewportSize({ width: 568, height: 256 })
+  await rhythms.click()
+  await expect(rhythmDialog.getByLabel('附点')).not.toBeChecked()
+  await expectFits(page, rhythmDialog)
+  for (const option of SIGHT_READING_RHYTHMS) await rhythmDialog.getByLabel(option.label, { exact: true }).check()
+  await rhythmDialog.getByRole('button', { name: '确认' }).click()
+  await expect(rhythmDialog).toHaveCount(0)
+  await expect(rhythms).toHaveText(/已选 6 项/)
+  await page.setViewportSize({ width: 320, height: 480 })
   await expect(page.getByLabel('临时升降号')).toHaveCount(0)
   const sample = page.waitForResponse(response => /FluidR3-flute-q8-.*\.sf3$/.test(response.url()) && response.ok())
   await start.click()
 
   const paper = page.getByRole('img', { name: '八小节练习谱' })
   const settings = {
-    ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db', firstHole: 1, complexRhythm: true,
+    ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db', firstHole: 1, rhythms: SIGHT_READING_RHYTHMS.map(option => option.value),
   } as const
   const round = generateSightReadingRound(settings, () => .5)
   const chart = sightReadingHarmonica(settings)
   const staff = paper.locator('svg[data-notation="staff"]')
   await expect(staff).toBeVisible()
   await expect(paper.locator('g.measure')).toHaveCount(8)
-  await expect(paper.locator('g.note[id]')).toHaveCount(round.answers.length)
+  await expect(paper.locator('g.tupletNum').first()).toHaveText('3')
+  const writtenEvents = [...scoreEventIds(parseM3NDocument(round.source))]
+  const continuations = new Set(writtenEvents.flatMap(([event], index) => event.tie ? [writtenEvents[index + 1]![1]] : []))
+  expect(continuations.size).toBeGreaterThan(0)
+  await expect(paper.locator('g.tie')).toHaveCount(continuations.size)
+  const engravedNotes = paper.locator('g.note[id]')
+  await expect(engravedNotes).toHaveCount(round.answers.length + continuations.size)
+  const attacks = (await engravedNotes.evaluateAll(notes => notes.map(note => note.id))).filter(id => !continuations.has(id))
   await expect(page.getByText('D♭ 调 · 1 = D♭ · 1–8 孔')).toBeVisible()
   const diagram = page.getByRole('group', { name: '半音阶口琴孔位' })
   const answerButton = (value: number) => diagram.locator(`button[data-degree="${value}"]`).first()
@@ -97,6 +123,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', firstNote!)
   await expect(paper.locator('.sight-reading-retry')).toHaveCount(1)
   for (const [index, answer] of round.answers.entries()) {
+    await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', attacks[index]!)
     if (index === 1) await page.keyboard.press(String(answer.degree % 7 + 1))
     await page.keyboard.press(String(answer.degree))
   }
@@ -124,6 +151,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(key).toHaveText('D♭')
   await expect(range).toHaveValue('1')
   await expect(tone).toHaveValue('flute')
+  await expect(rhythms).toHaveText(/已选 6 项/)
   await expectFits(page, start)
   await labelMode.selectOption('fixed')
   await start.click()
@@ -145,6 +173,32 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(holeNumbers).toHaveText('5678')
   await expect(diagram.getByRole('button', { name: /^5孔吹·松键，音名 C5/ })).toBeEnabled()
   await expectFits(page, diagram)
+})
+
+test('offers rhythm choices without native modal support', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 256 })
+  await page.addInitScript(() => Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal'))
+  await page.goto('/tools/sight-reading')
+  const trigger = page.getByRole('button', { name: /^复杂节奏/ })
+  const dialog = page.getByRole('dialog', { name: '复杂节奏' })
+  await trigger.click()
+  await expectFits(page, dialog)
+  await expect(dialog.getByLabel('八分音符')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialog.getByRole('button', { name: '确认' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByLabel('八分音符')).toBeFocused()
+  await dialog.getByLabel('三连音').check()
+  await dialog.getByRole('button', { name: '取消' }).click()
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await expect(dialog.getByLabel('三连音')).not.toBeChecked()
+  await dialog.getByLabel('三连音').check()
+  await dialog.getByRole('button', { name: '确认' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toHaveText(/已选 1 项/)
+  await page.getByRole('button', { name: '开始练习' }).click()
+  await expect(page.locator('g.tupletNum').first()).toHaveText('3')
 })
 
 async function expectStaffFit(staff: Locator) {
