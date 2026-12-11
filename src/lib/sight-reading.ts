@@ -39,8 +39,9 @@ export type SightReadingProgress = {
   index: number
   errors: number
   missed: number[]
-  rejected?: SightReadingAnswer
+  rejected?: number
   accepted?: boolean
+  acceptedNext?: boolean
   finishedAt?: number
 }
 
@@ -188,26 +189,43 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
   return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }
 }
 
-export function startTimedSightReading(notes: readonly Pick<PerformanceNote, 'start' | 'end'>[], bpm: number, startedAt: number) {
+export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number) {
   const millisecondsPerBeat = 60_000 / bpm
-  const windows = notes.map(({ start, end }) => ({ start: startedAt + start * millisecondsPerBeat, end: startedAt + end * millisecondsPerBeat }))
+  const earlyWindow = millisecondsPerBeat / 4
+  const windows = notes.map(({ start, end, pitch }) => ({ pitch, start: startedAt + start * millisecondsPerBeat, end: startedAt + end * millisecondsPerBeat }))
   let progress: SightReadingProgress = { index: 0, errors: 0, missed: [] }
+  function advance(now: number) {
+    let { index, accepted } = progress
+    if (!windows[index] || now < windows[index]!.end) return progress
+    const missed = [...progress.missed]
+    do {
+      if (!accepted) missed.push(index)
+      index++
+      accepted = index === progress.index + 1 ? progress.acceptedNext : undefined
+    } while (windows[index] && now >= windows[index]!.end)
+    progress = { index, missed, errors: missed.length, accepted,
+      finishedAt: index === windows.length ? windows.at(-1)!.end : undefined }
+    return progress
+  }
+  function earlyPitch(now: number) {
+    const current = windows[progress.index]
+    const next = windows[progress.index + 1]
+    if (progress.accepted && next && current?.pitch !== next.pitch && now >= next.start - earlyWindow && now < next.start) return next.pitch
+  }
   return {
     get progress() { return progress },
-    advance(now: number) {
-      let { index } = progress
-      if (!windows[index] || now < windows[index]!.end) return progress
-      const missed = [...progress.missed]
-      do {
-        if (index !== progress.index || !progress.accepted) missed.push(index)
-        index++
-      } while (windows[index] && now >= windows[index]!.end)
-      progress = { index, missed, errors: missed.length,
-        finishedAt: index === windows.length ? windows.at(-1)!.end : undefined }
-      return progress
-    },
-    accept() {
-      if (!progress.accepted && progress.finishedAt === undefined) progress = { ...progress, accepted: true }
+    advance,
+    earlyPitch,
+    answer(pitch: number, now: number) {
+      advance(now)
+      const current = windows[progress.index]
+      if (!current) return progress
+      if (!progress.accepted) {
+        if (pitch === current.pitch) progress = { ...progress, accepted: true, rejected: undefined }
+        else if (pitch !== progress.rejected) progress = { ...progress, rejected: pitch }
+      } else if (!progress.acceptedNext && pitch === earlyPitch(now)) {
+        progress = { ...progress, acceptedNext: true }
+      }
       return progress
     },
     fraction(now: number) {

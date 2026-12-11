@@ -200,17 +200,17 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
 
 type ReadingCursor = ReturnType<typeof createSightReadingCursor>
 
-function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
+function ReadingStaff({ round, activeIndex, progress, timed, onReady }: {
   round: SightReadingRound
   activeIndex: number
-  retrying: boolean
+  progress: SightReadingProgress
   timed: boolean
   onReady: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
 }) {
   const paper = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
-  const [notes, setNotes] = useState<SVGGElement[]>([])
+  const [noteGroups, setNoteGroups] = useState<SVGGElement[][]>([])
   const score = useMemo(() => parseM3NDocument(round.source), [round.source])
 
   useEffect(() => {
@@ -223,24 +223,28 @@ function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
       const pages = render(false)
       const engraved = new Map(pages.flatMap(svg => [...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note] as const)))
       const { elements, notes } = compileScorePerformance(score)
-      const elementsByBeat = new Map(elements.map(element => [element.start, element]))
       if (notes.length !== round.answers.length) throw new Error('练习音符数与答案数不符')
-      // Only playback attacks take answers. Each tuplet slot has its own staff note.
-      const targets = notes.map((note, index) => {
-        const element = elementsByBeat.get(note.start)
-        if (!element || note.pitch !== round.answers[index]!.midi) throw new Error('练习音符无法和谱面对齐')
-        const { xmlId, tupletSlot } = element
+      const attackIndexes = new Map(notes.map((note, index) => [note.start, index]))
+      const groups: SVGGElement[][] = notes.map(() => [])
+      let attackIndex = -1
+      // Tuplet slots have separate attacks. Tied continuations share the attack's feedback.
+      for (const { start, xmlId, tupletSlot } of elements) {
         const target = engraved.get(tupletSlot === undefined ? xmlId : `${xmlId}-n${tupletSlot + 1}`)
-        if (!target) throw new Error('练习音符无法和谱面对齐')
-        return target
-      })
+        const attack = attackIndexes.get(start)
+        if (attack !== undefined) {
+          if (!target || notes[attack]!.pitch !== round.answers[attack]!.midi) throw new Error('练习音符无法和谱面对齐')
+          attackIndex = attack
+        }
+        if (target && attackIndex >= 0) groups[attackIndex]!.push(target)
+      }
+      if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
       for (const svg of pages) {
         svg.setAttribute('aria-hidden', 'true')
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
       }
       host.replaceChildren(...pages)
-      const cursor = timed ? createSightReadingCursor(targets) : undefined
-      setNotes(targets)
+      const cursor = timed ? createSightReadingCursor(groups.map(group => group[0]!)) : undefined
+      setNoteGroups(groups)
       setFailed(false)
       onReady(notes, cursor)
     }).catch(() => { if (active) setFailed(true) })
@@ -248,18 +252,26 @@ function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
   }, [attempt, onReady, round.answers, score, timed])
 
   useEffect(() => {
-    for (const [index, note] of notes.entries()) {
-      note.classList.toggle('sight-reading-current', index === activeIndex)
-      note.classList.toggle('sight-reading-retry', index === activeIndex && retrying)
+    const missed = new Set(progress.missed)
+    for (const [index, group] of noteGroups.entries()) {
+      const current = index === progress.index
+      const wrong = missed.has(index) || (current && progress.rejected !== undefined)
+      const correct = index < progress.index || (current && progress.accepted) || (progress.acceptedNext && index === progress.index + 1)
+      const feedback = wrong ? 'incorrect' : correct ? 'correct' : current ? 'current' : undefined
+      group[0]!.classList.toggle('sight-reading-current', index === activeIndex)
+      for (const note of group) {
+        if (feedback) note.dataset.noteFeedback = feedback
+        else delete note.dataset.noteFeedback
+      }
     }
-  }, [activeIndex, notes, retrying])
+  }, [activeIndex, noteGroups, progress])
 
   return <div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
     <div ref={paper} className="sight-reading-score" role="img" aria-label="八小节练习谱" />
     {failed
       ? <div className="sight-reading-paper-status"><span role="alert">谱面加载失败。</span>
         <button type="button" onClick={() => { setFailed(false); setAttempt(current => current + 1) }}>重试</button></div>
-      : !notes.length && <p className="sight-reading-paper-status" role="status">正在绘制谱面…</p>}
+      : !noteGroups.length && <p className="sight-reading-paper-status" role="status">正在绘制谱面…</p>}
   </div>
 }
 
@@ -365,10 +377,10 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
         setStartedAt(now)
       }
       const current = syncTimedProgress(now)!
-      const answer = answers[current.index]
-      if (!answer) return
+      if (current.finishedAt !== undefined) return
       playNote(guess.midi)
-      if (guess.midi === answer.midi && !current.accepted) setProgress(timed.clock.accept())
+      const updated = timed.clock.answer(guess.midi, now)
+      if (updated !== current) setProgress(updated)
       return
     }
     playNote(guess.midi)
@@ -376,7 +388,7 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       const answer = answers[current.index]
       if (!answer) return current
       if (guess.midi !== answer.midi) {
-        return { ...current, errors: current.errors + 1, rejected: guess,
+        return { ...current, errors: current.errors + 1, rejected: guess.midi,
           missed: current.missed.at(-1) === current.index ? current.missed : [...current.missed, current.index] }
       }
       const index = current.index + 1
@@ -391,7 +403,8 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       if (event.target instanceof Element && event.target.closest('input:not([type="radio"]), textarea, select, [contenteditable="true"]')) return
       const key = event.key.toUpperCase()
       const now = performance.now()
-      const targetMidi = answers[syncTimedProgress(now)?.index ?? index]?.midi
+      const currentIndex = syncTimedProgress(now)?.index ?? index
+      const targetMidi = timing.current?.clock?.earlyPitch(now) ?? answers[currentIndex]?.midi
       if (targetMidi === undefined) return
       let note: SightReadingHoleNote | undefined
       for (const candidate of notes) {
@@ -412,7 +425,8 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
   const formatAnswer = (answer: SightReadingAnswer) => labelMode === 'fixed' ? `${answer.name}${answer.octave}`
     : `${sightReadingAnswerLabel(answer, labelMode)}${octaveDescription(answer.movableOctave)}`
   const currentAnswer = answers[index]
-  const wrongOctave = rejected && currentAnswer?.degree === rejected.degree
+  const rejectedAnswer = notes.find(note => note.midi === rejected)?.answer
+  const wrongOctave = rejectedAnswer && currentAnswer?.degree === rejectedAnswer.degree
   return <div className="sight-reading-round-content">
     <div className="sight-reading-round">
       <div>
@@ -423,14 +437,14 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
     <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index} timed={tempo !== 'free'}
-      retrying={!!rejected || !!reviewed} onReady={prepareRound} />
+      progress={progress} onReady={prepareRound} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
         <div className="sight-reading-progress">
           <progress aria-label="已读音符" value={index} max={answers.length} />
-          <p role="status" data-incorrect={!!rejected}>
+          <p role="status" data-incorrect={rejected !== undefined}>
             {tempo !== 'free' && startedAt === undefined ? '按孔位开始作答'
-              : rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次`
+              : rejectedAnswer ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejectedAnswer)}不对，再试一次`
               : `第 ${index + 1} 音／共 ${answers.length} 音${accepted ? ' · 已答对' : ''}`}
           </p>
         </div>
