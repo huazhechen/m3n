@@ -1,7 +1,7 @@
 import { analyzeM3N, m3nPitch, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_RANGES,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
   generateSightReadingRound, scoreSightReading, type SightReadingSettings,
 } from './sight-reading'
 
@@ -25,20 +25,27 @@ describe('sight-reading exercises', () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed / 2 ** 32
     }
-    const take = (key: string, range: SightReadingSettings['range'], advanced: boolean) => {
+    const bounds = new Map<number, { low: number; high: number }>()
+    const take = (key: string, ledgerLines: SightReadingSettings['ledgerLines'], advanced: boolean) => {
       const round = generateSightReadingRound({
-        ...DEFAULT_SIGHT_READING_SETTINGS, key, range, complexRhythm: advanced, accidentals: advanced,
+        ...DEFAULT_SIGHT_READING_SETTINGS, key, ledgerLines, complexRhythm: advanced, accidentals: advanced,
       }, random)
       const { score, diagnostics } = analyzeM3N(round.source)
       const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
       expect(diagnostics).toEqual([])
       expect(measures.map(measure => measure.events.reduce((sum, event) => sum + event.beats, 0))).toEqual([4, 4, 4, 4])
       const tonicDegree = key.endsWith('m') ? '6' : '1'
-      const tonic = staffPosition(tonicDegree, score.key)
-      const { low, high } = SIGHT_READING_RANGES[range]
+      // The treble staff runs from E4 (30) to F5 (38), with two diatonic steps per ledger line.
+      const low = 30 - 2 * ledgerLines
+      const high = 38 + 2 * ledgerLines
       const notesByMeasure = measures.map(measure => measure.events.filter(event => event.kind === 'note'))
       const positions = notesByMeasure.map(notes => notes.map(event => staffPosition(event.pitches[0]!, event.key)))
-      expect(positions.flat().every(position => position >= tonic + low && position <= tonic + high)).toBe(true)
+      const lowest = Math.min(...positions.flat())
+      const highest = Math.max(...positions.flat())
+      expect(lowest).toBeGreaterThanOrEqual(low)
+      expect(highest).toBeLessThanOrEqual(high)
+      const covered = bounds.get(ledgerLines) ?? { low: Infinity, high: -Infinity }
+      bounds.set(ledgerLines, { low: Math.min(covered.low, lowest), high: Math.max(covered.high, highest) })
       expect(positions.map(motif).sort()).toEqual(['arpeggio', 'fifths', 'scale', 'thirds'])
       expect(round.answers.at(-1)).toEqual({ degree: Number(tonicDegree), accidental: '' })
       const notes = notesByMeasure.flat()
@@ -57,11 +64,15 @@ describe('sight-reading exercises', () => {
       }
     }
     for (const key of [...SIGHT_READING_KEYS.major, ...SIGHT_READING_KEYS.minor]) {
-      for (const range of Object.keys(SIGHT_READING_RANGES) as SightReadingSettings['range'][]) {
-        take(key, range, false)
-        take(key, range, true)
+      for (const ledgerLines of SIGHT_READING_LEDGER_LINES) {
+        take(key, ledgerLines, false)
+        take(key, ledgerLines, true)
       }
     }
+    expect(bounds.get(0)).toEqual({ low: 30, high: 38 })
+    expect(bounds.get(1)).toEqual({ low: 28, high: 40 })
+    expect(bounds.get(2)).toEqual({ low: 26, high: 42 })
+    expect(bounds.get(3)).toEqual({ low: 24, high: 44 })
   })
 
   it('prioritizes accuracy and caps the speed contribution', () => {

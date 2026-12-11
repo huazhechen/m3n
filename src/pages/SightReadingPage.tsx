@@ -2,13 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseKey, parseM3NDocument, scoreEventIds } from '@m3n/notation'
 import { TopNav } from '../components/TopNav'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_RANGES,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
   displaySightReadingPitch, generateSightReadingRound, scoreSightReading, sightReadingKeyLabel,
   type AnswerAccidental, type SightReadingAnswer, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
 
-const NEXT_ROUND_MS = 5_000
 const DEGREES = [1, 2, 3, 4, 5, 6, 7]
 const ACCIDENTALS = [
   { value: '', label: '调内', key: '=' },
@@ -25,21 +24,34 @@ type RoundResult = ReturnType<typeof scoreSightReading> & {
 export function SightReadingPage() {
   const [settings, setSettings] = useState(DEFAULT_SIGHT_READING_SETTINGS)
   const [round, setRound] = useState<Round>()
-  const [previous, setPrevious] = useState<RoundResult>()
-  const nextRound = useCallback((result: RoundResult) => {
-    setPrevious(result)
-    setRound({ number: result.number + 1, music: generateSightReadingRound(settings) })
-  }, [settings])
+  const page = useRef<HTMLElement>(null)
 
-  return <main className="sight-reading-page">
+  useEffect(() => {
+    if (window.CSS?.supports('height', '100dvh')) return
+    const viewport = window.visualViewport
+    const update = () => {
+      if (viewport && viewport.scale !== 1) return
+      page.current?.style.setProperty('--practice-viewport-height', `${Math.floor(viewport?.height ?? window.innerHeight)}px`)
+    }
+    update()
+    window.addEventListener('resize', update)
+    viewport?.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      viewport?.removeEventListener('resize', update)
+    }
+  }, [])
+
+  return <main className="sight-reading-page" ref={page}>
     <TopNav />
-    <section className="sight-reading" aria-labelledby="sight-reading-title">
+    <section className={`sight-reading${round ? ' sight-reading-session' : ''}`} aria-labelledby="sight-reading-title">
       <h1 id="sight-reading-title">五线谱首调读谱</h1>
       {!round
         ? <ReadingSettings settings={settings} onChange={setSettings}
           onStart={() => setRound({ number: 1, music: generateSightReadingRound(settings) })} />
-        : <ReadingRound key={round.number} round={round} settings={settings} previous={previous}
-          onNext={nextRound} onSettings={() => { setRound(undefined); setPrevious(undefined) }} />}
+        : <ReadingRound key={round.number} round={round} settings={settings}
+          onNext={() => setRound({ number: round.number + 1, music: generateSightReadingRound(settings) })}
+          onSettings={() => setRound(undefined)} />}
     </section>
   </main>
 }
@@ -50,7 +62,7 @@ function ReadingSettings({ settings, onChange, onStart }: {
   onStart: () => void
 }) {
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
-    <p>每轮读四小节。从左到右，为每个音选出它在调内的唱名。</p>
+    <p>每轮四小节，依次选出每个音的唱名。</p>
     <div className="sight-reading-fields">
       <label>调性
         <select value={settings.key} onChange={event => onChange({ ...settings, key: event.target.value })}>
@@ -63,8 +75,8 @@ function ReadingSettings({ settings, onChange, onStart }: {
         </select>
       </label>
       <label>音域
-        <select value={settings.range} onChange={event => onChange({ ...settings, range: event.target.value as SightReadingSettings['range'] })}>
-          {Object.entries(SIGHT_READING_RANGES).map(([value, range]) => <option value={value} key={value}>{range.label}</option>)}
+        <select value={settings.ledgerLines} onChange={event => onChange({ ...settings, ledgerLines: SIGHT_READING_LEDGER_LINES[event.target.selectedIndex]! })}>
+          {SIGHT_READING_LEDGER_LINES.map(lines => <option value={lines} key={lines}>{lines === 0 ? '仅谱表内' : `上下各加 ${lines} 线`}</option>)}
         </select>
       </label>
     </div>
@@ -120,7 +132,10 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
       const engraved = new Map(pages.flatMap(svg => [...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note] as const)))
       const targets = [...scoreEventIds(score)].filter(([event]) => event.kind === 'note').map(([, id]) => engraved.get(id))
       if (targets.length !== round.answers.length || targets.some(note => !note)) throw new Error('练习音符无法和谱面对齐')
-      for (const svg of pages) svg.setAttribute('aria-hidden', 'true')
+      for (const svg of pages) {
+        svg.setAttribute('aria-hidden', 'true')
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+      }
       host.replaceChildren(...pages)
       setNotes(targets as SVGGElement[])
       setFailed(false)
@@ -157,17 +172,15 @@ type Progress = {
   finishedAt?: number
 }
 
-function ReadingRound({ round, settings, previous, onSettings, onNext }: {
+function ReadingRound({ round, settings, onSettings, onNext }: {
   round: Round
   settings: SightReadingSettings
-  previous?: RoundResult
   onSettings: () => void
-  onNext: (result: RoundResult) => void
+  onNext: () => void
 }) {
   const [startedAt, setStartedAt] = useState<number>()
   const [progress, setProgress] = useState<Progress>({ index: 0, errors: 0, missed: [] })
   const [accidental, setAccidental] = useState<AnswerAccidental>('')
-  const [reviewing, setReviewing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const { answers } = round.music
   const { index, errors, missed, rejected, finishedAt } = progress
@@ -179,7 +192,7 @@ function ReadingRound({ round, settings, previous, onSettings, onNext }: {
   }, [answers, errors, finishedAt, missed, round.number, startedAt])
 
   useEffect(() => {
-    if (round.number === 1) heading.current?.focus({ preventScroll: true })
+    heading.current?.focus({ preventScroll: true })
   }, [round.number])
 
   const startTimer = useCallback(() => {
@@ -223,68 +236,63 @@ function ReadingRound({ round, settings, previous, onSettings, onNext }: {
     return () => document.removeEventListener('keydown', onKey)
   }, [locked, settings.accidentals, submit])
 
-  useEffect(() => {
-    if (!result || reviewing) return
-    const timer = window.setTimeout(() => onNext(result), NEXT_ROUND_MS)
-    return () => window.clearTimeout(timer)
-  }, [onNext, result, reviewing])
-
-  return <>
+  const { mode, tonic } = parseKey(settings.key)
+  return <div className="sight-reading-round-content" data-finished={!!result}>
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>第 {round.number} 轮</h2>
-        <p>{sightReadingKeyLabel(settings.key)} · {parseKey(settings.key).mode === 'm' ? '6' : '1'} = {displaySightReadingPitch(parseKey(settings.key).tonic)}</p>
+        <p>{sightReadingKeyLabel(settings.key)} · {mode === 'm' ? '6' : '1'} = {displaySightReadingPitch(tonic)}</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
-    <ReadingStaff round={round.music} activeIndex={index} retrying={!!rejected} onReady={startTimer} />
-    <div className="sight-reading-input">
-      <div className="sight-reading-progress">
-        <progress aria-label="已读音符" value={index} max={answers.length} />
-        <p role="status" data-incorrect={!!rejected}>
-          {result ? '本轮完成' : rejected
-            ? `第 ${index + 1} 音 · ${answerLabel(rejected)} 不对，再试一次`
-            : `第 ${index + 1} 音／共 ${answers.length} 音`}
-        </p>
+    {result ? <ReadingResult result={result} onConfirm={onNext} /> : <>
+      <ReadingStaff round={round.music} activeIndex={index} retrying={!!rejected} onReady={startTimer} />
+      <div className="sight-reading-input">
+        <div className="sight-reading-progress">
+          <progress aria-label="已读音符" value={index} max={answers.length} />
+          <p role="status" data-incorrect={!!rejected}>
+            {rejected ? `第 ${index + 1} 音 · ${answerLabel(rejected)} 不对，再试一次` : `第 ${index + 1} 音／共 ${answers.length} 音`}
+          </p>
+        </div>
+        {settings.accidentals && <fieldset className="sight-reading-accidentals" aria-label="相对调号" disabled={locked}>
+          {ACCIDENTALS.map(choice => <label key={choice.key}>
+            <input type="radio" name="sight-reading-accidental" value={choice.value} checked={accidental === choice.value}
+              onChange={() => setAccidental(choice.value)} />
+            <span>{choice.value ? displaySightReadingPitch(choice.value) : '—'} {choice.label}</span>
+          </label>)}
+        </fieldset>}
+        <div className="sight-reading-degrees" role="group" aria-label="唱名">
+          {DEGREES.map(degree => <button type="button" key={degree} disabled={locked} onClick={() => submit(degree)}>{degree}</button>)}
+        </div>
+        <p className="sight-reading-shortcuts">可用数字键 1–7{settings.accidentals && '，用 + / − / = 键切换变音'}</p>
       </div>
-      {settings.accidentals && <fieldset className="sight-reading-accidentals" disabled={locked}>
-        <legend>相对调号</legend>
-        {ACCIDENTALS.map(choice => <label key={choice.key}>
-          <input type="radio" name="sight-reading-accidental" value={choice.value} checked={accidental === choice.value}
-            onChange={() => setAccidental(choice.value)} />
-          <span>{choice.value ? displaySightReadingPitch(choice.value) : '—'} {choice.label}</span>
-        </label>)}
-      </fieldset>}
-      <div className="sight-reading-degrees" role="group" aria-label="唱名">
-        {DEGREES.map(degree => <button type="button" key={degree} disabled={locked} onClick={() => submit(degree)}>{degree}</button>)}
-      </div>
-      <p className="sight-reading-shortcuts">可用数字键 1–7{settings.accidentals && '，用 + / − / = 键切换变音'}</p>
-    </div>
-    {(result ?? previous) && <ReadingResult result={(result ?? previous)!} onReview={result ? setReviewing : undefined}
-      onNext={result ? () => onNext(result) : undefined} reviewing={reviewing} />}
-  </>
+    </>}
+  </div>
 }
 
-function ReadingResult({ result, onNext, onReview, reviewing }: {
+function ReadingResult({ result, onConfirm }: {
   result: RoundResult
-  onNext?: () => void
-  onReview?: (value: boolean) => void
-  reviewing: boolean
+  onConfirm: () => void
 }) {
+  const [reviewIndex, setReviewIndex] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const missed = result.missed[reviewIndex]
+  useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [])
+
   return <section className="sight-reading-result" aria-labelledby="sight-reading-result-title">
-    <div className="sight-reading-result-heading">
-      <h2 id="sight-reading-result-title">第 {result.number} 轮得分</h2>
-      {onNext && <button type="button" className="sight-reading-secondary" onClick={onNext}>下一轮</button>}
-    </div>
+    <h2 id="sight-reading-result-title" tabIndex={-1} ref={heading}>第 {result.number} 轮得分</h2>
     <dl>
       <div><dt>评分</dt><dd>{result.score} <small>/ 100</small></dd></div>
       <div><dt>错误率</dt><dd>{(result.errorRate * 100).toFixed(0)}<small>%</small></dd></div>
       <div><dt>平均用时</dt><dd>{result.secondsPerNote.toFixed(1)} <small>秒／音</small></dd></div>
     </dl>
-    {result.missed.length > 0 && <details onToggle={event => onReview?.(event.currentTarget.open)}>
-      <summary>复盘 {result.missed.length} 个错音</summary>
-      <ul>{result.missed.map(({ note, answer }) => <li key={note}>第 {note} 音 · {answerLabel(answer)}</li>)}</ul>
-    </details>}
-    {onNext && <p className="sight-reading-next-message">{reviewing ? '合上错音后继续自动出题' : '5 秒后自动开始下一轮'}</p>}
+    {missed && <div className="sight-reading-review">
+      <p role="status">错音 {reviewIndex + 1}/{result.missed.length} · 第 {missed.note} 音 · {answerLabel(missed.answer)}</p>
+      {result.missed.length > 1 && <div role="group" aria-label="复盘错音">
+        <button type="button" disabled={reviewIndex === 0} onClick={() => setReviewIndex(index => index - 1)}>上一处</button>
+        <button type="button" disabled={reviewIndex === result.missed.length - 1} onClick={() => setReviewIndex(index => index + 1)}>下一处</button>
+      </div>}
+    </div>}
+    <button type="button" className="sight-reading-primary" onClick={onConfirm}>确认</button>
   </section>
 }

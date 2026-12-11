@@ -4,35 +4,50 @@
   --practice-muted: #4e6660;
   --practice-line: #d7e1d9;
   --practice-tint: #f1f6f1;
+  --practice-gap: clamp(5px, 1.3vh, 12px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--practice-gap);
+  height: var(--practice-viewport-height, 100vh);
+  height: 100dvh;
+  padding-bottom: max(8px, var(--ui-safe-bottom));
 }
 
+.sight-reading-page .top-nav { margin-bottom: 0; }
+
 .sight-reading {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--practice-gap);
+  align-self: center;
   width: min(100%, 760px);
-  margin: clamp(16px, 4vw, 42px) auto 0;
-  padding: clamp(14px, 3vw, 30px);
+  min-height: 0;
+  max-height: 100%;
+  margin-inline: auto;
+  padding: clamp(8px, 2.4vmin, 24px);
   border: 1px solid var(--practice-line);
   border-radius: 14px;
   background: #fff;
   color: var(--practice-ink);
-  font-size: 1rem;
+  font-size: clamp(13px, 2.7vmin, 16px);
 }
 
+.sight-reading-session { height: 100%; max-height: 520px; }
+
 .sight-reading h1 {
-  margin: 0 0 12px;
-  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  margin: 0;
+  font-size: clamp(20px, 3.5vmin, 30px);
   letter-spacing: .015em;
   line-height: 1.25;
 }
 
-.sight-reading h2 { margin: 0; font-size: 1.08rem; }
+.sight-reading h2 { margin: 0; font-size: 1.1em; }
 .sight-reading p { margin: 0; }
 .sight-reading :focus-visible { outline: 2px solid var(--practice-teal); outline-offset: 3px; }
-.sight-reading-settings { display: grid; gap: 20px; }
+.sight-reading-settings { display: grid; gap: var(--practice-gap); }
 .sight-reading-settings > p { color: var(--practice-muted); }
 .sight-reading-fields,
-.sight-reading-options { display: grid; gap: 10px; }
-.sight-reading-fields,
-.sight-reading-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sight-reading-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap); }
 .sight-reading-fields label { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
 
 .sight-reading-fields select,
@@ -48,8 +63,9 @@
 }
 
 .sight-reading-options label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.sight-reading-fields select { font-size: 16px; }
 .sight-reading-options input { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
-.sight-reading-options small { display: block; margin-top: 1px; color: var(--practice-muted); font-size: .8rem; }
+.sight-reading-options small { display: block; margin-top: 1px; color: var(--practice-muted); font-size: .8em; }
 
 .sight-reading button {
   min-height: 44px;
@@ -66,24 +82,29 @@
 .sight-reading button:not(:disabled):hover { border-color: var(--practice-teal); }
 .sight-reading .sight-reading-primary { justify-self: start; min-width: 132px; background: var(--practice-teal); border-color: var(--practice-teal); color: #fff; }
 .sight-reading .sight-reading-primary:hover { background: #105958; }
-.sight-reading .sight-reading-secondary { white-space: nowrap; font-size: .88rem; }
+.sight-reading .sight-reading-secondary { white-space: nowrap; font-size: .88em; }
 
-.sight-reading-round,
-.sight-reading-result-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sight-reading-round p { color: var(--practice-muted); font-size: .9rem; }
+.sight-reading-round-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: var(--practice-gap);
+}
+.sight-reading-round-content[data-finished="true"] { grid-template-rows: auto minmax(0, 1fr); }
+.sight-reading-round { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sight-reading-round p { color: var(--practice-muted); font-size: .9em; }
 .sight-reading-paper {
   position: relative;
-  display: grid;
-  align-content: center;
-  min-height: 120px;
-  margin-block: 12px;
+  min-height: 0;
+  min-width: 0;
   border: 1px solid var(--practice-line);
   border-radius: 10px;
   overflow: hidden;
 }
 
-.sight-reading-paper svg { display: block; width: 100%; height: auto; }
-.sight-reading-paper-status { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 16px; color: var(--practice-muted); }
+.sight-reading-paper [role="img"],
+.sight-reading-paper svg { display: block; width: 100%; height: 100%; }
+.sight-reading-paper-status { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 8px; padding-inline: 8px; color: var(--practice-muted); }
 .sight-reading-current { --practice-note-color: #00776e; }
 .sight-reading-retry { --practice-note-color: #ad3b34; }
 .sight-reading-current .notehead [data-m3n-glyph] {
@@ -91,27 +112,27 @@
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--practice-note-color) 45%, transparent));
 }
 
-.sight-reading-input { display: grid; gap: 8px; }
-.sight-reading-progress { color: var(--practice-muted); font-size: .9rem; }
-.sight-reading-progress progress { display: block; width: 100%; height: 7px; margin-bottom: 7px; accent-color: var(--practice-teal); }
+.sight-reading-input { display: grid; min-width: 0; gap: 6px; }
+.sight-reading-progress { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .85em; }
+.sight-reading-progress progress { flex: 1; min-width: 36px; height: 7px; accent-color: var(--practice-teal); }
 .sight-reading-progress [data-incorrect="true"] { color: #ad3b34; }
 
 .sight-reading-degrees { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 6px; }
-.sight-reading-degrees button { min-height: 56px; padding: 4px; background: #e8f3ee; font-size: 1.55rem; }
+.sight-reading-degrees button { min-height: clamp(44px, 7vh, 56px); padding: 4px; background: #e8f3ee; font-size: 1.5em; }
 .sight-reading-degrees button:not(:disabled):hover { background: #d9ede5; }
-.sight-reading-shortcuts { color: var(--practice-muted); font-size: .82rem; }
+.sight-reading-shortcuts { color: var(--practice-muted); font-size: .8em; }
 
 .sight-reading-accidentals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
   gap: 6px;
   margin: 0;
   padding: 0;
   border: 0;
   color: var(--practice-muted);
-  font-size: .86rem;
+  font-size: .86em;
 }
-.sight-reading-accidentals legend { padding: 0 0 3px; }
 .sight-reading-accidentals label { position: relative; cursor: pointer; }
 .sight-reading-accidentals input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
 .sight-reading-accidentals span {
@@ -128,9 +149,9 @@
 
 .sight-reading-result {
   display: grid;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px;
+  align-self: center;
+  gap: var(--practice-gap);
+  padding: clamp(8px, 2.4vmin, 18px);
   border: 1px solid var(--practice-line);
   border-radius: 10px;
   background: var(--practice-tint);
@@ -138,18 +159,23 @@
 
 .sight-reading-result dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; }
 .sight-reading-result dt,
-.sight-reading-result small,
-.sight-reading-next-message { color: var(--practice-muted); font-size: .8rem; }
-.sight-reading-result dd { margin: 0; font-weight: 700; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-.sight-reading-result summary { width: fit-content; min-height: 44px; padding-block: 10px; color: var(--practice-teal); cursor: pointer; font-size: .9rem; }
-.sight-reading-result ul { margin: 0 0 4px; padding-inline-start: 24px; font-size: .87rem; }
+.sight-reading-result small { color: var(--practice-muted); font-size: .8em; }
+.sight-reading-result dd { margin: 0; font-weight: 700; font-size: 1.3em; font-variant-numeric: tabular-nums; }
+.sight-reading-review { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; color: var(--practice-muted); font-size: .86em; }
+.sight-reading-review [role="group"] { display: flex; gap: 4px; }
+.sight-reading-review button { padding-inline: 7px; }
+.sight-reading-result .sight-reading-primary { width: 100%; }
 
-@media (max-width: 560px) {
-  .sight-reading-fields { grid-template-columns: 1fr; }
-  .sight-reading-options { grid-template-columns: 1fr; }
+@media (pointer: coarse), (max-height: 420px) {
+  .sight-reading .sight-reading-shortcuts { display: none; }
 }
 
 @media (max-width: 400px) {
-  .sight-reading-degrees { grid-template-columns: repeat(4, minmax(44px, 1fr)); }
-  .sight-reading-degrees button { min-height: 48px; }
+  .sight-reading-options label { gap: 6px; padding-inline: 7px; }
+  .sight-reading-degrees { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-height: 360px) {
+  .sight-reading-options small { display: none; }
+  .sight-reading-degrees { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }

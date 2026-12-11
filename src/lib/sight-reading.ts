@@ -5,11 +5,7 @@ export const SIGHT_READING_KEYS = {
   minor: ['Am', 'Em', 'Bm', 'F#m', 'C#m', 'G#m', 'D#m', 'A#m', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm', 'Abm'],
 }
 
-export const SIGHT_READING_RANGES = {
-  fifth: { low: 0, high: 4, label: '主音到上方五度' },
-  octave: { low: 0, high: 7, label: '主音到高八度' },
-  wide: { low: -3, high: 9, label: '下方属音到高八度上方三度' },
-}
+export const SIGHT_READING_LEDGER_LINES = [0, 1, 2, 3] as const
 
 const CONTOURS = {
   scale: [[0, 1, 2, 3, 4, 3, 2], [0, 1, 2, 1, 0, -1, -2]],
@@ -21,12 +17,12 @@ type Contour = keyof typeof CONTOURS
 
 export type SightReadingSettings = {
   key: string
-  range: keyof typeof SIGHT_READING_RANGES
+  ledgerLines: (typeof SIGHT_READING_LEDGER_LINES)[number]
   complexRhythm: boolean
   accidentals: boolean
 }
 export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
-  key: 'C', range: 'octave', complexRhythm: false, accidentals: false,
+  key: 'C', ledgerLines: 1, complexRhythm: false, accidentals: false,
 }
 
 export type AnswerAccidental = '' | '#' | 'b'
@@ -55,11 +51,19 @@ function pitchInfo(step: number, minor: boolean) {
   return { degree: mod(relativeMajorStep, 7) + 1, suffix: (octave < 0 ? 'd' : 'e').repeat(Math.abs(octave)) }
 }
 
-function keyInTreble(key: string, low: number, high: number, minor: boolean) {
+function trebleRange(key: string, ledgerLines: number, minor: boolean) {
   const pitch = m3nPitch(minor ? '6' : '1', key)
-  const centre = pitch.oct * 7 + 'cdefgab'.indexOf(pitch.pname) + (low + high) / 2
-  const octave = 4 + Math.round((4 * 7 + 5 - centre) / 7)
-  return octave === 4 ? key : `${key}${octave}`
+  const tonic = pitch.oct * 7 + 'cdefgab'.indexOf(pitch.pname)
+  const bottomLine = 4 * 7 + 2 // E4
+  const topLine = 5 * 7 + 3 // F5
+  const center = (bottomLine + topLine) / 2
+  const octaveShift = Math.round((center - tonic) / 7)
+  const reference = tonic + 7 * octaveShift
+  return {
+    key: octaveShift ? `${key}${4 + octaveShift}` : key,
+    low: bottomLine - 2 * ledgerLines - reference,
+    high: topLine + 2 * ledgerLines - reference,
+  }
 }
 
 function chooseMelody(count: number, contour: Contour, low: number, high: number, previous: number, random: () => number, tonic?: number) {
@@ -114,8 +118,7 @@ function chooseAlteration(melody: number[][], key: string, minor: boolean, rando
 
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
   const minor = parseKey(settings.key).mode === 'm'
-  const { low, high } = SIGHT_READING_RANGES[settings.range]
-  const key = keyInTreble(settings.key, low, high, minor)
+  const { key, low, high } = trebleRange(settings.key, settings.ledgerLines, minor)
   const enrichedMeasure = settings.complexRhythm ? Math.floor(random() * 3) : -1
   const rhythms = Array.from({ length: 4 }, (_, index) => {
     if (index === 3) return '* * * *'
@@ -129,7 +132,8 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
     const count = rhythm.split('*').length - 1
     const contour = remainingPatterns.splice(Math.floor(random() * remainingPatterns.length), 1)[0]!
     if (index === 3) {
-      const tonic = previous >= 5 && high >= 7 ? 7 : 0
+      const nearestOctave = Math.round(previous / 7)
+      const tonic = 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), nearestOctave))
       return [...chooseMelody(count - 1, contour, low, high, previous, random, tonic), tonic]
     }
     const phrase = chooseMelody(count, contour, low, high, previous, random)
