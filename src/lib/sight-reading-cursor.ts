@@ -34,44 +34,22 @@ export function createSightReadingCursor(attacks: readonly SVGGElement[]) {
   band.classList.add('sight-reading-note-band')
   line.classList.add('sight-reading-time-cursor')
   let active = -1
-  function show(index: number, fraction: number) {
-    const { measure, left, right, y, height } = windows[index]!
-    if (active !== index) {
-      active = index
-      for (const [name, value] of Object.entries({ x: left, y, width: right - left, height })) band.setAttribute(name, String(value))
-      line.setAttribute('y1', String(y))
-      line.setAttribute('y2', String(y + height))
-      if (band.parentNode !== measure) {
-        measure.prepend(band)
-        measure.append(line)
-      }
-    }
-    const x = String(left + (right - left) * fraction)
-    line.setAttribute('x1', x)
-    line.setAttribute('x2', x)
-  }
   return {
-    show,
-    waitForStart(onStart: () => void) {
-      show(0, 0)
-      const target = band.cloneNode(false) as SVGRectElement
-      target.setAttribute('class', 'sight-reading-start-note')
-      target.setAttribute('role', 'button')
-      target.setAttribute('tabindex', '0')
-      target.setAttribute('aria-label', '从第一个音符开始')
-      const start = () => {
-        if (!target.isConnected) return
-        target.remove()
-        onStart()
+    show(index: number, fraction: number) {
+      const { measure, left, right, y, height } = windows[index]!
+      if (active !== index) {
+        active = index
+        for (const [name, value] of Object.entries({ x: left, y, width: right - left, height })) band.setAttribute(name, String(value))
+        line.setAttribute('y1', String(y))
+        line.setAttribute('y2', String(y + height))
+        if (band.parentNode !== measure) {
+          measure.prepend(band)
+          measure.append(line)
+        }
       }
-      target.addEventListener('click', start)
-      target.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
-        event.preventDefault()
-        start()
-      })
-      windows[0]!.measure.append(target)
-      return () => target.remove()
+      const x = String(left + (right - left) * fraction)
+      line.setAttribute('x1', x)
+      line.setAttribute('x2', x)
     },
     clear() {
       active = -1

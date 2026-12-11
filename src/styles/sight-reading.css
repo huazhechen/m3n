@@ -156,7 +156,6 @@
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--practice-note-color) 45%, transparent));
 }
 .sight-reading-time-cursor { stroke: var(--practice-teal); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
-.sight-reading-start-note { fill: transparent; cursor: pointer; }
 
 .sight-reading-input { display: grid; min-width: 0; gap: 6px; }
 .sight-reading-progress { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .85em; }

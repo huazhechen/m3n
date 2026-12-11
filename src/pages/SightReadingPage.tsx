@@ -200,24 +200,22 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
 
 type ReadingCursor = ReturnType<typeof createSightReadingCursor>
 
-function ReadingStaff({ round, activeIndex, retrying, timed, onStart }: {
+function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
   round: SightReadingRound
   activeIndex: number
   retrying: boolean
   timed: boolean
-  onStart: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
+  onReady: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
 }) {
   const paper = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const [notes, setNotes] = useState<SVGGElement[]>([])
-  const [waiting, setWaiting] = useState(false)
   const score = useMemo(() => parseM3NDocument(round.source), [round.source])
 
   useEffect(() => {
     const host = paper.current!
     let active = true
-    let removeStartTarget: (() => void) | undefined
     void import('@m3n/score-renderer/staff').then(async ({ prepareStaffScoreForRows }) => {
       if (!active) return
       const render = await prepareStaffScoreForRows(score, 4, { interactive: timed, pageMargin: 8, systemCjk: true })
@@ -237,24 +235,17 @@ function ReadingStaff({ round, activeIndex, retrying, timed, onStart }: {
         return target
       })
       for (const svg of pages) {
-        if (!timed) svg.setAttribute('aria-hidden', 'true')
+        svg.setAttribute('aria-hidden', 'true')
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
       }
       host.replaceChildren(...pages)
       const cursor = timed ? createSightReadingCursor(targets) : undefined
       setNotes(targets)
       setFailed(false)
-      if (cursor) {
-        setWaiting(true)
-        removeStartTarget = cursor.waitForStart(() => {
-          for (const svg of pages) svg.setAttribute('aria-hidden', 'true')
-          setWaiting(false)
-          onStart(notes, cursor)
-        })
-      } else onStart(notes)
+      onReady(notes, cursor)
     }).catch(() => { if (active) setFailed(true) })
-    return () => { active = false; removeStartTarget?.() }
-  }, [attempt, onStart, round.answers, score, timed])
+    return () => { active = false }
+  }, [attempt, onReady, round.answers, score, timed])
 
   useEffect(() => {
     for (const [index, note] of notes.entries()) {
@@ -264,7 +255,7 @@ function ReadingStaff({ round, activeIndex, retrying, timed, onStart }: {
   }, [activeIndex, notes, retrying])
 
   return <div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
-    <div ref={paper} className="sight-reading-score" role={waiting ? 'group' : 'img'} aria-label="八小节练习谱" />
+    <div ref={paper} className="sight-reading-score" role="img" aria-label="八小节练习谱" />
     {failed
       ? <div className="sight-reading-paper-status"><span role="alert">谱面加载失败。</span>
         <button type="button" onClick={() => { setFailed(false); setAttempt(current => current + 1) }}>重试</button></div>
@@ -314,16 +305,17 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
   onNext: () => void
 }) {
   const { tempo } = settings
+  const [ready, setReady] = useState(false)
   const [startedAt, setStartedAt] = useState<number>()
   const [progress, setProgress] = useState<SightReadingProgress>({ index: 0, errors: 0, missed: [] })
-  const timing = useRef<{ clock: ReturnType<typeof startTimedSightReading>; cursor: ReadingCursor }>(undefined)
+  const timing = useRef<{ notes: readonly PerformanceNote[]; cursor: ReadingCursor; clock?: ReturnType<typeof startTimedSightReading> }>(undefined)
   const [reviewIndex, setReviewIndex] = useState(0)
   const harmonica = useMemo(() => sightReadingHarmonica(settings), [settings])
   const { notes } = harmonica
   const heading = useRef<HTMLHeadingElement>(null)
   const { answers } = round.music
   const { index, errors, missed, rejected, accepted, finishedAt } = progress
-  const locked = startedAt === undefined || finishedAt !== undefined
+  const locked = !ready || finishedAt !== undefined
   const result = useMemo(() => startedAt === undefined || finishedAt === undefined ? undefined : {
     ...scoreSightReading(answers.length, errors, finishedAt - startedAt, tempo),
     number: round.number,
@@ -334,40 +326,44 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
     heading.current?.focus({ preventScroll: true })
   }, [round.number])
 
-  const startTimer = useCallback((notes: readonly PerformanceNote[], cursor?: ReadingCursor) => {
-    const now = performance.now()
-    if (tempo !== 'free' && cursor) {
-      timing.current = { clock: startTimedSightReading(notes, tempo, now), cursor }
-      heading.current?.focus({ preventScroll: true })
-    }
-    setStartedAt(current => current ?? now)
-  }, [tempo])
+  const prepareRound = useCallback((notes: readonly PerformanceNote[], cursor?: ReadingCursor) => {
+    if (cursor) {
+      timing.current = { notes, cursor }
+      cursor.show(0, 0)
+    } else setStartedAt(performance.now())
+    setReady(true)
+  }, [])
 
   const syncTimedProgress = useCallback((now: number) => {
     const timed = timing.current
-    if (!timed) return
-    const before = timed.clock.progress
-    const current = timed.clock.advance(now)
+    if (!timed?.clock) return
+    const { clock, cursor } = timed
+    const before = clock.progress
+    const current = clock.advance(now)
     if (current !== before) setProgress(current)
-    if (current.finishedAt === undefined) timed.cursor.show(current.index, timed.clock.fraction(now))
-    else timed.cursor.clear()
+    if (current.finishedAt === undefined) cursor.show(current.index, clock.fraction(now))
+    else cursor.clear()
     return current
   }, [])
 
   useEffect(() => {
-    if (locked || tempo === 'free') return
+    if (locked || startedAt === undefined || tempo === 'free') return
     const draw = () => {
       const current = syncTimedProgress(performance.now())
       if (current && current.finishedAt === undefined) frame = requestAnimationFrame(draw)
     }
     let frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [locked, syncTimedProgress, tempo])
+  }, [locked, startedAt, syncTimedProgress, tempo])
 
   const submit = useCallback((guess: SightReadingAnswer, now = performance.now()) => {
     if (locked) return
     const timed = timing.current
-    if (timed) {
+    if (tempo !== 'free' && timed) {
+      if (!timed.clock) {
+        timed.clock = startTimedSightReading(timed.notes, tempo, now)
+        setStartedAt(now)
+      }
       const current = syncTimedProgress(now)!
       const answer = answers[current.index]
       if (!answer) return
@@ -386,7 +382,7 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       const index = current.index + 1
       return { ...current, index, rejected: undefined, finishedAt: index === answers.length ? now : undefined }
     })
-  }, [answers, locked, playNote, syncTimedProgress])
+  }, [answers, locked, playNote, syncTimedProgress, tempo])
 
   useEffect(() => {
     if (locked) return
@@ -427,13 +423,13 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
     <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index} timed={tempo !== 'free'}
-      retrying={!!rejected || !!reviewed} onStart={startTimer} />
+      retrying={!!rejected || !!reviewed} onReady={prepareRound} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
         <div className="sight-reading-progress">
           <progress aria-label="已读音符" value={index} max={answers.length} />
           <p role="status" data-incorrect={!!rejected}>
-            {tempo !== 'free' && startedAt === undefined ? '点击谱上第一个音符开始'
+            {tempo !== 'free' && startedAt === undefined ? '按孔位开始作答'
               : rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次`
               : `第 ${index + 1} 音／共 ${answers.length} 音${accepted ? ' · 已答对' : ''}`}
           </p>
