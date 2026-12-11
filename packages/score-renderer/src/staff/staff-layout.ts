@@ -27,6 +27,8 @@ export type StaffSettings = {
   /** Exact audit/control path: false retains only the original tier proposal. */
   neighboringRows?: boolean
   lineBreakMinimumNoteGap?: number
+  /** An exact row plan measured with complete measures at this width. */
+  fixedLineEnds?: readonly number[]
   spacingTiers?: readonly ScoreSpacingTier[]
   /** Hard clearance between visible lyric units, in logical score px. */
   minimumLyricGap?: number
@@ -161,8 +163,11 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         })
       }
 
-      const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, undefined, { candidatesOnly: true })
-      const proposals = planScoreTierCandidates(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false)
+      const fixed = settings.fixedLineEnds
+      const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, fixed ? projected.measures : undefined, { candidatesOnly: true })
+      if (fixed && (fixed.at(-1) !== planningGraph.measured.length || !fixed.every((end, index) =>
+        planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && row.density <= 1)))) return []
+      const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false)
       if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const members = planningGraph.measured.map(member => member.measure)
       const graphKey = `${lyricGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')

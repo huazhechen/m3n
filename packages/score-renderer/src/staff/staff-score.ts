@@ -1,10 +1,12 @@
 import type { ScoreDocument } from '@m3n/notation'
 import { DEFAULT_PREFERRED_WIDTH } from '@m3n/notation'
 import { scoreSvgFontFamilies } from '@m3n/numbered-notation'
+import { minimumScoreWidthForRows, scoreLayoutConfig, scoreTierDensityTarget, widthMaximum } from '@m3n/numbered-notation/layout'
 import { needsStaffExpansion } from './display-score.js'
 import { resolveStaffText } from './svg-text.js'
 import { createStaffLayout, prepareStaffLayout, type StaffSettings } from './staff-layout.js'
-import { createStaffMeasurementTask, type StaffMeasurementTask } from './staff-measurement-task.js'
+import { createStaffMeasurementTask, prepareStaffMeasurementTask, type StaffMeasurementTask } from './staff-measurement-task.js'
+import { prepareStaffLineGraph } from './line-layout.js'
 export { prepareStaffMeasurementTask, type StaffMeasurementTask } from './staff-measurement-task.js'
 export type { StaffSettings } from './staff-layout.js'
 
@@ -12,6 +14,22 @@ export type { StaffSettings } from './staff-layout.js'
 export async function prepareStaffScore(score: ScoreDocument, settings: StaffSettings, signal?: { throwIfAborted(): void }, task?: StaffMeasurementTask) {
   const layout = await prepareStaffLayout(score, settings, signal, task)
   return mountStaffLayout(score, settings, layout)
+}
+
+/** Fit complete measures to a fixed number of rows before continuous engraving. */
+export async function prepareStaffScoreForRows(score: ScoreDocument, rows: number,
+  settings: Pick<StaffSettings, 'pageMargin' | 'systemCjk' | 'interactive' | 'measurementPlatform'>) {
+  const task = await prepareStaffMeasurementTask(score, settings)
+  const staff = scoreLayoutConfig.staff
+  const gutter = task.document.hasBass ? staff.bassGutter : staff.singleGutter
+  const inset = 2 * (settings.pageMargin ?? 0) + gutter + staff.rightGutter
+  const spacing = staff.noteGapCandidates[0]!
+  const plan = minimumScoreWidthForRows({ minimum: staff.minimumWidth, maximum: 2 * widthMaximum, step: 1 }, rows,
+    scoreTierDensityTarget(spacing, staff.noteGapCandidates), width => prepareStaffLineGraph(task.document,
+      width - inset, Boolean(score.equalMeasures), task.measure, spacing, task.minimum, task.document.measures, { candidatesOnly: true }).candidates)
+  if (!plan) throw new Error('无法将乐谱排入指定行数。')
+  return prepareStaffScore(score, { ...settings, width: plan.width, paged: false,
+    lineBreakMinimumNoteGap: spacing, fixedLineEnds: plan.ends }, undefined, task)
 }
 
 /** Use after font preparation when the browser requires synchronous printing. */

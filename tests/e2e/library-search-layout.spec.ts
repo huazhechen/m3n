@@ -49,7 +49,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     }
     await header.getByRole('button', { name: '更多', exact: true }).click()
     const dropdown = header.locator('.tools-dropdown')
-    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '节拍器', '首调读谱', '制谱'])
+    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '节拍器', '视奏', '制谱'])
     await expect(dropdown.getByRole('link', { name: '音阶', exact: true })).toBeVisible()
     await expect(dropdown.getByRole('link', { name: '节拍器', exact: true })).toBeVisible()
     const bounds = (await dropdown.boundingBox())!

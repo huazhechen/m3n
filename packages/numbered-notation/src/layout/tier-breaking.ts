@@ -28,7 +28,15 @@ export function planScoreTierCandidates(candidates: readonly (readonly ScoreLine
   const original = originalPlan ?? planScoreTier(candidates, densityTarget)
   if (!original) return []
   if (!neighboringRows || !original.length) return [original]
-  const n = candidates.length, maximumCount = Math.min(n, original.length + 1)
+  return [original, ...planScoreCounts(candidates, densityTarget, [original.length - 1, original.length + 1])]
+}
+
+export function planScoreTierForCount(candidates: readonly (readonly ScoreLineCandidate[])[], densityTarget: number, count: number) {
+  return planScoreCounts(candidates, densityTarget, [count])[0]
+}
+
+function planScoreCounts(candidates: readonly (readonly ScoreLineCandidate[])[], densityTarget: number, requestedCounts: number[]) {
+  const n = candidates.length, maximumCount = Math.min(n, Math.max(...requestedCounts))
   const minimum = new Float64Array(n + 1).fill(Infinity), maximum = new Int32Array(n + 1).fill(-1)
   minimum[n] = maximum[n] = 0
   const rows = candidates.map(peers => peers.map(row => {
@@ -39,8 +47,8 @@ export function planScoreTierCandidates(candidates: readonly (readonly ScoreLine
     minimum[start] = Math.min(minimum[start]!, minimum[row.end]! + 1)
     maximum[start] = Math.max(maximum[start]!, maximum[row.end]! + 1)
   }
-  const counts = [original.length - 1, original.length + 1].filter(count => count > 0 && count >= minimum[0]! && count <= maximum[0]!)
-  if (!counts.length) return [original]
+  const counts = requestedCounts.filter(count => count > 0 && count >= minimum[0]! && count <= maximum[0]!)
+  if (!counts.length) return []
   const costs = Array.from({ length: maximumCount + 1 }, () => new Float64Array(n + 1).fill(Infinity))
   const next = Array.from({ length: maximumCount + 1 }, () => new Int32Array(n).fill(-1))
   costs[0]![n] = 0
@@ -53,7 +61,7 @@ export function planScoreTierCandidates(candidates: readonly (readonly ScoreLine
       }
     }
   }
-  const plans = [original]
+  const plans: number[][] = []
   for (const count of counts) if (Number.isFinite(costs[count]![0])) {
     const ends: number[] = []
     for (let start = 0, remaining = count; start < n; remaining--) { start = next[remaining]![start]!; ends.push(start) }

@@ -7,13 +7,12 @@ export const SIGHT_READING_KEYS = {
 
 export const SIGHT_READING_LEDGER_LINES = [0, 1, 2, 3] as const
 
-const CONTOURS = {
-  scale: [[0, 1, 2, 3, 4, 3, 2], [0, 1, 2, 1, 0, -1, -2]],
-  thirds: [[0, 2, 1, 3, 2, 4, 3], [0, 2, 0, 1, 3, 1, 2]],
-  fifths: [[0, 4, 3, 2, 1, 0, 1], [0, 4, 0, 1, 2, 3, 4]],
-  arpeggio: [[0, 2, 4, 2, 0, 2, 4], [0, 2, 4, 0, 4, 2, 0]],
-}
-type Contour = keyof typeof CONTOURS
+const CONTOURS = [
+  { value: 'scale', weight: 6, shapes: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 1, 0]] },
+  { value: 'thirds', weight: 3, shapes: [[0, 2, 1], [0, 2, 0], [0, 2, 1, 3], [0, 2, 1, 3, 2]] },
+  { value: 'arpeggio', weight: 2, shapes: [[0, 2, 4], [0, 2, 4, 2], [0, 2, 4, 2, 0]] },
+  { value: 'fifths', weight: 1, shapes: [[0, 4, 3], [0, 4, 0], [0, 4, 3, 2]] },
+] as const
 
 export type SightReadingSettings = {
   key: string
@@ -31,9 +30,19 @@ export type SightReadingRound = { source: string; answers: SightReadingAnswer[] 
 
 const SIMPLE_RHYTHMS = ['* * * *', '*^ * *', '* * *^']
 const COMPLEX_RHYTHMS = ['(* *) * (* *) *', '(*. (*)) * * *', '((* * * *)) * * *', '(* *) 0 * (* *)']
-const PATTERNS = Object.keys(CONTOURS) as Contour[]
+const CONNECTION_WEIGHTS = [3, 8, 4, 2, 1]
+const MEASURE_COUNT = 8
 const mod = (value: number, divisor: number) => (value % divisor + divisor) % divisor
 const pick = <T,>(choices: readonly T[], random: () => number) => choices[Math.floor(random() * choices.length)]!
+
+function weightedPick<T extends { weight: number }>(choices: readonly T[], random: () => number) {
+  let remaining = random() * choices.reduce((sum, choice) => sum + choice.weight, 0)
+  for (const choice of choices) {
+    remaining -= choice.weight
+    if (remaining < 0) return choice
+  }
+  return choices.at(-1)!
+}
 
 export function displaySightReadingPitch(value: string) {
   return value.replaceAll('#', '♯').replaceAll('b', '♭')
@@ -66,38 +75,53 @@ function trebleRange(key: string, ledgerLines: number, minor: boolean) {
   }
 }
 
-function chooseMelody(count: number, contour: Contour, low: number, high: number, previous: number, random: () => number, tonic?: number) {
-  const choices: Array<{ notes: number[]; weight: number }> = []
-  for (const shape of CONTOURS[contour]) {
-    const phrase = shape.slice(0, count)
+function connectionWeight(from: number, to: number) {
+  return CONNECTION_WEIGHTS[Math.abs(from - to)] ?? .3
+}
+
+function chooseContour(limit: number, positions: number[], previous: number, random: () => number) {
+  const contour = weightedPick(CONTOURS, random)
+  const choices: Array<{ value: number[]; weight: number }> = []
+  for (const shape of contour.shapes) {
+    if (shape.length > limit) continue
     for (const direction of [1, -1]) {
-      for (let start = low; start <= high; start++) {
-        // Root-position and reversed I, IV and V triads supply the arpeggios.
+      for (const start of positions) {
         const root = direction === 1 ? start : start - 4
-        if (contour === 'arpeggio' && ![0, 3, 4].includes(mod(root, 7))) continue
-        const notes = phrase.map(offset => start + direction * offset)
-        if (notes.some(note => note < low || note > high)) continue
-        const endingDistance = tonic === undefined ? 1 : Math.abs(notes.at(-1)! - tonic)
-        if (endingDistance === 0 || endingDistance > 4) continue
-        const distance = Math.abs(start - previous)
-        const weight = (distance === 1 ? 5 : distance <= 2 ? 4 : distance <= 4 ? 2 : 1)
-          * ([0, 2, 4].includes(mod(start, 7)) ? 2 : 1)
-          * (endingDistance === 1 ? 2 : 1)
-        choices.push({ notes, weight })
+        if (contour.value === 'arpeggio' && ![0, 3, 4].includes(mod(root, 7))) continue
+        const notes = shape.map(offset => start + direction * offset)
+        if (notes.some(note => !positions.includes(note))) continue
+        choices.push({ value: notes, weight: connectionWeight(previous, start) })
       }
     }
   }
-
-  let selected = random() * choices.reduce((sum, choice) => sum + choice.weight, 0)
-  for (const choice of choices) {
-    selected -= choice.weight
-    if (selected < 0) return choice.notes
-  }
-  return choices.at(-1)!.notes
+  return weightedPick(choices, random).value
 }
 
-function chooseAlteration(melody: number[][], key: string, minor: boolean, random: () => number) {
-  const steps = melody.flat()
+function generateMelody(noteCount: number, low: number, high: number, random: () => number) {
+  const positions = Array.from({ length: high - low + 1 }, (_, index) => low + index)
+  const melody = [pick([0, 2, 4].filter(step => positions.includes(step)), random)]
+  // Plan the stream before assigning bar lines, so a contour can start on any note.
+  const contourStart = 1 + Math.floor(random() * (noteCount - 5))
+  const endingStart = noteCount - 2
+  while (melody.length < endingStart) {
+    const index = melody.length
+    const previous = melody.at(-1)!
+    const limit = (index < contourStart ? contourStart : endingStart) - index
+    if (limit >= 3 && (index === contourStart || random() < .24)) {
+      melody.push(...chooseContour(limit, positions, previous, random))
+    } else {
+      melody.push(weightedPick(positions.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value)
+    }
+  }
+  const previous = melody.at(-1)!
+  const nearestOctave = Math.round(previous / 7)
+  const tonic = 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), nearestOctave))
+  const approach = [tonic - 1, tonic + 1, tonic - 3, tonic + 4].filter(step => positions.includes(step))
+  melody.push(weightedPick(approach.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value, tonic)
+  return melody
+}
+
+function chooseAlteration(steps: number[], key: string, minor: boolean, random: () => number) {
   // The semitone gaps from one scale step to the next, beginning at the tonic.
   const gaps = minor ? [2, 1, 2, 2, 1, 2, 2] : [2, 2, 1, 2, 2, 2, 1]
   const candidates = steps.flatMap((step, index) => {
@@ -119,35 +143,21 @@ function chooseAlteration(melody: number[][], key: string, minor: boolean, rando
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
   const minor = parseKey(settings.key).mode === 'm'
   const { key, low, high } = trebleRange(settings.key, settings.ledgerLines, minor)
-  const enrichedMeasure = settings.complexRhythm ? Math.floor(random() * 3) : -1
-  const rhythms = Array.from({ length: 4 }, (_, index) => {
-    if (index === 3) return '* * * *'
+  const enrichedMeasure = settings.complexRhythm ? Math.floor(random() * (MEASURE_COUNT - 1)) : -1
+  const rhythms = Array.from({ length: MEASURE_COUNT }, (_, index) => {
+    if (index === MEASURE_COUNT - 1) return '* * * *'
     const complex = settings.complexRhythm && (index === enrichedMeasure || random() < .55)
     return pick(complex ? COMPLEX_RHYTHMS : SIMPLE_RHYTHMS, random)
   })
 
-  const remainingPatterns = [...PATTERNS]
-  let previous = pick([0, 2, 4], random)
-  const melody = rhythms.map((rhythm, index) => {
-    const count = rhythm.split('*').length - 1
-    const contour = remainingPatterns.splice(Math.floor(random() * remainingPatterns.length), 1)[0]!
-    if (index === 3) {
-      const nearestOctave = Math.round(previous / 7)
-      const tonic = 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), nearestOctave))
-      return [...chooseMelody(count - 1, contour, low, high, previous, random, tonic), tonic]
-    }
-    const phrase = chooseMelody(count, contour, low, high, previous, random)
-    previous = phrase.at(-1)!
-    return phrase
-  })
-
+  const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
+  const melody = generateMelody(noteCount, low, high, random)
   const altered = settings.accidentals ? chooseAlteration(melody, key, minor, random) : undefined
   const answers: SightReadingAnswer[] = []
-  const measures = rhythms.map((rhythm, index) => {
-    const positions = melody[index]!.values()
+  const measures = rhythms.map(rhythm => {
     let changedStep: number | undefined
     return rhythm.replaceAll('*', () => {
-      const step = positions.next().value!
+      const step = melody[answers.length]!
       const { degree, suffix } = pitchInfo(step, minor)
       const accidental = altered?.index === answers.length ? altered.accidental : ''
       answers.push({ degree, accidental })

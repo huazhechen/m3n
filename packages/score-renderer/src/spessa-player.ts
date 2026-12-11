@@ -26,6 +26,44 @@ async function preparePlaybackBank(tone: PlaybackTone) {
   return tone === 'piano' ? preparePianoVelocity(bank) : bank
 }
 
+async function preparePlaybackSynth(context: AudioContext, tone: PlaybackTone) {
+  const bank = await preparePlaybackBank(tone)
+  await Promise.all([context.audioWorklet.addModule(processorUrl), context.audioWorklet.addModule(limiterUrl)])
+  const synth = new WorkletSynthesizer(context)
+  try {
+    const output = createPlaybackOutput(context, tone)
+    synth.connect(output.input)
+    await synth.soundBankManager.addSoundBank(bank, tone)
+    await synth.isReady
+    return { synth, output }
+  } catch (error) {
+    synth.destroy()
+    throw error
+  }
+}
+
+/** Play single notes through the same sampled banks and output chain as scores. */
+export async function createNotePlayback(context: AudioContext, tone: PlaybackTone) {
+  const { synth } = await preparePlaybackSynth(context, tone)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let activeNote: number | undefined
+  const stop = () => {
+    clearTimeout(timer)
+    if (activeNote !== undefined) synth.noteOff(0, activeNote)
+    activeNote = undefined
+  }
+  return {
+    play(note: number) {
+      stop()
+      activeNote = note
+      synth.noteOn(0, note, DEFAULT_PLAYBACK_VELOCITY)
+      timer = setTimeout(stop, 240)
+    },
+    stop,
+    destroy() { stop(); synth.destroy() },
+  }
+}
+
 export class SpessaPlayer {
   private animationFrame = 0
   private readonly context: AudioContext
@@ -85,13 +123,9 @@ export class SpessaPlayer {
     let synth: WorkletSynthesizer | undefined
     let sequencer: Sequencer | undefined
     try {
-      const soundBank = await preparePlaybackBank(tone)
-      await Promise.all([context.audioWorklet.addModule(processorUrl), context.audioWorklet.addModule(limiterUrl)])
-      synth = new WorkletSynthesizer(context)
-      const output = createPlaybackOutput(context, tone)
-      synth.connect(output.input)
-      await synth.soundBankManager.addSoundBank(soundBank, tone)
-      await synth.isReady
+      const playback = await preparePlaybackSynth(context, tone)
+      synth = playback.synth
+      const { output } = playback
       const parsedSequence = BasicMIDI.fromArrayBuffer(midi)
       const rhythmBeats = extractUnpitchedBeats(parsedSequence)
       sequencer = new Sequencer(synth, { skipToFirstNoteOn: false })

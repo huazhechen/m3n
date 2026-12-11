@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { planScoreTier, planScoreTierCandidates } from './tier-breaking.js'
+import { minimumScoreWidthForRows } from './width-search.mjs'
 import { prepareScorePagination } from './pagination.js'
 import { scoreVerticalSpacing } from './policy.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -9,6 +10,14 @@ it('retains sparse rows in every tier without exemptions', () => {
   const graph = [[{end: 1, density: .6}], [{end: 2, density: .1}]]
   expect(planScoreTier(graph, 2/3)).toEqual([1, 2])
   expect(planScoreTier(graph, .5)).toEqual([1, 2])
+})
+
+it('finds the smallest whole-pixel width for an exact row count without overflow', () => {
+  const candidates = (width: number) => [[{ end: 1, density: 320 / width }, { end: 2, density: 378 / width }],
+    [{ end: 2, density: 220 / width }, { end: 3, density: 345 / width }], [{ end: 3, density: 330 / width }]]
+  expect(minimumScoreWidthForRows({ minimum: 320, maximum: 540, step: 1 }, 2, .67, candidates))
+    .toEqual({ width: 345, ends: [1, 3] })
+  expect(minimumScoreWidthForRows({ minimum: 320, maximum: 344, step: 1 }, 2, .67, candidates)).toBeUndefined()
 })
 it('prefers balanced pairs over a dense row followed by one sparse terminal bar', () => {
   const graph = [[{end:2,density:.565},{end:3,density:.846}],[],[{end:4,density:.549}],[{end:4,density:.242}]]

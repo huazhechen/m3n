@@ -4,6 +4,8 @@ import { exactScoreWidthPolicy } from './width-candidate-policy.js'
 export { exactScoreWidthPolicy }
 import { scoreNumberedFontCost, scorePageCost } from './quality.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
+import type { ScoreLineCandidate } from './line-breaking.js'
+import { planScoreTierForCount } from './tier-breaking.js'
 
 import { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
 export { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
@@ -33,6 +35,17 @@ export type PreparedWidthCandidate = {
 }
 export type PrepareWidthCandidate = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<PreparedWidthCandidate>
 export type ScoreWidthRange = Readonly<{ minimum: number; maximum: number; step: number }>
+
+/** Find the first width that can engrave every row without overflow. */
+export function minimumScoreWidthForRows(range: ScoreWidthRange, rowCount: number, densityTarget: number,
+  candidatesAt: (width: number) => readonly (readonly ScoreLineCandidate[])[]) {
+  for (let width = range.minimum; width <= range.maximum; width += range.step) {
+    const candidates = candidatesAt(width).map(rows => rows.filter(row => row.density <= 1))
+    const ends = planScoreTierForCount(candidates, densityTarget, rowCount)
+    if (ends) return { width, ends }
+  }
+}
+
 export type WidthSearchOptions = {
   widthRange?: ScoreWidthRange
   pageCostWeight?: number

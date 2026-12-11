@@ -1,5 +1,6 @@
 import { analyzeM3N, m3nPitch, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
+import { SIGHT_READING_HOLE_GROUPS, sightReadingHarmonicaNotes } from './harmonica-sight-reading'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LEDGER_LINES,
   generateSightReadingRound, scoreSightReading, type SightReadingSettings,
@@ -13,19 +14,36 @@ function staffPosition(token: string, key: string) {
 function motif(positions: number[]) {
   const first = positions[1]! - positions[0]!
   const second = positions[2]! - positions[1]!
-  if (Math.abs(first) === 1) return 'scale'
-  if (Math.abs(first) === 4) return 'fifths'
-  return first === second ? 'arpeggio' : 'thirds'
+  if (Math.abs(first) === 1 && first === second) return 'scale'
+  if (Math.abs(first) === 4 && (second === -first || second === -Math.sign(first))) return 'fifths'
+  if (Math.abs(first) === 2 && first === second) return 'arpeggio'
+  if (Math.abs(first) === 2 && (second === -first || second === -Math.sign(first))) return 'thirds'
 }
 
 describe('sight-reading exercises', () => {
-  it('engraves four complete measures with all four motifs, a tonic ending, and aligned answers', () => {
+  it('offers every scale degree in two groups of four real holes, including relative minor', () => {
+    expect(SIGHT_READING_HOLE_GROUPS.flat()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    for (const [index, key] of SIGHT_READING_KEYS.major.entries()) {
+      const notes = sightReadingHarmonicaNotes(key)
+      expect(notes).toEqual(sightReadingHarmonicaNotes(SIGHT_READING_KEYS.minor[index]!))
+      expect([...new Set(notes.map(note => note.degree))].sort()).toEqual([1, 2, 3, 4, 5, 6, 7])
+      expect(Math.max(...notes.map(note => note.hole))).toBe(8)
+    }
+    const c = sightReadingHarmonicaNotes('C')
+    expect(c.find(note => note.hole === 1 && note.breath === 'blow')).toMatchObject({ degree: 1, midi: 60, pressed: false })
+    expect(c.some(note => note.midi === 61)).toBe(false)
+  })
+
+  it('keeps eight complete measures, weighted motifs across bar lines, and aligned answers', () => {
     let seed = 2048
     const random = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed / 2 ** 32
     }
     const bounds = new Map<number, { low: number; high: number }>()
+    const patterns = { scale: 0, thirds: 0, fifths: 0, arpeggio: 0 }
+    let crossingBarlines = 0
+    let variedRounds = 0
     const take = (key: string, ledgerLines: SightReadingSettings['ledgerLines'], advanced: boolean) => {
       const round = generateSightReadingRound({
         ...DEFAULT_SIGHT_READING_SETTINGS, key, ledgerLines, complexRhythm: advanced, accidentals: advanced,
@@ -33,7 +51,7 @@ describe('sight-reading exercises', () => {
       const { score, diagnostics } = analyzeM3N(round.source)
       const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
       expect(diagnostics).toEqual([])
-      expect(measures.map(measure => measure.events.reduce((sum, event) => sum + event.beats, 0))).toEqual([4, 4, 4, 4])
+      expect(measures.map(measure => measure.events.reduce((sum, event) => sum + event.beats, 0))).toEqual(Array(8).fill(4))
       const tonicDegree = key.endsWith('m') ? '6' : '1'
       // The treble staff runs from E4 (30) to F5 (38), with two diatonic steps per ledger line.
       const low = 30 - 2 * ledgerLines
@@ -46,7 +64,18 @@ describe('sight-reading exercises', () => {
       expect(highest).toBeLessThanOrEqual(high)
       const covered = bounds.get(ledgerLines) ?? { low: Infinity, high: -Infinity }
       bounds.set(ledgerLines, { low: Math.min(covered.low, lowest), high: Math.max(covered.high, highest) })
-      expect(positions.map(motif).sort()).toEqual(['arpeggio', 'fifths', 'scale', 'thirds'])
+      const melody = positions.flat()
+      const barlines = positions.slice(0, -1).map((_, index) => positions.slice(0, index + 1).flat().length)
+      const roundPatterns = new Set<string>()
+      for (let index = 0; index < melody.length - 2; index++) {
+        const pattern = motif(melody.slice(index, index + 3))
+        if (!pattern) continue
+        patterns[pattern]++
+        roundPatterns.add(pattern)
+        if (barlines.some(barline => index < barline && barline <= index + 2)) crossingBarlines++
+      }
+      expect(roundPatterns.size).toBeGreaterThan(0)
+      if (roundPatterns.size < 4) variedRounds++
       expect(round.answers.at(-1)).toEqual({ degree: Number(tonicDegree), accidental: '' })
       const notes = notesByMeasure.flat()
       expect(notes.some(event => event.beats < 1)).toBe(advanced)
@@ -73,6 +102,10 @@ describe('sight-reading exercises', () => {
     expect(bounds.get(1)).toEqual({ low: 28, high: 40 })
     expect(bounds.get(2)).toEqual({ low: 26, high: 42 })
     expect(bounds.get(3)).toEqual({ low: 24, high: 44 })
+    expect(Object.values(patterns).every(count => count > 0)).toBe(true)
+    expect(patterns.scale).toBeGreaterThan(patterns.fifths)
+    expect(crossingBarlines).toBeGreaterThan(0)
+    expect(variedRounds).toBeGreaterThan(0)
   })
 
   it('prioritizes accuracy and caps the speed contribution', () => {
