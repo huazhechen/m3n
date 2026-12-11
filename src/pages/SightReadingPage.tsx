@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { compileScorePerformance, parseM3NDocument, type PerformanceNote } from '@m3n/notation'
 import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
@@ -86,52 +86,67 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
     if (key) onChange({ ...settings, key })
   }
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
-    <p>每轮八小节，点口琴图上的对应音高作答。</p>
     <div className="sight-reading-fields">
-      {hasModal ? <div className="sight-reading-key-field">
-        <span>调</span>
-        <button type="button" className="sight-reading-key-button" aria-label={`选择调性，当前 ${keyName}`} aria-haspopup="dialog"
+      <ReadingSettingField label="调式" dialog={hasModal && <KeySelectionDialog dialogRef={keyDialog} selectedKey={keyIndex} onSelect={chooseKey} />}>
+        {hasModal ? <button type="button" aria-label={`调式，当前 ${keyName}`} aria-haspopup="dialog"
           onClick={() => openKeySelectionDialog(keyDialog.current)}>{keyName}</button>
-        <KeySelectionDialog dialogRef={keyDialog} selectedKey={keyIndex} onSelect={chooseKey} />
-      </div> : <label>调
-        <select value={keyIndex} onChange={event => chooseKey(Number(event.target.value))}>
-          {TRANSPOSE_KEYS.map((name, index) => <option value={index} key={name}>{name}</option>)}
+          : <select value={keyIndex} onChange={event => chooseKey(Number(event.target.value))}>
+            {TRANSPOSE_KEYS.map((name, index) => <option value={index} key={name}>{name}</option>)}
+          </select>}
+      </ReadingSettingField>
+      <ReadingSettingField label="读谱">
+        <select value={labelMode} onChange={event => onLabelChange(event.target.value === 'fixed' ? 'fixed' : 'movable')}>
+          <option value="movable">首调</option>
+          <option value="fixed">固定调</option>
         </select>
-      </label>}
-      <label>孔位
+      </ReadingSettingField>
+      <ReadingSettingField label="孔位">
         <select value={settings.lastHole} onChange={event => onChange({ ...settings, lastHole: SIGHT_READING_LAST_HOLES[event.target.selectedIndex]! })}>
-          {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>1–{hole} 孔</option>)}
+          {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>1–{hole}</option>)}
         </select>
-      </label>
-      <label>音色
+      </ReadingSettingField>
+      <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => onChange({ ...settings, rhythms })} />
+      <ReadingSettingField label="速度">
+        <select value={settings.tempo} onChange={event => onChange({ ...settings, tempo: SIGHT_READING_TEMPOS[event.target.selectedIndex]! })}>
+          {SIGHT_READING_TEMPOS.map(tempo => <option key={tempo} value={tempo}>{tempo === 'free' ? '自由' : `${tempo} BPM`}</option>)}
+        </select>
+      </ReadingSettingField>
+      <ReadingSettingField label="音色">
         <select value={tone} onChange={event => onToneChange(PLAYBACK_TONES[event.target.selectedIndex]!.value)}>
           {PLAYBACK_TONES.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
         </select>
-      </label>
-      <label>读谱方式
-        <select value={labelMode} onChange={event => onLabelChange(event.target.value === 'fixed' ? 'fixed' : 'movable')}>
-          <option value="movable">首调 1–7</option>
-          <option value="fixed">固定调 C–B</option>
-        </select>
-      </label>
+      </ReadingSettingField>
     </div>
-    <RhythmSettings selected={settings} hasModal={hasModal} onConfirm={draft => onChange({ ...settings, ...draft })} />
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
 }
 
-type RhythmOptions = Pick<SightReadingSettings, 'rhythms' | 'tempo'>
+function ReadingSettingField({ label, children, dialog, fallbackOpen }: {
+  label: string
+  children: ReactNode
+  dialog?: ReactNode
+  fallbackOpen?: boolean
+}) {
+  const Field = dialog ? 'div' : 'label'
+  return <Field className="sight-reading-field" data-fallback-open={fallbackOpen || undefined}>
+    <span>{label}</span>
+    <span className="sight-reading-setting-value">{children}</span>
+    {dialog}
+  </Field>
+}
 
 function RhythmSettings({ selected, hasModal, onConfirm }: {
-  selected: RhythmOptions
+  selected: SightReadingSettings['rhythms']
   hasModal: boolean
-  onConfirm: (settings: RhythmOptions) => void
+  onConfirm: (rhythms: SightReadingSettings['rhythms']) => void
 }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState(selected)
   const [fallbackOpen, setFallbackOpen] = useState(false)
+  const selectedOptions = SIGHT_READING_RHYTHMS.filter(option => selected.includes(option.value))
+  const description = ['四分音符', ...selectedOptions.map(option => option.label)].join('、')
   useEffect(() => {
     if (fallbackOpen) dialog.current?.querySelector('input')?.focus()
   }, [fallbackOpen])
@@ -149,43 +164,38 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
     }
   }
 
-  return <div className="sight-reading-rhythm" data-fallback-open={fallbackOpen || undefined}>
-    <button type="button" className="sight-reading-rhythm-button" ref={trigger} aria-haspopup="dialog" aria-controls={id} onClick={open}>
-      复杂节奏 <small>{selected.rhythms.length ? `已选 ${selected.rhythms.length} 项` : '仅四分音符'}
-        {selected.tempo !== 'free' && ` · ${selected.tempo} BPM`}</small>
-    </button>
+  return <ReadingSettingField label="节奏" fallbackOpen={fallbackOpen} dialog={
     <dialog ref={dialog} id={id} className="sight-reading-rhythm-dialog" role="dialog" aria-labelledby={`${id}-title`}
       open={fallbackOpen || undefined} aria-modal={fallbackOpen || undefined} onKeyDown={event => {
         if (!fallbackOpen) return
         if (event.key === 'Escape') { event.preventDefault(); close(); return }
         if (event.key !== 'Tab') return
-        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, select, button'))
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button'))
         const edge = event.shiftKey ? controls[0] : controls.at(-1)
         if (event.target !== edge) return
         event.preventDefault()
         const next = event.shiftKey ? controls.at(-1) : controls[0]
         next?.focus()
       }}>
-      <h2 id={`${id}-title`}>复杂节奏</h2>
+      <h2 id={`${id}-title`}>节奏</h2>
       <div className="sight-reading-rhythm-options">
         {SIGHT_READING_RHYTHMS.map(({ value, label }) => <label key={value}>
-          <input type="checkbox" checked={draft.rhythms.includes(value)} onChange={event => {
-            setDraft({ ...draft, rhythms: event.target.checked ? [...draft.rhythms, value] : draft.rhythms.filter(rhythm => rhythm !== value) })
+          <input type="checkbox" checked={draft.includes(value)} onChange={event => {
+            setDraft(event.target.checked ? [...draft, value] : draft.filter(rhythm => rhythm !== value))
           }} />
           {label}
         </label>)}
       </div>
-      <label className="sight-reading-tempo">速度
-        <select value={draft.tempo} onChange={event => setDraft({ ...draft, tempo: SIGHT_READING_TEMPOS[event.target.selectedIndex]! })}>
-          {SIGHT_READING_TEMPOS.map(tempo => <option key={tempo} value={tempo}>{tempo === 'free' ? '自由' : `${tempo} BPM`}</option>)}
-        </select>
-      </label>
       <div className="sight-reading-rhythm-actions">
         <button type="button" onClick={close}>取消</button>
         <button type="button" className="sight-reading-primary" onClick={() => { onConfirm(draft); close() }}>确认</button>
       </div>
     </dialog>
-  </div>
+  }>
+    <button type="button" ref={trigger} aria-label={`节奏，${description}`} title={description} aria-haspopup="dialog" aria-controls={id} onClick={open}>
+      {['4', ...selectedOptions.map(option => option.shortLabel)].join('+')}
+    </button>
+  </ReadingSettingField>
 }
 
 type ReadingCursor = ReturnType<typeof createSightReadingCursor>

@@ -32,33 +32,47 @@
 }
 
 .sight-reading-session { height: 100%; max-height: 640px; }
+.sight-reading:not(.sight-reading-session) { width: min(100%, 520px); }
 
 .sight-reading h2 { margin: 0; font-size: 1.1em; }
 .sight-reading p { margin: 0; }
 .sight-reading :focus-visible { outline: 2px solid var(--practice-teal); outline-offset: 3px; }
 .sight-reading-settings { display: grid; gap: var(--practice-gap); }
-.sight-reading-settings > p { color: var(--practice-muted); }
 .sight-reading-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap); }
-.sight-reading-fields label, .sight-reading-key-field { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
-
-.sight-reading-fields select,
-.sight-reading-tempo select,
-.sight-reading .sight-reading-key-button {
+.sight-reading-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--practice-gap); font-weight: 600; }
+.sight-reading-setting-value { position: relative; min-width: 0; }
+.sight-reading-setting-value::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 4px);
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--practice-muted);
+  border-bottom: 1.5px solid var(--practice-muted);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.sight-reading .sight-reading-setting-value > :is(button, select) {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
   min-width: 0;
-  min-height: 46px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 5px 24px 5px 9px;
   border: 1px solid var(--practice-line);
   border-radius: 8px;
-  color: inherit;
+  color: var(--practice-ink);
   background: #fbfcfa;
-  font: inherit;
+  font: 400 16px / 1.35 system-ui, sans-serif;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
-
-.sight-reading-fields select, .sight-reading-tempo select { font-size: 16px; }
-.sight-reading .sight-reading-key-button { font-size: 16px; text-align: start; }
-
-.sight-reading-rhythm-button { display: inline-flex; gap: 10px; align-items: center; }
-.sight-reading-rhythm-button small { color: var(--practice-muted); font-weight: 400; }
+.sight-reading .sight-reading-setting-value > :is(button, select):hover { border-color: var(--practice-teal); }
 .sight-reading-rhythm-dialog {
   position: fixed;
   inset: 0;
@@ -74,8 +88,8 @@
 }
 .sight-reading-rhythm-dialog:not([open]) { display: none; }
 .sight-reading-rhythm-dialog::backdrop { background: rgb(0 0 0 / 35%); }
-.sight-reading-rhythm[data-fallback-open]::before { content: ''; position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / 35%); }
-.sight-reading-rhythm[data-fallback-open] .sight-reading-rhythm-dialog { z-index: 101; }
+.sight-reading-field[data-fallback-open]::before { content: ''; position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / 35%); }
+.sight-reading-field[data-fallback-open] .sight-reading-rhythm-dialog { z-index: 101; }
 .sight-reading-rhythm-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -93,8 +107,6 @@
   cursor: pointer;
 }
 .sight-reading-rhythm-options input { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
-.sight-reading-tempo { display: flex; align-items: center; gap: 10px; margin-bottom: var(--practice-gap); font-weight: 600; }
-.sight-reading-tempo select { flex: 1; min-height: 42px; padding-block: 4px; font-weight: 400; }
 .sight-reading-rhythm-actions { display: flex; justify-content: flex-end; gap: var(--practice-gap); }
 .sight-reading .sight-reading-rhythm-actions .sight-reading-primary { min-width: 84px; }
 
@@ -218,10 +230,6 @@
   .sight-reading .sight-reading-shortcuts { display: none; }
 }
 
-@media (min-width: 480px) {
-  .sight-reading-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
 @media (max-width: 400px) {
   .sight-reading-harmonica { --hole-gap: 2px; padding-inline: 3px; }
 }
@@ -242,14 +250,12 @@
 
 @media (min-width: 540px) and (max-height: 280px) {
   .sight-reading-page .top-nav { --ui-control-size: 34px; }
-  .sight-reading-settings > p { display: none; }
-  .sight-reading-fields select, .sight-reading .sight-reading-key-button, .sight-reading button { min-height: 36px; }
-  .sight-reading-fields select, .sight-reading .sight-reading-key-button { padding-block: 4px; }
+  .sight-reading .sight-reading-setting-value > :is(button, select), .sight-reading button { min-height: 36px; }
   .sight-reading-rhythm-dialog { width: min(480px, calc(100% - 24px)); }
-  .sight-reading-rhythm-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
-  .sight-reading-rhythm-dialog h2, .sight-reading-rhythm-options { grid-column: 1 / -1; }
   .sight-reading-rhythm-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .sight-reading-tempo { margin-bottom: 0; }
-  .sight-reading-tempo select { min-height: 36px; }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }
+  .sight-reading-result { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 6px; line-height: 1.25; }
+  .sight-reading-result h2, .sight-reading-result dl, .sight-reading-review p { grid-column: 1 / -1; }
+  .sight-reading-review { display: contents; }
+  .sight-reading-result .sight-reading-primary { grid-column: 2; min-width: 0; }
 }

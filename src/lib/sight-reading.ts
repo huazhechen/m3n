@@ -8,12 +8,12 @@ export const SIGHT_READING_TEMPOS = ['free', 30, 60, 90] as const
 const practiceActions = harmonicaLayout()
 
 export const SIGHT_READING_RHYTHMS = [
-  { value: 'eighth', label: '八分音符', patterns: ['(* *) * (* *) *', '* (* *) * (* *)'] },
-  { value: 'sixteenth', label: '十六分音符', patterns: ['((* * * *)) * * *', '* * ((* * * *)) *'] },
-  { value: 'dotted', label: '附点', patterns: ['*. *. *', '*^. *', '* *^.'] },
-  { value: 'triplet', label: '三连音', patterns: ['([* * *:2]) * * *', '* * ([* * *:2]) *'] },
-  { value: 'syncopation', label: '切分', patterns: ['(*) * (*) * *', '* * (*) * (*)'] },
-  { value: 'tie', label: '跨拍（同音连线）', patterns: ['* *~ = *'] },
+  { value: 'eighth', label: '八分音符', shortLabel: '8', patterns: ['(* *) * (* *) *', '* (* *) * (* *)'] },
+  { value: 'sixteenth', label: '十六分音符', shortLabel: '16', patterns: ['((* * * *)) * * *', '* * ((* * * *)) *'] },
+  { value: 'dotted', label: '附点', shortLabel: '附点', patterns: ['*. *. *', '*^. *', '* *^.'] },
+  { value: 'triplet', label: '三连音', shortLabel: '三连', patterns: ['([* * *:2]) * * *', '* * ([* * *:2]) *'] },
+  { value: 'syncopation', label: '切分', shortLabel: '切分', patterns: ['(*) * (*) * *', '* * (*) * (*)'] },
+  { value: 'tie', label: '跨拍（同音连线）', shortLabel: '跨拍', patterns: ['* *~ = *'] },
 ] as const
 
 const CONTOURS = [
@@ -30,7 +30,7 @@ export type SightReadingSettings = {
   tempo: (typeof SIGHT_READING_TEMPOS)[number]
 }
 export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
-  key: 'C', lastHole: 4, rhythms: [], tempo: 'free',
+  key: 'C', lastHole: 4, rhythms: ['eighth'], tempo: 'free',
 }
 
 export type SightReadingAnswer = { degree: number; midi: number; name: string; octave: number; movableOctave: number }
