@@ -71,13 +71,9 @@ test('sounds the selected instrument and swaps the eight-hole diagram for result
   const logicalWidth = await staff.getAttribute('width')
   await page.setViewportSize({ width: 320, height: 420 })
   await expectFits(page, answerButton(7))
-  await expect(paper.locator('g.system')).toHaveCount(2)
+  await expect(paper.locator('g.system')).toHaveCount(4)
   await expect(staff).toHaveAttribute('width', logicalWidth!)
-  const occupiedWidth = await staff.evaluate(svg => {
-    const viewport = (svg as SVGSVGElement).viewBox.baseVal
-    return viewport.width * (svg as SVGSVGElement).getScreenCTM()!.a
-  })
-  expect(occupiedWidth).toBeGreaterThan(240)
+  await expectStaffFit(staff)
 
   const firstNote = await paper.locator('.sight-reading-current').getAttribute('id')
   const mistaken = round.answers[0]!.degree % 7 + 1
@@ -103,9 +99,7 @@ test('sounds the selected instrument and swaps the eight-hole diagram for result
   await expect(page.getByRole('status')).toHaveText(/错音 2\/2 · 第 2 音/)
   await expect(paper.locator('.sight-reading-current')).not.toHaveAttribute('id', firstNote!)
   await page.setViewportSize({ width: 1600, height: 900 })
-  const desktopWidth = await staff.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width * (svg as SVGSVGElement).getScreenCTM()!.a)
-  expect(desktopWidth).toBeGreaterThan(710)
-  expect(desktopWidth).toBeLessThanOrEqual(720)
+  await expectStaffFit(staff)
   await expect(staff).toHaveAttribute('width', logicalWidth!)
   await page.setViewportSize({ width: 640, height: 320 })
   await expectFits(page, confirm)
@@ -134,6 +128,20 @@ test('sounds the selected instrument and swaps the eight-hole diagram for result
   await expect(page.getByRole('status').filter({ hasText: '第 2 音' })).toBeVisible()
   await expectFits(page, diagram)
 })
+
+async function expectStaffFit(staff: Locator) {
+  await expect(staff).toBeInViewport({ ratio: 1 })
+  const fit = await staff.evaluate(element => {
+    const svg = element as SVGSVGElement
+    const box = svg.getBoundingClientRect()
+    const viewport = svg.viewBox.baseVal
+    const scale = svg.getScreenCTM()!.a
+    return { scale, maximumScale: Math.min(box.width / viewport.width, box.height / viewport.height), width: viewport.width * scale }
+  })
+  expect(fit.scale).toBeGreaterThan(0)
+  expect(fit.scale).toBeCloseTo(fit.maximumScale, 4)
+  expect(fit.width).toBeLessThanOrEqual(720)
+}
 
 async function expectFits(page: Page, control: Locator) {
   await expect(control).toBeInViewport({ ratio: 1 })

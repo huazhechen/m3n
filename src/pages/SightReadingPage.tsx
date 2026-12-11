@@ -142,7 +142,7 @@ function ReadingStaff({ round, activeIndex, retrying, onReady }: {
     let active = true
     void import('@m3n/score-renderer/staff').then(async ({ prepareStaffScoreForRows }) => {
       if (!active) return
-      const render = await prepareStaffScoreForRows(score, 2, { interactive: false, pageMargin: 8, systemCjk: true })
+      const render = await prepareStaffScoreForRows(score, 4, { interactive: false, pageMargin: 8, systemCjk: true })
       if (!active) return
       const pages = render(false)
       const engraved = new Map(pages.flatMap(svg => [...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note] as const)))
