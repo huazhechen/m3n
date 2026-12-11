@@ -133,7 +133,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(paper.locator('.sight-reading-retry')).toHaveCount(1)
   for (const [index, answer] of round.answers.entries()) {
     await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', attacks[index]!)
-    if (index === 1) await page.keyboard.press(String(answer.degree % 7 + 1))
+    if (index === 11) await page.keyboard.press(String(answer.degree % 7 + 1))
     await page.keyboard.press(String(answer.degree))
   }
   await expect(page.getByRole('heading', { name: '第 1 轮得分' })).toBeVisible()
@@ -141,8 +141,13 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(diagram).toHaveCount(0)
   const confirm = page.getByRole('button', { name: '下一组', exact: true })
   await expectFits(page, confirm)
+  const reviewButtons = page.getByRole('group', { name: '复盘错音' })
+  const buttonsBefore = (await reviewButtons.boundingBox())!
+  const reviewRow = (await reviewButtons.locator('..').boundingBox())!
+  expect(buttonsBefore.x + buttonsBefore.width).toBeCloseTo(reviewRow.x + reviewRow.width, 2)
   await page.getByRole('button', { name: '下一处' }).tap()
-  await expect(page.getByRole('status')).toHaveText(/错音 2\/2 · 第 2 音/)
+  await expect(page.getByRole('status')).toHaveText(/错音 2\/2 · 第 12 音/)
+  expect(await reviewButtons.boundingBox()).toEqual(buttonsBefore)
   await expect(paper.locator('.sight-reading-current')).not.toHaveAttribute('id', firstNote!)
   await page.setViewportSize({ width: 1600, height: 900 })
   await expectStaffFit(staff)

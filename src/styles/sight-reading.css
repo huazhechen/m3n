@@ -221,8 +221,9 @@
 .sight-reading-result dt,
 .sight-reading-result small { color: var(--practice-muted); font-size: .8em; }
 .sight-reading-result dd { margin: 0; font-weight: 700; font-size: 1.3em; font-variant-numeric: tabular-nums; }
-.sight-reading-review { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; color: var(--practice-muted); font-size: .86em; }
-.sight-reading-review [role="group"] { display: flex; gap: 4px; }
+.sight-reading-review { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .86em; }
+.sight-reading-review p { flex: 1; min-width: 0; }
+.sight-reading-review [role="group"] { display: flex; flex: none; gap: 4px; margin-inline-start: auto; white-space: nowrap; }
 .sight-reading-review button { padding-inline: 7px; }
 .sight-reading-result .sight-reading-primary { width: 100%; }
 
