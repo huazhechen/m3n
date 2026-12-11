@@ -157,6 +157,7 @@
 .sight-reading-current .notehead [data-m3n-glyph] {
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--practice-note-color) 45%, transparent));
 }
+.sight-reading-review-ring { fill: #e0edff; stroke: #135fbf; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .sight-reading-time-cursor { stroke: var(--practice-teal); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 .sight-reading-input { display: grid; min-width: 0; gap: 6px; }

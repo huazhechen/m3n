@@ -200,9 +200,9 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
 
 type ReadingCursor = ReturnType<typeof createSightReadingCursor>
 
-function ReadingStaff({ round, activeIndex, progress, timed, onReady }: {
+function ReadingStaff({ round, reviewNoteIndex, progress, timed, onReady }: {
   round: SightReadingRound
-  activeIndex: number
+  reviewNoteIndex?: number
   progress: SightReadingProgress
   timed: boolean
   onReady: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
@@ -258,13 +258,35 @@ function ReadingStaff({ round, activeIndex, progress, timed, onReady }: {
       const wrong = missed.has(index) || (current && progress.rejected !== undefined)
       const correct = index < progress.index || (current && progress.accepted) || (progress.acceptedNext && index === progress.index + 1)
       const feedback = wrong ? 'incorrect' : correct ? 'correct' : current ? 'current' : undefined
-      group[0]!.classList.toggle('sight-reading-current', index === activeIndex)
+      group[0]!.classList.toggle('sight-reading-current', current)
       for (const note of group) {
         if (feedback) note.dataset.noteFeedback = feedback
         else delete note.dataset.noteFeedback
       }
     }
-  }, [activeIndex, noteGroups, progress])
+  }, [noteGroups, progress])
+
+  useEffect(() => {
+    if (reviewNoteIndex === undefined) return
+    const head = noteGroups[reviewNoteIndex]?.[0]?.querySelector<SVGGElement>('.notehead')
+    const glyph = head?.querySelector<SVGGElement>('[data-m3n-glyph]')
+    if (!head || !glyph) return
+    const headMatrix = head.getCTM()
+    const glyphMatrix = glyph.getCTM()
+    if (!headMatrix || !glyphMatrix) return
+    const { x, width } = head.getBBox()
+    // The glyph's origin is at the note's pitch. SVG text bounds include the font's ascenders and descenders.
+    const y = headMatrix.inverse().multiply(glyphMatrix).f
+    const ring = head.ownerDocument.createElementNS(head.namespaceURI, 'ellipse')
+    ring.setAttribute('class', 'sight-reading-review-ring')
+    ring.setAttribute('aria-hidden', 'true')
+    ring.setAttribute('cx', String(x + width / 2))
+    ring.setAttribute('cy', String(y))
+    ring.setAttribute('rx', String(width * .85))
+    ring.setAttribute('ry', String(width * .75))
+    head.prepend(ring)
+    return () => ring.remove()
+  }, [noteGroups, reviewNoteIndex])
 
   return <div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
     <div ref={paper} className="sight-reading-score" role="img" aria-label="八小节练习谱" />
@@ -433,7 +455,7 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
-    <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index} timed={tempo !== 'free'}
+    <ReadingStaff round={round.music} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={tempo !== 'free'}
       progress={progress} onReady={prepareRound} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
