@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 import { chromiumLaunchOptions } from './lib/chromium-options.mjs'
 
 const source = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
@@ -95,7 +95,8 @@ test('installed cache-first workers recover existing tabs at root and subpaths',
           await registration.update()
         })
         await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
-        assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())), false)
+        await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())),
+          { intervals: [20, 40, 80, 100] }).toBe(false)
         assert.equal(await page.locator('#draft').inputValue(), 'unsaved work')
         const result = await page.evaluate(async () => ({
           body: await (await fetch(location.href)).text(),
