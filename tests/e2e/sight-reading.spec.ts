@@ -216,7 +216,7 @@ test('offers rhythm choices without native modal support', async ({ page }) => {
   await expect(page.locator('g.tupletNum').first()).toHaveText('3')
 })
 
-test('sweeps the current note slot at the selected tempo and grades at its deadline', async ({ page }) => {
+test('starts timed reading from the first note and grades at each deadline', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 420 })
   await page.addInitScript(() => { Math.random = () => .5 })
   await page.clock.install()
@@ -242,10 +242,14 @@ test('sweeps the current note slot at the selected tempo and grades at its deadl
   const staff = page.locator('svg[data-notation="staff"]')
   const band = staff.locator('.sight-reading-note-band')
   const cursor = staff.locator('.sight-reading-time-cursor')
+  const startNote = page.getByRole('button', { name: '从第一个音符开始' })
   const progress = page.locator('.sight-reading-progress [role="status"]')
   await expect(band).toHaveCount(1)
   await expect(cursor).toHaveCount(1)
+  await expect(progress).toHaveText('点击谱上第一个音符开始')
+  await expect(page.locator('button[data-midi]').first()).toBeDisabled()
   await expectFits(page, page.getByRole('group', { name: '半音阶口琴孔位' }))
+  await expectFits(page, startNote)
   const geometry = () => band.evaluate(rect => {
     const measure = rect.parentElement!
     const line = measure.querySelector('.sight-reading-time-cursor')!
@@ -258,6 +262,14 @@ test('sweeps the current note slot at the selected tempo and grades at its deadl
   expect(first.left).toBeLessThan(first.noteLeft)
   expect(first.right).toBeGreaterThan(first.noteRight)
   expect(first.x).toBe(first.left)
+  await staff.locator('g.note[id]').nth(1).click({ force: true })
+  await page.clock.fastForward(60_000)
+  await expect(progress).toHaveText('点击谱上第一个音符开始')
+  expect((await geometry()).x).toBe(first.left)
+  await startNote.click({ force: true })
+  await expect(startNote).toHaveCount(0)
+  await expect(progress).toHaveText(/^第 1 音／/)
+  await expect(page.locator('button[data-midi]').first()).toBeEnabled()
   await page.clock.fastForward(250)
   expect((await geometry()).x).toBeCloseTo(first.left + (first.right - first.left) / 4, 3)
   const answer = (index: number) => page.keyboard.press(String(round.answers[index]!.degree))
@@ -307,7 +319,11 @@ test('sweeps the current note slot at the selected tempo and grades at its deadl
   await expectFits(page, next)
   await next.click({ force: true })
   await expect(page.getByRole('heading', { name: '第 2 轮', exact: true })).toBeVisible()
+  await expect(progress).toHaveText('点击谱上第一个音符开始')
   await expect(cursor).toHaveCount(1)
+  await startNote.focus()
+  await page.keyboard.press('Enter')
+  await expect(progress).toHaveText(/^第 1 音／/)
   await page.getByRole('button', { name: '调整设置' }).click({ force: true })
   await page.clock.fastForward(60_000)
   await expect(tempo).toHaveValue('60')

@@ -200,22 +200,24 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
 
 type ReadingCursor = ReturnType<typeof createSightReadingCursor>
 
-function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
+function ReadingStaff({ round, activeIndex, retrying, timed, onStart }: {
   round: SightReadingRound
   activeIndex: number
   retrying: boolean
   timed: boolean
-  onReady: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
+  onStart: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
 }) {
   const paper = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const [notes, setNotes] = useState<SVGGElement[]>([])
+  const [waiting, setWaiting] = useState(false)
   const score = useMemo(() => parseM3NDocument(round.source), [round.source])
 
   useEffect(() => {
     const host = paper.current!
     let active = true
+    let removeStartTarget: (() => void) | undefined
     void import('@m3n/score-renderer/staff').then(async ({ prepareStaffScoreForRows }) => {
       if (!active) return
       const render = await prepareStaffScoreForRows(score, 4, { interactive: timed, pageMargin: 8, systemCjk: true })
@@ -235,17 +237,24 @@ function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
         return target
       })
       for (const svg of pages) {
-        svg.setAttribute('aria-hidden', 'true')
+        if (!timed) svg.setAttribute('aria-hidden', 'true')
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
       }
       host.replaceChildren(...pages)
       const cursor = timed ? createSightReadingCursor(targets) : undefined
       setNotes(targets)
       setFailed(false)
-      onReady(notes, cursor)
+      if (cursor) {
+        setWaiting(true)
+        removeStartTarget = cursor.waitForStart(() => {
+          for (const svg of pages) svg.setAttribute('aria-hidden', 'true')
+          setWaiting(false)
+          onStart(notes, cursor)
+        })
+      } else onStart(notes)
     }).catch(() => { if (active) setFailed(true) })
-    return () => { active = false }
-  }, [attempt, onReady, round.answers, score, timed])
+    return () => { active = false; removeStartTarget?.() }
+  }, [attempt, onStart, round.answers, score, timed])
 
   useEffect(() => {
     for (const [index, note] of notes.entries()) {
@@ -255,7 +264,7 @@ function ReadingStaff({ round, activeIndex, retrying, timed, onReady }: {
   }, [activeIndex, notes, retrying])
 
   return <div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
-    <div ref={paper} role="img" aria-label="八小节练习谱" />
+    <div ref={paper} className="sight-reading-score" role={waiting ? 'group' : 'img'} aria-label="八小节练习谱" />
     {failed
       ? <div className="sight-reading-paper-status"><span role="alert">谱面加载失败。</span>
         <button type="button" onClick={() => { setFailed(false); setAttempt(current => current + 1) }}>重试</button></div>
@@ -329,7 +338,7 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
     const now = performance.now()
     if (tempo !== 'free' && cursor) {
       timing.current = { clock: startTimedSightReading(notes, tempo, now), cursor }
-      cursor.show(0, 0)
+      heading.current?.focus({ preventScroll: true })
     }
     setStartedAt(current => current ?? now)
   }, [tempo])
@@ -418,13 +427,14 @@ function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSet
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
     <ReadingStaff round={round.music} activeIndex={reviewed ? reviewed.note - 1 : index} timed={tempo !== 'free'}
-      retrying={!!rejected || !!reviewed} onReady={startTimer} />
+      retrying={!!rejected || !!reviewed} onStart={startTimer} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
         <div className="sight-reading-progress">
           <progress aria-label="已读音符" value={index} max={answers.length} />
           <p role="status" data-incorrect={!!rejected}>
-            {rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次`
+            {tempo !== 'free' && startedAt === undefined ? '点击谱上第一个音符开始'
+              : rejected ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejected)}不对，再试一次`
               : `第 ${index + 1} 音／共 ${answers.length} 音${accepted ? ' · 已答对' : ''}`}
           </p>
         </div>
