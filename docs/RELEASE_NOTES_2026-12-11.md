@@ -12,3 +12,5 @@
 
 「阅读」新增紧凑模式
 尽量排在一页，方便看谱和打印
+
+👉 https://score.cheesefans.com/
