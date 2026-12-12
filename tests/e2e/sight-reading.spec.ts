@@ -571,11 +571,11 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
     await page.setViewportSize(size)
     await expect.poll(async () => {
       const box = (await card.boundingBox())!
-      return Math.abs((box.width - 2) / (box.height - 2) - 480 / 352)
+      return Math.abs((box.width - 2) / (box.height - 2) - 540 / 352)
     }).toBeLessThan(.002)
     await expect.poll(() => track.evaluate(element => {
       const box = element.closest('.sight-reading-paper')!.getBoundingClientRect()
-      const expected = (box.width - 2) * 88 / 480
+      const expected = (box.width - 2) * 88 / 540
       return Math.max(...[...element.children].map(row => Math.abs(row.getBoundingClientRect().height - expected)))
     })).toBeLessThan(.05)
     await expectFits(page, card)
@@ -643,6 +643,49 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
   await expect(page.getByRole('heading', { name: '无限练习' })).toBeVisible()
   await page.getByRole('button', { name: '调整设置' }).click()
   await expect(rows).toHaveCount(0)
+})
+
+test('keeps error rings clear of neighbouring notes in dense scores', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => .5 })
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('switch', { name: '口琴布局' }).click()
+  await page.getByLabel('节奏').selectOption('3')
+  for (const continuous of [false, true]) {
+    const toggle = page.getByRole('switch', { name: '无限模式' })
+    if (await toggle.getAttribute('aria-checked') !== String(continuous)) await toggle.click()
+    await page.getByRole('button', { name: '开始练习' }).click()
+    const buttons = page.getByRole('group', { name: '顺序按键' }).getByRole('button')
+    await expect(buttons.first()).toBeEnabled()
+    const settings = { ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: SIGHT_READING_RHYTHMS.map(option => option.value) }
+    const round = continuous ? createSightReadingStream(settings, () => .5)() : generateSightReadingRound(settings, () => .5)
+    for (const answer of round.answers.slice(0, 16)) {
+      await buttons.nth(answer.degree % 7).click()
+      const ring = page.locator('.sight-reading-error-ring')
+      await expect(ring).toHaveCount(1)
+      const clearance = await ring.evaluate(element => {
+        const head = element.parentElement as unknown as SVGGElement
+        const heads = [...head.closest('g.system')!.querySelectorAll<SVGGElement>('g.note[id] > .notehead')]
+        const index = heads.indexOf(head)
+        const circle = element as SVGGraphicsElement
+        const box = circle.getBBox()
+        const matrix = circle.getCTM()!
+        const left = matrix.a * (box.x - 1) + matrix.e
+        const right = matrix.a * (box.x + box.width + 1) + matrix.e
+        return [heads[index - 1], heads[index + 1]].map((neighbour, direction) => {
+          if (!neighbour) return Infinity
+          const bounds = neighbour.getBBox()
+          const transform = neighbour.getCTM()!
+          const neighbourLeft = transform.a * bounds.x + transform.e
+          const neighbourRight = transform.a * (bounds.x + bounds.width) + transform.e
+          return direction === 0 ? left - neighbourRight : neighbourLeft - right
+        })
+      })
+      expect(Math.min(...clearance)).toBeGreaterThanOrEqual(0)
+      await buttons.nth(answer.degree - 1).click()
+      await expect(ring).toHaveCount(0)
+    }
+    await page.getByRole('button', { name: '调整设置' }).click()
+  }
 })
 
 test('keeps timed infinite reading on the beat while replacing completed rows', async ({ page }) => {

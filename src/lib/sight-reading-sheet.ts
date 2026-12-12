@@ -7,7 +7,7 @@ import { SIGHT_READING_ROW_ENDS, type SightReadingProgress, type SightReadingRou
 
 type NoteGroups = SVGGElement[][]
 type Rendering = { svg: SVGSVGElement; groups: NoteGroups; notes: PerformanceNote[]; music: SightReadingRound }
-const streamWidth = 480
+const streamWidth = 540
 const streamRowHeight = 88
 export const SIGHT_READING_STREAM_SIZE = { width: streamWidth, height: streamRowHeight * SIGHT_READING_ROW_ENDS.length }
 
@@ -94,12 +94,28 @@ export function reviewSightReadingNote(groups: NoteGroups, index: number, classN
   const { x, width } = head.getBBox()
   // The glyph origin is at the pitch. Its font bounds also include ascenders and descenders.
   const y = headMatrix.inverse().multiply(glyphMatrix).f
+  const heads = [...head.closest('g.system')!.querySelectorAll<SVGGElement>('g.note[id] > .notehead')]
+  const position = heads.indexOf(head)
+  const center = headMatrix.a * (x + width / 2) + headMatrix.e
+  let radius = width * .85
+  for (const neighbour of [heads[position - 1], heads[position + 1]]) {
+    if (!neighbour) continue
+    const bounds = neighbour.getBBox()
+    const matrix = neighbour.getCTM()
+    if (!matrix) continue
+    const left = matrix.a * bounds.x + matrix.e
+    const right = matrix.a * (bounds.x + bounds.width) + matrix.e
+    const distance = neighbour === heads[position - 1] ? center - right : left - center
+    // Leave room for half of the two-unit stroke and a small gap.
+    radius = Math.min(radius, distance / Math.abs(headMatrix.a) - 1.5)
+  }
+  radius = Math.max(0, radius)
   const ring = head.ownerDocument.createElementNS(head.namespaceURI, 'ellipse')
   ring.setAttribute('class', className)
   ring.setAttribute('aria-hidden', 'true')
   ring.setAttribute('cx', String(x + width / 2))
   ring.setAttribute('cy', String(y))
-  ring.setAttribute('rx', String(width * .85))
+  ring.setAttribute('rx', String(radius))
   ring.setAttribute('ry', String(width * .75))
   head.prepend(ring)
   return () => ring.remove()
