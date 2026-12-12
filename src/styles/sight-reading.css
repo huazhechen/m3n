@@ -220,7 +220,7 @@
 
 @supports (aspect-ratio: 1) and (clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)) {
   .sight-reading-names {
-    width: min(100%, 288px, 72vh);
+    width: min(100%, 320px, 72vh);
     aspect-ratio: 4 / 2.02073;
     justify-self: center;
     grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -231,10 +231,11 @@
     grid-column: span 2;
     grid-row: 1 / span 4;
     min-height: 0;
+    margin: 2px;
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: var(--practice-line);
+    background: #65958b;
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   }
   .sight-reading .sight-reading-names button:nth-child(even) { grid-row: 4 / span 4; }
@@ -248,8 +249,8 @@
   .sight-reading .sight-reading-names button::before {
     content: '';
     position: absolute;
-    inset: 1px;
-    background: #fbfcfa;
+    inset: 2px;
+    background: #f4faf6;
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   }
   .sight-reading .sight-reading-names button:focus-visible { background: var(--practice-teal); }
