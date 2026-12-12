@@ -425,6 +425,29 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await expectFits(page, page.getByRole('button', { name: '开始练习' }))
 })
 
+test('reports infinite score rendering failures and retries with microphone enabled', async ({ page }) => {
+  await page.addInitScript(() => {
+    const consolidate = SVGTransformList.prototype.consolidate
+    let failed = false
+    SVGTransformList.prototype.consolidate = function () {
+      if (!failed) {
+        failed = true
+        throw new Error('Synthetic SVG transform failure')
+      }
+      return consolidate.call(this)
+    }
+  })
+  await page.goto('/tools/sight-reading')
+  await page.getByLabel('无限模式').selectOption('true')
+  await page.getByLabel('麦克风').selectOption('true')
+  await page.getByRole('button', { name: '开始练习' }).click()
+  await expect(page.getByRole('alert')).toContainText('Synthetic SVG transform failure')
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(page.locator('.sight-reading-score svg')).toHaveCount(5)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('正在绘制谱面…')).toHaveCount(0)
+})
+
 test('combines both layouts with independent degree, letter and solfege display', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 })
   await page.addInitScript(() => { Math.random = () => .5 })

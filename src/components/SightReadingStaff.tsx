@@ -18,7 +18,7 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
   const mounted = useRef<SightReadingSheet>(undefined)
   const stream = useRef<ReturnType<typeof mountSightReadingStream>>(undefined)
   const [attempt, setAttempt] = useState(0)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const [rendered, setRendered] = useState(false)
   const [groups, setGroups] = useState<SVGGElement[][]>([])
   useEffect(() => {
@@ -36,7 +36,7 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
       }
       setRendered(true)
       onReady(mounted.current)
-    }).catch(() => { if (active) setFailed(true) })
+    }).catch(error => { if (active) setFailed(String(error)) })
     return () => {
       active = false
       stream.current?.dispose()
@@ -54,10 +54,10 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
     <div ref={paper} className="sight-reading-score" role="img" aria-label={next ? '无限练习谱' : '八小节练习谱'} />
     {failed
       ? <div className={rendered ? 'sight-reading-paper-status sight-reading-stream-error' : 'sight-reading-paper-status'}>
-        <span role="alert">{rendered ? '后续谱面加载失败。' : '谱面加载失败。'}</span>
+        <span role="alert">{rendered ? '后续谱面加载失败。' : '谱面加载失败。'}<br />{failed}</span>
         <button type="button" onClick={() => {
           if (stream.current) stream.current.retry()
-          else { setFailed(false); setAttempt(current => current + 1) }
+          else { setFailed(undefined); setAttempt(current => current + 1) }
         }}>重试</button></div>
       : !rendered && <p className="sight-reading-paper-status" role="status">正在绘制谱面…</p>}
   </div>

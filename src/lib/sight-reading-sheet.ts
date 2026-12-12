@@ -141,7 +141,7 @@ const scrollMilliseconds = 850
 
 export function mountSightReadingStream(host: HTMLElement, first: Rendering, timed: boolean, next: () => SightReadingRound,
   onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers']) => void,
-  onDiscard: (index: number) => void, onError: (failed: boolean) => void) {
+  onDiscard: (index: number) => void, onError: (message?: string) => void) {
   const track = document.createElement('div')
   track.className = 'sight-reading-track'
   track.style.setProperty('--sight-reading-row-height', `${rowHeightPercent}%`)
@@ -177,11 +177,11 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
       loading = false
       fill()
       scroll()
-    }).catch(() => {
+    }).catch(error => {
       if (!active) return
       loading = false
       failed = true
-      onError(true)
+      onError(String(error))
     })
   }
 
@@ -237,7 +237,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
     },
     retry() {
       failed = false
-      onError(false)
+      onError()
       fill()
     },
     dispose() {
