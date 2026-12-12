@@ -106,6 +106,13 @@ export function sightReadingPitches(settings: SightReadingSettings, actions = si
   return pitches
 }
 
+export function sightReadingRangeLabel(settings: SightReadingSettings) {
+  const pitches = [...sightReadingPitches(settings).values()]
+  const low = pitches[0]!.answer
+  const high = pitches.at(-1)!.answer
+  return `${low.name}${low.octave}–${high.name}${high.octave}`
+}
+
 /** Anchor eight letter or degree buttons to the octave containing the target. */
 export function sightReadingButtonPitches(settings: SightReadingSettings, target: SightReadingAnswer, fixed: boolean) {
   const firstStep = fixed ? -'CDEFGAB'.indexOf(exercisePitch(0, settings.key).answer.name[0]!) : 0

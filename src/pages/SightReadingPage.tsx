@@ -17,7 +17,7 @@ import type { SightReadingSheet } from '../lib/sight-reading-sheet'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHMS, SIGHT_READING_TEMPOS,
-  createSightReadingStream, displaySightReadingPitch, generateSightReadingRound, matchesSightReadingPitch, scoreSightReading, sightReadingButtonPitches, startTimedSightReading,
+  createSightReadingStream, displaySightReadingPitch, generateSightReadingRound, matchesSightReadingPitch, scoreSightReading, sightReadingButtonPitches, sightReadingRangeLabel, startTimedSightReading,
   type SightReadingAnswer, type SightReadingProgress, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
@@ -111,9 +111,9 @@ function ReadingSettings({ preferences, onChange, onStart }: {
             {TRANSPOSE_KEYS.map((name, index) => <option value={index} key={name}>{name}</option>)}
           </select>}
       </ReadingSettingField>
-      <ReadingSettingField label="孔位">
+      <ReadingSettingField label="音域">
         <select value={settings.lastHole} onChange={event => changeSettings({ lastHole: SIGHT_READING_LAST_HOLES[event.target.selectedIndex]! })}>
-          {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>1–{hole}</option>)}
+          {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>{sightReadingRangeLabel({ ...settings, lastHole: hole })}</option>)}
         </select>
       </ReadingSettingField>
       <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => changeSettings({ rhythms })} />
@@ -503,7 +503,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>{continuous ? '无限练习' : `第 ${round.number} 轮`}</h2>
-        <p>{keyLabel} 调 · {fixed ? '固定调' : `1 = ${keyLabel}`} · 1–{settings.lastHole} 孔
+        <p>{keyLabel} 调 · {fixed ? '固定调' : `1 = ${keyLabel}`} · {sightReadingRangeLabel(settings)}
           {timed && ` · ${tempo} BPM`}</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
