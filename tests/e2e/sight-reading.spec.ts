@@ -520,6 +520,9 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
   const next = createSightReadingStream({ ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db', lastHole: 8, rhythms }, () => .5)
   const answers = Array.from({ length: 4 }, () => next().answers).flat()
   await expect(rows).toHaveCount(5)
+  const meters = track.locator('[data-m3n-glyph="time4"]')
+  await expect(meters).toHaveCount(2)
+  await expect(rows.first().locator('[data-m3n-glyph="time4"]')).toHaveCount(2)
   const card = page.locator('.sight-reading-paper')
   for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 900 }, { width: 568, height: 256 }]) {
     await page.setViewportSize(size)
@@ -527,9 +530,11 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
       const box = (await card.boundingBox())!
       return Math.abs((box.width - 2) / (box.height - 2) - 480 / 352)
     }).toBeLessThan(.002)
-    const heights = await rows.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height))
-    const box = (await card.boundingBox())!
-    for (const height of heights) expect(height).toBeCloseTo((box.width - 2) * 88 / 480, 1)
+    await expect.poll(() => track.evaluate(element => {
+      const box = element.closest('.sight-reading-paper')!.getBoundingClientRect()
+      const expected = (box.width - 2) * 88 / 480
+      return Math.max(...[...element.children].map(row => Math.abs(row.getBoundingClientRect().height - expected)))
+    })).toBeLessThan(.05)
     await expectFits(page, card)
   }
   const cardBounds = (await card.boundingBox())!
@@ -572,19 +577,20 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
     while (index < end) await page.keyboard.press(String(answers[index++]!.degree))
     await expect(progress).toHaveText(`第 ${end + 1} 音`)
     if (row === 0) {
-      await page.clock.runFor(400)
+      await page.clock.runFor(800)
       expect((await second.boundingBox())!.y).toBeGreaterThan(top)
       expect(await track.evaluate(element => element.style.transform)).toContain('translate3d')
       await expectSameScale()
-      await page.clock.runFor(430)
+      await page.clock.runFor(980)
       const before = (await second.boundingBox())!.y
       await page.clock.runFor(45)
       expect(Math.abs((await second.boundingBox())!.y - before)).toBeLessThan(1)
       expect(await second.evaluate(element => element === element.parentElement?.firstElementChild)).toBe(true)
-    } else await page.clock.runFor(900)
+    } else await page.clock.runFor(1850)
     await expect(rows.first()).toHaveAttribute('data-sight-reading-row', String(end))
     await expect(track.locator(`[data-sight-reading-row="${previous}"]`)).toHaveCount(0)
     await expectSameScale()
+    await expect(meters).toHaveCount(0)
     expect(await card.boundingBox()).toEqual(cardBounds)
   }
   await expect(page.getByRole('heading', { name: '无限练习' })).toBeVisible()

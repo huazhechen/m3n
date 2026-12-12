@@ -18,12 +18,16 @@ export type SightReadingSheet = {
   startup: (beat: StartupBeat | null) => void
 }
 
-export async function engraveSightReading(music: SightReadingRound, timed: boolean, continuous: boolean): Promise<Rendering> {
+export async function engraveSightReading(music: SightReadingRound, timed: boolean, continuous: boolean, continuation = false): Promise<Rendering> {
   const score = parseM3NDocument(music.source)
-  const { prepareStaffScore, prepareStaffScoreForRows } = await import('@m3n/score-renderer/staff')
+  const { prepareStaffScore, prepareStaffScoreForRows, prepareStaffMeasurementTask } = await import('@m3n/score-renderer/staff')
   const options = { interactive: timed || continuous, pageMargin: 8, systemCjk: true }
+  const task = continuous ? await prepareStaffMeasurementTask(score, options) : undefined
+  // Each stream batch continues the same meter. Suppress its repeated opening
+  // signature before measuring so its space is available to the notes.
+  if (continuation && task) task.document.measures[0]!.showMeter = false
   const render = continuous
-    ? await prepareStaffScore(score, { ...options, width: streamWidth, paged: false, fixedLineEnds: SIGHT_READING_ROW_ENDS })
+    ? await prepareStaffScore(score, { ...options, width: streamWidth, paged: false, fixedLineEnds: SIGHT_READING_ROW_ENDS }, undefined, task)
     : await prepareStaffScoreForRows(score, 4, options)
   const [svg] = render(false)
   if (!svg) throw new Error('练习谱为空')
@@ -138,7 +142,7 @@ function splitRows({ svg, groups, notes, music }: Rendering, offset: number): Ro
 
 const visibleRows = SIGHT_READING_ROW_ENDS.length
 const rowHeightPercent = 100 / visibleRows
-const scrollMilliseconds = 850
+const scrollMilliseconds = 1800
 
 export function mountSightReadingStream(host: HTMLElement, first: Rendering, timed: boolean, next: () => SightReadingRound,
   onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers']) => void,
@@ -170,7 +174,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
     if (!active || loading || failed || rows.length > visibleRows) return
     loading = true
     pending ??= next()
-    void engraveSightReading(pending, timed, true).then(rendering => {
+    void engraveSightReading(pending, timed, true, true).then(rendering => {
       if (!active) return
       queue = splitRows(rendering, total)
       total += rendering.notes.length
