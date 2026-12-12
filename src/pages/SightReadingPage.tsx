@@ -110,20 +110,33 @@ function ReadingSettings({ preferences, onChange, onStart }: {
             {TRANSPOSE_KEYS.map((name, index) => <option value={index} key={name}>{name}</option>)}
           </select>}
       </ReadingSettingField>
-      <ReadingSettingField label="按键显示">
-        <select value={labelMode} onChange={event => onChange({ labelMode: SIGHT_READING_LABEL_MODES[event.target.selectedIndex]!.value })}>
-          {SIGHT_READING_LABEL_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      </ReadingSettingField>
       <ReadingSettingField label="孔位">
         <select value={settings.lastHole} onChange={event => changeSettings({ lastHole: SIGHT_READING_LAST_HOLES[event.target.selectedIndex]! })}>
           {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>1–{hole}</option>)}
         </select>
       </ReadingSettingField>
       <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => changeSettings({ rhythms })} />
-      <ReadingSettingField label="速度">
-        <select value={settings.tempo} onChange={event => changeSettings({ tempo: SIGHT_READING_TEMPOS[event.target.selectedIndex]! })}>
-          {SIGHT_READING_TEMPOS.map(tempo => <option key={tempo} value={tempo}>{tempo === 'free' ? '自由' : `${tempo} BPM`}</option>)}
+      <ReadingSettingField label="无限模式">
+        <select value={String(continuous)} onChange={event => onChange({ continuous: event.target.value === 'true' })}>
+          <option value="false">关闭</option>
+          <option value="true">开启</option>
+        </select>
+      </ReadingSettingField>
+      <ReadingSettingField label="按键布局">
+        <select value={buttonLayout} onChange={event => onChange({ buttonLayout: event.target.value === 'sequential' ? 'sequential' : 'harmonica' })}>
+          <option value="sequential">顺序</option>
+          <option value="harmonica">口琴</option>
+        </select>
+      </ReadingSettingField>
+      <ReadingSettingField label="按键显示">
+        <select value={labelMode} onChange={event => onChange({ labelMode: SIGHT_READING_LABEL_MODES[event.target.selectedIndex]!.value })}>
+          {SIGHT_READING_LABEL_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </ReadingSettingField>
+      <ReadingSettingField label="麦克风">
+        <select value={String(microphone)} onChange={event => onChange({ microphone: event.target.value === 'true' })}>
+          <option value="false">关闭</option>
+          <option value="true">开启</option>
         </select>
       </ReadingSettingField>
       <ReadingSettingField label="音色">
@@ -132,18 +145,31 @@ function ReadingSettings({ preferences, onChange, onStart }: {
         </select>
       </ReadingSettingField>
     </div>
-    <div className="sight-reading-modes">
-      <label className="sight-reading-button-mode"><span>按键布局</span>
-        <select value={buttonLayout} onChange={event => onChange({ buttonLayout: event.target.value === 'sequential' ? 'sequential' : 'harmonica' })}>
-          <option value="sequential">顺序</option>
-          <option value="harmonica">口琴</option>
-        </select>
-      </label>
-      <label><input type="checkbox" role="switch" checked={microphone} onChange={event => onChange({ microphone: event.target.checked })} />麦克风</label>
-      <label><input type="checkbox" role="switch" checked={continuous} onChange={event => onChange({ continuous: event.target.checked })} />无限模式</label>
-    </div>
+    <ReadingTempo tempo={settings.tempo} onChange={tempo => changeSettings({ tempo })} />
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
+}
+
+function ReadingTempo({ tempo, onChange }: {
+  tempo: SightReadingSettings['tempo']
+  onChange: (tempo: SightReadingSettings['tempo']) => void
+}) {
+  const id = useId()
+  const value = tempo === 'free' ? 0 : tempo
+  const description = value === 0 ? '自由' : `${value} BPM`
+  const change = (value: number) => onChange(SIGHT_READING_TEMPOS[value / 10]!)
+  return <div className="sight-reading-tempo">
+    <div className="sight-reading-tempo-heading">
+      <label htmlFor={id}>速度</label>
+      <output htmlFor={id}>{description}</output>
+    </div>
+    <div className="sight-reading-tempo-controls">
+      <button type="button" aria-label="减慢速度" disabled={value === 0} onClick={() => change(value - 10)}>−</button>
+      <input id={id} type="range" min="0" max="120" step="10" value={value} aria-valuetext={description}
+        onChange={event => change(Number(event.target.value))} />
+      <button type="button" aria-label="加快速度" disabled={value === 120} onClick={() => change(value + 10)}>+</button>
+    </div>
+  </div>
 }
 
 function ReadingSettingField({ label, children, dialog, fallbackOpen }: {

@@ -4,7 +4,7 @@ import { harmonicaLayout } from './harmonica-scales'
 export const SIGHT_READING_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'] as const
 
 export const SIGHT_READING_LAST_HOLES = [4, 5, 6, 7, 8] as const
-export const SIGHT_READING_TEMPOS = ['free', 30, 60, 90] as const
+export const SIGHT_READING_TEMPOS = ['free', 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120] as const
 const practiceActions = harmonicaLayout()
 
 export const SIGHT_READING_RHYTHMS = [
