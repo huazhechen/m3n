@@ -1,0 +1,122 @@
+import { expect, test } from './fixtures'
+import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound } from '../../src/lib/sight-reading'
+
+for (const continuous of [false, true]) test(`persists completed rows and partial exits with ${continuous ? 'infinite' : 'ordinary'} practice`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(continuous => {
+    Math.random = () => .5
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({
+      settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false, continuous,
+    }))
+  }, continuous)
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('button', { name: '开始练习', exact: true }).click()
+  const names = page.getByRole('group', { name: '顺序按键' })
+  const music = generateSightReadingRound({ ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: [] }, () => .5)
+  await expect(names.getByRole('button').first()).toBeEnabled()
+  // Each synthetic row has eight quarter-note attacks. Stop during scrolling.
+  for (let index = 0; index < 8; index++) await page.keyboard.press(String(music.answers[index]!.degree))
+  await expect(page.getByText('本次 8 音 · 已完成 1 行')).toBeVisible()
+  // Wrong attempt in the next row must survive exit as an interrupted note.
+  const wrong = music.answers[8]!.degree === 1 ? 2 : 1
+  await page.keyboard.press(String(wrong))
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByRole('button', { name: '练习记录', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '练习记录', exact: true })).toBeVisible()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('9 音')
+  await expect(page.getByText(/中断 1 音/)).toBeVisible()
+  await expect(page.getByRole('img', { name: /按累计练习音数/ })).toBeVisible()
+  await page.getByLabel('训练维度').selectOption('degree')
+  await expect(page.locator('.practice-history-table tbody tr')).not.toHaveCount(0)
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出备份' }).click()
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toContain('.json')
+  await expect(page).toHaveURL(/\/tools\/sight-reading\/history$/)
+  await page.reload()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('9 音')
+  await page.getByRole('button', { name: '清空记录', exact: true }).click()
+  await page.getByRole('button', { name: '确认清空', exact: true }).click()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('0 音')
+})
+
+test('stores first errors and missed notes during timed practice, supports backup restore', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'AudioContext')
+    Reflect.deleteProperty(window, 'webkitAudioContext')
+    Math.random = () => .5
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 120 }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false, continuous: true }))
+  })
+  await page.clock.install()
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('button', { name: '开始练习', exact: true }).click()
+  await expect(page.getByRole('button', { name: '开始跟拍' })).toBeEnabled()
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 500)
+  await page.getByRole('button', { name: '开始跟拍' }).click({ force: true })
+  await page.clock.runFor(1500)
+  await expect(page.locator('.sight-reading-progress [role="status"]')).toHaveText('第 1 音')
+  await page.clock.runFor(4100)
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByRole('button', { name: '练习记录', exact: true }).click()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('8 音')
+  await expect(page.getByText(/漏音 8 音/)).toBeVisible()
+  const data = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('m3n:sight-reading-history', 1)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    return new Promise<string>((resolve, reject) => {
+      const request = db.transaction('history').objectStore('history').get('state')
+      request.onsuccess = () => { resolve(JSON.stringify(request.result)); db.close() }
+      request.onerror = () => reject(request.error)
+    })
+  })
+  await page.locator('input[type="file"]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(data) })
+  await page.getByRole('button', { name: '确认替换' }).click()
+  await expect(page.getByText('练习记录已保存。')).toBeVisible()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('8 音')
+})
+
+test('merges concurrent tabs and keeps a failed save available for retry', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Math.random = () => .5
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false }))
+  })
+  const other = await context.newPage()
+  for (const target of [page, other]) {
+    await target.goto('/tools/sight-reading')
+    await target.getByRole('button', { name: '开始练习', exact: true }).click()
+    await expect(target.getByRole('group', { name: '顺序按键' }).getByRole('button').first()).toBeEnabled()
+  }
+  const music = generateSightReadingRound({ ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: [] }, () => .5)
+  // Keep both tabs on their original sessions while their independent rows save.
+  await Promise.all([page, other].map(async target => {
+    for (const note of music.answers.slice(0, 8)) await target.getByRole('group', { name: '顺序按键' }).getByRole('button').nth(note.degree - 1).click()
+    await target.getByRole('button', { name: '调整设置' }).click()
+  }))
+  await other.close()
+  await page.getByRole('button', { name: '练习记录', exact: true }).click()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('16 音')
+  await page.getByRole('button', { name: '返回练习' }).click()
+  await page.evaluate(() => {
+    const nativeTransaction = IDBDatabase.prototype.transaction
+    Object.assign(window, { restoreHistoryStorage: () => { IDBDatabase.prototype.transaction = nativeTransaction } })
+    IDBDatabase.prototype.transaction = function (...args: Parameters<IDBDatabase['transaction']>) {
+      if (this.name === 'm3n:sight-reading-history') throw new DOMException('Storage unavailable', 'QuotaExceededError')
+      return nativeTransaction.apply(this, args)
+    }
+  })
+  await page.getByRole('button', { name: '开始练习', exact: true }).click()
+  for (const note of music.answers.slice(0, 8)) await page.getByRole('group', { name: '顺序按键' }).getByRole('button').nth(note.degree - 1).click()
+  await expect(page.getByText(/练习记录暂存于本次页面/)).toBeVisible()
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByRole('button', { name: '练习记录', exact: true }).click()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('24 音')
+  await page.evaluate(() => (window as unknown as { restoreHistoryStorage: () => void }).restoreHistoryStorage())
+  await page.getByRole('button', { name: '重试保存' }).click()
+  await expect(page.getByRole('button', { name: '重试保存' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('24 音')
+})

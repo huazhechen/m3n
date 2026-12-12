@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest'
+import {
+  EMPTY_FILTER, HISTORY_LIMITS, SightReadingRecorder, describePracticeNotes, emptyHistory, historyCurve, historyTotals,
+  insertPracticeRow, totalNotes, type PracticeRow,
+} from './sight-reading-history'
+import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound, startTimedSightReading } from './sight-reading'
+import { parsePracticeBackup } from './sight-reading-history-storage'
+import type { SightReadingPreferences } from './sight-reading-preferences'
+
+const preferences: SightReadingPreferences = {
+  settings: DEFAULT_SIGHT_READING_SETTINGS, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false, microphone: false, continuous: true,
+}
+const a = { degree: 1, midi: 60, name: 'C', octave: 4, movableOctave: 0 }
+const b = { degree: 2, midi: 62, name: 'D', octave: 4, movableOctave: 0 }
+const details = [{ start: 0, end: 1, rhythms: ['quarter'] }, { start: 1, end: 2, rhythms: ['quarter'] }]
+function row(index: number, notes = 1): PracticeRow {
+  return { id: `session:${index}`, session: 'session', row: index, createdAt: 1, endedAt: index + 10,
+    complete: true, continuous: true, preferences,
+    notes: Array.from({ length: notes }, () => ({ target: a, rhythms: ['quarter'], input: 'keyboard', attempts: 1, first: true, correct: true, missed: false, interrupted: false, responseMs: 250 })) }
+}
+describe('sight-reading practice history', () => {
+  it('saves logical rows immediately, counts retries once and replaces partial checkpoints', () => {
+    const saved: PracticeRow[] = []
+    const recorder = new SightReadingRecorder(preferences, value => saved.push(value))
+    recorder.append([a, b], details, [1, 2])
+    recorder.start(100)
+    recorder.setInput('keyboard')
+    recorder.attempt(0, 62, 120)
+    recorder.flush()
+    expect(saved[0]!.notes[0]).toMatchObject({ attempts: 1, interrupted: true, first: false })
+    recorder.attempt(0, 60, 200)
+    recorder.complete(0, 200)
+    expect(saved[1]!.id).toBe(saved[0]!.id)
+    expect(saved[1]!.complete).toBe(true)
+    expect(saved[1]!.notes[0]).toMatchObject({ attempts: 2, first: false, correct: true, responseMs: 100, input: 'keyboard' })
+    recorder.attempt(1, 62, 240)
+    recorder.complete(1, 240)
+    recorder.complete(1, 240)
+    recorder.flush()
+    expect(saved).toHaveLength(3)
+    expect(saved[2]!.notes[0]!.previous).toEqual(a)
+    const history = emptyHistory()
+    for (const value of saved) insertPracticeRow(history, value)
+    expect(historyTotals(history, EMPTY_FILTER).all).toMatchObject({ notes: 2, first: 1, correct: 2, attempts: 3 })
+  })
+  it('captures every timed miss and early acceptance before details can be discarded', () => {
+    const saved: PracticeRow[] = []
+    const recorder = new SightReadingRecorder({ ...preferences, settings: { ...preferences.settings, tempo: 60 } }, value => saved.push(value))
+    recorder.append([a, b, a], [...details, { start: 2, end: 3, rhythms: ['quarter'] }], [1, 2, 3])
+    recorder.start(0)
+    const notes = [60, 62, 60].map((pitch, index) => ({ pitch, start: index, end: index + 1, velocity: 96, channel: 0 }))
+    const clock = startTimedSightReading(notes, 60, 0, true, false, recorder.timed)
+    clock.answer(64, 30)
+    clock.answer(60, 50)
+    clock.answer(62, 800)
+    clock.advance(3100)
+    expect(saved).toHaveLength(3)
+    expect(saved[0]!.notes[0]).toMatchObject({ first: false, correct: true, attempts: 2, onsetMs: 30 })
+    expect(saved[1]!.notes[0]).toMatchObject({ first: true, correct: true, onsetMs: -200 })
+    expect(saved[2]!.notes[0]).toMatchObject({ attempts: 0, missed: true })
+    expect(recorder.practiced).toBe(3)
+  })
+  it('bounds row and note detail, retaining lifetime dimensions and cumulative curve', () => {
+    const history = emptyHistory()
+    // Fill in one operation to keep this retention regression small and fast.
+    history.rows = Array.from({ length: HISTORY_LIMITS.rows }, (_, index) => row(index))
+    insertPracticeRow(history, row(HISTORY_LIMITS.rows))
+    expect(history.rows).toHaveLength(HISTORY_LIMITS.rows)
+    expect(history.archivedNotes).toBe(1)
+    insertPracticeRow(history, row(0))
+    expect(historyTotals(history, EMPTY_FILTER).all!.notes).toBe(HISTORY_LIMITS.rows + 1)
+    expect(historyTotals(history, { ...EMPTY_FILTER, input: 'harmonica' }).all).toBeUndefined()
+    expect(historyTotals(history, EMPTY_FILTER, 'degree')['1']!.notes).toBe(HISTORY_LIMITS.rows + 1)
+    expect(historyCurve(history).at(-1)!.to).toBe(HISTORY_LIMITS.rows + 1)
+    expect(parsePracticeBackup(JSON.stringify(history))).toEqual(history)
+    const large = emptyHistory()
+    large.rows = [row(0, 30_000), row(1, 20_000)]
+    insertPracticeRow(large, row(2))
+    expect(large.rows.reduce((sum, item) => sum + item.notes.length, 0)).toBeLessThanOrEqual(HISTORY_LIMITS.notes)
+    expect(historyTotals(large, EMPTY_FILTER).all!.notes).toBe(50_001)
+  })
+  it('keeps curve points bounded and uses note counts on both axes', () => {
+    const history = emptyHistory()
+    history.rows = Array.from({ length: 260 }, (_, index) => row(index, 500))
+    const curve = historyCurve(history)
+    expect(curve).toHaveLength(HISTORY_LIMITS.points)
+    expect(curve[0]!.from).toBe(0)
+    expect(curve.at(-1)!.to).toBe(130_000)
+    expect(curve.reduce((sum, point) => sum + point.totals.notes, 0)).toBe(130_000)
+    expect(historyCurve(history, { ...EMPTY_FILTER, input: 'keyboard' }, true).at(-1)!.to).toBe(130_000)
+  })
+  it('describes actual rhythms and merges tied continuations into one practice note', () => {
+    const music = { source: '{key=C} {4/4}\nN: 1~ | 1 2 3 4', answers: [] }
+    music.source = '{key=C} {4/4}\nN: 1^ 2 3~ | 3 (4 5) 6 7'
+    const metadata = describePracticeNotes(music)
+    expect(metadata).toHaveLength(7)
+    expect(metadata[2]!.rhythms).toContain('tie')
+    expect(metadata[3]!.rhythms).toContain('eighth')
+    const generated = generateSightReadingRound({ ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: ['triplet', 'dotted', 'tie'] }, () => .5)
+    const actual = describePracticeNotes(generated)
+    expect(actual).toHaveLength(generated.answers.length)
+    expect(actual.some(note => note.rhythms.includes('triplet'))).toBe(true)
+    expect(actual.some(note => note.rhythms.includes('dotted'))).toBe(true)
+  })
+  it('validates backups before replacing stored history', () => {
+    const history = emptyHistory()
+    insertPracticeRow(history, row(0))
+    expect(parsePracticeBackup(JSON.stringify(history))).toEqual(history)
+    expect(() => parsePracticeBackup('{"version":2}')).toThrow()
+    history.rows[0]!.notes[0]!.target.degree = 99
+    expect(() => parsePracticeBackup(JSON.stringify(history))).toThrow()
+  })
+  it('summarizes first accuracy, corrections and exact attempts independently', () => {
+    const notes = row(0, 3).notes
+    notes[1] = { ...notes[1]!, first: false, attempts: 3 }
+    notes[2] = { ...notes[2]!, first: false, correct: false, attempts: 0, missed: true }
+    expect(totalNotes(notes)).toMatchObject({ notes: 3, first: 1, correct: 2, missed: 1, attempts: 4 })
+  })
+  it('excludes known waiting intervals and retains new rows from long-running sessions', () => {
+    const saved: PracticeRow[] = []
+    const recorder = new SightReadingRecorder(preferences, value => saved.push(value))
+    recorder.append([a], details.slice(0, 1), [1])
+    recorder.start(100)
+    recorder.pause(120)
+    recorder.resume(500)
+    recorder.attempt(0, 60, 600)
+    recorder.complete(0, 600)
+    expect(saved[0]!.notes[0]!.responseMs).toBe(120)
+    recorder.append([b], details.slice(1), [1])
+    recorder.resume(1000)
+    recorder.attempt(1, 62, 1100)
+    recorder.complete(1, 1100)
+    expect(saved[1]!.notes[0]).toMatchObject({ responseMs: 100, streak: 2 })
+    const history = emptyHistory()
+    history.archivedBefore = 1000
+    insertPracticeRow(history, { ...row(1), createdAt: 1, endedAt: 1100 })
+    expect(history.rows).toHaveLength(1)
+  })
+  it('keeps archived totals filterable by key and ignores older partial updates', () => {
+    const history = emptyHistory()
+    const complete = row(0)
+    insertPracticeRow(history, complete)
+    insertPracticeRow(history, { ...complete, complete: false })
+    expect(history.rows[0]!.complete).toBe(true)
+    history.rows = Array.from({ length: HISTORY_LIMITS.rows }, (_, index) => row(index))
+    insertPracticeRow(history, { ...row(HISTORY_LIMITS.rows), preferences: { ...preferences, settings: { ...preferences.settings, key: 'G' } } })
+    expect(historyTotals(history, { ...EMPTY_FILTER, key: 'C' }).all!.notes).toBe(HISTORY_LIMITS.rows)
+    expect(historyTotals(history, { ...EMPTY_FILTER, key: 'G' }).all!.notes).toBe(1)
+  })
+
+})

@@ -333,3 +333,45 @@
 @media (min-height: 800px) {
   .sight-reading-session { max-height: none; }
 }
+
+.sight-reading-settings-actions { position: relative; display: flex; justify-content: center; gap: 8px; }
+.sight-reading-settings-actions .sight-reading-history-link { position: absolute; right: 0; padding-inline: 6px; min-width: 0; font-size: .85em; }
+@media (max-width: 360px) { .sight-reading-settings-actions .sight-reading-primary { min-width: 110px; } }
+.sight-reading-session-actions { display: flex; align-items: center; gap: 8px; }
+.sight-reading-session-actions small { max-width: 180px; color: var(--practice-muted); font-size: .75em; }
+.sight-reading.sight-reading-history-container { width: min(100%, 860px); align-self: start; margin-block: 0; max-height: 100%; overflow-y: auto; }
+.practice-history { display: grid; gap: 16px; min-width: 0; font-size: 15px; }
+.practice-history-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.practice-history h3 { font-size: 1.05em; margin: 0; }
+.practice-history h4 { margin: 0 0 6px; }
+.practice-history-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.practice-history label { display: grid; gap: 5px; flex: 1; min-width: 100px; }
+.practice-history select { min-height: 44px; max-width: 100%; border: 1px solid var(--practice-line); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--practice-ink); font: inherit; }
+.practice-history-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.practice-history-totals dt { font-size: .8em; color: var(--practice-muted); }
+.practice-history-totals dd { margin: 4px 0 0; font-size: 1.5em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.practice-history-totals small { font-size: .55em; font-weight: 400; }
+.practice-history-section { display: grid; gap: 12px; border-top: 1px solid var(--practice-line); padding-top: 16px; }
+.practice-history-chart { display: block; width: 100%; height: 190px; cursor: crosshair; }
+.practice-history-point input { width: 100%; min-height: 32px; accent-color: var(--practice-teal); }
+.practice-history-muted { font-size: .83em; color: var(--practice-muted); line-height: 1.6; }
+.practice-history-table { overflow-x: auto; }
+.practice-history table { width: 100%; border-collapse: collapse; font-size: .88em; text-align: left; }
+.practice-history th, .practice-history td { padding: 6px; border-bottom: 1px solid var(--practice-line); white-space: nowrap; }
+.practice-history td button { padding: 4px 8px; background: transparent; font-weight: 400; }
+.practice-history td button[aria-pressed="true"] { border-color: var(--practice-teal); background: var(--practice-tint); }
+.practice-history-detail { padding: 12px; background: var(--practice-tint); border-radius: 8px; line-height: 1.7; }
+.practice-history details { padding-block: 8px; border-bottom: 1px solid var(--practice-line); line-height: 1.7; }
+.practice-history summary { cursor: pointer; min-height: 44px; overflow-wrap: anywhere; }
+.practice-history details > p { margin-block: 8px; }
+.practice-history-row { margin-left: 8px; }
+.practice-history-row ol { padding-left: 24px; font-size: .85em; }
+.practice-history-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 540px) {
+  .practice-history-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sight-reading-session-actions { flex-direction: column-reverse; gap: 2px; align-items: end; }
+  .sight-reading-session-actions small { max-width: 140px; }
+}
+@media (max-height: 520px) {
+  .sight-reading-settings-actions button { min-height: 32px; padding-block: 2px; }
+}

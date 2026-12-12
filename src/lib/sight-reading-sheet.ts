@@ -1,3 +1,4 @@
+import { describePracticeNotes, type NoteDetail } from './sight-reading-history'
 import { compileScorePerformance, parseM3NDocument, type PerformanceNote } from '@m3n/notation'
 import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
 import { scoreInkBounds } from './score-ink-bounds'
@@ -6,7 +7,7 @@ import { createSightReadingCursor } from './sight-reading-cursor'
 import { SIGHT_READING_ROW_ENDS, type SightReadingProgress, type SightReadingRound } from './sight-reading'
 
 type NoteGroups = SVGGElement[][]
-type Rendering = { svg: SVGSVGElement; groups: NoteGroups; durations: number[][]; notes: PerformanceNote[]; music: SightReadingRound }
+type Rendering = { svg: SVGSVGElement; groups: NoteGroups; durations: number[][]; notes: PerformanceNote[]; details: NoteDetail[]; music: SightReadingRound }
 const scoreWidth = 400
 const streamRowHeight = 88
 export const SIGHT_READING_STREAM_SIZE = { width: scoreWidth, height: streamRowHeight * SIGHT_READING_ROW_ENDS.length }
@@ -52,7 +53,7 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
   svg.setAttribute('aria-hidden', 'true')
   svg.setAttribute('preserveAspectRatio', continuous ? 'xMidYMid meet' : 'xMidYMin meet')
-  return { svg, groups, durations, notes, music }
+  return { svg, groups, durations, notes, music, details: describePracticeNotes(music) }
 }
 
 function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>, timed: boolean) {
@@ -131,13 +132,14 @@ type Row = {
   durations: number[][]
   nextAttack?: SVGGElement
   notes: PerformanceNote[]
+  details: NoteDetail[]
   answers: SightReadingRound['answers']
   start: number
   end: number
   cursor?: ReturnType<typeof createSightReadingCursor>
 }
 
-function splitRows({ svg, groups, durations, notes, music }: Rendering, offset: number): Row[] {
+function splitRows({ svg, groups, durations, notes, music, details }: Rendering, offset: number): Row[] {
   const systems = [...svg.querySelectorAll<SVGGElement>('g.system')]
   if (systems.length !== SIGHT_READING_ROW_ENDS.length) throw new Error('无限练习行数不符')
   let start = 0
@@ -160,7 +162,7 @@ function splitRows({ svg, groups, durations, notes, music }: Rendering, offset: 
     const firstBeat = notes[start]!.start
     const result: Row = { svg: image, start: offset + start, end: offset + end, groups: groups.slice(start, end), durations: durations.slice(start, end), nextAttack: groups[end]?.[0],
       notes: notes.slice(start, end).map(note => ({ ...note, start: note.start - firstBeat, end: note.end - firstBeat })),
-      answers: music.answers.slice(start, end) }
+      answers: music.answers.slice(start, end), details: details.slice(start, end) }
     start = end
     return result
   })
@@ -171,7 +173,7 @@ const rowHeightPercent = 100 / visibleRows
 const scrollMilliseconds = 1800
 
 export function mountSightReadingStream(host: HTMLElement, first: Rendering, timed: boolean, next: () => SightReadingRound,
-  onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers']) => void,
+  onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers'], details: NoteDetail[], ends: number[]) => void,
   onDiscard: (index: number) => void, onError: (message?: string) => void) {
   const track = document.createElement('div')
   track.className = 'sight-reading-track'
@@ -194,7 +196,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
       track.append(row.svg)
       rows.push(row)
       updateFeedback(row.groups, row.start, progress, new Set(progress.missed), timed)
-      onNotes(row.notes, row.answers)
+      onNotes(row.notes, row.answers, row.details, [row.answers.length])
     }
     if (!active || loading || failed || rows.length > visibleRows) return
     loading = true

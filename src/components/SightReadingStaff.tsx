@@ -1,3 +1,4 @@
+import type { NoteDetail } from '../lib/sight-reading-history'
 import { useEffect, useRef, useState } from 'react'
 import type { PerformanceNote } from '@m3n/notation'
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
@@ -11,7 +12,7 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
   progress: SightReadingProgress
   timed: boolean
   onReady: (sheet: SightReadingSheet) => void
-  onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers']) => void
+  onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers'], details: NoteDetail[], ends: number[]) => void
   onDiscard: (index: number) => void
 }) {
   const paper = useRef<HTMLDivElement>(null)
@@ -53,7 +54,10 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
       } else {
         mounted.current = mountSightReadingSheet(host, rendering, timed)
         setGroups(rendering.groups)
-        onNotes(rendering.notes, round.answers)
+        const systems = [...rendering.svg.querySelectorAll('g.system')]
+        const ends = systems.map((_, index) => index === systems.length - 1 ? rendering.groups.length
+          : rendering.groups.findIndex(group => systems[index + 1]!.contains(group[0]!)))
+        onNotes(rendering.notes, round.answers, rendering.details, ends)
       }
       setRendered(true)
       onReady(mounted.current)
