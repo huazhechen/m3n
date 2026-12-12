@@ -1,16 +1,23 @@
 import type { PlaybackScore } from '@m3n/score-renderer'
+import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
 import { scoreElementIndex } from './score-elements'
 import { scoreInkBounds } from './score-ink-bounds'
 
-export function drawStartupBeat(paper: HTMLElement | null, score: PlaybackScore | null, beat: 1 | 2 | 3, milliseconds: number) {
+export function drawStartupBeat(paper: HTMLElement | null, score: PlaybackScore | null, beat: StartupBeat, milliseconds: number) {
   const first = score?.nextElementAtTime(milliseconds) ?? score?.elementsAtTime(milliseconds)[0]
   if (!first || !paper) return
   const index = scoreElementIndex(paper)
   const measures = new Set(index.elements(first.xmlId, first.rendition).map(element => index.measures.get(element)))
-  for (const measure of measures) {
-    if (!measure) continue
-    const background = addMeasureHighlight(measure, 'startup-beat-highlight')
-    if (!background) continue
+  for (const measure of measures) if (measure) markStartupBeat(measure, beat)
+}
+
+export function markStartupBeat(measure: SVGGElement, beat: StartupBeat | null) {
+  if (beat === null) {
+    measure.querySelector(':scope > .startup-beat-highlight')?.remove()
+    return
+  }
+  const background = addMeasureHighlight(measure, 'startup-beat-highlight', 'back')
+  if (background) {
     background.setAttribute('data-beat', String(beat))
     measure.prepend(background)
   }

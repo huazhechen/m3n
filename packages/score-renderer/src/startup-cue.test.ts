@@ -21,6 +21,13 @@ it('schedules exactly three equally timed pulses and ends on the following beat'
   expect(listener.mock.calls.map(([beat]) => beat)).toEqual([1, 2, 3, null])
   expect(cue.active).toBe(false)
 })
+it('keeps the same visual beat boundaries without an audio clock', async () => {
+  await vi.advanceTimersByTimeAsync(60_009)
+  const cue = new StartupCue(), listener = vi.fn()
+  const playing = cue.play(60, listener)
+  await vi.advanceTimersByTimeAsync(3_000); await playing
+  expect(listener.mock.calls.map(([beat]) => beat)).toEqual([1, 2, 3, null])
+})
 it.each([0.5, 0.75])('waits %s beats before the pickup while keeping the click grid continuous', async padding => {
   const { cue, starts } = setup(padding), listener = vi.fn()
   const playing = cue.play(60, listener)

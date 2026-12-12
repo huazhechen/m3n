@@ -1,12 +1,13 @@
 import { analyzeM3N, compileScorePerformance, m3nPitch, parseM3NDocument, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
-import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica } from './harmonica-sight-reading'
+import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, sightReadingSequentialLabels } from './harmonica-sight-reading'
 import { harmonicaLayout, isScaleTone } from './harmonica-scales'
 import { keyPitchClass } from './transpose-key'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_LAST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_RHYTHMS,
-  generateSightReadingRound, scoreSightReading, sightReadingPitches, startTimedSightReading, type SightReadingSettings,
+  createSightReadingStream, generateSightReadingRound, scoreSightReading, sightReadingButtonPitches, sightReadingPitches, startTimedSightReading, type SightReadingSettings,
 } from './sight-reading'
+import { createSightReadingPitchDetector } from './sight-reading-pitch'
 
 function staffPosition(token: string, key: string) {
   const { pname, oct } = m3nPitch(token, key)
@@ -20,6 +21,7 @@ function motif(positions: number[]) {
   if (Math.abs(first) === 4 && (second === -first || second === -Math.sign(first))) return 'fifths'
   if (Math.abs(first) === 2 && first === second) return 'arpeggio'
   if (Math.abs(first) === 2 && (second === -first || second === -Math.sign(first))) return 'thirds'
+  if (Math.abs(first) >= 5 && second === -Math.sign(first)) return 'leaps'
 }
 
 describe('sight-reading exercises', () => {
@@ -42,11 +44,32 @@ describe('sight-reading exercises', () => {
     const range = (key: SightReadingSettings['key']) => [...sightReadingPitches({ ...DEFAULT_SIGHT_READING_SETTINGS, key }).values()].map(({ answer }) => answer)
     const c = range('C#').find(answer => answer.midi === 72)!
     expect(c).toMatchObject({ name: 'B♯', octave: 4, degree: 7, midi: 72 })
-    expect(sightReadingAnswerOctave(c, 'fixed')).toBe(0)
+    expect(sightReadingAnswerOctave(c, 'pitch')).toBe(0)
     expect(range('F').some(note => note.name === 'B♭')).toBe(true)
     const seventh = range('G').find(answer => answer.degree === 7)!
-    expect(sightReadingAnswerLabel(seventh, 'fixed')).toBe('F♯')
-    expect(sightReadingAnswerLabel(seventh, 'movable')).toBe('7')
+    expect(sightReadingAnswerLabel(seventh, 'pitch')).toBe('F♯')
+    expect(sightReadingAnswerLabel(seventh, 'degree')).toBe('7')
+    expect(sightReadingAnswerLabel(seventh, 'movable-solfege')).toBe('si')
+    expect(sightReadingAnswerLabel(seventh, 'fixed-solfege')).toBe('fa♯')
+    expect(sightReadingSequentialLabels('movable-solfege').join(' ')).toBe('do re mi fa sol la si do')
+    expect(sightReadingSequentialLabels('fixed-solfege')).toEqual(sightReadingSequentialLabels('movable-solfege'))
+  })
+
+  it('offers eight names in the target octave, including the written accidentals', () => {
+    for (const key of SIGHT_READING_KEYS) {
+      const settings = { ...DEFAULT_SIGHT_READING_SETTINGS, key, lastHole: 8 as const }
+      const pitches = [...sightReadingPitches(settings).values()]
+      for (const { answer } of pitches) {
+        for (const fixed of [false, true]) {
+          const buttons = sightReadingButtonPitches(settings, answer, fixed)
+          const labels = sightReadingSequentialLabels(fixed ? 'pitch' : 'degree')
+          expect(labels[buttons.indexOf(answer.midi)]).toBe(fixed ? answer.name[0] : String(answer.degree))
+          expect(buttons[7]! - buttons[0]!).toBe(12)
+          if ((fixed ? answer.name[0] === 'C' : answer.degree === 1) && answer.midi > pitches[0]!.answer.midi)
+            expect(buttons[7]).toBe(answer.midi)
+        }
+      }
+    }
   })
 
   it('keeps eight complete measures, weighted motifs across bar lines, and aligned answers', () => {
@@ -55,7 +78,7 @@ describe('sight-reading exercises', () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed / 2 ** 32
     }
-    const patterns = { scale: 0, thirds: 0, fifths: 0, arpeggio: 0 }
+    const patterns = { scale: 0, thirds: 0, fifths: 0, arpeggio: 0, leaps: 0 }
     let crossingBarlines = 0
     let variedRounds = 0
     const take = (key: SightReadingSettings['key'], lastHole: SightReadingSettings['lastHole'], advanced: boolean) => {
@@ -114,6 +137,7 @@ describe('sight-reading exercises', () => {
     }
     expect(Object.values(patterns).every(count => count > 0)).toBe(true)
     expect(patterns.scale).toBeGreaterThan(patterns.fifths)
+    expect(patterns.leaps).toBeGreaterThan(patterns.scale / 3)
     expect(crossingBarlines).toBeGreaterThan(0)
     expect(variedRounds).toBeGreaterThan(0)
   })
@@ -167,6 +191,42 @@ describe('sight-reading exercises', () => {
     expect(scoreSightReading(16, 16, 64_000, 30)).toEqual({ score: 0, errorRate: 1, secondsPerNote: 4 })
   })
 
+  it('keeps generating full, playable batches without forcing a cadence', () => {
+    let seed = 2048
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 2 ** 32
+    }
+    const next = createSightReadingStream({ ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: SIGHT_READING_RHYTHMS.map(option => option.value) }, random)
+    const endingDegrees = new Set(Array.from({ length: 12 }, () => {
+      const round = next()
+      const { score, diagnostics } = analyzeM3N(round.source)
+      const { notes } = compileScorePerformance(score)
+      expect(diagnostics).toEqual([])
+      expect(notes.map(note => note.pitch)).toEqual(round.answers.map(note => note.midi))
+      expect(notes.at(-1)?.end).toBeCloseTo(32)
+      expect(round.source.endsWith(' |')).toBe(true)
+      return round.answers.at(-1)!.degree
+    }))
+    expect(endingDegrees.size).toBeGreaterThan(1)
+  })
+
+  it('uses one timing grid across rows and discards old misses while retaining the total', () => {
+    const { notes } = compileScorePerformance(parseM3NDocument('{4/4}\nN: 1 2 3 4 |'))
+    const clock = startTimedSightReading(notes, 60, 0, true)
+    clock.append(notes, 100)
+    clock.advance(3_000)
+    clock.answer(notes[3]!.pitch, 3_000)
+    expect(clock.answer(notes[0]!.pitch, 3_750)).toMatchObject({ acceptedNext: true })
+    expect(clock.advance(4_000)).toMatchObject({ index: 4, errors: 3, accepted: true })
+    expect(clock.discardBefore(4)).toMatchObject({ errors: 3, missed: [] })
+    expect(clock.advance(8_000)).toMatchObject({ index: 8, errors: 6, missed: [5, 6, 7], finishedAt: undefined })
+    clock.discardBefore(8)
+    clock.append(notes, 10_000)
+    expect(clock.advance(10_500)).toMatchObject({ index: 8, errors: 6, missed: [] })
+    expect(clock.answer(notes[0]!.pitch, 10_500)).toMatchObject({ accepted: true })
+  })
+
   it.each([30, 60, 90])('sets triplet, tied and dotted deadlines at %i BPM', bpm => {
     const { notes } = compileScorePerformance(parseM3NDocument('{4/4}\nN: ([1 2 3:2]) 4~ 4 5 | 1^. 3 |||'))
     const startedAt = 500
@@ -207,4 +267,24 @@ describe('sight-reading exercises', () => {
     expect(clock.answer(last!, at(2.9))).toMatchObject({ index: 2, acceptedNext: true })
     expect(clock.advance(at(4))).toMatchObject({ index: 4, missed: [], errors: 0, finishedAt: at(4) })
   })
+})
+
+it.each([44_100, 48_000, 96_000])('detects exact octaves and needs a new attack for repeated notes at %i Hz', sampleRate => {
+  const size = sampleRate > 48_000 ? 4096 : 2048
+  const detector = createSightReadingPitchDetector(sampleRate, size)
+  const pitchFrame = (midi: number, phase: number) => {
+    const radians = 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) / sampleRate
+    return Float32Array.from({ length: size }, (_, index) => {
+      const x = radians * (index + phase)
+      return .05 * Math.sin(x) + .09 * Math.sin(2 * x) + .04 * Math.sin(3 * x)
+    })
+  }
+  for (const midi of [48, 60, 72, 85]) {
+    expect(detector.read(pitchFrame(midi, 0))).toBeUndefined()
+    expect(detector.read(pitchFrame(midi, 800))).toBe(midi)
+    expect(detector.read(pitchFrame(midi, 1600))).toBeUndefined()
+    expect(detector.read(new Float32Array(size))).toBeUndefined()
+    expect(detector.read(pitchFrame(midi, 0))).toBeUndefined()
+    expect(detector.read(pitchFrame(midi, 800))).toBe(midi)
+  }
 })

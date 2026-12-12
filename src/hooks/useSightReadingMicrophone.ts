@@ -1,0 +1,83 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createSightReadingPitchDetector } from '../lib/sight-reading-pitch'
+
+export function createSightReadingAudioContext() {
+  const Context = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  try { return Context && new Context() } catch { return undefined }
+}
+
+type Capture = {
+  context: AudioContext
+  stream?: MediaStream
+  source?: MediaStreamAudioSourceNode
+  analyser?: AnalyserNode
+  frame?: number
+}
+
+export function useSightReadingMicrophone() {
+  const active = useRef<Capture>(undefined)
+  const listener = useRef<((pitch: number) => void) | undefined>(undefined)
+  const [status, setStatus] = useState<'pending' | 'ready' | 'unavailable' | 'error'>()
+  const release = useCallback(() => {
+    const capture = active.current
+    if (!capture) return
+    active.current = undefined
+    if (capture.frame !== undefined) cancelAnimationFrame(capture.frame)
+    capture.source?.disconnect()
+    capture.analyser?.disconnect()
+    capture.stream?.getTracks().forEach(track => track.stop())
+    void capture.context.close().catch(() => {})
+  }, [])
+  useEffect(() => release, [release])
+
+  const stop = useCallback(() => {
+    release()
+    setStatus(undefined)
+  }, [release])
+
+  const start = useCallback(() => {
+    if (active.current) return
+    const devices = navigator.mediaDevices
+    const context = typeof devices?.getUserMedia === 'function' ? createSightReadingAudioContext() : undefined
+    if (!context) { setStatus('unavailable'); return }
+    const capture: Capture = { context }
+    active.current = capture
+    setStatus('pending')
+    const resumed = context.resume().then(() => true, () => false)
+    const fail = () => {
+      if (active.current !== capture) return
+      release()
+      setStatus('error')
+    }
+    void devices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } }).then(async stream => {
+      if (active.current !== capture) { stream.getTracks().forEach(track => track.stop()); return }
+      capture.stream = stream
+      for (const track of stream.getAudioTracks()) track.addEventListener('ended', fail, { once: true })
+      if (!await resumed) { fail(); return }
+      if (active.current !== capture) return
+      const analyser = context.createAnalyser()
+      analyser.fftSize = context.sampleRate > 48_000 ? 4096 : 2048
+      const source = context.createMediaStreamSource(stream)
+      source.connect(analyser)
+      capture.source = source
+      capture.analyser = analyser
+      const samples = new Float32Array(analyser.fftSize)
+      const bytes = typeof analyser.getFloatTimeDomainData === 'function' ? undefined : new Uint8Array(samples.length)
+      const detector = createSightReadingPitchDetector(context.sampleRate, samples.length)
+      const sample = () => {
+        if (active.current !== capture) return
+        if (bytes) {
+          analyser.getByteTimeDomainData(bytes)
+          for (let index = 0; index < bytes.length; index++) samples[index] = (bytes[index]! - 128) / 128
+        } else analyser.getFloatTimeDomainData(samples)
+        const pitch = detector.read(samples)
+        if (pitch !== undefined) listener.current?.(pitch)
+        capture.frame = requestAnimationFrame(sample)
+      }
+      capture.frame = requestAnimationFrame(sample)
+      setStatus('ready')
+    }).catch(fail)
+  }, [release])
+
+  return { start, stop, status, listener }
+}

@@ -1,0 +1,249 @@
+import { compileScorePerformance, parseM3NDocument, type PerformanceNote } from '@m3n/notation'
+import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
+import { scoreInkBounds } from './score-ink-bounds'
+import { markStartupBeat } from './score-measure-highlight'
+import { createSightReadingCursor } from './sight-reading-cursor'
+import { SIGHT_READING_ROW_ENDS, type SightReadingProgress, type SightReadingRound } from './sight-reading'
+
+type NoteGroups = SVGGElement[][]
+type Rendering = { svg: SVGSVGElement; groups: NoteGroups; notes: PerformanceNote[]; music: SightReadingRound }
+const streamWidth = 480
+const streamRowHeight = 88
+
+export type SightReadingSheet = {
+  update: (progress: SightReadingProgress) => void
+  show: (index: number, fraction: number) => void
+  clear: () => void
+  startup: (beat: StartupBeat | null) => void
+}
+
+export async function engraveSightReading(music: SightReadingRound, timed: boolean, continuous: boolean): Promise<Rendering> {
+  const score = parseM3NDocument(music.source)
+  const { prepareStaffScore, prepareStaffScoreForRows } = await import('@m3n/score-renderer/staff')
+  const options = { interactive: timed || continuous, pageMargin: 8, systemCjk: true }
+  const render = continuous
+    ? await prepareStaffScore(score, { ...options, width: streamWidth, paged: false, fixedLineEnds: SIGHT_READING_ROW_ENDS })
+    : await prepareStaffScoreForRows(score, 4, options)
+  const [svg] = render(false)
+  if (!svg) throw new Error('练习谱为空')
+  const engraved = new Map([...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note]))
+  const { elements, notes } = compileScorePerformance(score)
+  if (notes.length !== music.answers.length) throw new Error('练习音符数与答案数不符')
+  const attackIndexes = new Map(notes.map((note, index) => [note.start, index]))
+  const groups: NoteGroups = notes.map(() => [])
+  let attackIndex = -1
+  // Tuplet attacks are separate. Tied continuations share their attack's feedback.
+  for (const { start, xmlId, tupletSlot } of elements) {
+    const target = engraved.get(tupletSlot === undefined ? xmlId : `${xmlId}-n${tupletSlot + 1}`)
+    const attack = attackIndexes.get(start)
+    if (attack !== undefined) {
+      if (!target || notes[attack]!.pitch !== music.answers[attack]!.midi) throw new Error('练习音符无法和谱面对齐')
+      attackIndex = attack
+    }
+    if (target && attackIndex >= 0) groups[attackIndex]!.push(target)
+  }
+  if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+  return { svg, groups, notes, music }
+}
+
+function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>) {
+  for (const [localIndex, group] of groups.entries()) {
+    const index = offset + localIndex
+    const current = index === progress.index
+    const wrong = missed.has(index) || (current && progress.rejected !== undefined)
+    const correct = index < progress.index || (current && progress.accepted) || (progress.acceptedNext && index === progress.index + 1)
+    const feedback = wrong ? 'incorrect' : correct ? 'correct' : current ? 'current' : undefined
+    group[0]!.classList.toggle('sight-reading-current', current)
+    for (const note of group) {
+      if (feedback) note.dataset.noteFeedback = feedback
+      else delete note.dataset.noteFeedback
+    }
+  }
+}
+
+export function mountSightReadingSheet(host: HTMLElement, rendering: Rendering, timed: boolean): SightReadingSheet {
+  const { svg, groups } = rendering
+  host.replaceChildren(svg)
+  const cursor = timed ? createSightReadingCursor(groups.map(group => group[0]!)) : undefined
+  return {
+    update: progress => updateFeedback(groups, 0, progress, new Set(progress.missed)),
+    show: (index, fraction) => cursor?.show(index, fraction),
+    clear: () => cursor?.clear(),
+    startup: beat => markStartupBeat(groups[0]![0]!.closest<SVGGElement>('g.measure')!, beat),
+  }
+}
+
+export function reviewSightReadingNote(groups: NoteGroups, index: number) {
+  const head = groups[index]?.[0]?.querySelector<SVGGElement>('.notehead')
+  const glyph = head?.querySelector<SVGGElement>('[data-m3n-glyph]')
+  if (!head || !glyph) return
+  const headMatrix = head.getCTM()
+  const glyphMatrix = glyph.getCTM()
+  if (!headMatrix || !glyphMatrix) return
+  const { x, width } = head.getBBox()
+  // The glyph origin is at the pitch. Its font bounds also include ascenders and descenders.
+  const y = headMatrix.inverse().multiply(glyphMatrix).f
+  const ring = head.ownerDocument.createElementNS(head.namespaceURI, 'ellipse')
+  ring.setAttribute('class', 'sight-reading-review-ring')
+  ring.setAttribute('aria-hidden', 'true')
+  ring.setAttribute('cx', String(x + width / 2))
+  ring.setAttribute('cy', String(y))
+  ring.setAttribute('rx', String(width * .85))
+  ring.setAttribute('ry', String(width * .75))
+  head.prepend(ring)
+  return () => ring.remove()
+}
+
+type Row = {
+  svg: SVGSVGElement
+  groups: NoteGroups
+  notes: PerformanceNote[]
+  answers: SightReadingRound['answers']
+  start: number
+  end: number
+  cursor?: ReturnType<typeof createSightReadingCursor>
+}
+
+function splitRows({ svg, groups, notes, music }: Rendering, offset: number): Row[] {
+  const systems = [...svg.querySelectorAll<SVGGElement>('g.system')]
+  if (systems.length !== SIGHT_READING_ROW_ENDS.length) throw new Error('无限练习行数不符')
+  let start = 0
+  return systems.map((system, row) => {
+    const end = row + 1 === systems.length ? groups.length : groups.findIndex(group => systems[row + 1]!.contains(group[0]!))
+    if (end <= start) throw new Error('无法定位无限练习的谱行')
+    const wrapper = system.parentElement as unknown as SVGGElement
+    const matrix = wrapper.transform.baseVal.consolidate()!.matrix
+    const ink = scoreInkBounds(system)!
+    const center = matrix.f + matrix.d * (ink.y + ink.height / 2)
+    const image = svg.cloneNode(false) as SVGSVGElement
+    // Only the vertical origin varies. Equal viewports and viewBoxes keep the
+    // same scale even when a short landscape viewport limits the row height.
+    image.setAttribute('viewBox', `0 ${center - streamRowHeight / 2} ${streamWidth} ${streamRowHeight}`)
+    image.setAttribute('height', String(streamRowHeight))
+    image.dataset.sightReadingRow = String(offset + start)
+    // Batches have local engraving IDs. Keep IDs unique in the rolling viewport.
+    for (const member of wrapper.querySelectorAll<SVGElement>('[id]')) member.id = `sight-${offset}-${member.id}`
+    image.append(wrapper)
+    const firstBeat = notes[start]!.start
+    const result: Row = { svg: image, start: offset + start, end: offset + end, groups: groups.slice(start, end),
+      notes: notes.slice(start, end).map(note => ({ ...note, start: note.start - firstBeat, end: note.end - firstBeat })),
+      answers: music.answers.slice(start, end) }
+    start = end
+    return result
+  })
+}
+
+const visibleRows = SIGHT_READING_ROW_ENDS.length
+const rowHeightPercent = 100 / visibleRows
+const scrollMilliseconds = 850
+
+export function mountSightReadingStream(host: HTMLElement, first: Rendering, timed: boolean, next: () => SightReadingRound,
+  onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers']) => void,
+  onDiscard: (index: number) => void, onError: (failed: boolean) => void) {
+  const track = document.createElement('div')
+  track.className = 'sight-reading-track'
+  track.style.setProperty('--sight-reading-row-height', `${rowHeightPercent}%`)
+  host.replaceChildren(track)
+  const rows: Row[] = []
+  let queue = splitRows(first, 0)
+  let total = first.notes.length
+  let pending: SightReadingRound | undefined
+  let loading = false
+  let failed = false
+  let active = true
+  let currentCursor: Row | undefined
+  let frame: number | undefined
+  let progress: SightReadingProgress = { index: 0, errors: 0, missed: [] }
+
+  function fill() {
+    while (rows.length <= visibleRows && queue.length) {
+      const row = queue.shift()!
+      track.append(row.svg)
+      if (timed) row.cursor = createSightReadingCursor(row.groups.map(group => group[0]!))
+      rows.push(row)
+      updateFeedback(row.groups, row.start, progress, new Set(progress.missed))
+      onNotes(row.notes, row.answers)
+    }
+    if (!active || loading || failed || rows.length > visibleRows) return
+    loading = true
+    pending ??= next()
+    void engraveSightReading(pending, timed, true).then(rendering => {
+      if (!active) return
+      queue = splitRows(rendering, total)
+      total += rendering.notes.length
+      pending = undefined
+      loading = false
+      fill()
+      scroll()
+    }).catch(() => {
+      if (!active) return
+      loading = false
+      failed = true
+      onError(true)
+    })
+  }
+
+  function scroll() {
+    const first = rows[0]
+    if (frame !== undefined || !first || progress.index < first.end || rows.length <= visibleRows) return
+    const duration = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : scrollMilliseconds
+    const start = performance.now()
+    const draw = (now: number) => {
+      const fraction = duration ? Math.max(0, Math.min(1, (now - start) / duration)) : 1
+      if (fraction < 1) {
+        track.style.transform = `translate3d(0, -${rowHeightPercent * fraction * fraction * (3 - 2 * fraction)}%, 0)`
+        frame = requestAnimationFrame(draw)
+        return
+      }
+      // Removing the translated-out row and resetting the track in the same frame
+      // places all surviving SVGs at exactly the same screen coordinates.
+      if (currentCursor === first) clear()
+      first.svg.remove()
+      rows.shift()
+      track.style.transform = ''
+      frame = undefined
+      onDiscard(first.end)
+      fill()
+      scroll()
+    }
+    frame = requestAnimationFrame(draw)
+  }
+
+  function clear() {
+    currentCursor?.cursor?.clear()
+    currentCursor = undefined
+  }
+
+  try { fill() } catch (error) { active = false; throw error }
+  return {
+    update(nextProgress: SightReadingProgress) {
+      progress = nextProgress
+      const missed = new Set(progress.missed)
+      for (const row of rows) updateFeedback(row.groups, row.start, progress, missed)
+      scroll()
+    },
+    show(index: number, fraction: number) {
+      const row = rows.find(row => row.start <= index && index < row.end)
+      if (currentCursor !== row) clear()
+      currentCursor = row
+      row?.cursor?.show(index - row.start, fraction)
+    },
+    clear,
+    startup(beat: StartupBeat | null) {
+      const measure = rows[0]?.groups[0]?.[0]?.closest<SVGGElement>('g.measure')
+      if (measure) markStartupBeat(measure, beat)
+    },
+    retry() {
+      failed = false
+      onError(false)
+      fill()
+    },
+    dispose() {
+      active = false
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      host.replaceChildren()
+    },
+  }
+}

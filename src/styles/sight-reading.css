@@ -39,6 +39,10 @@
 .sight-reading :focus-visible { outline: 2px solid var(--practice-teal); outline-offset: 3px; }
 .sight-reading-settings { display: grid; gap: var(--practice-gap); }
 .sight-reading-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--practice-gap) clamp(16px, 4vw, 32px); }
+.sight-reading-modes { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: clamp(6px, 2vw, 16px); }
+.sight-reading-modes label { display: flex; align-items: center; gap: 5px; min-height: 34px; cursor: pointer; }
+.sight-reading-modes input { margin: 0; width: 17px; height: 17px; accent-color: var(--practice-teal); }
+.sight-reading-modes select { min-width: 0; min-height: 30px; max-width: 100%; border: 1px solid var(--practice-line); border-radius: 6px; color: inherit; background: #fbfcfa; }
 .sight-reading-field { display: grid; min-width: 0; gap: 5px; font-weight: 600; }
 .sight-reading-setting-value { position: relative; min-width: 0; }
 .sight-reading-setting-value::after {
@@ -149,7 +153,10 @@
 
 .sight-reading-paper .sight-reading-score,
 .sight-reading-paper svg { display: block; width: 100%; height: 100%; }
+.sight-reading-track { display: flex; flex-direction: column; height: 100%; will-change: transform; }
+.sight-reading-paper .sight-reading-track > svg { flex: none; height: var(--sight-reading-row-height); overflow: visible; }
 .sight-reading-paper-status { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 8px; padding-inline: 8px; color: var(--practice-muted); }
+.sight-reading-stream-error { inset: auto 0 0; background: #fff; border-top: 1px solid var(--practice-line); }
 .sight-reading-score [data-note-feedback="current"] { --practice-note-color: #135fbf; }
 .sight-reading-score [data-note-feedback="correct"] { --practice-note-color: #19713b; }
 .sight-reading-score [data-note-feedback="incorrect"] { --practice-note-color: #af252a; }
@@ -160,13 +167,14 @@
 .sight-reading-review-ring { fill: #e0edff; stroke: #135fbf; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .sight-reading-time-cursor { stroke: var(--practice-teal); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 
-.sight-reading-input { display: grid; min-width: 0; gap: 6px; }
+.sight-reading-input { position: relative; display: grid; min-width: 0; gap: 6px; }
 .sight-reading-progress { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .85em; }
 .sight-reading-progress progress { flex: 1; min-width: 36px; height: 7px; accent-color: var(--practice-teal); }
 .sight-reading-progress [data-incorrect="true"] { color: #ad3b34; }
 
 .sight-reading-shortcuts { color: var(--practice-muted); font-size: .8em; }
 .sight-reading-audio-status { color: var(--practice-muted); font-size: .85em; }
+.sight-reading-stream-audio { position: absolute; right: 0; bottom: 100%; z-index: 1; padding-inline: 4px; background: #fff; }
 
 .sight-reading-harmonica {
   --hole-gap: 4px;
@@ -207,6 +215,7 @@
   line-height: 1;
 }
 .sight-reading button.sight-reading-hole-note:not(:disabled):hover { background: #d6eade; }
+.sight-reading-harmonica[data-solfege] button.sight-reading-hole-note { font-size: clamp(10px, 2.8vw, 16px); }
 .sight-reading-octave { position: absolute; inset: auto 0 0; font-size: 9px; letter-spacing: 1px; line-height: 1; }
 .sight-reading-octave[data-high="true"] { inset: 0 0 auto; }
 
@@ -229,6 +238,10 @@
 .sight-reading-review [role="group"] { display: flex; flex: none; gap: 4px; margin-inline-start: auto; white-space: nowrap; }
 .sight-reading-review button { padding-inline: 7px; }
 .sight-reading-result .sight-reading-primary { width: 100%; }
+.sight-reading .sight-reading-timed-start { justify-self: center; }
+.sight-reading-microphone { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; color: var(--practice-muted); }
+.sight-reading-names { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(2px, .7vw, 6px); }
+.sight-reading .sight-reading-names button { position: relative; min-width: 0; padding-inline: 0; font-size: 1.15em; }
 
 @media (pointer: coarse), (max-height: 420px) {
   .sight-reading .sight-reading-shortcuts { display: none; }
@@ -236,6 +249,8 @@
 
 @media (max-width: 400px) {
   .sight-reading-harmonica { --hole-gap: 2px; padding-inline: 3px; }
+  .sight-reading-modes { grid-template-columns: auto auto auto; justify-content: space-between; }
+  .sight-reading-button-mode { flex-wrap: wrap; gap: 2px; }
 }
 
 @media (max-height: 460px) {
@@ -256,12 +271,15 @@
   .sight-reading-settings, .sight-reading-fields { row-gap: 3px; }
   .sight-reading-field { gap: 2px; line-height: 1.1; }
   .sight-reading .sight-reading-setting-value > :is(button, select) { min-height: 32px; padding-block: 3px; }
+  .sight-reading-modes label, .sight-reading-modes select { min-height: 26px; }
 }
 
 @media (min-width: 540px) and (max-height: 280px) {
   .sight-reading-page .top-nav { --ui-control-size: 34px; }
   .sight-reading:not(.sight-reading-session) { padding-block: 4px; }
   .sight-reading button { min-height: 36px; }
+  .sight-reading .sight-reading-setting-value > :is(button, select) { min-height: 24px; padding-block: 1px; font-size: 14px; }
+  .sight-reading-settings > .sight-reading-primary { min-height: 30px; padding-block: 3px; }
   .sight-reading-rhythm-dialog { width: min(480px, calc(100% - 24px)); }
   .sight-reading-rhythm-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }

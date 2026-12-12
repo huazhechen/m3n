@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { compileScorePerformance, parseM3NDocument, scoreEventIds } from '@m3n/notation'
-import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound, SIGHT_READING_RHYTHMS } from '../../src/lib/sight-reading'
+import { createSightReadingStream, DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound, sightReadingButtonPitches, SIGHT_READING_RHYTHMS } from '../../src/lib/sight-reading'
 import { sightReadingAnswerLabel, sightReadingHarmonica } from '../../src/lib/harmonica-sight-reading'
 import type { Locator, Page } from '@playwright/test'
 
@@ -36,12 +36,12 @@ test('matches harmonica holes to the selected range and shows results on one scr
   const start = page.getByRole('button', { name: '开始练习' })
   await expectSettingsLayout(page, start)
   const fields = page.locator('.sight-reading-field')
-  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '读谱', '孔位', '节奏', '速度', '音色'])
+  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '按键显示', '孔位', '节奏', '速度', '音色'])
   const range = page.getByRole('combobox', { name: '孔位', exact: true })
   await expect(range).toHaveValue('4')
   expect(await range.locator('option').allTextContents()).toEqual(['1–4', '1–5', '1–6', '1–7', '1–8'])
-  const labelMode = page.getByLabel('读谱')
-  await expect(labelMode).toHaveValue('movable')
+  const labelMode = page.getByLabel('按键显示')
+  await expect(labelMode).toHaveValue('degree')
   const key = page.getByRole('button', { name: /^调式，当前/ })
   const keyDialog = page.getByRole('dialog', { name: '选择调性' })
   await expect(key).toHaveText('C')
@@ -178,13 +178,13 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(tone).toHaveValue('flute')
   await expect(rhythms).toHaveText('4+8+16+附点+三连+切分+跨拍')
   await expectFits(page, start)
-  await labelMode.selectOption('fixed')
+  await labelMode.selectOption('pitch')
   await start.click()
   await expect(page.getByText('D♭ 调 · 固定调')).toBeVisible()
   await expect(diagram.getByRole('button', { name: /^4孔吹·松键，音名 C5/ })).toBeEnabled()
-  await expect(diagram.getByRole('button', { name: /唱名/ })).toHaveCount(0)
+  await expect(diagram.getByRole('button', { name: /音级/ })).toHaveCount(0)
   const fixedRound = generateSightReadingRound(settings, () => .05)
-  const firstLetter = sightReadingAnswerLabel(fixedRound.answers[0]!, 'fixed')[0]!
+  const firstLetter = sightReadingAnswerLabel(fixedRound.answers[0]!, 'pitch')[0]!
   await page.keyboard.press(firstLetter.toLowerCase())
   await expect(page.getByRole('status').filter({ hasText: '第 2 音' })).toBeVisible()
   await expectFits(page, diagram)
@@ -227,15 +227,19 @@ test('offers rhythm choices without native modal support', async ({ page }) => {
   await expect(page.locator('g.tupletNum').first()).toHaveText('3')
 })
 
-test('starts timed reading with the first answer and grades at each deadline', async ({ page }) => {
+test('uses the playback traffic light before timed reading and grades at each deadline', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 420 })
-  await page.addInitScript(() => { Math.random = () => .5 })
+  await page.addInitScript(() => {
+    Math.random = () => .5
+    Reflect.deleteProperty(window, 'AudioContext')
+    Reflect.deleteProperty(window, 'webkitAudioContext')
+  })
   await page.clock.install()
   await page.goto('/tools/sight-reading')
   const trigger = page.getByRole('button', { name: /^节奏，/ })
   const dialog = page.getByRole('dialog', { name: '节奏' })
   const tempo = page.getByRole('combobox', { name: '速度' })
-  expect(await tempo.locator('option').allTextContents()).toEqual(['自由', '30 BPM', '60 BPM', '90 BPM'])
+  await expect(tempo.locator('option')).toHaveText(['自由', '30 BPM', '60 BPM', '90 BPM'])
   await tempo.selectOption('60')
   await trigger.click()
   await expectFits(page, dialog)
@@ -257,8 +261,8 @@ test('starts timed reading with the first answer and grades at each deadline', a
   const firstAnswer = page.locator(`button[data-midi="${round.answers[0]!.midi}"]`).first()
   await expect(band).toHaveCount(1)
   await expect(cursor).toHaveCount(1)
-  await expect(progress).toHaveText('按孔位开始作答')
-  await expect(firstAnswer).toBeEnabled()
+  await expect(progress).toHaveText('开始跟拍后有三拍预备')
+  await expect(firstAnswer).toBeDisabled()
   await expectFits(page, page.getByRole('group', { name: '半音阶口琴孔位' }))
   const geometry = () => band.evaluate(rect => {
     const measure = rect.parentElement!
@@ -280,8 +284,22 @@ test('starts timed reading with the first answer and grades at each deadline', a
   expect(first.x).toBe(first.left)
   await staff.locator('g.note[id]').first().click({ force: true })
   await page.clock.fastForward(60_000)
-  await expect(progress).toHaveText('按孔位开始作答')
+  await expect(progress).toHaveText('开始跟拍后有三拍预备')
   expect((await geometry()).x).toBe(first.left)
+  const begin = async () => {
+    const light = staff.locator('.startup-beat-highlight')
+    await page.getByRole('button', { name: '开始跟拍' }).click({ force: true })
+    await expect(light).toHaveCSS('fill', 'rgb(239, 83, 80)')
+    await page.clock.runFor(1_000)
+    await expect(light).toHaveCSS('fill', 'rgb(253, 216, 53)')
+    await page.clock.runFor(1_000)
+    await expect(light).toHaveCSS('fill', 'rgb(102, 187, 106)')
+    await expect(firstAnswer).toBeDisabled()
+    await page.clock.runFor(1_000)
+    await expect(light).toHaveCount(0)
+    await expect(firstAnswer).toBeEnabled()
+  }
+  await begin()
   await firstAnswer.tap({ force: true })
   await expect(progress).toHaveText(/^第 1 音／.*已答对$/)
   await expect(firstHead).toHaveCSS('fill', 'rgb(25, 113, 59)')
@@ -342,9 +360,10 @@ test('starts timed reading with the first answer and grades at each deadline', a
   await expectFits(page, next)
   await next.click({ force: true })
   await expect(page.getByRole('heading', { name: '第 2 轮', exact: true })).toBeVisible()
-  await expect(progress).toHaveText('按孔位开始作答')
-  await expect(firstAnswer).toBeEnabled()
+  await expect(progress).toHaveText('开始跟拍后有三拍预备')
+  await expect(firstAnswer).toBeDisabled()
   await expect(cursor).toHaveCount(1)
+  await begin()
   await page.keyboard.press(String(round.answers[0]!.degree % 7 + 1))
   await expect(progress).toHaveText(/^第 1 音 · .*不对，再试一次$/)
   await expect(firstHead).toHaveCSS('fill', 'rgb(175, 37, 42)')
@@ -356,6 +375,269 @@ test('starts timed reading with the first answer and grades at each deadline', a
   await page.clock.fastForward(60_000)
   await expect(tempo).toHaveValue('60')
   await expect(staff).toHaveCount(0)
+})
+
+test('restores the complete sight-reading configuration and keeps the two switches independent', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 256 })
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('button', { name: /^调式，/ }).click()
+  await page.getByRole('button', { name: 'G大调', exact: true }).click()
+  await page.getByLabel('按键显示').selectOption('fixed-solfege')
+  await page.getByLabel('孔位').selectOption('7')
+  await page.getByLabel('速度').selectOption('90')
+  await page.getByLabel('音色').selectOption('flute')
+  await page.getByLabel('按键布局').selectOption('sequential')
+  await page.getByRole('button', { name: /^节奏，/ }).click()
+  await page.getByRole('checkbox', { name: '八分音符' }).uncheck()
+  await page.getByRole('checkbox', { name: '附点' }).check()
+  await page.getByRole('button', { name: '确认' }).click()
+  const microphone = page.getByRole('switch', { name: '麦克风' })
+  const continuous = page.getByRole('switch', { name: '无限模式' })
+  await microphone.check()
+  await expect(continuous).not.toBeChecked()
+  await continuous.check()
+  await page.reload()
+  await expect(page.getByRole('button', { name: /^调式，/ })).toHaveText('G')
+  await expect(page.getByLabel('按键显示')).toHaveValue('fixed-solfege')
+  await expect(page.getByLabel('孔位')).toHaveValue('7')
+  await expect(page.getByLabel('速度')).toHaveValue('90')
+  await expect(page.getByLabel('音色')).toHaveValue('flute')
+  await expect(page.getByLabel('按键布局')).toHaveValue('sequential')
+  await expect(page.getByRole('button', { name: /^节奏，/ })).toHaveText('4+附点')
+  await expect(microphone).toBeChecked()
+  await expect(continuous).toBeChecked()
+  await expectFits(page, page.getByRole('button', { name: '开始练习' }))
+})
+
+test('combines both layouts with independent degree, letter and solfege display', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  await page.addInitScript(() => { Math.random = () => .5 })
+  await page.goto('/tools/sight-reading')
+  await page.getByLabel('按键布局').selectOption('sequential')
+  const start = page.getByRole('button', { name: '开始练习' })
+  await expectFits(page, start)
+  await start.click()
+  const degrees = page.getByRole('group', { name: '顺序按键' })
+  const buttons = degrees.getByRole('button')
+  expect(await buttons.allTextContents()).toEqual(['1', '2', '3', '4', '5', '6', '7', '1•'])
+  await expectFits(page, degrees)
+  const round = generateSightReadingRound(DEFAULT_SIGHT_READING_SETTINGS, () => .5)
+  const staff = page.locator('svg[data-notation="staff"]')
+  const attacks = staff.locator('g.note[id]')
+  const upper = round.answers.findIndex(answer => answer.degree === 1 && answer.midi === 72)
+  expect(upper).toBeGreaterThanOrEqual(0)
+  for (const answer of round.answers.slice(0, upper)) {
+    const choice = sightReadingButtonPitches(DEFAULT_SIGHT_READING_SETTINGS, answer, false).indexOf(answer.midi)
+    await buttons.nth(choice).click()
+  }
+  await degrees.getByRole('button', { name: '高 1' }).click()
+  await expect(attacks.nth(upper)).toHaveAttribute('data-note-feedback', 'correct')
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByLabel('按键显示').selectOption('pitch')
+  await start.click()
+  const letters = page.getByRole('group', { name: '顺序按键' })
+  expect(await letters.getByRole('button').allTextContents()).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C•'])
+  await expectFits(page, letters)
+  await page.getByRole('button', { name: '调整设置' }).click()
+  const display = page.getByLabel('按键显示')
+  const layout = page.getByLabel('按键布局')
+  expect(await display.locator('option').allTextContents()).toEqual(['音级（123）', '音名（CDE）', '首调唱名（do re mi）', '固定调唱名（do re mi）'])
+  await display.selectOption('movable-solfege')
+  await expect(layout).toHaveValue('sequential')
+  await start.click()
+  expect(await letters.getByRole('button').allTextContents()).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'si', 'do•'])
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await display.selectOption('fixed-solfege')
+  await start.click()
+  expect(await letters.getByRole('button').allTextContents()).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'si', 'do•'])
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await layout.selectOption('harmonica')
+  await expect(display).toHaveValue('fixed-solfege')
+  await page.getByRole('button', { name: /^调式，/ }).click()
+  await page.getByRole('button', { name: 'G大调', exact: true }).click()
+  await start.click()
+  const diagram = page.getByRole('group', { name: '半音阶口琴孔位' })
+  await expect(diagram.getByRole('button', { name: /唱名 fa♯4/ })).toBeEnabled()
+})
+
+test('rolls continuously, retains surviving SVGs in place and discards old rows', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 256 })
+  await page.addInitScript(() => { Math.random = () => .5 })
+  await page.clock.install()
+  await page.goto('/tools/sight-reading')
+  const rhythms = SIGHT_READING_RHYTHMS.map(option => option.value)
+  await page.getByRole('button', { name: /^调式，/ }).click()
+  await page.getByRole('button', { name: 'D♭大调', exact: true }).click()
+  await page.getByLabel('孔位').selectOption('8')
+  await page.getByRole('button', { name: /^节奏，/ }).click()
+  for (const option of SIGHT_READING_RHYTHMS) await page.getByRole('checkbox', { name: option.label }).check()
+  await page.getByRole('button', { name: '确认' }).click()
+  await page.getByRole('switch', { name: '无限模式' }).check()
+  await page.getByRole('button', { name: '开始练习' }).click()
+  const progress = page.locator('.sight-reading-progress [role="status"]')
+  const track = page.locator('.sight-reading-track')
+  const rows = track.locator(':scope > svg')
+  const next = createSightReadingStream({ ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db', lastHole: 8, rhythms }, () => .5)
+  const answers = Array.from({ length: 4 }, () => next().answers).flat()
+  await expect(rows).toHaveCount(5)
+  const getScales = () => rows.evaluateAll(elements => elements.map(element => {
+    const svg = element as SVGSVGElement
+    const viewBox = svg.viewBox.baseVal
+    const screen = svg.getScreenCTM()!
+    const bounds = svg.getBoundingClientRect()
+    const system = svg.querySelector<SVGGElement>('g.system')!
+    const [inkX, inkY, inkWidth, inkHeight] = system.dataset.m3nInkBounds!.split(' ').map(Number) as [number, number, number, number]
+    const transform = system.getScreenCTM()!
+    return { width: viewBox.width, height: viewBox.height, x: screen.a, y: screen.d, fittedWidth: viewBox.width * screen.a, availableWidth: bounds.width,
+      inkLeft: inkX * transform.a + transform.e, inkRight: (inkX + inkWidth) * transform.a + transform.e,
+      inkTop: inkY * transform.d + transform.f, inkBottom: (inkY + inkHeight) * transform.d + transform.f,
+      left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom }
+  }))
+  const initial = (await getScales())[0]!
+  expect(initial.fittedWidth).toBeLessThan(initial.availableWidth)
+  const expectSameScale = async () => {
+    for (const row of await getScales()) {
+      expect(row.width).toBe(initial.width)
+      expect(row.height).toBe(initial.height)
+      expect(row.x).toBeCloseTo(initial.x, 6)
+      expect(row.y).toBeCloseTo(initial.y, 6)
+      expect(row.inkLeft).toBeGreaterThanOrEqual(row.left - .1)
+      expect(row.inkRight).toBeLessThanOrEqual(row.right + .1)
+      expect(row.inkTop).toBeGreaterThanOrEqual(row.top - .1)
+      expect(row.inkBottom).toBeLessThanOrEqual(row.bottom + .1)
+    }
+  }
+  await expectSameScale()
+  const second = (await rows.nth(1).elementHandle())!
+  const top = (await rows.first().boundingBox())!.y
+  let index = 0
+
+  for (let row = 0; row < 10; row++) {
+    await expect(rows).toHaveCount(5)
+    const end = Number(await rows.nth(1).getAttribute('data-sight-reading-row'))
+    const previous = await rows.first().getAttribute('data-sight-reading-row')
+    while (index < end) await page.keyboard.press(String(answers[index++]!.degree))
+    await expect(progress).toHaveText(`第 ${end + 1} 音`)
+    if (row === 0) {
+      await page.clock.runFor(400)
+      expect((await second.boundingBox())!.y).toBeGreaterThan(top)
+      expect(await track.evaluate(element => element.style.transform)).toContain('translate3d')
+      await expectSameScale()
+      await page.clock.runFor(430)
+      const before = (await second.boundingBox())!.y
+      await page.clock.runFor(45)
+      expect(Math.abs((await second.boundingBox())!.y - before)).toBeLessThan(1)
+      expect(await second.evaluate(element => element === element.parentElement?.firstElementChild)).toBe(true)
+    } else await page.clock.runFor(900)
+    await expect(rows.first()).toHaveAttribute('data-sight-reading-row', String(end))
+    await expect(track.locator(`[data-sight-reading-row="${previous}"]`)).toHaveCount(0)
+    await expectSameScale()
+  }
+  await expect(page.getByRole('heading', { name: '无限练习' })).toBeVisible()
+  await page.getByRole('button', { name: '调整设置' }).click()
+  await expect(rows).toHaveCount(0)
+})
+
+test('keeps timed infinite reading on the beat while replacing completed rows', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    Math.random = () => .5
+    Reflect.deleteProperty(window, 'AudioContext')
+    Reflect.deleteProperty(window, 'webkitAudioContext')
+  })
+  await page.clock.install()
+  await page.goto('/tools/sight-reading')
+  await page.getByLabel('速度').selectOption('60')
+  await page.getByRole('switch', { name: '无限模式' }).check()
+  const start = page.getByRole('button', { name: '开始练习' })
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 500)
+  await start.click({ force: true })
+  const rows = page.locator('.sight-reading-track > svg')
+  await expect(rows).toHaveCount(5)
+  const startPosition = await rows.nth(1).getAttribute('data-sight-reading-row')
+  await page.getByRole('button', { name: '开始跟拍' }).click({ force: true })
+  const progress = page.locator('.sight-reading-progress [role="status"]')
+  await page.clock.runFor(3_000)
+  await expect(progress).toHaveText('第 1 音')
+  await page.clock.fastForward(8_050)
+  await expect(progress).toHaveText(`第 ${Number(startPosition) + 1} 音`)
+  await page.clock.runFor(40)
+  await expect(rows.first()).toHaveAttribute('data-sight-reading-row', startPosition!)
+  const round = createSightReadingStream(DEFAULT_SIGHT_READING_SETTINGS, () => .5)()
+  const answer = round.answers[Number(startPosition)]!
+  await page.keyboard.press(String(answer.degree))
+  await expect(progress).toHaveText(`第 ${Number(startPosition) + 1} 音 · 已答对`)
+  await expect(rows.first().locator('.sight-reading-time-cursor')).toHaveCount(1)
+  await expect(page.locator('.sight-reading-time-cursor')).toHaveCount(1)
+})
+
+test('accepts microphone attacks with their octave and releases the stream on exit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 650 })
+  await page.addInitScript(() => {
+    Math.random = () => .5
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      const context = new AudioContext()
+      const oscillator = context.createOscillator()
+      const level = context.createGain()
+      const output = context.createMediaStreamDestination()
+      oscillator.connect(level).connect(output)
+      level.gain.value = 0
+      oscillator.start()
+      await context.resume()
+      const track = output.stream.getAudioTracks()[0]!
+      const stop = track.stop.bind(track)
+      const practiceMic = {
+        stopped: false,
+        play(midi: number | null) {
+          if (midi !== null) oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12)
+          level.gain.value = midi === null ? 0 : .1
+        },
+      }
+      track.stop = () => { stop(); practiceMic.stopped = true; void context.close() }
+      Object.assign(window, { practiceMic })
+      return output.stream
+    } })
+  })
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('switch', { name: '麦克风' }).check()
+  await page.getByRole('button', { name: '开始练习' }).click()
+  const progress = page.locator('.sight-reading-progress [role="status"]')
+  await expect(progress).toHaveText(/^第 1 音／/)
+  await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toHaveCount(0)
+  const staff = page.locator('svg[data-notation="staff"]')
+  const round = generateSightReadingRound(DEFAULT_SIGHT_READING_SETTINGS, () => .5)
+  const play = (midi: number | null) => page.evaluate(value => {
+    (window as unknown as { practiceMic: { play: (midi: number | null) => void } }).practiceMic.play(value)
+  }, midi)
+  await play(round.answers[0]!.midi + 12)
+  await expect(progress).toHaveText(/^第 2 音／/)
+  await expect(staff.locator('g.note[id]').first()).toHaveAttribute('data-note-feedback', 'incorrect')
+  await play(round.answers[1]!.midi)
+  await expect(progress).toHaveText(/^第 3 音／/)
+  await expect(staff.locator('g.note[id]').nth(1)).toHaveAttribute('data-note-feedback', 'correct')
+  await page.getByRole('button', { name: '调整设置' }).click()
+  expect(await page.evaluate(() => (window as unknown as { practiceMic: { stopped: boolean } }).practiceMic.stopped)).toBe(true)
+})
+
+test('keeps manual buttons available when microphone permission is denied', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
+    })
+  })
+  await page.goto('/tools/sight-reading')
+  await page.getByLabel('按键布局').selectOption('sequential')
+  const microphone = page.getByRole('switch', { name: '麦克风' })
+  const start = page.getByRole('button', { name: '开始练习' })
+  await microphone.check()
+  await start.click()
+  await expect(page.getByText('无法使用麦克风，请检查权限或连接。')).toBeVisible()
+  await page.getByRole('button', { name: '改用按钮' }).click()
+  await expect(microphone).not.toBeChecked()
+  await expect(page.getByLabel('按键布局')).toHaveValue('sequential')
+  await start.click()
+  await expect(page.getByRole('group', { name: '顺序按键' }).getByRole('button').first()).toBeEnabled()
 })
 
 async function expectStaffFit(staff: Locator) {

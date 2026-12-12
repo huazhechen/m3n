@@ -23,6 +23,10 @@
       "types": "./dist/spessa-player.d.ts",
       "import": "./dist/spessa-player.js"
     },
+    "./startup-cue": {
+      "types": "./dist/startup-cue.d.ts",
+      "import": "./dist/startup-cue.js"
+    },
     "./tones": {
       "types": "./dist/playback-tones.d.ts",
       "import": "./dist/playback-tones.js"

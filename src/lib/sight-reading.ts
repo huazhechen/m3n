@@ -17,10 +17,11 @@ export const SIGHT_READING_RHYTHMS = [
 ] as const
 
 const CONTOURS = [
-  { value: 'scale', weight: 6, shapes: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 1, 0]] },
+  { value: 'scale', weight: 4, shapes: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 1, 0]] },
   { value: 'thirds', weight: 3, shapes: [[0, 2, 1], [0, 2, 0], [0, 2, 1, 3], [0, 2, 1, 3, 2]] },
-  { value: 'arpeggio', weight: 2, shapes: [[0, 2, 4], [0, 2, 4, 2], [0, 2, 4, 2, 0]] },
-  { value: 'fifths', weight: 1, shapes: [[0, 4, 3], [0, 4, 0], [0, 4, 3, 2]] },
+  { value: 'arpeggio', weight: 3, shapes: [[0, 2, 4], [0, 2, 4, 2], [0, 2, 4, 2, 0]] },
+  { value: 'fifths', weight: 2.5, shapes: [[0, 4, 3], [0, 4, 0], [0, 4, 3, 2]] },
+  { value: 'leaps', weight: 3, shapes: [[0, 5, 4], [0, 6, 5], [0, 7, 6], [0, 5, 3, 6]] },
 ] as const
 
 export type SightReadingSettings = {
@@ -46,8 +47,9 @@ export type SightReadingProgress = {
 }
 
 const QUARTER_MEASURE = '* * * *'
-const CONNECTION_WEIGHTS = [3, 8, 4, 2, 1]
-const MEASURE_COUNT = 8
+const CONNECTION_WEIGHTS = [.85, 1.5, 1.35, 1.15, 1.05, 1, .95, .9]
+export const SIGHT_READING_ROW_ENDS = [2, 4, 6, 8] as const
+const MEASURE_COUNT = SIGHT_READING_ROW_ENDS.at(-1)!
 const NATURAL_SEMITONES: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const PITCH_ACCIDENTALS: Record<string, readonly [mark: string, semitones: number]> = {
   s: ['♯', 1], f: ['♭', -1],
@@ -104,37 +106,50 @@ export function sightReadingPitches(settings: SightReadingSettings, actions = si
   return pitches
 }
 
+/** Anchor eight letter or degree buttons to the octave containing the target. */
+export function sightReadingButtonPitches(settings: SightReadingSettings, target: SightReadingAnswer, fixed: boolean) {
+  const firstStep = fixed ? -'CDEFGAB'.indexOf(exercisePitch(0, settings.key).answer.name[0]!) : 0
+  const targetStep = target.movableOctave * 7 + target.degree - 1 - firstStep
+  let octave = Math.floor(targetStep / 7)
+  // An octave-ending C or 1 remains the upper button, except at the bottom of the range.
+  if (targetStep % 7 === 0 && target.midi > sightReadingPitches(settings).values().next().value!.answer.midi) octave--
+  return Array.from({ length: 8 }, (_, index) => exercisePitch(firstStep + octave * 7 + index, settings.key).answer.midi)
+}
+
 function connectionWeight(from: number, to: number) {
-  return CONNECTION_WEIGHTS[Math.abs(from - to)] ?? .3
+  return CONNECTION_WEIGHTS[Math.abs(from - to)] ?? .65
 }
 
 function chooseContour(limit: number, positions: number[], previous: number, random: () => number) {
-  const contour = weightedPick(CONTOURS, random)
-  const choices: Array<{ value: number[]; weight: number }> = []
-  for (const shape of contour.shapes) {
-    if (shape.length > limit) continue
-    for (const direction of [1, -1]) {
-      for (const start of positions) {
-        const root = direction === 1 ? start : start - 4
-        if (contour.value === 'arpeggio' && ![0, 3, 4].includes(mod(root, 7))) continue
-        const notes = shape.map(offset => start + direction * offset)
-        if (notes.some(note => !positions.includes(note))) continue
-        choices.push({ value: notes, weight: connectionWeight(previous, start) })
+  const contours = CONTOURS.flatMap(contour => {
+    const choices: Array<{ value: number[]; weight: number }> = []
+    for (const shape of contour.shapes) {
+      if (shape.length > limit) continue
+      for (const direction of [1, -1]) {
+        for (const start of positions) {
+          const root = direction === 1 ? start : start - 4
+          if (contour.value === 'arpeggio' && ![0, 3, 4].includes(mod(root, 7))) continue
+          const notes = shape.map(offset => start + direction * offset)
+          if (notes.every(note => positions.includes(note))) choices.push({ value: notes, weight: connectionWeight(previous, start) })
+        }
       }
     }
-  }
-  return weightedPick(choices, random).value
+    return choices.length ? [{ choices, weight: contour.weight }] : []
+  })
+  return weightedPick(weightedPick(contours, random).choices, random).value
 }
 
-function generateMelody(noteCount: number, positions: number[], random: () => number) {
+function generateMelody(noteCount: number, positions: number[], random: () => number, continuous: boolean, preceding?: number) {
   const low = positions[0]!
   const high = positions.at(-1)!
   const tonicNear = (step: number) => 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), Math.round(step / 7)))
   const center = tonicNear((low + high) / 2)
-  const melody = [pick([center, center + 2, center + 4].filter(step => positions.includes(step)), random)]
+  const melody = [preceding === undefined
+    ? pick([center, center + 2, center + 4].filter(step => positions.includes(step)), random)
+    : weightedPick(positions.map(value => ({ value, weight: connectionWeight(preceding, value) })), random).value]
   // Plan the stream before assigning bar lines, so a contour can start on any note.
   const contourStart = 1 + Math.floor(random() * (noteCount - 5))
-  const endingStart = noteCount - 2
+  const endingStart = continuous ? noteCount : noteCount - 2
   while (melody.length < endingStart) {
     const index = melody.length
     const previous = melody.at(-1)!
@@ -145,17 +160,19 @@ function generateMelody(noteCount: number, positions: number[], random: () => nu
       melody.push(weightedPick(positions.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value)
     }
   }
-  const previous = melody.at(-1)!
-  const tonic = tonicNear(previous)
-  const approach = [tonic - 1, tonic + 1, tonic - 3, tonic + 4].filter(step => positions.includes(step))
-  melody.push(weightedPick(approach.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value, tonic)
+  if (!continuous) {
+    const previous = melody.at(-1)!
+    const tonic = tonicNear(previous)
+    const approach = [tonic - 1, tonic + 1, tonic - 3, tonic + 4].filter(step => positions.includes(step))
+    melody.push(weightedPick(approach.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value, tonic)
+  }
   return melody
 }
 
-function generateRhythms(selected: SightReadingSettings['rhythms'], random: () => number) {
+function generateRhythms(selected: SightReadingSettings['rhythms'], random: () => number, continuous: boolean) {
   const options = SIGHT_READING_RHYTHMS.filter(option => selected.includes(option.value))
   const patterns: string[] = options.map(option => pick(option.patterns, random))
-  while (patterns.length < MEASURE_COUNT - 1) {
+  while (patterns.length < MEASURE_COUNT - (continuous ? 0 : 1)) {
     patterns.push(options.length && random() < .55 ? pick(pick(options, random).patterns, random) : QUARTER_MEASURE)
   }
   if (options.length) {
@@ -166,14 +183,24 @@ function generateRhythms(selected: SightReadingSettings['rhythms'], random: () =
       patterns[other] = pattern
     }
   }
-  return [...patterns, QUARTER_MEASURE]
+  return continuous ? patterns : [...patterns, QUARTER_MEASURE]
 }
 
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
+  return generateExercise(settings, random)
+}
+
+export function createSightReadingStream(settings: SightReadingSettings, random = Math.random) {
+  const continuation: { previous?: number } = {}
+  return () => generateExercise(settings, random, continuation)
+}
+
+function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }): SightReadingRound {
   const pitches = sightReadingPitches(settings)
-  const rhythms = generateRhythms(settings.rhythms, random)
+  const rhythms = generateRhythms(settings.rhythms, random, continuation !== undefined)
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
-  const melody = generateMelody(noteCount, [...pitches.keys()], random)
+  const melody = generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
+  if (continuation) continuation.previous = melody.at(-1)
   const answers: SightReadingAnswer[] = []
   const measures = rhythms.map(rhythm => {
     let previousToken = ''
@@ -186,40 +213,59 @@ export function generateSightReadingRound(settings: SightReadingSettings, random
       return token
     })
   })
-  return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} |||`, answers }
+  return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} ${continuation ? '|' : '|||'}`, answers }
 }
 
-export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number) {
+export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number, continuous = false) {
   const millisecondsPerBeat = 60_000 / bpm
   const earlyWindow = millisecondsPerBeat / 4
-  const windows = notes.map(({ start, end, pitch }) => ({ pitch, start: startedAt + start * millisecondsPerBeat, end: startedAt + end * millisecondsPerBeat }))
+  const windows: Array<{ pitch: number; start: number; end: number }> = []
+  let offset = 0
+  let endTime = startedAt
   let progress: SightReadingProgress = { index: 0, errors: 0, missed: [] }
+  const windowAt = (index: number) => windows[index - offset]
+  function append(notes: readonly PerformanceNote[], now: number) {
+    if (!notes.length) return
+    const anchor = progress.index === offset + windows.length ? Math.max(endTime, now) : endTime
+    for (const { start, end, pitch } of notes) windows.push({ pitch, start: anchor + start * millisecondsPerBeat, end: anchor + end * millisecondsPerBeat })
+    endTime = windows.at(-1)!.end
+  }
+  append(notes, startedAt)
   function advance(now: number) {
     let { index, accepted } = progress
-    if (!windows[index] || now < windows[index]!.end) return progress
+    const current = windowAt(index)
+    if (!current || now < current.end) return progress
     const missed = [...progress.missed]
+    let errors = progress.errors
     do {
-      if (!accepted) missed.push(index)
+      if (!accepted) { missed.push(index); errors++ }
       index++
       accepted = index === progress.index + 1 ? progress.acceptedNext : undefined
-    } while (windows[index] && now >= windows[index]!.end)
-    progress = { index, missed, errors: missed.length, accepted,
-      finishedAt: index === windows.length ? windows.at(-1)!.end : undefined }
+    } while (windowAt(index) && now >= windowAt(index)!.end)
+    progress = { index, missed, errors, accepted,
+      finishedAt: !continuous && !windowAt(index) ? endTime : undefined }
     return progress
   }
   function earlyPitch(now: number) {
-    const current = windows[progress.index]
-    const next = windows[progress.index + 1]
+    const current = windowAt(progress.index)
+    const next = windowAt(progress.index + 1)
     if (progress.accepted && next && current?.pitch !== next.pitch && now >= next.start - earlyWindow && now < next.start) return next.pitch
   }
   return {
     get progress() { return progress },
     advance,
     earlyPitch,
+    append,
+    discardBefore(index: number) {
+      windows.splice(0, index - offset)
+      offset = index
+      progress = { ...progress, missed: progress.missed.filter(missed => missed >= index) }
+      return progress
+    },
     answer(pitch: number, now: number) {
       advance(now)
-      const current = windows[progress.index]
-      if (!current) return progress
+      const current = windowAt(progress.index)
+      if (!current || now < current.start) return progress
       if (!progress.accepted) {
         if (pitch === current.pitch) progress = { ...progress, accepted: true, rejected: undefined }
         else if (pitch !== progress.rejected) progress = { ...progress, rejected: pitch }
@@ -229,7 +275,8 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       return progress
     },
     fraction(now: number) {
-      const window = windows[progress.index]!
+      const window = windowAt(progress.index)
+      if (!window) return 0
       return Math.max(0, Math.min(1, (now - window.start) / (window.end - window.start)))
     },
   }

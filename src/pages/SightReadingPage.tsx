@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { compileScorePerformance, parseM3NDocument, type PerformanceNote } from '@m3n/notation'
-import { PLAYBACK_TONES, type PlaybackTone } from '@m3n/score-renderer/tones'
+import type { PerformanceNote } from '@m3n/notation'
+import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
+import { PLAYBACK_TONES } from '@m3n/score-renderer/tones'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
+import { SightReadingStaff } from '../components/SightReadingStaff'
 import { TopNav } from '../components/TopNav'
 import { useNotePlayback } from '../hooks/useNotePlayback'
+import { createSightReadingAudioContext, useSightReadingMicrophone } from '../hooks/useSightReadingMicrophone'
 import { harmonicaActionId } from '../lib/harmonica-diagram'
 import { actionLabel } from '../lib/harmonica-scales'
-import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, type SightReadingHoleNote, type SightReadingLabelMode } from '../lib/harmonica-sight-reading'
-import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
-import { createSightReadingCursor } from '../lib/sight-reading-cursor'
+import { isFixedSightReadingLabel, SIGHT_READING_LABEL_MODES, sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, sightReadingSequentialLabels,
+  type SightReadingHoleNote, type SightReadingLabelMode } from '../lib/harmonica-sight-reading'
+import { readSightReadingPreferences, writeSightReadingPreferences, type SightReadingPreferences } from '../lib/sight-reading-preferences'
+import { startSightReadingCountIn } from '../lib/sight-reading-count-in'
+import type { SightReadingSheet } from '../lib/sight-reading-sheet'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHMS, SIGHT_READING_TEMPOS,
-  displaySightReadingPitch, generateSightReadingRound, scoreSightReading, startTimedSightReading,
+  createSightReadingStream, displaySightReadingPitch, generateSightReadingRound, scoreSightReading, sightReadingButtonPitches, startTimedSightReading,
   type SightReadingAnswer, type SightReadingProgress, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
@@ -24,19 +29,32 @@ const HARMONICA_ROWS = [
   { breath: 'draw', pressed: true, row: 5 },
 ] as const
 
-type Round = { number: number; music: SightReadingRound }
+type Round = { number: number; music: SightReadingRound; more?: () => SightReadingRound }
 type RoundResult = ReturnType<typeof scoreSightReading> & {
   number: number
   missed: Array<{ note: number; answer: SightReadingAnswer }>
 }
 
 export function SightReadingPage() {
-  const [settings, setSettings] = useState(DEFAULT_SIGHT_READING_SETTINGS)
-  const [tone, setTone] = useState<PlaybackTone>('harmonica')
-  const [labelMode, setLabelMode] = useState<SightReadingLabelMode>('movable')
+  const [preferences, setPreferences] = useState(readSightReadingPreferences)
+  const { settings, tone, labelMode, buttonLayout, microphone, continuous } = preferences
   const [round, setRound] = useState<Round>()
   const audio = useNotePlayback(tone)
+  const input = useSightReadingMicrophone()
   const page = useRef<HTMLElement>(null)
+  const startRound = (number: number) => {
+    if (microphone) input.start()
+    else audio.prepare()
+    const more = continuous ? createSightReadingStream(settings) : undefined
+    setRound({ number, music: more ? more() : generateSightReadingRound(settings), more })
+  }
+  const exitRound = () => {
+    input.stop()
+    audio.reset()
+    setRound(undefined)
+  }
+
+  useEffect(() => { writeSightReadingPreferences(preferences) }, [preferences])
 
   useEffect(() => {
     if (window.CSS?.supports('height', '100dvh')) return
@@ -58,32 +76,30 @@ export function SightReadingPage() {
     <TopNav />
     <section className={`sight-reading${round ? ' sight-reading-session' : ''}`} aria-label="五线谱视奏">
       {!round
-        ? <ReadingSettings settings={settings} onChange={setSettings} tone={tone} onToneChange={setTone} labelMode={labelMode} onLabelChange={setLabelMode}
-          onStart={() => { audio.prepare(); setRound({ number: 1, music: generateSightReadingRound(settings) }) }} />
-        : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode}
-          playNote={audio.play} audioStatus={audio.status}
-          onNext={() => setRound({ number: round.number + 1, music: generateSightReadingRound(settings) })}
-          onSettings={() => { audio.reset(); setRound(undefined) }} />}
+        ? <ReadingSettings preferences={preferences} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
+          onStart={() => startRound(1)} />
+        : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode} buttonLayout={buttonLayout}
+          playNote={audio.play} audioStatus={audio.status} microphone={microphone ? input : undefined}
+          onNext={() => startRound(round.number + 1)} onSettings={exitRound}
+          onSwitchToButtons={() => { exitRound(); setPreferences(current => ({ ...current, microphone: false })) }} />}
     </section>
   </main>
 }
 
-function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, onLabelChange, onStart }: {
-  settings: SightReadingSettings
-  onChange: (settings: SightReadingSettings) => void
-  tone: PlaybackTone
-  onToneChange: (tone: PlaybackTone) => void
-  labelMode: SightReadingLabelMode
-  onLabelChange: (labelMode: SightReadingLabelMode) => void
+function ReadingSettings({ preferences, onChange, onStart }: {
+  preferences: SightReadingPreferences
+  onChange: (patch: Partial<SightReadingPreferences>) => void
   onStart: () => void
 }) {
+  const { settings, tone, labelMode, buttonLayout, microphone, continuous } = preferences
+  const changeSettings = (patch: Partial<SightReadingSettings>) => onChange({ settings: { ...settings, ...patch } })
   const keyDialog = useRef<HTMLDialogElement>(null)
   const hasModal = typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal === 'function'
   const keyIndex = keyPitchClass(settings.key)
   const keyName = displaySightReadingPitch(settings.key)
   const chooseKey = (target: number) => {
     const key = SIGHT_READING_KEYS.find(key => displaySightReadingPitch(key) === TRANSPOSE_KEYS[target])
-    if (key) onChange({ ...settings, key })
+    if (key) changeSettings({ key })
   }
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
     <div className="sight-reading-fields">
@@ -94,28 +110,37 @@ function ReadingSettings({ settings, onChange, tone, onToneChange, labelMode, on
             {TRANSPOSE_KEYS.map((name, index) => <option value={index} key={name}>{name}</option>)}
           </select>}
       </ReadingSettingField>
-      <ReadingSettingField label="读谱">
-        <select value={labelMode} onChange={event => onLabelChange(event.target.value === 'fixed' ? 'fixed' : 'movable')}>
-          <option value="movable">首调</option>
-          <option value="fixed">固定调</option>
+      <ReadingSettingField label="按键显示">
+        <select value={labelMode} onChange={event => onChange({ labelMode: SIGHT_READING_LABEL_MODES[event.target.selectedIndex]!.value })}>
+          {SIGHT_READING_LABEL_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </ReadingSettingField>
       <ReadingSettingField label="孔位">
-        <select value={settings.lastHole} onChange={event => onChange({ ...settings, lastHole: SIGHT_READING_LAST_HOLES[event.target.selectedIndex]! })}>
+        <select value={settings.lastHole} onChange={event => changeSettings({ lastHole: SIGHT_READING_LAST_HOLES[event.target.selectedIndex]! })}>
           {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>1–{hole}</option>)}
         </select>
       </ReadingSettingField>
-      <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => onChange({ ...settings, rhythms })} />
+      <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => changeSettings({ rhythms })} />
       <ReadingSettingField label="速度">
-        <select value={settings.tempo} onChange={event => onChange({ ...settings, tempo: SIGHT_READING_TEMPOS[event.target.selectedIndex]! })}>
+        <select value={settings.tempo} onChange={event => changeSettings({ tempo: SIGHT_READING_TEMPOS[event.target.selectedIndex]! })}>
           {SIGHT_READING_TEMPOS.map(tempo => <option key={tempo} value={tempo}>{tempo === 'free' ? '自由' : `${tempo} BPM`}</option>)}
         </select>
       </ReadingSettingField>
       <ReadingSettingField label="音色">
-        <select value={tone} onChange={event => onToneChange(PLAYBACK_TONES[event.target.selectedIndex]!.value)}>
+        <select value={tone} onChange={event => onChange({ tone: PLAYBACK_TONES[event.target.selectedIndex]!.value })}>
           {PLAYBACK_TONES.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
         </select>
       </ReadingSettingField>
+    </div>
+    <div className="sight-reading-modes">
+      <label className="sight-reading-button-mode"><span>按键布局</span>
+        <select value={buttonLayout} onChange={event => onChange({ buttonLayout: event.target.value === 'sequential' ? 'sequential' : 'harmonica' })}>
+          <option value="sequential">顺序</option>
+          <option value="harmonica">口琴</option>
+        </select>
+      </label>
+      <label><input type="checkbox" role="switch" checked={microphone} onChange={event => onChange({ microphone: event.target.checked })} />麦克风</label>
+      <label><input type="checkbox" role="switch" checked={continuous} onChange={event => onChange({ continuous: event.target.checked })} />无限模式</label>
     </div>
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
@@ -198,105 +223,6 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
   </ReadingSettingField>
 }
 
-type ReadingCursor = ReturnType<typeof createSightReadingCursor>
-
-function ReadingStaff({ round, reviewNoteIndex, progress, timed, onReady }: {
-  round: SightReadingRound
-  reviewNoteIndex?: number
-  progress: SightReadingProgress
-  timed: boolean
-  onReady: (notes: readonly PerformanceNote[], cursor?: ReadingCursor) => void
-}) {
-  const paper = useRef<HTMLDivElement>(null)
-  const [attempt, setAttempt] = useState(0)
-  const [failed, setFailed] = useState(false)
-  const [noteGroups, setNoteGroups] = useState<SVGGElement[][]>([])
-  const score = useMemo(() => parseM3NDocument(round.source), [round.source])
-
-  useEffect(() => {
-    const host = paper.current!
-    let active = true
-    void import('@m3n/score-renderer/staff').then(async ({ prepareStaffScoreForRows }) => {
-      if (!active) return
-      const render = await prepareStaffScoreForRows(score, 4, { interactive: timed, pageMargin: 8, systemCjk: true })
-      if (!active) return
-      const pages = render(false)
-      const engraved = new Map(pages.flatMap(svg => [...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note] as const)))
-      const { elements, notes } = compileScorePerformance(score)
-      if (notes.length !== round.answers.length) throw new Error('练习音符数与答案数不符')
-      const attackIndexes = new Map(notes.map((note, index) => [note.start, index]))
-      const groups: SVGGElement[][] = notes.map(() => [])
-      let attackIndex = -1
-      // Tuplet slots have separate attacks. Tied continuations share the attack's feedback.
-      for (const { start, xmlId, tupletSlot } of elements) {
-        const target = engraved.get(tupletSlot === undefined ? xmlId : `${xmlId}-n${tupletSlot + 1}`)
-        const attack = attackIndexes.get(start)
-        if (attack !== undefined) {
-          if (!target || notes[attack]!.pitch !== round.answers[attack]!.midi) throw new Error('练习音符无法和谱面对齐')
-          attackIndex = attack
-        }
-        if (target && attackIndex >= 0) groups[attackIndex]!.push(target)
-      }
-      if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
-      for (const svg of pages) {
-        svg.setAttribute('aria-hidden', 'true')
-        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
-      }
-      host.replaceChildren(...pages)
-      const cursor = timed ? createSightReadingCursor(groups.map(group => group[0]!)) : undefined
-      setNoteGroups(groups)
-      setFailed(false)
-      onReady(notes, cursor)
-    }).catch(() => { if (active) setFailed(true) })
-    return () => { active = false }
-  }, [attempt, onReady, round.answers, score, timed])
-
-  useEffect(() => {
-    const missed = new Set(progress.missed)
-    for (const [index, group] of noteGroups.entries()) {
-      const current = index === progress.index
-      const wrong = missed.has(index) || (current && progress.rejected !== undefined)
-      const correct = index < progress.index || (current && progress.accepted) || (progress.acceptedNext && index === progress.index + 1)
-      const feedback = wrong ? 'incorrect' : correct ? 'correct' : current ? 'current' : undefined
-      group[0]!.classList.toggle('sight-reading-current', current)
-      for (const note of group) {
-        if (feedback) note.dataset.noteFeedback = feedback
-        else delete note.dataset.noteFeedback
-      }
-    }
-  }, [noteGroups, progress])
-
-  useEffect(() => {
-    if (reviewNoteIndex === undefined) return
-    const head = noteGroups[reviewNoteIndex]?.[0]?.querySelector<SVGGElement>('.notehead')
-    const glyph = head?.querySelector<SVGGElement>('[data-m3n-glyph]')
-    if (!head || !glyph) return
-    const headMatrix = head.getCTM()
-    const glyphMatrix = glyph.getCTM()
-    if (!headMatrix || !glyphMatrix) return
-    const { x, width } = head.getBBox()
-    // The glyph's origin is at the note's pitch. SVG text bounds include the font's ascenders and descenders.
-    const y = headMatrix.inverse().multiply(glyphMatrix).f
-    const ring = head.ownerDocument.createElementNS(head.namespaceURI, 'ellipse')
-    ring.setAttribute('class', 'sight-reading-review-ring')
-    ring.setAttribute('aria-hidden', 'true')
-    ring.setAttribute('cx', String(x + width / 2))
-    ring.setAttribute('cy', String(y))
-    ring.setAttribute('rx', String(width * .85))
-    ring.setAttribute('ry', String(width * .75))
-    head.prepend(ring)
-    return () => ring.remove()
-  }, [noteGroups, reviewNoteIndex])
-
-  return <div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
-    <div ref={paper} className="sight-reading-score" role="img" aria-label="八小节练习谱" />
-    {failed
-      ? <div className="sight-reading-paper-status"><span role="alert">谱面加载失败。</span>
-        <button type="button" onClick={() => { setFailed(false); setAttempt(current => current + 1) }}>重试</button></div>
-      : !noteGroups.length && <p className="sight-reading-paper-status" role="status">正在绘制谱面…</p>}
-  </div>
-}
-
 function HarmonicaAnswers({ holes, notes, labelMode, disabled, onAnswer }: {
   holes: number[]
   notes: SightReadingHoleNote[]
@@ -304,13 +230,14 @@ function HarmonicaAnswers({ holes, notes, labelMode, disabled, onAnswer }: {
   disabled: boolean
   onAnswer: (answer: SightReadingAnswer) => void
 }) {
+  const labelKind = labelMode === 'pitch' ? '音名' : labelMode === 'degree' ? '音级' : '唱名'
   return <div className="sight-reading-harmonica" role="group" aria-label="半音阶口琴孔位"
-    style={{ '--hole-count': holes.length } as CSSProperties}>
+    data-solfege={labelMode.endsWith('solfege') || undefined} style={{ '--hole-count': holes.length } as CSSProperties}>
     {HARMONICA_ROWS.map(({ row, breath, pressed }) => <div className="sight-reading-harmonica-row" key={row}>
       {notes.filter(note => note.breath === breath && note.pressed === pressed).map(note => {
         const name = sightReadingAnswerLabel(note.answer, labelMode)
         const octave = sightReadingAnswerOctave(note.answer, labelMode)
-        const label = `${actionLabel(note)}，${labelMode === 'fixed' ? `音名 ${name}${note.answer.octave}` : `唱名 ${name}${octaveDescription(octave)}`}`
+        const label = `${actionLabel(note)}，${labelKind} ${name}${isFixedSightReadingLabel(labelMode) ? note.answer.octave : octaveDescription(octave)}`
         return <button type="button" key={harmonicaActionId(note)} className="sight-reading-hole-note" disabled={disabled}
           style={{ gridRow: row, gridColumn: note.hole - holes[0]! + 1 }} data-degree={note.answer.degree} data-midi={note.midi}
           aria-label={label} title={label} onClick={() => onAnswer(note.answer)}>
@@ -329,149 +256,258 @@ function octaveDescription(octave: number) {
   return octave ? `（${octave > 0 ? '高' : '低'}${Math.abs(octave)}个八度）` : ''
 }
 
-function ReadingRound({ round, settings, labelMode, playNote, audioStatus, onSettings, onNext }: {
+function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audioStatus, microphone, onSettings, onNext, onSwitchToButtons }: {
   round: Round
   settings: SightReadingSettings
   labelMode: SightReadingLabelMode
+  buttonLayout: SightReadingPreferences['buttonLayout']
   playNote: (note: number) => void
   audioStatus?: 'loading' | 'error'
+  microphone?: ReturnType<typeof useSightReadingMicrophone>
   onSettings: () => void
   onNext: () => void
+  onSwitchToButtons: () => void
 }) {
   const { tempo } = settings
+  const continuous = Boolean(round.more)
+  const timed = tempo !== 'free'
+  const fixed = isFixedSightReadingLabel(labelMode)
+  const sequential = buttonLayout === 'sequential'
   const [ready, setReady] = useState(false)
   const [startedAt, setStartedAt] = useState<number>()
+  const [counting, setCounting] = useState(false)
+  const [beat, setBeat] = useState<StartupBeat | null>(null)
+  const [available, setAvailable] = useState(0)
   const [progress, setProgress] = useState<SightReadingProgress>({ index: 0, errors: 0, missed: [] })
-  const timing = useRef<{ notes: readonly PerformanceNote[]; cursor: ReadingCursor; clock?: ReturnType<typeof startTimedSightReading> }>(undefined)
+  const sheet = useRef<SightReadingSheet>(undefined)
+  const clock = useRef<ReturnType<typeof startTimedSightReading>>(undefined)
+  const sequence = useRef<{ offset: number; notes: PerformanceNote[]; answers: SightReadingAnswer[] }>({ offset: 0, notes: [], answers: [] })
+  const cancelCue = useRef<() => void>(undefined)
   const [reviewIndex, setReviewIndex] = useState(0)
   const harmonica = useMemo(() => sightReadingHarmonica(settings), [settings])
   const { notes } = harmonica
   const heading = useRef<HTMLHeadingElement>(null)
-  const { answers } = round.music
   const { index, errors, missed, rejected, accepted, finishedAt } = progress
-  const locked = !ready || finishedAt !== undefined
-  const result = useMemo(() => startedAt === undefined || finishedAt === undefined ? undefined : {
-    ...scoreSightReading(answers.length, errors, finishedAt - startedAt, tempo),
+  const inputReady = !microphone || microphone.status === 'ready'
+  const locked = !ready || !inputReady || startedAt === undefined || finishedAt !== undefined
+  const result = useMemo(() => continuous || startedAt === undefined || finishedAt === undefined ? undefined : {
+    ...scoreSightReading(round.music.answers.length, errors, finishedAt - startedAt, tempo),
     number: round.number,
-    missed: missed.map(index => ({ note: index + 1, answer: answers[index]! })),
-  }, [answers, errors, finishedAt, missed, round.number, startedAt, tempo])
+    missed: missed.map(index => ({ note: index + 1, answer: round.music.answers[index]! })),
+  }, [continuous, errors, finishedAt, missed, round, startedAt, tempo])
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
-  }, [round.number])
-
-  const prepareRound = useCallback((notes: readonly PerformanceNote[], cursor?: ReadingCursor) => {
-    if (cursor) {
-      timing.current = { notes, cursor }
-      cursor.show(0, 0)
-    } else setStartedAt(performance.now())
-    setReady(true)
+    return () => cancelCue.current?.()
   }, [])
 
+  const stopMicrophone = microphone?.stop
+  useEffect(() => {
+    if (finishedAt !== undefined) stopMicrophone?.()
+  }, [finishedAt, stopMicrophone])
+  useEffect(() => {
+    if (!timed && ready && inputReady) setStartedAt(current => current ?? performance.now())
+  }, [inputReady, ready, timed])
+
+  const prepareRound = useCallback((prepared: SightReadingSheet) => {
+    sheet.current = prepared
+    if (timed) prepared.show(0, 0)
+    setReady(true)
+  }, [timed])
+
+  const appendNotes = useCallback((notes: readonly PerformanceNote[], answers: SightReadingAnswer[]) => {
+    const current = sequence.current
+    if (clock.current) {
+      const now = performance.now()
+      setProgress(clock.current.advance(now))
+      clock.current.append(notes, now)
+    } else if (timed) {
+      const beatOffset = current.notes.at(-1)?.end ?? 0
+      current.notes.push(...notes.map(note => ({ ...note, start: note.start + beatOffset, end: note.end + beatOffset })))
+    }
+    current.answers.push(...answers)
+    setAvailable(current.offset + current.answers.length)
+  }, [timed])
+
+  const discardNotes = useCallback((before: number) => {
+    const current = sequence.current
+    current.answers.splice(0, before - current.offset)
+    current.offset = before
+    if (clock.current) setProgress(clock.current.discardBefore(before))
+    else setProgress(previous => ({ ...previous, missed: previous.missed.filter(missed => missed >= before) }))
+  }, [])
+
+  const startTimed = () => {
+    if (!ready || !inputReady || tempo === 'free' || cancelCue.current || clock.current) return
+    setCounting(true)
+    cancelCue.current = startSightReadingCountIn(createSightReadingAudioContext(), tempo, beat => {
+      sheet.current?.startup(beat)
+      setBeat(beat)
+    }, () => {
+      const now = performance.now()
+      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous)
+      sequence.current.notes = []
+      cancelCue.current = undefined
+      setCounting(false)
+      setStartedAt(now)
+    })
+  }
+
   const syncTimedProgress = useCallback((now: number) => {
-    const timed = timing.current
-    if (!timed?.clock) return
-    const { clock, cursor } = timed
-    const before = clock.progress
-    const current = clock.advance(now)
+    const timedClock = clock.current
+    if (!timedClock) return
+    const before = timedClock.progress
+    const current = timedClock.advance(now)
     if (current !== before) setProgress(current)
-    if (current.finishedAt === undefined) cursor.show(current.index, clock.fraction(now))
-    else cursor.clear()
+    if (current.finishedAt === undefined) sheet.current?.show(current.index, timedClock.fraction(now))
+    else sheet.current?.clear()
     return current
   }, [])
 
   useEffect(() => {
-    if (locked || startedAt === undefined || tempo === 'free') return
+    if (!timed || startedAt === undefined || finishedAt !== undefined) return
     const draw = () => {
       const current = syncTimedProgress(performance.now())
       if (current && current.finishedAt === undefined) frame = requestAnimationFrame(draw)
     }
     let frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [locked, startedAt, syncTimedProgress, tempo])
+  }, [finishedAt, startedAt, syncTimedProgress, timed])
 
-  const submit = useCallback((guess: SightReadingAnswer, now = performance.now()) => {
+  const submit = useCallback((pitch: number, now = performance.now()) => {
     if (locked) return
-    const timed = timing.current
-    if (tempo !== 'free' && timed) {
-      if (!timed.clock) {
-        timed.clock = startTimedSightReading(timed.notes, tempo, now)
-        setStartedAt(now)
-      }
+    const timedClock = clock.current
+    if (timedClock) {
       const current = syncTimedProgress(now)!
-      if (current.finishedAt !== undefined) return
-      playNote(guess.midi)
-      const updated = timed.clock.answer(guess.midi, now)
+      if (current.finishedAt !== undefined || current.index >= available) return
+      if (!microphone) playNote(pitch)
+      const updated = timedClock.answer(pitch, now)
       if (updated !== current) setProgress(updated)
       return
     }
-    playNote(guess.midi)
+    if (index >= available) return
+    if (!microphone) playNote(pitch)
     setProgress(current => {
-      const answer = answers[current.index]
+      const { answers, offset } = sequence.current
+      const answer = answers[current.index - offset]
       if (!answer) return current
-      const missed = guess.midi === answer.midi ? current.missed : [...current.missed, current.index]
+      const wrong = pitch !== answer.midi
+      const missed = wrong ? [...current.missed, current.index] : current.missed
       const index = current.index + 1
-      return { ...current, index, missed, errors: missed.length, finishedAt: index === answers.length ? now : undefined }
+      return { ...current, index, missed, errors: current.errors + Number(wrong),
+        finishedAt: !continuous && index === answers.length ? now : undefined }
     })
-  }, [answers, locked, playNote, syncTimedProgress, tempo])
+  }, [available, continuous, index, locked, microphone, playNote, syncTimedProgress])
+
+  const microphoneListener = microphone?.listener
+  useEffect(() => {
+    if (!microphoneListener) return
+    microphoneListener.current = submit
+    return () => { microphoneListener.current = undefined }
+  }, [microphoneListener, submit])
+
+  const targetForInput = useCallback((now: number) => {
+    const currentIndex = syncTimedProgress(now)?.index ?? index
+    const early = clock.current?.earlyPitch(now)
+    const { answers, offset } = sequence.current
+    return answers[currentIndex - offset + Number(early !== undefined)]
+  }, [index, syncTimedProgress])
 
   useEffect(() => {
-    if (locked) return
+    if (locked || microphone) return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       if (event.target instanceof Element && event.target.closest('input:not([type="radio"]), textarea, select, [contenteditable="true"]')) return
       const key = event.key.toUpperCase()
       const now = performance.now()
-      const currentIndex = syncTimedProgress(now)?.index ?? index
-      const targetMidi = timing.current?.clock?.earlyPitch(now) ?? answers[currentIndex]?.midi
-      if (targetMidi === undefined) return
+      const target = targetForInput(now)
+      if (!target) return
+      if (sequential) {
+        const position = fixed && key === 'C' && event.shiftKey ? 7 : (fixed ? 'CDEFGAB' : '12345678').indexOf(key)
+        if (key.length === 1 && position >= 0) {
+          event.preventDefault()
+          submit(sightReadingButtonPitches(settings, target, fixed)[position]!, now)
+        }
+        return
+      }
       let note: SightReadingHoleNote | undefined
       for (const candidate of notes) {
-        const label = labelMode === 'fixed' ? candidate.answer.name[0] : String(candidate.answer.degree)
-        if (label === key && (!note || Math.abs(candidate.midi - targetMidi) < Math.abs(note.midi - targetMidi))) note = candidate
+        const label = fixed ? candidate.answer.name[0] : String(candidate.answer.degree)
+        if (label === key && (!note || Math.abs(candidate.midi - target.midi) < Math.abs(note.midi - target.midi))) note = candidate
       }
       if (note) {
         event.preventDefault()
-        submit(note.answer, now)
+        submit(note.midi, now)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [answers, index, labelMode, locked, notes, submit, syncTimedProgress])
+  }, [fixed, locked, microphone, notes, sequential, settings, submit, targetForInput])
 
   const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
-  const formatAnswer = (answer: SightReadingAnswer) => labelMode === 'fixed' ? `${answer.name}${answer.octave}`
-    : `${sightReadingAnswerLabel(answer, labelMode)}${octaveDescription(answer.movableOctave)}`
-  const currentAnswer = answers[index]
+  const formatAnswer = (answer: SightReadingAnswer) => `${sightReadingAnswerLabel(answer, labelMode)}${fixed ? answer.octave : octaveDescription(answer.movableOctave)}`
+  const currentAnswer = sequence.current.answers[index - sequence.current.offset]
+  const submitName = (position: number) => {
+    const now = performance.now()
+    const target = targetForInput(now)
+    if (target) submit(sightReadingButtonPitches(settings, target, fixed)[position]!, now)
+  }
   const rejectedAnswer = notes.find(note => note.midi === rejected)?.answer
   const wrongOctave = rejectedAnswer && currentAnswer?.degree === rejectedAnswer.degree
+  const currentPosition = continuous ? `第 ${index + 1} 音` : `第 ${index + 1} 音／共 ${available} 音`
+  let message = currentPosition + (accepted ? ' · 已答对' : '')
+  if (!ready) message = '正在准备练习'
+  else if (microphone?.status === 'pending') message = '等待麦克风授权…'
+  else if (counting) message = beat ? `预备拍 ${beat}` : '准备计拍…'
+  else if (timed && startedAt === undefined) message = '开始跟拍后有三拍预备'
+  else if (continuous && index >= available) message = '正在准备下一行…'
+  else if (rejected !== undefined) message = `第 ${index + 1} 音 · ${wrongOctave ? '八度' : rejectedAnswer ? formatAnswer(rejectedAnswer) : '音高'}不对，再试一次`
+  const microphoneFailed = microphone?.status === 'error' || microphone?.status === 'unavailable'
+
   return <div className="sight-reading-round-content">
     <div className="sight-reading-round">
       <div>
-        <h2 tabIndex={-1} ref={heading}>第 {round.number} 轮</h2>
-        <p>{keyLabel} 调 · {labelMode === 'fixed' ? '固定调' : `1 = ${keyLabel}`} · 1–{settings.lastHole} 孔
-          {tempo !== 'free' && ` · ${tempo} BPM`}</p>
+        <h2 tabIndex={-1} ref={heading}>{continuous ? '无限练习' : `第 ${round.number} 轮`}</h2>
+        <p>{keyLabel} 调 · {fixed ? '固定调' : `1 = ${keyLabel}`} · 1–{settings.lastHole} 孔
+          {timed && ` · ${tempo} BPM`}</p>
       </div>
       <button type="button" className="sight-reading-secondary" onClick={onSettings}>调整设置</button>
     </div>
-    <ReadingStaff round={round.music} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={tempo !== 'free'}
-      progress={progress} onReady={prepareRound} />
+    <SightReadingStaff round={round.music} next={round.more} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={timed}
+      progress={progress} onReady={prepareRound} onNotes={appendNotes} onDiscard={discardNotes} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input">
         <div className="sight-reading-progress">
-          <progress aria-label="已读音符" value={index} max={answers.length} />
+          {!continuous && <progress aria-label="已读音符" value={index} max={round.music.answers.length} />}
           <p role="status" data-incorrect={rejected !== undefined}>
-            {tempo !== 'free' && startedAt === undefined ? '按孔位开始作答'
-              : rejectedAnswer ? `第 ${index + 1} 音 · ${wrongOctave ? '八度' : formatAnswer(rejectedAnswer)}不对，再试一次`
-              : `第 ${index + 1} 音／共 ${answers.length} 音${accepted ? ' · 已答对' : ''}`}
+            {microphoneFailed ? microphone.status === 'unavailable' ? '此浏览器或页面无法使用麦克风。' : '无法使用麦克风，请检查权限或连接。' : message}
           </p>
         </div>
-        {audioStatus && <p className="sight-reading-audio-status" role="status">
-          {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
-        </p>}
-        <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked} onAnswer={submit} />
-        <p className="sight-reading-shortcuts">{labelMode === 'fixed' ? '字母键 A–G' : '数字键 1–7'}按谱音区作答</p>
+        {timed && startedAt === undefined && !microphoneFailed && <button type="button" className="sight-reading-primary sight-reading-timed-start"
+          disabled={!ready || !inputReady || counting} onClick={startTimed}>开始跟拍</button>}
+        {microphone ? <div className="sight-reading-microphone">
+          {microphoneFailed ? <>
+            <button type="button" onClick={microphone.start}>重新连接</button>
+            <button type="button" onClick={onSwitchToButtons}>{sequential ? '改用按钮' : '改用孔位'}</button>
+          </> : <p>{inputReady ? '麦克风已连接，请用口琴逐音作答。' : '请允许访问麦克风。'}</p>}
+        </div> : <>
+          {audioStatus && <p className={`sight-reading-audio-status${continuous ? ' sight-reading-stream-audio' : ''}`} role="status">
+            {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
+          </p>}
+          {sequential
+            ? <div className="sight-reading-names" role="group" aria-label="顺序按键">
+              {sightReadingSequentialLabels(labelMode).map((label, position) => <button key={position} type="button" disabled={locked || index >= available}
+                aria-label={position === 0 ? `低 ${label}` : position === 7 ? `高 ${label}` : label} onClick={() => submitName(position)}>
+                {label}{position === 7 && <span className="sight-reading-octave" data-high="true" aria-hidden="true">•</span>}
+              </button>)}
+            </div>
+            : <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked || index >= available}
+              onAnswer={answer => submit(answer.midi)} />}
+          <p className="sight-reading-shortcuts">{fixed
+            ? sequential ? '字母键 A–G · Shift+C 输入高音' : '字母键 A–G 按谱音区作答'
+            : sequential ? '数字键 1–8 · 8 输入高音' : '数字键 1–7 按谱音区作答'}</p>
+        </>}
       </div>
     )}
   </div>
