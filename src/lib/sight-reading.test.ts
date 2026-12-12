@@ -267,6 +267,20 @@ describe('sight-reading exercises', () => {
     expect(clock.answer(last!, at(2.9))).toMatchObject({ index: 2, acceptedNext: true })
     expect(clock.advance(at(4))).toMatchObject({ index: 4, missed: [], errors: 0, finishedAt: at(4) })
   })
+
+  it('accepts pitch classes across octaves and requires a new answer for octave repetitions', () => {
+    const { notes } = compileScorePerformance(parseM3NDocument('{4/4}\nN: 1 1e 2 3 |||'))
+    const clock = startTimedSightReading(notes, 60, 0, false, false)
+    expect(clock.answer(72, 0)).toMatchObject({ accepted: true })
+    expect(clock.earlyPitch(900)).toBeUndefined()
+    expect(clock.answer(60, 900).acceptedNext).toBeUndefined()
+    expect(clock.advance(1_000).accepted).toBeUndefined()
+    expect(clock.answer(48, 1_000)).toMatchObject({ accepted: true })
+    expect(clock.answer(50, 1_800)).toMatchObject({ acceptedNext: true })
+    expect(clock.advance(2_000)).toMatchObject({ index: 2, accepted: true, errors: 0 })
+    const exact = startTimedSightReading(notes, 60, 0)
+    expect(exact.answer(72, 0)).toMatchObject({ rejected: 72 })
+  })
 })
 
 it.each([44_100, 48_000, 96_000])('detects exact octaves and needs a new attack for repeated notes at %i Hz', sampleRate => {

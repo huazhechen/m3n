@@ -216,7 +216,11 @@ function generateExercise(settings: SightReadingSettings, random: () => number, 
   return { source: `{key=${settings.key}} {4/4}\nN: ${measures.join(' | ')} ${continuation ? '|' : '|||'}`, answers }
 }
 
-export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number, continuous = false) {
+export function matchesSightReadingPitch(pitch: number, expected: number, matchOctave = true) {
+  return matchOctave ? pitch === expected : mod(pitch, 12) === mod(expected, 12)
+}
+
+export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number, continuous = false, matchOctave = true) {
   const millisecondsPerBeat = 60_000 / bpm
   const earlyWindow = millisecondsPerBeat / 4
   const windows: Array<{ pitch: number; start: number; end: number }> = []
@@ -249,7 +253,8 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
   function earlyPitch(now: number) {
     const current = windowAt(progress.index)
     const next = windowAt(progress.index + 1)
-    if (progress.accepted && next && current?.pitch !== next.pitch && now >= next.start - earlyWindow && now < next.start) return next.pitch
+    if (progress.accepted && next && current && !matchesSightReadingPitch(current.pitch, next.pitch, matchOctave) &&
+      now >= next.start - earlyWindow && now < next.start) return next.pitch
   }
   return {
     get progress() { return progress },
@@ -267,10 +272,11 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       const current = windowAt(progress.index)
       if (!current || now < current.start) return progress
       if (!progress.accepted) {
-        if (pitch === current.pitch) progress = { ...progress, accepted: true, rejected: undefined }
+        if (matchesSightReadingPitch(pitch, current.pitch, matchOctave)) progress = { ...progress, accepted: true, rejected: undefined }
         else if (pitch !== progress.rejected) progress = { ...progress, rejected: pitch }
-      } else if (!progress.acceptedNext && pitch === earlyPitch(now)) {
-        progress = { ...progress, acceptedNext: true }
+      } else if (!progress.acceptedNext) {
+        const early = earlyPitch(now)
+        if (early !== undefined && matchesSightReadingPitch(pitch, early, matchOctave)) progress = { ...progress, acceptedNext: true }
       }
       return progress
     },

@@ -28,12 +28,18 @@ export function useSightReadingMicrophone() {
     capture.stream?.getTracks().forEach(track => track.stop())
     void capture.context.close().catch(() => {})
   }, [])
-  useEffect(() => release, [release])
-
   const stop = useCallback(() => {
     release()
     setStatus(undefined)
   }, [release])
+
+  useEffect(() => {
+    window.addEventListener('pagehide', stop)
+    return () => {
+      window.removeEventListener('pagehide', stop)
+      release()
+    }
+  }, [release, stop])
 
   const start = useCallback(() => {
     if (active.current) return

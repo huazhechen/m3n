@@ -9,6 +9,7 @@ type NoteGroups = SVGGElement[][]
 type Rendering = { svg: SVGSVGElement; groups: NoteGroups; notes: PerformanceNote[]; music: SightReadingRound }
 const streamWidth = 480
 const streamRowHeight = 88
+export const SIGHT_READING_STREAM_SIZE = { width: streamWidth, height: streamRowHeight * SIGHT_READING_ROW_ENDS.length }
 
 export type SightReadingSheet = {
   update: (progress: SightReadingProgress) => void

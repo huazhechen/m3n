@@ -17,7 +17,7 @@ import type { SightReadingSheet } from '../lib/sight-reading-sheet'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHMS, SIGHT_READING_TEMPOS,
-  createSightReadingStream, displaySightReadingPitch, generateSightReadingRound, scoreSightReading, sightReadingButtonPitches, startTimedSightReading,
+  createSightReadingStream, displaySightReadingPitch, generateSightReadingRound, matchesSightReadingPitch, scoreSightReading, sightReadingButtonPitches, startTimedSightReading,
   type SightReadingAnswer, type SightReadingProgress, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
 import '../styles/sight-reading.css'
@@ -81,6 +81,7 @@ export function SightReadingPage() {
         : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode} buttonLayout={buttonLayout}
           playNote={audio.play} audioStatus={audio.status} microphone={microphone ? input : undefined}
           onNext={() => startRound(round.number + 1)} onSettings={exitRound}
+          onStopMicrophone={() => { input.stop(); setPreferences(current => ({ ...current, microphone: false })) }}
           onSwitchToButtons={() => { exitRound(); setPreferences(current => ({ ...current, microphone: false })) }} />}
     </section>
   </main>
@@ -282,7 +283,7 @@ function octaveDescription(octave: number) {
   return octave ? `（${octave > 0 ? '高' : '低'}${Math.abs(octave)}个八度）` : ''
 }
 
-function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audioStatus, microphone, onSettings, onNext, onSwitchToButtons }: {
+function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audioStatus, microphone, onSettings, onNext, onStopMicrophone, onSwitchToButtons }: {
   round: Round
   settings: SightReadingSettings
   labelMode: SightReadingLabelMode
@@ -292,6 +293,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
   microphone?: ReturnType<typeof useSightReadingMicrophone>
   onSettings: () => void
   onNext: () => void
+  onStopMicrophone: () => void
   onSwitchToButtons: () => void
 }) {
   const { tempo } = settings
@@ -371,7 +373,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
       setBeat(beat)
     }, () => {
       const now = performance.now()
-      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous)
+      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous, !sequential)
       sequence.current.notes = []
       cancelCue.current = undefined
       setCounting(false)
@@ -417,13 +419,13 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
       const { answers, offset } = sequence.current
       const answer = answers[current.index - offset]
       if (!answer) return current
-      const wrong = pitch !== answer.midi
+      const wrong = !matchesSightReadingPitch(pitch, answer.midi, !sequential)
       const missed = wrong ? [...current.missed, current.index] : current.missed
       const index = current.index + 1
       return { ...current, index, missed, errors: current.errors + Number(wrong),
         finishedAt: !continuous && index === answers.length ? now : undefined }
     })
-  }, [available, continuous, index, locked, microphone, playNote, syncTimedProgress])
+  }, [available, continuous, index, locked, microphone, playNote, sequential, syncTimedProgress])
 
   const microphoneListener = microphone?.listener
   useEffect(() => {
@@ -472,7 +474,8 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
 
   const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
-  const formatAnswer = (answer: SightReadingAnswer) => `${sightReadingAnswerLabel(answer, labelMode)}${fixed ? answer.octave : octaveDescription(answer.movableOctave)}`
+  const formatAnswer = (answer: SightReadingAnswer) => sightReadingAnswerLabel(answer, labelMode)
+    + (sequential ? '' : fixed ? answer.octave : octaveDescription(answer.movableOctave))
   const currentAnswer = sequence.current.answers[index - sequence.current.offset]
   const submitName = (position: number) => {
     const now = performance.now()
@@ -480,7 +483,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
     if (target) submit(sightReadingButtonPitches(settings, target, fixed)[position]!, now)
   }
   const rejectedAnswer = notes.find(note => note.midi === rejected)?.answer
-  const wrongOctave = rejectedAnswer && currentAnswer?.degree === rejectedAnswer.degree
+  const wrongOctave = !sequential && rejectedAnswer && currentAnswer?.degree === rejectedAnswer.degree
   const currentPosition = continuous ? `第 ${index + 1} 音` : `第 ${index + 1} 音／共 ${available} 音`
   let message = currentPosition + (accepted ? ' · 已答对' : '')
   if (!ready) message = '正在准备练习'
@@ -516,7 +519,11 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
           {microphoneFailed ? <>
             <button type="button" onClick={microphone.start}>重新连接</button>
             <button type="button" onClick={onSwitchToButtons}>{sequential ? '改用按钮' : '改用孔位'}</button>
-          </> : <p>{inputReady ? '麦克风已连接，请用口琴逐音作答。' : '请允许访问麦克风。'}</p>}
+          </> : <>
+            <p>{inputReady ? '麦克风已连接，请逐音作答。' : microphone.status === 'pending' ? '请允许访问麦克风。' : '麦克风已停止。'}</p>
+            {microphone.status === undefined && <button type="button" onClick={microphone.start}>连接麦克风</button>}
+            <button type="button" onClick={onStopMicrophone}>关闭麦克风</button>
+          </>}
         </div> : <>
           {audioStatus && <p className={`sight-reading-audio-status${continuous ? ' sight-reading-stream-audio' : ''}`} role="status">
             {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
@@ -524,15 +531,15 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
           {sequential
             ? <div className="sight-reading-names" role="group" aria-label="顺序按键">
               {sightReadingSequentialLabels(labelMode).map((label, position) => <button key={position} type="button" disabled={locked || index >= available}
-                aria-label={position === 0 ? `低 ${label}` : position === 7 ? `高 ${label}` : label} onClick={() => submitName(position)}>
-                {label}{position === 7 && <span className="sight-reading-octave" data-high="true" aria-hidden="true">•</span>}
+                onClick={() => submitName(position)}>
+                {label}
               </button>)}
             </div>
             : <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked || index >= available}
               onAnswer={answer => submit(answer.midi)} />}
           <p className="sight-reading-shortcuts">{fixed
-            ? sequential ? '字母键 A–G · Shift+C 输入高音' : '字母键 A–G 按谱音区作答'
-            : sequential ? '数字键 1–8 · 8 输入高音' : '数字键 1–7 按谱音区作答'}</p>
+            ? sequential ? '字母键 A–G' : '字母键 A–G 按谱音区作答'
+            : sequential ? '数字键 1–8' : '数字键 1–7 按谱音区作答'}</p>
         </>}
       </div>
     )}
