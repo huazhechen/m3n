@@ -6,6 +6,13 @@ export function createSightReadingAudioContext() {
   try { return Context && new Context() } catch { return undefined }
 }
 
+function setAudioSessionType(type: 'auto' | 'playback') {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = type
+  } catch { /* The audio session API is optional. */ }
+}
+
 type Capture = {
   context: AudioContext
   stream?: MediaStream
@@ -23,9 +30,10 @@ export function useSightReadingMicrophone() {
     if (!capture) return
     active.current = undefined
     if (capture.frame !== undefined) cancelAnimationFrame(capture.frame)
+    capture.stream?.getTracks().forEach(track => track.stop())
+    setAudioSessionType('playback')
     capture.source?.disconnect()
     capture.analyser?.disconnect()
-    capture.stream?.getTracks().forEach(track => track.stop())
     void capture.context.close().catch(() => {})
   }, [])
   const stop = useCallback(() => {
@@ -46,6 +54,7 @@ export function useSightReadingMicrophone() {
     const devices = navigator.mediaDevices
     const context = typeof devices?.getUserMedia === 'function' ? createSightReadingAudioContext() : undefined
     if (!context) { setStatus('unavailable'); return }
+    setAudioSessionType('auto')
     const capture: Capture = { context }
     active.current = capture
     setStatus('pending')
@@ -56,7 +65,11 @@ export function useSightReadingMicrophone() {
       setStatus('error')
     }
     void devices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } }).then(async stream => {
-      if (active.current !== capture) { stream.getTracks().forEach(track => track.stop()); return }
+      if (active.current !== capture) {
+        stream.getTracks().forEach(track => track.stop())
+        if (!active.current) setAudioSessionType('playback')
+        return
+      }
       capture.stream = stream
       for (const track of stream.getAudioTracks()) track.addEventListener('ended', fail, { once: true })
       if (!await resumed) { fail(); return }

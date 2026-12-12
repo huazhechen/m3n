@@ -36,7 +36,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   const start = page.getByRole('button', { name: '开始练习' })
   await expectSettingsLayout(page, start)
   const fields = page.locator('.sight-reading-field')
-  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '音域', '节奏', '无限模式', '口琴布局', '按键显示', '麦克风', '音色'])
+  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '音域', '节奏', '无限模式', '口琴布局', '按键显示', '麦克风', '按键发声'])
   const range = page.getByRole('combobox', { name: '音域', exact: true })
   await expect(range).toHaveValue('4')
   expect(await range.locator('option').allTextContents()).toEqual(['C4–C5', 'C4–D5', 'C4–F5', 'C4–A5', 'C4–C6'])
@@ -54,7 +54,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(range.locator('option').first()).toHaveText('C4–D♭5')
   await expect(range.locator('option').last()).toHaveText('C4–D♭6')
   await range.selectOption('8')
-  const tone = page.getByLabel('音色')
+  const tone = page.getByLabel('按键发声')
   await expect(tone).toHaveAttribute('aria-checked', 'true')
   const rhythms = page.getByLabel('节奏')
   await expect(rhythms).toHaveValue('1')
@@ -382,7 +382,7 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await tempo.press('ArrowLeft')
   await expect(tempo).toHaveValue('110')
   await tempo.fill('90')
-  await page.getByRole('switch', { name: '音色' }).click()
+  await page.getByRole('switch', { name: '按键发声' }).click()
   await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByLabel('节奏').selectOption('2')
   const microphone = page.getByRole('switch', { name: '麦克风' })
@@ -395,7 +395,7 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await expect(page.getByLabel('按键显示')).toHaveValue('fixed-solfege')
   await expect(page.getByLabel('音域')).toHaveValue('7')
   await expect(tempo).toHaveValue('90')
-  await expect(page.getByRole('switch', { name: '音色' })).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('switch', { name: '按键发声' })).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByRole('switch', { name: '口琴布局' })).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByLabel('节奏')).toHaveValue('2')
   await expect(microphone).toHaveAttribute('aria-checked', 'true')
@@ -612,7 +612,9 @@ test('accepts microphone attacks with their octave and releases the stream on ex
   await page.setViewportSize({ width: 390, height: 650 })
   await page.addInitScript(() => {
     Math.random = () => .5
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'playback' }, configurable: true })
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      if (Reflect.get(navigator, 'audioSession').type !== 'auto') throw new Error('Audio session was not reset')
       const context = new AudioContext()
       const oscillator = context.createOscillator()
       const level = context.createGain()
@@ -666,6 +668,7 @@ test('accepts microphone attacks with their octave and releases the stream on ex
   await expect(staff.locator('g.note[id]').nth(1)).toHaveAttribute('data-note-feedback', 'correct')
   await page.getByRole('button', { name: '关闭麦克风' }).click()
   expect(await page.evaluate(() => (window as unknown as { practiceMic: { stopped: boolean } }).practiceMic.stopped)).toBe(true)
+  expect(await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)).toBe('playback')
   await expect(progress).toHaveText(/^第 3 音／/)
   await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toBeVisible()
   await page.getByRole('button', { name: '调整设置' }).click()
@@ -687,10 +690,12 @@ test('accepts microphone attacks with their octave and releases the stream on ex
 
 test('stops a late microphone stream after capture is switched off', async ({ page }) => {
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true })
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       value: () => new Promise<MediaStream>(resolve => {
         Object.assign(window, {
           resolvePracticeMicrophone() {
+            Reflect.get(navigator, 'audioSession').type = 'play-and-record'
             const context = new AudioContext()
             const output = context.createMediaStreamDestination()
             const track = output.stream.getAudioTracks()[0]!
@@ -713,6 +718,7 @@ test('stops a late microphone stream after capture is switched off', async ({ pa
   await page.getByRole('button', { name: '关闭麦克风' }).click()
   await page.evaluate(() => Reflect.get(window, 'resolvePracticeMicrophone')())
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'practiceMicrophoneStopped'))).toBe(true)
+  expect(await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)).toBe('playback')
   await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toBeVisible()
   await expect(page.getByRole('button', { name: '关闭麦克风' })).toHaveCount(0)
 })

@@ -130,7 +130,7 @@ function ReadingSettings({ preferences, onChange, onStart }: {
         </select>
       </ReadingSettingField>
       <ReadingToggle label="麦克风" checked={microphone} onChange={microphone => onChange({ microphone })} />
-      <ReadingToggle label="音色" checked={soundEnabled} onChange={soundEnabled => onChange({ soundEnabled })} />
+      <ReadingToggle label="按键发声" checked={soundEnabled} onChange={soundEnabled => onChange({ soundEnabled })} />
     </div>
     <ReadingTempo tempo={settings.tempo} onChange={tempo => changeSettings({ tempo })} />
     <button className="sight-reading-primary" type="submit">开始练习</button>
@@ -463,7 +463,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
           </>}
         </div> : <>
           {audioStatus && <p className="sight-reading-audio-status" role="status">
-            {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
+            {audioStatus === 'loading' ? '正在准备按键声音…' : '按键声音暂不可用，可点击按键重试。'}
           </p>}
           {sequential
             ? <div className="sight-reading-names" role="group" aria-label="顺序按键">
