@@ -476,6 +476,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
               : <p>{microphone.status === 'pending' ? '请允许访问麦克风。' : '麦克风已停止。'}</p>}
             {microphone.status === undefined && <button type="button" onClick={microphone.start}>连接麦克风</button>}
             <button type="button" onClick={onStopMicrophone}>关闭麦克风</button>
+            {microphone.status === 'ready' && microphone.audioSettings && <MicrophoneSettings audio={microphone.audioSettings} />}
           </>}
         </div>}
         <div className="sight-reading-buttons" aria-hidden={microphone ? true : undefined} inert={microphone ? true : undefined}>
@@ -543,5 +544,24 @@ function MicrophoneLevel({ level }: { level: number }) {
       <div className="sight-reading-level-fill" style={{ width: position(current) }} />
       <div className="sight-reading-level-threshold" style={{ left: position(threshold) }} />
     </div>
+  </div>
+}
+
+function MicrophoneSettings({ audio }: { audio: NonNullable<ReturnType<typeof useSightReadingMicrophone>['audioSettings']> }) {
+  const { settings, supported } = audio
+  const value = (key: 'echoCancellation' | 'noiseSuppression' | 'autoGainControl') => {
+    const actual = settings[key]
+    const support = supported[key] ? '支持' : '未报告支持'
+    return `${actual === undefined ? '未报告' : actual ? '开' : '关'}（${support}）`
+  }
+  return <div className="sight-reading-microphone-settings" aria-label="麦克风采集设置">
+    <span>输入设备 {audio.input || '未报告'}</span>
+    <span>回声消除 {value('echoCancellation')}</span>
+    <span>降噪 {value('noiseSuppression')}</span>
+    <span>自动增益 {value('autoGainControl')}</span>
+    <span>输入采样率 {settings.sampleRate === undefined ? '未报告' : `${settings.sampleRate} Hz`}</span>
+    <span>输入声道 {settings.channelCount ?? '未报告'}</span>
+    <span>音频上下文 {audio.sampleRate} Hz</span>
+    <span>音频会话 {audio.sessionType ?? '未报告'}</span>
   </div>
 }

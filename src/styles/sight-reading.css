@@ -217,6 +217,7 @@
 .sight-reading-buttons { display: grid; gap: 6px; }
 .sight-reading-buttons[aria-hidden="true"] { visibility: hidden; }
 .sight-reading-microphone { align-self: start; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; color: var(--practice-muted); }
+.sight-reading-microphone-settings { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: .75em; line-height: 1.35; overflow-wrap: anywhere; }
 .sight-reading-level { flex: 1 1 180px; min-width: 0; }
 .sight-reading-level-label { display: flex; justify-content: space-between; gap: 8px; font-size: .78em; }
 .sight-reading-level-bar { position: relative; height: 12px; margin-top: 4px; border-radius: 6px; background: #dce8e1; }
