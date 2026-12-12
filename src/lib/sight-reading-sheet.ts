@@ -7,9 +7,9 @@ import { SIGHT_READING_ROW_ENDS, type SightReadingProgress, type SightReadingRou
 
 type NoteGroups = SVGGElement[][]
 type Rendering = { svg: SVGSVGElement; groups: NoteGroups; durations: number[][]; notes: PerformanceNote[]; music: SightReadingRound }
-const streamWidth = 480
+const scoreWidth = 480
 const streamRowHeight = 88
-export const SIGHT_READING_STREAM_SIZE = { width: streamWidth, height: streamRowHeight * SIGHT_READING_ROW_ENDS.length }
+export const SIGHT_READING_STREAM_SIZE = { width: scoreWidth, height: streamRowHeight * SIGHT_READING_ROW_ENDS.length }
 
 export type SightReadingSheet = {
   update: (progress: SightReadingProgress) => void
@@ -20,15 +20,13 @@ export type SightReadingSheet = {
 
 export async function engraveSightReading(music: SightReadingRound, timed: boolean, continuous: boolean, continuation = false): Promise<Rendering> {
   const score = parseM3NDocument(music.source)
-  const { prepareStaffScore, prepareStaffScoreForRows, prepareStaffMeasurementTask } = await import('@m3n/score-renderer/staff')
+  const { prepareStaffScore, prepareStaffMeasurementTask } = await import('@m3n/score-renderer/staff')
   const options = { interactive: timed || continuous, pageMargin: 8, systemCjk: true }
   const task = continuous ? await prepareStaffMeasurementTask(score, options) : undefined
   // Each stream batch continues the same meter. Suppress its repeated opening
   // signature before measuring so its space is available to the notes.
   if (continuation && task) task.document.measures[0]!.showMeter = false
-  const render = continuous
-    ? await prepareStaffScore(score, { ...options, width: streamWidth, paged: false, fixedLineEnds: SIGHT_READING_ROW_ENDS }, undefined, task)
-    : await prepareStaffScoreForRows(score, 4, options)
+  const render = await prepareStaffScore(score, { ...options, width: scoreWidth, paged: false, fixedLineEnds: SIGHT_READING_ROW_ENDS }, undefined, task)
   const [svg] = render(false)
   if (!svg) throw new Error('练习谱为空')
   const engraved = new Map([...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note]))
@@ -153,7 +151,7 @@ function splitRows({ svg, groups, durations, notes, music }: Rendering, offset: 
     const image = svg.cloneNode(false) as SVGSVGElement
     // Only the vertical origin varies. Equal viewports and viewBoxes keep the
     // same scale even when a short landscape viewport limits the row height.
-    image.setAttribute('viewBox', `0 ${center - streamRowHeight / 2} ${streamWidth} ${streamRowHeight}`)
+    image.setAttribute('viewBox', `0 ${center - streamRowHeight / 2} ${scoreWidth} ${streamRowHeight}`)
     image.setAttribute('height', String(streamRowHeight))
     image.dataset.sightReadingRow = String(offset + start)
     // Batches have local engraving IDs. Keep IDs unique in the rolling viewport.

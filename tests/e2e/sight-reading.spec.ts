@@ -100,6 +100,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expectFits(page, answerButton(7))
   expect((await staff.boundingBox())!.width).toBeLessThanOrEqual((await paper.locator('..').boundingBox())!.width)
   const logicalWidth = await staff.getAttribute('width')
+  expect(logicalWidth).toBe('480')
   await page.setViewportSize({ width: 320, height: 420 })
   await expectFits(page, answerButton(7))
   await expect(paper.locator('g.system')).toHaveCount(4)
