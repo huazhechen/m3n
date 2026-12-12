@@ -83,41 +83,6 @@
   cursor: pointer;
 }
 .sight-reading .sight-reading-setting-value > :is(button, select):hover { border-color: var(--practice-teal); }
-.sight-reading-rhythm-dialog {
-  position: fixed;
-  inset: 0;
-  box-sizing: border-box;
-  width: min(400px, calc(100% - 24px));
-  height: fit-content;
-  margin: auto;
-  padding: clamp(12px, 3vmin, 20px);
-  border: 1px solid var(--practice-line);
-  border-radius: 14px;
-  background: #fff;
-  color: inherit;
-}
-.sight-reading-rhythm-dialog:not([open]) { display: none; }
-.sight-reading-rhythm-dialog::backdrop { background: rgb(0 0 0 / 35%); }
-.sight-reading-field[data-fallback-open]::before { content: ''; position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / 35%); }
-.sight-reading-field[data-fallback-open] .sight-reading-rhythm-dialog { z-index: 101; }
-.sight-reading-rhythm-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--practice-gap);
-  margin-block: 12px;
-}
-.sight-reading-rhythm-options label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 4px 7px;
-  border: 1px solid var(--practice-line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.sight-reading-rhythm-options input { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
-
 .sight-reading button {
   min-height: 44px;
   border: 1px solid var(--practice-line);
@@ -180,8 +145,7 @@
 .sight-reading-progress [data-incorrect="true"] { color: #ad3b34; }
 
 .sight-reading-shortcuts { color: var(--practice-muted); font-size: .8em; }
-.sight-reading-audio-status { color: var(--practice-muted); font-size: .85em; }
-.sight-reading-stream-audio { pointer-events: none; position: absolute; right: 0; bottom: 100%; z-index: 1; padding-inline: 4px; background: #fff; }
+.sight-reading-audio-status { pointer-events: none; position: absolute; right: 0; bottom: 100%; z-index: 1; padding-inline: 4px; background: #fff; color: var(--practice-muted); font-size: .85em; }
 
 .sight-reading-harmonica {
   --hole-gap: 4px;
@@ -304,7 +268,6 @@
 @media (min-width: 540px) and (max-height: 280px) {
   .sight-reading-page .top-nav { --ui-control-size: 34px; }
   .sight-reading button { min-height: 36px; }
-  .sight-reading-rhythm-dialog { width: min(480px, calc(100% - 24px)); }
   .sight-reading-rhythm-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sight-reading-harmonica { --hole-height: 20px; row-gap: 2px; }
   .sight-reading-result { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 6px; line-height: 1.25; }

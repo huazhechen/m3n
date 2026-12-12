@@ -1,5 +1,5 @@
 import { SIGHT_READING_LABEL_MODES, type SightReadingLabelMode } from './harmonica-sight-reading'
-import { DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHMS, SIGHT_READING_TEMPOS, type SightReadingSettings } from './sight-reading'
+import { DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHM_LEVELS, SIGHT_READING_TEMPOS, type SightReadingSettings } from './sight-reading'
 
 const storageKey = 'm3n:sight-reading'
 export type SightReadingPreferences = {
@@ -22,11 +22,14 @@ export function readSightReadingPreferences(): SightReadingPreferences {
     if (!saved || typeof saved !== 'object') return defaults
     const { settings, labelMode, buttonLayout, buttons, soundEnabled, microphone, continuous } = saved as Record<string, unknown>
     const { key, lastHole, rhythms, tempo } = (settings ?? {}) as Record<string, unknown>
+    const rhythmLevel = Array.isArray(rhythms)
+      ? SIGHT_READING_RHYTHM_LEVELS.find(level => level.rhythms.length === rhythms.length && level.rhythms.every(value => rhythms.includes(value)))
+      : undefined
     return {
       settings: {
         key: includes(SIGHT_READING_KEYS, key) ? key : defaults.settings.key,
         lastHole: includes(SIGHT_READING_LAST_HOLES, lastHole) ? lastHole : defaults.settings.lastHole,
-        rhythms: Array.isArray(rhythms) ? SIGHT_READING_RHYTHMS.map(option => option.value).filter(value => rhythms.includes(value)) : defaults.settings.rhythms,
+        rhythms: rhythmLevel?.rhythms ?? defaults.settings.rhythms,
         tempo: includes(SIGHT_READING_TEMPOS, tempo) ? tempo : defaults.settings.tempo,
       },
       labelMode: SIGHT_READING_LABEL_MODES.find(option => option.value === labelMode)?.value ?? (labelMode === 'fixed' ? 'pitch' : defaults.labelMode),

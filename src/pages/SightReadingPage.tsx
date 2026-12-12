@@ -15,7 +15,7 @@ import { startSightReadingCountIn } from '../lib/sight-reading-count-in'
 import type { SightReadingSheet } from '../lib/sight-reading-sheet'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
-  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHMS, SIGHT_READING_TEMPOS,
+  DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_HOLES, SIGHT_READING_RHYTHM_LEVELS, SIGHT_READING_TEMPOS,
   createSightReadingStream, displaySightReadingPitch, generateSightReadingRound, matchesSightReadingPitch, scoreSightReading, sightReadingButtonPitches, sightReadingRangeLabel, startTimedSightReading,
   type SightReadingAnswer, type SightReadingProgress, type SightReadingRound, type SightReadingSettings,
 } from '../lib/sight-reading'
@@ -115,7 +115,12 @@ function ReadingSettings({ preferences, onChange, onStart }: {
           {SIGHT_READING_LAST_HOLES.map(hole => <option value={hole} key={hole}>{sightReadingRangeLabel({ ...settings, lastHole: hole })}</option>)}
         </select>
       </ReadingSettingField>
-      <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => changeSettings({ rhythms })} />
+      <ReadingSettingField label="节奏">
+        <select value={SIGHT_READING_RHYTHM_LEVELS.findIndex(level => level.rhythms.length === settings.rhythms.length && level.rhythms.every(value => settings.rhythms.includes(value)))}
+          onChange={event => changeSettings({ rhythms: SIGHT_READING_RHYTHM_LEVELS[Number(event.target.value)]!.rhythms })}>
+          {SIGHT_READING_RHYTHM_LEVELS.map((level, index) => <option value={index} key={level.label}>{level.label}</option>)}
+        </select>
+      </ReadingSettingField>
       <ReadingToggle label="无限模式" checked={continuous} onChange={continuous => onChange({ continuous })} />
       <ReadingToggle label="口琴布局" checked={buttonLayout === 'harmonica'}
         onChange={checked => onChange({ buttonLayout: checked ? 'harmonica' : 'sequential' })} />
@@ -162,85 +167,18 @@ function ReadingTempo({ tempo, onChange }: {
   </div>
 }
 
-function ReadingSettingField({ label, children, dialog, fallbackOpen, toggle }: {
+function ReadingSettingField({ label, children, dialog, toggle }: {
   label: string
   children: ReactNode
   dialog?: ReactNode
-  fallbackOpen?: boolean
   toggle?: boolean
 }) {
   const Field = dialog ? 'div' : 'label'
-  return <Field className="sight-reading-field" data-fallback-open={fallbackOpen || undefined}>
+  return <Field className="sight-reading-field">
     <span>{label}</span>
     <span className="sight-reading-setting-value" data-toggle={toggle || undefined}>{children}</span>
     {dialog}
   </Field>
-}
-
-function RhythmSettings({ selected, hasModal, onConfirm }: {
-  selected: SightReadingSettings['rhythms']
-  hasModal: boolean
-  onConfirm: (rhythms: SightReadingSettings['rhythms']) => void
-}) {
-  const id = useId()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [fallbackOpen, setFallbackOpen] = useState(false)
-  const selectedOptions = SIGHT_READING_RHYTHMS.filter(option => selected.includes(option.value))
-  const description = ['四分音符', ...selectedOptions.map(option => option.label)].join('、')
-  useEffect(() => {
-    if (!fallbackOpen) return
-    dialog.current?.querySelector('input')?.focus()
-    const dismiss = (event: PointerEvent) => {
-      if (!dialog.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setFallbackOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
-  }, [fallbackOpen])
-
-  const open = () => {
-    if (hasModal) dialog.current?.showModal()
-    else setFallbackOpen(true)
-  }
-  const close = () => {
-    if (hasModal) dialog.current?.close()
-    else {
-      setFallbackOpen(false)
-      trigger.current?.focus()
-    }
-  }
-
-  return <ReadingSettingField label="节奏" fallbackOpen={fallbackOpen} dialog={
-    <dialog ref={dialog} id={id} className="sight-reading-rhythm-dialog" role="dialog" aria-label="节奏"
-      open={fallbackOpen || undefined} aria-modal={fallbackOpen || undefined} onClick={event => {
-        if (event.target !== event.currentTarget) return
-        const rect = event.currentTarget.getBoundingClientRect()
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close()
-      }} onKeyDown={event => {
-        if (!fallbackOpen) return
-        if (event.key === 'Escape') { event.preventDefault(); close(); return }
-        if (event.key !== 'Tab') return
-        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button'))
-        const edge = event.shiftKey ? controls[0] : controls.at(-1)
-        if (event.target !== edge) return
-        event.preventDefault()
-        const next = event.shiftKey ? controls.at(-1) : controls[0]
-        next?.focus()
-      }}>
-      <div className="sight-reading-rhythm-options">
-        {SIGHT_READING_RHYTHMS.map(({ value, label }) => <label key={value}>
-          <input type="checkbox" checked={selected.includes(value)} onChange={event => {
-            onConfirm(event.target.checked ? [...selected, value] : selected.filter(rhythm => rhythm !== value))
-          }} />
-          {label}
-        </label>)}
-      </div>
-    </dialog>
-  }>
-    <button type="button" ref={trigger} aria-label={`节奏，${description}`} title={description} aria-haspopup="dialog" aria-controls={id} onClick={open}>
-      {['4', ...selectedOptions.map(option => option.shortLabel)].join('+')}
-    </button>
-  </ReadingSettingField>
 }
 
 function HarmonicaAnswers({ holes, notes, labelMode, disabled, onAnswer }: {
@@ -524,7 +462,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
             <button type="button" onClick={onStopMicrophone}>关闭麦克风</button>
           </>}
         </div> : <>
-          {audioStatus && <p className={`sight-reading-audio-status${continuous ? ' sight-reading-stream-audio' : ''}`} role="status">
+          {audioStatus && <p className="sight-reading-audio-status" role="status">
             {audioStatus === 'loading' ? '正在加载音色…' : '音色暂不可用，可点孔位重试。'}
           </p>}
           {sequential

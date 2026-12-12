@@ -16,6 +16,13 @@ export const SIGHT_READING_RHYTHMS = [
   { value: 'tie', label: '跨拍（同音连线）', shortLabel: '跨拍', patterns: ['* *~ = *'] },
 ] as const
 
+export const SIGHT_READING_RHYTHM_LEVELS = [
+  { label: '无', rhythms: [] },
+  { label: '基础', rhythms: ['eighth'] },
+  { label: '进阶', rhythms: ['eighth', 'dotted', 'syncopation'] },
+  { label: '高级', rhythms: ['eighth', 'sixteenth', 'dotted', 'triplet', 'syncopation', 'tie'] },
+] as const
+
 const CONTOURS = [
   { value: 'scale', weight: 4, shapes: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 1, 0]] },
   { value: 'thirds', weight: 3, shapes: [[0, 2, 1], [0, 2, 0], [0, 2, 1, 3], [0, 2, 1, 3, 2]] },
