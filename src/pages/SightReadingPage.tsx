@@ -238,6 +238,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
   const [beat, setBeat] = useState<StartupBeat | null>(null)
   const [available, setAvailable] = useState(0)
   const [progress, setProgress] = useState<SightReadingProgress>({ index: 0, errors: 0, missed: [] })
+  const [buttonFeedback, setButtonFeedback] = useState<{ position: number; correct: boolean }>()
   const sheet = useRef<SightReadingSheet>(undefined)
   const clock = useRef<ReturnType<typeof startTimedSightReading>>(undefined)
   const sequence = useRef<{ offset: number; notes: PerformanceNote[]; answers: SightReadingAnswer[] }>({ offset: 0, notes: [], answers: [] })
@@ -378,6 +379,24 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
   }, [index, syncTimedProgress])
 
   useEffect(() => {
+    if (!buttonFeedback) return
+    const timer = window.setTimeout(() => setButtonFeedback(undefined), 400)
+    return () => window.clearTimeout(timer)
+  }, [buttonFeedback])
+
+  const submitName = useCallback((position: number, now = performance.now()) => {
+    const target = targetForInput(now)
+    if (!target) return
+    const pitch = sightReadingButtonPitches(settings, target, fixed)[position]!
+    const timedClock = clock.current
+    const alreadyAccepted = timedClock?.progress.accepted
+    const early = timedClock?.earlyPitch(now)
+    const correct = matchesSightReadingPitch(pitch, target.midi, false)
+    submit(pitch, now)
+    if (!alreadyAccepted || (early !== undefined && correct)) setButtonFeedback({ position, correct })
+  }, [fixed, settings, submit, targetForInput])
+
+  useEffect(() => {
     if (locked || microphone) return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
@@ -387,10 +406,10 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
       const target = targetForInput(now)
       if (!target) return
       if (sequential) {
-        const position = fixed && key === 'C' && event.shiftKey ? 7 : (fixed ? 'CDEFGAB' : '12345678').indexOf(key)
+        const position = !fixed && key === '8' ? 0 : (fixed ? 'CDEFGAB' : '1234567').indexOf(key)
         if (key.length === 1 && position >= 0) {
           event.preventDefault()
-          submit(sightReadingButtonPitches(settings, target, fixed)[position]!, now)
+          submitName(position, now)
         }
         return
       }
@@ -406,18 +425,13 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [fixed, locked, microphone, notes, sequential, settings, submit, targetForInput])
+  }, [fixed, locked, microphone, notes, sequential, submit, submitName, targetForInput])
 
   const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
   const formatAnswer = (answer: SightReadingAnswer) => sightReadingAnswerLabel(answer, labelMode)
     + (sequential ? '' : fixed ? answer.octave : octaveDescription(answer.movableOctave))
   const currentAnswer = sequence.current.answers[index - sequence.current.offset]
-  const submitName = (position: number) => {
-    const now = performance.now()
-    const target = targetForInput(now)
-    if (target) submit(sightReadingButtonPitches(settings, target, fixed)[position]!, now)
-  }
   const rejectedAnswer = notes.find(note => note.midi === rejected)?.answer
   const wrongOctave = !sequential && rejectedAnswer && currentAnswer?.degree === rejectedAnswer.degree
   const currentPosition = continuous ? `第 ${index + 1} 音` : `第 ${index + 1} 音／共 ${available} 音`
@@ -468,6 +482,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
           {sequential
             ? <div className="sight-reading-names" role="group" aria-label="顺序按键">
               {sightReadingSequentialLabels(labelMode).map((label, position) => <button key={position} type="button" disabled={locked || index >= available}
+                data-feedback={buttonFeedback?.position === position ? buttonFeedback.correct ? 'correct' : 'incorrect' : undefined}
                 onClick={() => submitName(position)}>
                 {label}
               </button>)}

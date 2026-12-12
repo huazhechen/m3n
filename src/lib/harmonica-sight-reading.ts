@@ -33,7 +33,7 @@ export function sightReadingAnswerOctave(answer: SightReadingAnswer, labelMode: 
 
 export function sightReadingSequentialLabels(labelMode: SightReadingLabelMode) {
   const labels = labelMode === 'pitch' ? [...'CDEFGAB'] : labelMode === 'degree' ? [...'1234567'] : solfege
-  return [...labels, labels[0]!]
+  return [...labels]
 }
 
 export function sightReadingHarmonica(settings: SightReadingSettings): SightReadingHarmonica {

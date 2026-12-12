@@ -120,14 +120,12 @@ export function sightReadingRangeLabel(settings: SightReadingSettings) {
   return `${low.name}${low.octave}–${high.name}${high.octave}`
 }
 
-/** Anchor eight letter or degree buttons to the octave containing the target. */
+/** Anchor letter or degree buttons to the octave containing the target. */
 export function sightReadingButtonPitches(settings: SightReadingSettings, target: SightReadingAnswer, fixed: boolean) {
   const firstStep = fixed ? -'CDEFGAB'.indexOf(exercisePitch(0, settings.key).answer.name[0]!) : 0
   const targetStep = target.movableOctave * 7 + target.degree - 1 - firstStep
-  let octave = Math.floor(targetStep / 7)
-  // An octave-ending C or 1 remains the upper button, except at the bottom of the range.
-  if (targetStep % 7 === 0 && target.midi > sightReadingPitches(settings).values().next().value!.answer.midi) octave--
-  return Array.from({ length: 8 }, (_, index) => exercisePitch(firstStep + octave * 7 + index, settings.key).answer.midi)
+  const octave = Math.floor(targetStep / 7)
+  return Array.from({ length: 7 }, (_, index) => exercisePitch(firstStep + octave * 7 + index, settings.key).answer.midi)
 }
 
 function connectionWeight(from: number, to: number) {

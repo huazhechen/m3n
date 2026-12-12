@@ -51,11 +51,11 @@ describe('sight-reading exercises', () => {
     expect(sightReadingAnswerLabel(seventh, 'degree')).toBe('7')
     expect(sightReadingAnswerLabel(seventh, 'movable-solfege')).toBe('si')
     expect(sightReadingAnswerLabel(seventh, 'fixed-solfege')).toBe('fa♯')
-    expect(sightReadingSequentialLabels('movable-solfege').join(' ')).toBe('do re mi fa sol la si do')
+    expect(sightReadingSequentialLabels('movable-solfege').join(' ')).toBe('do re mi fa sol la si')
     expect(sightReadingSequentialLabels('fixed-solfege')).toEqual(sightReadingSequentialLabels('movable-solfege'))
   })
 
-  it('offers eight names in the target octave, including the written accidentals', () => {
+  it('offers seven names in the target octave, including the written accidentals', () => {
     for (const key of SIGHT_READING_KEYS) {
       const settings = { ...DEFAULT_SIGHT_READING_SETTINGS, key, lastHole: 8 as const }
       const pitches = [...sightReadingPitches(settings).values()]
@@ -64,9 +64,7 @@ describe('sight-reading exercises', () => {
           const buttons = sightReadingButtonPitches(settings, answer, fixed)
           const labels = sightReadingSequentialLabels(fixed ? 'pitch' : 'degree')
           expect(labels[buttons.indexOf(answer.midi)]).toBe(fixed ? answer.name[0] : String(answer.degree))
-          expect(buttons[7]! - buttons[0]!).toBe(12)
-          if ((fixed ? answer.name[0] === 'C' : answer.degree === 1) && answer.midi > pitches[0]!.answer.midi)
-            expect(buttons[7]).toBe(answer.midi)
+          expect(buttons).toHaveLength(7)
         }
       }
     }
