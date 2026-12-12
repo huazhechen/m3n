@@ -18,6 +18,7 @@ type Capture = {
   stream?: MediaStream
   source?: MediaStreamAudioSourceNode
   analyser?: AnalyserNode
+  inputGain?: GainNode
   silence?: GainNode
   frame?: number
 }
@@ -34,6 +35,7 @@ export function useSightReadingMicrophone() {
     capture.stream?.getTracks().forEach(track => track.stop())
     setAudioSessionType('playback')
     capture.source?.disconnect()
+    capture.inputGain?.disconnect()
     capture.analyser?.disconnect()
     capture.silence?.disconnect()
     void capture.context.close().catch(() => {})
@@ -86,17 +88,24 @@ export function useSightReadingMicrophone() {
       silence.gain.value = 0
       // Keep the analysis graph active in browsers that only process nodes
       // connected to an output, without playing the microphone through speakers.
-      source.connect(analyser)
+      const bytes = typeof analyser.getFloatTimeDomainData === 'function' ? undefined : new Uint8Array(analyser.fftSize)
+      if (bytes) {
+        // Amplify before the 8-bit conversion to retain quiet input detail.
+        const inputGain = context.createGain()
+        capture.inputGain = inputGain
+        inputGain.gain.value = 8
+        source.connect(inputGain)
+        inputGain.connect(analyser)
+      } else source.connect(analyser)
       analyser.connect(silence)
       silence.connect(context.destination)
       const samples = new Float32Array(analyser.fftSize)
-      const bytes = typeof analyser.getFloatTimeDomainData === 'function' ? undefined : new Uint8Array(samples.length)
       const detector = createSightReadingPitchDetector(context.sampleRate, samples.length)
       const sample = () => {
         if (active.current !== capture) return
         if (bytes) {
           analyser.getByteTimeDomainData(bytes)
-          for (let index = 0; index < bytes.length; index++) samples[index] = (bytes[index]! - 128) / 128
+          for (let index = 0; index < bytes.length; index++) samples[index] = (bytes[index]! - 128) / (128 * 8)
         } else analyser.getFloatTimeDomainData(samples)
         const pitch = detector.read(samples, context.currentTime * 1000)
         if (pitch !== undefined) listener.current?.(pitch)

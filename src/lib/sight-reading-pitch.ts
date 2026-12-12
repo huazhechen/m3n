@@ -15,7 +15,7 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   let previousTime: number | undefined
   let reducedSince: number | undefined
   const minimumInterval = 120
-  const minimumLevel = .002
+  const minimumLevel = .0005
   let attackThreshold = minimumLevel
 
   function estimate(frame: Float32Array, level: number) {

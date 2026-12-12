@@ -778,9 +778,9 @@ test('follows a tied note across an infinite row in timed reading', async ({ pag
   await expect(progress).toHaveText(`第 ${index + 2} 音`)
 })
 
-test('accepts microphone attacks with their octave and releases the stream on exit', async ({ page }) => {
+for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks and releases the stream (${byteSampling ? 'byte' : 'float'} sampling)`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 650 })
-  await page.addInitScript(() => {
+  await page.addInitScript(byteSampling => {
     Math.random = () => .5
     // Model browsers that only process analysers connected to an output.
     const outputs = new WeakSet<AudioNode>()
@@ -798,6 +798,7 @@ test('accepts microphone attacks with their octave and releases the stream on ex
       if (!output || !outputs.has(output) || output.gain.value !== 0) { buffer.fill(0); return }
       read.call(this, buffer)
     }
+    if (byteSampling) Object.defineProperty(AnalyserNode.prototype, 'getFloatTimeDomainData', { value: undefined })
     Object.defineProperty(navigator, 'audioSession', { value: { type: 'playback' }, configurable: true })
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
       if (Reflect.get(navigator, 'audioSession').type !== 'auto') throw new Error('Audio session was not reset')
@@ -815,14 +816,14 @@ test('accepts microphone attacks with their octave and releases the stream on ex
         stopped: false,
         play(midi: number | null) {
           if (midi !== null) oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12)
-          level.gain.value = midi === null ? 0 : .004
+          level.gain.value = midi === null ? 0 : .001
         },
       }
       track.stop = () => { stop(); practiceMic.stopped = true; void context.close() }
       Object.assign(window, { practiceMic })
       return output.stream
     } })
-  })
+  }, byteSampling)
   await page.goto('/tools/sight-reading')
   await page.getByRole('switch', { name: '麦克风' }).click()
   await page.getByRole('button', { name: '开始练习' }).click()

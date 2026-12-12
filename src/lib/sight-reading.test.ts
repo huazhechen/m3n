@@ -406,11 +406,11 @@ it.each([44_100, 48_000, 96_000])('detects quiet attacks after a louder note at 
       now += 10
     }
   }
-  play(60, .001, 20)
+  play(60, .0002, 20)
   expect(reports).toEqual([])
-  play(60, .004, 12)
+  play(60, .001, 12)
   expect(reports).toEqual([60])
-  play(60, .004, 30)
+  play(60, .001, 30)
   expect(reports).toEqual([60])
   play(60, 0, 4)
   play(62, .1, 15)
@@ -418,8 +418,27 @@ it.each([44_100, 48_000, 96_000])('detects quiet attacks after a louder note at 
   play(62, .01, 30)
   expect(reports).toEqual([60, 62])
   play(62, 0, 4)
-  play(64, .004, 15)
+  play(64, .001, 15)
   expect(reports).toEqual([60, 62, 64])
+})
+
+it('ignores low-level broadband noise while detecting a quiet tone', () => {
+  const sampleRate = 48_000, size = 2048
+  const detector = createSightReadingPitchDetector(sampleRate, size)
+  let seed = 17
+  let now = 0
+  const reports: number[] = []
+  for (let frame = 0; frame < 80; frame++) {
+    const signal = Float32Array.from({ length: size }, (_, index) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const noise = (seed / 2 ** 32 * 2 - 1) * .0003
+      return noise + (frame >= 40 ? .001 * Math.sin(2 * Math.PI * 440 * (index / sampleRate + now / 1000)) : 0)
+    })
+    const pitch = detector.read(signal, now)
+    if (pitch !== undefined) reports.push(pitch)
+    now += 10
+  }
+  expect(reports).toEqual([69])
 })
 
 it('does not confirm an attack when animation frames reuse the same audio time', () => {
