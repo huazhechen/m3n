@@ -1,4 +1,4 @@
-/** Detect stable pitches with a minimum interval between reports. */
+/** Detect stable pitches following a distinct attack. */
 export function createSightReadingPitchDetector(sampleRate: number, frameSize: number) {
   // Average adjacent samples before calculating YIN's normalized difference.
   const samples = new Float32Array(frameSize / 2)
@@ -10,12 +10,14 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   let candidate: number | undefined
   let candidateSince = 0
   let lastReport = -Infinity
+  let armed = true
+  let peak = 0
+  let previousTime: number | undefined
+  let reducedSince: number | undefined
   const minimumInterval = 120
 
-  function estimate(frame: Float32Array) {
-    let power = 0
-    for (let index = frame.length - quietSamples; index < frame.length; index++) power += frame[index]! ** 2
-    if (power < quietSamples * .008 ** 2) return undefined
+  function estimate(frame: Float32Array, level: number) {
+    if (level < .008) return undefined
     for (let index = 0; index < samples.length; index++) samples[index] = (frame[2 * index]! + frame[2 * index + 1]!) * .5
     let sum = 0
     for (let lag = 1; lag <= maxLag; lag++) {
@@ -40,7 +42,24 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
 
   return {
     read(frame: Float32Array, now = performance.now()) {
-      const pitch = estimate(frame)
+      let power = 0
+      for (let index = frame.length - quietSamples; index < frame.length; index++) power += frame[index]! ** 2
+      const level = Math.sqrt(power / quietSamples)
+      const elapsed = Math.max(0, now - (previousTime ?? now))
+      previousTime = now
+      peak = Math.max(level, peak * Math.exp(-elapsed / 1200))
+      if (!armed) {
+        if (level < Math.max(.008, peak * .45)) {
+          reducedSince ??= now
+          if (now - reducedSince >= 20) { armed = true; candidate = undefined }
+        } else reducedSince = undefined
+        if (!armed) return
+      }
+      if (lastReport !== -Infinity && level < Math.max(.008, peak * .55)) {
+        candidate = undefined
+        return
+      }
+      const pitch = estimate(frame, level)
       if (pitch == null) {
         candidate = undefined
         return
@@ -52,6 +71,8 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
       }
       if (now - candidateSince < 60 || now - lastReport < minimumInterval) return
       lastReport = now
+      armed = false
+      reducedSince = undefined
       return pitch
     },
   }

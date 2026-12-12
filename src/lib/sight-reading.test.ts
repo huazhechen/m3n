@@ -327,11 +327,11 @@ it.each([44_100, 48_000, 96_000])('filters unstable attacks, brief silence and h
   const detector = createSightReadingPitchDetector(sampleRate, size)
   const reports: number[] = []
   let now = 0
-  function play(midi: number | null, frames: number) {
+  function play(midi: number | null, frames: number, volume = .1) {
     for (let index = 0; index < frames; index++) {
       const frequency = midi === null ? 0 : 440 * 2 ** ((midi - 69) / 12)
       const signal = Float32Array.from({ length: size }, (_, sample) =>
-        midi === null ? 0 : .1 * Math.sin(2 * Math.PI * frequency * (sample / sampleRate + now / 1000)))
+        midi === null ? 0 : volume * Math.sin(2 * Math.PI * frequency * (sample / sampleRate + now / 1000)))
       const pitch = detector.read(signal, now)
       if (pitch !== undefined) reports.push(pitch)
       now += 10
@@ -344,9 +344,15 @@ it.each([44_100, 48_000, 96_000])('filters unstable attacks, brief silence and h
   play(72, 5)
   play(60, 2)
   expect(reports).toEqual([60])
+  play(62, 15)
+  expect(reports).toEqual([60])
+  play(62, 4, .015)
   play(62, 8)
   expect(reports).toEqual([60, 62])
-  play(62, 12)
+  play(62, 20)
+  expect(reports).toEqual([60, 62])
+  play(62, 4, .015)
+  play(62, 8)
   expect(reports).toEqual([60, 62, 62])
 })
 
@@ -357,5 +363,10 @@ it('does not confirm an attack when animation frames reuse the same audio time',
   for (let index = 0; index < 20; index++) expect(detector.read(signal, 0)).toBeUndefined()
   expect(detector.read(signal, 60)).toBe(69)
   for (let index = 0; index < 20; index++) expect(detector.read(signal, 60)).toBeUndefined()
-  expect(detector.read(signal, 180)).toBe(69)
+  expect(detector.read(signal, 180)).toBeUndefined()
+  const quiet = Float32Array.from(signal, value => value * .1)
+  expect(detector.read(quiet, 190)).toBeUndefined()
+  expect(detector.read(quiet, 220)).toBeUndefined()
+  expect(detector.read(signal, 230)).toBeUndefined()
+  expect(detector.read(signal, 290)).toBe(69)
 })
