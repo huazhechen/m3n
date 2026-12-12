@@ -27,7 +27,6 @@ export function useSightReadingMicrophone() {
   const active = useRef<Capture>(undefined)
   const listener = useRef<((pitch: number) => void) | undefined>(undefined)
   const [level, setLevel] = useState(0)
-  const [audioSettings, setAudioSettings] = useState<{ settings: MediaTrackSettings; supported: MediaTrackSupportedConstraints; sampleRate: number; sessionType?: string; input: string }>()
   const [status, setStatus] = useState<'pending' | 'ready' | 'unavailable' | 'error'>()
   const release = useCallback(() => {
     const capture = active.current
@@ -45,7 +44,6 @@ export function useSightReadingMicrophone() {
   const stop = useCallback(() => {
     release()
     setLevel(0)
-    setAudioSettings(undefined)
     setStatus(undefined)
   }, [release])
 
@@ -63,7 +61,6 @@ export function useSightReadingMicrophone() {
     const context = typeof devices?.getUserMedia === 'function' ? createSightReadingAudioContext() : undefined
     if (!context) { setStatus('unavailable'); return }
     setAudioSessionType('auto')
-    setAudioSettings(undefined)
     const capture: Capture = { context }
     active.current = capture
     setStatus('pending')
@@ -122,19 +119,9 @@ export function useSightReadingMicrophone() {
         capture.frame = requestAnimationFrame(sample)
       }
       capture.frame = requestAnimationFrame(sample)
-      const track = stream.getAudioTracks()[0]
-      if (track) {
-        let settings: MediaTrackSettings = {}
-        let supported: MediaTrackSupportedConstraints = {}
-        try { settings = track.getSettings?.() ?? {} } catch { /* Settings are optional. */ }
-        try { supported = devices.getSupportedConstraints?.() ?? {} } catch { /* Support information is optional. */ }
-        let sessionType: string | undefined
-        try { sessionType = (navigator as Navigator & { audioSession?: { type: string } }).audioSession?.type } catch { /* Audio session is optional. */ }
-        setAudioSettings({ settings, supported, sampleRate: context.sampleRate, sessionType, input: track.label })
-      }
       setStatus('ready')
     }).catch(fail)
   }, [release])
 
-  return { start, stop, status, listener, level, audioSettings }
+  return { start, stop, status, listener, level }
 }

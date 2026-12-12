@@ -835,7 +835,6 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
     }
     if (byteSampling) Object.defineProperty(AnalyserNode.prototype, 'getFloatTimeDomainData', { value: undefined })
     Object.defineProperty(navigator, 'audioSession', { value: { type: 'playback' }, configurable: true })
-    Object.defineProperty(navigator.mediaDevices, 'getSupportedConstraints', { value: () => ({ echoCancellation: true, noiseSuppression: true }) })
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
       if (Reflect.get(navigator, 'audioSession').type !== 'auto') throw new Error('Audio session was not reset')
       const context = new AudioContext()
@@ -847,13 +846,12 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
       oscillator.start()
       await context.resume()
       const track = output.stream.getAudioTracks()[0]!
-      Object.defineProperty(track, 'getSettings', { value: () => ({ echoCancellation: false, noiseSuppression: true, channelCount: 1, sampleRate: 48000 }) })
       const stop = track.stop.bind(track)
       const practiceMic = {
         stopped: false,
         play(midi: number | null) {
           if (midi !== null) oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12)
-          level.gain.value = midi === null ? 0 : .001
+          level.gain.value = midi === null ? 0 : .03
         },
       }
       track.stop = () => { stop(); practiceMic.stopped = true; void context.close() }
@@ -868,14 +866,7 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   await expect(progress).toHaveText(/^第 1 音／/)
   await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toHaveCount(0)
   const meter = page.getByRole('meter', { name: '麦克风音量' })
-  await expect(meter).toHaveAttribute('aria-valuetext', /识别门槛 -66 dBFS/)
-  const diagnostics = page.getByLabel('麦克风采集设置')
-  await expect(diagnostics).toContainText('回声消除 关（支持）')
-  await expect(diagnostics).toContainText('降噪 开（支持）')
-  await expect(diagnostics).toContainText('自动增益 未报告（未报告支持）')
-  await expect(diagnostics).toContainText('输入采样率 48000 Hz')
-  await expect(diagnostics).toContainText('输入声道 1')
-  await expect(diagnostics).toContainText('音频会话 auto')
+  await expect(meter).toHaveAttribute('aria-valuetext', /识别门槛 -42 dBFS/)
   await expect(meter).toHaveAttribute('aria-valuenow', '-100')
   await expect(page.locator('.sight-reading-level-label')).toContainText('音量 ≤ -100 dBFS')
   const staff = page.locator('svg[data-notation="staff"]')
@@ -884,7 +875,7 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
     (window as unknown as { practiceMic: { play: (midi: number | null) => void } }).practiceMic.play(value)
   }, midi)
   await play(round.answers[0]!.midi + 12)
-  await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(-66)
+  await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(-42)
   await expect(page.locator('.sight-reading-level-label')).not.toContainText('音量 ≤ -100 dBFS')
   await expect(progress).toContainText('再试一次')
   await expect(staff.locator('g.note[id]').first()).toHaveAttribute('data-note-feedback', 'incorrect')
@@ -907,7 +898,6 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   await expect(staff.locator('g.note[id]').nth(1)).toHaveAttribute('data-note-feedback', 'correct')
   await page.getByRole('button', { name: '关闭麦克风' }).click()
   await expect(meter).toHaveCount(0)
-  await expect(diagnostics).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { practiceMic: { stopped: boolean } }).practiceMic.stopped)).toBe(true)
   expect(await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)).toBe('playback')
   await expect(progress).toHaveText(/^第 3 音／/)

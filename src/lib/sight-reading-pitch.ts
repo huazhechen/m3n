@@ -1,4 +1,4 @@
-export const SIGHT_READING_MINIMUM_LEVEL = .0005
+export const SIGHT_READING_MINIMUM_LEVEL = .008
 
 /** Detect stable pitches following a distinct attack. */
 export function createSightReadingPitchDetector(sampleRate: number, frameSize: number) {

@@ -406,11 +406,11 @@ it.each([44_100, 48_000, 96_000])('detects quiet attacks after a louder note at 
       now += 10
     }
   }
-  play(60, .0002, 20)
+  play(60, .01, 20)
   expect(reports).toEqual([])
-  play(60, .001, 12)
+  play(60, .02, 12)
   expect(reports).toEqual([60])
-  play(60, .001, 30)
+  play(60, .02, 30)
   expect(reports).toEqual([60])
   play(60, 0, 4)
   play(62, .1, 15)
@@ -418,7 +418,7 @@ it.each([44_100, 48_000, 96_000])('detects quiet attacks after a louder note at 
   play(62, .01, 30)
   expect(reports).toEqual([60, 62])
   play(62, 0, 4)
-  play(64, .001, 15)
+  play(64, .02, 15)
   expect(reports).toEqual([60, 62, 64])
 })
 
@@ -432,7 +432,7 @@ it('ignores low-level broadband noise while detecting a quiet tone', () => {
     const signal = Float32Array.from({ length: size }, (_, index) => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const noise = (seed / 2 ** 32 * 2 - 1) * .0003
-      return noise + (frame >= 40 ? .001 * Math.sin(2 * Math.PI * 440 * (index / sampleRate + now / 1000)) : 0)
+      return noise + (frame >= 40 ? .02 * Math.sin(2 * Math.PI * 440 * (index / sampleRate + now / 1000)) : 0)
     })
     const pitch = detector.read(signal, now)
     if (pitch !== undefined) reports.push(pitch)
