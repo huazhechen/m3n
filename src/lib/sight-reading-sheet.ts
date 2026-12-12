@@ -7,7 +7,7 @@ import { SIGHT_READING_ROW_ENDS, type SightReadingProgress, type SightReadingRou
 
 type NoteGroups = SVGGElement[][]
 type Rendering = { svg: SVGSVGElement; groups: NoteGroups; durations: number[][]; notes: PerformanceNote[]; music: SightReadingRound }
-const scoreWidth = 480
+const scoreWidth = 400
 const streamRowHeight = 88
 export const SIGHT_READING_STREAM_SIZE = { width: scoreWidth, height: streamRowHeight * SIGHT_READING_ROW_ENDS.length }
 
