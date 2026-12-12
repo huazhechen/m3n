@@ -76,7 +76,7 @@ export function useSightReadingMicrophone() {
           analyser.getByteTimeDomainData(bytes)
           for (let index = 0; index < bytes.length; index++) samples[index] = (bytes[index]! - 128) / 128
         } else analyser.getFloatTimeDomainData(samples)
-        const pitch = detector.read(samples)
+        const pitch = detector.read(samples, context.currentTime * 1000)
         if (pitch !== undefined) listener.current?.(pitch)
         capture.frame = requestAnimationFrame(sample)
       }

@@ -293,12 +293,61 @@ it.each([44_100, 48_000, 96_000])('detects exact octaves and needs a new attack 
       return .05 * Math.sin(x) + .09 * Math.sin(2 * x) + .04 * Math.sin(3 * x)
     })
   }
+  let now = 0
+  const read = (frame: Float32Array) => detector.read(frame, now += 20)
   for (const midi of [48, 60, 72, 85]) {
-    expect(detector.read(pitchFrame(midi, 0))).toBeUndefined()
-    expect(detector.read(pitchFrame(midi, 800))).toBe(midi)
-    expect(detector.read(pitchFrame(midi, 1600))).toBeUndefined()
-    expect(detector.read(new Float32Array(size))).toBeUndefined()
-    expect(detector.read(pitchFrame(midi, 0))).toBeUndefined()
-    expect(detector.read(pitchFrame(midi, 800))).toBe(midi)
+    const reports: number[] = []
+    for (let index = 0; index < 12; index++) {
+      const pitch = read(pitchFrame(midi, index * 800))
+      if (pitch !== undefined) reports.push(pitch)
+    }
+    expect(reports).toEqual([midi])
+    for (let index = 0; index < 4; index++) expect(read(new Float32Array(size))).toBeUndefined()
+    const repeated: number[] = []
+    for (let index = 0; index < 8; index++) {
+      const pitch = read(pitchFrame(midi, index * 800))
+      if (pitch !== undefined) repeated.push(pitch)
+    }
+    expect(repeated).toEqual([midi])
   }
+})
+
+it.each([44_100, 48_000, 96_000])('filters unstable attacks, brief silence and harmonic jumps at %i Hz', sampleRate => {
+  const size = sampleRate > 48_000 ? 4096 : 2048
+  const detector = createSightReadingPitchDetector(sampleRate, size)
+  const reports: number[] = []
+  let now = 0
+  function play(midi: number | null, frames: number) {
+    for (let index = 0; index < frames; index++) {
+      const frequency = midi === null ? 0 : 440 * 2 ** ((midi - 69) / 12)
+      const signal = Float32Array.from({ length: size }, (_, sample) =>
+        midi === null ? 0 : .1 * Math.sin(2 * Math.PI * frequency * (sample / sampleRate + now / 1000)))
+      const pitch = detector.read(signal, now)
+      if (pitch !== undefined) reports.push(pitch)
+      now += 10
+    }
+  }
+  play(72, 3)
+  play(67, 2)
+  play(60, 20)
+  expect(reports).toEqual([60])
+  play(null, 2)
+  play(60, 12)
+  play(72, 5)
+  play(60, 12)
+  expect(reports).toEqual([60])
+  play(62, 14)
+  expect(reports).toEqual([60, 62])
+  play(null, 7)
+  play(62, 12)
+  expect(reports).toEqual([60, 62, 62])
+})
+
+it('does not confirm an attack when animation frames reuse the same audio time', () => {
+  const sampleRate = 48_000, size = 2048
+  const detector = createSightReadingPitchDetector(sampleRate, size)
+  const signal = Float32Array.from({ length: size }, (_, sample) => .1 * Math.sin(2 * Math.PI * 440 * sample / sampleRate))
+  for (let index = 0; index < 20; index++) expect(detector.read(signal, 0)).toBeUndefined()
+  expect(detector.read(signal, 60)).toBe(69)
+  for (let index = 0; index < 20; index++) expect(detector.read(signal, 60)).toBeUndefined()
 })

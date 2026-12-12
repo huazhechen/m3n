@@ -8,12 +8,15 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   const difference = new Float32Array(maxLag + 1)
   const quietSamples = Math.min(frameSize, Math.round(sampleRate * .008))
   let candidate: number | undefined
+  let candidateSince = 0
   let sustained: number | undefined
+  let quietSince: number | undefined
 
   function estimate(frame: Float32Array) {
     let power = 0
     for (let index = frame.length - quietSamples; index < frame.length; index++) power += frame[index]! ** 2
-    if (power < quietSamples * .008 ** 2) return undefined
+    const threshold = sustained === undefined ? .01 : .006
+    if (power < quietSamples * threshold ** 2) return undefined
     for (let index = 0; index < samples.length; index++) samples[index] = (frame[2 * index]! + frame[2 * index + 1]!) * .5
     let sum = 0
     for (let lag = 1; lag <= maxLag; lag++) {
@@ -38,14 +41,30 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   }
 
   return {
-    read(frame: Float32Array) {
+    read(frame: Float32Array, now = performance.now()) {
       const pitch = estimate(frame)
-      if (pitch === undefined) sustained = undefined
-      if (pitch == null || pitch !== candidate || pitch === sustained) {
-        candidate = pitch ?? undefined
+      if (pitch === undefined) {
+        quietSince ??= now
+        // Brief breath fluctuations must not create another attack.
+        if (now - quietSince >= 45) sustained = undefined
+        candidate = undefined
         return
       }
+      quietSince = undefined
+      if (pitch === null || pitch === sustained) {
+        candidate = undefined
+        return
+      }
+      if (pitch !== candidate) {
+        candidate = pitch
+        candidateSince = now
+        return
+      }
+      // Use elapsed audio time so high-refresh displays cannot submit faster.
+      // Changing a held pitch needs extra confirmation against transient harmonics.
+      if (now - candidateSince < (sustained === undefined ? 60 : 90)) return
       sustained = pitch
+      candidate = undefined
       return pitch
     },
   }
