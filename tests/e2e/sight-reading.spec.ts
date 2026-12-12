@@ -778,6 +778,41 @@ test('follows a tied note across an infinite row in timed reading', async ({ pag
   await expect(progress).toHaveText(`第 ${index + 2} 音`)
 })
 
+test('keeps score geometry when switching off the microphone on a portrait tablet', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      const context = new AudioContext()
+      const output = context.createMediaStreamDestination()
+      const track = output.stream.getAudioTracks()[0]!
+      const stop = track.stop.bind(track)
+      track.stop = () => { stop(); void context.close() }
+      return output.stream
+    } })
+  })
+  await page.goto('/tools/sight-reading')
+  for (const continuous of [false, true]) {
+    for (const sequential of [false, true]) {
+      const infinite = page.getByRole('switch', { name: '无限模式' })
+      if (await infinite.getAttribute('aria-checked') !== String(continuous)) await infinite.click()
+      const layout = page.getByRole('switch', { name: '口琴布局' })
+      if (await layout.getAttribute('aria-checked') !== String(!sequential)) await layout.click()
+      const microphone = page.getByRole('switch', { name: '麦克风' })
+      if (await microphone.getAttribute('aria-checked') !== 'true') await microphone.click()
+      await page.getByRole('button', { name: '开始练习' }).click()
+      const card = page.locator('.sight-reading-paper')
+      const head = card.locator('g.note[id] .notehead').first()
+      await expect(head).toBeVisible()
+      await expect(page.getByRole('meter', { name: '麦克风音量' })).toBeVisible()
+      const before = { card: await card.boundingBox(), head: await head.boundingBox() }
+      await page.getByRole('button', { name: '关闭麦克风' }).click()
+      await expect(page.getByRole('group', { name: sequential ? '顺序按键' : '半音阶口琴孔位' })).toBeVisible()
+      expect({ card: await card.boundingBox(), head: await head.boundingBox() }).toEqual(before)
+      await page.getByRole('button', { name: '调整设置' }).click()
+    }
+  }
+})
+
 for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks and releases the stream (${byteSampling ? 'byte' : 'float'} sampling)`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 650 })
   await page.addInitScript(byteSampling => {
@@ -830,12 +865,16 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   const progress = page.locator('.sight-reading-progress [role="status"]')
   await expect(progress).toHaveText(/^第 1 音／/)
   await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toHaveCount(0)
+  const meter = page.getByRole('meter', { name: '麦克风音量' })
+  await expect(meter).toHaveAttribute('aria-valuetext', /识别门槛 -66 dBFS/)
+  await expect(meter).toHaveAttribute('aria-valuenow', '-80')
   const staff = page.locator('svg[data-notation="staff"]')
   const round = generateSightReadingRound(DEFAULT_SIGHT_READING_SETTINGS, () => .5)
   const play = (midi: number | null) => page.evaluate(value => {
     (window as unknown as { practiceMic: { play: (midi: number | null) => void } }).practiceMic.play(value)
   }, midi)
   await play(round.answers[0]!.midi + 12)
+  await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(-66)
   await expect(progress).toContainText('再试一次')
   await expect(staff.locator('g.note[id]').first()).toHaveAttribute('data-note-feedback', 'incorrect')
   await expect(staff.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
@@ -856,6 +895,7 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   await expect(progress).toHaveText(/^第 3 音／/)
   await expect(staff.locator('g.note[id]').nth(1)).toHaveAttribute('data-note-feedback', 'correct')
   await page.getByRole('button', { name: '关闭麦克风' }).click()
+  await expect(meter).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { practiceMic: { stopped: boolean } }).practiceMic.stopped)).toBe(true)
   expect(await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)).toBe('playback')
   await expect(progress).toHaveText(/^第 3 音／/)

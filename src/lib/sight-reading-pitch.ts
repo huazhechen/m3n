@@ -1,3 +1,5 @@
+export const SIGHT_READING_MINIMUM_LEVEL = .0005
+
 /** Detect stable pitches following a distinct attack. */
 export function createSightReadingPitchDetector(sampleRate: number, frameSize: number) {
   // Average adjacent samples before calculating YIN's normalized difference.
@@ -15,7 +17,8 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   let previousTime: number | undefined
   let reducedSince: number | undefined
   const minimumInterval = 120
-  const minimumLevel = .0005
+  const minimumLevel = SIGHT_READING_MINIMUM_LEVEL
+  let inputLevel = 0
   let attackThreshold = minimumLevel
 
   function estimate(frame: Float32Array, level: number) {
@@ -43,10 +46,12 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   }
 
   return {
+    get level() { return inputLevel },
     read(frame: Float32Array, now = performance.now()) {
       let power = 0
       for (let index = frame.length - quietSamples; index < frame.length; index++) power += frame[index]! ** 2
       const level = Math.sqrt(power / quietSamples)
+      inputLevel = level
       const elapsed = Math.max(0, now - (previousTime ?? now))
       previousTime = now
       peak = Math.max(level, peak * Math.exp(-elapsed / 1200))

@@ -1,3 +1,4 @@
+import { SIGHT_READING_MINIMUM_LEVEL } from '../lib/sight-reading-pitch'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { PerformanceNote } from '@m3n/notation'
 import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
@@ -465,17 +466,20 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
         {timed && <button type="button" className="sight-reading-primary sight-reading-timed-start"
           style={{ visibility: startedAt !== undefined || microphoneFailed ? 'hidden' : undefined }}
           disabled={!ready || !inputReady || counting || startedAt !== undefined || microphoneFailed} onClick={startTimed}>开始跟拍</button>}
-        {microphone ? <div className="sight-reading-microphone">
+        <div className="sight-reading-controls">
+        {microphone && <div className="sight-reading-microphone">
           {microphoneFailed ? <>
             <button type="button" onClick={microphone.start}>重新连接</button>
             <button type="button" onClick={onSwitchToButtons}>{sequential ? '改用按钮' : '改用孔位'}</button>
           </> : <>
-            <p>{inputReady ? '麦克风已连接，请逐音作答。' : microphone.status === 'pending' ? '请允许访问麦克风。' : '麦克风已停止。'}</p>
+            {microphone.status === 'ready' ? <MicrophoneLevel level={microphone.level} />
+              : <p>{microphone.status === 'pending' ? '请允许访问麦克风。' : '麦克风已停止。'}</p>}
             {microphone.status === undefined && <button type="button" onClick={microphone.start}>连接麦克风</button>}
             <button type="button" onClick={onStopMicrophone}>关闭麦克风</button>
           </>}
-        </div> : <>
-          {audioStatus && <p className="sight-reading-audio-status" role="status">
+        </div>}
+        <div className="sight-reading-buttons" aria-hidden={microphone ? true : undefined} inert={microphone ? true : undefined}>
+          {!microphone && audioStatus && <p className="sight-reading-audio-status" role="status">
             {audioStatus === 'loading' ? '正在准备按键声音…' : '按键声音暂不可用，可点击按键重试。'}
           </p>}
           {sequential
@@ -491,7 +495,8 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
           <p className="sight-reading-shortcuts">{fixed
             ? sequential ? '字母键 A–G' : '字母键 A–G 按谱音区作答'
             : sequential ? '数字键 1–8' : '数字键 1–7 按谱音区作答'}</p>
-        </>}
+        </div>
+        </div>
       </div>
     )}
   </div>
@@ -524,4 +529,19 @@ function ReadingResult({ result, formatAnswer, onConfirm, reviewIndex, onReview 
     </div>}
     <button type="button" className="sight-reading-primary" onClick={onConfirm}>下一组</button>
   </section>
+}
+
+function MicrophoneLevel({ level }: { level: number }) {
+  const decibels = (value: number) => Math.max(-80, Math.min(0, 20 * Math.log10(Math.max(value, .0001))))
+  const current = decibels(level)
+  const threshold = decibels(SIGHT_READING_MINIMUM_LEVEL)
+  const position = (value: number) => `${(value + 80) / 80 * 100}%`
+  return <div className="sight-reading-level">
+    <div className="sight-reading-level-label"><span>麦克风音量</span><span>识别门槛 {Math.round(threshold)} dBFS</span></div>
+    <div className="sight-reading-level-bar" role="meter" aria-label="麦克风音量" aria-valuemin={-80} aria-valuemax={0}
+      aria-valuenow={Math.round(current)} aria-valuetext={`${Math.round(current)} dBFS，识别门槛 ${Math.round(threshold)} dBFS`}>
+      <div className="sight-reading-level-fill" style={{ width: position(current) }} />
+      <div className="sight-reading-level-threshold" style={{ left: position(threshold) }} />
+    </div>
+  </div>
 }

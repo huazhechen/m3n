@@ -212,7 +212,16 @@
 .sight-reading-review button { padding-inline: 7px; }
 .sight-reading-result .sight-reading-primary { width: 100%; }
 .sight-reading .sight-reading-timed-start { position: absolute; top: 0; right: 0; }
-.sight-reading-microphone { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; color: var(--practice-muted); }
+.sight-reading-controls { display: grid; min-width: 0; }
+.sight-reading-controls > * { grid-area: 1 / 1; }
+.sight-reading-buttons { display: grid; gap: 6px; }
+.sight-reading-buttons[aria-hidden="true"] { visibility: hidden; }
+.sight-reading-microphone { align-self: start; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; color: var(--practice-muted); }
+.sight-reading-level { flex: 1 1 180px; min-width: 0; }
+.sight-reading-level-label { display: flex; justify-content: space-between; gap: 8px; font-size: .78em; }
+.sight-reading-level-bar { position: relative; height: 12px; margin-top: 4px; border-radius: 6px; background: #dce8e1; }
+.sight-reading-level-fill { height: 100%; border-radius: inherit; background: #238274; }
+.sight-reading-level-threshold { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #943e31; }
 .sight-reading-names { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .sight-reading .sight-reading-names button { position: relative; min-width: 0; padding-inline: 0; font-size: 1.15em; }
 .sight-reading .sight-reading-names button[data-feedback="correct"] { color: #fff; border-color: #19713b; background: #19713b; }
@@ -319,4 +328,8 @@
   .sight-reading-result h2, .sight-reading-result dl, .sight-reading-review p { grid-column: 1 / -1; }
   .sight-reading-review { display: contents; }
   .sight-reading-result .sight-reading-primary { grid-column: 2; min-width: 0; }
+}
+
+@media (min-height: 800px) {
+  .sight-reading-session { max-height: none; }
 }

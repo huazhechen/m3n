@@ -26,6 +26,7 @@ type Capture = {
 export function useSightReadingMicrophone() {
   const active = useRef<Capture>(undefined)
   const listener = useRef<((pitch: number) => void) | undefined>(undefined)
+  const [level, setLevel] = useState(0)
   const [status, setStatus] = useState<'pending' | 'ready' | 'unavailable' | 'error'>()
   const release = useCallback(() => {
     const capture = active.current
@@ -42,6 +43,7 @@ export function useSightReadingMicrophone() {
   }, [])
   const stop = useCallback(() => {
     release()
+    setLevel(0)
     setStatus(undefined)
   }, [release])
 
@@ -101,6 +103,7 @@ export function useSightReadingMicrophone() {
       silence.connect(context.destination)
       const samples = new Float32Array(analyser.fftSize)
       const detector = createSightReadingPitchDetector(context.sampleRate, samples.length)
+      let lastLevelUpdate = -Infinity
       const sample = () => {
         if (active.current !== capture) return
         if (bytes) {
@@ -109,6 +112,10 @@ export function useSightReadingMicrophone() {
         } else analyser.getFloatTimeDomainData(samples)
         const pitch = detector.read(samples, context.currentTime * 1000)
         if (pitch !== undefined) listener.current?.(pitch)
+        if (context.currentTime * 1000 - lastLevelUpdate >= 100) {
+          lastLevelUpdate = context.currentTime * 1000
+          setLevel(detector.level)
+        }
         capture.frame = requestAnimationFrame(sample)
       }
       capture.frame = requestAnimationFrame(sample)
@@ -116,5 +123,5 @@ export function useSightReadingMicrophone() {
     }).catch(fail)
   }, [release])
 
-  return { start, stop, status, listener }
+  return { start, stop, status, listener, level }
 }
