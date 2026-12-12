@@ -18,6 +18,7 @@ type Capture = {
   stream?: MediaStream
   source?: MediaStreamAudioSourceNode
   analyser?: AnalyserNode
+  silence?: GainNode
   frame?: number
 }
 
@@ -34,6 +35,7 @@ export function useSightReadingMicrophone() {
     setAudioSessionType('playback')
     capture.source?.disconnect()
     capture.analyser?.disconnect()
+    capture.silence?.disconnect()
     void capture.context.close().catch(() => {})
   }, [])
   const stop = useCallback(() => {
@@ -76,10 +78,17 @@ export function useSightReadingMicrophone() {
       if (active.current !== capture) return
       const analyser = context.createAnalyser()
       analyser.fftSize = context.sampleRate > 48_000 ? 4096 : 2048
-      const source = context.createMediaStreamSource(stream)
-      source.connect(analyser)
-      capture.source = source
       capture.analyser = analyser
+      const source = context.createMediaStreamSource(stream)
+      capture.source = source
+      const silence = context.createGain()
+      capture.silence = silence
+      silence.gain.value = 0
+      // Keep the analysis graph active in browsers that only process nodes
+      // connected to an output, without playing the microphone through speakers.
+      source.connect(analyser)
+      analyser.connect(silence)
+      silence.connect(context.destination)
       const samples = new Float32Array(analyser.fftSize)
       const bytes = typeof analyser.getFloatTimeDomainData === 'function' ? undefined : new Uint8Array(samples.length)
       const detector = createSightReadingPitchDetector(context.sampleRate, samples.length)

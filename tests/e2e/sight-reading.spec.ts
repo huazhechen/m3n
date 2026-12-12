@@ -773,6 +773,22 @@ test('accepts microphone attacks with their octave and releases the stream on ex
   await page.setViewportSize({ width: 390, height: 650 })
   await page.addInitScript(() => {
     Math.random = () => .5
+    // Model browsers that only process analysers connected to an output.
+    const outputs = new WeakSet<AudioNode>()
+    const analyserOutputs = new WeakMap<AnalyserNode, GainNode>()
+    const connect = AudioNode.prototype.connect
+    Object.defineProperty(AudioNode.prototype, 'connect', { configurable: true, value: function (this: AudioNode, destination: AudioNode, ...args: number[]) {
+      const result = Reflect.apply(connect, this, [destination, ...args])
+      if (this instanceof GainNode && destination instanceof AudioDestinationNode) outputs.add(this)
+      if (this instanceof AnalyserNode && destination instanceof GainNode) analyserOutputs.set(this, destination)
+      return result
+    } })
+    const read = AnalyserNode.prototype.getFloatTimeDomainData
+    AnalyserNode.prototype.getFloatTimeDomainData = function (buffer) {
+      const output = analyserOutputs.get(this)
+      if (!output || !outputs.has(output) || output.gain.value !== 0) { buffer.fill(0); return }
+      read.call(this, buffer)
+    }
     Object.defineProperty(navigator, 'audioSession', { value: { type: 'playback' }, configurable: true })
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
       if (Reflect.get(navigator, 'audioSession').type !== 'auto') throw new Error('Audio session was not reset')
