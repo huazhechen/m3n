@@ -65,9 +65,11 @@ function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadi
       if (feedback) note.dataset.noteFeedback = feedback
       else delete note.dataset.noteFeedback
     }
-    const ring = group[0]!.querySelector('.sight-reading-error-ring')
-    if (!timed && current && progress.rejected !== undefined) {
-      if (!ring) reviewSightReadingNote(groups, localIndex, 'sight-reading-error-ring')
+    const ring = group[0]!.querySelector('.sight-reading-current-ring, .sight-reading-error-ring')
+    if (current && !progress.accepted) {
+      const className = !timed && progress.rejected !== undefined ? 'sight-reading-error-ring' : 'sight-reading-current-ring'
+      if (ring) ring.setAttribute('class', className)
+      else reviewSightReadingNote(groups, localIndex, className)
     } else ring?.remove()
   }
 }

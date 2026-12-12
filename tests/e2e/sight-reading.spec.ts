@@ -107,16 +107,19 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expectStaffFit(staff)
 
   const firstNote = await paper.locator('.sight-reading-current').getAttribute('id')
+  await expect(paper.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
   const firstAnswer = round.answers[0]!
   await expect(page.locator('.sight-reading-audio-status')).toHaveCount(0)
   await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'practiceAudio').peak)).toBeGreaterThan(0.015)
   await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', firstNote!)
   await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
+  await expect(paper.locator('.sight-reading-current-ring')).toHaveCount(0)
   await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
   await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
   await diagram.locator(`button[data-midi="${firstAnswer.midi}"]`).first().tap()
   await expect(paper.locator('.sight-reading-error-ring')).toHaveCount(0)
+  await expect(paper.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
   await expect(page.getByRole('status').filter({ hasText: /^第 2 音／/ })).toBeVisible()
   await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', attacks[1]!)
   await expect(paper.locator(`[id="${firstNote}"] .notehead text`)).toHaveCSS('fill', 'rgb(175, 37, 42)')
@@ -532,6 +535,7 @@ test('shows timed sequential button feedback for judged answers', async ({ page 
   await expect(start).toBeEnabled()
   await start.click()
   await page.clock.runFor(3_000)
+  await expect(page.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
   const buttons = page.getByRole('group', { name: '顺序按键' }).getByRole('button')
   const round = generateSightReadingRound({ ...DEFAULT_SIGHT_READING_SETTINGS, tempo: 60 }, () => .5)
   const correct = round.answers[0]!.degree - 1
@@ -541,8 +545,11 @@ test('shows timed sequential button feedback for judged answers', async ({ page 
   await expect(page.locator('.sight-reading-error-ring')).toHaveCount(0)
   await buttons.nth(correct).click()
   await expect(buttons.nth(correct)).toHaveAttribute('data-feedback', 'correct')
+  await expect(page.locator('.sight-reading-current-ring')).toHaveCount(0)
   await page.clock.runFor(400)
   await expect(buttons.nth(correct)).not.toHaveAttribute('data-feedback', /.+/)
+  await page.clock.runFor(600)
+  await expect(page.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
 })
 
 test('rolls continuously, retains surviving SVGs in place and discards old rows', async ({ page }) => {
@@ -659,6 +666,7 @@ test('keeps error rings clear of neighbouring notes in dense scores', async ({ p
     const settings = { ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: SIGHT_READING_RHYTHMS.map(option => option.value) }
     const round = continuous ? createSightReadingStream(settings, () => .5)() : generateSightReadingRound(settings, () => .5)
     for (const answer of round.answers.slice(0, 16)) {
+      await expect(page.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
       await buttons.nth(answer.degree % 7).click()
       const ring = page.locator('.sight-reading-error-ring')
       await expect(ring).toHaveCount(1)
