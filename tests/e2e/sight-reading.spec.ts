@@ -867,7 +867,8 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toHaveCount(0)
   const meter = page.getByRole('meter', { name: '麦克风音量' })
   await expect(meter).toHaveAttribute('aria-valuetext', /识别门槛 -66 dBFS/)
-  await expect(meter).toHaveAttribute('aria-valuenow', '-80')
+  await expect(meter).toHaveAttribute('aria-valuenow', '-100')
+  await expect(page.locator('.sight-reading-level-label')).toContainText('音量 ≤ -100 dBFS')
   const staff = page.locator('svg[data-notation="staff"]')
   const round = generateSightReadingRound(DEFAULT_SIGHT_READING_SETTINGS, () => .5)
   const play = (midi: number | null) => page.evaluate(value => {
@@ -875,6 +876,7 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   }, midi)
   await play(round.answers[0]!.midi + 12)
   await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(-66)
+  await expect(page.locator('.sight-reading-level-label')).not.toContainText('音量 ≤ -100 dBFS')
   await expect(progress).toContainText('再试一次')
   await expect(staff.locator('g.note[id]').first()).toHaveAttribute('data-note-feedback', 'incorrect')
   await expect(staff.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)

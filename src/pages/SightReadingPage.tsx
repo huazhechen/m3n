@@ -532,13 +532,13 @@ function ReadingResult({ result, formatAnswer, onConfirm, reviewIndex, onReview 
 }
 
 function MicrophoneLevel({ level }: { level: number }) {
-  const decibels = (value: number) => Math.max(-80, Math.min(0, 20 * Math.log10(Math.max(value, .0001))))
+  const decibels = (value: number) => Math.max(-100, Math.min(0, 20 * Math.log10(Math.max(value, .00001))))
   const current = decibels(level)
   const threshold = decibels(SIGHT_READING_MINIMUM_LEVEL)
-  const position = (value: number) => `${(value + 80) / 80 * 100}%`
+  const position = (value: number) => `${value + 100}%`
   return <div className="sight-reading-level">
-    <div className="sight-reading-level-label"><span>麦克风音量</span><span>识别门槛 {Math.round(threshold)} dBFS</span></div>
-    <div className="sight-reading-level-bar" role="meter" aria-label="麦克风音量" aria-valuemin={-80} aria-valuemax={0}
+    <div className="sight-reading-level-label"><span>音量 {current <= -100 ? "≤ -100" : Math.round(current)} dBFS</span><span>识别门槛 {Math.round(threshold)} dBFS</span></div>
+    <div className="sight-reading-level-bar" role="meter" aria-label="麦克风音量" aria-valuemin={-100} aria-valuemax={0}
       aria-valuenow={Math.round(current)} aria-valuetext={`${Math.round(current)} dBFS，识别门槛 ${Math.round(threshold)} dBFS`}>
       <div className="sight-reading-level-fill" style={{ width: position(current) }} />
       <div className="sight-reading-level-threshold" style={{ left: position(threshold) }} />
