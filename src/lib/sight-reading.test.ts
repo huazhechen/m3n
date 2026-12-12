@@ -150,7 +150,6 @@ describe('sight-reading exercises', () => {
         expect(diagnostics).toEqual([])
         expect(measures).toHaveLength(8)
         const found = new Set<SightReadingSettings['rhythms'][number]>()
-        let continuations = 0
         for (const { events } of measures) {
           expect(events.reduce((sum, event) => sum + event.beats, 0)).toBeCloseTo(4)
           let beat = 0
@@ -164,20 +163,58 @@ describe('sight-reading exercises', () => {
           if (events.some(event => event.beats === 1.5 || event.beats === 3)) found.add('dotted')
           if (syncopated) found.add('syncopation')
           else if (events.some(event => event.beats === .5)) found.add('eighth')
-          for (const [index, event] of events.entries()) {
-            if (!event.tie) continue
-            expect(events[index + 1]?.pitches).toEqual(event.pitches)
-            found.add('tie')
-            continuations++
-          }
+
         }
         const performance = compileScorePerformance(score)
-        expect(found).toEqual(new Set(rhythms))
-        expect(performance.elements).toHaveLength(round.answers.length + continuations)
+        if (round.source.includes('~')) found.add('tie')
+        for (const rhythm of rhythms) expect(found.has(rhythm)).toBe(true)
+        if (!rhythms.includes('tie')) expect(found).toEqual(new Set(rhythms))
+        expect(performance.elements.length).toBeGreaterThanOrEqual(round.answers.length)
         expect(performance.notes.map(note => note.pitch)).toEqual(round.answers.map(answer => answer.midi))
         if (!rhythms.length) expect(performance.notes.map(note => note.end - note.start)).toEqual(Array(32).fill(1))
       }
     }
+  })
+
+  it('generates varied tied durations across beats, measures and rows in complete batches', () => {
+    let seed = 19
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 2 ** 32
+    }
+    const settings = { ...DEFAULT_SIGHT_READING_SETTINGS, rhythms: SIGHT_READING_RHYTHMS.map(option => option.value) }
+    const next = createSightReadingStream(settings, random)
+    const pairs = new Set<string>()
+    let crossRow = 0
+    let chains = 0
+    let tuplets = 0
+    for (let roundIndex = 0; roundIndex < 120; roundIndex++) {
+      const round = roundIndex % 2 ? next() : generateSightReadingRound(settings, random)
+      const { score, diagnostics } = analyzeM3N(round.source)
+      expect(diagnostics).toEqual([])
+      if (/\[[^\]]*~[^\]]*:2\]/.test(round.source)) tuplets++
+      const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
+      expect(measures).toHaveLength(8)
+      for (const [measureIndex, measure] of measures.entries()) {
+        expect(measure.events.reduce((sum, event) => sum + event.beats, 0)).toBeCloseTo(4)
+        for (const [index, event] of measure.events.entries()) {
+          if (!event.tie) continue
+          const target = measure.events[index + 1] ?? measures[measureIndex + 1]?.events[0]
+          if (event.kind !== 'note' || target?.kind !== 'note') continue
+          expect(target.pitches).toEqual(event.pitches)
+          pairs.add(`${event.beats}-${target.beats}`)
+          if (target!.tie) chains++
+          if (index === measure.events.length - 1 && measureIndex % 2 === 1) crossRow++
+        }
+      }
+      expect(compileScorePerformance(score).notes.map(note => note.pitch)).toEqual(round.answers.map(answer => answer.midi))
+    }
+    for (const pair of ['0.5-0.25', '0.25-0.5', '1-0.5', '0.5-1', '0.75-0.25', '0.25-0.75']) {
+      expect(pairs.has(pair), pair).toBe(true)
+    }
+    expect(crossRow).toBeGreaterThan(0)
+    expect(chains).toBeGreaterThan(0)
+    expect(tuplets).toBeGreaterThan(0)
   })
 
   it('prioritizes accuracy and caps the speed contribution', () => {

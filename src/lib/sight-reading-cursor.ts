@@ -2,8 +2,9 @@ import { measureHighlightBounds } from './score-measure-highlight'
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
 
-export function createSightReadingCursor(attacks: readonly SVGGElement[]) {
-  const measures = new Set(attacks.map(note => note.closest<SVGGElement>('g.measure')!))
+export function createSightReadingCursor(groups: readonly SVGGElement[][], durations: readonly number[][], nextAttack?: SVGGElement) {
+  const attacks = groups.map(group => group[0]!)
+  const measures = new Set([...groups.flat(), ...(nextAttack ? [nextAttack] : [])].map(note => note.closest<SVGGElement>('g.measure')!))
   const starts = new Map<Element, { measure: SVGGElement; left: number; end: number; y: number; height: number }>()
   for (const measure of measures) {
     const bounds = measureHighlightBounds(measure)!
@@ -22,23 +23,42 @@ export function createSightReadingCursor(attacks: readonly SVGGElement[]) {
       }
     }
   }
-  const windows = attacks.map((note, index) => {
-    const start = starts.get(note)
-    if (!start) throw new Error('练习音符缺少游标位置')
-    const next = starts.get(attacks[index + 1]!)
-    return { ...start, right: next?.measure === start.measure ? next.left : start.end }
+  const windows = groups.map((group, index) => {
+    const next = starts.get(attacks[index + 1] ?? nextAttack!)
+    const segments: Array<{ measure: SVGGElement; left: number; right: number; y: number; height: number; duration: number }> = []
+    for (const [position, note] of group.entries()) {
+      const start = starts.get(note)
+      if (!start) throw new Error('练习音符缺少游标位置')
+      const previous = segments.at(-1)
+      if (previous?.measure === start.measure) {
+        previous.duration += durations[index]![position]!
+      } else {
+        segments.push({ ...start, right: next?.measure === start.measure ? next.left : start.end,
+          duration: durations[index]![position]! })
+      }
+    }
+    return segments
   })
   const document = attacks[0]!.ownerDocument
   const band = document.createElementNS(svgNamespace, 'rect')
   const line = document.createElementNS(svgNamespace, 'line')
   band.classList.add('sight-reading-note-band')
   line.classList.add('sight-reading-time-cursor')
-  let active = -1
+  let active: object | undefined
   return {
     show(index: number, fraction: number) {
-      const { measure, left, right, y, height } = windows[index]!
-      if (active !== index) {
-        active = index
+      const segments = windows[index]!
+      const total = segments.reduce((sum, segment) => sum + segment.duration, 0)
+      let elapsed = fraction * total
+      let segment = segments[0]!
+      for (const candidate of segments) {
+        segment = candidate
+        if (elapsed < candidate.duration || candidate === segments.at(-1)) break
+        elapsed -= candidate.duration
+      }
+      const { measure, left, right, y, height, duration } = segment
+      if (active !== segment) {
+        active = segment
         for (const [name, value] of Object.entries({ x: left, y, width: right - left, height })) band.setAttribute(name, String(value))
         line.setAttribute('y1', String(y))
         line.setAttribute('y2', String(y + height))
@@ -47,12 +67,12 @@ export function createSightReadingCursor(attacks: readonly SVGGElement[]) {
           measure.append(line)
         }
       }
-      const x = String(left + (right - left) * fraction)
+      const x = String(left + (right - left) * Math.min(1, elapsed / duration))
       line.setAttribute('x1', x)
       line.setAttribute('x2', x)
     },
     clear() {
-      active = -1
+      active = undefined
       band.remove()
       line.remove()
     },

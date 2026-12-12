@@ -293,24 +293,23 @@ test('uses the playback traffic light before timed reading and grades at each de
   await expect(progress).toHaveText(/^第 4 音／/)
   await expect(thirdHead).toHaveCSS('fill', 'rgb(175, 37, 42)')
 
-  const tied = performance.notes.findIndex(note => note.end - note.start === 2 && note.start * 1_000 > fourthTime)
+  const tied = performance.notes.findIndex(note => note.start * 1_000 > fourthTime
+    && performance.elements.filter(element => element.start >= note.start && element.start < note.end).length > 1)
   expect(tied).toBeGreaterThan(0)
-  const tiedTime = (performance.notes[tied]!.start + 1.7) * 1_000
+  const tiedDuration = performance.notes[tied]!.end - performance.notes[tied]!.start
+  const tiedTime = (performance.notes[tied]!.start + tiedDuration * .85) * 1_000
   await page.clock.fastForward(tiedTime - fourthTime)
   await expect(progress).toHaveText(new RegExp('^第 ' + (tied + 1) + ' 音／'))
   const tiedGeometry = await geometry()
   expect((tiedGeometry.x - tiedGeometry.left) / (tiedGeometry.right - tiedGeometry.left)).toBeCloseTo(.85, 3)
-  const continuation = await staff.locator('.sight-reading-current + g.note[id] .notehead').evaluate(head => {
-    const box = (head as SVGGraphicsElement).getBBox()
-    return box.x + box.width
-  })
-  expect(tiedGeometry.right).toBeGreaterThan(continuation)
+  const correctNotes = staff.locator('g.note[id][data-note-feedback="correct"]')
+  const correctBeforeTie = await correctNotes.count()
   await page.setViewportSize({ width: 568, height: 256 })
   expect(await geometry()).toMatchObject({ left: tiedGeometry.left, right: tiedGeometry.right, x: tiedGeometry.x, measure: tiedGeometry.measure })
   await answer(tied)
   await expect(progress).toHaveText(/已答对$/)
-  await expect(staff.locator('.sight-reading-current + g.note[id] .notehead text')).toHaveCSS('fill', 'rgb(25, 113, 59)')
-  await page.clock.fastForward(300)
+  await expect(correctNotes).toHaveCount(correctBeforeTie + 2)
+  await page.clock.fastForward(tiedDuration * 150)
   await expect(progress).toHaveText(new RegExp('^第 ' + (tied + 2) + ' 音／'))
   await expectStaffFit(staff)
 
@@ -578,11 +577,11 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
     await page.setViewportSize(size)
     await expect.poll(async () => {
       const box = (await card.boundingBox())!
-      return Math.abs((box.width - 2) / (box.height - 2) - 540 / 352)
+      return Math.abs((box.width - 2) / (box.height - 2) - 480 / 352)
     }).toBeLessThan(.002)
     await expect.poll(() => track.evaluate(element => {
       const box = element.closest('.sight-reading-paper')!.getBoundingClientRect()
-      const expected = (box.width - 2) * 88 / 540
+      const expected = (box.width - 2) * 88 / 480
       return Math.max(...[...element.children].map(row => Math.abs(row.getBoundingClientRect().height - expected)))
     })).toBeLessThan(.05)
     await expectFits(page, card)
@@ -728,6 +727,45 @@ test('keeps timed infinite reading on the beat while replacing completed rows', 
   await expect(progress).toHaveText(`第 ${Number(startPosition) + 1} 音 · 已答对`)
   await expect(rows.first().locator('.sight-reading-time-cursor')).toHaveCount(1)
   await expect(page.locator('.sight-reading-time-cursor')).toHaveCount(1)
+})
+
+test('follows a tied note across an infinite row in timed reading', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    Math.random = () => .5
+    Reflect.deleteProperty(window, 'AudioContext')
+    Reflect.deleteProperty(window, 'webkitAudioContext')
+  })
+  await page.clock.install()
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('slider', { name: '速度' }).fill('60')
+  await page.getByLabel('节奏').selectOption('3')
+  await page.getByRole('switch', { name: '无限模式' }).click()
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 500)
+  await page.getByRole('button', { name: '开始练习' }).click({ force: true })
+  const round = createSightReadingStream({ ...DEFAULT_SIGHT_READING_SETTINGS,
+    rhythms: SIGHT_READING_RHYTHMS.map(option => option.value), tempo: 60 }, () => .5)()
+  const notes = compileScorePerformance(parseM3NDocument(round.source)).notes
+  const index = notes.findIndex(note => note.start < 16 && note.end > 16)
+  expect(index).toBeGreaterThan(0)
+  const progress = page.locator('.sight-reading-progress [role="status"]')
+  const cursor = page.locator('.sight-reading-time-cursor')
+  await expect(page.locator('.sight-reading-track > svg')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: '开始跟拍' })).toBeEnabled()
+  await page.getByRole('button', { name: '开始跟拍' }).click({ force: true })
+  await page.clock.runFor(3_000)
+  await page.clock.fastForward(15_500)
+  await expect(progress).toHaveText(`第 ${index + 1} 音`)
+  const firstRow = await cursor.evaluate(element => element.closest('svg')!.getAttribute('data-sight-reading-row'))
+  await page.clock.fastForward(1_000)
+  await expect(progress).toHaveText(`第 ${index + 1} 音`)
+  const nextRow = await cursor.evaluate(element => element.closest('svg')!.getAttribute('data-sight-reading-row'))
+  expect(nextRow).not.toBe(firstRow)
+  await page.keyboard.press(String(round.answers[index]!.degree))
+  await expect(progress).toHaveText(`第 ${index + 1} 音 · 已答对`)
+  await page.clock.fastForward(2_600)
+  await expect(progress).toHaveText(`第 ${index + 2} 音`)
 })
 
 test('accepts microphone attacks with their octave and releases the stream on exit', async ({ page }) => {

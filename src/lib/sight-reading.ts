@@ -13,7 +13,12 @@ export const SIGHT_READING_RHYTHMS = [
   { value: 'dotted', label: '附点', shortLabel: '附点', patterns: ['*. *. *', '*^. *', '* *^.'] },
   { value: 'triplet', label: '三连音', shortLabel: '三连', patterns: ['([* * *:2]) * * *', '* * ([* * *:2]) *'] },
   { value: 'syncopation', label: '切分', shortLabel: '切分', patterns: ['(*) * (*) * *', '* * (*) * (*)'] },
-  { value: 'tie', label: '跨拍（同音连线）', shortLabel: '跨拍', patterns: ['* *~ = *'] },
+  { value: 'tie', label: '同音连线', shortLabel: '连线', patterns: [
+    '(* *) * * ((* * * *))', '((* * * *)) * * (* *)',
+    '(*. (*)) * * (* (* *))', '((* ) *.) * * (* (* *))',
+    '(* (* *)) * *. (*)',
+    '*. (*) (* *) ((* * * *))', '((* * * *)) (* *) *. (*)',
+  ] },
 ] as const
 
 export const SIGHT_READING_RHYTHM_LEVELS = [
@@ -195,7 +200,44 @@ function generateRhythms(selected: SightReadingSettings['rhythms'], random: () =
       patterns[other] = pattern
     }
   }
-  return continuous ? patterns : [...patterns, QUARTER_MEASURE]
+  if (!continuous) patterns.push(QUARTER_MEASURE)
+  if (!selected.includes('tie')) return patterns
+
+  // Tie adjacent notes, including tuplet notes and notes across bar lines.
+  // Each generated batch still ends with a complete tie.
+  const events: Array<{ measure: number; start: number; end: number }> = []
+  for (const [measure, pattern] of patterns.entries()) {
+    for (const match of pattern.matchAll(/\*[\^.]*/g)) {
+      const start = match.index
+      events.push({ measure, start, end: start + match[0].length })
+    }
+  }
+  const candidates = events.slice(0, -1).map((event, index) => ({ event, next: events[index + 1]! }))
+  const crossing = candidates.filter(({ event, next }) => event.measure !== next.measure)
+  const internal = candidates.filter(({ event, next }) => event.measure === next.measure)
+  const tied = new Set([pick(crossing, random), pick(internal, random)])
+  for (const [index, candidate] of candidates.entries()) {
+    if (tied.has(candidate) || random() >= .1) continue
+    const before = candidates[index - 1]
+    const after = candidates[index + 1]
+    const beforeTwo = candidates[index - 2]
+    const afterTwo = candidates[index + 2]
+    if ((before && after && tied.has(before) && tied.has(after))
+      || (before && beforeTwo && tied.has(before) && tied.has(beforeTwo))
+      || (after && afterTwo && tied.has(after) && tied.has(afterTwo))) continue
+    tied.add(candidate)
+  }
+  const edits = patterns.map(() => [] as Array<{ position: number; text: string; replace?: boolean }>)
+  for (const { event, next } of tied) {
+    edits[event.measure]!.push({ position: event.end, text: '~' })
+    edits[next.measure]!.push({ position: next.start, text: '=', replace: true })
+  }
+  return patterns.map((pattern, measure) => {
+    for (const edit of edits[measure]!.sort((a, b) => b.position - a.position)) {
+      pattern = pattern.slice(0, edit.position) + edit.text + pattern.slice(edit.position + (edit.replace ? 1 : 0))
+    }
+    return pattern
+  })
 }
 
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
@@ -214,8 +256,8 @@ function generateExercise(settings: SightReadingSettings, random: () => number, 
   const melody = generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
   if (continuation) continuation.previous = melody.at(-1)
   const answers: SightReadingAnswer[] = []
+  let previousToken = ''
   const measures = rhythms.map(rhythm => {
-    let previousToken = ''
     return rhythm.replace(/[*=]/g, marker => {
       // A tied continuation reuses the written pitch without consuming an attack.
       if (marker === '=') return previousToken
