@@ -420,9 +420,14 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
       const answer = answers[current.index - offset]
       if (!answer) return current
       const wrong = !matchesSightReadingPitch(pitch, answer.midi, !sequential)
+      if (microphone && wrong) {
+        const firstError = !current.missed.includes(current.index)
+        return { ...current, rejected: pitch, missed: firstError ? [...current.missed, current.index] : current.missed,
+          errors: current.errors + Number(firstError) }
+      }
       const missed = wrong ? [...current.missed, current.index] : current.missed
       const index = current.index + 1
-      return { ...current, index, missed, errors: current.errors + Number(wrong),
+      return { ...current, index, missed, rejected: undefined, errors: current.errors + Number(wrong),
         finishedAt: !continuous && index === answers.length ? now : undefined }
     })
   }, [available, continuous, index, locked, microphone, playNote, sequential, syncTimedProgress])
