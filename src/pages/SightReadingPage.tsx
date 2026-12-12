@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { PerformanceNote } from '@m3n/notation'
 import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
-import { PLAYBACK_TONES } from '@m3n/score-renderer/tones'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
 import { SightReadingStaff } from '../components/SightReadingStaff'
 import { TopNav } from '../components/TopNav'
@@ -37,14 +36,14 @@ type RoundResult = ReturnType<typeof scoreSightReading> & {
 
 export function SightReadingPage() {
   const [preferences, setPreferences] = useState(readSightReadingPreferences)
-  const { settings, tone, labelMode, buttonLayout, microphone, continuous } = preferences
+  const { settings, soundEnabled, labelMode, buttonLayout, microphone, continuous } = preferences
   const [round, setRound] = useState<Round>()
-  const audio = useNotePlayback(tone)
+  const audio = useNotePlayback('synth')
   const input = useSightReadingMicrophone()
   const page = useRef<HTMLElement>(null)
   const startRound = (number: number) => {
     if (microphone) input.start()
-    else audio.prepare()
+    else if (soundEnabled) audio.prepare()
     const more = continuous ? createSightReadingStream(settings) : undefined
     setRound({ number, music: more ? more() : generateSightReadingRound(settings), more })
   }
@@ -79,7 +78,7 @@ export function SightReadingPage() {
         ? <ReadingSettings preferences={preferences} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
           onStart={() => startRound(1)} />
         : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode} buttonLayout={buttonLayout}
-          playNote={audio.play} audioStatus={audio.status} microphone={microphone ? input : undefined}
+          playNote={soundEnabled ? audio.play : () => {}} audioStatus={soundEnabled ? audio.status : undefined} microphone={microphone ? input : undefined}
           onNext={() => startRound(round.number + 1)} onSettings={exitRound}
           onStopMicrophone={() => { input.stop(); setPreferences(current => ({ ...current, microphone: false })) }}
           onSwitchToButtons={() => { exitRound(); setPreferences(current => ({ ...current, microphone: false })) }} />}
@@ -92,7 +91,7 @@ function ReadingSettings({ preferences, onChange, onStart }: {
   onChange: (patch: Partial<SightReadingPreferences>) => void
   onStart: () => void
 }) {
-  const { settings, tone, labelMode, buttonLayout, microphone, continuous } = preferences
+  const { settings, soundEnabled, labelMode, buttonLayout, microphone, continuous } = preferences
   const changeSettings = (patch: Partial<SightReadingSettings>) => onChange({ settings: { ...settings, ...patch } })
   const keyDialog = useRef<HTMLDialogElement>(null)
   const hasModal = typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal === 'function'
@@ -117,38 +116,28 @@ function ReadingSettings({ preferences, onChange, onStart }: {
         </select>
       </ReadingSettingField>
       <RhythmSettings selected={settings.rhythms} hasModal={hasModal} onConfirm={rhythms => changeSettings({ rhythms })} />
-      <ReadingSettingField label="无限模式">
-        <select value={String(continuous)} onChange={event => onChange({ continuous: event.target.value === 'true' })}>
-          <option value="false">关闭</option>
-          <option value="true">开启</option>
-        </select>
-      </ReadingSettingField>
-      <ReadingSettingField label="按键布局">
-        <select value={buttonLayout} onChange={event => onChange({ buttonLayout: event.target.value === 'sequential' ? 'sequential' : 'harmonica' })}>
-          <option value="sequential">顺序</option>
-          <option value="harmonica">口琴</option>
-        </select>
-      </ReadingSettingField>
+      <ReadingToggle label="无限模式" checked={continuous} onChange={continuous => onChange({ continuous })} />
+      <ReadingToggle label="口琴布局" checked={buttonLayout === 'harmonica'}
+        onChange={checked => onChange({ buttonLayout: checked ? 'harmonica' : 'sequential' })} />
       <ReadingSettingField label="按键显示">
         <select value={labelMode} onChange={event => onChange({ labelMode: SIGHT_READING_LABEL_MODES[event.target.selectedIndex]!.value })}>
           {SIGHT_READING_LABEL_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </ReadingSettingField>
-      <ReadingSettingField label="麦克风">
-        <select value={String(microphone)} onChange={event => onChange({ microphone: event.target.value === 'true' })}>
-          <option value="false">关闭</option>
-          <option value="true">开启</option>
-        </select>
-      </ReadingSettingField>
-      <ReadingSettingField label="音色">
-        <select value={tone} onChange={event => onChange({ tone: PLAYBACK_TONES[event.target.selectedIndex]!.value })}>
-          {PLAYBACK_TONES.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
-        </select>
-      </ReadingSettingField>
+      <ReadingToggle label="麦克风" checked={microphone} onChange={microphone => onChange({ microphone })} />
+      <ReadingToggle label="音色" checked={soundEnabled} onChange={soundEnabled => onChange({ soundEnabled })} />
     </div>
     <ReadingTempo tempo={settings.tempo} onChange={tempo => changeSettings({ tempo })} />
     <button className="sight-reading-primary" type="submit">开始练习</button>
   </form>
+}
+
+function ReadingToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <ReadingSettingField label={label} toggle>
+    <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)}>
+      {checked ? '开启' : '关闭'}
+    </button>
+  </ReadingSettingField>
 }
 
 function ReadingTempo({ tempo, onChange }: {
@@ -173,16 +162,17 @@ function ReadingTempo({ tempo, onChange }: {
   </div>
 }
 
-function ReadingSettingField({ label, children, dialog, fallbackOpen }: {
+function ReadingSettingField({ label, children, dialog, fallbackOpen, toggle }: {
   label: string
   children: ReactNode
   dialog?: ReactNode
   fallbackOpen?: boolean
+  toggle?: boolean
 }) {
   const Field = dialog ? 'div' : 'label'
   return <Field className="sight-reading-field" data-fallback-open={fallbackOpen || undefined}>
     <span>{label}</span>
-    <span className="sight-reading-setting-value">{children}</span>
+    <span className="sight-reading-setting-value" data-toggle={toggle || undefined}>{children}</span>
     {dialog}
   </Field>
 }
@@ -195,16 +185,20 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const [draft, setDraft] = useState(selected)
   const [fallbackOpen, setFallbackOpen] = useState(false)
   const selectedOptions = SIGHT_READING_RHYTHMS.filter(option => selected.includes(option.value))
   const description = ['四分音符', ...selectedOptions.map(option => option.label)].join('、')
   useEffect(() => {
-    if (fallbackOpen) dialog.current?.querySelector('input')?.focus()
+    if (!fallbackOpen) return
+    dialog.current?.querySelector('input')?.focus()
+    const dismiss = (event: PointerEvent) => {
+      if (!dialog.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setFallbackOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
   }, [fallbackOpen])
 
   const open = () => {
-    setDraft(selected)
     if (hasModal) dialog.current?.showModal()
     else setFallbackOpen(true)
   }
@@ -217,8 +211,12 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
   }
 
   return <ReadingSettingField label="节奏" fallbackOpen={fallbackOpen} dialog={
-    <dialog ref={dialog} id={id} className="sight-reading-rhythm-dialog" role="dialog" aria-labelledby={`${id}-title`}
-      open={fallbackOpen || undefined} aria-modal={fallbackOpen || undefined} onKeyDown={event => {
+    <dialog ref={dialog} id={id} className="sight-reading-rhythm-dialog" role="dialog" aria-label="节奏"
+      open={fallbackOpen || undefined} aria-modal={fallbackOpen || undefined} onClick={event => {
+        if (event.target !== event.currentTarget) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close()
+      }} onKeyDown={event => {
         if (!fallbackOpen) return
         if (event.key === 'Escape') { event.preventDefault(); close(); return }
         if (event.key !== 'Tab') return
@@ -229,18 +227,13 @@ function RhythmSettings({ selected, hasModal, onConfirm }: {
         const next = event.shiftKey ? controls.at(-1) : controls[0]
         next?.focus()
       }}>
-      <h2 id={`${id}-title`}>节奏</h2>
       <div className="sight-reading-rhythm-options">
         {SIGHT_READING_RHYTHMS.map(({ value, label }) => <label key={value}>
-          <input type="checkbox" checked={draft.includes(value)} onChange={event => {
-            setDraft(event.target.checked ? [...draft, value] : draft.filter(rhythm => rhythm !== value))
+          <input type="checkbox" checked={selected.includes(value)} onChange={event => {
+            onConfirm(event.target.checked ? [...selected, value] : selected.filter(rhythm => rhythm !== value))
           }} />
           {label}
         </label>)}
-      </div>
-      <div className="sight-reading-rhythm-actions">
-        <button type="button" onClick={close}>取消</button>
-        <button type="button" className="sight-reading-primary" onClick={() => { onConfirm(draft); close() }}>确认</button>
       </div>
     </dialog>
   }>
@@ -511,15 +504,16 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
     <SightReadingStaff round={round.music} next={round.more} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={timed}
       progress={progress} onReady={prepareRound} onNotes={appendNotes} onDiscard={discardNotes} />
     {result ? <ReadingResult result={result} formatAnswer={formatAnswer} onConfirm={onNext} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
-      <div className="sight-reading-input">
+      <div className="sight-reading-input" data-timed={timed || undefined}>
         <div className="sight-reading-progress">
           {!continuous && <progress aria-label="已读音符" value={index} max={round.music.answers.length} />}
           <p role="status" data-incorrect={rejected !== undefined}>
             {microphoneFailed ? microphone.status === 'unavailable' ? '此浏览器或页面无法使用麦克风。' : '无法使用麦克风，请检查权限或连接。' : message}
           </p>
         </div>
-        {timed && startedAt === undefined && !microphoneFailed && <button type="button" className="sight-reading-primary sight-reading-timed-start"
-          disabled={!ready || !inputReady || counting} onClick={startTimed}>开始跟拍</button>}
+        {timed && <button type="button" className="sight-reading-primary sight-reading-timed-start"
+          style={{ visibility: startedAt !== undefined || microphoneFailed ? 'hidden' : undefined }}
+          disabled={!ready || !inputReady || counting || startedAt !== undefined || microphoneFailed} onClick={startTimed}>开始跟拍</button>}
         {microphone ? <div className="sight-reading-microphone">
           {microphoneFailed ? <>
             <button type="button" onClick={microphone.start}>重新连接</button>

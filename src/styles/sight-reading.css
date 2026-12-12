@@ -51,7 +51,7 @@
 .sight-reading-tempo-controls { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 10px; }
 .sight-reading-tempo-controls input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--practice-teal); cursor: pointer; }
 .sight-reading-setting-value { position: relative; min-width: 0; }
-.sight-reading-setting-value::after {
+.sight-reading-setting-value:not([data-toggle])::after {
   content: '';
   position: absolute;
   top: calc(50% - 4px);
@@ -117,8 +117,6 @@
   cursor: pointer;
 }
 .sight-reading-rhythm-options input { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; accent-color: var(--practice-teal); }
-.sight-reading-rhythm-actions { display: flex; justify-content: flex-end; gap: var(--practice-gap); }
-.sight-reading .sight-reading-rhythm-actions .sight-reading-primary { min-width: 84px; }
 
 .sight-reading button {
   min-height: 44px;
@@ -146,7 +144,7 @@
 }
 .sight-reading-round { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sight-reading-round p { color: var(--practice-muted); font-size: .9em; }
-.sight-reading-paper-viewport { display: grid; min-width: 0; min-height: 0; place-items: center; }
+.sight-reading-paper-viewport { display: grid; min-width: 0; min-height: 0; align-items: start; justify-items: center; }
 .sight-reading-paper {
   position: relative;
   width: 100%;
@@ -177,12 +175,13 @@
 
 .sight-reading-input { position: relative; display: grid; min-width: 0; gap: 6px; }
 .sight-reading-progress { display: flex; gap: 8px; align-items: center; color: var(--practice-muted); font-size: .85em; }
+.sight-reading-input[data-timed] .sight-reading-progress { min-height: 44px; padding-right: 140px; }
 .sight-reading-progress progress { flex: 1; min-width: 36px; height: 7px; accent-color: var(--practice-teal); }
 .sight-reading-progress [data-incorrect="true"] { color: #ad3b34; }
 
 .sight-reading-shortcuts { color: var(--practice-muted); font-size: .8em; }
 .sight-reading-audio-status { color: var(--practice-muted); font-size: .85em; }
-.sight-reading-stream-audio { position: absolute; right: 0; bottom: 100%; z-index: 1; padding-inline: 4px; background: #fff; }
+.sight-reading-stream-audio { pointer-events: none; position: absolute; right: 0; bottom: 100%; z-index: 1; padding-inline: 4px; background: #fff; }
 
 .sight-reading-harmonica {
   --hole-gap: 4px;
@@ -246,7 +245,7 @@
 .sight-reading-review [role="group"] { display: flex; flex: none; gap: 4px; margin-inline-start: auto; white-space: nowrap; }
 .sight-reading-review button { padding-inline: 7px; }
 .sight-reading-result .sight-reading-primary { width: 100%; }
-.sight-reading .sight-reading-timed-start { justify-self: center; }
+.sight-reading .sight-reading-timed-start { position: absolute; top: 0; right: 0; }
 .sight-reading-microphone { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; color: var(--practice-muted); }
 .sight-reading-names { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(2px, .7vw, 6px); }
 .sight-reading .sight-reading-names button { position: relative; min-width: 0; padding-inline: 0; font-size: 1.15em; }

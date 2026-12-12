@@ -49,7 +49,7 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   }
   if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
   svg.setAttribute('aria-hidden', 'true')
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+  svg.setAttribute('preserveAspectRatio', continuous ? 'xMidYMid meet' : 'xMidYMin meet')
   return { svg, groups, notes, music }
 }
 
