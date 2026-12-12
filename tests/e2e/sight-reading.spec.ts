@@ -111,6 +111,12 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(page.locator('.sight-reading-audio-status')).toHaveCount(0)
   await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'practiceAudio').peak)).toBeGreaterThan(0.015)
+  await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', firstNote!)
+  await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
+  await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
+  await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
+  await diagram.locator(`button[data-midi="${firstAnswer.midi}"]`).first().tap()
+  await expect(paper.locator('.sight-reading-error-ring')).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: /^第 2 音／/ })).toBeVisible()
   await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', attacks[1]!)
   await expect(paper.locator(`[id="${firstNote}"] .notehead text`)).toHaveCSS('fill', 'rgb(175, 37, 42)')
@@ -119,6 +125,10 @@ test('matches harmonica holes to the selected range and shows results on one scr
     await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', attacks[index]!)
     const degree = index === round.answers.length - 1 ? answer.degree % 7 + 1 : answer.degree
     await page.keyboard.press(String(degree))
+    if (degree !== answer.degree) {
+      await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
+      await page.keyboard.press(String(answer.degree))
+    }
   }
   const result = page.getByRole('region', { name: '第 1 轮得分' })
   await expect(result).toBeVisible()
@@ -461,9 +471,11 @@ test('combines both layouts with independent degree, letter and solfege display'
   const wrong = round.answers[0]!.degree % 7
   await buttons.nth(wrong).click()
   await expect(buttons.nth(wrong)).toHaveAttribute('data-feedback', 'incorrect')
-  const correct = round.answers[1]!.degree - 1
+  await expect(attacks.first().locator('.sight-reading-error-ring')).toHaveCount(1)
+  const correct = round.answers[0]!.degree - 1
   await page.keyboard.press(String(correct + 1))
   await expect(buttons.nth(correct)).toHaveAttribute('data-feedback', 'correct')
+  await expect(attacks.first().locator('.sight-reading-error-ring')).toHaveCount(0)
   await expect(buttons.nth(correct)).not.toHaveAttribute('data-feedback', /.+/, { timeout: 2_000 })
   await page.getByRole('button', { name: '调整设置' }).click()
   await start.click()
@@ -526,6 +538,7 @@ test('shows timed sequential button feedback for judged answers', async ({ page 
   const wrong = (correct + 1) % 7
   await buttons.nth(wrong).click()
   await expect(buttons.nth(wrong)).toHaveAttribute('data-feedback', 'incorrect')
+  await expect(page.locator('.sight-reading-error-ring')).toHaveCount(0)
   await buttons.nth(correct).click()
   await expect(buttons.nth(correct)).toHaveAttribute('data-feedback', 'correct')
   await page.clock.runFor(400)
@@ -599,6 +612,10 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
   const second = (await rows.nth(1).elementHandle())!
   const top = (await rows.first().boundingBox())!.y
   let index = 0
+  await expect(progress).toHaveText('第 1 音')
+  await page.keyboard.press(String(answers[0]!.degree % 7 + 1))
+  await expect(progress).toContainText('再试一次')
+  await expect(rows.first().locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
 
   for (let row = 0; row < 10; row++) {
     await expect(rows).toHaveCount(5)
@@ -705,12 +722,14 @@ test('accepts microphone attacks with their octave and releases the stream on ex
   await play(round.answers[0]!.midi + 12)
   await expect(progress).toContainText('再试一次')
   await expect(staff.locator('g.note[id]').first()).toHaveAttribute('data-note-feedback', 'incorrect')
+  await expect(staff.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
   await page.waitForTimeout(200)
   await expect(progress).toContainText('第 1 音')
   await play(null)
   await page.waitForTimeout(100)
   await play(round.answers[0]!.midi)
   await expect(progress).toHaveText(/^第 2 音／/)
+  await expect(staff.locator('.sight-reading-error-ring')).toHaveCount(0)
   expect(round.answers[1]!.midi).not.toBe(round.answers[0]!.midi)
   await page.waitForTimeout(550)
   await expect(progress).toHaveText(/^第 2 音／/)

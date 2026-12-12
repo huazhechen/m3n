@@ -53,7 +53,7 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   return { svg, groups, notes, music }
 }
 
-function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>) {
+function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>, timed: boolean) {
   for (const [localIndex, group] of groups.entries()) {
     const index = offset + localIndex
     const current = index === progress.index
@@ -65,6 +65,10 @@ function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadi
       if (feedback) note.dataset.noteFeedback = feedback
       else delete note.dataset.noteFeedback
     }
+    const ring = group[0]!.querySelector('.sight-reading-error-ring')
+    if (!timed && current && progress.rejected !== undefined) {
+      if (!ring) reviewSightReadingNote(groups, localIndex, 'sight-reading-error-ring')
+    } else ring?.remove()
   }
 }
 
@@ -73,14 +77,14 @@ export function mountSightReadingSheet(host: HTMLElement, rendering: Rendering, 
   host.replaceChildren(svg)
   const cursor = timed ? createSightReadingCursor(groups.map(group => group[0]!)) : undefined
   return {
-    update: progress => updateFeedback(groups, 0, progress, new Set(progress.missed)),
+    update: progress => updateFeedback(groups, 0, progress, new Set(progress.missed), timed),
     show: (index, fraction) => cursor?.show(index, fraction),
     clear: () => cursor?.clear(),
     startup: beat => markStartupBeat(groups[0]![0]!.closest<SVGGElement>('g.measure')!, beat),
   }
 }
 
-export function reviewSightReadingNote(groups: NoteGroups, index: number) {
+export function reviewSightReadingNote(groups: NoteGroups, index: number, className = 'sight-reading-review-ring') {
   const head = groups[index]?.[0]?.querySelector<SVGGElement>('.notehead')
   const glyph = head?.querySelector<SVGGElement>('[data-m3n-glyph]')
   if (!head || !glyph) return
@@ -91,7 +95,7 @@ export function reviewSightReadingNote(groups: NoteGroups, index: number) {
   // The glyph origin is at the pitch. Its font bounds also include ascenders and descenders.
   const y = headMatrix.inverse().multiply(glyphMatrix).f
   const ring = head.ownerDocument.createElementNS(head.namespaceURI, 'ellipse')
-  ring.setAttribute('class', 'sight-reading-review-ring')
+  ring.setAttribute('class', className)
   ring.setAttribute('aria-hidden', 'true')
   ring.setAttribute('cx', String(x + width / 2))
   ring.setAttribute('cy', String(y))
@@ -168,7 +172,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
       track.append(row.svg)
       if (timed) row.cursor = createSightReadingCursor(row.groups.map(group => group[0]!))
       rows.push(row)
-      updateFeedback(row.groups, row.start, progress, new Set(progress.missed))
+      updateFeedback(row.groups, row.start, progress, new Set(progress.missed), timed)
       onNotes(row.notes, row.answers)
     }
     if (!active || loading || failed || rows.length > visibleRows) return
@@ -226,7 +230,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
     update(nextProgress: SightReadingProgress) {
       progress = nextProgress
       const missed = new Set(progress.missed)
-      for (const row of rows) updateFeedback(row.groups, row.start, progress, missed)
+      for (const row of rows) updateFeedback(row.groups, row.start, progress, missed, timed)
       scroll()
     },
     show(index: number, fraction: number) {
