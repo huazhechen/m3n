@@ -438,7 +438,23 @@ test('combines both layouts with independent degree, letter and solfege display'
   const buttons = degrees.getByRole('button')
   expect(await buttons.allTextContents()).toEqual(['1', '2', '3', '4', '5', '6', '7'])
   await expect(degrees.locator('.sight-reading-octave')).toHaveCount(0)
-  await expectFits(page, degrees)
+  for (const size of [{ width: 320, height: 480 }, { width: 390, height: 844 }, { width: 568, height: 256 }]) {
+    await page.setViewportSize(size)
+    await expectFits(page, degrees)
+    const positions = await buttons.evaluateAll(elements => elements.map(element => {
+      const bounds = element.getBoundingClientRect()
+      const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+      return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, hit: hit?.closest('button') === element }
+    }))
+    expect(positions.every(position => position.hit)).toBe(true)
+    expect(positions[0]!.y).toBeCloseTo(positions[2]!.y, 1)
+    expect(positions[0]!.y).toBeCloseTo(positions[6]!.y, 1)
+    expect(positions[1]!.y).toBeGreaterThan(positions[0]!.y)
+    expect(positions[1]!.y).toBeCloseTo(positions[5]!.y, 1)
+    expect(positions[1]!.x).toBeCloseTo((positions[0]!.x + positions[2]!.x) / 2, 1)
+    expect(positions[1]!.y - positions[0]!.y).toBeCloseTo(positions[0]!.height * .75, 1)
+  }
+  await page.setViewportSize({ width: 320, height: 480 })
   const round = generateSightReadingRound(DEFAULT_SIGHT_READING_SETTINGS, () => .5)
   const staff = page.locator('svg[data-notation="staff"]')
   const attacks = staff.locator('g.note[id]')

@@ -484,7 +484,7 @@ function ReadingRound({ round, settings, labelMode, buttonLayout, playNote, audi
               {sightReadingSequentialLabels(labelMode).map((label, position) => <button key={position} type="button" disabled={locked || index >= available}
                 data-feedback={buttonFeedback?.position === position ? buttonFeedback.correct ? 'correct' : 'incorrect' : undefined}
                 onClick={() => submitName(position)}>
-                {label}
+                <span>{label}</span>
               </button>)}
             </div>
             : <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked || index >= available}
