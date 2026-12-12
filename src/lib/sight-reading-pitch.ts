@@ -15,9 +15,11 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
   let previousTime: number | undefined
   let reducedSince: number | undefined
   const minimumInterval = 120
+  const minimumLevel = .002
+  let attackThreshold = minimumLevel
 
   function estimate(frame: Float32Array, level: number) {
-    if (level < .008) return undefined
+    if (level < minimumLevel) return undefined
     for (let index = 0; index < samples.length; index++) samples[index] = (frame[2 * index]! + frame[2 * index + 1]!) * .5
     let sum = 0
     for (let lag = 1; lag <= maxLag; lag++) {
@@ -49,13 +51,20 @@ export function createSightReadingPitchDetector(sampleRate: number, frameSize: n
       previousTime = now
       peak = Math.max(level, peak * Math.exp(-elapsed / 1200))
       if (!armed) {
-        if (level < Math.max(.008, peak * .45)) {
+        if (level < Math.max(minimumLevel, peak * .45)) {
           reducedSince ??= now
-          if (now - reducedSince >= 20) { armed = true; candidate = undefined }
+          if (now - reducedSince >= 20) {
+            armed = true
+            candidate = undefined
+            attackThreshold = Math.max(minimumLevel, level * 1.5)
+            peak = level
+          }
         } else reducedSince = undefined
         if (!armed) return
       }
-      if (lastReport !== -Infinity && level < Math.max(.008, peak * .55)) {
+      // Follow a falling release level so a softer next note can rise above it.
+      if (lastReport !== -Infinity) attackThreshold = Math.min(attackThreshold, Math.max(minimumLevel, level * 1.5))
+      if (lastReport !== -Infinity && level < attackThreshold) {
         candidate = undefined
         return
       }

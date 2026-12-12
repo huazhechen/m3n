@@ -806,7 +806,7 @@ test('accepts microphone attacks with their octave and releases the stream on ex
         stopped: false,
         play(midi: number | null) {
           if (midi !== null) oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12)
-          level.gain.value = midi === null ? 0 : .1
+          level.gain.value = midi === null ? 0 : .004
         },
       }
       track.stop = () => { stop(); practiceMic.stopped = true; void context.close() }

@@ -391,6 +391,37 @@ it.each([44_100, 48_000, 96_000])('filters unstable attacks, brief silence and h
   expect(reports).toEqual([60, 62, 62])
 })
 
+it.each([44_100, 48_000, 96_000])('detects quiet attacks after a louder note at %i Hz', sampleRate => {
+  const size = sampleRate > 48_000 ? 4096 : 2048
+  const detector = createSightReadingPitchDetector(sampleRate, size)
+  const reports: number[] = []
+  let now = 0
+  function play(midi: number, volume: number, frames: number) {
+    const frequency = 440 * 2 ** ((midi - 69) / 12)
+    for (let index = 0; index < frames; index++) {
+      const signal = Float32Array.from({ length: size }, (_, sample) =>
+        volume * Math.sin(2 * Math.PI * frequency * (sample / sampleRate + now / 1000)))
+      const pitch = detector.read(signal, now)
+      if (pitch !== undefined) reports.push(pitch)
+      now += 10
+    }
+  }
+  play(60, .001, 20)
+  expect(reports).toEqual([])
+  play(60, .004, 12)
+  expect(reports).toEqual([60])
+  play(60, .004, 30)
+  expect(reports).toEqual([60])
+  play(60, 0, 4)
+  play(62, .1, 15)
+  expect(reports).toEqual([60, 62])
+  play(62, .01, 30)
+  expect(reports).toEqual([60, 62])
+  play(62, 0, 4)
+  play(64, .004, 15)
+  expect(reports).toEqual([60, 62, 64])
+})
+
 it('does not confirm an attack when animation frames reuse the same audio time', () => {
   const sampleRate = 48_000, size = 2048
   const detector = createSightReadingPitchDetector(sampleRate, size)
