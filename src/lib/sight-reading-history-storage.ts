@@ -127,6 +127,7 @@ export function parsePracticeBackup(text: string): PracticeHistory {
     !object(data.archive) || !Array.isArray(data.points) || data.points.length > HISTORY_LIMITS.points ||
     !finite(data.archivedNotes) || !finite(data.archivedBefore) || !object(data.watermarks) || !object(data.days)) return fail()
   const totals = (value: unknown) => object(value) && ['notes', 'first', 'correct', 'missed', 'interrupted', 'attempts', 'onsetTotal', 'onsetCount', 'lastAt', 'maxStreak'].every(key => finite(value[key])) &&
+    ['speedNotes', 'durationMs'].every(key => value[key] === undefined || finite(value[key])) &&
     Array.isArray(value.responses) && value.responses.length === 16 && value.responses.every(finite)
   const answer = (value: unknown) => object(value) && Number.isInteger(value.degree) && Number(value.degree) >= 1 && Number(value.degree) <= 7 &&
     finite(value.midi) && Number(value.midi) <= 127 && typeof value.name === 'string' && /^[A-G][♯♭]*$/.test(value.name) && Number.isInteger(value.octave) && Number.isInteger(value.movableOctave) && Math.abs(Number(value.movableOctave)) <= 10
@@ -147,7 +148,7 @@ export function parsePracticeBackup(text: string): PracticeHistory {
       if (!object(note) || !answer(note.target) || (note.previous !== undefined && !answer(note.previous)) || !['button', 'keyboard', 'harmonica'].includes(String(note.input)) ||
         !Array.isArray(note.rhythms) || note.rhythms.length > 8 || !note.rhythms.every(value => ['quarter', 'eighth', 'sixteenth', 'long', 'dotted', 'triplet', 'syncopation', 'tie'].includes(value)) ||
         !finite(note.attempts) || !['first', 'correct', 'missed', 'interrupted'].every(key => typeof note[key] === 'boolean') ||
-        (note.streak !== undefined && !finite(note.streak)) || (note.completedAt !== undefined && !finite(note.completedAt)) || (note.responseMs !== undefined && !finite(note.responseMs)) || (note.onsetMs !== undefined && (typeof note.onsetMs !== 'number' || !Number.isFinite(note.onsetMs))) ||
+        (note.durationMs !== undefined && !finite(note.durationMs)) || (note.streak !== undefined && !finite(note.streak)) || (note.completedAt !== undefined && !finite(note.completedAt)) || (note.responseMs !== undefined && !finite(note.responseMs)) || (note.onsetMs !== undefined && (typeof note.onsetMs !== 'number' || !Number.isFinite(note.onsetMs))) ||
         ![note.action, note.previousAction].every(action => action === undefined || (object(action) && finite(action.hole) && Number(action.hole) <= 12 && ['blow', 'draw'].includes(String(action.breath)) && typeof action.pressed === 'boolean'))) return fail()
     }
     count += row.notes.length
@@ -157,7 +158,7 @@ export function parsePracticeBackup(text: string): PracticeHistory {
   for (const [key, value] of Object.entries(data.archive)) if (!(key === 'all/all/all/all/total/all') && !/^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)\/(total|key|degree|register|position|interval|rhythm|tempo|range|layout|octave|sound|action|configuration)\/[\w♯♭按松键吹吸移孔切换#-]+$/.test(key) || !totals(value)) return fail()
   for (const [key, value] of Object.entries(data.watermarks)) if (!/^[\w-]{1,100}$/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) || !object(value) || !finite(value.row) || !finite(value.createdAt)) return fail()
   for (const point of data.points) {
-    if (!object(point) || !finite(point.from) || !finite(point.to) || point.to <= point.from || !totals(point.totals) || !object(point.contexts) ||
+    if (!object(point) || !finite(point.from) || !finite(point.to) || point.to <= point.from || !totals(point.totals) || !object(point.contexts) || (point.rowCounts !== undefined && (!object(point.rowCounts) || !Object.values(point.rowCounts).every(finite))) ||
       !Object.entries(point.contexts).every(([key, value]) => /^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)(\/[\w#-]+)?$/.test(key) && totals(value))) return fail()
   }
   return data as PracticeHistory

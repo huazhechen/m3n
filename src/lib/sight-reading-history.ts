@@ -19,6 +19,7 @@ export type PracticeNote = {
   correct: boolean
   missed: boolean
   interrupted: boolean
+  durationMs?: number
   responseMs?: number
   onsetMs?: number
   previousAction?: { hole: number; breath: 'blow' | 'draw'; pressed: boolean }
@@ -41,8 +42,9 @@ export type PracticeTotals = {
   notes: number; first: number; correct: number; missed: number; interrupted: number; attempts: number
   responses: number[]; onsetTotal: number; onsetCount: number; lastAt: number
   maxStreak: number
+  speedNotes?: number; durationMs?: number
 }
-export type HistoryPoint = { from: number; to: number; totals: PracticeTotals; contexts: Record<string, PracticeTotals> }
+export type HistoryPoint = { from: number; to: number; totals: PracticeTotals; contexts: Record<string, PracticeTotals>; rowCounts?: Record<string, number> }
 export type PracticeHistory = {
   version: 1
   rows: PracticeRow[]
@@ -67,7 +69,7 @@ export const RHYTHM_NAMES: Record<string, string> = {
 export function emptyTotals(): PracticeTotals {
   return { notes: 0, first: 0, correct: 0, missed: 0, interrupted: 0, attempts: 0,
     responses: Array(RESPONSE_BOUNDS.length).fill(0), onsetTotal: 0, onsetCount: 0, lastAt: 0,
-    maxStreak: 0 }
+    maxStreak: 0, speedNotes: 0, durationMs: 0 }
 }
 export function emptyHistory(): PracticeHistory {
   return { version: 1, rows: [], archive: {}, points: [], archivedNotes: 0, watermarks: {}, archivedBefore: 0, days: {} }
@@ -77,7 +79,8 @@ export function addTotals(a: PracticeTotals, b: PracticeTotals): PracticeTotals 
     missed: a.missed + b.missed, interrupted: a.interrupted + b.interrupted, attempts: a.attempts + b.attempts,
     responses: a.responses.map((value, index) => value + b.responses[index]!),
     onsetTotal: a.onsetTotal + b.onsetTotal, onsetCount: a.onsetCount + b.onsetCount,
-    lastAt: Math.max(a.lastAt, b.lastAt), maxStreak: Math.max(a.maxStreak, b.maxStreak) }
+    lastAt: Math.max(a.lastAt, b.lastAt), maxStreak: Math.max(a.maxStreak, b.maxStreak),
+    speedNotes: (a.speedNotes ?? 0) + (b.speedNotes ?? 0), durationMs: (a.durationMs ?? 0) + (b.durationMs ?? 0) }
 }
 export function totalNotes(notes: readonly PracticeNote[], at = 0): PracticeTotals {
   let totals = emptyTotals()
@@ -86,6 +89,8 @@ export function totalNotes(notes: readonly PracticeNote[], at = 0): PracticeTota
     Object.assign(sample, { notes: 1, first: Number(note.first), correct: Number(note.correct), missed: Number(note.missed),
       interrupted: Number(note.interrupted), attempts: note.attempts, lastAt: at,
       maxStreak: note.streak ?? Number(note.first) })
+    const duration = note.durationMs ?? note.responseMs
+    if (duration !== undefined && duration > 0 && !note.interrupted) { sample.durationMs = duration; sample.speedNotes = 1 }
     if (note.responseMs !== undefined) sample.responses[RESPONSE_BOUNDS.findIndex(bound => note.responseMs! <= bound)] = 1
     if (note.onsetMs !== undefined) { sample.onsetTotal = Math.abs(note.onsetMs); sample.onsetCount = 1 }
     totals = addTotals(totals, sample)
@@ -130,10 +135,13 @@ export function describePracticeNotes(music: SightReadingRound): NoteDetail[] {
   }
   return details
 }
-// Compare every setting explicitly, independent of property and rhythm ordering.
+// Only musical difficulty defines the statistics group.
 export function practiceConfigurationKey(p: SightReadingPreferences) {
-  return [p.settings.key, p.settings.lastHole, [...p.settings.rhythms].sort().join('-') || 'quarter',
-    p.settings.tempo, p.labelMode, p.buttonLayout, Number(p.soundEnabled), Number(p.microphone), Number(p.continuous)].join('_')
+  return [p.settings.key, p.settings.lastHole, [...p.settings.rhythms].sort().join('-') || 'quarter'].join('_')
+}
+function coreConfiguration(key: string) { return key.split('_').slice(0, 3).join('_') }
+export function practiceSpeed(totals: PracticeTotals): number | undefined {
+  return totals.durationMs && totals.speedNotes ? totals.speedNotes * 60_000 / totals.durationMs : undefined
 }
 function curveContext(row: PracticeRow, note: PracticeNote) {
   return `${context(row, note)}/${practiceConfigurationKey(row.preferences)}`
@@ -181,7 +189,7 @@ export function historyTotals(history: PracticeHistory, filter: HistoryFilter, d
   for (const [key, totals] of Object.entries(history.archive)) {
     const [input, timing, reading, musicalKey, name, value] = key.split('/')
     if (filter.configuration) {
-      if (!dimension && name === 'configuration' && value === filter.configuration &&
+      if (!dimension && name === 'configuration' && coreConfiguration(value ?? '') === filter.configuration &&
         [input, timing, reading, musicalKey].every((part, index) => [filter.input, filter.timing, filter.reading, filter.key ?? 'all'][index] === 'all' || [filter.input, filter.timing, filter.reading, filter.key ?? 'all'][index] === part)) {
         result.all = addTotals(result.all ?? emptyTotals(), totals)
       }
@@ -211,20 +219,11 @@ function archiveRow(history: PracticeHistory, row: PracticeRow) {
       const key = `${context(row, note)}/${name}/${value}`
       history.archive[key] = addTotals(history.archive[key] ?? emptyTotals(), totalNotes([note], row.endedAt))
     }
-    const last = history.points.at(-1)
-    const sample = totalNotes([note], row.endedAt)
-    const group = curveContext(row, note)
-    if (last && last.to - last.from < 500) {
-      last.to++
-      last.totals = addTotals(last.totals, sample)
-      last.contexts[group] = addTotals(last.contexts[group] ?? emptyTotals(), sample)
-    } else history.points.push({ from: history.archivedNotes, to: history.archivedNotes + 1, totals: sample, contexts: { [group]: sample } })
     history.archivedNotes++
-    if (history.points.length > HISTORY_LIMITS.points) {
-      const [first, second] = history.points.splice(0, 2)
-      history.points.unshift({ from: first!.from, to: second!.to, totals: addTotals(first!.totals, second!.totals), contexts: mergeContexts(first!.contexts, second!.contexts) })
-    }
   }
+  const from = history.points.at(-1)?.to ?? 0
+  if (row.notes.length) history.points.push(rowPoint(row, from))
+  compactPoints(history.points)
   const days = Object.keys(history.days).sort()
   for (const day of days.slice(0, -366)) delete history.days[day]
   history.watermarks[row.session] = { row: row.row, createdAt: row.endedAt }
@@ -235,30 +234,14 @@ function archiveRow(history: PracticeHistory, row: PracticeRow) {
     delete history.watermarks[id]
   }
 }
-// Earlier archived records lack the full configuration. Remove only that
-// archive portion, retaining recent rows and configuration-aware summaries.
+// Note-based archives cannot recover row boundaries. Clear them while keeping
+// recent row detail, whose musical configuration remains fully available.
 export function clearIncompatiblePracticeArchive(history: PracticeHistory): PracticeHistory {
-  const configurations = Object.entries(history.archive).filter(([key]) => key.split('/')[4] === 'configuration')
-  const knownNotes = configurations.reduce((sum, [, totals]) => sum + totals.notes, 0)
-  if (knownNotes === history.archivedNotes && history.points.every(point => Object.keys(point.contexts).every(key => key.split('/').length === 5))) return history
-  history.archive = Object.fromEntries(configurations)
-  for (const [key, totals] of configurations) {
-    const group = `${key.split('/').slice(0, 4).join('/')}/total/all`
-    history.archive[group] = addTotals(history.archive[group] ?? emptyTotals(), totals)
-    const all = 'all/all/all/all/total/all'
-    history.archive[all] = addTotals(history.archive[all] ?? emptyTotals(), totals)
-  }
-  let count = 0
-  history.points = history.points.flatMap(point => {
-    const contexts = Object.fromEntries(Object.entries(point.contexts).filter(([key]) => key.split('/').length === 5))
-    const totals = Object.values(contexts).reduce(addTotals, emptyTotals())
-    if (!totals.notes) return []
-    const from = count
-    count += totals.notes
-    return [{ from, to: count, totals, contexts }]
-  })
-  history.archivedNotes = knownNotes
-  // Old daily aggregates cannot be separated by full configuration.
+  if (history.points.every(point => point.rowCounts && Object.keys(point.contexts).every(key => key.split('/').length === 5)) &&
+    (history.archivedNotes === 0 || history.points.length > 0)) return history
+  history.archive = {}
+  history.points = []
+  history.archivedNotes = 0
   history.days = {}
   return history
 }
@@ -281,8 +264,7 @@ export function insertPracticeRow(history: PracticeHistory, row: PracticeRow): P
   }
   while (new Blob([JSON.stringify(history)]).size > HISTORY_LIMITS.bytes && history.rows.length) archiveRow(history, history.rows.shift()!)
   while (new Blob([JSON.stringify(history)]).size > HISTORY_LIMITS.bytes && history.points.length > 1) {
-    const [a, b] = history.points.splice(0, 2)
-    history.points.unshift({ from: a!.from, to: b!.to, totals: addTotals(a!.totals, b!.totals), contexts: mergeContexts(a!.contexts, b!.contexts) })
+    compactPoints(history.points, history.points.length - 1)
   }
   const daysByAge = Object.keys(history.days).sort()
   while (new Blob([JSON.stringify(history)]).size > HISTORY_LIMITS.bytes && daysByAge.length) delete history.days[daysByAge.shift()!]
@@ -294,38 +276,53 @@ function mergeContexts(a: Record<string, PracticeTotals>, b: Record<string, Prac
   for (const [key, value] of Object.entries(b)) result[key] = addTotals(result[key] ?? emptyTotals(), value)
   return result
 }
-export function historyCurve(history: PracticeHistory, filter = EMPTY_FILTER, filteredAxis = false): HistoryPoint[] {
-  const points = JSON.parse(JSON.stringify(history.points)) as HistoryPoint[]
-  let count = history.archivedNotes
-  for (const row of history.rows) for (const note of row.notes) {
-    const sample = totalNotes([note], row.endedAt)
-    const last = points.at(-1)
+function rowPoint(row: PracticeRow, from: number): HistoryPoint {
+  const contexts: Record<string, PracticeTotals> = {}
+  for (const note of row.notes) {
     const group = curveContext(row, note)
-    if (last && last.to - last.from < 500) {
-      last.to++
-      last.totals = addTotals(last.totals, sample)
-      last.contexts[group] = addTotals(last.contexts[group] ?? emptyTotals(), sample)
-    } else points.push({ from: count, to: count + 1, totals: sample, contexts: { [group]: sample } })
-    count++
-    if (points.length > HISTORY_LIMITS.points) {
-      const [a, b] = points.splice(0, 2)
-      points.unshift({ from: a!.from, to: b!.to, totals: addTotals(a!.totals, b!.totals), contexts: mergeContexts(a!.contexts, b!.contexts) })
+    contexts[group] = addTotals(contexts[group] ?? emptyTotals(), totalNotes([note], row.endedAt))
+  }
+  return { from, to: from + 1, totals: totalNotes(row.notes, row.endedAt), contexts,
+    rowCounts: { [Object.keys(contexts).sort().join('|')]: 1 } }
+}
+function compactPoints(points: HistoryPoint[], limit: number = HISTORY_LIMITS.points) {
+  while (points.length > limit) {
+    // Merge the smallest adjacent spans, keeping recent individual rows and
+    // weighted sums without letting the oldest bucket dominate the chart.
+    let index = 0
+    for (let i = 1; i < points.length - 1; i++) {
+      if (points[i + 1]!.to - points[i]!.from < points[index + 1]!.to - points[index]!.from) index = i
     }
+    const a = points[index]!, b = points[index + 1]!
+    const rowCounts = { ...a.rowCounts }
+    for (const [key, count] of Object.entries(b.rowCounts ?? {})) rowCounts[key] = (rowCounts[key] ?? 0) + count
+    points.splice(index, 2, { from: a.from, to: b.to, totals: addTotals(a.totals, b.totals),
+      contexts: mergeContexts(a.contexts, b.contexts), rowCounts })
+  }
+}
+export function historyCurve(history: PracticeHistory, filter = EMPTY_FILTER, filteredAxis = false): HistoryPoint[] {
+  const matches = (key: string) => {
+    const parts = key.split('/')
+    return (!filter.configuration || coreConfiguration(parts[4] ?? '') === filter.configuration) &&
+      [filter.input, filter.timing, filter.reading, filter.key ?? 'all'].every((value, i) => value === 'all' || value === parts[i])
+  }
+  const source = [...history.points]
+  let count = source.at(-1)?.to ?? 0
+  for (const row of history.rows) {
+    if (row.notes.length) source.push(rowPoint(row, count++))
   }
   let filteredCount = 0
-  return points.flatMap(point => {
-    const totals = Object.entries(point.contexts).reduce((sum, [key, value]) => {
-      const parts = key.split('/')
-      return (!filter.configuration || parts[4] === filter.configuration) && [filter.input, filter.timing, filter.reading, filter.key ?? 'all'].every((selected, i) => selected === 'all' || selected === parts[i]) ? addTotals(sum, value) : sum
-    }, emptyTotals())
+  const points = source.flatMap(point => {
+    const contexts = Object.fromEntries(Object.entries(point.contexts).filter(([key]) => matches(key)))
+    const totals = Object.values(contexts).reduce(addTotals, emptyTotals())
     if (!totals.notes) return []
+    const rows = Object.entries(point.rowCounts ?? {}).reduce((sum, [keys, n]) => sum + (keys.split('|').some(matches) ? n : 0), 0)
     const from = filteredAxis ? filteredCount : point.from
-    filteredCount += totals.notes
-    return [{ ...point, from, to: filteredAxis ? filteredCount : point.to, totals, contexts: Object.fromEntries(Object.entries(point.contexts).filter(([key]) => {
-      const parts = key.split('/')
-      return (!filter.configuration || parts[4] === filter.configuration) && [filter.input, filter.timing, filter.reading, filter.key ?? 'all'].every((value, index) => value === 'all' || value === parts[index])
-    })) }]
+    filteredCount += rows
+    return [{ ...point, from, to: filteredAxis ? filteredCount : point.to, totals, contexts }]
   })
+  compactPoints(points)
+  return points
 }
 
 export type TimedPracticeObserver = {
@@ -362,6 +359,8 @@ export class SightReadingRecorder {
     for (const end of ends) {
       const pending = answers.slice(start, end).map((target, index) => {
         const note: PracticeNote = { target, previous: this.previous, rhythms: details[start + index]!.rhythms,
+          durationMs: this.preferences.settings.tempo === 'free' ? undefined :
+            (details[start + index]!.end - details[start + index]!.start) * 60_000 / this.preferences.settings.tempo,
           input: this.input, attempts: 0, first: false, correct: false, missed: false, interrupted: false }
         this.previous = target
         return { note, done: false }
