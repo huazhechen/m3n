@@ -22,7 +22,9 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   await page.keyboard.press(String(wrong))
   await page.getByRole('button', { name: '结束练习' }).click()
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '练习记录', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '练习记录', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '返回练习' })).toHaveClass('action-button')
+  await expect(page.getByText('准确率按首次答对计算。', { exact: false })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: '当前配置' })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('tab', { name: '当前配置' }).press('Home')
   await expect(page.getByRole('tab', { name: '全局', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -48,6 +50,19 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   })
   expect(placement.offset).toBeLessThan(1)
   expect(placement.bottom).toBeGreaterThanOrEqual(24)
+  for (const viewport of [{ width: 390, height: 640 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport)
+    const overflow = await page.evaluate(() => {
+      const selectors = ['html', 'body', '.sight-reading-history-container', '.practice-history']
+      return selectors.map(selector => {
+        const element = document.querySelector(selector)!
+        return { selector, x: element.scrollWidth - element.clientWidth, y: element.scrollHeight - element.clientHeight }
+      })
+    })
+    for (const item of overflow) { expect(item.x, item.selector).toBeLessThanOrEqual(1); expect(item.y, item.selector).toBeLessThanOrEqual(1) }
+    await expect(page.getByRole('button', { name: '清空记录', exact: true })).toBeInViewport()
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   await expect(page).toHaveURL(/\/tools\/sight-reading\/history$/)
   await page.reload()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('9 音')

@@ -8,7 +8,7 @@ import type { PerformanceNote } from '@m3n/notation'
 import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
 import { SightReadingStaff } from '../components/SightReadingStaff'
-import { TopNav } from '../components/TopNav'
+import { NavActionIcon, TopNav } from '../components/TopNav'
 import { useNotePlayback } from '../hooks/useNotePlayback'
 import { createSightReadingAudioContext, useSightReadingMicrophone } from '../hooks/useSightReadingMicrophone'
 import { harmonicaActionId } from '../lib/harmonica-diagram'
@@ -55,10 +55,12 @@ export function SightReadingPage() {
     const more = continuous ? createSightReadingStream(settings) : undefined
     setRound({ number, music: more ? more() : generateSightReadingRound(settings), more })
   }
+  const [roundExit, setRoundExit] = useState<{ label: string; onClick: () => void } | undefined>()
   const exitRound = () => {
     input.stop()
     audio.reset()
     setRound(undefined)
+    setRoundExit(undefined)
   }
 
   useEffect(() => { writeSightReadingPreferences(preferences) }, [preferences])
@@ -80,14 +82,14 @@ export function SightReadingPage() {
   }, [])
 
   return <main className="sight-reading-page" ref={page}>
-    <TopNav />
+    <TopNav actions={historyOpen ? <button type="button" className="action-button" aria-label="返回练习" title="返回练习" onClick={() => navigate('/tools/sight-reading')}><NavActionIcon action="back" /></button> : round && roundExit ? <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button> : undefined} />
     <section className={`sight-reading${round ? ' sight-reading-session' : ''}${historyOpen ? ' sight-reading-history-container' : ''}`} aria-label="五线谱视奏">
-      {historyOpen ? <SightReadingHistory preferences={preferences} onClose={() => navigate('/tools/sight-reading')} /> : !round
+      {historyOpen ? <SightReadingHistory preferences={preferences} /> : !round
         ? <ReadingSettings preferences={preferences} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
           onHistory={() => navigate('/tools/sight-reading/history')} onStart={() => startRound(1)} />
         : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode} buttonLayout={buttonLayout}
           preferences={preferences} playNote={soundEnabled ? audio.play : () => {}} audioStatus={soundEnabled ? audio.status : undefined} microphone={microphone ? input : undefined}
-          onNext={() => startRound(round.number + 1)} onSettings={exitRound}
+          onNext={() => startRound(round.number + 1)} onSettings={exitRound} onExitAction={setRoundExit}
           onStopMicrophone={() => { input.stop(); setPreferences(current => ({ ...current, microphone: false })) }}
           onSwitchToButtons={() => { exitRound(); setPreferences(current => ({ ...current, microphone: false })) }} />}
     </section>
@@ -224,7 +226,7 @@ function octaveDescription(octave: number) {
   return octave ? `（${octave > 0 ? '高' : '低'}${Math.abs(octave)}个八度）` : ''
 }
 
-function ReadingRound({ round, settings, preferences, labelMode, buttonLayout, playNote, audioStatus, microphone, onSettings, onNext, onStopMicrophone, onSwitchToButtons }: {
+function ReadingRound({ round, settings, preferences, labelMode, buttonLayout, playNote, audioStatus, microphone, onSettings, onExitAction, onNext, onStopMicrophone, onSwitchToButtons }: {
   round: Round
   settings: SightReadingSettings
   preferences: SightReadingPreferences
@@ -234,6 +236,7 @@ function ReadingRound({ round, settings, preferences, labelMode, buttonLayout, p
   audioStatus?: 'loading' | 'error'
   microphone?: ReturnType<typeof useSightReadingMicrophone>
   onSettings: () => void
+  onExitAction: (action: { label: string; onClick: () => void }) => void
   onNext: () => void
   onStopMicrophone: () => void
   onSwitchToButtons: () => void
@@ -271,6 +274,12 @@ function ReadingRound({ round, settings, preferences, labelMode, buttonLayout, p
     number: round.number,
     missed: missed.map(index => ({ note: index + 1, answer: round.music.answers[index]! })),
   }, [continuous, errors, finishedAt, missed, round, startedAt, tempo])
+
+  const exitCallback = useRef(onSettings)
+  useEffect(() => { exitCallback.current = onSettings }, [onSettings])
+  useEffect(() => {
+    onExitAction({ label: result ? '返回设置' : '结束练习', onClick: () => { recorder.flush(); exitCallback.current() } })
+  }, [onExitAction, recorder, result])
 
   useEffect(() => {
     const flush = () => {
@@ -495,8 +504,7 @@ function ReadingRound({ round, settings, preferences, labelMode, buttonLayout, p
         <p>{keyLabel} 调 · {fixed ? '固定调' : `1 = ${keyLabel}`} · {sightReadingRangeLabel(settings)}
           {timed && ` · ${tempo} BPM`}</p>
       </div>
-      <div className="sight-reading-session-actions"><small>{saveStatus || `本次 ${recorder.practiced} 音 · 已完成 ${recorder.savedRows} 行`}</small>
-        <button type="button" className="sight-reading-secondary" onClick={() => { recorder.flush(); onSettings() }}>{result ? '返回设置' : '结束练习'}</button></div>
+      <div className="sight-reading-session-actions"><small>{saveStatus || `本次 ${recorder.practiced} 音 · 已完成 ${recorder.savedRows} 行`}</small></div>
     </div>
     <SightReadingStaff round={round.music} next={round.more} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={timed}
       progress={progress} onReady={prepareRound} onNotes={appendNotes} onDiscard={discardNotes} />

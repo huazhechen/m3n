@@ -10,21 +10,21 @@ import type { SightReadingPreferences } from '../lib/sight-reading-preferences'
 const speed = (totals: PracticeTotals) => { const value = practiceSpeed(totals); return value === undefined ? '—' : `${Math.round(value)}` }
 const percent = (value: number, total: number) => total ? `${Math.round(value / total * 100)}%` : '—'
 
-export function SightReadingHistory({ preferences, onClose }: { preferences: SightReadingPreferences; onClose: () => void }) {
+export function SightReadingHistory({ preferences }: { preferences: SightReadingPreferences }) {
   const [history, setHistory] = useState<PracticeHistory>(emptyHistory)
   const [scope, setScope] = useState<'all' | 'current'>('current')
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
   const [clearing, setClearing] = useState(false)
   const [saving, setSaving] = useState(false)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const initialTab = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     let active = true
     const refresh = () => { void readPracticeHistory().then(value => { if (active) { setHistory({ ...value }); setLoading(false) } }) }
     refresh()
     const unsubscribe = subscribePracticeHistory(refresh)
     window.addEventListener('focus', refresh)
-    heading.current?.focus()
+    initialTab.current?.focus({ preventScroll: true })
     return () => { active = false; unsubscribe(); window.removeEventListener('focus', refresh) }
   }, [])
   const configuration = practiceConfigurationKey(preferences)
@@ -49,7 +49,6 @@ export function SightReadingHistory({ preferences, onClose }: { preferences: Sig
   const p = preferences
   const rhythm = SIGHT_READING_RHYTHM_LEVELS.find(level => level.rhythms.length === p.settings.rhythms.length && level.rhythms.every(value => p.settings.rhythms.includes(value)))
   return <div className="practice-history">
-    <header className="practice-history-header"><h2 ref={heading} tabIndex={-1}>练习记录</h2><button type="button" onClick={onClose}>返回练习</button></header>
     {loading && <p role="status">正在读取练习记录…</p>}
     {practiceHistoryStatus() && <div role="alert"><p>{practiceHistoryStatus()}</p><button type="button" onClick={() => { void retryPracticeHistory() }}>重试保存</button></div>}
     {message && <p role="status">{message}</p>}
@@ -62,7 +61,7 @@ export function SightReadingHistory({ preferences, onClose }: { preferences: Sig
       event.currentTarget.querySelector<HTMLButtonElement>(`#history-${next}-tab`)?.focus()
     }}>
       <button type="button" role="tab" id="history-all-tab" tabIndex={scope === 'all' ? 0 : -1} aria-selected={scope === 'all'} aria-controls="history-panel" onClick={() => setScope('all')}>全局</button>
-      <button type="button" role="tab" id="history-current-tab" tabIndex={scope === 'current' ? 0 : -1} aria-selected={scope === 'current'} aria-controls="history-panel" onClick={() => setScope('current')}>当前配置</button>
+      <button type="button" role="tab" ref={initialTab} id="history-current-tab" tabIndex={scope === 'current' ? 0 : -1} aria-selected={scope === 'current'} aria-controls="history-panel" onClick={() => setScope('current')}>当前配置</button>
     </div>
     {!loading && <>
       <HistorySummary title={scope === 'all' ? '全局' : '当前配置'} totals={scope === 'all' ? summaries.all : summaries.current} points={scope === 'all' ? summaries.allPoints : summaries.currentPoints}>
@@ -92,7 +91,6 @@ function HistorySummary({ title, totals, points, children }: {
       <div><dt>准确率</dt><dd>{percent(totals.first, totals.notes)}</dd></div>
       <div><dt>速度</dt><dd>{speed(totals)} <small>音/分钟</small></dd></div>
     </dl>
-    <p className="practice-history-muted">准确率按首次答对计算。速度为每分钟练习音数，自由练习计入纠错用时，跟拍练习按谱面时值计算。</p>
     {points.length ? <>
       <div className="practice-history-legend"><span>━ 准确率（左轴）</span><span>┄ 速度（右轴 · 音/分钟）</span></div>
       <HistoryChart points={points} selected={index} onSelect={setPointIndex} title={title} />
@@ -108,7 +106,7 @@ function HistoryChart({ points, selected, onSelect, title }: { points: HistoryPo
     const draw = () => {
       const width = element.clientWidth
       if (!width) return
-      const height = 200
+      const height = element.clientHeight
       const scale = window.devicePixelRatio || 1
       element.width = width * scale
       element.height = height * scale

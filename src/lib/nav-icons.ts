@@ -1,4 +1,5 @@
 export const NAV_ACTIONS = {
+  back: { label: '返回', path: 'M19 12H5m7-7-7 7 7 7' },
   home: { label: '主页', path: 'm3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7' },
   more: { label: '更多', path: 'M4 6h16M4 12h16M4 18h16' },
   reading: { label: '阅读', path: 'M14.2 2.1H5.4a1.1 1.1 0 0 0-1.1 1.1v17.6a1.1 1.1 0 0 0 1.1 1.1h13.2a1.1 1.1 0 0 0 1.1-1.1V7.6ZM14.2 2.1v5.5h5.5M7.2 12h9.6M7.2 17.5h9.6', filledCircles: [{ cx: 10.2, cy: 12, r: 1.6 }, { cx: 13.8, cy: 17.5, r: 1.6 }] },

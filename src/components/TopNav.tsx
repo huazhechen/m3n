@@ -91,7 +91,7 @@ export function TopNav({ actions }: { actions?: ReactNode }) {
           : <span className="brand-library-title">{siteName}</span>}
         {page === 'library' && <span className="brand-version" title={`版本 ${buildVersion}`}>{buildVersion.slice(0, 4)}</span>}
       </NavLink>
-      {page !== 'tool' && <nav aria-label="主导航">
+      {(page !== 'tool' || actions) && <nav aria-label="主导航">
         {page === 'editor' && <EditorGuideLink />}
         {actions}
         {hasMore && <MoreMenu />}
