@@ -20,7 +20,7 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   // Wrong attempt in the next row must survive exit as an interrupted note.
   const wrong = music.answers[8]!.degree === 1 ? 2 : 1
   await page.keyboard.press(String(wrong))
-  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByRole('button', { name: '结束练习' }).click()
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
   await expect(page.getByRole('heading', { name: '练习记录', exact: true })).toBeVisible()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('9 音')
@@ -57,7 +57,7 @@ test('stores first errors and missed notes during timed practice, supports backu
   await page.clock.runFor(1500)
   await expect(page.locator('.sight-reading-progress [role="status"]')).toHaveText('第 1 音')
   await page.clock.runFor(4100)
-  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByRole('button', { name: '结束练习' }).click()
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('8 音')
   await expect(page.getByText(/漏音 8 音/)).toBeVisible()
@@ -94,7 +94,7 @@ test('merges concurrent tabs and keeps a failed save available for retry', async
   // Keep both tabs on their original sessions while their independent rows save.
   await Promise.all([page, other].map(async target => {
     for (const note of music.answers.slice(0, 8)) await target.getByRole('group', { name: '顺序按键' }).getByRole('button').nth(note.degree - 1).click()
-    await target.getByRole('button', { name: '调整设置' }).click()
+    await target.getByRole('button', { name: '结束练习' }).click()
   }))
   await other.close()
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
@@ -111,7 +111,7 @@ test('merges concurrent tabs and keeps a failed save available for retry', async
   await page.getByRole('button', { name: '开始练习', exact: true }).click()
   for (const note of music.answers.slice(0, 8)) await page.getByRole('group', { name: '顺序按键' }).getByRole('button').nth(note.degree - 1).click()
   await expect(page.getByText(/练习记录暂存于本次页面/)).toBeVisible()
-  await page.getByRole('button', { name: '调整设置' }).click()
+  await page.getByRole('button', { name: '结束练习' }).click()
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('24 音')
   await page.evaluate(() => (window as unknown as { restoreHistoryStorage: () => void }).restoreHistoryStorage())

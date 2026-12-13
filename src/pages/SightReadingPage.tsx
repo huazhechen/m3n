@@ -496,7 +496,7 @@ function ReadingRound({ round, settings, preferences, labelMode, buttonLayout, p
           {timed && ` · ${tempo} BPM`}</p>
       </div>
       <div className="sight-reading-session-actions"><small>{saveStatus || `本次 ${recorder.practiced} 音 · 已完成 ${recorder.savedRows} 行`}</small>
-        <button type="button" className="sight-reading-secondary" onClick={() => { recorder.flush(); onSettings() }}>调整设置</button></div>
+        <button type="button" className="sight-reading-secondary" onClick={() => { recorder.flush(); onSettings() }}>{result ? '返回设置' : '结束练习'}</button></div>
     </div>
     <SightReadingStaff round={round.music} next={round.more} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={timed}
       progress={progress} onReady={prepareRound} onNotes={appendNotes} onDiscard={discardNotes} />
