@@ -504,9 +504,13 @@ test('combines both layouts with independent degree, letter and solfege display'
     await buttons.nth(choice).click()
   }
   await expect(buttons.first()).toBeEnabled()
+  // Freeze the 400ms feedback timer while inspecting the transient state.
+  await page.clock.install()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 50)
   await page.keyboard.press('8')
   await expect(buttons.first()).toHaveAttribute('data-feedback', 'correct')
   await expect(attacks.nth(upper)).toHaveAttribute('data-note-feedback', 'correct')
+  await page.clock.resume()
   await page.getByRole('button', { name: '结束练习' }).click()
   await page.getByLabel('按键显示').selectOption('pitch')
   await start.click()

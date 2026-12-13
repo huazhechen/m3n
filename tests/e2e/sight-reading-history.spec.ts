@@ -5,7 +5,7 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(continuous => {
     Math.random = () => .5
-    localStorage.setItem('m3n:sight-reading', JSON.stringify({
+    if (!localStorage.getItem('m3n:sight-reading')) localStorage.setItem('m3n:sight-reading', JSON.stringify({
       settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false, continuous,
     }))
   }, continuous)
@@ -24,23 +24,42 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
   await expect(page.getByRole('heading', { name: '练习记录', exact: true })).toBeVisible()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('9 音')
-  await expect(page.getByText(/中断 1 音/)).toBeVisible()
-  await expect(page.getByRole('img', { name: /按累计练习音数/ })).toBeVisible()
-  await page.getByLabel('训练维度').selectOption('degree')
-  await expect(page.locator('.practice-history-table tbody tr')).not.toHaveCount(0)
-  const downloadEvent = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出备份' }).click()
-  const download = await downloadEvent
-  expect(download.suggestedFilename()).toContain('.json')
+  const all = page.getByRole('region', { name: '全部练习', exact: true })
+  const current = page.getByRole('region', { name: '当前配置', exact: true })
+  await expect(all.locator('dd')).toHaveText(['9 音', '89%'])
+  await expect(current.locator('dd')).toHaveText(['9 音', '89%'])
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await expect(page.getByRole('slider')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: /准确率曲线/ })).toHaveCount(2)
+  await expect(page.getByRole('region', { name: '数据管理' }).getByRole('button')).toHaveText(['清空记录'])
   await expect(page).toHaveURL(/\/tools\/sight-reading\/history$/)
   await page.reload()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('9 音')
+  await page.getByRole('button', { name: '返回练习', exact: true }).click()
+  await page.getByRole('combobox', { name: '音域', exact: true }).selectOption('5')
+  await page.getByRole('button', { name: '练习记录', exact: true }).click()
+  await expect(all.locator('dd')).toHaveText(['9 音', '89%'])
+  await expect(current.locator('dd')).toHaveText(['0 音', '—'])
+  await expect(current.getByText('此配置下尚无练习记录。')).toBeVisible()
+  await page.reload()
+  await expect(current.locator('dd').first()).toHaveText('0 音')
+  await page.getByRole('button', { name: '返回练习', exact: true }).click()
+  await page.getByRole('combobox', { name: '音域', exact: true }).selectOption('4')
+  await page.getByRole('button', { name: '练习记录', exact: true }).click()
+  await expect(current.locator('dd')).toHaveText(['9 音', '89%'])
+  await page.getByRole('button', { name: '清空记录', exact: true }).click()
+  await page.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(all.locator('dd').first()).toHaveText('9 音')
   await page.getByRole('button', { name: '清空记录', exact: true }).click()
   await page.getByRole('button', { name: '确认清空', exact: true }).click()
-  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('0 音')
+  await expect(all.locator('dd')).toHaveText(['0 音', '—'])
+  await expect(current.locator('dd')).toHaveText(['0 音', '—'])
+  await expect(page.getByRole('img')).toHaveCount(0)
+  await page.reload()
+  await expect(all.locator('dd')).toHaveText(['0 音', '—'])
 })
 
-test('stores first errors and missed notes during timed practice, supports backup restore', async ({ page }) => {
+test('shows missed timed notes in the core accuracy statistic', async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, 'AudioContext')
     Reflect.deleteProperty(window, 'webkitAudioContext')
@@ -60,23 +79,9 @@ test('stores first errors and missed notes during timed practice, supports backu
   await page.getByRole('button', { name: '结束练习' }).click()
   await page.getByRole('button', { name: '练习记录', exact: true }).click()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('8 音')
-  await expect(page.getByText(/漏音 8 音/)).toBeVisible()
-  const data = await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('m3n:sight-reading-history', 1)
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    return new Promise<string>((resolve, reject) => {
-      const request = db.transaction('history').objectStore('history').get('state')
-      request.onsuccess = () => { resolve(JSON.stringify(request.result)); db.close() }
-      request.onerror = () => reject(request.error)
-    })
-  })
-  await page.locator('input[type="file"]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(data) })
-  await page.getByRole('button', { name: '确认替换' }).click()
-  await expect(page.getByText('练习记录已保存。')).toBeVisible()
-  await expect(page.locator('.practice-history-totals dd').first()).toHaveText('8 音')
+  await expect(page.getByRole('region', { name: '全部练习', exact: true }).locator('dd')).toHaveText(['8 音', '0%'])
+  await expect(page.getByRole('region', { name: '当前配置', exact: true }).locator('dd')).toHaveText(['8 音', '0%'])
+  await expect(page.getByRole('button', { name: /导入|导出/ })).toHaveCount(0)
 })
 
 test('merges concurrent tabs and keeps a failed save available for retry', async ({ page, context }) => {

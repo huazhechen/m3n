@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_FILTER, HISTORY_LIMITS, SightReadingRecorder, describePracticeNotes, emptyHistory, historyCurve, historyTotals,
-  insertPracticeRow, totalNotes, type PracticeRow,
+  clearIncompatiblePracticeArchive, insertPracticeRow, practiceConfigurationKey, totalNotes, type PracticeRow,
 } from './sight-reading-history'
 import { DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound, startTimedSightReading } from './sight-reading'
 import { parsePracticeBackup } from './sight-reading-history-storage'
@@ -88,6 +88,80 @@ describe('sight-reading practice history', () => {
     expect(curve.at(-1)!.to).toBe(130_000)
     expect(curve.reduce((sum, point) => sum + point.totals.notes, 0)).toBe(130_000)
     expect(historyCurve(history, { ...EMPTY_FILTER, input: 'keyboard' }, true).at(-1)!.to).toBe(130_000)
+  })
+  it('matches every current setting and ignores rhythm ordering', () => {
+    const base: SightReadingPreferences = { ...preferences, settings: { ...preferences.settings, rhythms: ['eighth', 'dotted'] } }
+    const changes: SightReadingPreferences[] = [
+      { ...base, settings: { ...base.settings, key: 'G' } },
+      { ...base, settings: { ...base.settings, lastHole: 5 } },
+      { ...base, settings: { ...base.settings, rhythms: [] } },
+      { ...base, settings: { ...base.settings, tempo: 60 } },
+      { ...base, labelMode: 'movable-solfege' },
+      { ...base, buttonLayout: 'harmonica' },
+      { ...base, soundEnabled: true },
+      { ...base, microphone: true },
+      { ...base, continuous: false },
+    ]
+    const history = emptyHistory()
+    history.rows = [base, ...changes].map((p, index) => ({ ...row(index), preferences: p }))
+    const configuration = practiceConfigurationKey(base)
+    const filter = { ...EMPTY_FILTER, configuration }
+    expect(historyTotals(history, EMPTY_FILTER).all!.notes).toBe(10)
+    expect(historyTotals(history, filter).all!.notes).toBe(1)
+    expect(historyCurve(history, filter, true)).toMatchObject([{ from: 0, to: 1, totals: { notes: 1, first: 1 } }])
+    expect(practiceConfigurationKey({ ...base, settings: { ...base.settings, rhythms: ['dotted', 'eighth'] } })).toBe(configuration)
+    for (const p of changes) expect(practiceConfigurationKey(p)).not.toBe(configuration)
+  })
+  it('preserves exact configuration totals and curves when rows are archived', () => {
+    const history = emptyHistory()
+    const first = row(0, 3)
+    first.notes[2] = { ...first.notes[2]!, first: false, attempts: 2 }
+    const other = { ...row(1, 2), preferences: { ...preferences, settings: { ...preferences.settings, tempo: 60 as const } } }
+    other.notes[1] = { ...other.notes[1]!, first: false, correct: false, missed: true, attempts: 0 }
+    history.rows = [first, other, ...Array.from({ length: HISTORY_LIMITS.rows - 2 }, (_, index) => row(index + 2, 0))]
+    insertPracticeRow(history, row(HISTORY_LIMITS.rows))
+    const filter = { ...EMPTY_FILTER, configuration: practiceConfigurationKey(preferences) }
+    expect(history.archivedNotes).toBe(3)
+    expect(historyTotals(history, EMPTY_FILTER).all).toMatchObject({ notes: 6, first: 4 })
+    expect(historyTotals(history, filter).all).toMatchObject({ notes: 4, first: 3 })
+    expect(historyCurve(history, filter, true)).toMatchObject([{ from: 0, to: 4, totals: { notes: 4, first: 3 } }])
+    const otherFilter = { ...EMPTY_FILTER, configuration: practiceConfigurationKey(other.preferences) }
+    expect(historyTotals(history, otherFilter).all).toMatchObject({ notes: 2, first: 1 })
+    expect(historyCurve(history, otherFilter, true)).toMatchObject([{ from: 0, to: 2, totals: { notes: 2, first: 1 } }])
+    expect(parsePracticeBackup(JSON.stringify(history))).toEqual(history)
+    // Earlier archives are cleared while recent rows survive.
+    for (const key of Object.keys(history.archive)) if (key.includes('/configuration/')) delete history.archive[key]
+    for (const point of history.points) point.contexts = Object.fromEntries(Object.entries(point.contexts).map(([key, totals]) => [key.split('/').slice(0, 4).join('/'), totals]))
+    clearIncompatiblePracticeArchive(history)
+    expect(history.archivedNotes).toBe(0)
+    expect(historyTotals(history, EMPTY_FILTER).all).toMatchObject({ notes: 3, first: 2 })
+    expect(historyTotals(history, filter).all).toMatchObject({ notes: 1, first: 1 })
+    expect(historyCurve(history, filter, true)).toMatchObject([{ from: 0, to: 1, totals: { notes: 1, first: 1 } }])
+    expect(parsePracticeBackup(JSON.stringify(history))).toEqual(history)
+  })
+  it('clears incompatible archive portions without erasing configuration-aware records', () => {
+    const history = emptyHistory()
+    const saved = totalNotes(row(0, 3).notes)
+    const legacy = totalNotes(row(0, 2).notes)
+    const configuration = practiceConfigurationKey(preferences)
+    const group = 'keyboard/free/movable/C'
+    const knownContext = `${group}/${configuration}`
+    history.rows = [row(1)]
+    history.archive = {
+      'all/all/all/all/total/all': totalNotes(row(0, 5).notes),
+      [`${group}/configuration/${configuration}`]: saved,
+      [`${group}/total/all`]: totalNotes(row(0, 5).notes),
+    }
+    history.archivedNotes = 5
+    history.points = [{ from: 0, to: 5, totals: totalNotes(row(0, 5).notes), contexts: { [group]: legacy, [knownContext]: saved } }]
+    clearIncompatiblePracticeArchive(history)
+    expect(history.archivedNotes).toBe(3)
+    expect(historyTotals(history, EMPTY_FILTER).all).toMatchObject({ notes: 4, first: 4 })
+    expect(historyTotals(history, { ...EMPTY_FILTER, configuration }).all).toMatchObject({ notes: 4, first: 4 })
+    expect(historyCurve(history)).toMatchObject([{ from: 0, to: 4, totals: { notes: 4 } }])
+    const snapshot = JSON.stringify(history)
+    clearIncompatiblePracticeArchive(history)
+    expect(JSON.stringify(history)).toBe(snapshot)
   })
   it('describes actual rhythms and merges tied continuations into one practice note', () => {
     const music = { source: '{key=C} {4/4}\nN: 1~ | 1 2 3 4', answers: [] }

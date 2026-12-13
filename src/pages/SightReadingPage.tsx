@@ -82,7 +82,7 @@ export function SightReadingPage() {
   return <main className="sight-reading-page" ref={page}>
     <TopNav />
     <section className={`sight-reading${round ? ' sight-reading-session' : ''}${historyOpen ? ' sight-reading-history-container' : ''}`} aria-label="五线谱视奏">
-      {historyOpen ? <SightReadingHistory onClose={() => navigate('/tools/sight-reading')} onPractice={next => { writeSightReadingPreferences(next); setPreferences(next); navigate('/tools/sight-reading') }} /> : !round
+      {historyOpen ? <SightReadingHistory preferences={preferences} onClose={() => navigate('/tools/sight-reading')} /> : !round
         ? <ReadingSettings preferences={preferences} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
           onHistory={() => navigate('/tools/sight-reading/history')} onStart={() => startRound(1)} />
         : <ReadingRound key={round.number} round={round} settings={settings} labelMode={labelMode} buttonLayout={buttonLayout}

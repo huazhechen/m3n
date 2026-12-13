@@ -1,4 +1,4 @@
-import { emptyHistory, HISTORY_LIMITS, insertPracticeRow, type PracticeHistory, type PracticeRow } from './sight-reading-history'
+import { clearIncompatiblePracticeArchive, emptyHistory, HISTORY_LIMITS, insertPracticeRow, type PracticeHistory, type PracticeRow } from './sight-reading-history'
 
 const DATABASE = 'm3n:sight-reading-history'
 const STORE = 'history'
@@ -54,15 +54,16 @@ export function savePracticeRow(row: PracticeRow): Promise<void> {
       if (unsaved.archivedNotes) throw new Error('Unsaved history requires backup')
       const pending = [...unsaved.rows]
       memory = await transaction(history => {
+        clearIncompatiblePracticeArchive(history)
         for (const value of pending) insertPracticeRow(history, value)
         return history
       })
       storedSnapshot = JSON.stringify(memory)
       unsaved.rows = []
-      error = unsaved.archivedNotes ? '暂存记录已达到明细上限，请导出备份保留暂存汇总。' : ''
+      error = unsaved.archivedNotes ? '暂存记录已达到明细上限，请重试保存。' : ''
     } catch {
       try { insertPracticeRow(memory, row) } catch { /* Keep the bounded snapshot available for export. */ }
-      error = '练习记录暂存于本次页面，本地保存失败。请导出备份或重试保存。'
+      error = '练习记录暂存于本次页面，本地保存失败。请重试保存。'
     }
     changed()
   })
@@ -73,12 +74,12 @@ export async function readPracticeHistory(): Promise<PracticeHistory> {
   await queue
   if (unsaved.archivedNotes) return memory
   try {
-    const stored = await transaction()
+    const stored = await transaction(clearIncompatiblePracticeArchive)
     storedSnapshot = JSON.stringify(stored)
     for (const row of unsaved.rows) insertPracticeRow(stored, row)
     memory = stored
     if (!unsaved.rows.length && !unsaved.archivedNotes) error = ''
-  } catch { error = '无法读取本地记录，本次练习仍可继续并导出备份。' }
+  } catch { error = '无法读取本地记录，本次练习仍可继续，恢复存储后可重试保存。' }
   return memory
 }
 export async function retryPracticeHistory(): Promise<void> {
@@ -93,7 +94,7 @@ export async function retryPracticeHistory(): Promise<void> {
       unsaved = emptyHistory()
       storedSnapshot = JSON.stringify(memory)
       error = ''
-    } catch { error = '暂存记录尚未保存，请导出备份后重试。' }
+    } catch { error = '暂存记录尚未保存，请恢复本地存储后重试。' }
     changed()
     return
   }
@@ -153,11 +154,11 @@ export function parsePracticeBackup(text: string): PracticeHistory {
   }
   if (!Object.entries(data.days).every(([key, value]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && object(value) && Object.entries(value).every(([group, counts]) => /^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)$/.test(group) && object(counts) && finite(counts.notes) && finite(counts.first))) || Object.keys(data.days).length > 366) return fail()
   if (count > HISTORY_LIMITS.notes || Object.keys(data.archive).length > 25_000 || Object.keys(data.watermarks).length > 256) return fail()
-  for (const [key, value] of Object.entries(data.archive)) if (!(key === 'all/all/all/all/total/all') && !/^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)\/(total|key|degree|register|position|interval|rhythm|tempo|range|layout|octave|sound|action)\/[\w♯♭按松键吹吸移孔切换#-]+$/.test(key) || !totals(value)) return fail()
+  for (const [key, value] of Object.entries(data.archive)) if (!(key === 'all/all/all/all/total/all') && !/^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)\/(total|key|degree|register|position|interval|rhythm|tempo|range|layout|octave|sound|action|configuration)\/[\w♯♭按松键吹吸移孔切换#-]+$/.test(key) || !totals(value)) return fail()
   for (const [key, value] of Object.entries(data.watermarks)) if (!/^[\w-]{1,100}$/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) || !object(value) || !finite(value.row) || !finite(value.createdAt)) return fail()
   for (const point of data.points) {
     if (!object(point) || !finite(point.from) || !finite(point.to) || point.to <= point.from || !totals(point.totals) || !object(point.contexts) ||
-      !Object.entries(point.contexts).every(([key, value]) => /^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)$/.test(key) && totals(value))) return fail()
+      !Object.entries(point.contexts).every(([key, value]) => /^(button|keyboard|harmonica)\/(free|timed)\/(movable|fixed)\/(C|G|D|A|E|B|F#|C#|F|Bb|Eb|Ab|Db|Gb|Cb)(\/[\w#-]+)?$/.test(key) && totals(value))) return fail()
   }
   return data as PracticeHistory
 }
