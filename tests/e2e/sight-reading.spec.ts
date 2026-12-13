@@ -4,6 +4,7 @@ import { createSightReadingStream, DEFAULT_SIGHT_READING_SETTINGS, generateSight
 import { sightReadingAnswerLabel, sightReadingHarmonica } from '../../src/lib/harmonica-sight-reading'
 import type { Locator, Page } from '@playwright/test'
 
+test.describe.configure({ mode: 'parallel' })
 test.use({ hasTouch: true, isMobile: true })
 
 test('matches harmonica holes to the selected range and shows results on one screen', async ({ page }) => {
