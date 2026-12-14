@@ -19,6 +19,7 @@ type ScoreRendererProps = {
   semantics?: ScoreSemantics
   scoreId?: string
   compact?: boolean
+  playbackEnabled?: boolean
   playbackOnly?: boolean
   cornerPlayback?: boolean
   notationMode?: NotationMode
@@ -49,6 +50,7 @@ export function ScoreRenderer({
   semantics: suppliedSemantics,
   scoreId,
   compact = false,
+  playbackEnabled = true,
   playbackOnly = false,
   cornerPlayback = false,
   notationMode: suppliedNotationMode,
@@ -82,7 +84,7 @@ export function ScoreRenderer({
   const { showResumeFollow, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, progressSource, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
-    paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
+    enabled: playbackEnabled, paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { accessibleText, zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     compactLayout, setCompactLayout,

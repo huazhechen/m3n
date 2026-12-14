@@ -344,7 +344,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
   }
   append(notes, startedAt)
   const tolerance = (note: { start: number; end: number }) =>
-    Math.min(120, earlyWindow, (note.end - note.start) * .45)
+    Math.min(180, (note.end - note.start) * .45)
 
   // The deadline for tapping is independent of the cursor leaving this note.
   function advance(now: number) {
@@ -402,7 +402,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       if (!current) return progress
       const next = windowAt(progress.index + 1)
       const ahead = next && next.pitch !== 0 && (current.pitch === 0
-        ? now >= next.start - tolerance(next)
+        ? now >= next.start - Math.min(tolerance(next), tolerance(current))
         : progress.accepted || next.start - now < now - current.start)
       if (current.pitch === 0 && !ahead) {
         if (progress.missed.at(-1) !== progress.index) {
@@ -414,13 +414,13 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       }
       const timingIndex = progress.index + Number(Boolean(ahead))
       const target = ahead ? next : current
-      const limit = tolerance(target)
+      const limit = Math.min(tolerance(target), tolerance(current))
       const delta = now - target.start
       if (Math.abs(delta) > limit) {
         progress = { ...progress, timingIndex, timing: delta < 0 ? '过早' : '过晚' }
       } else if (ahead ? !progress.acceptedNext : !progress.accepted) {
         observer?.attempt(timingIndex, target.pitch, now, target.start, true)
-        const timing = Math.abs(delta) <= limit / 3 ? '精准' : delta < 0 ? '稍早' : '稍晚'
+        const timing = Math.abs(delta) <= limit * 80 / 180 ? '精准' : delta < 0 ? '稍早' : '稍晚'
         progress = { ...progress, timingIndex, timing, ...(ahead ? { acceptedNext: true } : { accepted: true }) }
       }
       return progress

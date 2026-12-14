@@ -5,15 +5,16 @@ test.describe.configure({ mode: 'parallel' })
 async function openPiece(page: Page, lastBar = '0 5 6 7') {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.addInitScript(lastBar => {
-    const source = '{key=C}{4/4}\nN: ' + '1 2 3 4 | '.repeat(19) + lastBar + ' |||'
+    const source = '{title="音阶练习"}{key=C}{4/4}\nN: ' + '1 2 3 4 | '.repeat(19) + lastBar + ' |||'
     localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-practice', source, createdAt: '2026-01-01' }]))
     localStorage.setItem('m3n:sight-reading', JSON.stringify({ soundEnabled: false }))
   }, lastBar)
   await page.goto('/local-practice')
   await page.getByRole('button', { name: '演奏', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '音阶练习 · 演奏' })).toBeVisible()
   await expect(page.getByLabel('结束小节')).toHaveValue('20')
-  await expect(page.getByText('按键发声')).toHaveCount(0)
-  await expect(page.getByText('音域')).toHaveCount(0)
+  await expect(page.getByRole('dialog').getByText('按键发声')).toHaveCount(0)
+  await expect(page.getByRole('dialog').getByText('音域')).toHaveCount(0)
 }
 
 test('practice a selected bar repeatedly and return to the reader', async ({ page }) => {
@@ -85,7 +86,7 @@ for (const piece of [true, false]) test(`tap rhythm from ${piece ? 'a score' : '
     await page.clock.runFor(800)
     await page.keyboard.press('Space')
     await expect(lights.nth(1)).toHaveAttribute('data-timing', '精准')
-    await page.clock.runFor(930)
+    await page.clock.runFor(890)
     await page.keyboard.press('Space')
     await expect(lights.nth(2)).toHaveAttribute('data-timing', '稍早')
     await page.clock.runFor(2370)
@@ -161,7 +162,7 @@ test('a leading rest in a score accepts silence and flags repeated taps only onc
   await page.keyboard.press('Space')
   await expect(page.getByText('失误 1')).toBeVisible()
   await expect(page.locator('[data-timing="误拍"]')).toBeInViewport()
-  await page.clock.runFor(730)
+  await page.clock.runFor(690)
   await page.keyboard.press('Space')
   await expect(page.locator('[data-timing="稍早"]')).toBeVisible()
 })
@@ -191,4 +192,18 @@ test('score accidentals sit diagonally beside their natural keys for the entire 
   await keys.nth(9).click()
   await keys.nth(10).click()
   await expect(page.getByText('再练一次')).toBeVisible()
+})
+
+test('performance keeps the reader mounted and closes from a round with Escape', async ({ page }) => {
+  await openPiece(page)
+  const dialog = page.getByRole('dialog', { name: '音阶练习 · 演奏' })
+  const paper = await page.locator('.score-paper').elementHandle()
+  const bounds = await dialog.boundingBox()
+  await page.getByText('开始演奏').click()
+  await expect(page.getByLabel('结束练习')).toBeVisible()
+  expect(await dialog.boundingBox()).toEqual(bounds)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect(await paper!.evaluate(node => node.isConnected)).toBe(true)
+  await expect(page.getByRole('button', { name: '演奏', exact: true })).toBeEnabled()
 })

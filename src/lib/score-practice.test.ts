@@ -22,7 +22,7 @@ describe('score practice', () => {
     const clock = startTimedSightReading(notes, 60, 0, false, true, undefined, true)
     expect(clock.tap(200).timing).toBe('误拍')
     expect(clock.tap(450).errors).toBe(1)
-    expect(clock.tap(930).timing).toBe('稍早')
+    expect(clock.tap(890).timing).toBe('稍早')
     expect(clock.tap(4950)).toMatchObject({ acceptedNext: true, errors: 1 })
     clock.tap(6000)
     expect(clock.advance(16000)).toMatchObject({ missed: [0], finishedAt: 16000 })
@@ -33,15 +33,27 @@ describe('score practice', () => {
     const { notes } = scoreHarmonica(answers, 'C')
     expect(new Set(notes.map(note => note.midi % 12)).size).toBe(12)
   })
+  it('widens rhythm timing symmetrically and scales both thresholds for short notes', () => {
+    const judge = (delta: number, duration = 1) => {
+      const notes = [0, 1].map(start => ({ start, end: start + duration, pitch: 60, velocity: 64, channel: 0 }))
+      notes[0]!.end = 1
+      const clock = startTimedSightReading(notes, 60, 0, false, true, undefined, true)
+      clock.tap(0)
+      return clock.tap(1000 + delta).timing
+    }
+    expect([-181, -180, -80, 80, 180, 181].map(delta => judge(delta)))
+      .toEqual(['过早', '稍早', '精准', '精准', '稍晚', '过晚'])
+    expect([50, 51, 112, 113].map(delta => judge(delta, .25))).toEqual(['精准', '稍晚', '稍晚', '过晚'])
+  })
   it('matches a tap to one onset even with repeated notes and scores missed beats', () => {
     const { notes } = compileScorePerformance(parseM3NDocument('{4/4} 1 1 1 1 |||'))
     const clock = startTimedSightReading(notes, 60, 0, false, true, undefined, true)
     expect(clock.tap(10).timing).toBe('精准')
     expect(clock.tap(600).timing).toBe('过早')
-    expect(clock.tap(930)).toMatchObject({ acceptedNext: true, timing: '稍早' })
+    expect(clock.tap(890)).toMatchObject({ acceptedNext: true, timing: '稍早' })
     expect(clock.advance(1000)).toMatchObject({ accepted: true, timing: '稍早' })
-    expect(clock.advance(2120).errors).toBe(0)
-    expect(clock.advance(2121)).toMatchObject({ index: 2, timing: '漏拍', missed: [2], errors: 1 })
+    expect(clock.advance(2180).errors).toBe(0)
+    expect(clock.advance(2181)).toMatchObject({ index: 2, timing: '漏拍', missed: [2], errors: 1 })
     expect(clock.tap(2250).timing).toBe('过晚')
     expect(clock.advance(3000)).toMatchObject({ missed: [2], errors: 1 })
     expect(clock.tap(3090).timing).toBe('稍晚')

@@ -40,7 +40,7 @@ it('accepts silence, rejects extra hits once and allows an early pickup from a r
   expect(clock.advance(1000).errors).toBe(0)
   expect(clock.tap(1300).timing).toBe('误拍')
   expect(clock.tap(1500).errors).toBe(1)
-  expect(clock.tap(1940).timing).toBe('稍早')
+  expect(clock.tap(1940).timing).toBe('精准')
   expect(clock.advance(3000)).toMatchObject({ errors: 1, missed: [1] })
 })
 

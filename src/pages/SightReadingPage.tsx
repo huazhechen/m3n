@@ -41,7 +41,7 @@ type RoundResult = ReturnType<typeof scoreSightReading> & {
   missed: Array<{ note: number; answer: SightReadingAnswer }>
 }
 
-export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onBack?: () => void } = {}) {
+export function SightReadingPage({ piece, title, onBack }: { piece?: PracticeScore; title?: string; onBack?: () => void } = {}) {
   const location = useLocation()
   const requestedMode = new URLSearchParams(location.search).get('mode')
   const [selectedMode, setMode] = useState<'reading' | 'rhythm' | 'ear'>(requestedMode === 'rhythm' || (!piece && requestedMode === 'ear') ? requestedMode : 'reading')
@@ -128,9 +128,34 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
     }
   }, [])
 
-  return <main className="sight-reading-page" ref={page}>
-    <TopNav actions={historyOpen ? <button type="button" className="action-button" aria-label="返回练习" title="返回练习" onClick={() => navigate('/tools/sight-reading' + modeQuery)}><NavActionIcon action="back" /></button> : listening ? <button type="button" className="action-button" aria-label="结束练习" onClick={exitRound}><NavActionIcon action="back" /></button> : round && roundExit ? <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button>
-      : onBack ? <button type="button" className="action-button" aria-label="返回乐谱" title="返回乐谱" onClick={onBack}><NavActionIcon action="back" /></button> : undefined} />
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const node = dialog.current
+    if (!node) return
+    const root = document.documentElement
+    const overflow = root.style.overflow
+    root.style.overflow = 'hidden'
+    if (node.showModal) node.showModal()
+    else {
+      node.dataset.fallback = 'true'
+      node.setAttribute('open', '')
+      node.querySelector('button')?.focus()
+    }
+    return () => {
+      root.style.overflow = overflow
+      node.close?.()
+    }
+  }, [])
+
+  const exitButton = round && roundExit && <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button>
+  const Container = piece ? 'section' : 'main'
+  const content = <Container className="sight-reading-page" ref={page}>
+    {piece ? <header className="performance-header">
+      <h1 id="performance-title">{title} · 演奏</h1>
+      {exitButton}
+      <button type="button" className="action-button" aria-label="关闭演奏，返回乐谱" title="关闭演奏" onClick={onBack}><NavActionIcon action="close" /></button>
+    </header> :
+    <TopNav actions={historyOpen ? <button type="button" className="action-button" aria-label="返回练习" title="返回练习" onClick={() => navigate('/tools/sight-reading' + modeQuery)}><NavActionIcon action="back" /></button> : listening ? <button type="button" className="action-button" aria-label="结束练习" onClick={exitRound}><NavActionIcon action="back" /></button> : exitButton} />}
     <section data-settings={!round && !listening && !historyOpen || undefined} className={`sight-reading${round ? ' sight-reading-session' : ''}${historyOpen ? ' sight-reading-history-container' : ''}`} aria-label="五线谱视奏">
       {historyOpen ? <SightReadingHistory key={mode} preferences={{ ...preferences, mode, settings: rhythm ? { ...settings, tempo: tapTempo } : settings }} /> : listening
         ? <EarPractice preferences={preferences} audio={audio} />
@@ -158,7 +183,12 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
           onStopMicrophone={() => { input.stop(); setPreferences(current => ({ ...current, microphone: false })) }}
           onSwitchToButtons={() => { exitRound(); setPreferences(current => ({ ...current, microphone: false })) }} />}
     </section>
-  </main>
+  </Container>
+  return piece ? <dialog ref={dialog} className="performance-dialog" aria-modal="true" aria-labelledby="performance-title"
+    onCancel={event => { event.preventDefault(); onBack?.() }}
+    onKeyDown={event => { if (!dialog.current?.showModal && event.key === 'Escape') onBack?.() }}>
+    {content}
+  </dialog> : content
 }
 
 function ReadingSettings({ preferences, onChange, onStart, onHistory, selection, rhythm, ear, onMode, tapTempo, onTapTempo, problem }: {

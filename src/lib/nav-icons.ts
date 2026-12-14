@@ -1,4 +1,5 @@
 export const NAV_ACTIONS = {
+  close: { label: '关闭', path: 'M5 5l14 14M19 5 5 19' },
   back: { label: '返回', path: 'M19 12H5m7-7-7 7 7 7' },
   home: { label: '主页', path: 'm3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7' },
   more: { label: '更多', path: 'M4 6h16M4 12h16M4 18h16' },

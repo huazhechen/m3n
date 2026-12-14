@@ -101,11 +101,8 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
   if (status !== 'ready' || !analysis) return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status === 'ready' ? 'missing' : status} progress={progress} error={error} onRetry={retry} /></main>
 
-  if (practising) return <Suspense fallback={<p role="status">正在准备演奏…</p>}>
-    <Practice key={slug} piece={{ score: analysis.score, transpose: displaySettings?.transpose ?? 0 }} onBack={() => setPractising(false)} />
-  </Suspense>
-  return (
-    <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
+  return <>
+    <main className="score-reader-page" ref={readerRef} inert={practising || undefined} data-reader-immersive={immersive || undefined}>
       <ScoreNavigation immersive={immersive} leadingActions={<>
         <button type="button" className="action-button" aria-label="演奏" title="演奏" onClick={() => setPractising(true)}><NavActionIcon action="perform" /><span className="nav-action-label">演奏</span></button>
         <button type="button" className="action-button reader-export-button" aria-label="导出 PNG" title="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => void exportPng()}><NavActionIcon action={exporting ? 'loading' : 'download'} /><span className="nav-action-label">{exporting ? '导出中…' : '导出'}</span></button>
@@ -113,6 +110,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           key={`${collection}:${slug}`}
+          playbackEnabled={!practising}
           immersive={immersive}
           {...readingControls}
           fitPagedToViewport
@@ -131,5 +129,9 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
         )}
       </section>}</ScoreNavigation>
     </main>
-  )
+    {practising && <Suspense fallback={<p role="status">正在准备演奏…</p>}>
+      <Practice key={slug} piece={{ score: analysis.score, transpose: displaySettings?.transpose ?? 0 }}
+        title={analysis.score.title || score?.title || '未命名乐谱'} onBack={() => setPractising(false)} />
+    </Suspense>}
+  </>
 }
