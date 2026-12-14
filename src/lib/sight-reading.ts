@@ -57,6 +57,8 @@ export type SightReadingProgress = {
   rejected?: number
   accepted?: boolean
   acceptedNext?: boolean
+  rhythm?: boolean
+  timingIndex?: number
   timing?: '过早' | '稍早' | '精准' | '稍晚' | '过晚' | '漏拍'
   finishedAt?: number
 }
@@ -291,6 +293,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
   let offset = 0
   let endTime = startedAt
   let progress: SightReadingProgress = { index: 0, errors: 0, missed: [] }
+  if (rhythm) progress.rhythm = true
   const windowAt = (index: number) => windows[index - offset]
   function append(notes: readonly PerformanceNote[], now: number) {
     if (!notes.length) return
@@ -309,7 +312,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     const current = windowAt(index)
     if (rhythm && current && !accepted && missed.at(-1) !== index && now > current.start + tolerance(current)) {
       observer?.complete(index, current.start + tolerance(current))
-      progress = { ...progress, missed: [...missed, index], errors: errors + 1, timing: '漏拍' }
+      progress = { ...progress, missed: [...missed, index], errors: errors + 1, timingIndex: index, timing: '漏拍' }
     }
     return progress
   }
@@ -325,7 +328,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       index++
       accepted = index === progress.index + 1 ? progress.acceptedNext : undefined
     } while (windowAt(index) && now >= windowAt(index)!.end)
-    progress = { index, missed, errors, accepted, timing: accepted ? progress.timing : errors > progress.errors ? '漏拍' : undefined,
+    progress = { index, missed, errors, accepted, rhythm, timingIndex: accepted ? index : undefined, timing: accepted ? progress.timing : errors > progress.errors ? '漏拍' : undefined,
       finishedAt: !continuous && !windowAt(index) ? endTime : undefined }
     return progress
   }
@@ -353,15 +356,16 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       if (!current) return progress
       const next = windowAt(progress.index + 1)
       const ahead = next && (progress.accepted || next.start - now < now - current.start)
+      const timingIndex = progress.index + Number(Boolean(ahead))
       const target = ahead ? next : current
       const limit = tolerance(target)
       const delta = now - target.start
       if (Math.abs(delta) > limit) {
-        progress = { ...progress, timing: delta < 0 ? '过早' : '过晚' }
+        progress = { ...progress, timingIndex, timing: delta < 0 ? '过早' : '过晚' }
       } else if (ahead ? !progress.acceptedNext : !progress.accepted) {
-        observer?.attempt(progress.index + Number(Boolean(ahead)), target.pitch, now, target.start, true)
+        observer?.attempt(timingIndex, target.pitch, now, target.start, true)
         const timing = Math.abs(delta) <= limit / 3 ? '精准' : delta < 0 ? '稍早' : '稍晚'
-        progress = { ...progress, timing, ...(ahead ? { acceptedNext: true } : { accepted: true }) }
+        progress = { ...progress, timingIndex, timing, ...(ahead ? { acceptedNext: true } : { accepted: true }) }
       }
       return progress
     },

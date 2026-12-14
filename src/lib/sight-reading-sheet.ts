@@ -60,12 +60,61 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   return { svg, groups, durations, notes, music, details: music.selection ? notes.map(({ start, end }) => ({ start, end, rhythms: [] })) : describePracticeNotes(music) }
 }
 
+type Timing = NonNullable<SightReadingProgress['timing']>
+const signals = {
+  精准: ['#16834b', 'M-2.7 0l1.8 1.9 3.7-4'],
+  稍早: ['#ffcc38', 'M1.5-2.7L-1.5 0l3 2.7'],
+  稍晚: ['#ffcc38', 'M-1.5-2.7L1.5 0l-3 2.7'],
+  过早: ['#cb3038', 'M0-2.4L-2.6 0 0 2.4M3-2.4L.4 0 3 2.4'],
+  过晚: ['#cb3038', 'M0-2.4L2.6 0 0 2.4M-3-2.4L-.4 0-3 2.4'],
+  漏拍: ['#cb3038', 'M-2-2L2 2M2-2L-2 2'],
+} as const
+const lights = new WeakMap<SVGGElement, SVGGElement>()
+
+function showTiming(note: SVGGElement, timing: Timing) {
+  const previous = lights.get(note)
+  if (previous && (previous.dataset.timing === timing || timing === '漏拍')) return
+  const system = note.closest<SVGGElement>('g.system')
+  const head = note.querySelector<SVGGraphicsElement>('.notehead [data-m3n-glyph]')
+  const matrix = system?.getCTM()
+  const glyph = head?.getCTM()
+  if (!system || !head || !matrix || !glyph) return
+  const relative = matrix.inverse().multiply(glyph)
+  const bounds = head.getBBox()
+  const x = relative.e + relative.a * (bounds.x + bounds.width / 2)
+  const top = (scoreInkBounds(system) ?? system.getBBox()).y
+  const ns = 'http://www.w3.org/2000/svg'
+  const light = document.createElementNS(ns, 'g')
+  light.dataset.timing = timing
+  light.setAttribute('pointer-events', 'none')
+  light.setAttribute('transform', `translate(${x} ${top - 9}) scale(1.55)`)
+  const [fill, d] = signals[timing]
+  const circle = document.createElementNS(ns, 'circle')
+  circle.setAttribute('r', '5')
+  circle.setAttribute('fill', fill)
+  const mark = document.createElementNS(ns, 'path')
+  mark.setAttribute('d', d)
+  mark.setAttribute('fill', 'none')
+  mark.setAttribute('stroke', timing.startsWith('稍') ? '#593600' : 'white')
+  mark.setAttribute('stroke-width', '1.4')
+  mark.setAttribute('stroke-linecap', 'round')
+  light.append(circle, mark)
+  previous?.remove()
+  system.append(light)
+  lights.set(note, light)
+}
+
 function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>, timed: boolean) {
   for (const [localIndex, group] of groups.entries()) {
     const index = offset + localIndex
     const current = index === progress.index
     const wrong = missed.has(index) || (current && progress.rejected !== undefined)
     const correct = index < progress.index || (current && progress.accepted) || (progress.acceptedNext && index === progress.index + 1)
+    if (progress.rhythm) {
+      const timing = index === progress.timingIndex ? progress.timing : undefined
+      if (timing && !(correct && timing.startsWith('过'))) showTiming(group[0]!, timing)
+      else if (wrong) showTiming(group[0]!, '漏拍')
+    }
     const feedback = wrong ? 'incorrect' : correct ? 'correct' : current ? 'current' : undefined
     group[0]!.classList.toggle('sight-reading-current', current)
     for (const note of group) {

@@ -17,7 +17,7 @@ import { actionLabel } from '../lib/harmonica-scales'
 import { isFixedSightReadingLabel, SIGHT_READING_LABEL_MODES, sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, sightReadingSequentialLabels,
   type SightReadingHoleNote, type SightReadingLabelMode } from '../lib/harmonica-sight-reading'
 import { readSightReadingPreferences, writeSightReadingPreferences, type SightReadingPreferences } from '../lib/sight-reading-preferences'
-import { startPracticeClicks, startSightReadingCountIn } from '../lib/sight-reading-count-in'
+import { playPracticeTap, startPracticeClicks, startSightReadingCountIn } from '../lib/sight-reading-count-in'
 import type { SightReadingSheet } from '../lib/sight-reading-sheet'
 import { keyPitchClass, openKeySelectionDialog, TRANSPOSE_KEYS } from '../lib/transpose-key'
 import {
@@ -212,6 +212,7 @@ function ReadingSettings({ preferences, onChange, onStart, onHistory, selection,
       <ReadingToggle label="无限模式" checked={continuous} onChange={continuous => onChange({ continuous })} />
       </>}
       </>}
+      {rhythm && !selection && <ReadingToggle label="按键发声" checked={soundEnabled} onChange={soundEnabled => onChange({ soundEnabled })} />}
       {selection && !rhythm && <ReadingToggle label="麦克风" checked={microphone} onChange={microphone => onChange({ microphone })} />}
       {!rhythm && <>
       <ReadingToggle label="口琴布局" checked={buttonLayout === 'harmonica'}
@@ -562,8 +563,11 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const waitingForTap = rhythm && ready && !counting && startedAt === undefined && !autoStart
   const tap = useCallback(() => {
     if (waitingForTap) return startTimed()
-    if (!locked && clock.current) setProgress(clock.current.tap(performance.now()))
-  }, [locked, waitingForTap, startTimed])
+    if (locked || !clock.current) return
+    const now = performance.now()
+    if (preferences.soundEnabled) playPracticeTap(clickAudio.current)
+    setProgress(clock.current.tap(now))
+  }, [locked, waitingForTap, startTimed, preferences.soundEnabled])
 
   const submitName = useCallback((position: number, now = performance.now(), input: PracticeInput = 'button') => {
     const target = targetForInput(now)

@@ -63,6 +63,7 @@ for (const piece of [true, false]) test(`tap rhythm from ${piece ? 'a score' : '
   await page.getByText(piece ? '开始演奏' : '开始练习').click()
   const start = page.getByRole('button', { name: '开始跟拍 · 空格键' })
   await expect(start).toBeEnabled()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500)
   await page.clock.runFor(4000)
   await expect(page.locator('.startup-beat-highlight')).toHaveCount(0)
   if (piece) await start.click()
@@ -75,7 +76,18 @@ for (const piece of [true, false]) test(`tap rhythm from ${piece ? 'a score' : '
   await expect(current.locator('.notehead text')).toHaveCSS('fill', 'rgb(175, 37, 42)')
   await page.keyboard.press('Space')
   await expect(page.getByRole('status')).toContainText('过晚')
-  await page.clock.runFor(4100)
+  const lights = page.locator('.sight-reading-score [data-timing]')
+  await expect(lights.first()).toHaveAttribute('data-timing', '过晚')
+  await expect(lights.first()).toBeInViewport()
+  if (piece) {
+    await page.clock.runFor(800)
+    await page.keyboard.press('Space')
+    await expect(lights.nth(1)).toHaveAttribute('data-timing', '精准')
+    await page.clock.runFor(930)
+    await page.keyboard.press('Space')
+    await expect(lights.nth(2)).toHaveAttribute('data-timing', '稍早')
+    await page.clock.runFor(2370)
+  } else await page.clock.runFor(4100)
   if (piece) await expect(page.getByText('再练一次')).toBeVisible()
   else {
     await expect(page.getByRole('status')).toContainText('漏拍')
@@ -91,5 +103,28 @@ for (const piece of [true, false]) test(`tap rhythm from ${piece ? 'a score' : '
     await expect(totals.first()).toHaveText('0 拍')
     await page.getByRole('tab', { name: '全局' }).click()
     await expect(totals.first()).toHaveText(/[1-9]\d* 拍/)
+  }
+})
+
+test('rhythm pad and space trigger one wooden tap each when sound is enabled', async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (when) {
+      if (this.type === 'triangle') document.body.dataset.knocks = String(Number(document.body.dataset.knocks ?? 0) + 1)
+      start.call(this, when)
+    }
+  })
+  await page.goto('/tools/sight-reading')
+  await page.getByRole('button', { name: '节奏', exact: true }).click()
+  for (const enabled of [true, false]) {
+    if (!enabled) await page.getByRole('switch', { name: '按键发声' }).click()
+    await page.getByText('开始练习').click()
+    const pad = page.locator('.practice-pad')
+    await pad.click()
+    await expect(pad).toBeEnabled()
+    await pad.click()
+    await page.keyboard.press('Space')
+    await expect(page.locator('body')).toHaveAttribute('data-knocks', '2')
+    await page.getByLabel('结束练习').click()
   }
 })

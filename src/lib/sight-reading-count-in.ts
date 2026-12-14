@@ -57,3 +57,20 @@ export function startPracticeClicks(context: AudioContext | undefined, bpm: numb
   const timer = window.setInterval(tick, 30)
   return () => window.clearInterval(timer)
 }
+
+// A short, lower wooden knock stays distinct from the steady 1050 Hz beat.
+export function playPracticeTap(context?: AudioContext) {
+  if (!context || context.state !== 'running' || !context.createOscillator) return
+  const now = context.currentTime
+  const knock = context.createOscillator()
+  const envelope = context.createGain()
+  knock.type = 'triangle'
+  knock.frequency.setValueAtTime(680, now)
+  knock.frequency.exponentialRampToValueAtTime(420, now + .018)
+  envelope.gain.setValueAtTime(.2, now)
+  envelope.gain.exponentialRampToValueAtTime(.001, now + .075)
+  knock.connect(envelope)
+  envelope.connect(context.destination)
+  knock.start(now)
+  knock.stop(now + .08)
+}
