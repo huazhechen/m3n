@@ -93,14 +93,24 @@ describe('harmonica piece difficulty', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4e |||')
     const value = evaluateHarmonicaPiece(score)[0]!
     expect(value.outOfRange).toBeGreaterThan(0)
-    expect(pieceRecommendationColor(value, 0)).toBe('#dedede')
+    expect(pieceRecommendationColor(value, 0, Infinity)).toBe('#dedede')
   })
-  it('strongly penalizes distance and favors downward transposition', () => {
+  it('favors nearby and downward shifts among equally playable keys', () => {
     const value = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 4 |||'))[0]!
-    const hue = (shift: number) => Number(pieceRecommendationColor(value, shift).match(/hsl\(([^ ]+)/)![1])
+    const hue = (shift: number) => Number(pieceRecommendationColor(value, shift, value.score).match(/hsl\(([^ ]+)/)![1])
     expect(hue(-1)).toBeLessThan(hue(0))
     expect(hue(-6)).toBeLessThan(hue(-1))
     expect(hue(1)).toBeLessThan(hue(-1))
+  })
+  it('keeps a difficult original key out of green even against a distant alternative', () => {
+    const value = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 4 |||'))[0]!
+    const hue = (score: number, shift: number, easiest: number) =>
+      parseFloat(pieceRecommendationColor({ ...value, score }, shift, easiest).slice(4))
+    expect(hue(8, 0, 6)).toBeLessThan(60)
+    expect(hue(6, 6, 6)).toBeGreaterThan(hue(7, 0, 6))
+    expect(hue(16, 0, 12)).toBeCloseTo(hue(8, 0, 6))
+    expect(hue(0, 0, 0)).toBe(120)
+    expect(hue(.01, 0, 0)).toBeGreaterThan(110)
   })
   it('returns unavailable for scores without pitched melody', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 0 0 0 0 |||')
