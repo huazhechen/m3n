@@ -122,8 +122,8 @@ export function pieceRecommendationColor(value: PieceDifficulty, shift: number, 
   if (value.outOfRange || !Number.isFinite(easiest)) return '#dedede'
   // Compare keys within this piece. A one-point floor keeps near-zero scores stable.
   const difficulty = (value.score - easiest) / Math.max(1, easiest * .5)
-  // Even a six-semitone rise can only offset a 10% difference in difficulty.
-  const distance = Math.abs(shift) / 6 * (shift > 0 ? .20 : .16)
+  // Double the marginal cost per semitone. Four semitones alone reach yellow.
+  const distance = (2 ** Math.abs(shift) - 1) * (shift > 0 ? .042 : .035)
   const score = Math.min(1, Math.max(0, difficulty + distance))
   return `hsl(${120 * (1 - score)} 65% 78%)`
 }
