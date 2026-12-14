@@ -655,11 +655,12 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
   await expect(rows).toHaveCount(0)
 })
 
-test('keeps error rings clear of neighbouring notes in dense scores', async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => .5 })
-  await page.goto('/tools/sight-reading')
-  await page.getByLabel('节奏').selectOption('3')
-  for (const continuous of [false, true]) {
+// Each mode needs a fresh history. Deliberate mistakes change the next round's pitch weights.
+for (const continuous of [false, true]) {
+  test(`keeps error rings clear of neighbouring notes in dense ${continuous ? 'infinite' : 'ordinary'} scores`, async ({ page }) => {
+    await page.addInitScript(() => { Math.random = () => .5 })
+    await page.goto('/tools/sight-reading')
+    await page.getByLabel('节奏').selectOption('3')
     const toggle = page.getByRole('switch', { name: '无限模式' })
     if (await toggle.getAttribute('aria-checked') !== String(continuous)) await toggle.click()
     await page.getByRole('button', { name: '开始练习' }).click()
@@ -695,8 +696,8 @@ test('keeps error rings clear of neighbouring notes in dense scores', async ({ p
       await expect(ring).toHaveCount(0)
     }
     await page.getByRole('button', { name: '结束练习' }).click()
-  }
-})
+  })
+}
 
 test('keeps timed infinite reading on the beat while replacing completed rows', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
