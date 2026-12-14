@@ -9,12 +9,12 @@ export function practiceMeasures(score: ScoreDocument) {
   return [...score.parts.values()].flatMap(part => part.melody).filter(measure => !measure.interlude && (measure.events.length || measure.multiRest))
 }
 
-const scale = [0, 2, 4, 5, 7, 9, 11]
+export const scoreScale = [0, 2, 4, 5, 7, 9, 11]
 export function scoreAnswer(midi: number, key: string): SightReadingAnswer {
   const distance = midi - currentKeyIndex(key, 0) - 60
   const relative = (distance % 12 + 12) % 12
-  const degree = scale.filter(value => value <= relative).length
-  return { midi, degree, accidental: relative === scale[degree - 1] ? '' : '♯',
+  const degree = scoreScale.filter(value => value <= relative).length
+  return { midi, degree, accidental: relative === scoreScale[degree - 1] ? '' : '♯',
     name: ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][midi % 12]!, octave: Math.floor(midi / 12) - 1, movableOctave: Math.floor(distance / 12) }
 }
 

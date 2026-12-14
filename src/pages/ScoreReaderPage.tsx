@@ -107,7 +107,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
       <ScoreNavigation immersive={immersive} leadingActions={<>
-        <button type="button" className="action-button" aria-label="演奏" title="演奏" onClick={() => setPractising(true)}><NavActionIcon action="sightReading" /><span className="nav-action-label">演奏</span></button>
+        <button type="button" className="action-button" aria-label="演奏" title="演奏" onClick={() => setPractising(true)}><NavActionIcon action="perform" /><span className="nav-action-label">演奏</span></button>
         <button type="button" className="action-button reader-export-button" aria-label="导出 PNG" title="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => void exportPng()}><NavActionIcon action={exporting ? 'loading' : 'download'} /><span className="nav-action-label">{exporting ? '导出中…' : '导出'}</span></button>
       </>}>{readingControls => <section className="score-reader" aria-label={`${analysis.score.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>

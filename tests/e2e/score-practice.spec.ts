@@ -2,13 +2,13 @@ import { test, expect, type Page } from './fixtures'
 
 test.describe.configure({ mode: 'parallel' })
 
-async function openPiece(page: Page) {
+async function openPiece(page: Page, lastBar = '0 5 6 7') {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.addInitScript(() => {
-    const source = '{key=C}{4/4}\nN: ' + '1 2 3 4 | '.repeat(19) + '0 5 6 7 |||'
+  await page.addInitScript(lastBar => {
+    const source = '{key=C}{4/4}\nN: ' + '1 2 3 4 | '.repeat(19) + lastBar + ' |||'
     localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-practice', source, createdAt: '2026-01-01' }]))
     localStorage.setItem('m3n:sight-reading', JSON.stringify({ soundEnabled: false }))
-  })
+  }, lastBar)
   await page.goto('/local-practice')
   await page.getByRole('button', { name: '演奏', exact: true }).click()
   await expect(page.getByLabel('结束小节')).toHaveValue('20')
@@ -37,6 +37,7 @@ test('a long passage follows the active staff and reaches the last bar', async (
   await page.getByText('开始演奏').click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('max', '79')
   await expect(page.locator('.sight-reading-names button').first()).toBeEnabled()
+  await expect(page.locator('.sight-reading-names button')).toHaveCount(7)
   await page.keyboard.type('1234'.repeat(19))
   await expect(page.getByRole('progressbar')).toHaveAttribute('value', '76')
   await expect(page.locator('.sight-reading-current')).toBeInViewport()
@@ -163,4 +164,31 @@ test('a leading rest in a score accepts silence and flags repeated taps only onc
   await page.clock.runFor(730)
   await page.keyboard.press('Space')
   await expect(page.locator('[data-timing="稍早"]')).toBeVisible()
+})
+
+test('score accidentals sit diagonally beside their natural keys for the entire selection', async ({ page }) => {
+  await openPiece(page, '1# 2# 5# 6#')
+  await page.getByLabel('起始小节').selectOption('20')
+  await page.getByRole('switch', { name: '口琴布局' }).click()
+  await page.getByText('开始演奏').click()
+  const keys = page.locator('.sight-reading-names button')
+  await expect(keys.first()).toBeEnabled()
+  await expect(keys).toHaveText(['1', '2', '3', '4', '5', '6', '7', '1♯', '2♯', '5♯', '6♯'])
+  const boxes = await keys.evaluateAll(buttons => buttons.map(button => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return { x: x + width / 2, y: y + height / 2, width }
+  }))
+  for (const [i, degree] of [1, 2, 5, 6].entries()) {
+    const natural = boxes[degree - 1]!
+    const sharp = boxes[7 + i]!
+    expect(sharp.width).toBeLessThan(natural.width)
+    expect(sharp.x).toBeCloseTo(boxes[degree]!.x, 0)
+    expect((sharp.y - natural.y) * (degree % 2 ? -1 : 1)).toBeGreaterThan(0)
+  }
+  await keys.nth(7).click()
+  await expect(keys.nth(7)).toHaveAttribute('data-feedback', 'correct')
+  await page.keyboard.press('Shift+Digit2')
+  await keys.nth(9).click()
+  await keys.nth(10).click()
+  await expect(page.getByText('再练一次')).toBeVisible()
 })

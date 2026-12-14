@@ -1,5 +1,5 @@
 import { earLevels, earPitch, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
-import { scoreAnswer, practiceMeasures, scoreExercise, scoreHarmonica, rhythmTempo, type PracticeScore } from '../lib/score-practice'
+import { scoreScale, scoreAnswer, practiceMeasures, scoreExercise, scoreHarmonica, rhythmTempo, type PracticeScore } from '../lib/score-practice'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { SightReadingHistory } from '../components/SightReadingHistory'
 import { SightReadingRecorder, type NoteDetail, type PracticeInput, type PracticeNote } from '../lib/sight-reading-history'
@@ -367,6 +367,18 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const timed = tempo !== 'free'
   const fixed = isFixedSightReadingLabel(labelMode)
   const sequential = buttonLayout === 'sequential'
+  const keys = useMemo(() => {
+    const labels = sightReadingSequentialLabels(labelMode)
+    const natural = labels.map((label, i) => ({ label, position: selection ? scoreScale[i]! : i, column: i + 1, sharp: false }))
+    if (!selection || !sequential || rhythm) return natural
+    const root = fixed ? 0 : keyPitchClass(selection.key)
+    const used = new Set(round.music.answers.map(answer => (answer.midi - root + 12) % 12))
+    const sharps = natural.filter(({ position }) => !scoreScale.includes(position + 1) && used.has(position + 1))
+      .map(({ label, position, column }) => ({ label: label + '♯', position: position + 1, column: column + 1, sharp: true }))
+    return [...natural, ...sharps]
+  }, [labelMode, selection, sequential, rhythm, fixed, round.music])
+  const upper = keys.some(key => key.sharp && key.column % 2 === 0)
+  const lower = keys.some(key => key.sharp && key.column % 2 === 1)
   const [ready, setReady] = useState(false)
   const [startedAt, setStartedAt] = useState<number>()
   const [counting, setCounting] = useState(false)
@@ -624,7 +636,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
         const position = !fixed && key === '8' ? 0 : (fixed ? 'CDEFGAB' : '1234567').indexOf(key)
         if (key.length === 1 && position >= 0) {
           event.preventDefault()
-          const chromatic = [0, 2, 4, 5, 7, 9, 11][position]!
+          const chromatic = scoreScale[position]!
           submitName(selection ? chromatic + Number(event.shiftKey && ![4, 11].includes(chromatic)) : position, now, 'keyboard')
         }
         return
@@ -703,9 +715,10 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
             {audioStatus === 'loading' ? '正在准备按键声音…' : '按键声音暂不可用，可点击按键重试。'}
           </p>}
           {sequential
-            ? <div className="sight-reading-names" data-chromatic={selection ? true : undefined} role="group" aria-label="顺序按键">
-              {(selection ? sightReadingSequentialLabels(labelMode).flatMap((name, index) =>
-                [2, 6].includes(index) ? [name] : [name, name + '♯']) : sightReadingSequentialLabels(labelMode)).map((label, position) => <button key={position} type="button" disabled={locked || index >= available}
+            ? <div className="sight-reading-names" data-upper={upper || undefined} data-lower={lower || undefined} role="group" aria-label="顺序按键">
+              {keys.map(({ label, position, sharp, column }) => <button key={position} type="button"
+                data-sharp={sharp ? column % 2 === 0 ? 'upper' : 'lower' : undefined}
+                style={sharp ? { '--column': column } as CSSProperties : undefined} disabled={locked || index >= available}
                 data-feedback={buttonFeedback?.position === position ? buttonFeedback.correct ? 'correct' : 'incorrect' : undefined}
                 onClick={() => submitName(position)}>
                 <span>{label}</span>
