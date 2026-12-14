@@ -8,6 +8,7 @@
 
 项目维护：
 
+- [功能开发计划](ROADMAP.md)
 - [架构](ARCHITECTURE.md)、[验证](VALIDATION.md)、[布局验收](LAYOUT_VALIDATION.md)
 - [乐谱与字体生成物](SCORE_ARTIFACTS.md)、[共享资源](LIBRARY_RESOURCES.md)、[构建与托管](HOSTING.md)
 
