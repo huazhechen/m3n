@@ -1,3 +1,4 @@
+import type { ScoreDocument } from '@m3n/notation'
 import type { TimedPracticeObserver } from './sight-reading-history'
 import { m3nPitch, type PerformanceNote } from '@m3n/notation'
 import { harmonicaLayout } from './harmonica-scales'
@@ -47,8 +48,8 @@ export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
   key: 'C', lastHole: 4, rhythms: ['eighth'], tempo: 'free',
 }
 
-export type SightReadingAnswer = { degree: number; midi: number; name: string; octave: number; movableOctave: number }
-export type SightReadingRound = { source: string; answers: SightReadingAnswer[] }
+export type SightReadingAnswer = { degree: number; accidental?: string; midi: number; name: string; octave: number; movableOctave: number }
+export type SightReadingRound = { source: string; answers: SightReadingAnswer[]; selection?: { document: ScoreDocument; transpose: number; key: SightReadingSettings['key']; from: number; to: number } }
 export type SightReadingProgress = {
   index: number
   errors: number
@@ -56,6 +57,7 @@ export type SightReadingProgress = {
   rejected?: number
   accepted?: boolean
   acceptedNext?: boolean
+  timing?: string
   finishedAt?: number
 }
 
@@ -241,6 +243,10 @@ function generateRhythms(selected: SightReadingSettings['rhythms'], random: () =
   })
 }
 
+export function createRhythmExercise(settings: SightReadingSettings, continuous: boolean) {
+  return () => generateExercise({ ...settings, key: 'C' }, Math.random, continuous ? {} : undefined, true)
+}
+
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
   return generateExercise(settings, random)
 }
@@ -250,11 +256,11 @@ export function createSightReadingStream(settings: SightReadingSettings, random 
   return () => generateExercise(settings, random, continuation)
 }
 
-function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }): SightReadingRound {
+function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }, rhythmOnly = false): SightReadingRound {
   const pitches = sightReadingPitches(settings)
   const rhythms = generateRhythms(settings.rhythms, random, continuation !== undefined)
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
-  const melody = generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
+  const melody = rhythmOnly ? Array<number>(noteCount).fill(6) : generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
   if (continuation) continuation.previous = melody.at(-1)
   const answers: SightReadingAnswer[] = []
   let previousToken = ''
@@ -302,7 +308,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       index++
       accepted = index === progress.index + 1 ? progress.acceptedNext : undefined
     } while (windowAt(index) && now >= windowAt(index)!.end)
-    progress = { index, missed, errors, accepted,
+    progress = { index, missed, errors, accepted, timing: errors > progress.errors ? '漏拍' : undefined,
       finishedAt: !continuous && !windowAt(index) ? endTime : undefined }
     return progress
   }
@@ -322,6 +328,22 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       windows.splice(0, index - offset)
       offset = index
       progress = { ...progress, missed: progress.missed.filter(missed => missed >= index) }
+      return progress
+    },
+    tap(now: number) {
+      advance(now)
+      const current = windowAt(progress.index)
+      if (!current) return progress
+      const next = windowAt(progress.index + 1)
+      const ahead = next && (progress.accepted || next.start - now < now - current.start)
+      const target = ahead ? next : current
+      const tolerance = Math.min(120, earlyWindow, (target.end - target.start) * .45)
+      const delta = now - target.start
+      if (Math.abs(delta) > tolerance) {
+        progress = { ...progress, timing: delta < 0 ? '偏早' : '偏晚' }
+      } else if (ahead ? !progress.acceptedNext : !progress.accepted) {
+        progress = { ...progress, timing: '准确', ...(ahead ? { acceptedNext: true } : { accepted: true }) }
+      }
       return progress
     },
     answer(pitch: number, now: number) {

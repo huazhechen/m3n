@@ -379,3 +379,17 @@
   .practice-history-totals dd { margin-top: 0; font-size: 1.3em; }
   .practice-history #history-panel { gap: 3px; padding-top: 4px; }
 }
+
+.practice-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.sight-reading .practice-kind button[aria-pressed=true] { color: white; background: var(--practice-teal); }
+.sight-reading .practice-pad { min-height: clamp(56px, 14vh, 112px); font-size: 1.3em; touch-action: none; user-select: none; }
+.sight-reading .practice-pad:active { color: white; background: var(--practice-teal); }
+@media (max-height: 520px) {
+  .sight-reading .practice-kind button { min-height: 28px; padding: 0; }
+}
+@media (min-width: 540px) and (max-height: 300px) {
+  .sight-reading-settings { position: relative; }
+  .practice-kind { position: absolute; left: 0; bottom: 0; width: 34%; grid-template-columns: 2fr 3fr; z-index: 1; }
+  .sight-reading .practice-kind button { min-width: 0; padding: 0; font-size: 12px; }
+}
+.sight-reading-names[data-chromatic] { grid-template-columns: repeat(6, minmax(0, 1fr)); }

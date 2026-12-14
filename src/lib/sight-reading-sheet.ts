@@ -15,23 +15,27 @@ export const SIGHT_READING_STREAM_SIZE = { width: scoreWidth, height: streamRowH
 export type SightReadingSheet = {
   update: (progress: SightReadingProgress) => void
   show: (index: number, fraction: number) => void
+  review?: (index: number) => void
   clear: () => void
   startup: (beat: StartupBeat | null) => void
 }
 
 export async function engraveSightReading(music: SightReadingRound, timed: boolean, continuous: boolean, continuation = false): Promise<Rendering> {
-  const score = parseM3NDocument(music.source)
+  const score = music.selection?.document ?? parseM3NDocument(music.source)
   const { prepareStaffScore, prepareStaffMeasurementTask } = await import('@m3n/score-renderer/staff')
-  const options = { interactive: timed || continuous, pageMargin: 8, systemCjk: true }
+  const options = { transpose: music.selection?.transpose, interactive: timed || continuous || Boolean(music.selection), pageMargin: 8, systemCjk: true }
   const task = continuous ? await prepareStaffMeasurementTask(score, options) : undefined
   // Each stream batch continues the same meter. Suppress its repeated opening
   // signature before measuring so its space is available to the notes.
   if (continuation && task) task.document.measures[0]!.showMeter = false
-  const render = await prepareStaffScore(score, { ...options, width: scoreWidth, paged: false, fixedLineEnds: SIGHT_READING_ROW_ENDS }, undefined, task)
+  const render = await prepareStaffScore(score, { ...options, width: scoreWidth, paged: false, fixedLineEnds: music.selection ? undefined : SIGHT_READING_ROW_ENDS }, undefined, task)
   const [svg] = render(false)
   if (!svg) throw new Error('练习谱为空')
-  const engraved = new Map([...svg.querySelectorAll<SVGGElement>('g.note[id]')].map(note => [note.id, note]))
-  const { elements, notes } = compileScorePerformance(score)
+  const engraved = new Map([...svg.querySelectorAll<SVGGElement>('g.note[id], g.chord[id]')].map(note => [note.id, note]))
+  const performance = compileScorePerformance(score)
+  const { elements } = performance
+  const notes = music.selection ? performance.notes.filter((note, i, all) => note.start !== all[i - 1]?.start)
+    .map((note, i, attacks) => ({ ...note, pitch: music.answers[i]!.midi, end: attacks[i + 1]?.start ?? performance.beats })) : performance.notes
   if (notes.length !== music.answers.length) throw new Error('练习音符数与答案数不符')
   const attackIndexes = new Map(notes.map((note, index) => [note.start, index]))
   const groups: NoteGroups = notes.map(() => [])
@@ -53,7 +57,7 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
   svg.setAttribute('aria-hidden', 'true')
   svg.setAttribute('preserveAspectRatio', continuous ? 'xMidYMid meet' : 'xMidYMin meet')
-  return { svg, groups, durations, notes, music, details: describePracticeNotes(music) }
+  return { svg, groups, durations, notes, music, details: music.selection ? notes.map(({ start, end }) => ({ start, end, rhythms: [] })) : describePracticeNotes(music) }
 }
 
 function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>, timed: boolean) {
@@ -80,12 +84,53 @@ function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadi
 export function mountSightReadingSheet(host: HTMLElement, rendering: Rendering, timed: boolean): SightReadingSheet {
   const { svg, groups, durations } = rendering
   host.replaceChildren(svg)
+  const follow = rendering.music.selection ? followScoreRows(svg) : undefined
+  let previousIndex = 0
   const cursor = timed ? createSightReadingCursor(groups, durations) : undefined
   return {
-    update: progress => updateFeedback(groups, 0, progress, new Set(progress.missed), timed),
+    review: index => follow?.(groups[index]?.[0]),
+    update(progress) {
+      follow?.(groups[progress.index]?.[0])
+      const start = Math.max(0, previousIndex - 1)
+      updateFeedback(groups.slice(start, progress.index + 2), start, progress, new Set(progress.missed), timed)
+      previousIndex = progress.index
+    },
     show: (index, fraction) => cursor?.show(index, fraction),
     clear: () => cursor?.clear(),
     startup: beat => markStartupBeat(groups[0]![0]!.closest<SVGGElement>('g.measure')!, beat),
+  }
+}
+
+// A selected passage has a finite timeline. Keep the full SVG for mistake review,
+// and move a four-system window as the current attack crosses a line break.
+function followScoreRows(svg: SVGSVGElement) {
+  const systems = [...svg.querySelectorAll<SVGGElement>('g.system')]
+  const visible = SIGHT_READING_ROW_ENDS.length
+  if (systems.length <= visible) return
+  const tops = systems.map(system => {
+    const wrapper = system.parentElement as unknown as SVGGElement
+    const matrix = wrapper.transform.baseVal.consolidate()!.matrix
+    return matrix.f + matrix.d * system.getBBox().y - 4
+  })
+  const box = svg.viewBox.baseVal
+  const height = box.height
+  const windowHeight = Math.max(...tops.map((top, i) => (tops[i + visible] ?? height) - top))
+  box.height = windowHeight
+  let previous = -1
+  return (note?: SVGGElement) => {
+    const system = note?.closest<SVGGElement>('g.system')
+    if (!system) return
+    const row = systems.indexOf(system)
+    if (row === previous) return
+    previous = row
+    const y = Math.min(height - windowHeight, tops[row]!)
+    svg.style.overflow = 'visible'
+    const container = svg.parentElement!
+    const scale = Math.min(container.clientWidth / box.width, container.clientHeight / windowHeight)
+    const offset = (box.y - y) * scale
+    box.y = y
+    if (svg.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      svg.animate([{ transform: `translateY(${-offset}px)` }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-out' })
   }
 }
 

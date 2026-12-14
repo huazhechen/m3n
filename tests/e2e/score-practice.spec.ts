@@ -1,0 +1,66 @@
+import { test, expect, type Page } from './fixtures'
+
+test.describe.configure({ mode: 'parallel' })
+
+async function openPiece(page: Page) {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => {
+    const source = '{key=C}{4/4}\nN: ' + '1 2 3 4 | '.repeat(19) + '0 5 6 7 |||'
+    localStorage.setItem('m3n:local-scores', JSON.stringify([{ id: 'local-practice', source, createdAt: '2026-01-01' }]))
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ soundEnabled: false }))
+  })
+  await page.goto('/local-practice')
+  await page.getByRole('button', { name: '演奏', exact: true }).click()
+  await expect(page.getByLabel('结束小节')).toHaveValue('20')
+  await expect(page.getByText('按键发声')).toHaveCount(0)
+  await expect(page.getByText('音域')).toHaveCount(0)
+}
+
+test('practice a selected bar repeatedly and return to the reader', async ({ page }) => {
+  await openPiece(page)
+  await page.getByLabel('起始小节').selectOption('20')
+  await page.getByRole('switch', { name: '循环演奏' }).click()
+  await page.getByText('开始演奏').click()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('max', '3')
+  await expect(page.locator('.sight-reading-score g.measure')).toHaveCount(1)
+  await expect(page.locator('.sight-reading-buttons button').first()).toBeEnabled()
+  await page.keyboard.type('567')
+  await expect(page.getByText('循环演奏 · 第 2 轮')).toBeVisible()
+  await page.getByLabel('结束练习').click()
+  await page.getByLabel('返回乐谱').click()
+  await expect(page.getByLabel('演奏', { exact: true })).toBeVisible()
+})
+
+test('a long passage follows the active staff and reaches the last bar', async ({ page }) => {
+  await openPiece(page)
+  await page.getByRole('switch', { name: '口琴布局' }).click()
+  await page.getByText('开始演奏').click()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('max', '79')
+  await expect(page.locator('.sight-reading-names button').first()).toBeEnabled()
+  await page.keyboard.type('1234'.repeat(19))
+  await expect(page.getByRole('progressbar')).toHaveAttribute('value', '76')
+  await expect(page.locator('.sight-reading-current')).toBeInViewport()
+  await expect(page.locator('.sight-reading-buttons button').first()).toBeEnabled()
+  await page.keyboard.type('567')
+  await expect(page.getByText('再练一次')).toBeVisible()
+})
+
+for (const piece of [true, false]) test(`tap rhythm from ${piece ? 'a score' : 'random practice'}`, async ({ page }) => {
+  await page.clock.install()
+  await page.addInitScript(() => { Object.assign(window, { AudioContext: undefined, webkitAudioContext: undefined }) })
+  if (piece) {
+    await openPiece(page)
+    await page.getByLabel('结束小节').selectOption('1')
+  } else await page.goto('/tools/sight-reading')
+  await page.getByText('节奏专项').click()
+  await expect(page.getByText('口琴布局')).toHaveCount(0)
+  await page.getByText(piece ? '开始演奏' : '开始练习').click()
+  await expect(page.getByText(/预备拍 [123]/)).toBeVisible()
+  await page.clock.runFor(3150)
+  await expect(page.locator('.practice-pad')).toBeEnabled()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('status')).toContainText(/准确|偏晚|偏早/)
+  await page.clock.runFor(4100)
+  if (piece) await expect(page.getByText('再练一次')).toBeVisible()
+  else await expect(page.getByRole('status')).toContainText('漏拍')
+})

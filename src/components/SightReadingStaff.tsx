@@ -72,11 +72,14 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
 
   useEffect(() => { mounted.current?.update(progress) }, [progress, rendered])
   useEffect(() => {
-    if (reviewNoteIndex !== undefined) return reviewSightReadingNote(groups, reviewNoteIndex)
+    if (reviewNoteIndex !== undefined) {
+      mounted.current?.review?.(reviewNoteIndex)
+      return reviewSightReadingNote(groups, reviewNoteIndex)
+    }
   }, [groups, reviewNoteIndex])
 
   return <div ref={viewport} className="sight-reading-paper-viewport"><div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
-    <div ref={paper} className="sight-reading-score" role="img" aria-label={next ? '无限练习谱' : '八小节练习谱'} />
+    <div ref={paper} className="sight-reading-score" role="img" aria-label={round.selection ? '乐曲练习谱' : next ? '无限练习谱' : '八小节练习谱'} />
     {failed
       ? <div className={rendered ? 'sight-reading-paper-status sight-reading-stream-error' : 'sight-reading-paper-status'}>
         <span role="alert">{rendered ? '后续谱面加载失败。' : '谱面加载失败。'}<br />{failed}</span>

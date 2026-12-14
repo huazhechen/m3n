@@ -1,5 +1,5 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeM3N, formatScoreDiagnostic } from '@m3n/notation'
 import { ScoreRenderer } from '../components/ScoreRenderer'
 import { downloadScorePng } from '../lib/score-png'
@@ -15,6 +15,8 @@ import { ScoreControlIcon } from '../components/ScoreControlIcon'
 import { ScoreNavigation } from '../components/ScoreNavigation'
 import { attachScoreKeyboard } from '../lib/score-reader-keyboard'
 
+const Practice = lazy(() => import('./SightReadingPage').then(module => ({ default: module.SightReadingPage })))
+
 export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'scores' | 'works' }) {
   const { slug } = useParams()
   useEffect(() => {
@@ -23,6 +25,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   }, [])
   const navigate = useNavigate()
   const [immersive, setImmersive] = useState(false)
+  const [practising, setPractising] = useState(false)
   const readerRef = useRef<HTMLElement>(null)
   const [works, setWorks] = useState<typeof presetScores>([])
   const basePath = collection === 'works' ? '/works' : ''
@@ -70,7 +73,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   const previousScore = scoreIndex > 0 ? orderedScores[scoreIndex - 1] : undefined
   const nextScore = scoreIndex >= 0 ? orderedScores[scoreIndex + 1] : undefined
   useEffect(() => {
-    if (status !== 'ready' || !readerRef.current) return
+    if (practising || status !== 'ready' || !readerRef.current) return
     const changeScore = (direction: 'previous' | 'next') => {
       const destination = direction === 'previous' ? previousScore : nextScore
       if (destination) void navigate(`${basePath}/${destination.slug}`)
@@ -78,7 +81,7 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
     const stopSwipe = attachScoreSwipe(readerRef.current, changeScore)
     const stopKeyboard = attachScoreKeyboard(readerRef.current, changeScore)
     return () => { stopSwipe(); stopKeyboard() }
-  }, [status, basePath, previousScore, nextScore, navigate])
+  }, [practising, status, basePath, previousScore, nextScore, navigate])
 
   const toggleImmersive = () => {
     const paper = readerRef.current?.querySelector('.score-paper')
@@ -98,11 +101,15 @@ export function ScoreReaderPage({ collection = 'scores' }: { collection?: 'score
   if (status === 'missing' && collection === 'scores') return <Navigate to="/" replace />
   if (status !== 'ready' || !analysis) return <main className="score-reader-page"><TopNav /><ScoreLoadStatus {...navProps} status={status === 'ready' ? 'missing' : status} progress={progress} error={error} onRetry={retry} /></main>
 
+  if (practising) return <Suspense fallback={<p role="status">正在准备演奏…</p>}>
+    <Practice key={slug} piece={{ score: analysis.score, transpose: displaySettings?.transpose ?? 0 }} onBack={() => setPractising(false)} />
+  </Suspense>
   return (
     <main className="score-reader-page" ref={readerRef} data-reader-immersive={immersive || undefined}>
-      <ScoreNavigation immersive={immersive} leadingActions={
+      <ScoreNavigation immersive={immersive} leadingActions={<>
+        <button type="button" className="action-button" aria-label="演奏" title="演奏" onClick={() => setPractising(true)}><NavActionIcon action="sightReading" /><span className="nav-action-label">演奏</span></button>
         <button type="button" className="action-button reader-export-button" aria-label="导出 PNG" title="导出 PNG" aria-busy={exporting} disabled={exporting} onClick={() => void exportPng()}><NavActionIcon action={exporting ? 'loading' : 'download'} /><span className="nav-action-label">{exporting ? '导出中…' : '导出'}</span></button>
-      }>{readingControls => <section className="score-reader" aria-label={`${analysis.score.title || score?.title || 'Shared'} 乐谱`}>
+      </>}>{readingControls => <section className="score-reader" aria-label={`${analysis.score.title || score?.title || 'Shared'} 乐谱`}>
         <div className="reader-corner-controls"><button type="button" className="reader-immersion-toggle" aria-label={immersive ? '退出沉浸浏览' : '沉浸浏览'} title={immersive ? '退出沉浸浏览' : '沉浸浏览'} aria-pressed={immersive} onClick={toggleImmersive}><ScoreControlIcon name={immersive ? 'exitImmersion' : 'immersion'} /></button></div>
         <ScoreRenderer
           key={`${collection}:${slug}`}

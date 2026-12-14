@@ -21,9 +21,9 @@ export type SightReadingHarmonica = {
 }
 
 export function sightReadingAnswerLabel(answer: SightReadingAnswer, labelMode: SightReadingLabelMode) {
-  if (labelMode === 'degree') return String(answer.degree)
+  if (labelMode === 'degree') return (answer.accidental ?? '') + answer.degree
   if (labelMode === 'pitch') return answer.name
-  if (labelMode === 'movable-solfege') return solfege[answer.degree - 1]!
+  if (labelMode === 'movable-solfege') return (answer.accidental ?? '') + solfege[answer.degree - 1]!
   return solfege['CDEFGAB'.indexOf(answer.name[0]!)] + answer.name.slice(1)
 }
 
