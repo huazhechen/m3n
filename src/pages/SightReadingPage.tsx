@@ -91,7 +91,7 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
     const more = continuous ? generate : undefined
     let music: SightReadingRound
     try {
-      music = piece ? scoreExercise(piece, range[0]!, range[1]!) : generate()
+      music = piece ? scoreExercise(piece, range[0]!, range[1]!, rhythm) : generate()
     } catch (error) {
       setProblem(error instanceof Error ? error.message : '无法准备所选小节')
       return
@@ -835,7 +835,7 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     <p role="status">{status === 'error' ? '声音加载失败，请重试' : status === 'loading' ? '正在准备声音…'
       : finished ? (matches ? '答对了' : '答错了') + ' · 正确答案 ' + question.notes.map(note => note.degree).join(' ')
       : playing ? '先听主音，再听题目音' : '请按顺序选择音级'}</p>
-    {finished && !matches && sequence.includes(0) && <small style={{ textAlign: 'center' }}>对照播放 · 你的答案 → 正确答案</small>}
+    <small className="ear-comparison">{finished && !matches && sequence.includes(0) && '对照播放 · 你的答案 → 正确答案'}</small>
     <div className="ear-answer">{question.notes.map((note, i) => <span key={i}
       data-correct={finished ? note.degree === answers[i] : undefined}>{answers[i] ?? '·'}</span>)}</div>
     <div className="sight-reading-names" role="group" aria-label="音级">
@@ -845,7 +845,7 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     <div className="sight-reading-settings-actions">
       <button type="button" disabled={playing} onClick={() => replay(true)}>主音</button>
       <button type="button" disabled={playing && status !== 'error'} onClick={() => replay(false)}>{status === 'error' ? '重试' : '重听'}</button>
-      {finished && <button type="button" className="sight-reading-primary" onClick={next}>下一题</button>}
+      <button type="button" className="sight-reading-primary" disabled={!finished} onClick={next}>下一题</button>
     </div>
   </div>
 }

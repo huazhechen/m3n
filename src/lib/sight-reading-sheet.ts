@@ -32,14 +32,20 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   const [svg] = render(false)
   if (!svg) throw new Error('练习谱为空')
   const engraved = new Map([...svg.querySelectorAll<SVGGElement>(music.meter ? 'g.note[id], g.rest[id]' : 'g.note[id], g.chord[id]')].map(note => [note.id, note]))
-  const performance = compileScorePerformance(score)
+  const performance = music.selection?.performance ?? compileScorePerformance(score)
+  if (music.selection && performance.notes.some(note => note.pitch === 0)) {
+    for (const rest of svg.querySelectorAll<SVGGElement>('g.rest[id]')) engraved.set(rest.id, rest)
+    svg.querySelectorAll<SVGGElement>('g.multi-rest').forEach((rest, i) => {
+      rest.id = 'multi-' + i
+      engraved.set(rest.id, rest)
+    })
+  }
   const { elements } = performance
   const notes = music.meter ? [
     ...performance.notes,
     ...elements.filter(element => engraved.get(element.xmlId)?.matches('g.rest'))
       .map(({ start, end }) => ({ start, end, pitch: 0, velocity: 0, channel: 0 })),
-  ].sort((a, b) => a.start - b.start) : music.selection ? performance.notes.filter((note, i, all) => note.start !== all[i - 1]?.start)
-    .map((note, i, attacks) => ({ ...note, pitch: music.answers[i]!.midi, end: attacks[i + 1]?.start ?? performance.beats })) : performance.notes
+  ].sort((a, b) => a.start - b.start) : performance.notes
   if (notes.length !== music.answers.length) throw new Error('练习音符数与答案数不符')
   const attackIndexes = new Map(notes.map((note, index) => [note.start, index]))
   const groups: NoteGroups = notes.map(() => [])
@@ -80,7 +86,7 @@ function showTiming(note: SVGGElement, timing: Timing) {
   const previous = lights.get(note)
   if (previous && (previous.dataset.timing === timing || timing === '漏拍')) return
   const system = note.closest<SVGGElement>('g.system')
-  const head = note.querySelector<SVGGraphicsElement>('.notehead [data-m3n-glyph], .rest-symbol [data-m3n-glyph]')
+  const head = note.querySelector<SVGGraphicsElement>('.notehead [data-m3n-glyph], .rest-symbol [data-m3n-glyph], .multi-rest > path')
   const matrix = system?.getCTM()
   const glyph = head?.getCTM()
   if (!system || !head || !matrix || !glyph) return
@@ -189,16 +195,16 @@ function followScoreRows(svg: SVGSVGElement) {
 }
 
 export function reviewSightReadingNote(groups: NoteGroups, index: number, className = 'sight-reading-review-ring') {
-  const head = groups[index]?.[0]?.querySelector<SVGGElement>('.notehead')
-  const glyph = head?.querySelector<SVGGElement>('[data-m3n-glyph]')
+  const head = groups[index]?.[0]?.querySelector<SVGGElement>('.notehead, .rest-symbol, .multi-rest > path')
+  const glyph = head?.matches('path') ? head : head?.querySelector<SVGGElement>('[data-m3n-glyph]')
   if (!head || !glyph) return
   const headMatrix = head.getCTM()
   const glyphMatrix = glyph.getCTM()
   if (!headMatrix || !glyphMatrix) return
   const { x, width } = head.getBBox()
   // The glyph origin is at the pitch. Its font bounds also include ascenders and descenders.
-  const y = headMatrix.inverse().multiply(glyphMatrix).f
-  const heads = [...head.closest('g.system')!.querySelectorAll<SVGGElement>('g.note[id] > .notehead')]
+  const y = head === glyph ? head.getBBox().y + head.getBBox().height / 2 : headMatrix.inverse().multiply(glyphMatrix).f
+  const heads = [...head.closest('g.system')!.querySelectorAll<SVGGElement>('g.note[id] > .notehead, g.rest[id] > .rest-symbol, .multi-rest > path')]
   const position = heads.indexOf(head)
   const center = headMatrix.a * (x + width / 2) + headMatrix.e
   let radius = width * .85
@@ -221,7 +227,8 @@ export function reviewSightReadingNote(groups: NoteGroups, index: number, classN
   ring.setAttribute('cy', String(y))
   ring.setAttribute('rx', String(radius))
   ring.setAttribute('ry', String(width * .75))
-  head.prepend(ring)
+  if (head === glyph) head.before(ring)
+  else head.prepend(ring)
   return () => ring.remove()
 }
 

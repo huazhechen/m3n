@@ -1,5 +1,5 @@
 import type { Meter } from './ear-exercise'
-import type { ScoreDocument } from '@m3n/notation'
+import type { ScoreDocument, ScorePerformance } from '@m3n/notation'
 import type { TimedPracticeObserver } from './sight-reading-history'
 import { m3nPitch, type PerformanceNote } from '@m3n/notation'
 import { harmonicaLayout } from './harmonica-scales'
@@ -50,7 +50,7 @@ export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
 }
 
 export type SightReadingAnswer = { degree: number; accidental?: string; midi: number; name: string; octave: number; movableOctave: number }
-export type SightReadingRound = { meter?: Meter; source: string; answers: SightReadingAnswer[]; selection?: { document: ScoreDocument; transpose: number; key: SightReadingSettings['key']; from: number; to: number } }
+export type SightReadingRound = { meter?: Meter; source: string; answers: SightReadingAnswer[]; selection?: { document: ScoreDocument; performance: ScorePerformance; transpose: number; key: SightReadingSettings['key']; from: number; to: number } }
 export type SightReadingProgress = {
   index: number
   errors: number

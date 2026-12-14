@@ -1,4 +1,4 @@
-import { compileScorePerformance, type ScoreDocument } from '@m3n/notation'
+import { compileScorePerformance, type PerformanceNote, type ScoreDocument } from '@m3n/notation'
 import { harmonicaLayout } from './harmonica-scales'
 import { currentKeyIndex, isMinorKey } from './transpose-key'
 import { SIGHT_READING_KEYS, type SightReadingAnswer, type SightReadingRound, type SightReadingSettings } from './sight-reading'
@@ -33,7 +33,7 @@ export function scoreHarmonica(answers: SightReadingAnswer[], key: string) {
 
 // Practise the written melody once. Navigation outside the selection, accompaniment,
 // lyrics and ornaments must not introduce additional attacks.
-export function scoreExercise({ score, transpose }: PracticeScore, from: number, to: number): SightReadingRound {
+export function scoreExercise({ score, transpose }: PracticeScore, from: number, to: number, rhythm = false): SightReadingRound {
   const selected = practiceMeasures(score).slice(from - 1, to)
   if (!selected.length) throw new Error('请选择有效的小节范围')
   const first = selected[0]!.events[0] ?? selected[0]!.multiRestState
@@ -56,14 +56,49 @@ export function scoreExercise({ score, transpose }: PracticeScore, from: number,
     meterCount: first?.meterCount ?? score.meterCount, meterUnit: first?.meterUnit ?? score.meterUnit,
     parts: new Map([['score', { melody, bass: [] }]]) }
   const performance = compileScorePerformance(document)
-  const attacks = new Map<number, number>()
+  const attacks = new Map<number, PerformanceNote>()
   for (const note of performance.notes) {
     const pitch = note.channel === 9 ? 60 : note.pitch + transpose
-    attacks.set(note.start, Math.max(attacks.get(note.start) ?? 0, pitch))
+    if ((attacks.get(note.start)?.pitch ?? -1) < pitch) attacks.set(note.start, { ...note, pitch })
+  }
+  if (rhythm) {
+    // The selection has a single voice. Walk its written slots in performance order
+    // so that a tied continuation never gets mistaken for a rest.
+    const elements = performance.elements
+    performance.elements = []
+    let slot = 0
+    let cursor = 0
+    let multi = 0
+    for (const measure of melody) {
+      if (measure.multiRest) {
+        // A compressed rest has no playback element. Keep its single printed symbol.
+        const state = measure.multiRestState ?? document
+        const end = cursor + measure.multiRest * state.meterCount * 4 / state.meterUnit
+        performance.elements.push({ start: cursor, end, xmlId: 'multi-' + multi++, rendition: 1, voice: 'score:melody' })
+        attacks.set(cursor, { start: cursor, end, pitch: 0, velocity: 0, channel: 0 })
+        cursor = end
+      }
+      for (const event of measure.events) {
+        const count = event.kind === 'tuplet' ? event.pitches.length : 1
+        for (let i = 0; i < count; i++) {
+          const element = elements[slot++]!
+          performance.elements.push(element)
+          const { start, end } = element
+          cursor = end
+          if (event.kind === 'rest' || (event.kind === 'tuplet' && event.pitches[i] === '0')) {
+            attacks.set(start, { start, end, pitch: 0, velocity: 0, channel: 0 })
+          }
+        }
+      }
+    }
   }
   if (!attacks.size) throw new Error('所选小节只有休止，请调整范围')
-  const answers = [...attacks.values()].map(midi => scoreAnswer(midi, practiceKey))
-  return { source: '', answers, selection: { document, transpose, key: practiceKey, from, to } }
+  performance.notes = [...attacks.values()].sort((a, b) => a.start - b.start)
+  const answers = performance.notes.map((note, i) => {
+    note.end = performance.notes[i + 1]?.start ?? performance.beats
+    return scoreAnswer(note.pitch, practiceKey)
+  })
+  return { source: '', answers, selection: { document, performance, transpose, key: practiceKey, from, to } }
 }
 
 export function rhythmTempo(tempo: SightReadingSettings['tempo']) {

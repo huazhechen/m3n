@@ -13,6 +13,20 @@ describe('score practice', () => {
     expect(compileScorePerformance(round.selection!.document).notes.map(note => note.start)).toEqual([1, 3])
     expect(() => scoreExercise({ score, transpose: 0 }, 3, 3)).toThrow('休止')
   })
+  it('scores each written rest once and accepts an early pickup after silence', () => {
+    const score = parseM3NDocument('{4/4} 0 5~ 5 0 | 0 1 2 0 | {rest=2} |||')
+    const round = scoreExercise({ score, transpose: 2 }, 1, 3, true)
+    expect(round.answers.map(answer => answer.midi)).toEqual([0, 69, 0, 0, 62, 64, 0, 0])
+    const { notes } = round.selection!.performance
+    expect(notes.map(note => note.end)).toEqual([1, 3, 4, 5, 6, 7, 8, 16])
+    const clock = startTimedSightReading(notes, 60, 0, false, true, undefined, true)
+    expect(clock.tap(200).timing).toBe('误拍')
+    expect(clock.tap(450).errors).toBe(1)
+    expect(clock.tap(930).timing).toBe('稍早')
+    expect(clock.tap(4950)).toMatchObject({ acceptedNext: true, errors: 1 })
+    clock.tap(6000)
+    expect(clock.advance(16000)).toMatchObject({ missed: [0], finishedAt: 16000 })
+  })
   it('keeps all pitch classes playable outside the standard harmonica register', () => {
     const score = parseM3NDocument('{4/4} 1d 2d 3d 4d |||')
     const { answers } = scoreExercise({ score, transpose: 0 }, 1, 1)

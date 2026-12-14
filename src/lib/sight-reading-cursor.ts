@@ -10,7 +10,7 @@ export function createSightReadingCursor(groups: readonly SVGGElement[][], durat
   for (const measure of measures) {
     const bounds = measureHighlightBounds(measure)!
     const staff = measure.querySelector<SVGGraphicsElement>('.staff-line')!.getBBox()
-    for (const head of measure.querySelectorAll<SVGGElement>('g.note[id] > .notehead, g.rest[id] > .rest-symbol')) {
+    for (const head of measure.querySelectorAll<SVGGElement>('g.note[id] > .notehead, g.rest[id] > .rest-symbol, g.multi-rest[id] > path')) {
       const left = onsetLeft(head, measure)
       for (let note = head.parentElement; note?.matches('g.note[id], g.rest[id]'); note = note.parentElement) {
         starts.set(note, { measure, left, end: staff.x + staff.width, y: bounds.y, height: bounds.height })
