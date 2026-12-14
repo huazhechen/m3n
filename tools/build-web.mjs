@@ -2,11 +2,10 @@ import { build } from 'vite'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { restoreWebHistory } from './asset-history.mjs'
+import { previousDeployment, restoreWebHistory } from './asset-history.mjs'
 import { retentionMs, publishWeb } from './publish-web.mjs'
 
-const previousDeployUrl = process.env.M3N_PREVIOUS_DEPLOY_URL
-  ?? (process.env.CF_PAGES === '1' ? 'https://score.cheesefans.com/' : undefined)
+const previousDeployUrl = previousDeployment(process.env)
 const { values } = parseArgs({ options: { outDir: { type: 'string' }, base: { type: 'string' } } })
 if (values.outDir) {
   await build({ ...(values.base ? { base: values.base } : {}), build: { outDir: values.outDir, reportCompressedSize: false } })

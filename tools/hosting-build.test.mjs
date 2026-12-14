@@ -100,7 +100,15 @@ test('publication retains retired dependencies for 72 hours and resets retiremen
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-import { restoreWebHistory, historyFile } from './asset-history.mjs'
+import { previousDeployment, restoreWebHistory, historyFile } from './asset-history.mjs'
+
+test('both Cloudflare builders restore production assets while local builds remain offline', () => {
+  assert.equal(previousDeployment({}), undefined)
+  for (const env of [{ CF_PAGES: '1' }, { WORKERS_CI: '1' }]) {
+    assert.equal(previousDeployment(env), 'https://score.cheesefans.com/')
+    assert.equal(previousDeployment({ ...env, M3N_PREVIOUS_DEPLOY_URL: 'https://example.test/' }), 'https://example.test/')
+  }
+})
 
 test('fresh Pages builds restore and expire history without keeping dist in Git', async () => {
   const root = await mkdtemp(join(tmpdir(), 'm3n-pages-history-'))

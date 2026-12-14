@@ -31,6 +31,12 @@ journalctl -u codesh-sites-sync.service -n 30 --no-pager
 
 生产构建使用 Vite 默认的按需分包：HTML 只加载应用入口，页面、谱源、播放和导出代码按需加载。所有资源按内容哈希命名，相同内容复用同一 URL，不追加随机版本后缀。
 
+## 启动失败恢复
+
+入口 HTML 自带独立的启动提示和错误处理。入口模块加载或执行失败、首个路由模块导入失败，或 20 秒仍未挂载时，页面保留原路径、查询参数和锚点，附加临时参数 `_m3n_retry` 自动重新请求一次 HTML。再次失败显示错误详情和「重新加载」，不依赖应用脚本、外部样式或浏览器存储。禁用 JavaScript 时提示使用系统浏览器或启用脚本。
+
+应用挂载成功后移除提示、超时计时器、监听器及临时参数。启动后的页面切换和编辑过程不会触发这项自动刷新。已缓存旧版 HTML 的客户端需要先获取新版 HTML 才能使用新提示。
+
 ## Service Worker 升级清理
 
 全站离线缓存已关闭，页面不再注册 Service Worker。固定地址 `sw.js` 长期保留为升级清理入口，供浏览器更新任何旧版本的 Worker。它立即激活并接管已有标签页，使后续请求恢复走网络，然后删除同一部署路径下全部 `m3n-offline:<scope>:` 缓存并注销自身。缓存删除失败仍执行注销。清理按缓存所有权和部署路径匹配，覆盖所有历史构建，适用于根路径和 `/score/` 等子路径。
@@ -51,9 +57,9 @@ Cloudflare 根域名部署保留 SPA 页面回退，但 `/assets/*` 必须先经
 
 本地连续构建应保存 **`dist/` 和 `dist.asset-history.json`**；全新CI检出使用下述线上资源清单恢复机制，或从构建制品恢复这两者。发布工具必须上传保留下来的整个 `dist/`。已有旧资源但缺失记录时，从首次观察到退役开始计时，避免提前删除。`--outDir` 用于隔离验证，不合并历史版本。72小时是源站可用期，浏览器和CDN已有的immutable副本可能缓存更久；超过期限的旧页面仍可能需要刷新。勿在每次发布时全站清空CDN缓存。
 
-## Cloudflare Pages 关联 Git 自动发布
+## Cloudflare Pages 与 Workers Builds 关联 Git 自动发布
 
-不将 `dist/` 提交到 Git。Pages构建环境（`CF_PAGES=1`）默认从代码中固定的 `https://score.cheesefans.com/` 恢复上一版资源，无需配置环境变量。保持构建命令 `npm run build`、输出目录 `dist`，根域部署不设置 `/score/` 专用环境参数。
+不将 `dist/` 提交到 Git。Pages（`CF_PAGES=1`）和 Workers Builds（`WORKERS_CI=1`）默认从代码中固定的 `https://score.cheesefans.com/` 恢复上一版资源，无需配置环境变量。保持构建命令 `npm run build`、输出目录 `dist`，根域部署不设置 `/score/` 专用环境参数。
 
 需要更换恢复地址时可设置 `M3N_PREVIOUS_DEPLOY_URL` 覆盖默认值，必须填写稳定的已发布站点地址，不能填写本次构建的临时预览URL。本地构建默认只使用本地资源；显式设置该变量也可验证线上恢复。
 

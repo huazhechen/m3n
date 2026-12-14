@@ -10,8 +10,78 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="description" content="浏览曲库，查看简谱或五线谱，实时播放、移调与导出图片；配合音阶和节拍器练琴。" />
     <title>谱间</title>
+    <style>
+      #startup { margin: 18vh auto 0; max-width: 25rem; padding: 24px; color: #163f45; font: 16px/1.6 system-ui, sans-serif; }
+      #startup h1 { font-size: 1.25rem; }
+      #startup button { padding: 10px 20px; border: 0; border-radius: 8px; background: #176e6e; color: white; font: inherit; }
+      #startup details { margin-top: 16px; color: #4e6660; overflow-wrap: anywhere; }
+    </style>
+    <script>
+      // Keep this independent of module loading, application CSS and browser storage.
+      (function () {
+        var url = new URL(location.href)
+        var marker = '_m3n_retry'
+        var retried = url.searchParams.has(marker)
+        var done = false
+        var timer = setTimeout(function () { fail('等待页面启动超时。') }, 20000)
+        function reload() {
+          url.searchParams.set(marker, String(Date.now()))
+          location.replace(url.href)
+        }
+        function fail(reason) {
+          if (done) return
+          done = true
+          clearTimeout(timer)
+          if (!retried) { reload(); return }
+          function show() {
+            var panel = document.getElementById('startup')
+            if (!panel) return
+            document.getElementById('startup-title').textContent = '谱间暂时无法打开'
+            document.getElementById('startup-reason').textContent = reason
+            document.getElementById('startup-reload').onclick = reload
+            document.getElementById('startup-help').hidden = false
+          }
+          if (document.readyState === 'loading' && !document.getElementById('startup')) {
+            document.addEventListener('DOMContentLoaded', show)
+          } else show()
+        }
+        function onError(event) {
+          var node = event.target
+          if (node && node.tagName === 'SCRIPT' && node.type === 'module') {
+            fail('启动脚本加载失败：' + node.src)
+          } else if (node === window && event.filename && event.filename.indexOf(location.origin + '/') === 0) {
+            fail(event.message || '启动脚本执行失败。')
+          }
+        }
+        function onStartupError(event) { fail(event.detail) }
+        window.addEventListener('error', onError, true)
+        window.addEventListener('m3n:startup-error', onStartupError)
+        window.addEventListener('m3n:ready', function ready() {
+          done = true
+          clearTimeout(timer)
+          window.removeEventListener('error', onError, true)
+          window.removeEventListener('m3n:startup-error', onStartupError)
+          window.removeEventListener('m3n:ready', ready)
+          var panel = document.getElementById('startup')
+          if (panel) panel.remove()
+          if (retried) {
+            url.searchParams.delete(marker)
+            history.replaceState(history.state, '', url.href)
+          }
+        })
+      })()
+    </script>
   </head>
   <body>
+    <div id="startup" role="status">
+      <h1 id="startup-title">正在打开谱间…</h1>
+      <noscript>请启用 JavaScript，或在系统浏览器中打开此链接。</noscript>
+      <div id="startup-help" hidden>
+        <p>自动重试后仍未打开。请检查网络后重新加载，或用系统浏览器打开。</p>
+        <button type="button" id="startup-reload">重新加载</button>
+        <details><summary>错误详情</summary><p id="startup-reason"></p></details>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

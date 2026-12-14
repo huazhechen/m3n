@@ -5,6 +5,11 @@ import { dirname, join } from 'node:path'
 export const historyFile = 'asset-history.json'
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
+export function previousDeployment(env) {
+  return env.M3N_PREVIOUS_DEPLOY_URL ??
+    (env.CF_PAGES === '1' || env.WORKERS_CI === '1' ? 'https://score.cheesefans.com/' : undefined)
+}
+
 export async function restoreWebHistory(destination, previousUrl, { now = Date.now(), retentionMs, staging, fetchImpl = fetch } = {}) {
   const base = new URL(previousUrl.endsWith('/') ? previousUrl : previousUrl + '/')
   if (!['https:', 'http:'].includes(base.protocol)) throw new Error('Previous deployment URL must use HTTP(S).')

@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useLayoutEffect } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import { ResourceLoadingHost } from './components/ResourceLoadingDialog'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
@@ -20,6 +20,7 @@ function RouteLoading({ page }: { page: PageHeader }) {
 export default function App() {
   const { pathname } = useLocation()
   const page = routePageHeader(pathname)
+  useLayoutEffect(() => { window.dispatchEvent(new Event('m3n:ready')) }, [])
   return (
     <AppErrorBoundary>
       <ResourceLoadingHost />

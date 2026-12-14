@@ -31,12 +31,12 @@ export const routes = [
 ]
 
 export function routePageHeader(pathname: string): PageHeader {
-  return matchRoutes(routes, pathname)?.at(-1)?.route.header ?? 'library'
+  const matches = matchRoutes(routes, pathname) ?? []
+  return matches[matches.length - 1]?.route.header ?? 'library'
 }
 
 export async function preloadInitialRoute({ pathname }: Pick<Location, 'pathname'>, basename: string) {
-  // Let the usual React error boundary handle failed page imports.
   const matches = matchRoutes(routes, pathname, basename) ?? []
   const pending: Promise<unknown>[] = matches.map(({ route }) => route.preload())
-  await Promise.allSettled(pending)
+  await Promise.all(pending)
 }

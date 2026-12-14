@@ -39,7 +39,8 @@ export function LibraryIndex({ groups, alphabetical }: { groups: LibraryIndexGro
       const atBottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
       const headerBottom = document.querySelector('.library-page-header')?.getBoundingClientRect().bottom ?? 100
       const headingHeight = document.querySelector('.library-group-heading')?.getBoundingClientRect().height ?? 0
-      const current = atBottom ? targets.at(-1) : targets.filter(target => target.getBoundingClientRect().top <= headerBottom + (alphabetical ? 0 : headingHeight) + 1).at(-1) ?? targets[0]
+      const passed = atBottom ? targets : targets.filter(target => target.getBoundingClientRect().top <= headerBottom + (alphabetical ? 0 : headingHeight) + 1)
+      const current = passed[passed.length - 1] ?? targets[0]
       if (current) setActive(current.id)
     }
     const onScroll = () => {

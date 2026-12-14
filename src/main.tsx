@@ -23,7 +23,7 @@ if (reader) {
       if (presetScores.some(score => score.slug === reader.params.slug)) return preparePresetScores()
     }).catch(() => {})
   }
-} else if (matches?.at(-1)?.route.path === '/') {
+} else if (matches?.[matches.length - 1]?.route.path === '/') {
   void initializeCatalog().catch(() => {})
 }
 
@@ -33,4 +33,4 @@ void pageReady.then(() => createRoot(document.getElementById('root')!).render(
       <App />
     </BrowserRouter>
   </StrictMode>,
-))
+)).catch(error => window.dispatchEvent(new CustomEvent('m3n:startup-error', { detail: String(error) })))
