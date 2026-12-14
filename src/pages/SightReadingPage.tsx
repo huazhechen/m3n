@@ -452,7 +452,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       setBeat(beat)
     }, () => {
       const now = performance.now()
-      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous, matchOctave, special ? undefined : recorder.timed)
+      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous, matchOctave, special ? undefined : recorder.timed, rhythm)
       if (rhythm) stopClicks.current = startPracticeClicks(clickAudio.current, tempo, now)
       sequence.current.notes = []
       cancelCue.current = undefined
@@ -628,7 +628,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       <div className="sight-reading-input" data-timed={timed && !special || undefined}>
         <div className="sight-reading-progress">
           {!continuous && <progress aria-label="已读音符" value={index} max={round.music.answers.length} />}
-          <p role="status" data-incorrect={rejected !== undefined}>
+          <p role="status" data-incorrect={rejected !== undefined || (rhythm && ['过早', '过晚', '漏拍'].includes(progress.timing ?? ''))}>
             {microphoneFailed ? microphone.status === 'unavailable' ? '此浏览器或页面无法使用麦克风。' : '无法使用麦克风，请检查权限或连接。' : message}
           </p>
         </div>

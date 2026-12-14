@@ -57,7 +57,7 @@ export type SightReadingProgress = {
   rejected?: number
   accepted?: boolean
   acceptedNext?: boolean
-  timing?: string
+  timing?: '过早' | '稍早' | '精准' | '稍晚' | '过晚' | '漏拍'
   finishedAt?: number
 }
 
@@ -281,7 +281,7 @@ export function matchesSightReadingPitch(pitch: number, expected: number, matchO
   return matchOctave ? pitch === expected : mod(pitch, 12) === mod(expected, 12)
 }
 
-export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number, continuous = false, matchOctave = true, observer?: TimedPracticeObserver) {
+export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: number, startedAt: number, continuous = false, matchOctave = true, observer?: TimedPracticeObserver, rhythm = false) {
   const millisecondsPerBeat = 60_000 / bpm
   const earlyWindow = millisecondsPerBeat / 4
   const windows: Array<{ pitch: number; start: number; end: number }> = []
@@ -296,7 +296,20 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     endTime = windows.at(-1)!.end
   }
   append(notes, startedAt)
+  const tolerance = (note: { start: number; end: number }) =>
+    Math.min(120, earlyWindow, (note.end - note.start) * .45)
+
+  // The deadline for tapping is independent of the cursor leaving this note.
   function advance(now: number) {
+    advanceCursor(now)
+    const { index, accepted, missed, errors } = progress
+    const current = windowAt(index)
+    if (rhythm && current && !accepted && missed.at(-1) !== index && now > current.start + tolerance(current)) {
+      progress = { ...progress, missed: [...missed, index], errors: errors + 1, timing: '漏拍' }
+    }
+    return progress
+  }
+  function advanceCursor(now: number) {
     let { index, accepted } = progress
     const current = windowAt(index)
     if (!current || now < current.end) return progress
@@ -304,11 +317,11 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     let errors = progress.errors
     do {
       observer?.complete(index, windowAt(index)!.end)
-      if (!accepted) { missed.push(index); errors++ }
+      if (!accepted && missed.at(-1) !== index) { missed.push(index); errors++ }
       index++
       accepted = index === progress.index + 1 ? progress.acceptedNext : undefined
     } while (windowAt(index) && now >= windowAt(index)!.end)
-    progress = { index, missed, errors, accepted, timing: errors > progress.errors ? '漏拍' : undefined,
+    progress = { index, missed, errors, accepted, timing: accepted ? progress.timing : errors > progress.errors ? '漏拍' : undefined,
       finishedAt: !continuous && !windowAt(index) ? endTime : undefined }
     return progress
   }
@@ -337,12 +350,13 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       const next = windowAt(progress.index + 1)
       const ahead = next && (progress.accepted || next.start - now < now - current.start)
       const target = ahead ? next : current
-      const tolerance = Math.min(120, earlyWindow, (target.end - target.start) * .45)
+      const limit = tolerance(target)
       const delta = now - target.start
-      if (Math.abs(delta) > tolerance) {
-        progress = { ...progress, timing: delta < 0 ? '偏早' : '偏晚' }
+      if (Math.abs(delta) > limit) {
+        progress = { ...progress, timing: delta < 0 ? '过早' : '过晚' }
       } else if (ahead ? !progress.acceptedNext : !progress.accepted) {
-        progress = { ...progress, timing: '准确', ...(ahead ? { acceptedNext: true } : { accepted: true }) }
+        const timing = Math.abs(delta) <= limit / 3 ? '精准' : delta < 0 ? '稍早' : '稍晚'
+        progress = { ...progress, timing, ...(ahead ? { acceptedNext: true } : { accepted: true }) }
       }
       return progress
     },
