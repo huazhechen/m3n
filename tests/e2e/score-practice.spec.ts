@@ -167,31 +167,34 @@ test('a leading rest in a score accepts silence and flags repeated taps only onc
   await expect(page.locator('[data-timing="稍早"]')).toBeVisible()
 })
 
-test('score accidentals carry both names between the corresponding natural keys', async ({ page }) => {
-  await openPiece(page, '1# 2# 5# 6#')
+test('score accidentals fill fixed honeycomb positions with both names', async ({ page }) => {
+  await openPiece(page, '1# 2# 4# 5#/ 6#/')
   await page.getByLabel('起始小节').selectOption('20')
   await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByText('开始演奏').click()
   const keys = page.locator('.sight-reading-names button')
   await expect(keys.first()).toBeEnabled()
-  await expect(keys).toHaveText(['1', '2', '3', '4', '5', '6', '7', '1♯2♭', '2♯3♭', '5♯6♭', '6♯7♭'])
+  await expect(keys).toHaveText(['1', '2', '3', '4', '5', '6', '7', '1♯2♭', '2♯3♭', '4♯5♭', '5♯6♭', '6♯7♭'])
   const boxes = await keys.evaluateAll(buttons => buttons.map(button => {
     const { x, y, width, height } = button.getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2, width }
   }))
-  for (const [i, degree] of [1, 2, 5, 6].entries()) {
+  for (const [i, degree] of [1, 2, 4, 5, 6].entries()) {
     const natural = boxes[degree - 1]!
     const sharp = boxes[7 + i]!
-    expect(sharp.width).toBeCloseTo(natural.width, 0)
+    expect(sharp.width).toBeLessThan(natural.width)
     expect(sharp.x).toBeCloseTo((natural.x + boxes[degree]!.x) / 2, 0)
-    expect(sharp.y).toBeLessThan(natural.y)
-    expect(natural.y).toBeCloseTo(boxes[0]!.y, 1)
+    if (degree < 3) expect(sharp.y).toBeGreaterThan(natural.y)
+    else expect(sharp.y).toBeLessThan(natural.y)
   }
+  const bounds = await page.locator('.sight-reading-names').boundingBox()
   await keys.nth(7).click()
+  expect(await page.locator('.sight-reading-names').boundingBox()).toEqual(bounds)
   await expect(keys.nth(7)).toHaveAttribute('data-feedback', 'correct')
   await page.keyboard.press('Shift+Digit2')
   await keys.nth(9).click()
   await keys.nth(10).click()
+  await keys.nth(11).click()
   await expect(page.getByText('再练一次')).toBeVisible()
 })
 
@@ -224,4 +227,30 @@ test('enharmonic spellings share one key including the natural third', async ({ 
   await third.click()
   await sharp.click()
   await expect(page.getByText('再练一次')).toBeVisible()
+})
+
+for (const mode of ['reading', 'ear']) test(`${mode} uses the same two-row half-offset keyboard`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => {
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ soundEnabled: false, buttonLayout: 'sequential' }))
+  })
+  await page.goto('/tools/sight-reading' + (mode === 'ear' ? '?mode=ear' : ''))
+  await page.getByText('开始练习', { exact: true }).click()
+  const keyboard = page.locator('.sight-reading-names')
+  await expect(keyboard.locator('button')).toHaveText(['1', '2', '3', '4', '5', '6', '7'])
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport)
+    const boxes = await keyboard.locator('button').evaluateAll(buttons => buttons.map(button => {
+      const { x, y, width, height } = button.getBoundingClientRect()
+      return { x: x + width / 2, y: y + height / 2 }
+    }))
+    const step = boxes[1]!.x - boxes[0]!.x
+    for (let i = 0; i < 7; i++) {
+      expect(boxes[i]!.y).toBeCloseTo(boxes[i < 3 ? 0 : 3]!.y, 1)
+    }
+    expect(boxes[3]!.x - boxes[2]!.x).toBeCloseTo(step / 2, 1)
+    expect(boxes[3]!.y).toBeGreaterThan(boxes[2]!.y)
+    await expect(keyboard).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
 })

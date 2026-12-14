@@ -471,18 +471,15 @@ test('combines both layouts with independent degree, letter and solfege display'
     const gap = await degrees.evaluate(group => {
       const buttons = group.querySelectorAll('button')
       const first = buttons[0]!.getBoundingClientRect()
-      const third = buttons[2]!.getBoundingClientRect()
-      const hit = document.elementFromPoint((first.right + third.left) / 2, first.top + first.height / 2)
-      return { width: third.left - first.right, button: hit?.closest('button') !== null }
+      const second = buttons[1]!.getBoundingClientRect()
+      const hit = document.elementFromPoint((first.right + second.left) / 2, first.top + first.height / 2)
+      return { width: second.left - first.right, button: Boolean(hit?.closest('button')) }
     })
     expect(gap.width).toBeGreaterThanOrEqual(3)
     expect(gap.button).toBe(false)
-    expect(positions[0]!.y).toBeCloseTo(positions[2]!.y, 1)
-    expect(positions[0]!.y).toBeCloseTo(positions[6]!.y, 1)
-    expect(positions[1]!.y).toBeGreaterThan(positions[0]!.y)
-    expect(positions[1]!.y).toBeCloseTo(positions[5]!.y, 1)
-    expect(positions[1]!.x).toBeCloseTo((positions[0]!.x + positions[2]!.x) / 2, 1)
-    expect(positions[1]!.y - positions[0]!.y).toBeCloseTo((positions[0]!.height + 4) * .75, 1)
+    for (let i = 0; i < 7; i++) expect(positions[i]!.y).toBeCloseTo(positions[i < 3 ? 0 : 3]!.y, 1)
+    expect(positions[3]!.x - positions[2]!.x).toBeCloseTo((positions[1]!.x - positions[0]!.x) / 2, 1)
+    expect(positions[3]!.y - positions[0]!.y).toBeCloseTo((positions[0]!.height + 4) * .75, 1)
   }
   await page.setViewportSize({ width: 320, height: 480 })
   const round = generateSightReadingRound(DEFAULT_SIGHT_READING_SETTINGS, () => .5)

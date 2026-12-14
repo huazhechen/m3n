@@ -1,6 +1,7 @@
 import { earLevels, earPitch, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
 import { scoreScale, scoreAnswer, practiceMeasures, scoreExercise, scoreHarmonica, rhythmTempo, type PracticeScore } from '../lib/score-practice'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { PracticeKeyboard } from '../components/PracticeKeyboard'
 import { SightReadingHistory } from '../components/SightReadingHistory'
 import { SightReadingRecorder, type NoteDetail, type PracticeInput, type PracticeNote } from '../lib/sight-reading-history'
 import { historyStores } from '../lib/sight-reading-history-storage'
@@ -399,7 +400,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const sequential = buttonLayout === 'sequential'
   const keys = useMemo(() => {
     const labels = sightReadingSequentialLabels(labelMode)
-    const natural = labels.map((label, i) => ({ label, position: selection ? scoreScale[i]! : i, column: 2 * i + 1, upper: false, alias: '' }))
+    const natural = labels.map((label, i) => ({ label, position: selection ? scoreScale[i]! : i, pitchClass: scoreScale[i]!, accidental: false, alias: '' }))
     if (!selection || !sequential || rhythm) return natural
     const used = new Set<number>()
     const root = fixed ? 0 : keyPitchClass(selection.key)
@@ -412,9 +413,9 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       const degree = fixed ? 'CDEFGAB'.indexOf(answer.name[0]!) : answer.degree - 1
       if (sign) base.alias = labels[degree]! + sign
     }
-    const extras = natural.flatMap(({ label, position, column }, i) =>
+    const extras = natural.flatMap(({ label, position }, i) =>
       used.has(position + 1) && scoreScale[i + 1] === position + 2
-        ? [{ label: label + '♯', alias: labels[i + 1]! + '♭', position: position + 1, column: column + 1, upper: true }]
+        ? [{ label: label + '♯', alias: labels[i + 1]! + '♭', position: position + 1, pitchClass: position + 1, accidental: true }]
         : [])
     return [...natural, ...extras]
   }, [labelMode, selection, sequential, rhythm, fixed, round.music])
@@ -754,15 +755,8 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
             {audioStatus === 'loading' ? '正在准备按键声音…' : '按键声音暂不可用，可点击按键重试。'}
           </p>}
           {sequential
-            ? <div className={selection ? 'sight-reading-names score-keys' : 'sight-reading-names'} role="group" aria-label="顺序按键">
-              {keys.map(({ label, position, upper, column, alias }) => <button key={position} type="button"
-                data-upper={upper || undefined} aria-label={alias ? label + ' / ' + alias : undefined}
-                style={selection ? { gridColumn: column + ' / span 2' } : undefined} disabled={locked || index >= available}
-                data-feedback={buttonFeedback?.position === position ? buttonFeedback.correct ? 'correct' : 'incorrect' : undefined}
-                onClick={() => submitName(position)}>
-                <span>{label}</span>{alias && <small>{alias}</small>}
-              </button>)}
-            </div>
+            ? <PracticeKeyboard keys={keys} label="顺序按键" disabled={locked || index >= available}
+                feedback={buttonFeedback} onAnswer={submitName} />
             : <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked || index >= available}
               onAnswer={answer => submit(answer.midi, performance.now(), 'button', { hole: answer.hole, breath: answer.breath, pressed: answer.pressed })} />}
           <p className="sight-reading-shortcuts">{selection ? (fixed ? '字母键 A–G · Shift 升半音' : '数字键 1–7 · Shift 升半音') : fixed
@@ -890,10 +884,8 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     <small className="ear-comparison">{finished && !matches && sequence.includes(0) && '对照播放 · 你的答案 → 正确答案'}</small>
     <div className="ear-answer">{question.notes.map((note, i) => <span key={i}
       data-correct={finished ? note.degree === answers[i] : undefined}>{answers[i] ?? '·'}</span>)}</div>
-    <div className="sight-reading-names" role="group" aria-label="音级">
-      {[1, 2, 3, 4, 5, 6, 7].map(degree => <button type="button" key={degree} disabled={locked}
-        onClick={() => submit(degree)}><span>{degree}</span></button>)}
-    </div>
+    <PracticeKeyboard label="音级" disabled={locked} onAnswer={submit}
+      keys={scoreScale.map((pitchClass, i) => ({ position: i + 1, pitchClass, label: String(i + 1) }))} />
     <div className="sight-reading-settings-actions">
       <button type="button" disabled={playing} onClick={() => replay(true)}>主音</button>
       <button type="button" disabled={playing && status !== 'error'} onClick={() => replay(false)}>{status === 'error' ? '重试' : '重听'}</button>
