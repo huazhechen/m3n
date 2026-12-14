@@ -90,6 +90,23 @@ describe('sight-reading practice history', () => {
     expect(curve.reduce((sum, point) => sum + point.totals.notes, 0)).toBe(130_000)
     expect(historyCurve(history, { ...EMPTY_FILTER, input: 'keyboard' }, true).at(-1)!.to).toBe(260)
   })
+  it('groups long ear trends without losing questions or averaging percentages', () => {
+    const history = emptyHistory()
+    history.rows = Array.from({ length: 41 }, (_, i) => {
+      const item = row(i)
+      item.notes[0]!.first = i % 3 !== 0
+      item.notes[0]!.durationMs = 500 + i
+      return item
+    })
+    const points = historyCurve(history, EMPTY_FILTER, true, 16)
+    expect(points).toHaveLength(16)
+    for (const point of points) {
+      const notes = history.rows.slice(point.from, point.to).flatMap(item => item.notes)
+      expect(point.totals).toMatchObject({ notes: notes.length, first: notes.filter(note => note.first).length,
+        durationMs: notes.reduce((sum, note) => sum + note.durationMs!, 0) })
+    }
+    expect(historyCurve(history)).toHaveLength(41)
+  })
   it('groups only key, range and rhythm, ignoring presentation and input settings', () => {
     const base: SightReadingPreferences = { ...preferences, settings: { ...preferences.settings, rhythms: ['eighth', 'dotted'] } }
     const changes: SightReadingPreferences[] = [

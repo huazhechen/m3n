@@ -169,3 +169,53 @@ test('merges concurrent tabs and keeps a failed save available for retry', async
   await page.reload()
   await expect(page.locator('.practice-history-totals dd').first()).toHaveText('24 音')
 })
+
+test('ear history keeps the trend readable and all degree rows above data management', async ({ page }) => {
+  await page.goto('/tools/sight-reading/history?mode=ear')
+  await expect(page.locator('.practice-history-totals')).toBeVisible()
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('m3n:sight-reading-history')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const rows = Array.from({ length: 180 }, (_, i) => {
+      const target = i % 12
+      const answer = i % 5 < 2 ? (target + Math.floor(i / 12)) % 12 : target
+      return {
+        preferences: { mode: 'ear', ear: { difficulty: '困难', length: 1 }, settings: { tempo: 'free', key: 'C' } },
+        notes: [{ input: 'button', first: target === answer, correct: target === answer, attempts: 1,
+          durationMs: 500 + i % 7 * 400, earPairs: { [target + '-' + answer]: 1 } }],
+      }
+    })
+    const tx = db.transaction('history', 'readwrite')
+    tx.objectStore('history').put({ version: 1, rows, archive: {}, points: [], archivedNotes: 0, watermarks: {}, archivedBefore: 0, days: {} }, 'ear')
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+    db.close()
+  })
+  await page.reload()
+  await page.getByRole('tab', { name: '全局' }).click()
+  const chart = page.getByRole('img', { name: /准确率与平均答题时间/ })
+  await expect(page.locator('.ear-breakdown tbody tr')).toHaveCount(12)
+  await expect(page.locator('.ear-interval')).toContainText('–180 题')
+  await chart.press('Home')
+  await expect(page.locator('.ear-interval')).toContainText('第 1–')
+  for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(viewport)
+    const bounds = await page.evaluate(() => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      return { width: document.documentElement.scrollWidth, chartHeight: rect('.practice-history-chart').height,
+        gap: rect('.practice-history-management').top - rect('.ear-breakdown').bottom }
+    })
+    expect(bounds.width).toBeLessThanOrEqual(viewport.width)
+    expect(bounds.chartHeight).toBeGreaterThanOrEqual(170)
+    expect(bounds.gap).toBeGreaterThan(0)
+  }
+  await page.getByRole('button', { name: '清空记录' }).click()
+  await expect(page.getByText('确认清空本机全部练耳记录？此操作无法撤销。')).toBeInViewport()
+  await page.getByRole('button', { name: '取消' }).click()
+  await expect(page.locator('.ear-breakdown tbody tr')).toHaveCount(12)
+})

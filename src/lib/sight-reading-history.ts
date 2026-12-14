@@ -316,7 +316,7 @@ function compactPoints(points: HistoryPoint[], limit: number = HISTORY_LIMITS.po
       contexts: mergeContexts(a.contexts, b.contexts), rowCounts })
   }
 }
-export function historyCurve(history: PracticeHistory, filter = EMPTY_FILTER, filteredAxis = false): HistoryPoint[] {
+export function historyCurve(history: PracticeHistory, filter = EMPTY_FILTER, filteredAxis = false, pointLimit: number = HISTORY_LIMITS.points): HistoryPoint[] {
   const matches = (key: string) => {
     const parts = key.split('/')
     return (!filter.configuration || coreConfiguration(parts[4] ?? '') === filter.configuration) &&
@@ -337,7 +337,7 @@ export function historyCurve(history: PracticeHistory, filter = EMPTY_FILTER, fi
     filteredCount += rows
     return [{ ...point, from, to: filteredAxis ? filteredCount : point.to, totals, contexts }]
   })
-  compactPoints(points)
+  compactPoints(points, Math.max(1, pointLimit))
   return points
 }
 

@@ -45,13 +45,15 @@ export function SightReadingHistory({ preferences }: { preferences: HistoryPrefe
   const configuration = practiceConfigurationKey(preferences)
   const summaries = useMemo(() => {
     const filter = { ...EMPTY_FILTER, configuration }
+    // Individual ear questions score either 0% or 100%. Group longer runs for a readable trend.
+    const pointLimit = mode === 'ear' ? 16 : undefined
     return {
       all: historyTotals(history, EMPTY_FILTER).all ?? emptyTotals(),
-      allPoints: historyCurve(history),
+      allPoints: historyCurve(history, EMPTY_FILTER, false, pointLimit),
       current: historyTotals(history, filter).all ?? emptyTotals(),
-      currentPoints: historyCurve(history, filter, true),
+      currentPoints: historyCurve(history, filter, true, pointLimit),
     }
-  }, [history, configuration])
+  }, [history, configuration, mode])
   const clear = async () => {
     setSaving(true)
     try {
@@ -81,7 +83,7 @@ export function SightReadingHistory({ preferences }: { preferences: HistoryPrefe
       <button type="button" role="tab" ref={initialTab} id="history-current-tab" tabIndex={scope === 'current' ? 0 : -1} aria-selected={scope === 'current'} aria-controls="history-panel" onClick={() => setScope('current')}>当前配置</button>
     </div>
     {!loading && <>
-      <HistorySummary metric={metric} title={scope === 'all' ? '全局' : '当前配置'} totals={scope === 'all' ? summaries.all : summaries.current} points={scope === 'all' ? summaries.allPoints : summaries.currentPoints}>
+      <HistorySummary key={scope} metric={metric} title={scope === 'all' ? '全局' : '当前配置'} totals={scope === 'all' ? summaries.all : summaries.current} points={scope === 'all' ? summaries.allPoints : summaries.currentPoints}>
         <p className="practice-history-muted">{scope === 'all' ? mode === 'reading' ? '全部调、音域、节奏的练习记录' : `全部${metric.name}记录` : currentLabel}</p>
       </HistorySummary>
     </>}
@@ -96,11 +98,10 @@ export function SightReadingHistory({ preferences }: { preferences: HistoryPrefe
 }
 
 function EarBreakdown({ pairs }: { pairs: NonNullable<PracticeTotals['earPairs']> }) {
-  return <>
-    <h3>音级辨认</h3>
-    <p className="practice-history-muted">按单个音统计，仅包含有逐音记录的题目。升降同音合并统计。</p>
-    <table className="ear-breakdown">
-      <thead><tr><th>音级</th><th>答对 / 总数</th><th>正确率</th><th>误听为（次数）</th></tr></thead>
+  return <section className="ear-degrees" aria-labelledby="ear-degrees-title">
+    <h3 id="ear-degrees-title">音级辨认</h3>
+    <table className="ear-breakdown" aria-labelledby="ear-degrees-title">
+      <thead><tr><th>音级</th><th>答对 / 总数</th><th>正确率</th><th>误听为 × 次数</th></tr></thead>
       <tbody>{earKeys.map(({ pitchClass, label, accidental }) => {
         const counts = earKeys.map(key => ({ ...key, count: pairs[pitchClass + '-' + key.pitchClass] ?? 0 }))
         const total = counts.reduce((sum, key) => sum + key.count, 0)
@@ -108,10 +109,15 @@ function EarBreakdown({ pairs }: { pairs: NonNullable<PracticeTotals['earPairs']
         const correct = counts[pitchClass]!.count
         const errors = counts.filter(key => key.pitchClass !== pitchClass && key.count).sort((a, b) => b.count - a.count)
         return <tr key={pitchClass}><th scope="row">{label}</th><td>{correct} / {total}</td>
-          <td>{percent(correct, total)}</td><td>{errors.map(key => key.label + ' × ' + key.count).join('、') || '—'}</td></tr>
+          <td><div className="ear-accuracy">{percent(correct, total)}
+            {total > 0 && <span aria-hidden="true"><i style={{ width: percent(correct, total) }} /></span>}
+          </div></td>
+          <td>{errors.length ? <div className="ear-errors">{errors.map(key =>
+            <span key={key.pitchClass}>{key.label} × {key.count}</span>)}</div> : '—'}</td></tr>
       })}</tbody>
     </table>
-  </>
+    <p className="practice-history-muted">仅统计有逐音记录的题目，升降同音合并计算。</p>
+  </section>
 }
 
 function HistorySummary({ metric, title, totals, points, children }: {
@@ -120,6 +126,7 @@ function HistorySummary({ metric, title, totals, points, children }: {
   const [pointIndex, setPointIndex] = useState(-1)
   const index = Math.min(pointIndex < 0 ? points.length - 1 : pointIndex, points.length - 1)
   const current = points[index]
+  const ear = metric === metrics.ear
   return <section id="history-panel" className="practice-history-section" role="tabpanel" aria-label={title} aria-labelledby={title === '全局' ? 'history-all-tab' : 'history-current-tab'}>
     {children}
     <dl className="practice-history-totals">
@@ -128,9 +135,14 @@ function HistorySummary({ metric, title, totals, points, children }: {
       <div><dt>{metric.label}</dt><dd>{formatMetric(metric, totals)} <small>{metric.unit}</small></dd></div>
     </dl>
     {points.length ? <>
+      {ear && <h3>练习趋势</h3>}
       <div className="practice-history-legend"><span>━ 准确率（左轴）</span><span>┄ {metric.label}（右轴 · {metric.unit}）</span></div>
       <HistoryChart metric={metric} points={points} selected={index} onSelect={setPointIndex} title={title} />
-      {current && <p className="practice-history-muted" role="status">第 {current.from + 1}–{current.to} {metric.axis} · 准确率 {percent(current.totals.first, current.totals.notes)} · {metric.label} {formatMetric(metric, current.totals)} {metric.unit}</p>}
+      {current && (ear ? <p className="ear-interval" role="status">
+        <span>第 {current.from + 1}{current.to > current.from + 1 && '–' + current.to} 题</span>
+        <span>准确率 {percent(current.totals.first, current.totals.notes)}</span>
+        <span>平均 {formatMetric(metric, current.totals)} 秒</span>
+      </p> : <p className="practice-history-muted" role="status">第 {current.from + 1}–{current.to} {metric.axis} · 准确率 {percent(current.totals.first, current.totals.notes)} · {metric.label} {formatMetric(metric, current.totals)} {metric.unit}</p>)}
     </> : <p className="practice-history-muted">{title === '全局' ? '尚无练习记录。' : '此配置下尚无练习记录。'}</p>}
     {metric === metrics.ear && totals.earPairs && <EarBreakdown pairs={totals.earPairs} />}
   </section>

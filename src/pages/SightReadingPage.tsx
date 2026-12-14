@@ -150,7 +150,7 @@ export function SightReadingPage({ piece, title, onBack }: { piece?: PracticeSco
 
   const exitButton = round && roundExit && <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button>
   const Container = piece ? 'section' : 'main'
-  const content = <Container className="sight-reading-page" ref={page}>
+  const content = <Container className="sight-reading-page" data-ear-history={historyOpen && ear || undefined} ref={page}>
     {piece ? <header className="performance-header">
       <h1 id="performance-title">{title} · 演奏</h1>
       {exitButton}
