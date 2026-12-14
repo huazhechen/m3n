@@ -2,9 +2,9 @@ import { practiceMeasures, scoreExercise, scoreHarmonica, rhythmTempo, type Prac
 import { useLocation, useNavigate } from 'react-router-dom'
 import { SightReadingHistory } from '../components/SightReadingHistory'
 import { SightReadingRecorder, type NoteDetail, type PracticeInput, type PracticeNote } from '../lib/sight-reading-history'
-import { practiceHistoryStatus, readPracticeHistory, savePracticeRow, subscribePracticeHistory } from '../lib/sight-reading-history-storage'
+import { historyStores } from '../lib/sight-reading-history-storage'
 import { SIGHT_READING_MINIMUM_LEVEL } from '../lib/sight-reading-pitch'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { PerformanceNote } from '@m3n/notation'
 import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
 import { KeySelectionDialog } from '../components/KeySelectionDialog'
@@ -41,7 +41,12 @@ type RoundResult = ReturnType<typeof scoreSightReading> & {
 }
 
 export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onBack?: () => void } = {}) {
-  const [mode, setMode] = useState<'reading' | 'rhythm' | 'ear'>('reading')
+  const location = useLocation()
+  const requestedMode = new URLSearchParams(location.search).get('mode')
+  const [selectedMode, setMode] = useState<'reading' | 'rhythm' | 'ear'>(requestedMode === 'rhythm' || (!piece && requestedMode === 'ear') ? requestedMode : 'reading')
+  const historyOpen = location.pathname.endsWith('/history')
+  const mode = historyOpen ? (requestedMode === 'rhythm' || requestedMode === 'ear' ? requestedMode : 'reading') : selectedMode
+  const modeQuery = mode === 'reading' ? '' : '?mode=' + mode
   const rhythm = mode === 'rhythm'
   const ear = mode === 'ear'
   const [listening, setListening] = useState(false)
@@ -51,16 +56,23 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
   const [problem, setProblem] = useState('')
   const [preferences, setPreferences] = useState(readSightReadingPreferences)
   const { settings, labelMode, buttonLayout } = preferences
-  const [tapTempo, setTapTempo] = useState(() => rhythmTempo(settings.tempo))
+  const [tapTempo, setTapTempo] = useState(() => {
+    try {
+      const saved = SIGHT_READING_TEMPOS.find(value => value === Number(localStorage.getItem('m3n:rhythm-tempo')))
+      if (saved) return rhythmTempo(saved)
+    } catch { /* Storage is optional. */ }
+    return rhythmTempo(settings.tempo)
+  })
   const microphone = !rhythm && preferences.microphone
   const soundEnabled = !rhythm && preferences.soundEnabled
   const [round, setRound] = useState<Round>()
-  const historyOpen = useLocation().pathname.endsWith('/history')
   const navigate = useNavigate()
   const audio = useNotePlayback('synth')
   const input = useSightReadingMicrophone()
   const page = useRef<HTMLElement>(null)
-  useEffect(() => { void readPracticeHistory() }, [])
+  useEffect(() => {
+    if (!historyOpen && !piece) void historyStores[mode].readPracticeHistory()
+  }, [historyOpen, mode, piece])
   const startRound = (number: number) => {
     if (ear) {
       audio.prepare()
@@ -110,13 +122,16 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
   }, [])
 
   return <main className="sight-reading-page" ref={page}>
-    <TopNav actions={historyOpen ? <button type="button" className="action-button" aria-label="返回练习" title="返回练习" onClick={() => navigate('/tools/sight-reading')}><NavActionIcon action="back" /></button> : listening ? <button type="button" className="action-button" aria-label="结束练习" onClick={exitRound}><NavActionIcon action="back" /></button> : round && roundExit ? <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button>
+    <TopNav actions={historyOpen ? <button type="button" className="action-button" aria-label="返回练习" title="返回练习" onClick={() => navigate('/tools/sight-reading' + modeQuery)}><NavActionIcon action="back" /></button> : listening ? <button type="button" className="action-button" aria-label="结束练习" onClick={exitRound}><NavActionIcon action="back" /></button> : round && roundExit ? <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button>
       : onBack ? <button type="button" className="action-button" aria-label="返回乐谱" title="返回乐谱" onClick={onBack}><NavActionIcon action="back" /></button> : undefined} />
     <section className={`sight-reading${round ? ' sight-reading-session' : ''}${historyOpen ? ' sight-reading-history-container' : ''}`} aria-label="五线谱视奏">
-      {historyOpen ? <SightReadingHistory preferences={preferences} /> : listening
+      {historyOpen ? <SightReadingHistory key={mode} preferences={{ ...preferences, mode, settings: rhythm ? { ...settings, tempo: tapTempo } : settings }} /> : listening
         ? <EarPractice preferences={preferences} audio={audio} />
         : !round
-        ? <ReadingSettings rhythm={rhythm} ear={ear} onMode={setMode} tapTempo={tapTempo} onTapTempo={setTapTempo}
+        ? <ReadingSettings rhythm={rhythm} ear={ear} onMode={setMode} tapTempo={tapTempo} onTapTempo={tempo => {
+            setTapTempo(tempo)
+            try { localStorage.setItem('m3n:rhythm-tempo', String(tempo)) } catch { /* Storage is optional. */ }
+          }}
           selection={piece && <>
             {['起始小节', '结束小节'].map((label, i) => <ReadingSettingField key={label} label={label}>
               <select value={range[i]} onChange={event => {
@@ -129,7 +144,7 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
             </ReadingSettingField>)}
             <ReadingToggle label="循环演奏" checked={loop} onChange={setLoop} />
           </>} problem={problem} preferences={preferences} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
-          onHistory={() => navigate('/tools/sight-reading/history')} onStart={() => startRound(1)} />
+          onHistory={() => navigate('/tools/sight-reading/history' + modeQuery)} onStart={() => startRound(1)} />
         : <ReadingRound key={round.number} round={round} settings={settings} tapTempo={tapTempo} labelMode={labelMode} buttonLayout={buttonLayout}
           preferences={preferences} playNote={soundEnabled ? audio.play : () => {}} audioStatus={soundEnabled ? audio.status : undefined} microphone={microphone ? input : undefined}
           onNext={() => startRound(round.number + 1)} onSettings={exitRound} onExitAction={setRoundExit}
@@ -213,7 +228,7 @@ function ReadingSettings({ preferences, onChange, onStart, onHistory, selection,
     {!ear && <ReadingTempo minimum={rhythm ? 10 : 0} tempo={rhythm ? tapTempo : settings.tempo}
       onChange={tempo => rhythm ? onTapTempo(rhythmTempo(tempo)) : changeSettings({ tempo })} />}
     <div className="sight-reading-settings-actions"><button className="sight-reading-primary" type="submit">{selection ? '开始演奏' : '开始练习'}</button>
-      {!selection && !rhythm && !ear && <button type="button" className="sight-reading-history-link" onClick={onHistory}>练习记录</button>}</div>
+      {!selection && <button type="button" className="sight-reading-history-link" onClick={onHistory}>练习记录</button>}</div>
   </form>
 }
 
@@ -319,7 +334,9 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const special = Boolean(selection || rhythm)
   const clickAudio = useRef<AudioContext | undefined>(undefined)
   const stopClicks = useRef<(() => void) | undefined>(undefined)
-  const [recorder] = useState(() => new SightReadingRecorder(preferences, row => { if (!special) void savePracticeRow(row) }))
+  const mode = rhythm ? 'rhythm' : 'reading'
+  const { practiceHistoryStatus, subscribePracticeHistory, savePracticeRow } = historyStores[mode]
+  const [recorder] = useState(() => new SightReadingRecorder({ ...preferences, settings, mode }, row => { void savePracticeRow(row) }))
   const [saveStatus, setSaveStatus] = useState(practiceHistoryStatus)
   useEffect(() => subscribePracticeHistory(() => setSaveStatus(practiceHistoryStatus())), [])
   const continuous = Boolean(round.more)
@@ -417,7 +434,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   }, [timed])
 
   const appendNotes = useCallback((notes: readonly PerformanceNote[], answers: SightReadingAnswer[], details: NoteDetail[], ends: number[]) => {
-    if (!special) recorder.append(answers, details, ends)
+    if (!selection) recorder.append(answers, details, ends)
     if (!document.hidden) recorder.resume(performance.now())
     const current = sequence.current
     if (clock.current) {
@@ -430,7 +447,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
     }
     current.answers.push(...answers)
     setAvailable(current.offset + current.answers.length)
-  }, [recorder, special, timed])
+  }, [recorder, selection, timed])
 
   const discardNotes = useCallback((before: number) => {
     const current = sequence.current
@@ -452,14 +469,14 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       setBeat(beat)
     }, () => {
       const now = performance.now()
-      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous, matchOctave, special ? undefined : recorder.timed, rhythm)
+      clock.current = startTimedSightReading(sequence.current.notes, tempo, now, continuous, matchOctave, selection ? undefined : recorder.timed, rhythm)
       if (rhythm) stopClicks.current = startPracticeClicks(clickAudio.current, tempo, now)
       sequence.current.notes = []
       cancelCue.current = undefined
       setCounting(false)
       setStartedAt(now)
     })
-  }, [ready, inputReady, tempo, rhythm, continuous, matchOctave, special, recorder])
+  }, [ready, inputReady, tempo, rhythm, continuous, matchOctave, selection, recorder])
 
   const autoStart = selection && (!rhythm || (loop && round.number > 1))
   useEffect(() => {
@@ -559,7 +576,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
     if (!alreadyAccepted || (early !== undefined && correct)) setButtonFeedback({ position, correct })
   }, [fixed, selection, settings, submit, targetForInput])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if ((locked && !waitingForTap) || microphone) return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
@@ -734,18 +751,34 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const [count, setCount] = useState(0)
   const [correct, setCorrect] = useState(0)
   const [playing, setPlaying] = useState(true)
+  const [recorder] = useState(() => new SightReadingRecorder({
+    ...preferences, mode: 'ear', settings: { ...settings, tempo: 'free' }, microphone: false, continuous: false,
+  }, row => { void historyStores.ear.savePracticeRow(row) }))
+  const since = useRef(0)
+  const elapsed = useRef(0)
   const [replay, setReplay] = useState(0)
   const { play, status } = audio
   useEffect(() => {
     if (status || !playing) return
     play(tonic.midi)
     const second = window.setTimeout(() => play(target.midi), 650)
-    const done = window.setTimeout(() => setPlaying(false), 950)
+    const done = window.setTimeout(() => { since.current = performance.now(); setPlaying(false) }, 950)
     return () => { window.clearTimeout(second); window.clearTimeout(done) }
   }, [playing, replay, status, play, target, tonic])
   const locked = playing || answer !== undefined || Boolean(status)
+  useEffect(() => {
+    if (locked) return
+    const visibility = () => {
+      const now = performance.now()
+      if (document.hidden) elapsed.current += now - since.current
+      else since.current = now
+    }
+    document.addEventListener('visibilitychange', visibility)
+    return () => document.removeEventListener('visibilitychange', visibility)
+  }, [locked])
   const submit = (midi: number) => {
     if (locked) return
+    recorder.answerEar(target, midi, Math.max(1, elapsed.current + performance.now() - since.current))
     setAnswer(midi)
     setCount(count + 1)
     if (matchesSightReadingPitch(midi, target.midi, !sequential)) setCorrect(correct + 1)
@@ -753,6 +786,7 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const next = () => {
     const choices = pool.filter(item => item.midi !== target.midi)
     setTarget(choices[Math.floor(Math.random() * choices.length)]!)
+    elapsed.current = 0
     setAnswer(undefined)
     setPlaying(true)
   }
@@ -768,6 +802,7 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     </div> : <HarmonicaAnswers {...chart} labelMode={labelMode} disabled={locked} onAnswer={note => submit(note.midi)} />}
     <div className="sight-reading-settings-actions">
       <button type="button" disabled={playing && status !== 'error'} onClick={() => {
+        if (!playing && answer === undefined) elapsed.current += performance.now() - since.current
         audio.prepare()
         setPlaying(true)
         setReplay(value => value + 1)

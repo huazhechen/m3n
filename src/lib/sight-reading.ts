@@ -305,6 +305,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     const { index, accepted, missed, errors } = progress
     const current = windowAt(index)
     if (rhythm && current && !accepted && missed.at(-1) !== index && now > current.start + tolerance(current)) {
+      observer?.complete(index, current.start + tolerance(current))
       progress = { ...progress, missed: [...missed, index], errors: errors + 1, timing: '漏拍' }
     }
     return progress
@@ -316,7 +317,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     const missed = [...progress.missed]
     let errors = progress.errors
     do {
-      observer?.complete(index, windowAt(index)!.end)
+      if (missed.at(-1) !== index) observer?.complete(index, windowAt(index)!.end)
       if (!accepted && missed.at(-1) !== index) { missed.push(index); errors++ }
       index++
       accepted = index === progress.index + 1 ? progress.acceptedNext : undefined
@@ -355,6 +356,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       if (Math.abs(delta) > limit) {
         progress = { ...progress, timing: delta < 0 ? '过早' : '过晚' }
       } else if (ahead ? !progress.acceptedNext : !progress.accepted) {
+        observer?.attempt(progress.index + Number(Boolean(ahead)), target.pitch, now, target.start, true)
         const timing = Math.abs(delta) <= limit / 3 ? '精准' : delta < 0 ? '稍早' : '稍晚'
         progress = { ...progress, timing, ...(ahead ? { acceptedNext: true } : { accepted: true }) }
       }

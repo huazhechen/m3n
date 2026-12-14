@@ -33,7 +33,7 @@ export type PracticeRow = {
   endedAt: number
   complete: boolean
   continuous: boolean
-  preferences: SightReadingPreferences
+  preferences: HistoryPreferences
   notes: PracticeNote[]
 }
 // Fixed histograms keep lifetime statistics bounded. Recent detail supplies exact quantiles.
@@ -136,7 +136,11 @@ export function describePracticeNotes(music: SightReadingRound): NoteDetail[] {
   return details
 }
 // Only musical difficulty defines the statistics group.
-export function practiceConfigurationKey(p: SightReadingPreferences) {
+export type PracticeMode = 'reading' | 'rhythm' | 'ear'
+export type HistoryPreferences = SightReadingPreferences & { mode?: PracticeMode }
+export function practiceConfigurationKey(p: HistoryPreferences) {
+  if (p.mode === 'ear') return ['ear', p.settings.key, p.settings.lastHole].join('_')
+  if (p.mode === 'rhythm') return ['rhythm', p.settings.tempo, [...p.settings.rhythms].sort().join('-') || 'quarter'].join('_')
   return [p.settings.key, p.settings.lastHole, [...p.settings.rhythms].sort().join('-') || 'quarter'].join('_')
 }
 function coreConfiguration(key: string) { return key.split('_').slice(0, 3).join('_') }
@@ -344,15 +348,23 @@ export class SightReadingRecorder {
   private started = false
   private pausedAt?: number
   private input: PracticeInput
-  private preferences: SightReadingPreferences
+  private preferences: HistoryPreferences
   savedRows = 0
   practiced = 0
   private streak = 0
   private save: (row: PracticeRow) => void
-  constructor(preferences: SightReadingPreferences, save: (row: PracticeRow) => void) {
+  constructor(preferences: HistoryPreferences, save: (row: PracticeRow) => void) {
     this.save = save
-    this.preferences = JSON.parse(JSON.stringify(preferences)) as SightReadingPreferences
+    this.preferences = JSON.parse(JSON.stringify(preferences)) as HistoryPreferences
     this.input = preferences.microphone ? 'harmonica' : 'button'
+  }
+  answerEar(target: SightReadingAnswer, pitch: number, durationMs: number) {
+    const index = this.nextIndex
+    this.append([target], [{ start: 0, end: 0, rhythms: [] }], [1])
+    this.attempt(index, pitch, durationMs, 0)
+    const pending = this.find(index)!
+    pending.note.durationMs = durationMs
+    this.complete(index, durationMs)
   }
   append(answers: SightReadingAnswer[], details: NoteDetail[], ends: number[]) {
     let start = 0

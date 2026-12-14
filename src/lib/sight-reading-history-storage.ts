@@ -2,117 +2,127 @@ import { clearIncompatiblePracticeArchive, emptyHistory, HISTORY_LIMITS, insertP
 
 const DATABASE = 'm3n:sight-reading-history'
 const STORE = 'history'
-let memory = emptyHistory()
-let database: Promise<IDBDatabase> | undefined
-let queue: Promise<unknown> = Promise.resolve()
-const listeners = new Set<() => void>()
-let error = ''
-function changed() { for (const listener of listeners) listener() }
-export function subscribePracticeHistory(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } }
-export function practiceHistoryStatus() { return error }
-function openDatabase(): Promise<IDBDatabase> {
-  database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    if (!globalThis.indexedDB) { reject(new Error('IndexedDB unavailable')); return }
-    const request = indexedDB.open(DATABASE, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onsuccess = () => {
-      const db = request.result
-      db.onversionchange = () => { db.close(); database = undefined }
-      resolve(db)
-    }
-    request.onerror = () => reject(request.error)
-    request.onblocked = () => reject(new Error('Database upgrade blocked'))
-  }).catch(cause => { database = undefined; throw cause })
-  return database
-}
-async function transaction(update?: (history: PracticeHistory) => PracticeHistory): Promise<PracticeHistory> {
-  const db = await openDatabase()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, update ? 'readwrite' : 'readonly')
-    const store = tx.objectStore(STORE)
-    const get = store.get('state')
-    let result: PracticeHistory
-    get.onsuccess = () => {
-      try {
-        result = get.result ?? emptyHistory()
-        if (update) { result = update(result); store.put(result, 'state') }
-      } catch (cause) { tx.abort(); reject(cause) }
-    }
-    tx.oncomplete = () => resolve(result)
-    tx.onabort = () => reject(tx.error ?? new Error('History transaction aborted'))
-    tx.onerror = () => reject(tx.error)
-  })
-}
-// Failed rows remain available for an explicit retry. The same bounded history
-// model also caps in-memory detail during a storage outage.
-let unsaved = emptyHistory()
-let storedSnapshot = ''
-export function savePracticeRow(row: PracticeRow): Promise<void> {
-  const operation = queue.then(async () => {
-    try {
-      insertPracticeRow(unsaved, row)
-      if (unsaved.archivedNotes) throw new Error('Unsaved history requires backup')
-      const pending = [...unsaved.rows]
-      memory = await transaction(history => {
-        clearIncompatiblePracticeArchive(history)
-        for (const value of pending) insertPracticeRow(history, value)
-        return history
-      })
-      storedSnapshot = JSON.stringify(memory)
-      unsaved.rows = []
-      error = unsaved.archivedNotes ? '暂存记录已达到明细上限，请重试保存。' : ''
-    } catch {
-      try { insertPracticeRow(memory, row) } catch { /* Keep the bounded snapshot available for export. */ }
-      error = '练习记录暂存于本次页面，本地保存失败。请重试保存。'
-    }
-    changed()
-  })
-  queue = operation
-  return operation
-}
-export async function readPracticeHistory(): Promise<PracticeHistory> {
-  await queue
-  if (unsaved.archivedNotes) return memory
-  try {
-    const stored = await transaction(clearIncompatiblePracticeArchive)
-    storedSnapshot = JSON.stringify(stored)
-    for (const row of unsaved.rows) insertPracticeRow(stored, row)
-    memory = stored
-    if (!unsaved.rows.length && !unsaved.archivedNotes) error = ''
-  } catch { error = '无法读取本地记录，本次练习仍可继续，恢复存储后可重试保存。' }
-  return memory
-}
-export async function retryPracticeHistory(): Promise<void> {
-  await queue
-  const pending = unsaved
-  if (pending.archivedNotes) {
-    try {
-      memory = await transaction(stored => {
-        if (JSON.stringify(stored) !== (storedSnapshot || JSON.stringify(emptyHistory()))) throw new Error('Concurrent history changes require backup')
-        return memory
-      })
-      unsaved = emptyHistory()
-      storedSnapshot = JSON.stringify(memory)
-      error = ''
-    } catch { error = '暂存记录尚未保存，请恢复本地存储后重试。' }
-    changed()
-    return
+function createHistoryStore(key: string) {
+  let memory = emptyHistory()
+  let database: Promise<IDBDatabase> | undefined
+  let queue: Promise<unknown> = Promise.resolve()
+  const listeners = new Set<() => void>()
+  let error = ''
+  function changed() { for (const listener of listeners) listener() }
+  function subscribePracticeHistory(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } }
+  function practiceHistoryStatus() { return error }
+  function openDatabase(): Promise<IDBDatabase> {
+    database ??= new Promise<IDBDatabase>((resolve, reject) => {
+      if (!globalThis.indexedDB) { reject(new Error('IndexedDB unavailable')); return }
+      const request = indexedDB.open(DATABASE, 1)
+      request.onupgradeneeded = () => request.result.createObjectStore(STORE)
+      request.onsuccess = () => {
+        const db = request.result
+        db.onversionchange = () => { db.close(); database = undefined }
+        resolve(db)
+      }
+      request.onerror = () => reject(request.error)
+      request.onblocked = () => reject(new Error('Database upgrade blocked'))
+    }).catch(cause => { database = undefined; throw cause })
+    return database
   }
-  for (const row of [...pending.rows]) await savePracticeRow(row)
-  await readPracticeHistory()
-  changed()
-}
-export function replacePracticeHistory(history: PracticeHistory): Promise<void> {
-  const operation = queue.then(async () => {
-    await transaction(() => history)
-    memory = history
-    storedSnapshot = JSON.stringify(history)
-    unsaved = emptyHistory()
-    error = ''
+  async function transaction(update?: (history: PracticeHistory) => PracticeHistory): Promise<PracticeHistory> {
+    const db = await openDatabase()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, update ? 'readwrite' : 'readonly')
+      const store = tx.objectStore(STORE)
+      const get = store.get(key)
+      let result: PracticeHistory
+      get.onsuccess = () => {
+        try {
+          result = get.result ?? emptyHistory()
+          if (update) { result = update(result); store.put(result, key) }
+        } catch (cause) { tx.abort(); reject(cause) }
+      }
+      tx.oncomplete = () => resolve(result)
+      tx.onabort = () => reject(tx.error ?? new Error('History transaction aborted'))
+      tx.onerror = () => reject(tx.error)
+    })
+  }
+  // Failed rows remain available for an explicit retry. The same bounded history
+  // model also caps in-memory detail during a storage outage.
+  let unsaved = emptyHistory()
+  let storedSnapshot = ''
+  function savePracticeRow(row: PracticeRow): Promise<void> {
+    const operation = queue.then(async () => {
+      try {
+        insertPracticeRow(unsaved, row)
+        if (unsaved.archivedNotes) throw new Error('Unsaved history requires backup')
+        const pending = [...unsaved.rows]
+        memory = await transaction(history => {
+          clearIncompatiblePracticeArchive(history)
+          for (const value of pending) insertPracticeRow(history, value)
+          return history
+        })
+        storedSnapshot = JSON.stringify(memory)
+        unsaved.rows = []
+        error = unsaved.archivedNotes ? '暂存记录已达到明细上限，请重试保存。' : ''
+      } catch {
+        try { insertPracticeRow(memory, row) } catch { /* Keep the bounded snapshot available for export. */ }
+        error = '练习记录暂存于本次页面，本地保存失败。请重试保存。'
+      }
+      changed()
+    })
+    queue = operation
+    return operation
+  }
+  async function readPracticeHistory(): Promise<PracticeHistory> {
+    await queue
+    if (unsaved.archivedNotes) return memory
+    try {
+      const stored = await transaction(clearIncompatiblePracticeArchive)
+      storedSnapshot = JSON.stringify(stored)
+      for (const row of unsaved.rows) insertPracticeRow(stored, row)
+      memory = stored
+      if (!unsaved.rows.length && !unsaved.archivedNotes) error = ''
+    } catch { error = '无法读取本地记录，本次练习仍可继续，恢复存储后可重试保存。' }
+    return memory
+  }
+  async function retryPracticeHistory(): Promise<void> {
+    await queue
+    const pending = unsaved
+    if (pending.archivedNotes) {
+      try {
+        memory = await transaction(stored => {
+          if (JSON.stringify(stored) !== (storedSnapshot || JSON.stringify(emptyHistory()))) throw new Error('Concurrent history changes require backup')
+          return memory
+        })
+        unsaved = emptyHistory()
+        storedSnapshot = JSON.stringify(memory)
+        error = ''
+      } catch { error = '暂存记录尚未保存，请恢复本地存储后重试。' }
+      changed()
+      return
+    }
+    for (const row of [...pending.rows]) await savePracticeRow(row)
+    await readPracticeHistory()
     changed()
-  })
-  queue = operation.catch(() => {})
-  return operation
+  }
+  function replacePracticeHistory(history: PracticeHistory): Promise<void> {
+    const operation = queue.then(async () => {
+      await transaction(() => history)
+      memory = history
+      storedSnapshot = JSON.stringify(history)
+      unsaved = emptyHistory()
+      error = ''
+      changed()
+    })
+    queue = operation.catch(() => {})
+    return operation
+  }
+
+  return { subscribePracticeHistory, practiceHistoryStatus, savePracticeRow, readPracticeHistory, retryPracticeHistory, replacePracticeHistory }
+}
+
+export const historyStores = {
+  reading: createHistoryStore('state'),
+  rhythm: createHistoryStore('rhythm'),
+  ear: createHistoryStore('ear'),
 }
 
 function object(value: unknown): value is Record<string, unknown> {

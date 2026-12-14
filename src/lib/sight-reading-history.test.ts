@@ -261,3 +261,34 @@ describe('sight-reading practice history', () => {
   })
 
 })
+
+it('counts misses once, averages absolute tap offsets and groups only by rhythm level and tempo', () => {
+  const history = emptyHistory()
+  const p = { ...preferences, mode: 'rhythm' as const, settings: { ...preferences.settings, tempo: 60 as const } }
+  const recorder = new SightReadingRecorder(p, row => insertPracticeRow(history, row))
+  const notes = [0, 1, 2].map(start => ({ start, end: start + 1, pitch: 60, channel: 0, velocity: 64 }))
+  recorder.append([a, a, a], notes.map(note => ({ ...note, rhythms: [] })), [2, 3])
+  recorder.start(0)
+  const clock = startTimedSightReading(notes, 60, 0, false, true, recorder.timed, true)
+  clock.tap(50)
+  clock.tap(970)
+  clock.advance(2200)
+  clock.advance(3000)
+  const configuration = practiceConfigurationKey({ ...p, settings: { ...p.settings, key: 'G', lastHole: 8 } })
+  const filter = { ...EMPTY_FILTER, configuration }
+  expect(historyTotals(history, filter).all).toMatchObject({ first: 2, notes: 3, onsetTotal: 80, onsetCount: 2, missed: 1 })
+  expect(historyCurve(history, filter, true)).toHaveLength(2)
+  expect(practiceConfigurationKey({ ...p, settings: { ...p.settings, tempo: 70 } })).not.toBe(configuration)
+})
+
+it('counts each ear answer and includes wrong answer times across layout and tempo changes', () => {
+  const history = emptyHistory()
+  const p = { ...preferences, mode: 'ear' as const }
+  const recorder = new SightReadingRecorder(p, row => insertPracticeRow(history, row))
+  recorder.answerEar(a, 72, 700)
+  recorder.answerEar(b, 60, 1300)
+  const configuration = practiceConfigurationKey({ ...p, buttonLayout: 'harmonica', settings: { ...p.settings, tempo: 80, rhythms: [] } })
+  const filter = { ...EMPTY_FILTER, configuration }
+  expect(historyTotals(history, filter).all).toMatchObject({ first: 1, notes: 2, durationMs: 2000, speedNotes: 2 })
+  expect(historyCurve(history, filter, true)).toHaveLength(2)
+})
