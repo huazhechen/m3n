@@ -34,7 +34,6 @@ test('practice a selected bar repeatedly and return to the reader', async ({ pag
 
 test('a long passage follows the active staff and reaches the last bar', async ({ page }) => {
   await openPiece(page)
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByText('开始演奏').click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('max', '79')
   await expect(page.locator('.sight-reading-names button').first()).toBeEnabled()
@@ -170,7 +169,6 @@ test('a leading rest in a score accepts silence and flags repeated taps only onc
 test('score accidentals fill fixed honeycomb positions with both names', async ({ page }) => {
   await openPiece(page, '1# 2# 4# 5#/ 6#/')
   await page.getByLabel('起始小节').selectOption('20')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByText('开始演奏').click()
   const keys = page.locator('.sight-reading-names button')
   await expect(keys.first()).toBeEnabled()
@@ -215,7 +213,6 @@ test('performance keeps the reader mounted and closes from a round with Escape',
 test('enharmonic spellings share one key including the natural third', async ({ page }) => {
   await openPiece(page, '2# 4b 3= 3b')
   await page.getByLabel('起始小节').selectOption('20')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByText('开始演奏').click()
   const keys = page.locator('.sight-reading-names button')
   await expect(keys).toHaveText(['1', '2', '34♭', '4', '5', '6', '7', '2♯3♭'])
@@ -232,7 +229,7 @@ test('enharmonic spellings share one key including the natural third', async ({ 
 for (const mode of ['reading', 'ear']) test(`${mode} uses the same two-row half-offset keyboard`, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.addInitScript(() => {
-    localStorage.setItem('m3n:sight-reading', JSON.stringify({ soundEnabled: false, buttonLayout: 'sequential' }))
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ soundEnabled: false, }))
   })
   await page.goto('/tools/sight-reading' + (mode === 'ear' ? '?mode=ear' : ''))
   await page.getByText('开始练习', { exact: true }).click()

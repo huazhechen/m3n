@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compileScorePerformance, parseM3NDocument } from '@m3n/notation'
-import { practiceMeasures, scoreExercise, scoreHarmonica } from './score-practice'
+import { practiceMeasures, scoreExercise } from './score-practice'
 import { startTimedSightReading } from './sight-reading'
 
 describe('score practice', () => {
@@ -26,12 +26,6 @@ describe('score practice', () => {
     expect(clock.tap(4950)).toMatchObject({ acceptedNext: true, errors: 1 })
     clock.tap(6000)
     expect(clock.advance(16000)).toMatchObject({ missed: [0], finishedAt: 16000 })
-  })
-  it('keeps all pitch classes playable outside the standard harmonica register', () => {
-    const score = parseM3NDocument('{4/4} 1d 2d 3d 4d |||')
-    const { answers } = scoreExercise({ score, transpose: 0 }, 1, 1)
-    const { notes } = scoreHarmonica(answers, 'C')
-    expect(new Set(notes.map(note => note.midi % 12)).size).toBe(12)
   })
   it('widens rhythm timing symmetrically and scales both thresholds for short notes', () => {
     const judge = (delta: number, duration = 1) => {

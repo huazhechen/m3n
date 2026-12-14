@@ -163,7 +163,7 @@ export function dimensions(row: PracticeRow, note: PracticeNote): Array<[string,
   const values: Array<[string, string]> = [
     ['key', preferences.settings.key], ['degree', String(target.degree)], ['register', String(target.movableOctave)],
     ['position', String(position)], ['tempo', String(preferences.settings.tempo)], ['range', String(preferences.settings.lastHole)],
-    ['layout', preferences.buttonLayout], ['octave', preferences.buttonLayout === 'harmonica' ? 'required' : 'class'],
+    ['octave', 'class'],
     ['sound', preferences.soundEnabled ? 'on' : 'off'], ...note.rhythms.map(value => ['rhythm', value] as [string, string]),
   ]
   if (interval !== undefined) values.push(['interval', String(interval)])
@@ -399,7 +399,7 @@ export class SightReadingRecorder {
     if (!pending || pending.done) return
     const note = pending.note
     note.completedAt = Date.now()
-    const match = correct ?? matchesSightReadingPitch(pitch, note.target.midi, this.preferences.buttonLayout === 'harmonica')
+    const match = correct ?? matchesSightReadingPitch(pitch, note.target.midi, false)
     note.input = this.input
     note.attempts++
     if (note.attempts === 1) {

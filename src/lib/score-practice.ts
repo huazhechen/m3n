@@ -1,5 +1,4 @@
 import { compileScorePerformance, resolveScorePitches, scoreEventIds, m3nPitch, type PerformanceNote, type ScoreDocument } from '@m3n/notation'
-import { harmonicaLayout } from './harmonica-scales'
 import { TRANSPOSE_KEYS, currentKeyIndex, isMinorKey } from './transpose-key'
 import { SIGHT_READING_KEYS, type SightReadingAnswer, type SightReadingRound, type SightReadingSettings } from './sight-reading'
 
@@ -16,19 +15,6 @@ export function scoreAnswer(midi: number, key: string): SightReadingAnswer {
   const degree = scoreScale.filter(value => value <= relative).length
   return { midi, degree, accidental: relative === scoreScale[degree - 1] ? '' : '♯',
     name: ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][midi % 12]!, octave: Math.floor(midi / 12) - 1, movableOctave: Math.floor(distance / 12) }
-}
-
-export function scoreHarmonica(answers: SightReadingAnswer[], key: string) {
-  const actions = harmonicaLayout()
-  const pitches = answers.map(answer => answer.midi)
-  const low = Math.min(...pitches)
-  const high = Math.max(...pitches)
-  const outside = low < 60 || high > Math.max(...actions.map(action => action.midi))
-  const first = outside ? 1 : actions.find(action => action.midi === low)?.hole ?? 1
-  const last = outside ? 12 : Math.max(first, actions.find(action => action.midi === high)?.hole ?? 12)
-  const holes = Array.from({ length: last - first + 1 }, (_, index) => first + index)
-  const notes = actions.filter(action => holes.includes(action.hole)).map(action => ({ ...action, answer: scoreAnswer(action.midi, key) }))
-  return { holes, notes }
 }
 
 // Practise the written melody once. Navigation outside the selection, accompaniment,

@@ -1,13 +1,13 @@
 import { expect, test } from './fixtures'
 import { compileScorePerformance, parseM3NDocument, scoreEventIds } from '@m3n/notation'
 import { createSightReadingStream, DEFAULT_SIGHT_READING_SETTINGS, generateSightReadingRound, sightReadingButtonPitches, SIGHT_READING_RHYTHMS } from '../../src/lib/sight-reading'
-import { sightReadingAnswerLabel, sightReadingHarmonica } from '../../src/lib/harmonica-sight-reading'
+import { sightReadingAnswerLabel } from '../../src/lib/sight-reading-labels'
 import type { Locator, Page } from '@playwright/test'
 
 test.describe.configure({ mode: 'parallel' })
 test.use({ hasTouch: true, isMobile: true })
 
-test('matches harmonica holes to the selected range and shows results on one screen', async ({ page }) => {
+test('uses the selected range with the unified keyboard and shows results on one screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 })
   await page.addInitScript(() => {
     Math.random = () => .5
@@ -37,7 +37,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   const start = page.getByRole('button', { name: '开始练习' })
   await expectSettingsLayout(page, start)
   const fields = page.locator('.sight-reading-field')
-  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '音域', '节奏', '无限模式', '口琴布局', '按键显示', '麦克风', '按键发声'])
+  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '音域', '节奏', '无限模式', '按键显示', '麦克风', '按键发声'])
   const range = page.getByRole('combobox', { name: '音域', exact: true })
   await expect(range).toHaveValue('4')
   expect(await range.locator('option').allTextContents()).toEqual(['C4–C5', 'C4–D5', 'C4–F5', 'C4–A5', 'C4–C6'])
@@ -73,7 +73,6 @@ test('matches harmonica holes to the selected range and shows results on one scr
     ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db', lastHole: 8, rhythms: SIGHT_READING_RHYTHMS.map(option => option.value),
   } as const
   const round = generateSightReadingRound(settings, () => .5)
-  const chart = sightReadingHarmonica(settings)
   const staff = paper.locator('svg[data-notation="staff"]')
   await expect(staff).toBeVisible()
   await expect(paper.locator('g.measure')).toHaveCount(8)
@@ -86,15 +85,9 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(engravedNotes).toHaveCount(round.answers.length + continuations.size)
   const attacks = (await engravedNotes.evaluateAll(notes => notes.map(note => note.id))).filter(id => !continuations.has(id))
   await expect(page.getByText('D♭ 调 · 1 = D♭ · C4–D♭6')).toBeVisible()
-  const diagram = page.getByRole('group', { name: '半音阶口琴孔位' })
-  const answerButton = (value: number) => diagram.locator(`button[data-degree="${value}"]`).first()
-  const holeNumbers = diagram.locator('.sight-reading-holes')
-  await expect(holeNumbers).toHaveText(chart.holes.join(''))
-  await expect(diagram.getByText(/^(按吹|吹|吸|按吸)$/)).toHaveCount(0)
-  await expect(page.getByRole('group', { name: '相对调号' })).toHaveCount(0)
-  const holePositions = await holeNumbers.locator('span').evaluateAll(holes => holes.map(hole => hole.getBoundingClientRect().x))
-  expect(holePositions[5]! - holePositions[4]!).toBeCloseTo(holePositions[1]! - holePositions[0]!, 1)
-  await expect(diagram.locator('button[data-midi="62"]')).toHaveCount(0)
+  const diagram = page.getByRole('group', { name: '顺序按键' })
+  const answerButton = (value: number) => diagram.getByRole('button', { name: String(value), exact: true })
+  await expect(diagram.getByRole('button')).toHaveCount(7)
   await expect(paper.locator('.sight-reading-current')).toHaveCount(1)
   await expect(paper.locator('.sight-reading-time-cursor')).toHaveCount(0)
   await expect(paper.locator('.sight-reading-current .notehead text')).toHaveCSS('fill', 'rgb(19, 95, 191)')
@@ -112,14 +105,14 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await expect(paper.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
   const firstAnswer = round.answers[0]!
   await expect(page.locator('.sight-reading-audio-status')).toHaveCount(0)
-  await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
+  await answerButton(firstAnswer.degree % 7 + 1).tap()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'practiceAudio').peak)).toBeGreaterThan(0.015)
   await expect(paper.locator('.sight-reading-current')).toHaveAttribute('id', firstNote!)
   await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
   await expect(paper.locator('.sight-reading-current-ring')).toHaveCount(0)
-  await diagram.locator(`button[data-degree="${firstAnswer.degree}"]:not([data-midi="${firstAnswer.midi}"])`).first().tap()
+  await answerButton(firstAnswer.degree % 7 + 1).tap()
   await expect(paper.locator('.sight-reading-current .sight-reading-error-ring')).toHaveCount(1)
-  await diagram.locator(`button[data-midi="${firstAnswer.midi}"]`).first().tap()
+  await answerButton(firstAnswer.degree).tap()
   await expect(paper.locator('.sight-reading-error-ring')).toHaveCount(0)
   await expect(paper.locator('.sight-reading-current .sight-reading-current-ring')).toHaveCount(1)
   await expect(page.getByRole('status').filter({ hasText: /^第 2 音／/ })).toBeVisible()
@@ -184,7 +177,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await labelMode.selectOption('pitch')
   await start.click()
   await expect(page.getByText('D♭ 调 · 固定调')).toBeVisible()
-  await expect(diagram.getByRole('button', { name: /^4孔吹·松键，音名 C5/ })).toBeEnabled()
+  await expect(diagram.getByRole('button', { name: 'C', exact: true })).toBeEnabled()
   await expect(diagram.getByRole('button', { name: /音级/ })).toHaveCount(0)
   const fixedRound = generateSightReadingRound(settings, () => .05)
   const firstLetter = sightReadingAnswerLabel(fixedRound.answers[0]!, 'pitch')[0]!
@@ -198,8 +191,7 @@ test('matches harmonica holes to the selected range and shows results on one scr
   await range.selectOption('4')
   await start.click()
   await expect(page.getByText('C 调 · 固定调 · C4–C5')).toBeVisible()
-  await expect(holeNumbers).toHaveText('1234')
-  await expect(diagram.getByRole('button', { name: /^1孔吹·松键，音名 C4/ })).toBeEnabled()
+  await expect(diagram.getByRole('button', { name: 'C', exact: true })).toBeEnabled()
   await expectFits(page, diagram)
 })
 
@@ -228,12 +220,12 @@ test('uses the playback traffic light before timed reading and grades at each de
   const band = staff.locator('.sight-reading-note-band')
   const cursor = staff.locator('.sight-reading-time-cursor')
   const progress = page.locator('.sight-reading-progress [role="status"]')
-  const firstAnswer = page.locator(`button[data-midi="${round.answers[0]!.midi}"]`).first()
+  const firstAnswer = page.getByRole('group', { name: '顺序按键' }).getByRole('button').nth(round.answers[0]!.degree - 1)
   await expect(band).toHaveCount(1)
   await expect(cursor).toHaveCount(1)
   await expect(progress).toHaveText('开始跟拍后有三拍预备')
   await expect(firstAnswer).toBeDisabled()
-  await expectFits(page, page.getByRole('group', { name: '半音阶口琴孔位' }))
+  await expectFits(page, page.getByRole('group', { name: '顺序按键' }))
   const geometry = () => band.evaluate(rect => {
     const measure = rect.parentElement!
     const line = measure.querySelector('.sight-reading-time-cursor')!
@@ -404,7 +396,6 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await expect(tempo).toHaveValue('110')
   await tempo.fill('90')
   await page.getByRole('switch', { name: '按键发声' }).click()
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByLabel('节奏').selectOption('2')
   const microphone = page.getByRole('switch', { name: '麦克风' })
   const continuous = page.getByRole('switch', { name: '无限模式' })
@@ -417,7 +408,7 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await expect(page.getByLabel('音域')).toHaveValue('7')
   await expect(tempo).toHaveValue('90')
   await expect(page.getByRole('switch', { name: '按键发声' })).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByRole('switch', { name: '口琴布局' })).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('switch', { name: '口琴布局' })).toHaveCount(0)
   await expect(page.getByLabel('节奏')).toHaveValue('2')
   await expect(microphone).toHaveAttribute('aria-checked', 'true')
   await expect(continuous).toHaveAttribute('aria-checked', 'true')
@@ -447,11 +438,10 @@ test('reports infinite score rendering failures and retries with microphone enab
   await expect(page.getByText('正在绘制谱面…')).toHaveCount(0)
 })
 
-test('combines both layouts with independent degree, letter and solfege display', async ({ page }) => {
+test('uses the unified layout with independent degree, letter and solfege display', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 })
   await page.addInitScript(() => { Math.random = () => .5 })
   await page.goto('/tools/sight-reading')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   const start = page.getByRole('button', { name: '开始练习' })
   await expectFits(page, start)
   await start.click()
@@ -518,10 +508,8 @@ test('combines both layouts with independent degree, letter and solfege display'
   await expectFits(page, letters)
   await page.getByRole('button', { name: '结束练习' }).click()
   const display = page.getByLabel('按键显示')
-  const layout = page.getByRole('switch', { name: '口琴布局' })
   expect(await display.locator('option').allTextContents()).toEqual(['音级（123）', '音名（CDE）', '首调唱名（do re mi）', '固定调唱名（do re mi）'])
   await display.selectOption('movable-solfege')
-  await expect(layout).toHaveAttribute('aria-checked', 'false')
   await start.click()
   expect(await letters.getByRole('button').allTextContents()).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'si'])
   await page.getByRole('button', { name: '结束练习' }).click()
@@ -529,13 +517,11 @@ test('combines both layouts with independent degree, letter and solfege display'
   await start.click()
   expect(await letters.getByRole('button').allTextContents()).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'si'])
   await page.getByRole('button', { name: '结束练习' }).click()
-  await layout.click()
   await expect(display).toHaveValue('fixed-solfege')
   await page.getByRole('button', { name: /^调式，/ }).click()
   await page.getByRole('button', { name: 'G大调', exact: true }).click()
   await start.click()
-  const diagram = page.getByRole('group', { name: '半音阶口琴孔位' })
-  await expect(diagram.getByRole('button', { name: /唱名 fa♯4/ })).toBeEnabled()
+  await expect(page.getByRole('group', { name: '顺序按键' }).getByRole('button')).toHaveText(['do', 're', 'mi', 'fa', 'sol', 'la', 'si'])
 })
 
 test('shows timed sequential button feedback for judged answers', async ({ page }) => {
@@ -546,7 +532,6 @@ test('shows timed sequential button feedback for judged answers', async ({ page 
   })
   await page.clock.install()
   await page.goto('/tools/sight-reading')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByRole('slider', { name: '速度' }).fill('60')
   await page.getByRole('button', { name: '开始练习' }).click()
   const start = page.getByRole('button', { name: '开始跟拍' })
@@ -673,7 +658,6 @@ test('rolls continuously, retains surviving SVGs in place and discards old rows'
 test('keeps error rings clear of neighbouring notes in dense scores', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => .5 })
   await page.goto('/tools/sight-reading')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByLabel('节奏').selectOption('3')
   for (const continuous of [false, true]) {
     const toggle = page.getByRole('switch', { name: '无限模式' })
@@ -801,24 +785,20 @@ test('keeps score geometry when switching off the microphone on a portrait table
   })
   await page.goto('/tools/sight-reading')
   for (const continuous of [false, true]) {
-    for (const sequential of [false, true]) {
-      const infinite = page.getByRole('switch', { name: '无限模式' })
-      if (await infinite.getAttribute('aria-checked') !== String(continuous)) await infinite.click()
-      const layout = page.getByRole('switch', { name: '口琴布局' })
-      if (await layout.getAttribute('aria-checked') !== String(!sequential)) await layout.click()
-      const microphone = page.getByRole('switch', { name: '麦克风' })
-      if (await microphone.getAttribute('aria-checked') !== 'true') await microphone.click()
-      await page.getByRole('button', { name: '开始练习' }).click()
-      const card = page.locator('.sight-reading-paper')
-      const head = card.locator('g.note[id] .notehead').first()
-      await expect(head).toBeVisible()
-      await expect(page.getByRole('meter', { name: '麦克风音量' })).toBeVisible()
-      const before = { card: await card.boundingBox(), head: await head.boundingBox() }
-      await page.getByRole('button', { name: '关闭麦克风' }).click()
-      await expect(page.getByRole('group', { name: sequential ? '顺序按键' : '半音阶口琴孔位' })).toBeVisible()
-      expect({ card: await card.boundingBox(), head: await head.boundingBox() }).toEqual(before)
-      await page.getByRole('button', { name: '结束练习' }).click()
-    }
+    const infinite = page.getByRole('switch', { name: '无限模式' })
+    if (await infinite.getAttribute('aria-checked') !== String(continuous)) await infinite.click()
+    const microphone = page.getByRole('switch', { name: '麦克风' })
+    if (await microphone.getAttribute('aria-checked') !== 'true') await microphone.click()
+    await page.getByRole('button', { name: '开始练习' }).click()
+    const card = page.locator('.sight-reading-paper')
+    const head = card.locator('g.note[id] .notehead').first()
+    await expect(head).toBeVisible()
+    await expect(page.getByRole('meter', { name: '麦克风音量' })).toBeVisible()
+    const before = { card: await card.boundingBox(), head: await head.boundingBox() }
+    await page.getByRole('button', { name: '关闭麦克风' }).click()
+    await expect(page.getByRole('group', { name: '顺序按键' })).toBeVisible()
+    expect({ card: await card.boundingBox(), head: await head.boundingBox() }).toEqual(before)
+    await page.getByRole('button', { name: '结束练习' }).click()
   }
 })
 
@@ -873,7 +853,7 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   await page.getByRole('button', { name: '开始练习' }).click()
   const progress = page.locator('.sight-reading-progress [role="status"]')
   await expect(progress).toHaveText(/^第 1 音／/)
-  await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: '顺序按键' })).toHaveCount(0)
   const meter = page.getByRole('meter', { name: '麦克风音量' })
   await expect(meter).toHaveAttribute('aria-valuetext', /识别门槛 -42 dBFS/)
   await expect(meter).toHaveAttribute('aria-valuenow', '-100')
@@ -883,7 +863,7 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   const play = (midi: number | null) => page.evaluate(value => {
     (window as unknown as { practiceMic: { play: (midi: number | null) => void } }).practiceMic.play(value)
   }, midi)
-  await play(round.answers[0]!.midi + 12)
+  await play(round.answers[0]!.midi + 1)
   await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(-42)
   await expect(page.locator('.sight-reading-level-label')).not.toContainText('音量 ≤ -100 dBFS')
   await expect(progress).toContainText('再试一次')
@@ -910,10 +890,9 @@ for (const byteSampling of [false, true]) test(`accepts quiet microphone attacks
   expect(await page.evaluate(() => (window as unknown as { practiceMic: { stopped: boolean } }).practiceMic.stopped)).toBe(true)
   expect(await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)).toBe('playback')
   await expect(progress).toHaveText(/^第 3 音／/)
-  await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '顺序按键' })).toBeVisible()
   await page.getByRole('button', { name: '结束练习' }).click()
   await expect(page.getByRole('switch', { name: '麦克风' })).toHaveAttribute('aria-checked', 'false')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByRole('switch', { name: '麦克风' }).click()
   await page.getByRole('button', { name: '开始练习' }).click()
   await expect(progress).toHaveText(/^第 1 音／/)
@@ -959,7 +938,7 @@ test('stops a late microphone stream after capture is switched off', async ({ pa
   await page.evaluate(() => Reflect.get(window, 'resolvePracticeMicrophone')())
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'practiceMicrophoneStopped'))).toBe(true)
   expect(await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)).toBe('playback')
-  await expect(page.getByRole('group', { name: '半音阶口琴孔位' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '顺序按键' })).toBeVisible()
   await expect(page.getByRole('button', { name: '关闭麦克风' })).toHaveCount(0)
 })
 
@@ -970,7 +949,6 @@ test('keeps manual buttons available when microphone permission is denied', asyn
     })
   })
   await page.goto('/tools/sight-reading')
-  await page.getByRole('switch', { name: '口琴布局' }).click()
   const microphone = page.getByRole('switch', { name: '麦克风' })
   const start = page.getByRole('button', { name: '开始练习' })
   await microphone.click()
@@ -978,7 +956,7 @@ test('keeps manual buttons available when microphone permission is denied', asyn
   await expect(page.getByText('无法使用麦克风，请检查权限或连接。')).toBeVisible()
   await page.getByRole('button', { name: '改用按钮' }).click()
   await expect(microphone).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByRole('switch', { name: '口琴布局' })).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('switch', { name: '口琴布局' })).toHaveCount(0)
   await start.click()
   await expect(page.getByRole('group', { name: '顺序按键' }).getByRole('button').first()).toBeEnabled()
 })
@@ -1010,7 +988,7 @@ async function expectSettingsLayout(page: Page, start: Locator) {
       width: value.width, height: value.height,
     }
   }))
-  expect(columns).toHaveLength(8)
+  expect(columns).toHaveLength(7)
   for (const field of columns) {
     if (compactLandscape) {
       expect(field.valueLeft).toBeGreaterThan(field.titleRight)
@@ -1021,7 +999,7 @@ async function expectSettingsLayout(page: Page, start: Locator) {
     expect(field.width).toBeCloseTo(columns[0]!.width, 1)
     expect(field.height).toBe(columns[0]!.height)
   }
-  for (let index = 0; index < columns.length; index += 2) {
+  for (let index = 0; index + 1 < columns.length; index += 2) {
     expect(columns[index]!.valueTop).toBe(columns[index + 1]!.valueTop)
     expect(columns[index + 1]!.titleLeft - columns[index]!.valueRight).toBeGreaterThanOrEqual(8)
   }

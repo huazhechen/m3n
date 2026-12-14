@@ -152,7 +152,7 @@ export function parsePracticeBackup(text: string): PracticeHistory {
     if (!object(p.settings) || !validKeys.includes(String(p.settings.key)) || ![4, 5, 6, 7, 8].includes(Number(p.settings.lastHole)) ||
       !['free', 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].includes(p.settings.tempo as string) ||
       !Array.isArray(p.settings.rhythms) || !p.settings.rhythms.every(value => ['eighth', 'sixteenth', 'dotted', 'triplet', 'syncopation', 'tie'].includes(value)) ||
-      !['degree', 'pitch', 'movable-solfege', 'fixed-solfege'].includes(String(p.labelMode)) || !['harmonica', 'sequential'].includes(String(p.buttonLayout)) ||
+      !['degree', 'pitch', 'movable-solfege', 'fixed-solfege'].includes(String(p.labelMode)) ||
       !['soundEnabled', 'microphone', 'continuous'].every(key => typeof p[key] === 'boolean')) return fail()
     for (const note of row.notes) {
       if (!object(note) || !answer(note.target) || (note.previous !== undefined && !answer(note.previous)) || !['button', 'keyboard', 'harmonica'].includes(String(note.input)) ||

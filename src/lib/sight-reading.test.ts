@@ -1,8 +1,7 @@
 import { analyzeM3N, compileScorePerformance, m3nPitch, parseM3NDocument, resolveScorePitches } from '@m3n/notation'
 import { describe, expect, it } from 'vitest'
-import { sightReadingAnswerLabel, sightReadingAnswerOctave, sightReadingHarmonica, sightReadingSequentialLabels } from './harmonica-sight-reading'
-import { harmonicaLayout, isScaleTone } from './harmonica-scales'
-import { keyPitchClass } from './transpose-key'
+import { sightReadingAnswerLabel, sightReadingSequentialLabels } from './sight-reading-labels'
+import { harmonicaLayout } from './harmonica-scales'
 import {
   DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_LAST_HOLES, SIGHT_READING_KEYS, SIGHT_READING_RHYTHMS,
   createSightReadingStream, generateSightReadingRound, scoreSightReading, sightReadingButtonPitches, sightReadingPitches, startTimedSightReading, type SightReadingSettings,
@@ -25,26 +24,18 @@ function motif(positions: number[]) {
 }
 
 describe('sight-reading exercises', () => {
-  it('adds one higher hole at a time and retains the lowest hole', () => {
-    expect(DEFAULT_SIGHT_READING_SETTINGS.lastHole).toBe(4)
+  it('keeps the five established pitch ranges', () => {
     const ranges = SIGHT_READING_LAST_HOLES.map(lastHole => {
-      const chart = sightReadingHarmonica({ ...DEFAULT_SIGHT_READING_SETTINGS, lastHole })
-      expect(chart.holes).toEqual(Array.from({ length: lastHole }, (_, index) => index + 1))
-      const diatonic = chart.notes.map(note => note.midi)
-      const all = harmonicaLayout().filter(action => action.hole <= lastHole).map(note => note.midi)
-      return [Math.min(...diatonic), Math.max(...diatonic), Math.min(...all), Math.max(...all)]
+      const pitches = [...sightReadingPitches({ ...DEFAULT_SIGHT_READING_SETTINGS, lastHole }).values()].map(({ answer }) => answer.midi)
+      return [Math.min(...pitches), Math.max(...pitches)]
     })
-    expect(ranges).toEqual([[60, 72, 60, 73], [60, 74, 60, 75], [60, 77, 60, 78], [60, 81, 60, 82], [60, 84, 60, 85]])
-
-    const narrow = sightReadingHarmonica({ ...DEFAULT_SIGHT_READING_SETTINGS, key: 'Db' })
-    expect(narrow.notes.find(note => note.midi === 73)).toMatchObject({ hole: 4, breath: 'blow', pressed: true, answer: { name: 'D♭' } })
+    expect(ranges).toEqual([[60, 72], [60, 74], [60, 77], [60, 81], [60, 84]])
   })
 
   it('keeps fixed pitch names and octave marks consistent with the written key', () => {
     const range = (key: SightReadingSettings['key']) => [...sightReadingPitches({ ...DEFAULT_SIGHT_READING_SETTINGS, key }).values()].map(({ answer }) => answer)
     const c = range('C#').find(answer => answer.midi === 72)!
     expect(c).toMatchObject({ name: 'B♯', octave: 4, degree: 7, midi: 72 })
-    expect(sightReadingAnswerOctave(c, 'pitch')).toBe(0)
     expect(range('F').some(note => note.name === 'B♭')).toBe(true)
     const seventh = range('G').find(answer => answer.degree === 7)!
     expect(sightReadingAnswerLabel(seventh, 'pitch')).toBe('F♯')
@@ -84,7 +75,6 @@ describe('sight-reading exercises', () => {
         ...DEFAULT_SIGHT_READING_SETTINGS, key, lastHole, rhythms: advanced ? ['eighth', 'sixteenth'] : [],
       }
       const round = generateSightReadingRound(settings, random)
-      const chart = sightReadingHarmonica(settings)
       const actions = harmonicaLayout().filter(action => action.hole <= lastHole)
       const playable = new Set(actions.map(action => action.midi))
       const { score, diagnostics } = analyzeM3N(round.source)
@@ -112,14 +102,9 @@ describe('sight-reading exercises', () => {
       const resolved = resolveScorePitches(measures)
       expect(round.answers).toHaveLength(notes.length)
       expect(round.answers.map(answer => answer.midi)).toEqual(compileScorePerformance(score).notes.map(note => note.pitch))
-      const diatonic = new Set([...playable].filter(midi => isScaleTone(midi, keyPitchClass(key))))
-      expect(new Set(chart.notes.map(note => note.midi))).toEqual(diatonic)
-      expect(chart.notes.every(note => actions.some(action => action.hole === note.hole
-        && action.midi === note.midi && action.breath === note.breath && action.pressed === note.pressed))).toBe(true)
       for (const [index, event] of notes.entries()) {
         const answer = round.answers[index]!
         expect(playable.has(answer.midi)).toBe(true)
-        expect(chart.notes.some(note => note.midi === answer.midi && note.answer.degree === answer.degree)).toBe(true)
         const token = event.pitches[0]!
         expect(token).toMatch(/^[1-7][ed]*$/)
         expect(answer.degree).toBe(Number(token[0]))

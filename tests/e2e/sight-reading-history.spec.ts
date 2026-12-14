@@ -6,7 +6,7 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   await page.addInitScript(continuous => {
     Math.random = () => .5
     if (!localStorage.getItem('m3n:sight-reading')) localStorage.setItem('m3n:sight-reading', JSON.stringify({
-      settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false, continuous,
+      settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', soundEnabled: false, continuous,
     }))
   }, continuous)
   await page.goto('/tools/sight-reading')
@@ -88,7 +88,7 @@ for (const continuous of [false, true]) test(`persists completed rows and partia
   await expect(current.locator('dd').nth(2)).toContainText('音/分钟')
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem('m3n:sight-reading')!)
-    Object.assign(p, { soundEnabled: true, continuous: !p.continuous, buttonLayout: 'harmonica', labelMode: 'pitch' })
+    Object.assign(p, { soundEnabled: true, continuous: !p.continuous, labelMode: 'pitch' })
     p.settings.tempo = 60
     localStorage.setItem('m3n:sight-reading', JSON.stringify(p))
   })
@@ -109,7 +109,7 @@ test('shows missed timed notes in the core accuracy statistic', async ({ page })
     Reflect.deleteProperty(window, 'AudioContext')
     Reflect.deleteProperty(window, 'webkitAudioContext')
     Math.random = () => .5
-    localStorage.setItem('m3n:sight-reading', JSON.stringify({ settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 120 }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false, continuous: true }))
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 120 }, labelMode: 'degree', soundEnabled: false, continuous: true }))
   })
   await page.clock.install()
   await page.goto('/tools/sight-reading')
@@ -131,7 +131,7 @@ test('shows missed timed notes in the core accuracy statistic', async ({ page })
 test('merges concurrent tabs and keeps a failed save available for retry', async ({ page, context }) => {
   await context.addInitScript(() => {
     Math.random = () => .5
-    localStorage.setItem('m3n:sight-reading', JSON.stringify({ settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', buttonLayout: 'sequential', soundEnabled: false }))
+    localStorage.setItem('m3n:sight-reading', JSON.stringify({ settings: { key: 'C', lastHole: 4, rhythms: [], tempo: 'free' }, labelMode: 'degree', soundEnabled: false }))
   })
   const other = await context.newPage()
   for (const target of [page, other]) {
