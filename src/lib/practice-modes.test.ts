@@ -1,20 +1,44 @@
 import { expect, it, vi } from 'vitest'
 import { compileScorePerformance, parseM3NDocument } from '@m3n/notation'
-import { earQuestion, meters } from './ear-exercise'
+import { earCadence, earFeedback, earKeys, earQuestion, meters } from './ear-exercise'
 import { createRhythmExercise, DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_RHYTHM_LEVELS, startTimedSightReading } from './sight-reading'
 import { startPracticeClicks } from './sight-reading-count-in'
 
-it('keeps a tonic per session except at advanced level and only generates natural degrees', () => {
-  const settings = { difficulty: '基础', length: 5 } as const
-  const first = earQuestion(settings, undefined, () => 0)
-  const second = earQuestion(settings, first, () => .99)
-  expect(second.tonic).toBe(first.tonic)
-  expect(second.notes.map(note => note.degree)).toEqual([6, 6, 6, 6, 6])
-  const high = earQuestion({ ...settings, difficulty: '高级' }, first, () => .99)
-  expect(high.tonic).not.toBe(first.tonic)
-  expect(high.notes[0]!.midi - high.tonic).toBe(23)
-  const normal = earQuestion({ difficulty: '进阶', length: 1 }, first, () => .99)
-  expect(normal.notes[0]!.midi - first.tonic).toBe(11)
+it('keeps the same major cadence and tonic across registers and questions', () => {
+  expect(earCadence(60)).toEqual([[48, 60, 64, 67], [53, 60, 65, 69], [55, 59, 62, 65], [48, 60, 64, 67]])
+  const first = earQuestion({ difficulty: '基础', length: 1 }, undefined, () => 0)
+  for (const difficulty of ['基础', '进阶', '困难'] as const) {
+    const next = earQuestion({ difficulty, length: 1 }, first, () => .99)
+    expect(next.tonic).toBe(first.tonic)
+    expect(next.notes[0]!.midi - first.tonic).toBe(difficulty === '基础' ? 11 : 23)
+  }
+})
+
+it('generates short phrases with at most one chromatic approach and no octave jumps', () => {
+  for (const difficulty of ['基础', '进阶', '困难'] as const) {
+    let seed = 17
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+    const heard = new Set<number>()
+    for (let i = 0; i < 250; i++) {
+      const { notes, tonic } = earQuestion({ difficulty, length: 1 + i % 5 }, undefined, random)
+      expect(notes).toHaveLength(1 + i % 5)
+      expect(notes.filter(note => earKeys[note.pitchClass]!.accidental).length).toBeLessThanOrEqual(difficulty === '困难' ? 1 : 0)
+      notes.forEach(({ pitchClass, midi }, index) => {
+        heard.add(pitchClass)
+        expect((midi - tonic + 24) % 12).toBe(pitchClass)
+        if (difficulty === '基础') expect(midi - tonic).toBe(pitchClass)
+        if (index) expect(Math.abs(midi - notes[index - 1]!.midi)).toBeLessThan(12)
+      })
+    }
+    expect(heard.size).toBe(difficulty === '困难' ? 12 : 7)
+  }
+})
+
+it('resolves single answers in their register and compares whole phrases', () => {
+  const seventh = { midi: 71, pitchClass: 11 }
+  expect(earFeedback([seventh], [11])).toEqual([71, 72])
+  expect(earFeedback([seventh], [9])).toEqual([69, 71, 72, 0, 71, 72])
+  expect(earFeedback([seventh, { midi: 72, pitchClass: 0 }], [10, 0])).toEqual([70, 72, 0, 71, 72])
 })
 
 it('fills every bar and includes rests at every difficulty and meter', () => {

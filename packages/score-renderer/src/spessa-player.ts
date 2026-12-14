@@ -46,18 +46,19 @@ async function preparePlaybackSynth(context: AudioContext, tone: PlaybackTone) {
 export async function createNotePlayback(context: AudioContext, tone: PlaybackTone) {
   const { synth } = await preparePlaybackSynth(context, tone)
   let timer: ReturnType<typeof setTimeout> | undefined
-  let activeNote: number | undefined
+  let activeNotes: readonly number[] = []
   const stop = () => {
     clearTimeout(timer)
-    if (activeNote !== undefined) synth.noteOff(0, activeNote)
-    activeNote = undefined
+    for (const note of activeNotes) synth.noteOff(0, note)
+    activeNotes = []
   }
   return {
-    play(note: number) {
+    play(notes: number | readonly number[]) {
       stop()
-      activeNote = note
-      synth.noteOn(0, note, DEFAULT_PLAYBACK_VELOCITY)
-      timer = setTimeout(stop, 240)
+      activeNotes = typeof notes === 'number' ? [notes] : notes
+      const chord = activeNotes.length > 1
+      for (const note of activeNotes) synth.noteOn(0, note, chord ? 60 : DEFAULT_PLAYBACK_VELOCITY)
+      timer = setTimeout(stop, chord ? 470 : 240)
     },
     stop,
     destroy() { stop(); synth.destroy() },

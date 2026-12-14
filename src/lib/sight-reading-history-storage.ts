@@ -136,7 +136,9 @@ export function parsePracticeBackup(text: string): PracticeHistory {
   if (!object(data) || data.version !== 1 || !Array.isArray(data.rows) || data.rows.length > HISTORY_LIMITS.rows ||
     !object(data.archive) || !Array.isArray(data.points) || data.points.length > HISTORY_LIMITS.points ||
     !finite(data.archivedNotes) || !finite(data.archivedBefore) || !object(data.watermarks) || !object(data.days)) return fail()
-  const totals = (value: unknown) => object(value) && ['notes', 'first', 'correct', 'missed', 'interrupted', 'attempts', 'onsetTotal', 'onsetCount', 'lastAt', 'maxStreak'].every(key => finite(value[key])) &&
+  const pairs = (value: unknown) => value === undefined || (object(value) && Object.entries(value).every(([pair, count]) =>
+    /^(?:[0-9]|1[01])-(?:[0-9]|1[01])$/.test(pair) && finite(count) && Number.isInteger(count)))
+  const totals = (value: unknown) => object(value) && pairs(value.earPairs) && ['notes', 'first', 'correct', 'missed', 'interrupted', 'attempts', 'onsetTotal', 'onsetCount', 'lastAt', 'maxStreak'].every(key => finite(value[key])) &&
     ['speedNotes', 'durationMs'].every(key => value[key] === undefined || finite(value[key])) &&
     Array.isArray(value.responses) && value.responses.length === 16 && value.responses.every(finite)
   const answer = (value: unknown) => object(value) && Number.isInteger(value.degree) && Number(value.degree) >= 1 && Number(value.degree) <= 7 &&
@@ -155,7 +157,7 @@ export function parsePracticeBackup(text: string): PracticeHistory {
       !['degree', 'pitch', 'movable-solfege', 'fixed-solfege'].includes(String(p.labelMode)) ||
       !['soundEnabled', 'microphone', 'continuous'].every(key => typeof p[key] === 'boolean')) return fail()
     for (const note of row.notes) {
-      if (!object(note) || !answer(note.target) || (note.previous !== undefined && !answer(note.previous)) || !['button', 'keyboard', 'harmonica'].includes(String(note.input)) ||
+      if (!object(note) || !pairs(note.earPairs) || !answer(note.target) || (note.previous !== undefined && !answer(note.previous)) || !['button', 'keyboard', 'harmonica'].includes(String(note.input)) ||
         !Array.isArray(note.rhythms) || note.rhythms.length > 8 || !note.rhythms.every(value => ['quarter', 'eighth', 'sixteenth', 'long', 'dotted', 'triplet', 'syncopation', 'tie'].includes(value)) ||
         !finite(note.attempts) || !['first', 'correct', 'missed', 'interrupted'].every(key => typeof note[key] === 'boolean') ||
         (note.durationMs !== undefined && !finite(note.durationMs)) || (note.streak !== undefined && !finite(note.streak)) || (note.completedAt !== undefined && !finite(note.completedAt)) || (note.responseMs !== undefined && !finite(note.responseMs)) || (note.onsetMs !== undefined && (typeof note.onsetMs !== 'number' || !Number.isFinite(note.onsetMs))) ||

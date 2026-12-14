@@ -218,7 +218,8 @@ describe('sight-reading practice history', () => {
     insertPracticeRow(history, row(0))
     expect(parsePracticeBackup(JSON.stringify(history))).toEqual(history)
     expect(() => parsePracticeBackup('{"version":2}')).toThrow()
-    history.rows[0]!.notes[0]!.target.degree = 99
+    const note = history.rows[0]!.notes[0]!
+    note.target = { ...note.target, degree: 99 }
     expect(() => parsePracticeBackup(JSON.stringify(history))).toThrow()
   })
   it('summarizes first accuracy, corrections and exact attempts independently', () => {
@@ -290,4 +291,17 @@ it('counts each ear answer and includes wrong answer times across display and te
   const filter = { ...EMPTY_FILTER, configuration }
   expect(historyTotals(history, filter).all).toMatchObject({ first: 1, notes: 2, durationMs: 2000, speedNotes: 2 })
   expect(historyCurve(history, filter, true)).toHaveLength(2)
+})
+
+it('counts repeated degrees separately while keeping one score per phrase', () => {
+  const history = emptyHistory()
+  const p = { ...preferences, mode: 'ear' as const, ear: { difficulty: '困难' as const, length: 3 } }
+  const recorder = new SightReadingRecorder(p, row => insertPracticeRow(history, row))
+  recorder.answerEar(a, 62, 700, false, { '0-2': 2, '1-1': 1 })
+  recorder.answerEar(b, 62, 900, true, { '0-0': 2, '1-1': 1 })
+  const restored = parsePracticeBackup(JSON.stringify(history))
+  const filter = { ...EMPTY_FILTER, configuration: practiceConfigurationKey(p) }
+  expect(historyTotals(restored, filter).all).toMatchObject({
+    notes: 2, first: 1, earPairs: { '0-2': 2, '0-0': 2, '1-1': 2 },
+  })
 })

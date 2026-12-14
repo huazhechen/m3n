@@ -3,6 +3,7 @@ import {
   EMPTY_FILTER, emptyHistory, emptyTotals, historyCurve, historyTotals, practiceConfigurationKey, practiceSpeed,
   type HistoryPreferences, type HistoryPoint, type PracticeHistory, type PracticeTotals,
 } from '../lib/sight-reading-history'
+import { earKeys } from '../lib/ear-exercise'
 import { historyStores } from '../lib/sight-reading-history-storage'
 import { displaySightReadingPitch, sightReadingRangeLabel, SIGHT_READING_RHYTHM_LEVELS } from '../lib/sight-reading'
 
@@ -40,7 +41,7 @@ export function SightReadingHistory({ preferences }: { preferences: HistoryPrefe
     window.addEventListener('focus', refresh)
     initialTab.current?.focus({ preventScroll: true })
     return () => { active = false; unsubscribe(); window.removeEventListener('focus', refresh) }
-  }, [])
+  }, [subscribePracticeHistory, readPracticeHistory])
   const configuration = practiceConfigurationKey(preferences)
   const summaries = useMemo(() => {
     const filter = { ...EMPTY_FILTER, configuration }
@@ -94,6 +95,25 @@ export function SightReadingHistory({ preferences }: { preferences: HistoryPrefe
   </div>
 }
 
+function EarBreakdown({ pairs }: { pairs: NonNullable<PracticeTotals['earPairs']> }) {
+  return <>
+    <h3>音级辨认</h3>
+    <p className="practice-history-muted">按单个音统计，仅包含有逐音记录的题目。升降同音合并统计。</p>
+    <table className="ear-breakdown">
+      <thead><tr><th>音级</th><th>答对 / 总数</th><th>正确率</th><th>误听为（次数）</th></tr></thead>
+      <tbody>{earKeys.map(({ pitchClass, label, accidental }) => {
+        const counts = earKeys.map(key => ({ ...key, count: pairs[pitchClass + '-' + key.pitchClass] ?? 0 }))
+        const total = counts.reduce((sum, key) => sum + key.count, 0)
+        if (accidental && !total) return null
+        const correct = counts[pitchClass]!.count
+        const errors = counts.filter(key => key.pitchClass !== pitchClass && key.count).sort((a, b) => b.count - a.count)
+        return <tr key={pitchClass}><th scope="row">{label}</th><td>{correct} / {total}</td>
+          <td>{percent(correct, total)}</td><td>{errors.map(key => key.label + ' × ' + key.count).join('、') || '—'}</td></tr>
+      })}</tbody>
+    </table>
+  </>
+}
+
 function HistorySummary({ metric, title, totals, points, children }: {
   metric: Metric; title: string; totals: PracticeTotals; points: HistoryPoint[]; children?: React.ReactNode
 }) {
@@ -112,6 +132,7 @@ function HistorySummary({ metric, title, totals, points, children }: {
       <HistoryChart metric={metric} points={points} selected={index} onSelect={setPointIndex} title={title} />
       {current && <p className="practice-history-muted" role="status">第 {current.from + 1}–{current.to} {metric.axis} · 准确率 {percent(current.totals.first, current.totals.notes)} · {metric.label} {formatMetric(metric, current.totals)} {metric.unit}</p>}
     </> : <p className="practice-history-muted">{title === '全局' ? '尚无练习记录。' : '此配置下尚无练习记录。'}</p>}
+    {metric === metrics.ear && totals.earPairs && <EarBreakdown pairs={totals.earPairs} />}
   </section>
 }
 

@@ -5,7 +5,7 @@ import type { PlaybackTone } from '@m3n/score-renderer/tones'
 type Session = {
   context: AudioContext
   player?: Awaited<ReturnType<typeof createNotePlayback>>
-  queued?: number
+  queued?: number | readonly number[]
 }
 
 function dispose(session?: Session) {
@@ -53,7 +53,7 @@ export function useNotePlayback(tone: PlaybackTone) {
     return session
   }, [close, tone])
 
-  const play = useCallback((note: number) => {
+  const play = useCallback((note: number | readonly number[]) => {
     const session = prepare()
     if (!session) return
     if (session.context.state !== 'running') void session.context.resume().catch(() => {})

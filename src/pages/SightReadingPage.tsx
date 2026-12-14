@@ -1,4 +1,4 @@
-import { earLevels, earPitch, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
+import { earLevels, earCadence, earFeedback, earKeys, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
 import { scoreScale, scoreAnswer, practiceMeasures, scoreExercise, rhythmTempo, type PracticeScore } from '../lib/score-practice'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PracticeKeyboard } from '../components/PracticeKeyboard'
@@ -225,7 +225,7 @@ function ReadingSettings({ preferences, onChange, onStart, onHistory, selection,
       {ear ? <>
         <ReadingSettingField label="难度">
           <select value={preferences.ear!.difficulty} onChange={event => onChange({ ear: { ...preferences.ear!, difficulty: earLevels[event.target.selectedIndex]! } })}>
-            {earLevels.map(level => <option key={level}>{level}</option>)}
+            {earLevels.map((level, i) => <option key={level} value={level}>{level} · {['1～7', '跨八度', '跨八度及少量变化音'][i]}</option>)}
           </select>
         </ReadingSettingField>
         <ReadingSettingField label="音符数量">
@@ -357,7 +357,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const { practiceHistoryStatus, subscribePracticeHistory, savePracticeRow } = historyStores[mode]
   const [recorder] = useState(() => new SightReadingRecorder({ ...preferences, settings, mode }, row => { void savePracticeRow(row) }))
   const [saveStatus, setSaveStatus] = useState(practiceHistoryStatus)
-  useEffect(() => subscribePracticeHistory(() => setSaveStatus(practiceHistoryStatus())), [])
+  useEffect(() => subscribePracticeHistory(() => setSaveStatus(practiceHistoryStatus())), [subscribePracticeHistory, practiceHistoryStatus])
   const continuous = Boolean(round.more)
   const timed = tempo !== 'free'
   const fixed = isFixedSightReadingLabel(labelMode)
@@ -759,7 +759,8 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const [answers, setAnswers] = useState<number[]>([])
   const [count, setCount] = useState(0)
   const [correct, setCorrect] = useState(0)
-  const [sequence, setSequence] = useState<number[]>(() => [question.tonic, ...question.notes.map(note => note.midi)])
+  const [sequence, setSequence] = useState<(number | number[])[]>(() => [...earCadence(question.tonic), 0, ...question.notes.map(note => note.midi)])
+  const [establishing, setEstablishing] = useState(true)
   const [recorder] = useState(() => new SightReadingRecorder({
     ...preferences, mode: 'ear', settings: { ...preferences.settings, tempo: 'free' }, microphone: false, continuous: false,
   }, row => { void historyStores.ear.savePracticeRow(row) }))
@@ -768,14 +769,18 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const { play, status } = audio
   const playing = sequence.length > 0
   const finished = answers.length === settings.length
-  const matches = question.notes.every((note, i) => answers[i] === note.degree)
+  const matches = question.notes.every((note, i) => answers[i] === note.pitchClass)
   useEffect(() => {
     if (status || !sequence.length) return
-    const timers = sequence.map((pitch, i) => window.setTimeout(() => { if (pitch) play(pitch) }, i * 500))
+    const timers = sequence.map((pitch, i) => window.setTimeout(() => {
+      setEstablishing(Array.isArray(pitch))
+      if (pitch) play(pitch)
+    }, i * 550))
     timers.push(window.setTimeout(() => {
       since.current = performance.now()
+      setEstablishing(false)
       setSequence([])
-    }, sequence.length * 500 - 150))
+    }, sequence.length * 550 - 50))
     return () => timers.forEach(timer => window.clearTimeout(timer))
   }, [sequence, play, status])
   const locked = playing || finished || Boolean(status)
@@ -788,44 +793,52 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     document.addEventListener('visibilitychange', visibility)
     return () => document.removeEventListener('visibilitychange', visibility)
   }, [locked])
-  const submit = (degree: number) => {
+  const submit = (pitchClass: number) => {
     if (locked) return
-    const response = [...answers, degree]
+    const response = [...answers, pitchClass]
     setAnswers(response)
     if (response.length < settings.length) return
-    const wrong = question.notes.findIndex((note, i) => note.degree !== response[i])
+    const wrong = question.notes.findIndex((note, i) => note.pitchClass !== response[i])
     const compare = question.notes[Math.max(0, wrong)]!
-    recorder.answerEar({ ...scoreAnswer(compare.midi, 'C'), degree: compare.degree }, earPitch(compare.base, response[Math.max(0, wrong)]!),
-      Math.max(1, elapsed.current + performance.now() - since.current), wrong < 0)
+    const pairs: Record<string, number> = {}
+    question.notes.forEach((note, i) => {
+      const pair = note.pitchClass + '-' + response[i]
+      pairs[pair] = (pairs[pair] ?? 0) + 1
+    })
+    const key = earKeys[compare.pitchClass]!
+    const movableOctave = Math.floor((compare.midi - question.tonic) / 12)
+    recorder.answerEar({ ...scoreAnswer(compare.midi, 'C'), movableOctave, degree: key.degree, accidental: key.accidental ? '♯' : '' },
+      compare.midi - compare.pitchClass + response[Math.max(0, wrong)]!,
+      Math.max(1, elapsed.current + performance.now() - since.current), wrong < 0, pairs)
     setCount(count + 1)
     if (wrong < 0) setCorrect(correct + 1)
-    else setSequence([...response.map((n, i) => earPitch(question.notes[i]!.base, n)), 0, ...question.notes.map(note => note.midi)])
+    setSequence(earFeedback(question.notes, response))
   }
   const next = () => {
     const value = earQuestion(settings, question)
     setQuestion(value)
     elapsed.current = 0
     setAnswers([])
-    setSequence([value.tonic, ...value.notes.map(note => note.midi)])
+    setSequence(value.notes.map(note => note.midi))
   }
-  const replay = (tonicOnly: boolean) => {
+  const replay = (cadenceOnly: boolean) => {
     if (!locked) elapsed.current += performance.now() - since.current
     audio.prepare()
-    setSequence(tonicOnly ? [question.tonic] : [question.tonic, ...question.notes.map(note => note.midi)])
+    setSequence(cadenceOnly ? earCadence(question.tonic) : question.notes.map(note => note.midi))
   }
   return <div className="sight-reading-settings ear-practice">
     <div className="sight-reading-round"><h2>练耳 · {settings.difficulty}</h2><small>答对 {correct} / {count}</small></div>
     <p role="status">{status === 'error' ? '声音加载失败，请重试' : status === 'loading' ? '正在准备声音…'
-      : finished ? (matches ? '答对了' : '答错了') + ' · 正确答案 ' + question.notes.map(note => note.degree).join(' ')
-      : playing ? '先听主音，再听题目音' : '请按顺序选择音级'}</p>
+      : finished ? (matches ? '答对了' : '答错了') + ' · 正确答案 ' + question.notes.map(note => earKeys[note.pitchClass]!.label).join(' ')
+      : playing ? (establishing ? '定调 · I → IV → V7 → I' : '请听题目音') : '请按顺序选择音级'}</p>
     <small className="ear-comparison">{finished && !matches && sequence.includes(0) && '对照播放 · 你的答案 → 正确答案'}</small>
     <div className="ear-answer">{question.notes.map((note, i) => <span key={i}
-      data-correct={finished ? note.degree === answers[i] : undefined}>{answers[i] ?? '·'}</span>)}</div>
+      data-correct={finished ? note.pitchClass === answers[i] : undefined}>{answers[i] === undefined ? '·' : earKeys[answers[i]]!.label}</span>)}</div>
     <PracticeKeyboard label="音级" disabled={locked} onAnswer={submit}
-      keys={scoreScale.map((pitchClass, i) => ({ position: i + 1, pitchClass, label: String(i + 1) }))} />
+      keys={earKeys.filter(key => settings.difficulty === '困难' || !key.accidental)} />
     <div className="sight-reading-settings-actions">
-      <button type="button" disabled={playing} onClick={() => replay(true)}>主音</button>
-      <button type="button" disabled={playing && status !== 'error'} onClick={() => replay(false)}>{status === 'error' ? '重试' : '重听'}</button>
+      <button type="button" disabled={playing} onClick={() => replay(true)}>重听和弦</button>
+      <button type="button" disabled={playing && status !== 'error'} onClick={() => status === 'error' ? audio.prepare() : replay(false)}>{status === 'error' ? '重试' : '重听题目'}</button>
       <button type="button" className="sight-reading-primary" disabled={!finished} onClick={next}>下一题</button>
     </div>
   </div>

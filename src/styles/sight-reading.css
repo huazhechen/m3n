@@ -432,3 +432,9 @@
 @media (max-height: 350px) {
   .performance-header .action-button { height: 30px; }
 }
+
+.ear-breakdown { border-collapse: collapse; font-size: .88em; text-align: left; font-variant-numeric: tabular-nums; }
+.ear-breakdown :is(th, td) { padding: 8px 4px; border-bottom: 1px solid var(--practice-line); }
+.ear-breakdown th { color: var(--practice-teal); }
+.ear-breakdown :is(th, td):not(:last-child) { white-space: nowrap; }
+.ear-practice .sight-reading-settings-actions button { padding-inline: .55em; min-width: 0; }
