@@ -176,6 +176,7 @@ export function ScoreRenderer({
         onWidthChange={changeLayoutWidth}
         onResetWidth={resetWidth}
         originalKey={scoreDocument.key}
+        scoreDocument={scoreDocument}
         transpose={playbackTranspose}
         metronomeEnabled={metronomeEnabled}
         dynamicsEnabled={dynamicsEnabled}
