@@ -399,16 +399,25 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const sequential = buttonLayout === 'sequential'
   const keys = useMemo(() => {
     const labels = sightReadingSequentialLabels(labelMode)
-    const natural = labels.map((label, i) => ({ label, position: selection ? scoreScale[i]! : i, column: i + 1, sharp: false }))
+    const natural = labels.map((label, i) => ({ label, position: selection ? scoreScale[i]! : i, column: 2 * i + 1, upper: false, alias: '' }))
     if (!selection || !sequential || rhythm) return natural
+    const used = new Set<number>()
     const root = fixed ? 0 : keyPitchClass(selection.key)
-    const used = new Set(round.music.answers.map(answer => (answer.midi - root + 12) % 12))
-    const sharps = natural.filter(({ position }) => !scoreScale.includes(position + 1) && used.has(position + 1))
-      .map(({ label, position, column }) => ({ label: label + '♯', position: position + 1, column: column + 1, sharp: true }))
-    return [...natural, ...sharps]
+    for (const answer of round.music.answers) {
+      const position = (answer.midi - root + 12) % 12
+      used.add(position)
+      const base = natural.find(key => key.position === position)
+      if (!base) continue
+      const sign = fixed ? answer.name.slice(1) : answer.accidental
+      const degree = fixed ? 'CDEFGAB'.indexOf(answer.name[0]!) : answer.degree - 1
+      if (sign) base.alias = labels[degree]! + sign
+    }
+    const extras = natural.flatMap(({ label, position, column }, i) =>
+      used.has(position + 1) && scoreScale[i + 1] === position + 2
+        ? [{ label: label + '♯', alias: labels[i + 1]! + '♭', position: position + 1, column: column + 1, upper: true }]
+        : [])
+    return [...natural, ...extras]
   }, [labelMode, selection, sequential, rhythm, fixed, round.music])
-  const upper = keys.some(key => key.sharp && key.column % 2 === 0)
-  const lower = keys.some(key => key.sharp && key.column % 2 === 1)
   const [ready, setReady] = useState(false)
   const [startedAt, setStartedAt] = useState<number>()
   const [counting, setCounting] = useState(false)
@@ -745,13 +754,13 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
             {audioStatus === 'loading' ? '正在准备按键声音…' : '按键声音暂不可用，可点击按键重试。'}
           </p>}
           {sequential
-            ? <div className="sight-reading-names" data-upper={upper || undefined} data-lower={lower || undefined} role="group" aria-label="顺序按键">
-              {keys.map(({ label, position, sharp, column }) => <button key={position} type="button"
-                data-sharp={sharp ? column % 2 === 0 ? 'upper' : 'lower' : undefined}
-                style={sharp ? { '--column': column } as CSSProperties : undefined} disabled={locked || index >= available}
+            ? <div className={selection ? 'sight-reading-names score-keys' : 'sight-reading-names'} role="group" aria-label="顺序按键">
+              {keys.map(({ label, position, upper, column, alias }) => <button key={position} type="button"
+                data-upper={upper || undefined} aria-label={alias ? label + ' / ' + alias : undefined}
+                style={selection ? { gridColumn: column + ' / span 2' } : undefined} disabled={locked || index >= available}
                 data-feedback={buttonFeedback?.position === position ? buttonFeedback.correct ? 'correct' : 'incorrect' : undefined}
                 onClick={() => submitName(position)}>
-                <span>{label}</span>
+                <span>{label}</span>{alias && <small>{alias}</small>}
               </button>)}
             </div>
             : <HarmonicaAnswers holes={harmonica.holes} notes={notes} labelMode={labelMode} disabled={locked || index >= available}

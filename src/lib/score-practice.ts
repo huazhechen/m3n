@@ -1,6 +1,6 @@
-import { compileScorePerformance, type PerformanceNote, type ScoreDocument } from '@m3n/notation'
+import { compileScorePerformance, resolveScorePitches, scoreEventIds, m3nPitch, type PerformanceNote, type ScoreDocument } from '@m3n/notation'
 import { harmonicaLayout } from './harmonica-scales'
-import { currentKeyIndex, isMinorKey } from './transpose-key'
+import { TRANSPOSE_KEYS, currentKeyIndex, isMinorKey } from './transpose-key'
 import { SIGHT_READING_KEYS, type SightReadingAnswer, type SightReadingRound, type SightReadingSettings } from './sight-reading'
 
 export type PracticeScore = { score: ScoreDocument; transpose: number }
@@ -94,9 +94,35 @@ export function scoreExercise({ score, transpose }: PracticeScore, from: number,
   }
   if (!attacks.size) throw new Error('所选小节只有休止，请调整范围')
   performance.notes = [...attacks.values()].sort((a, b) => a.start - b.start)
+  // Retain the written letter even when two spellings share one MIDI pitch.
+  const ids = scoreEventIds(document)
+  const pitches = resolveScorePitches(melody)
+  const written = new Map(melody.flatMap(measure => measure.events.map(event => [ids.get(event), pitches.get(event)!] as const)))
+  const slots = new Map(performance.elements.map(element => [element.start, element]))
+  const letters = 'CDEFGAB'
+  const tonic = letters.indexOf(m3nPitch('1', key).pname.toUpperCase())
+  const fixedRoot = transpose ? letters.indexOf(TRANSPOSE_KEYS[signature]![0]!) : tonic
+  const alteration: Record<string, number> = { s: 1, ss: 2, x: 2, f: -1, ff: -2 }
+  const sign = (pitch: number, base: number) => ['', '♯', '♭'][[0, 1, 11].indexOf((pitch - base + 12) % 12)]
   const answers = performance.notes.map((note, i) => {
     note.end = performance.notes[i + 1]?.start ?? performance.beats
-    return scoreAnswer(note.pitch, practiceKey)
+    const answer = scoreAnswer(note.pitch, practiceKey)
+    const slot = slots.get(note.start)
+    if (!slot || rhythm) return answer
+    const tokens = written.get(slot.xmlId) ?? []
+    const token = slot.tupletSlot === undefined ? tokens.find(value => {
+      const [letter, octave, accidental] = value.split(':')
+      const base = scoreScale[letters.indexOf(letter!.toUpperCase())]!
+      return (Number(octave) + 1) * 12 + base + (alteration[accidental!] ?? 0) + transpose === note.pitch
+    }) : tokens[slot.tupletSlot]
+    if (!token) return answer
+    const degree = (letters.indexOf(token[0]!.toUpperCase()) - tonic + 7) % 7
+    const fixed = (fixedRoot + degree) % 7
+    const movableSign = sign(note.pitch - signature, scoreScale[degree]!)
+    const fixedSign = sign(note.pitch, scoreScale[fixed]!)
+    if (movableSign !== undefined) Object.assign(answer, { degree: degree + 1, accidental: movableSign })
+    if (fixedSign !== undefined) answer.name = letters[fixed]! + fixedSign
+    return answer
   })
   return { source: '', answers, selection: { document, performance, transpose, key: practiceKey, from, to } }
 }

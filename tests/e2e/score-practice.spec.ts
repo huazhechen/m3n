@@ -167,14 +167,14 @@ test('a leading rest in a score accepts silence and flags repeated taps only onc
   await expect(page.locator('[data-timing="稍早"]')).toBeVisible()
 })
 
-test('score accidentals sit diagonally beside their natural keys for the entire selection', async ({ page }) => {
+test('score accidentals carry both names between the corresponding natural keys', async ({ page }) => {
   await openPiece(page, '1# 2# 5# 6#')
   await page.getByLabel('起始小节').selectOption('20')
   await page.getByRole('switch', { name: '口琴布局' }).click()
   await page.getByText('开始演奏').click()
   const keys = page.locator('.sight-reading-names button')
   await expect(keys.first()).toBeEnabled()
-  await expect(keys).toHaveText(['1', '2', '3', '4', '5', '6', '7', '1♯', '2♯', '5♯', '6♯'])
+  await expect(keys).toHaveText(['1', '2', '3', '4', '5', '6', '7', '1♯2♭', '2♯3♭', '5♯6♭', '6♯7♭'])
   const boxes = await keys.evaluateAll(buttons => buttons.map(button => {
     const { x, y, width, height } = button.getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2, width }
@@ -182,9 +182,10 @@ test('score accidentals sit diagonally beside their natural keys for the entire 
   for (const [i, degree] of [1, 2, 5, 6].entries()) {
     const natural = boxes[degree - 1]!
     const sharp = boxes[7 + i]!
-    expect(sharp.width).toBeLessThan(natural.width)
-    expect(sharp.x).toBeCloseTo(boxes[degree]!.x, 0)
-    expect((sharp.y - natural.y) * (degree % 2 ? -1 : 1)).toBeGreaterThan(0)
+    expect(sharp.width).toBeCloseTo(natural.width, 0)
+    expect(sharp.x).toBeCloseTo((natural.x + boxes[degree]!.x) / 2, 0)
+    expect(sharp.y).toBeLessThan(natural.y)
+    expect(natural.y).toBeCloseTo(boxes[0]!.y, 1)
   }
   await keys.nth(7).click()
   await expect(keys.nth(7)).toHaveAttribute('data-feedback', 'correct')
@@ -206,4 +207,21 @@ test('performance keeps the reader mounted and closes from a round with Escape',
   await expect(dialog).toHaveCount(0)
   expect(await paper!.evaluate(node => node.isConnected)).toBe(true)
   await expect(page.getByRole('button', { name: '演奏', exact: true })).toBeEnabled()
+})
+
+test('enharmonic spellings share one key including the natural third', async ({ page }) => {
+  await openPiece(page, '2# 4b 3= 3b')
+  await page.getByLabel('起始小节').selectOption('20')
+  await page.getByRole('switch', { name: '口琴布局' }).click()
+  await page.getByText('开始演奏').click()
+  const keys = page.locator('.sight-reading-names button')
+  await expect(keys).toHaveText(['1', '2', '34♭', '4', '5', '6', '7', '2♯3♭'])
+  const sharp = page.getByRole('button', { name: '2♯ / 3♭' })
+  const third = page.getByRole('button', { name: '3 / 4♭' })
+  await sharp.click()
+  await third.click()
+  await expect(third).toHaveAttribute('data-feedback', 'correct')
+  await third.click()
+  await sharp.click()
+  await expect(page.getByText('再练一次')).toBeVisible()
 })
