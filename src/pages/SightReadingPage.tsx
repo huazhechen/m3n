@@ -55,7 +55,10 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
   const [range, setRange] = useState([1, count])
   const [problem, setProblem] = useState('')
   const [preferences, setPreferences] = useState(readSightReadingPreferences)
-  const { settings, labelMode, buttonLayout } = preferences
+  const { labelMode, buttonLayout } = preferences
+  const settings = useMemo(() => rhythm && !preferences.settings.rhythms.length
+    ? { ...preferences.settings, rhythms: DEFAULT_SIGHT_READING_SETTINGS.rhythms }
+    : preferences.settings, [preferences.settings, rhythm])
   const [tapTempo, setTapTempo] = useState(() => {
     try {
       const saved = SIGHT_READING_TEMPOS.find(value => value === Number(localStorage.getItem('m3n:rhythm-tempo')))
@@ -143,7 +146,7 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
               </select>
             </ReadingSettingField>)}
             <ReadingToggle label="循环演奏" checked={loop} onChange={setLoop} />
-          </>} problem={problem} preferences={preferences} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
+          </>} problem={problem} preferences={{ ...preferences, settings }} onChange={patch => setPreferences(current => ({ ...current, ...patch }))}
           onHistory={() => navigate('/tools/sight-reading/history' + modeQuery)} onStart={() => startRound(1)} />
         : <ReadingRound key={round.number} round={round} settings={settings} tapTempo={tapTempo} labelMode={labelMode} buttonLayout={buttonLayout}
           preferences={preferences} playNote={soundEnabled ? audio.play : () => {}} audioStatus={soundEnabled ? audio.status : undefined} microphone={microphone ? input : undefined}
@@ -180,7 +183,7 @@ function ReadingSettings({ preferences, onChange, onStart, onHistory, selection,
   return <form className="sight-reading-settings" onSubmit={event => { event.preventDefault(); onStart() }}>
     <div className="practice-kind" role="group" aria-label="练习内容">
       <button type="button" aria-pressed={!rhythm && !ear} onClick={() => onMode('reading')}>视奏</button>
-      <button type="button" aria-pressed={rhythm} onClick={() => onMode('rhythm')}>节奏专项</button>
+      <button type="button" aria-pressed={rhythm} onClick={() => onMode('rhythm')}>节奏</button>
       {!selection && <button type="button" aria-pressed={ear} onClick={() => onMode('ear')}>练耳</button>}
     </div>
     <div className="sight-reading-fields">
@@ -200,10 +203,10 @@ function ReadingSettings({ preferences, onChange, onStart, onHistory, selection,
       </ReadingSettingField>
       </>}
       {!ear && <>
-      <ReadingSettingField label="节奏">
+      <ReadingSettingField label={rhythm ? '难度' : '节奏'}>
         <select value={SIGHT_READING_RHYTHM_LEVELS.findIndex(level => level.rhythms.length === settings.rhythms.length && level.rhythms.every(value => settings.rhythms.includes(value)))}
           onChange={event => changeSettings({ rhythms: SIGHT_READING_RHYTHM_LEVELS[Number(event.target.value)]!.rhythms })}>
-          {SIGHT_READING_RHYTHM_LEVELS.map((level, index) => <option value={index} key={level.label}>{level.label}</option>)}
+          {SIGHT_READING_RHYTHM_LEVELS.map((level, index) => (!rhythm || index > 0) && <option value={index} key={level.label}>{level.label}</option>)}
         </select>
       </ReadingSettingField>
       <ReadingToggle label="无限模式" checked={continuous} onChange={continuous => onChange({ continuous })} />
@@ -634,7 +637,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
     <div className="sight-reading-round">
       <div>
         <h2 tabIndex={-1} ref={heading}>{continuous ? '无限练习' : `第 ${round.number} 轮`}</h2>
-        <p>{selection ? `第 ${selection.from}–${selection.to} 小节` : rhythm ? '节奏专项' : `${keyLabel} 调 · ${fixed ? '固定调' : '1 = ' + keyLabel} · ${sightReadingRangeLabel(settings)}`}
+        <p>{selection ? `第 ${selection.from}–${selection.to} 小节` : rhythm ? '节奏' : `${keyLabel} 调 · ${fixed ? '固定调' : '1 = ' + keyLabel} · ${sightReadingRangeLabel(settings)}`}
           {timed && ` · ${tempo} BPM`}</p>
       </div>
       <div className="sight-reading-session-actions"><small>{special ? (loop ? `循环演奏 · 第 ${round.number} 轮` : rhythm ? `漏拍 ${errors}` : `已完成 ${index} 音`) : saveStatus || `本次 ${recorder.practiced} 音 · 已完成 ${recorder.savedRows} 行`}</small></div>

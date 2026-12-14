@@ -52,7 +52,13 @@ for (const piece of [true, false]) test(`tap rhythm from ${piece ? 'a score' : '
     await openPiece(page)
     await page.getByLabel('结束小节').selectOption('1')
   } else await page.goto('/tools/sight-reading')
-  await page.getByText('节奏专项').click()
+  if (!piece) await page.getByLabel('节奏').selectOption('0')
+  await page.getByRole('button', { name: '节奏', exact: true }).click()
+  if (!piece) {
+    const difficulty = page.getByLabel('难度')
+    await expect(difficulty.locator('option')).toHaveText(['基础', '进阶', '高级'])
+    await expect(difficulty).toHaveValue('1')
+  }
   await expect(page.getByText('口琴布局')).toHaveCount(0)
   await page.getByText(piece ? '开始演奏' : '开始练习').click()
   const start = page.getByRole('button', { name: '开始跟拍 · 空格键' })

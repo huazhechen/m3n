@@ -149,6 +149,9 @@ describe('sight-reading exercises', () => {
         const measures = score.parts.get('score')!.melody.filter(measure => measure.events.length)
         expect(diagnostics).toEqual([])
         expect(measures).toHaveLength(8)
+        if (rhythms.length === 1 && rhythms.includes('eighth')) {
+          expect(measures.some(measure => measure.events.some(event => event.beats === 2))).toBe(true)
+        }
         const found = new Set<SightReadingSettings['rhythms'][number]>()
         for (const { events } of measures) {
           expect(events.reduce((sum, event) => sum + event.beats, 0)).toBeCloseTo(4)

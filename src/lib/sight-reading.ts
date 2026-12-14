@@ -192,6 +192,9 @@ function generateMelody(noteCount: number, positions: number[], random: () => nu
 function generateRhythms(selected: SightReadingSettings['rhythms'], random: () => number, continuous: boolean) {
   const options = SIGHT_READING_RHYTHMS.filter(option => selected.includes(option.value))
   const patterns: string[] = options.map(option => pick(option.patterns, random))
+  if (selected.length === 1 && selected.includes('eighth')) {
+    patterns.push(pick(['*^ * *', '* *^ *', '* * *^', '*^ (* *) *'], random))
+  }
   while (patterns.length < MEASURE_COUNT - (continuous ? 0 : 1)) {
     patterns.push(options.length && random() < .55 ? pick(pick(options, random).patterns, random) : QUARTER_MEASURE)
   }
