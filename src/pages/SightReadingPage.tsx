@@ -440,7 +440,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
     else setProgress(previous => ({ ...previous, missed: previous.missed.filter(missed => missed >= before) }))
   }, [])
 
-  const startTimed = () => {
+  const startTimed = useCallback(() => {
     if (!ready || !inputReady || tempo === 'free' || cancelCue.current || clock.current) return
     setCounting(true)
     if (rhythm) {
@@ -459,11 +459,12 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       setCounting(false)
       setStartedAt(now)
     })
-  }
+  }, [ready, inputReady, tempo, rhythm, continuous, matchOctave, special, recorder])
 
+  const autoStart = selection && (!rhythm || (loop && round.number > 1))
   useEffect(() => {
-    if (ready && inputReady && timed && (selection || rhythm) && !counting && startedAt === undefined) startTimed()
-  })
+    if (autoStart && timed && !counting && startedAt === undefined) startTimed()
+  }, [autoStart, timed, counting, startedAt, startTimed])
 
   const syncTimedProgress = useCallback((now: number) => {
     const timedClock = clock.current
@@ -538,9 +539,11 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
     return () => window.clearTimeout(timer)
   }, [buttonFeedback])
 
+  const waitingForTap = rhythm && ready && !counting && startedAt === undefined && !autoStart
   const tap = useCallback(() => {
+    if (waitingForTap) return startTimed()
     if (!locked && clock.current) setProgress(clock.current.tap(performance.now()))
-  }, [locked])
+  }, [locked, waitingForTap, startTimed])
 
   const submitName = useCallback((position: number, now = performance.now(), input: PracticeInput = 'button') => {
     const target = targetForInput(now)
@@ -557,7 +560,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   }, [fixed, selection, settings, submit, targetForInput])
 
   useEffect(() => {
-    if (locked || microphone) return
+    if ((locked && !waitingForTap) || microphone) return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       if (event.target instanceof Element && event.target.closest('input:not([type="radio"]), textarea, select, [contenteditable="true"]')) return
@@ -590,7 +593,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [fixed, locked, microphone, notes, sequential, submit, submitName, targetForInput, rhythm, tap, selection])
+  }, [fixed, locked, microphone, notes, sequential, submit, submitName, targetForInput, rhythm, tap, selection, waitingForTap])
 
   const keyLabel = displaySightReadingPitch(settings.key)
   const reviewed = result?.missed[reviewIndex]
@@ -633,9 +636,9 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
           style={{ visibility: startedAt !== undefined || microphoneFailed ? 'hidden' : undefined }}
           disabled={!ready || !inputReady || counting || startedAt !== undefined || microphoneFailed} onClick={startTimed}>开始跟拍</button>}
         <div className="sight-reading-controls">
-        {rhythm ? <button type="button" className="practice-pad" disabled={locked}
+        {rhythm ? <button type="button" className="practice-pad" disabled={locked && !waitingForTap}
           onPointerDown={event => { if (event.button === 0) tap() }}
-          onClick={event => { if (!event.detail || !window.PointerEvent) tap() }}>拍击 · 空格键</button> : <>
+          onClick={event => { if (!event.detail || !window.PointerEvent) tap() }}>{waitingForTap ? '开始跟拍' : '拍击'} · 空格键</button> : <>
         {microphone && <div className="sight-reading-microphone">
           {microphoneFailed ? <>
             <button type="button" onClick={microphone.start}>重新连接</button>
@@ -761,7 +764,7 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
       : (matchesSightReadingPitch(answer, target.midi, !sequential) ? '答对了' : '答错了') + ' · 正确答案 ' + label}</p>
     {sequential ? <div className="sight-reading-names" role="group" aria-label="顺序按键">
       {sightReadingSequentialLabels(labelMode).map((name, index) => <button type="button" key={name} disabled={locked}
-        onClick={() => submit(sightReadingButtonPitches(settings, target, fixed)[index]!)}>{name}</button>)}
+        onClick={() => submit(sightReadingButtonPitches(settings, target, fixed)[index]!)}><span>{name}</span></button>)}
     </div> : <HarmonicaAnswers {...chart} labelMode={labelMode} disabled={locked} onAnswer={note => submit(note.midi)} />}
     <div className="sight-reading-settings-actions">
       <button type="button" disabled={playing && status !== 'error'} onClick={() => {

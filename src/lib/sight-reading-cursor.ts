@@ -1,3 +1,4 @@
+import { onsetEnd, onsetLeft } from './score-cursor'
 import { measureHighlightBounds } from './score-measure-highlight'
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
@@ -9,15 +10,8 @@ export function createSightReadingCursor(groups: readonly SVGGElement[][], durat
   for (const measure of measures) {
     const bounds = measureHighlightBounds(measure)!
     const staff = measure.querySelector<SVGGraphicsElement>('.staff-line')!.getBBox()
-    const signature = measure.querySelector<SVGGElement>('.staff-signature')?.getBBox()
-    const heads = [...measure.querySelectorAll<SVGGElement>('g.note[id] > .notehead')]
-    const headBounds = heads.map(head => head.getBBox())
-    const centers = headBounds.map(head => head.x + head.width / 2)
-    // Partition the written notes by the gap between their heads. A tied
-    // continuation has a head but no answer, so its area stays with the attack.
-    for (const [index, head] of heads.entries()) {
-      const left = index ? (centers[index - 1]! + centers[index]!) / 2
-        : Math.min(headBounds[0]!.x, Math.max(staff.x, signature ? signature.x + signature.width : staff.x))
+    for (const head of measure.querySelectorAll<SVGGElement>('g.note[id] > .notehead')) {
+      const left = onsetLeft(head, measure)
       for (let note = head.parentElement; note?.matches('g.note[id]'); note = note.parentElement) {
         starts.set(note, { measure, left, end: staff.x + staff.width, y: bounds.y, height: bounds.height })
       }
@@ -33,7 +27,7 @@ export function createSightReadingCursor(groups: readonly SVGGElement[][], durat
       if (previous?.measure === start.measure) {
         previous.duration += durations[index]![position]!
       } else {
-        segments.push({ ...start, right: next?.measure === start.measure ? next.left : start.end,
+        segments.push({ ...start, right: onsetEnd(start.measure, start.left, start.end, next),
           duration: durations[index]![position]! })
       }
     }

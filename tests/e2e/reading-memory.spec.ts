@@ -43,6 +43,7 @@ test('single note ear training allows replay, scores once and hides pitch until 
   await page.getByLabel('口琴布局').click()
   await page.getByText('开始练习').click()
   const first = page.locator('.sight-reading-names button').first()
+  await expect(page.locator(".ear-practice .sight-reading-names button > span")).toHaveText(["1", "2", "3", "4", "5", "6", "7"])
   await expect(first).toBeEnabled()
   await expect(page.getByText(/正确答案/)).toHaveCount(0)
   await page.getByText('重听').click()

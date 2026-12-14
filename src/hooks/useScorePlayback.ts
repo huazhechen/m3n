@@ -1,3 +1,4 @@
+import { createPlaybackCursor } from '../lib/score-cursor'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ScoreSemantics, ScoreDocument, ScoreSourceRange } from '@m3n/notation'
 import type { SpessaPlayer } from '@m3n/score-renderer'
@@ -124,7 +125,9 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     }
   }, [scoreDocument, semantics])
 
+  const cursor = useMemo(createPlaybackCursor, [])
   const clearPlaybackHighlight = () => {
+    cursor.clear()
     highlightSnapshotRef.current = null
     highlightedElementsRef.current.forEach((element) => {
       element.classList.remove('is-playing')
@@ -167,6 +170,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     restorePlaybackHighlightRef.current()
     startupBeatRef.current = beat
     if (beat === null) return
+    cursor.clear()
     drawStartupBeat(paperRef.current, sessionRef.current?.score ?? null, beat, seconds * 1000)
   }
 
@@ -188,6 +192,9 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     const timedElements = sessionRef.current?.score?.elementsAtTime(milliseconds) ?? []
     const paper = paperRef.current
     const index = paper ? scoreElementIndex(paper) : null
+    const score = sessionRef.current?.score
+    if (paper && score && startupBeatRef.current === null) cursor.show(paper, score, milliseconds)
+    else cursor.clear()
     const events = JSON.stringify(timedElements)
     const previous = highlightSnapshotRef.current
     const root = paper?.firstElementChild ?? null

@@ -237,10 +237,11 @@ test('uses the playback traffic light before timed reading and grades at each de
   const geometry = () => band.evaluate(rect => {
     const measure = rect.parentElement!
     const line = measure.querySelector('.sight-reading-time-cursor')!
-    const active = measure.querySelector<SVGGraphicsElement>('.sight-reading-current .notehead')!.getBBox()
+    const active = measure.querySelector<SVGGraphicsElement>('.sight-reading-current .notehead text')!.getBBox()
+    const transform = (rect as SVGGraphicsElement).getCTM()!.inverse().multiply(measure.querySelector<SVGGraphicsElement>('.sight-reading-current .notehead text')!.getCTM()!)
     const left = Number(rect.getAttribute('x'))
     const right = left + Number(rect.getAttribute('width'))
-    return { left, right, x: Number(line.getAttribute('x1')), noteLeft: active.x, noteRight: active.x + active.width, measure: measure.id }
+    return { left, right, x: Number(line.getAttribute('x1')), noteLeft: transform.a * active.x + transform.e, noteRight: transform.a * (active.x + active.width) + transform.e, measure: measure.id }
   })
   const first = await geometry()
   const writtenNotes = staff.locator('g.note[id]')
@@ -249,7 +250,7 @@ test('uses the playback traffic light before timed reading and grades at each de
   const thirdHead = writtenNotes.nth(2).locator('.notehead text')
   await expect(firstHead).toHaveCSS('fill', 'rgb(19, 95, 191)')
   await expect(nextHead).toHaveCSS('fill', 'rgb(0, 0, 0)')
-  expect(first.left).toBeLessThan(first.noteLeft)
+  expect(first.left).toBeCloseTo(first.noteLeft, 3)
   expect(first.right).toBeGreaterThan(first.noteRight)
   expect(first.x).toBe(first.left)
   await staff.locator('g.note[id]').first().click({ force: true })

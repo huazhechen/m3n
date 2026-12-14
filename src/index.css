@@ -1953,3 +1953,4 @@ main.score-reader-page:not([data-reader-immersive]) {
   .document-example-print { display: block; }
   .document-example-print > svg { display: block; width: 100%; max-width: 100%; height: auto; }
 }
+.score-paper .score-time-cursor { stroke: #176e6e; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }

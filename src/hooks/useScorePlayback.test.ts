@@ -29,7 +29,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 const score = () => parseM3NDocument('{4/4}\nN: 1 2 3 4 |')
-const playback = () => ({ destroy: vi.fn(), midi: vi.fn(() => new ArrayBuffer(0)) })
+const playback = () => ({ melodyAtTime: () => undefined, destroy: vi.fn(), midi: vi.fn(() => new ArrayBuffer(0)) })
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('AudioContext', class {
