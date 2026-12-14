@@ -22,6 +22,27 @@ describe('harmonica piece difficulty', () => {
     const unchanged = parseM3NDocument('{key=C} {60qpm} {4/4}\nN: 1 2 3 4 | ((1 2 3 4)) ((5 6 7 1e)) 2 3 |||')
     expect(evaluateHarmonicaPiece(change)[0]!.score).toBeGreaterThan(evaluateHarmonicaPiece(unchanged)[0]!.score)
   })
+  it('reduces fast breath switching while retaining slur costs', () => {
+    const evaluate = (tempo: number, notes: string) => evaluateHarmonicaPiece(parseM3NDocument(`{key=C} {${tempo}qpm} {4/4}\nN: ${notes} |||`))[0]!
+    const slow = evaluate(60, '1 2 1 2')
+    const fast = evaluate(180, '((1 2 1 2))')
+    const slurred = evaluate(180, '{lg}((1 2 1 2)){/}')
+    expect(fast.movement).toBeLessThan(slow.movement)
+    expect(slurred.movement).toBeGreaterThan(fast.movement)
+    const partial = evaluate(180, '([1 {lg}2 1{/} 2:4])')
+    const plain = evaluate(180, '([1 2 1 2:4])')
+    expect(partial.movement).toBeGreaterThan(plain.movement)
+  })
+  it('adds bounded fatigue for sustained alternation and preserves repeats', () => {
+    const evaluate = (notes: string) => evaluateHarmonicaPiece(parseM3NDocument(`{key=C} {180qpm} {4/4}\nN: ${notes} |||`))[0]!
+    const short = evaluate('((1 2 1 2))')
+    const long = evaluate('((1 2 1 2)) ((1 2 1 2)) ((1 2 1 2))')
+    expect(long.movement).toBeGreaterThan(short.movement)
+    expect(long.movement).toBeLessThan(short.movement + 3)
+    const repeated = evaluate('||: {lg}((1 2 1 2)){/} :||')
+    expect(repeated.notes).toBe(8)
+    expect(repeated.movement).toBeGreaterThan(evaluate('||: ((1 2 1 2)) :||').movement)
+  })
   it('marks out-of-range notes and keeps distance symmetric', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4 |||')
     const value = evaluateHarmonicaPiece(score)[0]!

@@ -1,9 +1,10 @@
-import { compileScorePerformance, type ScoreDocument } from '@m3n/notation'
-import { alternationPenalty, continuityScore, harmonicaLayout, optimizeHarmonicaPhrase } from './harmonica-scales'
+import { compileScorePerformance, scoreEventIds, type ScoreDocument } from '@m3n/notation'
+import { harmonicaLayout, type HarmonicaAction } from './harmonica-scales'
 import { nearestKeyTranspose } from './transpose-key'
 
 export type PieceDifficulty = { score: number; outOfRange: number; notes: number; movement: number; pressed: number; bottleneck: number }
-const playable = new Set(harmonicaLayout('standard').map(action => action.midi))
+const layout = harmonicaLayout('standard')
+const playable = new Set(layout.map(action => action.midi))
 
 /** Evaluate the written performance itinerary on a standard C chromatic harmonica. */
 export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDifficulty | undefined> {
@@ -23,42 +24,80 @@ export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDiff
     }
     return seconds + (to - beat) * 60 / qpm
   }
+  const events = new Map([...scoreEventIds(document)].map(([event, id]) => [id, event]))
+  const elements = performance.elements.filter(element => element.voice.endsWith(':melody')).sort((a, b) => a.start - b.start)
+  const slurs = document.intervals.filter(interval => interval.kind === 'lg' && interval.staff === 'melody' && interval.start !== undefined && interval.end !== undefined)
+  let elementIndex = 0
+  const annotated = melody.map(note => {
+    while (elementIndex + 1 < elements.length && elements[elementIndex + 1]!.start <= note.start + 1e-7) elementIndex++
+    const element = elements[elementIndex]
+    const event = element && element.start <= note.start + 1e-7 && element.end > note.start + 1e-7 ? events.get(element.xmlId) : undefined
+    const groups = event ? slurs.filter(interval => event.sourceStart >= interval.start! && event.sourceStart < interval.end!).map(interval => `s${interval.id}`) : []
+    if (event && element?.tupletSlot !== undefined) for (const [index, [from, to]] of (event.tupletSlurs ?? []).entries()) {
+      if (element.tupletSlot >= from && element.tupletSlot <= to) groups.push(`t${element.xmlId}:${index}`)
+    }
+    return { ...note, groups, sourceStart: event?.sourceStart, slot: element?.tupletSlot }
+  })
+  type Note = typeof annotated[number]
+  const phrases: Note[][] = []
+  let phrase: Note[] = []
+  for (const note of annotated) {
+    const previous = phrase.at(-1)
+    if (previous && note.start - previous.end > .25) { phrases.push(phrase); phrase = [] }
+    phrase.push(note)
+  }
+  if (phrase.length) phrases.push(phrase)
+
   return Array.from({ length: 12 }, (_, target) => {
     const shift = nearestKeyTranspose(document.key, target)
     const outOfRange = melody.filter(note => !playable.has(note.pitch + shift)).length
     if (outOfRange) return { score: Infinity, outOfRange, notes: melody.length, movement: 0, pressed: 0, bottleneck: 0 }
-    // Divide at rests and into short windows so localized difficult passages remain visible.
-    const windows: typeof melody[] = []
-    let window: typeof melody = []
-    for (const note of melody) {
-      const previous = window.at(-1)
-      if (previous && (window.length >= 8 || note.start - previous.end > .25)) { windows.push(window); window = [] }
-      window.push(note)
-    }
-    if (window.length) windows.push(window)
     let movement = 0, transitions = 0, pressed = 0
     const burdens: number[] = []
-    for (const notes of windows) {
-      const result = optimizeHarmonicaPhrase(notes.map(note => note.pitch + shift), 'standard')
-      let cost = 0, run = 0
+    for (const notes of phrases) {
+      type State = { action: HarmonicaAction; run: number; cost: number; presses: number; previous?: State; edge: number }
+      let states: State[] = layout.filter(action => action.midi === notes[0]!.pitch + shift).map(action => ({ action, run: 0, cost: 0, presses: Number(action.pressed), edge: 0 }))
       for (let index = 1; index < notes.length; index++) {
-        const from = result.actions[index - 1]!, to = result.actions[index]!
-        run = from.breath !== to.breath ? Math.min(4, run + 1) : 0
-        const seconds = secondsBetween(notes[index - 1]!.start, notes[index]!.start)
-        // Above four attacks per second, a shorter preparation time increases the burden quadratically.
+        const current = notes[index]!, previous = notes[index - 1]!
+        const seconds = secondsBetween(previous.start, current.start)
         const speed = Math.min(8, Math.max(1, (.25 / Math.max(seconds, .001)) ** 2))
-        cost += (continuityScore(from, to) + alternationPenalty(run)) * speed
+        const forward = previous.sourceStart !== undefined && current.sourceStart !== undefined &&
+          (current.sourceStart > previous.sourceStart || current.sourceStart === previous.sourceStart && (current.slot ?? 0) > (previous.slot ?? 0))
+        const legato = forward && current.groups.some(group => previous.groups.includes(group))
+        const next = new Map<string, State>()
+        for (const state of states) for (const action of layout.filter(value => value.midi === current.pitch + shift)) {
+          const changed = state.action.breath !== action.breath
+          const run = changed ? Math.min(8, state.run + 1) : 0
+          const mechanical = (state.action.hole - action.hole) ** 2 + Number(state.action.pressed !== action.pressed)
+          // Fast detached notes can use the breath change as the attack. Slurs retain a smoothness cost.
+          const breath = changed ? legato ? 6 * Math.sqrt(speed) : 6 * Math.min(1, Math.max(.25, seconds / .25)) : 0
+          // Sustained alternation adds a separate, bounded fatigue cost after three switches.
+          const fatigue = Math.max(0, run - 3) * .5
+          const edge = mechanical * speed + breath + fatigue
+          const candidate: State = { action, run, edge, cost: state.cost + edge, presses: state.presses + Number(action.pressed), previous: state }
+          const key = `${action.hole}-${action.breath}-${action.pressed}-${run}`
+          const best = next.get(key)
+          if (!best || candidate.cost < best.cost || candidate.cost === best.cost && candidate.presses < best.presses) next.set(key, candidate)
+        }
+        states = [...next.values()]
       }
-      movement += cost
-      transitions += Math.max(0, notes.length - 1)
-      pressed += result.actions.filter(action => action.pressed).length
-      if (notes.length > 1) burdens.push(cost / (notes.length - 1))
+      let best: State | undefined = states.sort((a, b) => a.cost - b.cost || a.presses - b.presses)[0]
+      if (!best) continue
+      movement += best.cost
+      transitions += notes.length - 1
+      pressed += best.presses
+      const edges: number[] = []
+      while (best?.previous) { edges.push(best.edge); best = best.previous }
+      edges.reverse()
+      for (let start = 0; start < edges.length; start += 8) {
+        const block = edges.slice(start, start + 8)
+        burdens.push(block.reduce((sum, cost) => sum + cost, 0) / block.length)
+      }
     }
     movement = transitions ? movement / transitions : 0
     pressed /= melody.length
     burdens.sort((a, b) => a - b)
     const bottleneck = burdens.length ? burdens[Math.floor((burdens.length - 1) * .9)]! : 0
-    // The 90th percentile highlights recurring demanding phrases without one outlier dominating.
     const score = movement * .55 + bottleneck * .35 + pressed * 2 * .1
     return { score, outOfRange, notes: melody.length, movement, pressed, bottleneck }
   })
