@@ -75,8 +75,22 @@ describe('harmonica piece difficulty', () => {
     expect(value.peakPhrase).toBe((1 + 7 * .25) / 8)
     expect(value.peakPassage).toBe((1 + 31 * .25) / 32)
   })
+  it('fits every key in the lowest playable octave without folding individual notes', () => {
+    const low = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1dd 3dd 5d 7d |||'))
+    const high = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1e 3e 5ee 7ee |||'))
+    for (let target = 0; target < 12; target++) {
+      const octaveOffset = target > 6 ? 3 : 2
+      expect(low[target]).toMatchObject({ outOfRange: 0, octaveOffset })
+      expect(high[target]).toEqual({ ...low[target], octaveOffset: octaveOffset - 3 })
+    }
+  })
+  it('checks the top of the instrument after fitting the lowest note', () => {
+    const values = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 1eee |||'))
+    expect(values[1]!.outOfRange).toBe(0)
+    expect(values[2]!.outOfRange).toBe(1)
+  })
   it('marks out-of-range notes', () => {
-    const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4 |||')
+    const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4e |||')
     const value = evaluateHarmonicaPiece(score)[0]!
     expect(value.outOfRange).toBeGreaterThan(0)
     expect(pieceRecommendationColor(value, 0)).toBe('#dedede')

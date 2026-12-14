@@ -2,9 +2,10 @@ import { compileScorePerformance, scoreEventIds, type ScoreDocument } from '@m3n
 import { harmonicaLayout, type HarmonicaAction } from './harmonica-scales'
 import { nearestKeyTranspose } from './transpose-key'
 
-export type PieceDifficulty = { score: number; outOfRange: number; notes: number; movement: number; peakPhrase: number; peakPassage: number }
+export type PieceDifficulty = { score: number; octaveOffset: number; outOfRange: number; notes: number; movement: number; peakPhrase: number; peakPassage: number }
 const layout = harmonicaLayout('standard')
 const playable = new Set(layout.map(action => action.midi))
+const lowestPitch = Math.min(...playable)
 
 // Slide one transition at a time. Never join runs across a rest or let a
 // single transition in a short run stand in for a whole difficult passage.
@@ -28,6 +29,7 @@ export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDiff
   const melody = performance.notes.filter(note => note.channel === 0).sort((a, b) => a.start - b.start || b.pitch - a.pitch)
     .filter((note, index, all) => index === 0 || Math.abs(note.start - all[index - 1]!.start) > 1e-7)
   if (!melody.length) return Array(12).fill(undefined)
+  const melodyLow = melody.reduce((low, note) => Math.min(low, note.pitch), Infinity)
   const tempos = [...performance.tempos].sort((a, b) => a.beat - b.beat)
   const secondsBetween = (from: number, to: number) => {
     let qpm = document.tempo, beat = from, seconds = 0
@@ -64,9 +66,13 @@ export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDiff
   if (phrase.length) phrases.push(phrase)
 
   return Array.from({ length: 12 }, (_, target) => {
-    const shift = nearestKeyTranspose(document.key, target)
+    // Keep accompaniment near its original pitch. Fit the entire melody as one
+    // unit at the lowest octave above the floor of the chromatic layout.
+    const playbackShift = nearestKeyTranspose(document.key, target)
+    const octaveOffset = Math.ceil((lowestPitch - melodyLow - playbackShift) / 12) || 0
+    const shift = playbackShift + 12 * octaveOffset
     const outOfRange = melody.filter(note => !playable.has(note.pitch + shift)).length
-    if (outOfRange) return { score: Infinity, outOfRange, notes: melody.length, movement: 0, peakPhrase: 0, peakPassage: 0 }
+    if (outOfRange) return { score: Infinity, octaveOffset, outOfRange, notes: melody.length, movement: 0, peakPhrase: 0, peakPassage: 0 }
     let movement = 0, transitions = 0
     const runs: number[][] = []
     for (const notes of phrases) {
@@ -108,7 +114,7 @@ export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDiff
     const peakPhrase = peakMean(runs, 8, movement)
     const peakPassage = peakMean(runs, 32, movement)
     const score = movement * .3 + peakPhrase * .3 + peakPassage * .4
-    return { score, outOfRange, notes: melody.length, movement, peakPhrase, peakPassage }
+    return { score, octaveOffset, outOfRange, notes: melody.length, movement, peakPhrase, peakPassage }
   })
 }
 
