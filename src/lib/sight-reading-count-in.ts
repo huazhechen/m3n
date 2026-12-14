@@ -33,7 +33,7 @@ export function startSightReadingCountIn(context: AudioContext | undefined, bpm:
 
 // Schedule a short click ahead on the audio clock. Visual timing remains usable
 // when the browser blocks audio or suspends the context.
-export function startPracticeClicks(context: AudioContext | undefined, bpm: number, origin: number) {
+export function startPracticeClicks(context: AudioContext | undefined, bpm: number, origin: number, beatsPerBar: number) {
   if (!context) return
   const period = 60000 / bpm
   let next = origin
@@ -42,7 +42,9 @@ export function startPracticeClicks(context: AudioContext | undefined, bpm: numb
     while (next < now - 50) next += period
     if (next > now + 100 || context.state !== 'running' || !context.createOscillator) return
     const time = context.currentTime + Math.max(0, next - now) / 1000
+    const bar = Math.floor(Math.round((next - origin) / period) / beatsPerBar)
     next += period
+    if (bar % 4 >= 2) return
     const oscillator = context.createOscillator()
     const gain = context.createGain()
     oscillator.frequency.value = 1050

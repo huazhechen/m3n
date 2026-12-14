@@ -31,10 +31,14 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   const render = await prepareStaffScore(score, { ...options, width: scoreWidth, paged: false, fixedLineEnds: music.selection ? undefined : SIGHT_READING_ROW_ENDS }, undefined, task)
   const [svg] = render(false)
   if (!svg) throw new Error('练习谱为空')
-  const engraved = new Map([...svg.querySelectorAll<SVGGElement>('g.note[id], g.chord[id]')].map(note => [note.id, note]))
+  const engraved = new Map([...svg.querySelectorAll<SVGGElement>(music.meter ? 'g.note[id], g.rest[id]' : 'g.note[id], g.chord[id]')].map(note => [note.id, note]))
   const performance = compileScorePerformance(score)
   const { elements } = performance
-  const notes = music.selection ? performance.notes.filter((note, i, all) => note.start !== all[i - 1]?.start)
+  const notes = music.meter ? [
+    ...performance.notes,
+    ...elements.filter(element => engraved.get(element.xmlId)?.matches('g.rest'))
+      .map(({ start, end }) => ({ start, end, pitch: 0, velocity: 0, channel: 0 })),
+  ].sort((a, b) => a.start - b.start) : music.selection ? performance.notes.filter((note, i, all) => note.start !== all[i - 1]?.start)
     .map((note, i, attacks) => ({ ...note, pitch: music.answers[i]!.midi, end: attacks[i + 1]?.start ?? performance.beats })) : performance.notes
   if (notes.length !== music.answers.length) throw new Error('练习音符数与答案数不符')
   const attackIndexes = new Map(notes.map((note, index) => [note.start, index]))
@@ -57,7 +61,7 @@ export async function engraveSightReading(music: SightReadingRound, timed: boole
   if (groups.some(group => !group.length)) throw new Error('练习音符无法和谱面对齐')
   svg.setAttribute('aria-hidden', 'true')
   svg.setAttribute('preserveAspectRatio', continuous ? 'xMidYMid meet' : 'xMidYMin meet')
-  return { svg, groups, durations, notes, music, details: music.selection ? notes.map(({ start, end }) => ({ start, end, rhythms: [] })) : describePracticeNotes(music) }
+  return { svg, groups, durations, notes, music, details: music.selection || music.meter ? notes.map(({ start, end }) => ({ start, end, rhythms: [] })) : describePracticeNotes(music) }
 }
 
 type Timing = NonNullable<SightReadingProgress['timing']>
@@ -65,8 +69,9 @@ const signals = {
   精准: ['#16834b', 'M-2.7 0l1.8 1.9 3.7-4'],
   稍早: ['#ffcc38', 'M1.5-2.7L-1.5 0l3 2.7'],
   稍晚: ['#ffcc38', 'M-1.5-2.7L1.5 0l-3 2.7'],
-  过早: ['#cb3038', 'M0-2.4L-2.6 0 0 2.4M3-2.4L.4 0 3 2.4'],
-  过晚: ['#cb3038', 'M0-2.4L2.6 0 0 2.4M-3-2.4L-.4 0-3 2.4'],
+  过早: ['#cb3038', 'M1.5-2.7L-1.5 0l3 2.7'],
+  过晚: ['#cb3038', 'M-1.5-2.7L1.5 0l-3 2.7'],
+  误拍: ['#cb3038', 'M-2-2L2 2M2-2L-2 2'],
   漏拍: ['#cb3038', 'M-2-2L2 2M2-2L-2 2'],
 } as const
 const lights = new WeakMap<SVGGElement, SVGGElement>()
@@ -75,7 +80,7 @@ function showTiming(note: SVGGElement, timing: Timing) {
   const previous = lights.get(note)
   if (previous && (previous.dataset.timing === timing || timing === '漏拍')) return
   const system = note.closest<SVGGElement>('g.system')
-  const head = note.querySelector<SVGGraphicsElement>('.notehead [data-m3n-glyph]')
+  const head = note.querySelector<SVGGraphicsElement>('.notehead [data-m3n-glyph], .rest-symbol [data-m3n-glyph]')
   const matrix = system?.getCTM()
   const glyph = head?.getCTM()
   if (!system || !head || !matrix || !glyph) return

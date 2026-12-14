@@ -394,3 +394,11 @@
 }
 .sight-reading-names[data-chromatic] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .ear-practice > p { padding: 1em 0; text-align: center; color: var(--practice-teal); font-weight: 600; }
+.ear-answer { display: flex; justify-content: center; gap: .75em; font-size: 1.4em; font-weight: 600; }
+.ear-answer [data-correct=true] { color: #19713b; }
+.ear-answer [data-correct=false] { color: #af252a; }
+@media (max-height: 400px) {
+  .ear-practice > p { padding: 0; }
+  .ear-practice .sight-reading-names { max-height: 80px; }
+}
+.sight-reading-score [data-note-feedback] .rest-symbol [data-m3n-glyph] { fill: var(--practice-note-color); }

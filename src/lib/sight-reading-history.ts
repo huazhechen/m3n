@@ -139,8 +139,9 @@ export function describePracticeNotes(music: SightReadingRound): NoteDetail[] {
 export type PracticeMode = 'reading' | 'rhythm' | 'ear'
 export type HistoryPreferences = SightReadingPreferences & { mode?: PracticeMode }
 export function practiceConfigurationKey(p: HistoryPreferences) {
+  if (p.mode === 'ear' && p.ear) return ['ear', ['基础', '进阶', '高级'].indexOf(p.ear.difficulty), p.ear.length].join('_')
   if (p.mode === 'ear') return ['ear', p.settings.key, p.settings.lastHole].join('_')
-  if (p.mode === 'rhythm') return ['rhythm', p.settings.tempo, [...p.settings.rhythms].sort().join('-') || 'quarter'].join('_')
+  if (p.mode === 'rhythm') return [p.meter && p.meter !== '4/4' ? 'rhythm' + p.meter.replace('/', '-') : 'rhythm', p.settings.tempo, [...p.settings.rhythms].sort().join('-') || 'quarter'].join('_')
   return [p.settings.key, p.settings.lastHole, [...p.settings.rhythms].sort().join('-') || 'quarter'].join('_')
 }
 function coreConfiguration(key: string) { return key.split('_').slice(0, 3).join('_') }
@@ -358,10 +359,10 @@ export class SightReadingRecorder {
     this.preferences = JSON.parse(JSON.stringify(preferences)) as HistoryPreferences
     this.input = preferences.microphone ? 'harmonica' : 'button'
   }
-  answerEar(target: SightReadingAnswer, pitch: number, durationMs: number) {
+  answerEar(target: SightReadingAnswer, pitch: number, durationMs: number, correct?: boolean) {
     const index = this.nextIndex
     this.append([target], [{ start: 0, end: 0, rhythms: [] }], [1])
-    this.attempt(index, pitch, durationMs, 0)
+    this.attempt(index, pitch, durationMs, 0, correct)
     const pending = this.find(index)!
     pending.note.durationMs = durationMs
     this.complete(index, durationMs)
@@ -403,7 +404,7 @@ export class SightReadingRecorder {
     note.attempts++
     if (note.attempts === 1) {
       note.first = match
-      if (this.preferences.settings.tempo !== 'free') note.onsetMs = now - start
+      if (pitch !== 0 && this.preferences.settings.tempo !== 'free') note.onsetMs = now - start
     }
     if (match) {
       note.correct = true

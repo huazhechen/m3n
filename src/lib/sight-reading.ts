@@ -1,3 +1,4 @@
+import type { Meter } from './ear-exercise'
 import type { ScoreDocument } from '@m3n/notation'
 import type { TimedPracticeObserver } from './sight-reading-history'
 import { m3nPitch, type PerformanceNote } from '@m3n/notation'
@@ -49,7 +50,7 @@ export const DEFAULT_SIGHT_READING_SETTINGS: SightReadingSettings = {
 }
 
 export type SightReadingAnswer = { degree: number; accidental?: string; midi: number; name: string; octave: number; movableOctave: number }
-export type SightReadingRound = { source: string; answers: SightReadingAnswer[]; selection?: { document: ScoreDocument; transpose: number; key: SightReadingSettings['key']; from: number; to: number } }
+export type SightReadingRound = { meter?: Meter; source: string; answers: SightReadingAnswer[]; selection?: { document: ScoreDocument; transpose: number; key: SightReadingSettings['key']; from: number; to: number } }
 export type SightReadingProgress = {
   index: number
   errors: number
@@ -59,7 +60,7 @@ export type SightReadingProgress = {
   acceptedNext?: boolean
   rhythm?: boolean
   timingIndex?: number
-  timing?: '过早' | '稍早' | '精准' | '稍晚' | '过晚' | '漏拍'
+  timing?: '过早' | '稍早' | '精准' | '稍晚' | '过晚' | '漏拍' | '误拍'
   finishedAt?: number
 }
 
@@ -248,8 +249,48 @@ function generateRhythms(selected: SightReadingSettings['rhythms'], random: () =
   })
 }
 
-export function createRhythmExercise(settings: SightReadingSettings, continuous: boolean) {
-  return () => generateExercise({ ...settings, key: 'C' }, Math.random, continuous ? {} : undefined, true)
+export function createRhythmExercise(settings: SightReadingSettings, continuous: boolean, meter: Meter = '4/4') {
+  const basic = ['* *', '(* *) *', '* (* *)', '*^', '* 0']
+  const intermediate = ['*. (*)', '(0 *) *', '(*) * (*)']
+  const advanced = ['((* 0 0 *)) *', '([* * *:2]) *', '(*~ *) ((* * * *))']
+  const required = ['* 0', '*^', '(* *) *']
+  const pool = [...basic]
+  if (settings.rhythms.includes('dotted')) {
+    required.push(...intermediate)
+    pool.push(...intermediate)
+  }
+  if (settings.rhythms.includes('sixteenth')) {
+    required.splice(2, 1, ...advanced)
+    pool.push(...advanced)
+  }
+  return () => {
+    const random = Math.random
+    const phrases = [...required]
+    while (phrases.length < MEASURE_COUNT) phrases.push(pick(pool, random))
+    for (let i = phrases.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      const tmp = phrases[j]!
+      phrases[j] = phrases[i]!
+      phrases[i] = tmp
+    }
+    const first = phrases.findIndex(value => value.startsWith('*'))
+    const opening = phrases[first]!
+    phrases[first] = phrases[0]!
+    phrases[0] = opening
+    const answers: SightReadingAnswer[] = []
+    const { answer, token } = exercisePitch(6, 'C')
+    const measures = phrases.map(phrase => {
+      let pattern = phrase
+      if (meter === '4/4') pattern += ' ' + pick(pool, random)
+      if (meter === '3/4') pattern += ' ' + pick(['*', '(* *)'], random)
+      if (meter === '6/8') pattern = pick(['(* *) ', '* '], random) + pattern
+      return pattern.replace(/\*~ \*|\*|0/g, marker => {
+        answers.push(marker === '0' ? { ...answer, midi: 0 } : answer)
+        return marker === '0' ? '0' : marker === '*~ *' ? token + '~ ' + token : token
+      })
+    })
+    return { meter, source: `{key=C} {${meter}}\nN: ${measures.join(' | ')} ${continuous ? '|' : '|||'}`, answers }
+  }
 }
 
 export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
@@ -261,11 +302,11 @@ export function createSightReadingStream(settings: SightReadingSettings, random 
   return () => generateExercise(settings, random, continuation)
 }
 
-function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }, rhythmOnly = false): SightReadingRound {
+function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }): SightReadingRound {
   const pitches = sightReadingPitches(settings)
   const rhythms = generateRhythms(settings.rhythms, random, continuation !== undefined)
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
-  const melody = rhythmOnly ? Array<number>(noteCount).fill(6) : generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
+  const melody = generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
   if (continuation) continuation.previous = melody.at(-1)
   const answers: SightReadingAnswer[] = []
   let previousToken = ''
@@ -310,7 +351,7 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     advanceCursor(now)
     const { index, accepted, missed, errors } = progress
     const current = windowAt(index)
-    if (rhythm && current && !accepted && missed.at(-1) !== index && now > current.start + tolerance(current)) {
+    if (rhythm && current && current.pitch !== 0 && !accepted && missed.at(-1) !== index && now > current.start + tolerance(current)) {
       observer?.complete(index, current.start + tolerance(current))
       progress = { ...progress, missed: [...missed, index], errors: errors + 1, timingIndex: index, timing: '漏拍' }
     }
@@ -323,6 +364,11 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
     const missed = [...progress.missed]
     let errors = progress.errors
     do {
+      const slot = windowAt(index)!
+      if (rhythm && slot.pitch === 0 && missed.at(-1) !== index) {
+        accepted = true
+        observer?.attempt(index, 0, slot.end, slot.start, true)
+      }
       if (missed.at(-1) !== index) observer?.complete(index, windowAt(index)!.end)
       if (!accepted && missed.at(-1) !== index) { missed.push(index); errors++ }
       index++
@@ -355,7 +401,17 @@ export function startTimedSightReading(notes: readonly PerformanceNote[], bpm: n
       const current = windowAt(progress.index)
       if (!current) return progress
       const next = windowAt(progress.index + 1)
-      const ahead = next && (progress.accepted || next.start - now < now - current.start)
+      const ahead = next && next.pitch !== 0 && (current.pitch === 0
+        ? now >= next.start - tolerance(next)
+        : progress.accepted || next.start - now < now - current.start)
+      if (current.pitch === 0 && !ahead) {
+        if (progress.missed.at(-1) !== progress.index) {
+          observer?.complete(progress.index, now)
+          progress = { ...progress, missed: [...progress.missed, progress.index], errors: progress.errors + 1,
+            timing: '误拍', timingIndex: progress.index }
+        }
+        return progress
+      }
       const timingIndex = progress.index + Number(Boolean(ahead))
       const target = ahead ? next : current
       const limit = tolerance(target)

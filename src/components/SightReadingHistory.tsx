@@ -63,7 +63,7 @@ export function SightReadingHistory({ preferences }: { preferences: HistoryPrefe
   const p = preferences
   const rhythm = SIGHT_READING_RHYTHM_LEVELS.find(level => level.rhythms.length === p.settings.rhythms.length && level.rhythms.every(value => p.settings.rhythms.includes(value)))
   const pitch = `${displaySightReadingPitch(p.settings.key)} 调 · ${sightReadingRangeLabel(p.settings)}`
-  const currentLabel = mode === 'ear' ? `练耳 · ${pitch}` : mode === 'rhythm' ? `难度${rhythm?.label} · ${p.settings.tempo} BPM` : `${pitch} · 节奏${rhythm?.label}`
+  const currentLabel = mode === 'ear' ? `练耳 · ${p.ear?.difficulty} · ${p.ear?.length} 个音` : mode === 'rhythm' ? `${rhythm?.label} · ${p.meter} · ${p.settings.tempo} BPM` : `${pitch} · 节奏${rhythm?.label}`
   return <div className="practice-history">
     {loading && <p role="status">正在读取练习记录…</p>}
     {practiceHistoryStatus() && <div role="alert"><p>{practiceHistoryStatus()}</p><button type="button" onClick={() => { void retryPracticeHistory() }}>重试保存</button></div>}

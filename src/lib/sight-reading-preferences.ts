@@ -3,6 +3,8 @@ import { DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_KEYS, SIGHT_READING_LAST_
 
 const storageKey = 'm3n:sight-reading'
 export type SightReadingPreferences = {
+  ear?: import('./ear-exercise').EarSettings
+  meter?: import('./ear-exercise').Meter
   settings: SightReadingSettings
   labelMode: SightReadingLabelMode
   buttonLayout: 'harmonica' | 'sequential'
