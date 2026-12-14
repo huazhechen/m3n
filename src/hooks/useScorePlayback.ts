@@ -10,7 +10,9 @@ import { scoreElementIndex } from '../lib/score-elements'
 import { usePlaybackFollow } from './usePlaybackFollow'
 import { addMeasureHighlight, drawStartupBeat } from '../lib/score-measure-highlight'
 import { measureSeekProgress } from '../lib/score-measure-click'
-import { DEFAULT_PLAYBACK_TRANSPOSE, METRONOME_ENABLED_KEY, DYNAMICS_ENABLED_KEY, clampPlaybackBpm, PLAYBACK_TRANSPOSE_MIN, PLAYBACK_TRANSPOSE_MAX, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
+import { useReadingMemory } from './useReadingMemory'
+import { writeMemory } from '../lib/reading-memory'
+import { METRONOME_ENABLED_KEY, DYNAMICS_ENABLED_KEY, clampPlaybackBpm, PLAYBACK_TRANSPOSE_MIN, PLAYBACK_TRANSPOSE_MAX, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 
 type ScorePlaybackOptions = {
   enabled?: boolean
@@ -65,9 +67,11 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const [toneRetry, setToneRetry] = useState(0)
   const [isPlayRequest, setIsPlayRequest] = useState(false)
   const progressSource = useMemo(createPlaybackProgress, [])
-  const [bpmOverride, setBpmOverride] = useState<number | null>(null)
+  const readerId = fitPagedToViewport ? scoreId : undefined
+  const { memory, restore, resumeId } = useReadingMemory(readerId, paperRef)
+  const [bpmOverride, setBpmOverride] = useState(memory.bpm)
   const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
-  const [playbackTranspose, setPlaybackTranspose] = useState(DEFAULT_PLAYBACK_TRANSPOSE)
+  const [playbackTranspose, setPlaybackTranspose] = useState(memory.transpose)
   const [metronomeEnabled, setMetronomeEnabled] = useState(() => (
     !compact && readRendererSetting(METRONOME_ENABLED_KEY, 0, 0, 1) === 1
   ))
@@ -79,10 +83,16 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
   const { showResumeFollow, advancePlayback, resumeFollow } = usePlaybackFollow(paperRef, fitPagedToViewport && isPlaying, scoreId)
   useEffect(() => {
-    setPlaybackTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
-    sessionRef.current?.player?.setTranspose(DEFAULT_PLAYBACK_TRANSPOSE)
-  }, [scoreId])
-  useEffect(() => { setBpmOverride(null) }, [scoreId, compact, playbackOnly])
+    setPlaybackTranspose(memory.transpose)
+    sessionRef.current?.player?.setTranspose(memory.transpose)
+    setBpmOverride(memory.bpm)
+  }, [memory, scoreId, compact, playbackOnly])
+  useEffect(() => {
+    if (!readerId) return
+    memory.transpose = playbackTranspose
+    memory.bpm = bpmOverride
+    writeMemory(readerId, memory)
+  }, [readerId, memory, playbackTranspose, bpmOverride])
   useEffect(() => { if (isSourceUpdating) stopPlaybackRef.current() }, [isSourceUpdating])
 
   useEffect(() => {
@@ -269,6 +279,10 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       readyToneRef.current = tone
       finishToneLoad()
       setIsPlaying(true)
+      if (resumeId.current) {
+        positionPlayer(player, resumeId.current)
+        resumeId.current = undefined
+      }
       await player.play()
       if (isCurrent()) setIsPlaying(!player.paused)
     } catch (error) {
@@ -310,6 +324,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   }
 
   const beginSeek = () => {
+    resumeId.current = undefined
     if (isSeekingRef.current) return
     isSeekingRef.current = true
     measureSeekTimeRef.current = null
@@ -369,20 +384,23 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
 
   const restoreAfterLayoutRef = useRef<() => void>(() => undefined)
   restoreAfterLayoutRef.current = () => {
+    restore()
     const startupBeat = startupBeatRef.current
     restorePlaybackHighlightRef.current()
     startupBeatRef.current = startupBeat
     if (startupBeat !== null) drawStartupBeat(paperRef.current, sessionRef.current?.score ?? null, startupBeat, startupPositionRef.current * 1000)
   }
   // Position with the built-in synth without downloading a sampled tone or playing.
+  const positionPlayer = (player: SpessaPlayer, playbackId: string) => {
+    const milliseconds = sessionRef.current?.score?.timeForElement(playbackId) ?? -1
+    if (milliseconds < 0 || player.duration <= 0) return
+    measureSeekTimeRef.current = milliseconds
+    player.seek(measureSeekProgress(milliseconds, player.duration))
+    restorePlaybackHighlightRef.current()
+  }
   const seekToMeasure = (playbackId: string) => {
-    void seekWithPlayer(player => {
-      const milliseconds = sessionRef.current?.score?.timeForElement(playbackId) ?? -1
-      if (milliseconds < 0 || player.duration <= 0) return
-      measureSeekTimeRef.current = milliseconds
-      player.seek(measureSeekProgress(milliseconds, player.duration))
-      restorePlaybackHighlightRef.current()
-    })
+    resumeId.current = undefined
+    void seekWithPlayer(player => positionPlayer(player, playbackId))
   }
   const cancelTone = () => {
     toneChangeVersionRef.current++

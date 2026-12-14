@@ -1,3 +1,4 @@
+import { recentScores } from '../lib/reading-memory'
 import { Link } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -174,6 +175,11 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
   const groups = useMemo(() => {
     return groupScoreCards(scores, categorized, favorites)
   }, [scores, categorized, favorites])
+  const recent = useMemo(() => recentScores(!libraryHome).flatMap(id => {
+    const path = id.startsWith('works:') ? '/works/' + id.slice(6) : '/' + id
+    const card = cards.find(item => item.to === path)
+    return card ? [card] : []
+  }), [cards, libraryHome])
   const showIndex = scores.length >= 12
   return (
     <main className={`score-library-page${categorized ? '' : ' is-alphabetical'}`}>
@@ -207,6 +213,13 @@ export function ScoreLibrary({ title, cards, allowCategories = true, libraryHome
           {!status && scores.length === 0 && (
             <p className="search-empty">没有找到匹配的乐谱。</p>
           )}
+          {!query.trim() && recent.length > 0 && <section className="library-group" aria-label="最近浏览">
+            <h2 className="library-group-heading">最近浏览</h2>
+            <div className="score-list">
+              {recent.map(({ key, ...card }, index) => <ScoreCard key={key} {...card} target={`recent-score-${index}`}
+                favorite={favorites.has(key)} onToggleFavorite={() => toggleFavorite(key)} />)}
+            </div>
+          </section>}
           {groups.map(({ initial, title, items }, groupIndex) => (
             <section className="library-group" id={`library-group-${initial}`} data-library-initial={initial} key={initial} aria-labelledby={`library-heading-${initial}`}>
               <h2 className="library-group-heading" id={`library-heading-${initial}`}>

@@ -35,7 +35,7 @@ test('recovers the latest draft, retries a quota failure and reuses the saved id
   await expect(page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })).toHaveCount(0)
   await expect(page.locator('.top-nav').getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
   await page.getByRole('link', { name: '谱间', exact: true }).click()
-  const localCard = page.locator('.is-local-card').filter({ hasText: 'Local test' })
+  const localCard = page.getByRole('region', { name: '本地作品' }).locator('.is-local-card').filter({ hasText: 'Local test' })
   await localCard.getByRole('button', { name: '操作《Local test》', exact: true }).click()
   const actions = page.getByRole('dialog', { name: '操作《Local test》', exact: true })
   await expect(actions.getByRole('button', { name: '删除《Local test》', exact: true })).toBeVisible()
