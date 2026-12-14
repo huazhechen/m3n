@@ -1047,3 +1047,21 @@ async function expectFits(page: Page, control: Locator) {
     vertical: document.documentElement.scrollHeight - innerHeight,
   }))).toEqual({ horizontal: 0, vertical: 0 })
 }
+
+test('practice modes keep the settings panel, tabs and actions in place', async ({ page }) => {
+  await page.goto('/tools/sight-reading')
+  const tabs = page.getByRole('group', { name: '练习内容' })
+  await expect(tabs).toBeVisible()
+  const layout = () => page.locator('.sight-reading, .practice-kind button, .sight-reading-settings-actions button')
+    .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+  for (const size of [{ width: 320, height: 480 }, { width: 390, height: 844 }, { width: 568, height: 256 }, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(size)
+    const before = await layout()
+    expect(before[0].bottom).toBeGreaterThan(size.height - 20)
+    for (const name of ['节奏', '练耳', '视奏']) {
+      await tabs.getByRole('button', { name }).click()
+      expect(await layout()).toEqual(before)
+    }
+    await expectFits(page, page.getByText('开始练习'))
+  }
+})

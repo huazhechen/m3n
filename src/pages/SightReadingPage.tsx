@@ -131,7 +131,7 @@ export function SightReadingPage({ piece, onBack }: { piece?: PracticeScore; onB
   return <main className="sight-reading-page" ref={page}>
     <TopNav actions={historyOpen ? <button type="button" className="action-button" aria-label="返回练习" title="返回练习" onClick={() => navigate('/tools/sight-reading' + modeQuery)}><NavActionIcon action="back" /></button> : listening ? <button type="button" className="action-button" aria-label="结束练习" onClick={exitRound}><NavActionIcon action="back" /></button> : round && roundExit ? <button type="button" className="action-button" aria-label={roundExit.label} title={roundExit.label} onClick={roundExit.onClick}><NavActionIcon action="back" /></button>
       : onBack ? <button type="button" className="action-button" aria-label="返回乐谱" title="返回乐谱" onClick={onBack}><NavActionIcon action="back" /></button> : undefined} />
-    <section className={`sight-reading${round ? ' sight-reading-session' : ''}${historyOpen ? ' sight-reading-history-container' : ''}`} aria-label="五线谱视奏">
+    <section data-settings={!round && !listening && !historyOpen || undefined} className={`sight-reading${round ? ' sight-reading-session' : ''}${historyOpen ? ' sight-reading-history-container' : ''}`} aria-label="五线谱视奏">
       {historyOpen ? <SightReadingHistory key={mode} preferences={{ ...preferences, mode, settings: rhythm ? { ...settings, tempo: tapTempo } : settings }} /> : listening
         ? <EarPractice preferences={preferences} audio={audio} />
         : !round
