@@ -1,7 +1,8 @@
 import { useId, useMemo, type RefObject } from 'react'
 import type { ScoreDocument } from '@m3n/notation'
 import { CircleOfFifths } from './CircleOfFifths'
-import { evaluateHarmonicaPiece, pieceDistance, pieceRecommendationColor } from '../lib/harmonica-piece-difficulty'
+import { evaluateHarmonicaPiece, pieceRecommendationColor } from '../lib/harmonica-piece-difficulty'
+import { nearestKeyTranspose } from '../lib/transpose-key'
 
 export function KeySelectionDialog({ dialogRef, originalKey, selectedKey, disabled = false, onSelect, recommendations = false, scoreDocument }: {
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -24,13 +25,14 @@ export function KeySelectionDialog({ dialogRef, originalKey, selectedKey, disabl
       <h2 id={titleId}>选择调性</h2>
       <button type="button" className="control-button" aria-label="关闭调性选择" onClick={() => dialogRef.current?.close()}>×</button>
     </div>
-    {recommendations && <p className="transpose-advice">实验估计按全曲旋律计算标准调音的演奏负担，并参考距当前调的半音数。越绿表示估计负担越低，灰色表示音域超出或无法评估。模型尚未经演奏校准。</p>}
+    {recommendations && <p className="transpose-advice">实验估计综合全曲演奏负担与相对原调的移调距离，并优先向下移调。越绿表示综合成本越低，灰色表示音域超出或无法评估。模型尚未经演奏校准。</p>}
     <CircleOfFifths advice={recommendations ? (_major, target) => {
       const result = difficulties?.[target]
       if (!result) return { color: '#dedede', description: '无法评估' }
-      const distance = pieceDistance(target, selectedKey)
-      if (result.outOfRange) return { color: '#dedede', description: `${result.outOfRange}个音超出口琴音域，距当前调${distance}半音` }
-      return { color: pieceRecommendationColor(result, distance), description: `全曲难度${result.score.toFixed(1)}，距当前调${distance}半音` }
+      const shift = nearestKeyTranspose(originalKey, target)
+      const direction = shift === 0 ? '原调' : `相对原调${shift > 0 ? '升高' : '降低'}${Math.abs(shift)}半音`
+      if (result.outOfRange) return { color: '#dedede', description: `${result.outOfRange}个音超出口琴音域，${direction}` }
+      return { color: pieceRecommendationColor(result, shift), description: `全曲难度${result.score.toFixed(1)}，${direction}` }
     } : undefined} originalKey={originalKey} selectedKey={selectedKey} disabled={disabled} onSelect={target => {
       onSelect(target)
       dialogRef.current?.close()

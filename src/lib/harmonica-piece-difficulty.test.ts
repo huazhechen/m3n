@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
-import { evaluateHarmonicaPiece, pieceDistance, pieceRecommendationColor } from './harmonica-piece-difficulty'
+import { evaluateHarmonicaPiece, pieceRecommendationColor } from './harmonica-piece-difficulty'
 
 describe('harmonica piece difficulty', () => {
   it('uses the entire performance including modulations and repeats', () => {
@@ -48,8 +48,13 @@ describe('harmonica piece difficulty', () => {
     const value = evaluateHarmonicaPiece(score)[0]!
     expect(value.outOfRange).toBeGreaterThan(0)
     expect(pieceRecommendationColor(value, 0)).toBe('#dedede')
-    expect(pieceDistance(11, 0)).toBe(1)
-    expect(pieceDistance(0, 11)).toBe(1)
+  })
+  it('strongly penalizes distance and favors downward transposition', () => {
+    const value = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 4 |||'))[0]!
+    const hue = (shift: number) => Number(pieceRecommendationColor(value, shift).match(/hsl\(([^ ]+)/)![1])
+    expect(hue(-1)).toBeLessThan(hue(0))
+    expect(hue(-6)).toBeLessThan(hue(-1))
+    expect(hue(1)).toBeLessThan(hue(-1))
   })
   it('returns unavailable for scores without pitched melody', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 0 0 0 0 |||')
