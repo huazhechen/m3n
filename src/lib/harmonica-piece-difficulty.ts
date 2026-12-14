@@ -2,9 +2,24 @@ import { compileScorePerformance, scoreEventIds, type ScoreDocument } from '@m3n
 import { harmonicaLayout, type HarmonicaAction } from './harmonica-scales'
 import { nearestKeyTranspose } from './transpose-key'
 
-export type PieceDifficulty = { score: number; outOfRange: number; notes: number; movement: number; pressed: number; bottleneck: number }
+export type PieceDifficulty = { score: number; outOfRange: number; notes: number; movement: number; peakPhrase: number; peakPassage: number }
 const layout = harmonicaLayout('standard')
 const playable = new Set(layout.map(action => action.midi))
+
+// Slide one transition at a time. Never join runs across a rest or let a
+// single transition in a short run stand in for a whole difficult passage.
+function peakMean(runs: number[][], width: number, mean: number) {
+  let peak = mean
+  for (const edges of runs) {
+    let sum = Math.max(0, width - edges.length) * mean
+    for (let i = 0; i < edges.length; i++) {
+      sum += edges[i]!
+      if (i >= width) sum -= edges[i - width]!
+      if (i + 1 >= Math.min(width, edges.length)) peak = Math.max(peak, sum / width)
+    }
+  }
+  return peak
+}
 
 /** Evaluate the written performance itinerary on a standard C chromatic harmonica. */
 export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDifficulty | undefined> {
@@ -51,12 +66,12 @@ export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDiff
   return Array.from({ length: 12 }, (_, target) => {
     const shift = nearestKeyTranspose(document.key, target)
     const outOfRange = melody.filter(note => !playable.has(note.pitch + shift)).length
-    if (outOfRange) return { score: Infinity, outOfRange, notes: melody.length, movement: 0, pressed: 0, bottleneck: 0 }
-    let movement = 0, transitions = 0, pressed = 0
-    const burdens: number[] = []
+    if (outOfRange) return { score: Infinity, outOfRange, notes: melody.length, movement: 0, peakPhrase: 0, peakPassage: 0 }
+    let movement = 0, transitions = 0
+    const runs: number[][] = []
     for (const notes of phrases) {
-      type State = { action: HarmonicaAction; run: number; cost: number; presses: number; previous?: State; edge: number }
-      let states: State[] = layout.filter(action => action.midi === notes[0]!.pitch + shift).map(action => ({ action, run: 0, cost: 0, presses: Number(action.pressed), edge: 0 }))
+      type State = { action: HarmonicaAction; run: number; cost: number; previous?: State; edge: number }
+      let states: State[] = layout.filter(action => action.midi === notes[0]!.pitch + shift).map(action => ({ action, run: 0, cost: 0, edge: 0 }))
       for (let index = 1; index < notes.length; index++) {
         const current = notes[index]!, previous = notes[index - 1]!
         const seconds = secondsBetween(previous.start, current.start)
@@ -74,32 +89,26 @@ export function evaluateHarmonicaPiece(document: ScoreDocument): Array<PieceDiff
           // Sustained alternation adds a separate, bounded fatigue cost after three switches.
           const fatigue = Math.max(0, run - 3) * .5
           const edge = mechanical * speed + breath + fatigue
-          const candidate: State = { action, run, edge, cost: state.cost + edge, presses: state.presses + Number(action.pressed), previous: state }
+          const candidate: State = { action, run, edge, cost: state.cost + edge, previous: state }
           const key = `${action.hole}-${action.breath}-${action.pressed}-${run}`
           const best = next.get(key)
-          if (!best || candidate.cost < best.cost || candidate.cost === best.cost && candidate.presses < best.presses) next.set(key, candidate)
+          if (!best || candidate.cost < best.cost) next.set(key, candidate)
         }
         states = [...next.values()]
       }
-      let best: State | undefined = states.sort((a, b) => a.cost - b.cost || a.presses - b.presses)[0]
+      let best: State | undefined = states.sort((a, b) => a.cost - b.cost)[0]
       if (!best) continue
       movement += best.cost
       transitions += notes.length - 1
-      pressed += best.presses
       const edges: number[] = []
       while (best?.previous) { edges.push(best.edge); best = best.previous }
-      edges.reverse()
-      for (let start = 0; start < edges.length; start += 8) {
-        const block = edges.slice(start, start + 8)
-        burdens.push(block.reduce((sum, cost) => sum + cost, 0) / block.length)
-      }
+      runs.push(edges.reverse())
     }
     movement = transitions ? movement / transitions : 0
-    pressed /= melody.length
-    burdens.sort((a, b) => a - b)
-    const bottleneck = burdens.length ? burdens[Math.floor((burdens.length - 1) * .9)]! : 0
-    const score = movement * .55 + bottleneck * .35 + pressed * 2 * .1
-    return { score, outOfRange, notes: melody.length, movement, pressed, bottleneck }
+    const peakPhrase = peakMean(runs, 8, movement)
+    const peakPassage = peakMean(runs, 32, movement)
+    const score = movement * .3 + peakPhrase * .3 + peakPassage * .4
+    return { score, outOfRange, notes: melody.length, movement, peakPhrase, peakPassage }
   })
 }
 

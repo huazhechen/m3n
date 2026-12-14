@@ -43,7 +43,39 @@ describe('harmonica piece difficulty', () => {
     expect(repeated.notes).toBe(8)
     expect(repeated.movement).toBeGreaterThan(evaluate('||: ((1 2 1 2)) :||').movement)
   })
-  it('marks out-of-range notes and keeps distance symmetric', () => {
+  it('charges only for slide changes, including release', () => {
+    const evaluate = (notes: string) => evaluateHarmonicaPiece(parseM3NDocument(`{key=C} {60qpm} {4/4}\nN: ${notes} |||`))[0]!
+    expect(evaluate('2# 2# 2# 2#').score).toBe(0)
+    expect(evaluate('2 2 2 2').score).toBe(0)
+    expect(evaluate('2= 2# 2= 2#').score).toBeCloseTo(1)
+    expect(evaluate('2# 2= 2# 2=').score).toBeCloseTo(1)
+  })
+  it('finds peaks between fixed blocks and rewards recovery between bursts', () => {
+    const evaluate = (notes: string[]) => {
+      const bars = notes.map((note, i) => i && i % 4 === 0 ? `| ${note}` : note).join(' ')
+      return evaluateHarmonicaPiece(parseM3NDocument(`{key=C} {60qpm} {4/4}\nN: ${bars} |||`))[0]!
+    }
+    const steady = Array<string>(48).fill('2')
+    const burst = ['2#', '2=', '2#', '2=', '2#', '2=', '2#', '2=']
+    const lead = ['2', '2', '2', '2']
+    const together = evaluate([...lead, ...burst, ...burst, ...steady])
+    const separated = evaluate([...lead, ...burst, ...steady, ...burst])
+    expect(together.movement).toBeCloseTo(16 / 67)
+    expect(separated.movement).toBeCloseTo(together.movement)
+    expect(separated.peakPhrase).toBe(1)
+    expect(together.peakPassage).toBe(.5)
+    expect(separated.peakPassage).toBe(.25)
+    expect(together.score).toBeCloseTo(16 / 67 * .3 + .3 + .5 * .4)
+    expect(together.score).toBeGreaterThan(separated.score)
+  })
+  it('breaks windows at rests and discounts isolated switches', () => {
+    const score = parseM3NDocument('{key=C} {60qpm} {4/4}\nN: 2 2# 0 0 | 2 2 2 2 |||')
+    const value = evaluateHarmonicaPiece(score)[0]!
+    expect(value.movement).toBe(.25)
+    expect(value.peakPhrase).toBe((1 + 7 * .25) / 8)
+    expect(value.peakPassage).toBe((1 + 31 * .25) / 32)
+  })
+  it('marks out-of-range notes', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4 |||')
     const value = evaluateHarmonicaPiece(score)[0]!
     expect(value.outOfRange).toBeGreaterThan(0)
