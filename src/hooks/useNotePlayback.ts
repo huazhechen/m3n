@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { createNotePlayback } from '@m3n/score-renderer/player'
 import type { PlaybackTone } from '@m3n/score-renderer/tones'
 
+type NotePlayer = Awaited<ReturnType<typeof createNotePlayback>>
+type PlayArgs = Parameters<NotePlayer['play']>
+
 type Session = {
   context: AudioContext
-  player?: Awaited<ReturnType<typeof createNotePlayback>>
-  queued?: number | readonly number[]
+  player?: NotePlayer
+  queued?: PlayArgs
 }
 
 function dispose(session?: Session) {
@@ -43,7 +46,7 @@ export function useNotePlayback(tone: PlaybackTone) {
       if (current.current !== session) { player.destroy(); return }
       session.player = player
       setStatus(undefined)
-      if (session.queued !== undefined) player.play(session.queued)
+      if (session.queued !== undefined) player.play(...session.queued)
       session.queued = undefined
     }).catch(() => {
       if (current.current !== session) return
@@ -53,12 +56,12 @@ export function useNotePlayback(tone: PlaybackTone) {
     return session
   }, [close, tone])
 
-  const play = useCallback((note: number | readonly number[]) => {
+  const play = useCallback((...args: PlayArgs) => {
     const session = prepare()
     if (!session) return
     if (session.context.state !== 'running') void session.context.resume().catch(() => {})
-    if (session.player) session.player.play(note)
-    else session.queued = note
+    if (session.player) session.player.play(...args)
+    else session.queued = args
   }, [prepare])
 
   const reset = useCallback(() => {

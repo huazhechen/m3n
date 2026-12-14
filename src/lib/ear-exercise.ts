@@ -27,10 +27,23 @@ export const earKeys = Array.from({ length: 12 }, (_, pitchClass) => {
     label: degree + (accidental ? '♯' : ''), alias: accidental ? (degree + 1) + '♭' : undefined }
 })
 
-export function earCadence(tonic: number) {
+export type EarCue = {
+  pitchClass: number
+  role: 'tonic' | 'correct' | 'wrong' | 'scale'
+  caption: string
+  tonic?: boolean
+}
+export type EarStep = {
+  pitch?: number | number[]
+  velocity?: number | number[]
+  durationMs?: number
+  cue?: EarCue
+}
+
+export function earCadence(tonic: number): EarStep[] {
   // I–IV–V7–I with a moving bass and close upper voices.
   return [[-12, 0, 4, 7], [-7, 0, 5, 9], [-5, -1, 2, 5], [-12, 0, 4, 7]]
-    .map(chord => chord.map(offset => tonic + offset))
+    .map(chord => ({ pitch: chord.map(offset => tonic + offset), velocity: [106, 58, 58, 58] }))
 }
 
 type EarNote = { pitchClass: number; midi: number }
@@ -71,18 +84,27 @@ export function earQuestion(settings: EarSettings, previous?: EarQuestion, rando
   return { tonic, notes: offsets.map(n => ({ pitchClass: (n + 24) % 12, midi: tonic + n })) }
 }
 
-export function earFeedback(notes: EarNote[], answers: number[]) {
-  const correct = notes.map(note => note.midi)
-  const chosen = notes.map((note, i) => note.midi - note.pitchClass + answers[i]!)
-  const wrong = correct.some((pitch, i) => pitch !== chosen[i])
+export function earFeedback(notes: EarNote[], answers: number[]): EarStep[] {
+  if (notes.every((note, i) => note.pitchClass === answers[i])) return []
   if (notes.length === 1) {
-    const resolve = (pitch: number, key: number): number[] => {
-      const step = [0, 1, -2, 1, -2, -1, 1, 2, 1, 2, 1, 1][key]!
-      if (!step) return [pitch]
-      return [pitch, ...resolve(pitch + step, (key + step) % 12)]
-    }
-    const solution = resolve(correct[0]!, notes[0]!.pitchClass)
-    return wrong ? [...resolve(chosen[0]!, answers[0]!), 0, ...solution] : solution
+    const target = notes[0]!
+    const base = target.midi - target.pitchClass
+    const scale = [...new Set([...intervals, target.pitchClass, answers[0]!, 12])].sort((a, b) => a - b)
+    return scale.map(offset => {
+      const pitchClass = offset % 12
+      const role = offset === target.pitchClass ? 'correct' : offset === answers[0] ? 'wrong'
+        : pitchClass === 0 ? 'tonic' : 'scale'
+      const caption = { correct: '正确答案', wrong: '你的回答', tonic: '主音', scale: '音阶' }[role]
+      const accent = role !== 'scale'
+      return { pitch: base + offset, velocity: accent ? 108 : 62, durationMs: accent ? 440 : 240,
+        cue: { pitchClass, role, caption, tonic: pitchClass === 0 } }
+    })
   }
-  return wrong ? [...chosen, 0, ...correct] : correct
+  const phrase = (response: boolean): EarStep[] => notes.map((note, i) => {
+    const pitchClass = response ? answers[i]! : note.pitchClass
+    return { pitch: note.midi - note.pitchClass + pitchClass,
+      cue: { pitchClass, role: pitchClass === note.pitchClass ? 'correct' : 'wrong',
+        caption: (response ? '你的回答' : '正确答案') + ' · ' + (i + 1) + '/' + notes.length } }
+  })
+  return [...phrase(true), {}, ...phrase(false)]
 }

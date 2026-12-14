@@ -1,4 +1,4 @@
-import { earLevels, earCadence, earFeedback, earKeys, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
+import { type EarCue, type EarStep, earLevels, earCadence, earFeedback, earKeys, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
 import { scoreScale, scoreAnswer, practiceMeasures, scoreExercise, rhythmTempo, type PracticeScore } from '../lib/score-practice'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PracticeKeyboard } from '../components/PracticeKeyboard'
@@ -759,7 +759,8 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const [answers, setAnswers] = useState<number[]>([])
   const [count, setCount] = useState(0)
   const [correct, setCorrect] = useState(0)
-  const [sequence, setSequence] = useState<(number | number[])[]>(() => [...earCadence(question.tonic), 0, ...question.notes.map(note => note.midi)])
+  const [sequence, setSequence] = useState<EarStep[]>(() => [...earCadence(question.tonic), {}, ...question.notes.map(note => ({ pitch: note.midi }))])
+  const [cue, setCue] = useState<EarCue>()
   const [establishing, setEstablishing] = useState(true)
   const [recorder] = useState(() => new SightReadingRecorder({
     ...preferences, mode: 'ear', settings: { ...preferences.settings, tempo: 'free' }, microphone: false, continuous: false,
@@ -772,12 +773,14 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const matches = question.notes.every((note, i) => answers[i] === note.pitchClass)
   useEffect(() => {
     if (status || !sequence.length) return
-    const timers = sequence.map((pitch, i) => window.setTimeout(() => {
+    const timers = sequence.map(({ pitch, velocity, durationMs, cue }, i) => window.setTimeout(() => {
       setEstablishing(Array.isArray(pitch))
-      if (pitch) play(pitch)
+      setCue(cue)
+      if (pitch) play(pitch, velocity, durationMs)
     }, i * 550))
     timers.push(window.setTimeout(() => {
       since.current = performance.now()
+      setCue(undefined)
       setEstablishing(false)
       setSequence([])
     }, sequence.length * 550 - 50))
@@ -819,19 +822,24 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     setQuestion(value)
     elapsed.current = 0
     setAnswers([])
-    setSequence(value.notes.map(note => note.midi))
+    setCue(undefined)
+    setSequence(value.notes.map(note => ({ pitch: note.midi })))
   }
   const replay = (cadenceOnly: boolean) => {
     if (!locked) elapsed.current += performance.now() - since.current
     audio.prepare()
-    setSequence(cadenceOnly ? earCadence(question.tonic) : question.notes.map(note => note.midi))
+    setSequence(cadenceOnly ? earCadence(question.tonic) : question.notes.map(note => ({ pitch: note.midi })))
   }
   return <div className="sight-reading-settings ear-practice">
     <div className="sight-reading-round"><h2>练耳 · {settings.difficulty}</h2><small>答对 {correct} / {count}</small></div>
     <p role="status">{status === 'error' ? '声音加载失败，请重试' : status === 'loading' ? '正在准备声音…'
       : finished ? (matches ? '答对了' : '答错了') + ' · 正确答案 ' + question.notes.map(note => earKeys[note.pitchClass]!.label).join(' ')
       : playing ? (establishing ? '定调 · I → IV → V7 → I' : '请听题目音') : '请按顺序选择音级'}</p>
-    <small className="ear-comparison">{finished && !matches && sequence.includes(0) && '对照播放 · 你的答案 → 正确答案'}</small>
+    <small className="ear-comparison">{sequence[0]?.cue && (settings.length === 1 ? '音阶对照' : '对照播放 · 你的答案 → 正确答案')}</small>
+    {cue && <div className="ear-cue" data-role={cue.role} role="status" aria-atomic="true">
+      <span>{cue.tonic && cue.role !== 'tonic' && <b>主音 · </b>}{cue.caption}</span>
+      <strong>{earKeys[cue.pitchClass]!.label}</strong>
+    </div>}
     <div className="ear-answer">{question.notes.map((note, i) => <span key={i}
       data-correct={finished ? note.pitchClass === answers[i] : undefined}>{answers[i] === undefined ? '·' : earKeys[answers[i]]!.label}</span>)}</div>
     <PracticeKeyboard label="音级" disabled={locked} onAnswer={submit}

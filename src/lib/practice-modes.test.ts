@@ -5,7 +5,9 @@ import { createRhythmExercise, DEFAULT_SIGHT_READING_SETTINGS, SIGHT_READING_RHY
 import { startPracticeClicks } from './sight-reading-count-in'
 
 it('keeps the same major cadence and tonic across registers and questions', () => {
-  expect(earCadence(60)).toEqual([[48, 60, 64, 67], [53, 60, 65, 69], [55, 59, 62, 65], [48, 60, 64, 67]])
+  const cadence = earCadence(60)
+  for (const chord of cadence) expect(chord.velocity).toEqual([106, 58, 58, 58])
+  expect(cadence.map(chord => chord.pitch)).toEqual([[48, 60, 64, 67], [53, 60, 65, 69], [55, 59, 62, 65], [48, 60, 64, 67]])
   const first = earQuestion({ difficulty: '基础', length: 1 }, undefined, () => 0)
   for (const difficulty of ['基础', '进阶', '困难'] as const) {
     const next = earQuestion({ difficulty, length: 1 }, first, () => .99)
@@ -34,11 +36,25 @@ it('generates short phrases with at most one chromatic approach and no octave ju
   }
 })
 
-it('resolves single answers in their register and compares whole phrases', () => {
+it('stays silent for correct answers and accents the relevant notes of one ascending scale', () => {
   const seventh = { midi: 71, pitchClass: 11 }
-  expect(earFeedback([seventh], [11])).toEqual([71, 72])
-  expect(earFeedback([seventh], [9])).toEqual([69, 71, 72, 0, 71, 72])
-  expect(earFeedback([seventh, { midi: 72, pitchClass: 0 }], [10, 0])).toEqual([70, 72, 0, 71, 72])
+  expect(earFeedback([seventh], [11])).toEqual([])
+  const scale = earFeedback([seventh], [9])
+  expect(scale.map(step => step.pitch)).toEqual([60, 62, 64, 65, 67, 69, 71, 72])
+  expect(scale.map(step => step.cue?.role)).toEqual(['tonic', 'scale', 'scale', 'scale', 'scale', 'wrong', 'correct', 'tonic'])
+  expect(scale.map(step => step.velocity)).toEqual([108, 62, 62, 62, 62, 108, 108, 108])
+  const chromatic = { midi: 54, pitchClass: 6 }
+  expect(earFeedback([chromatic], [3]).map(step => step.pitch)).toEqual([48, 50, 51, 52, 53, 54, 55, 57, 59, 60])
+  expect(earFeedback([chromatic], [0])[0]?.cue).toMatchObject({ tonic: true, role: 'wrong' })
+  expect(earFeedback([{ midi: 60, pitchClass: 0 }], [1])[0]?.cue).toMatchObject({ tonic: true, role: 'correct' })
+})
+
+it('plays exactly two phrases on a mistake with a cue for each sounding note', () => {
+  const notes = [{ midi: 71, pitchClass: 11 }, { midi: 72, pitchClass: 0 }]
+  expect(earFeedback(notes, [11, 0])).toEqual([])
+  const feedback = earFeedback(notes, [10, 0])
+  expect(feedback.map(step => step.pitch)).toEqual([70, 72, undefined, 71, 72])
+  expect(feedback.map(step => step.cue?.role)).toEqual(['wrong', 'correct', undefined, 'correct', 'correct'])
 })
 
 it('fills every bar and includes rests at every difficulty and meter', () => {

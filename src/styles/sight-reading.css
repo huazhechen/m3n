@@ -438,3 +438,27 @@
 .ear-breakdown th { color: var(--practice-teal); }
 .ear-breakdown :is(th, td):not(:last-child) { white-space: nowrap; }
 .ear-practice .sight-reading-settings-actions button { padding-inline: .55em; min-width: 0; }
+
+.ear-cue {
+  position: fixed;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  width: min(200px, 80vw);
+  height: min(168px, 70vh);
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 8px 36px #12344438, 0 0 0 100vmax #132d4226;
+  color: #536172;
+  font-weight: 600;
+}
+.ear-cue strong { font-size: clamp(46px, 21vmin, 84px); line-height: 1; }
+.ear-cue[data-role=tonic], .ear-cue b { color: #175abe; }
+.ear-cue[data-role=correct] { color: #10733a; }
+.ear-cue[data-role=wrong] { color: #bd2732; }
