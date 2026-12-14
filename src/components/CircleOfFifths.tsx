@@ -2,11 +2,12 @@ import { CIRCLE_OF_FIFTHS, circleKeyTarget, isMinorKey, keyPitchClass } from '..
 
 import { point, sector } from '../lib/circle-of-fifths-geometry'
 
-export function CircleOfFifths({ originalKey, selectedKey, disabled, onSelect }: {
+export function CircleOfFifths({ originalKey, selectedKey, disabled, onSelect, advice }: {
   originalKey: string
   selectedKey: number
   disabled: boolean
   onSelect: (target: number) => void
+  advice?: (major: string, target: number) => { color: string; description: string }
 }) {
   const minor = isMinorKey(originalKey)
   const originalIndex = CIRCLE_OF_FIFTHS.findIndex(([major]) => circleKeyTarget(major, originalKey) === keyPitchClass(originalKey))
@@ -14,11 +15,12 @@ export function CircleOfFifths({ originalKey, selectedKey, disabled, onSelect }:
     {CIRCLE_OF_FIFTHS.map((pair, index) => {
       const target = circleKeyTarget(pair[0], originalKey)
       const paired = target === selectedKey
+      const recommendation = advice?.(pair[0], target)
       return pair.map((label, ring) => {
         const selected = paired && (ring === 1) === minor
         const [x, y] = point(ring === 0 ? 147 : 98, index * 30)
         return <g key={label} role="button" tabIndex={disabled ? -1 : 0} aria-label={`${label}${ring === 0 ? '大调' : '小调'}`} aria-pressed={selected} aria-disabled={disabled}
-          aria-description={index === originalIndex && (ring === 1) === minor ? '原曲调号' : undefined}
+          aria-description={[index === originalIndex && (ring === 1) === minor ? '原曲调号' : '', recommendation?.description].filter(Boolean).join('，') || undefined}
           className={`fifths-key${ring === 1 ? ' fifths-minor' : ''}${paired ? ' is-paired' : ''}`}
           onClick={() => { if (!disabled) onSelect(target) }}
           onKeyDown={event => {
@@ -27,7 +29,7 @@ export function CircleOfFifths({ originalKey, selectedKey, disabled, onSelect }:
               if (!disabled && !event.repeat) onSelect(target)
             }
           }}>
-          <path d={sector(ring === 0 ? 122 : 74, ring === 0 ? 172 : 122, index * 30)} />
+          <path style={recommendation ? { fill: recommendation.color } : undefined} d={sector(ring === 0 ? 122 : 74, ring === 0 ? 172 : 122, index * 30)} />
           <text x={x} y={y} dominantBaseline="central" textAnchor="middle" aria-hidden="true">{label}</text>
         </g>
       })

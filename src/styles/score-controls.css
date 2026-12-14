@@ -196,3 +196,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
 .control-transport .playback-toggle svg { transform: translateX(2px); }
 .control-transport .settings-toggle svg, .control-transport .metronome-toggle svg { transform: translateX(-2px); }
 .control-transport .control-button:focus-visible { outline-offset: -3px; }
+
+.transpose-advice { margin: 0 0 8px; color: #536a65; font-size: 13px; line-height: 1.5; }
+.key-selection-dialog.has-advice .fifths-key[aria-pressed="true"] path { stroke: #174c4a; stroke-width: 4; }
+.key-selection-dialog.has-advice .fifths-key[aria-pressed="true"] text { fill: #173d3c; }

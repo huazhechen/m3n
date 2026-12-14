@@ -167,7 +167,7 @@ export function ScoreControls(props: ScoreControlsProps) {
     {(props.toneLoading || props.toneError) && <div className="control-tone-status" role="status">{props.toneError || `正在加载${selectedTone.label}音色…`}{props.toneError && <button type="button" className="control-button" onClick={props.onToneRetry}>重试加载音色</button>}</div>}
         {!readerControls && notationDialog}
         {toneDialog}
-        <KeySelectionDialog dialogRef={keyDialogRef} originalKey={props.originalKey} selectedKey={selectedKey} disabled={props.isLoading}
+        <KeySelectionDialog recommendations dialogRef={keyDialogRef} originalKey={props.originalKey} selectedKey={selectedKey} disabled={props.isLoading}
           onSelect={target => props.onTransposeChange(nearestKeyTranspose(props.originalKey, target))} />
       </div>
 

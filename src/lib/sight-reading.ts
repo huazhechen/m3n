@@ -143,7 +143,7 @@ function connectionWeight(from: number, to: number) {
   return CONNECTION_WEIGHTS[Math.abs(from - to)] ?? .65
 }
 
-function chooseContour(limit: number, positions: number[], previous: number, random: () => number) {
+function chooseContour(limit: number, positions: number[], previous: number, random: () => number, weakness: Weakness) {
   const contours = CONTOURS.flatMap(contour => {
     const choices: Array<{ value: number[]; weight: number }> = []
     for (const shape of contour.shapes) {
@@ -153,7 +153,7 @@ function chooseContour(limit: number, positions: number[], previous: number, ran
           const root = direction === 1 ? start : start - 4
           if (contour.value === 'arpeggio' && ![0, 3, 4].includes(mod(root, 7))) continue
           const notes = shape.map(offset => start + direction * offset)
-          if (notes.every(note => positions.includes(note))) choices.push({ value: notes, weight: connectionWeight(previous, start) })
+          if (notes.every(note => positions.includes(note))) choices.push({ value: notes, weight: connectionWeight(previous, start) * notes.reduce((sum, note, index) => sum + weakness(index ? notes[index - 1]! : previous, note), 0) / notes.length })
         }
       }
     }
@@ -162,14 +162,17 @@ function chooseContour(limit: number, positions: number[], previous: number, ran
   return weightedPick(weightedPick(contours, random).choices, random).value
 }
 
-function generateMelody(noteCount: number, positions: number[], random: () => number, continuous: boolean, preceding?: number) {
+type Weakness = (from: number, to: number) => number
+const neutralWeakness: Weakness = () => 1
+
+function generateMelody(noteCount: number, positions: number[], random: () => number, continuous: boolean, preceding?: number, weakness: Weakness = neutralWeakness) {
   const low = positions[0]!
   const high = positions.at(-1)!
   const tonicNear = (step: number) => 7 * Math.max(Math.ceil(low / 7), Math.min(Math.floor(high / 7), Math.round(step / 7)))
   const center = tonicNear((low + high) / 2)
   const melody = [preceding === undefined
     ? pick([center, center + 2, center + 4].filter(step => positions.includes(step)), random)
-    : weightedPick(positions.map(value => ({ value, weight: connectionWeight(preceding, value) })), random).value]
+    : weightedPick(positions.map(value => ({ value, weight: connectionWeight(preceding, value) * weakness(preceding, value) })), random).value]
   // Plan the stream before assigning bar lines, so a contour can start on any note.
   const contourStart = 1 + Math.floor(random() * (noteCount - 5))
   const endingStart = continuous ? noteCount : noteCount - 2
@@ -178,9 +181,9 @@ function generateMelody(noteCount: number, positions: number[], random: () => nu
     const previous = melody.at(-1)!
     const limit = (index < contourStart ? contourStart : endingStart) - index
     if (limit >= 3 && (index === contourStart || random() < .24)) {
-      melody.push(...chooseContour(limit, positions, previous, random))
+      melody.push(...chooseContour(limit, positions, previous, random, weakness))
     } else {
-      melody.push(weightedPick(positions.map(value => ({ value, weight: connectionWeight(previous, value) })), random).value)
+      melody.push(weightedPick(positions.map(value => ({ value, weight: connectionWeight(previous, value) * weakness(previous, value) })), random).value)
     }
   }
   if (!continuous) {
@@ -293,20 +296,20 @@ export function createRhythmExercise(settings: SightReadingSettings, continuous:
   }
 }
 
-export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random): SightReadingRound {
-  return generateExercise(settings, random)
+export function generateSightReadingRound(settings: SightReadingSettings, random = Math.random, weakness: Weakness = neutralWeakness): SightReadingRound {
+  return generateExercise(settings, random, undefined, weakness)
 }
 
-export function createSightReadingStream(settings: SightReadingSettings, random = Math.random) {
+export function createSightReadingStream(settings: SightReadingSettings, random = Math.random, getWeakness: () => Weakness = () => neutralWeakness) {
   const continuation: { previous?: number } = {}
-  return () => generateExercise(settings, random, continuation)
+  return () => generateExercise(settings, random, continuation, getWeakness())
 }
 
-function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }): SightReadingRound {
+function generateExercise(settings: SightReadingSettings, random: () => number, continuation?: { previous?: number }, weakness: Weakness = neutralWeakness): SightReadingRound {
   const pitches = sightReadingPitches(settings)
   const rhythms = generateRhythms(settings.rhythms, random, continuation !== undefined)
   const noteCount = rhythms.reduce((count, rhythm) => count + rhythm.split('*').length - 1, 0)
-  const melody = generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous)
+  const melody = generateMelody(noteCount, [...pitches.keys()], random, continuation !== undefined, continuation?.previous, weakness)
   if (continuation) continuation.previous = melody.at(-1)
   const answers: SightReadingAnswer[] = []
   let previousToken = ''

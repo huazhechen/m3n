@@ -5,6 +5,8 @@ import { PracticeKeyboard } from '../components/PracticeKeyboard'
 import { SightReadingHistory } from '../components/SightReadingHistory'
 import { SightReadingRecorder, type NoteDetail, type PracticeInput } from '../lib/sight-reading-history'
 import { historyStores } from '../lib/sight-reading-history-storage'
+import { sightReadingWeakness } from '../lib/sight-reading-weakness'
+import { emptyHistory } from '../lib/sight-reading-history'
 import { SIGHT_READING_MINIMUM_LEVEL } from '../lib/sight-reading-pitch'
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PerformanceNote } from '@m3n/notation'
@@ -69,8 +71,14 @@ export function SightReadingPage({ piece, title, onBack }: { piece?: PracticeSco
   const audio = useNotePlayback('synth')
   const input = useSightReadingMicrophone()
   const page = useRef<HTMLElement>(null)
+  const recentHistory = useRef(emptyHistory())
   useEffect(() => {
-    if (!historyOpen && !piece) void historyStores[mode].readPracticeHistory()
+    if (historyOpen || piece) return
+    let active = true
+    const refresh = () => { void historyStores[mode].readPracticeHistory().then(history => { if (active) recentHistory.current = history }) }
+    refresh()
+    const unsubscribe = historyStores[mode].subscribePracticeHistory(refresh)
+    return () => { active = false; unsubscribe() }
   }, [historyOpen, mode, piece])
   const startRound = (number: number) => {
     if (ear) {
@@ -79,7 +87,8 @@ export function SightReadingPage({ piece, title, onBack }: { piece?: PracticeSco
       return
     }
     const continuous = !piece && preferences.continuous
-    const generate = rhythm ? createRhythmExercise(settings, continuous, preferences.meter) : continuous ? createSightReadingStream(settings) : () => generateSightReadingRound(settings)
+    const weakness = () => sightReadingWeakness(recentHistory.current, settings)
+    const generate = rhythm ? createRhythmExercise(settings, continuous, preferences.meter) : continuous ? createSightReadingStream(settings, Math.random, weakness) : () => generateSightReadingRound(settings, Math.random, weakness())
     const more = continuous ? generate : undefined
     let music: SightReadingRound
     try {
