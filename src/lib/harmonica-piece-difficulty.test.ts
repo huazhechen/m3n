@@ -14,6 +14,14 @@ describe('harmonica piece difficulty', () => {
     expect(b.score).not.toBe(a.score)
     expect(c.notes).toBe(a.notes * 2)
   })
+  it('weights fast passages more strongly and respects tempo changes', () => {
+    const slow = parseM3NDocument('{key=C} {60qpm} {4/4}\nN: ((1 2 3 4)) ((5 6 7 1e)) 2 3 |||')
+    const fast = parseM3NDocument('{key=C} {180qpm} {4/4}\nN: ((1 2 3 4)) ((5 6 7 1e)) 2 3 |||')
+    const change = parseM3NDocument('{key=C} {60qpm} {4/4}\nN: 1 2 3 4 | {180qpm} ((1 2 3 4)) ((5 6 7 1e)) 2 3 |||')
+    expect(evaluateHarmonicaPiece(fast)[0]!.score).toBeGreaterThan(evaluateHarmonicaPiece(slow)[0]!.score)
+    const unchanged = parseM3NDocument('{key=C} {60qpm} {4/4}\nN: 1 2 3 4 | ((1 2 3 4)) ((5 6 7 1e)) 2 3 |||')
+    expect(evaluateHarmonicaPiece(change)[0]!.score).toBeGreaterThan(evaluateHarmonicaPiece(unchanged)[0]!.score)
+  })
   it('marks out-of-range notes and keeps distance symmetric', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4 |||')
     const value = evaluateHarmonicaPiece(score)[0]!

@@ -93,7 +93,7 @@ export function degreeLabel(midi: number, key: number): string {
 /** Additional cost at each step of an uninterrupted run of breath changes.
  * One isolated note is a small bump; sustained alternation is much harder.
  */
-function alternationPenalty(run: number): number {
+export function alternationPenalty(run: number): number {
   return run < 2 ? 0 : Math.min(9, (run - 1) * 3)
 }
 
