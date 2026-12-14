@@ -45,23 +45,34 @@ async function preparePlaybackSynth(context: AudioContext, tone: PlaybackTone) {
 /** Play notes and chords through the same sampled banks and output chain as scores. */
 export async function createNotePlayback(context: AudioContext, tone: PlaybackTone) {
   const { synth } = await preparePlaybackSynth(context, tone)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let activeNotes: readonly number[] = []
-  const stop = () => {
-    clearTimeout(timer)
-    for (const note of activeNotes) synth.noteOff(0, note)
-    activeNotes = []
-  }
-  return {
-    play(notes: number | readonly number[], velocity?: number | readonly number[], durationMs?: number) {
+  function voice(channel: number) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let activeNotes: readonly number[] = []
+    const stop = () => {
+      clearTimeout(timer)
+      for (const note of activeNotes) synth.noteOff(channel, note)
+      activeNotes = []
+    }
+    const play = (notes: number | readonly number[], velocity?: number | readonly number[], durationMs?: number) => {
       stop()
       activeNotes = typeof notes === 'number' ? [notes] : notes
       const chord = activeNotes.length > 1
       activeNotes.forEach((note, i) => {
         const level = typeof velocity === 'number' ? velocity : velocity?.[i]
-        synth.noteOn(0, note, level ?? (chord ? 60 : DEFAULT_PLAYBACK_VELOCITY))
+        synth.noteOn(channel, note, level ?? (chord ? 60 : DEFAULT_PLAYBACK_VELOCITY))
       })
       timer = setTimeout(stop, durationMs ?? (chord ? 470 : 240))
+    }
+    return { play, stop }
+  }
+  const melody = voice(0)
+  const bass = voice(1)
+  const stop = () => { melody.stop(); bass.stop() }
+  return {
+    play(notes: number | readonly number[], velocity?: number | readonly number[], durationMs?: number,
+      root?: { pitch: number; velocity: number; durationMs: number }) {
+      if (root) bass.play(root.pitch, root.velocity, root.durationMs)
+      melody.play(notes, velocity, durationMs)
     },
     stop,
     destroy() { stop(); synth.destroy() },

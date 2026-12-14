@@ -64,10 +64,17 @@ export function useNotePlayback(tone: PlaybackTone) {
     else session.queued = args
   }, [prepare])
 
+  const stop = useCallback(() => {
+    const session = current.current
+    if (!session) return
+    session.queued = undefined
+    session.player?.stop()
+  }, [])
+
   const reset = useCallback(() => {
     close()
     setStatus(undefined)
   }, [close])
 
-  return { status, prepare, play, reset }
+  return { status, prepare, play, stop, reset }
 }

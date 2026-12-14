@@ -32,18 +32,34 @@ export type EarCue = {
   role: 'tonic' | 'correct' | 'wrong' | 'scale'
   caption: string
   tonic?: boolean
+  high?: boolean
 }
 export type EarStep = {
-  pitch?: number | number[]
-  velocity?: number | number[]
+  pitch?: number
+  velocity?: number
+  spanMs?: number
+  root?: { pitch: number; velocity: number; durationMs: number }
   durationMs?: number
   cue?: EarCue
 }
 
 export function earCadence(tonic: number): EarStep[] {
-  // I–IV–V7–I with a moving bass and close upper voices.
-  return [[-12, 0, 4, 7], [-7, 0, 5, 9], [-5, -1, 2, 5], [-12, 0, 4, 7]]
-    .map(chord => ({ pitch: chord.map(offset => tonic + offset), velocity: [106, 58, 58, 58] }))
+  const beat = 280
+  const chords = [
+    { name: 'I', bass: -12, melody: [0, 4, 7, 4] },
+    { name: 'IV', bass: -7, melody: [5, 9, 12, 9] },
+    { name: 'V7', bass: -5, melody: [7, 11, 14, 17] },
+    { name: 'I', bass: -12, melody: [7, 4, 0] },
+  ]
+  return chords.flatMap(({ name, bass, melody }) => melody.map((offset, i): EarStep => {
+    const pitchClass = offset % 12
+    const spanMs = beat * (i === melody.length - 1 ? 5 - melody.length : 1)
+    return {
+      root: i === 0 ? { pitch: tonic + bass, velocity: 106, durationMs: beat * 4 } : undefined,
+      pitch: tonic + offset, velocity: pitchClass === 0 ? 94 : 84, spanMs, durationMs: spanMs - 30,
+      cue: { pitchClass, role: pitchClass === 0 ? 'tonic' : 'scale', high: offset >= 12, caption: '定调 · ' + name },
+    }
+  }))
 }
 
 type EarNote = { pitchClass: number; midi: number }

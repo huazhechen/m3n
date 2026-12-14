@@ -1,4 +1,4 @@
-import { type EarCue, type EarStep, earLevels, earCadence, earFeedback, earKeys, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
+import { type EarStep, earLevels, earCadence, earFeedback, earKeys, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
 import { scoreScale, scoreAnswer, practiceMeasures, scoreExercise, rhythmTempo, type PracticeScore } from '../lib/score-practice'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PracticeKeyboard } from '../components/PracticeKeyboard'
@@ -760,32 +760,40 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
   const [count, setCount] = useState(0)
   const [correct, setCorrect] = useState(0)
   const [sequence, setSequence] = useState<EarStep[]>(() => [...earCadence(question.tonic), {}, ...question.notes.map(note => ({ pitch: note.midi }))])
-  const [cue, setCue] = useState<EarCue>()
-  const [establishing, setEstablishing] = useState(true)
+  const [currentStep, setCurrentStep] = useState<EarStep>()
+  const cue = currentStep?.cue
+  const establishing = Boolean(currentStep?.spanMs)
   const [recorder] = useState(() => new SightReadingRecorder({
     ...preferences, mode: 'ear', settings: { ...preferences.settings, tempo: 'free' }, microphone: false, continuous: false,
   }, row => { void historyStores.ear.savePracticeRow(row) }))
   const since = useRef(0)
   const elapsed = useRef(0)
-  const { play, status } = audio
+  const { play, stop, status } = audio
   const playing = sequence.length > 0
   const finished = answers.length === settings.length
   const matches = question.notes.every((note, i) => answers[i] === note.pitchClass)
   useEffect(() => {
     if (status || !sequence.length) return
-    const timers = sequence.map(({ pitch, velocity, durationMs, cue }, i) => window.setTimeout(() => {
-      setEstablishing(Array.isArray(pitch))
-      setCue(cue)
-      if (pitch) play(pitch, velocity, durationMs)
-    }, i * 550))
+    let elapsedMs = 0
+    const timers = sequence.map(step => {
+      const { pitch, velocity, durationMs, spanMs, root } = step
+      const timer = window.setTimeout(() => {
+        setCurrentStep(step)
+        if (pitch) play(pitch, velocity, durationMs, root)
+      }, elapsedMs)
+      elapsedMs += spanMs ?? 550
+      return timer
+    })
     timers.push(window.setTimeout(() => {
       since.current = performance.now()
-      setCue(undefined)
-      setEstablishing(false)
+      setCurrentStep(undefined)
       setSequence([])
-    }, sequence.length * 550 - 50))
-    return () => timers.forEach(timer => window.clearTimeout(timer))
-  }, [sequence, play, status])
+    }, elapsedMs - (sequence.at(-1)?.spanMs ? 0 : 50)))
+    return () => {
+      timers.forEach(timer => window.clearTimeout(timer))
+      stop()
+    }
+  }, [sequence, play, stop, status])
   const locked = playing || finished || Boolean(status)
   useEffect(() => {
     if (locked) return
@@ -822,7 +830,7 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     setQuestion(value)
     elapsed.current = 0
     setAnswers([])
-    setCue(undefined)
+    setCurrentStep(undefined)
     setSequence(value.notes.map(note => ({ pitch: note.midi })))
   }
   const replay = (cadenceOnly: boolean) => {
@@ -835,10 +843,10 @@ function EarPractice({ preferences, audio }: { preferences: SightReadingPreferen
     <p role="status">{status === 'error' ? '声音加载失败，请重试' : status === 'loading' ? '正在准备声音…'
       : finished ? (matches ? '答对了' : '答错了') + ' · 正确答案 ' + question.notes.map(note => earKeys[note.pitchClass]!.label).join(' ')
       : playing ? (establishing ? '定调 · I → IV → V7 → I' : '请听题目音') : '请按顺序选择音级'}</p>
-    <small className="ear-comparison">{sequence[0]?.cue && (settings.length === 1 ? '音阶对照' : '对照播放 · 你的答案 → 正确答案')}</small>
+    <small className="ear-comparison">{sequence[0]?.cue && !sequence[0].root && (settings.length === 1 ? '音阶对照' : '对照播放 · 你的答案 → 正确答案')}</small>
     {cue && <div className="ear-cue" data-role={cue.role} role="status" aria-atomic="true">
       <span>{cue.tonic && cue.role !== 'tonic' && <b>主音 · </b>}{cue.caption}</span>
-      <strong>{earKeys[cue.pitchClass]!.label}</strong>
+      <strong data-high={cue.high || undefined}>{earKeys[cue.pitchClass]!.label}</strong>
     </div>}
     <div className="ear-answer">{question.notes.map((note, i) => <span key={i}
       data-correct={finished ? note.pitchClass === answers[i] : undefined}>{answers[i] === undefined ? '·' : earKeys[answers[i]]!.label}</span>)}</div>

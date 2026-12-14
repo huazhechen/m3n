@@ -6,8 +6,18 @@ import { startPracticeClicks } from './sight-reading-count-in'
 
 it('keeps the same major cadence and tonic across registers and questions', () => {
   const cadence = earCadence(60)
-  for (const chord of cadence) expect(chord.velocity).toEqual([106, 58, 58, 58])
-  expect(cadence.map(chord => chord.pitch)).toEqual([[48, 60, 64, 67], [53, 60, 65, 69], [55, 59, 62, 65], [48, 60, 64, 67]])
+  expect(cadence.map(step => step.pitch)).toEqual([60, 64, 67, 64, 65, 69, 72, 69, 67, 71, 74, 77, 67, 64, 60])
+  expect(cadence.filter(step => step.cue?.high).map(step => step.pitch)).toEqual([72, 74, 77])
+  expect(cadence.map(step => step.cue?.pitchClass)).toEqual(cadence.map(step => step.pitch! % 12))
+  expect(cadence.flatMap((step, i) => step.root ? [[i, step.root.pitch]] : [])).toEqual([[0, 48], [4, 53], [8, 55], [12, 48]])
+  for (const i of [0, 4, 8, 12]) {
+    const chord = cadence.slice(i, i + 4)
+    expect(chord[0]!.root!.durationMs).toBe(chord.reduce((sum, step) => sum + step.spanMs!, 0))
+    expect(chord[0]!.root!.velocity).toBeGreaterThan(chord[0]!.velocity!)
+  }
+  expect(cadence.reduce((sum, step) => sum + step.spanMs!, 0)).toBe(4480)
+  expect(cadence.at(-1)).toMatchObject({ pitch: 60, spanMs: 560, cue: { role: 'tonic' } })
+  expect(earCadence(55).map(step => step.pitch)).toEqual(cadence.map(step => step.pitch! - 5))
   const first = earQuestion({ difficulty: '基础', length: 1 }, undefined, () => 0)
   for (const difficulty of ['基础', '进阶', '困难'] as const) {
     const next = earQuestion({ difficulty, length: 1 }, first, () => .99)

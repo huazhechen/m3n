@@ -1,15 +1,17 @@
 import { MIDIBuilder } from 'spessasynth_core'
 import { afterEach, expect, it, vi } from 'vitest'
-import { SpessaPlayer } from './spessa-player'
+import { createNotePlayback, SpessaPlayer } from './spessa-player'
 
 vi.mock('./playback-output.js', () => ({ createPlaybackOutput: () => ({ input: {}, setTone: mocks.outputTone }) }))
 const mocks = vi.hoisted(() => ({
-  addModifier: vi.fn(), deleteModifier: vi.fn(), destroy: vi.fn(),
+  noteOn: vi.fn(), noteOff: vi.fn(), addModifier: vi.fn(), deleteModifier: vi.fn(), destroy: vi.fn(),
   tune: vi.fn(), pause: vi.fn(), load: vi.fn(), close: vi.fn(async () => {}), generate: vi.fn(), outputTone: vi.fn(),
   manager: { priorityOrder: ['synth'], addSoundBank: vi.fn(async (_data: ArrayBuffer, id: string) => { mocks.manager.priorityOrder.push(id) }) },
 }))
 vi.mock('spessasynth_lib', () => ({
   WorkletSynthesizer: class {
+    noteOn = mocks.noteOn
+    noteOff = mocks.noteOff
     keyModifierManager = { addModifier: mocks.addModifier, deleteModifier: mocks.deleteModifier }
     soundBankManager = mocks.manager
     isReady = Promise.resolve()
@@ -100,4 +102,24 @@ it('disposes once without closing an audio context that has already ended', asyn
   instance.destroy(); instance.destroy()
   expect(mocks.destroy).toHaveBeenCalledOnce()
   expect(mocks.close).not.toHaveBeenCalled()
+})
+
+it('sustains the bass across melody attacks and releases both voices on exit', async () => {
+  const context = { audioWorklet: { addModule: async () => {} } } as unknown as AudioContext
+  const notes = await createNotePlayback(context, 'synth')
+  vi.useFakeTimers()
+  try {
+    notes.play(60, 84, 250, { pitch: 48, velocity: 106, durationMs: 1120 })
+    vi.advanceTimersByTime(280)
+    notes.play(64, 84, 250)
+    vi.advanceTimersByTime(839)
+    expect(mocks.noteOn.mock.calls).toEqual([[1, 48, 106], [0, 60, 84], [0, 64, 84]])
+    expect(mocks.noteOff.mock.calls).toEqual([[0, 60], [0, 64]])
+    vi.advanceTimersByTime(1)
+    expect(mocks.noteOff).toHaveBeenLastCalledWith(1, 48)
+    notes.play(65, 84, 250, { pitch: 53, velocity: 106, durationMs: 1120 })
+    notes.destroy()
+    expect(mocks.noteOff.mock.calls.slice(-2)).toEqual([[0, 65], [1, 53]])
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
 })

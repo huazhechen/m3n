@@ -462,3 +462,14 @@
 .ear-cue[data-role=tonic], .ear-cue b { color: #175abe; }
 .ear-cue[data-role=correct] { color: #10733a; }
 .ear-cue[data-role=wrong] { color: #bd2732; }
+.ear-cue strong[data-high] { position: relative; }
+.ear-cue strong[data-high]::before {
+  content: '';
+  position: absolute;
+  left: 45%;
+  top: -.025em;
+  width: .09em;
+  height: .09em;
+  background: currentColor;
+  border-radius: 50%;
+}
