@@ -322,3 +322,20 @@ it('counts shared music columns once across numbered barlines', () => {
     const width = nativeHorizontalSpacing(measures, options).minimumWidth;
     expect(nativeRhythmicSpacing(measures, options, width).visualDensityCost).toBe((7 / 32) ** 4);
 });
+
+it('credits the accidental against rhythmic stretch while retaining its full minimum width', () => {
+    const options = { textMeasurer: measurer, minimumNoteGap: 9 };
+    const projection = projectNativeScore(parseM3NDocument('{4/4}\nN: 1 2# 3 4 |||'), options);
+    const minimum = nativeHorizontalSpacing(projection.measures, options).minimumWidth;
+    const advances = (extra: number) => {
+        const copy = cloneNativeProjection(projection);
+        placeNativeHorizontal(copy.measures, options, 0, minimum + extra);
+        return copy.glyphs.slice(1).map((glyph, i) => glyph.x - copy.glyphs[i]!.x);
+    };
+    const hard = advances(0), tight = advances(1), loose = advances(120);
+    expect(hard[0]!).toBeGreaterThan(hard[1]!);
+    expect(tight[0]).toBeCloseTo(hard[0]!, 8);
+    expect(tight[1]!).toBeGreaterThan(hard[1]!);
+    expect(loose[0]).toBeCloseTo(loose[1]!, 8);
+    expect(loose[1]).toBeCloseTo(loose[2]!, 8);
+});

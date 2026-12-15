@@ -31,7 +31,7 @@ export function nativeBarMetrics(kind: string | undefined) {
   return metrics
 }
 
-type HorizontalItem = { measure: NativeMeasure; navigationMeasure?: NativeMeasure; column?: NativeColumn; controlColumn?: NativeColumn; controls?: NativeControl[]; boundary?: boolean; opening?: boolean; prefix?: boolean; left: number; right: number; cells: SpacingCell[]; fixedAfter?: number }
+type HorizontalItem = { duration?: number; projectingInk?: boolean; measure: NativeMeasure; navigationMeasure?: NativeMeasure; column?: NativeColumn; controlColumn?: NativeColumn; controls?: NativeControl[]; boundary?: boolean; opening?: boolean; prefix?: boolean; left: number; right: number; cells: SpacingCell[]; fixedAfter?: number }
 type HorizontalOptions = { width?: number; minimumNoteGap?: number; minimumNoteGapFloor?: number; minimumLyricGap?: number; equalMeasures?: boolean }
 const zeroDurationGap = (options: HorizontalOptions) => (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * nativeStyle.zeroDurationGapRatio
 // A sustain dash keeps its musical duration and identity, but spaces as an eighth.
@@ -44,7 +44,8 @@ type HorizontalTemplate = { measures: NativeMeasure[]; items: HorizontalItem[]; 
 export type NativeHorizontalTemplates = Map<string, HorizontalTemplate>
 const horizontalTemplates=new WeakMap<HorizontalOptions,NativeHorizontalTemplates>()
 const horizontalSolutions=new WeakMap<HorizontalItem[],Map<string,ReturnType<typeof solveScoreMinimumSpacing>>>()
-const equalPositions=new WeakMap<HorizontalItem[],Map<number,number[]>>()
+type RowPositions = { positions: number[]; pressurePositions?: number[] }
+const equalPositions=new WeakMap<HorizontalItem[],Map<number,RowPositions>>()
 const equalSlices=new WeakMap<HorizontalItem[],HorizontalItem[][]>()
 /** Opt-in for one immutable projection/trial. Placing x/y does not change the
  * constraint chain; another trial receives another context and fresh objects. */
@@ -118,7 +119,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
         navigationMeasure:binding.navigationMeasure===undefined ? undefined : measures[binding.navigationMeasure],
         column:columnFor(binding.column),controlColumn:columnFor(binding.controlColumn),
         controls:binding.controls?.map(control=>measures[control.measure]!.columns[control.column]!.glyphs[control.glyph]!.controls[control.control]!),
-        boundary:item.boundary,opening:item.opening,prefix:item.prefix,left:item.left,right:item.right,cells:item.cells,fixedAfter:item.fixedAfter}
+        duration:item.duration,projectingInk:item.projectingInk,boundary:item.boundary,opening:item.opening,prefix:item.prefix,left:item.left,right:item.right,cells:item.cells,fixedAfter:item.fixedAfter}
     })
     cache!.set(measures,items)
     horizontalSolutions.set(items,horizontalSolutions.get(template.items)!)
@@ -174,7 +175,10 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
       }
       const cells = column.glyphs.map(glyph => minimumCell(glyph.lane, glyph.musicLeft ?? glyph.left,
         glyph.musicRight ?? glyph.right, spacingDuration(glyph)!, nativeStyle.music * .25, scale))
-      items.push({ measure, column, left: Math.max(...cells.map(cell => cell.left)), right: Math.max(...cells.map(cell => cell.right)), cells })
+      const glyph = column.glyphs.length === 1 ? column.glyphs[0] : undefined
+      const duration = glyph && !glyph.sustain && !glyph.multiRest ? glyph.beats : undefined
+      const projectingInk = glyph?.pitches.some(pitch => Boolean(pitch.accidental))
+      items.push({ measure, column, duration, projectingInk, left: Math.max(...cells.map(cell => cell.left)), right: Math.max(...cells.map(cell => cell.right)), cells })
     }
     // A split measure has no visible closing bar until its final fragment.
     if (marks.closing !== undefined) bar(measure, marks.closing)
@@ -377,16 +381,21 @@ function equalMeasureRanges(items: HorizontalItem[]) {
   return ranges
 }
 
-function equalMeasurePositions(items: HorizontalItem[], width: number): number[] {
+function rowPositions(items: HorizontalItem[], options: HorizontalOptions, width: number): RowPositions {
+  return options.equalMeasures ? equalMeasurePositions(items, width) : solveScoreSpacing(items, width, true)
+}
+
+function equalMeasurePositions(items: HorizontalItem[], width: number): RowPositions {
   const cache = equalPositions.get(items), saved = cache?.get(width)
   if (saved) return saved
   const ranges = equalMeasureRanges(items)
-  if (!ranges.length) return solveScoreSpacing(items,width,true).positions
+  if (!ranges.length) return solveScoreSpacing(items,width,true)
   const leftOf = (index: number) => Math.max(...items[index]!.cells.map(cell => cell.left))
   const rightOf = (index: number) => Math.max(...items[index]!.cells.map(cell => cell.right))
   const tail = ranges.at(-1)!.bar
   const cellWidth = (width - (tail === undefined ? 0 : rightOf(tail))) / ranges.length
   const positions = Array<number>(items.length).fill(0)
+  let pressurePositions: number[] | undefined
   for (const [index, range] of ranges.entries()) {
     const previous = ranges[index-1]?.bar
     const left = index*cellWidth + (previous === undefined ? 0 : rightOf(previous))
@@ -396,11 +405,19 @@ function equalMeasurePositions(items: HorizontalItem[], width: number): number[]
     // Otherwise only the interior stretches; both bar gaps stay fixed.
     const plan = equalMeasureJustification(items, previous, range, slice)
     const solved = solveScoreSpacing(plan.columns,Math.max(1,right-left),true,plan.edges)
-    solved.positions.forEach((position,offset) => { positions[range.start+offset] = left+position })
-    if (range.bar !== undefined) positions[range.bar] = (index+1)*cellWidth
+    if (solved.pressurePositions) pressurePositions ??= positions.slice()
+    solved.positions.forEach((position, offset) => {
+      positions[range.start + offset] = left + position
+      if (pressurePositions) pressurePositions[range.start + offset] = left + (solved.pressurePositions?.[offset] ?? position)
+    })
+    if (range.bar !== undefined) {
+      positions[range.bar] = (index + 1) * cellWidth
+      if (pressurePositions) pressurePositions[range.bar] = positions[range.bar]!
+    }
   }
-  cache?.set(width,positions)
-  return positions
+  const solution = { positions, pressurePositions }
+  cache?.set(width, solution)
+  return solution
 }
 
 /** Placement and affine proofs share the exact centring fallback. */
@@ -447,9 +464,9 @@ export function nativeUnitRhythmicGap(measures: NativeMeasure[], options: Horizo
 
 export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number) {
   const items = itemsFor(measures, options, measures, true)
-  const positions = options.equalMeasures ? equalMeasurePositions(items, width) : solveScoreSpacing(items, width, true).positions
+  const { positions, pressurePositions } = rowPositions(items, options, width)
   const analysis = rhythmicGapIntervals(items)
-  const measured = measureScoreRhythmicIntervals(positions, analysis.intervals)
+  const measured = measureScoreRhythmicIntervals(pressurePositions ?? positions, analysis.intervals)
   const anchors = positions.filter((_, i) => items[i]!.column)
   return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width) }
 }
@@ -605,7 +622,7 @@ export function nativeInheritedLineWidth(current: NativeHorizontalSpacing, width
 /** Justify a complete system, then publish event and measure positions. */
 export function placeNativeHorizontal(measures: NativeMeasure[], options: HorizontalOptions, x: number, width: number, surrounding = measures): NativeGlyph[] {
   const items = itemsFor(measures, options, surrounding)
-  const positions = options.equalMeasures ? equalMeasurePositions(items,width) : solveScoreSpacing(items,width,true).positions
+  const { positions } = rowPositions(items, options, width)
   for (const measure of measures) { measure.start = Infinity; measure.end = -Infinity }
   const glyphs: NativeGlyph[] = []
   items.forEach((item, index) => {
@@ -634,6 +651,7 @@ export function placeNativeHorizontal(measures: NativeMeasure[], options: Horizo
 export function nativeCoreHorizontalIsAffine(measures: NativeMeasure[], options: HorizontalOptions): boolean {
   const items = itemsFor(measures, options, measures, true)
   const affine = (columns: HorizontalItem[], edges?: { left?: boolean; right?: boolean }) => {
+    if (columns.some(column => column.projectingInk)) return false
     const plan = solveScoreSpacing(columns, Number.EPSILON, true, edges).stretch
     return Boolean(plan) && plan!.credits.every((credit, index) => credit === 0 || plan!.weights[index] === 0)
   }
@@ -650,7 +668,7 @@ export function nativeCoreHorizontalIsAffine(measures: NativeMeasure[], options:
 export function nativeCoreHorizontalCoordinates(measures: NativeMeasure[], options: HorizontalOptions, width: number, frame?: { origin: number; start: number; end: number }): Map<NativeColumn, number> | undefined {
   if (measures.some(measure => measure.continuation || !measure.lastFragment)) return undefined
   const items = itemsFor(measures, options, measures, true)
-  const positions = options.equalMeasures ? equalMeasurePositions(items, width) : solveScoreSpacing(items, width, true).positions
+  const { positions } = rowPositions(items, options, width)
   const targets = new Map(measures.map(measure => [measure.id, measure]))
   const coordinates = new Map<NativeColumn, number>()
   if (frame) for (let index = 0; index < items.length; index++) {
@@ -676,7 +694,7 @@ export function placeNativeCoreHorizontal(measures:NativeMeasure[],options:Horiz
     return
   }
   const items=itemsFor(measures,options,measures,true)
-  const positions=options.equalMeasures ? equalMeasurePositions(items,width) : solveScoreSpacing(items,width,true).positions
+  const { positions } = rowPositions(items, options, width)
   const targets=new Map(measures.map(measure=>[measure.id,measure]))
   for(let index=0;index<items.length;index++) {
     const item=items[index]!

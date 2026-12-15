@@ -65,3 +65,25 @@ it('credits extra reservations on the music lane itself without classifying thei
   expect(scoreSpacingStretch(columns).credits).toEqual([0, 0, 12, 0])
   expect(solveScoreMinimumSpacing(columns, 38, true).positions).toEqual([3, 17, 35])
 })
+
+it('balances a run inside fixed endpoints without borrowing from another duration or rigid group', () => {
+  const columns: SpacingColumn[] = [1, 1, 1, 1, .5, .5].map((duration, i) => ({
+    duration, projectingInk: i === 1,
+    cells: [{ lane: 'music', left: i === 1 ? 9 : 3, right: 3, before: 0, after: 0 }],
+  }))
+  columns[4]!.fixedAfter = 8
+  const original = columns.map(column => ({ ...column, projectingInk: false }))
+  cacheScoreMinimumSpacing(columns)
+  const minimum = solveScoreMinimumSpacing(columns).minimumWidth
+  for (const extra of [32, 4, 0, 80]) {
+    const raw = solveScoreMinimumSpacing(original, minimum + extra, true).positions
+    const result = solveScoreMinimumSpacing(columns, minimum + extra, true)
+    const x = result.positions
+    expect(result.pressurePositions ?? x).toEqual(raw)
+    expect(x[0]).toBe(raw[0])
+    expect(x.slice(3)).toEqual(raw.slice(3))
+    const advance = (x[3]! - x[0]!) / 3
+    expect(x[1]! - x[0]!).toBeCloseTo(Math.max(12, advance), 8)
+    expect(x[2]! - x[1]!).toBeCloseTo(x[3]! - x[2]!, 8)
+  }
+})

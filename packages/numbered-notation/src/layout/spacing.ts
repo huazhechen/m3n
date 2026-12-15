@@ -28,7 +28,10 @@ export type SpacingCell = {
   placeholderLeft?: number
   placeholderRight?: number
 }
-export type SpacingColumn = { cells: SpacingCell[]; fixedAfter?: number }
+export type SpacingColumn = { cells: SpacingCell[]; fixedAfter?: number
+  /** Consecutive equal durations may share surplus locally around projecting ink. */
+  duration?: number; projectingInk?: boolean
+}
 /** One hard clearance between successive visible cells in a sparse lane.
  * Whole-row chains stay flush. Independently composed measure chains may
  * reserve half their lyric floor at each edge to preserve it across joins. */
@@ -49,8 +52,8 @@ export function applyScorePairGap(columns: readonly SpacingColumn[], gap: number
   if (last) for (const cell of last.values()) cell.right += boundaryGap
 }
 
-export type SpacingSolution = { positions: number[]; minimumWidth: number; stretchWeight: number; naturalWidth?: number; compressionPenalty?: number; stretch?: ScoreStretch }
-type MinimumPlan={positions:number[];minimumWidth:number;stretchWeight:number;occupied:number;shift:number;stretch:ScoreStretch}
+export type SpacingSolution = { positions: number[]; pressurePositions?: number[]; minimumWidth: number; stretchWeight: number; naturalWidth?: number; compressionPenalty?: number; stretch?: ScoreStretch }
+type MinimumPlan={runs: RhythmRun[];positions:number[];minimumWidth:number;stretchWeight:number;occupied:number;shift:number;stretch:ScoreStretch}
   | {groups:SpacingColumn[];members:{group:number;offset:number}[]}
 const minimumPlans=new WeakMap<readonly SpacingColumn[],Map<string,MinimumPlan>>()
 /** Explicitly opt an immutable task-owned constraint chain into reuse. */
@@ -126,7 +129,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
   if(prepared) {
     if('groups' in prepared) {
       const solved=solveScoreSpacing(prepared.groups,width,justify,fillEdges)
-      return {...solved,positions:prepared.members.map(member=>solved.positions[member.group]!+member.offset)}
+      return expandGroups(solved, prepared.members)
     }
     return fillMinimumPlan(prepared, width)
   }
@@ -210,7 +213,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
         offset += columns[end]!.fixedAfter!
         members[++end] = { group: groups.length, offset }
       }
-      groups.push({ cells: lanes.flatMap((lane, row) => {
+      groups.push({ duration: start === end ? columns[start]!.duration : undefined, projectingInk: columns[start]!.projectingInk, cells: lanes.flatMap((lane, row) => {
         const occupied = rows.slice(start, end + 1).flatMap((cells, i) => cells[row]!.active !== false ? [{ cell: cells[row]!, offset: members[start + i]!.offset }] : [])
         if (!occupied.length) return []
         return [{
@@ -231,7 +234,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
     }
     if(plans){cacheScoreMinimumSpacing(groups);plans.set(planKey,{groups,members})}
     const solved = solveScoreSpacing(groups, width, justify, fillEdges)
-    return { ...solved, positions: members.map(member => solved.positions[member.group]! + member.offset) }
+    return expandGroups(solved, members)
   }
   const positions: number[] = [], ends = lanes.map(() => 0)
   rows.forEach(row => {
@@ -273,7 +276,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
         credits[edge] = Math.max(0, positions[edge]! - positions[edge - 1]! - music)
       }
       const stretch = prepareScoreStretch(weights, credits)
-      const plan = { positions: [...positions], minimumWidth, stretchWeight, occupied, shift, stretch }
+      const plan = { runs: rhythmRuns(columns, positions, weights), positions: [...positions], minimumWidth, stretchWeight, occupied, shift, stretch }
       plans?.set(planKey, plan)
       return fillMinimumPlan(plan, width)
     }
@@ -293,6 +296,35 @@ export function solveScoreMinimumSpacing(columns: readonly SpacingColumn[], widt
   return solveScoreSpacing(columns, width, justify, { ...fillEdges, minimumOnly: true })
 }
 
+function expandGroups(solution: SpacingSolution, members: { group: number; offset: number }[]): SpacingSolution {
+  const expand = (xs: number[]) => members.map(member => xs[member.group]! + member.offset)
+  return { ...solution, positions: expand(solution.positions),
+    pressurePositions: solution.pressurePositions && expand(solution.pressurePositions) }
+}
+
+type RhythmRun = { start: number; end: number; plan: ScoreStretch }
+
+/** Fit only the interior of a same-duration run. Each hard advance is already
+ * paid for. A larger one receives surplus only once its neighbours catch up. */
+function rhythmRuns(columns: readonly SpacingColumn[], positions: number[], weights: number[]) {
+  const runs: RhythmRun[] = []
+  for (let start = 0; start < columns.length; start++) {
+    const duration = columns[start]!.duration
+    if (!duration) continue
+    let end = start, ink = columns[start]!.projectingInk
+    while (columns[end + 1]?.duration === duration && weights[end + 1]! > 0) {
+      end++
+      ink ||= columns[end]!.projectingInk
+    }
+    if (ink && end - start >= 2) {
+      const hard = positions.slice(start + 1, end + 1).map((x, i) => x - positions[start + i]!)
+      runs.push({ start, end, plan: prepareScoreStretch(hard.map(() => 1), hard) })
+    }
+    start = end
+  }
+  return runs
+}
+
 function fillMinimumPlan(plan: Exclude<MinimumPlan, { groups: SpacingColumn[] }>, width: number): SpacingSolution {
   const force = scoreStretchForce(plan.stretch, Math.max(0, width - plan.occupied))
   let addition = 0
@@ -300,7 +332,19 @@ function fillMinimumPlan(plan: Exclude<MinimumPlan, { groups: SpacingColumn[] }>
     addition += Math.max(0, force * plan.stretch.weights[index]! - plan.stretch.credits[index]!)
     return position + addition + plan.shift
   })
-  return { positions, minimumWidth: plan.minimumWidth, stretchWeight: plan.stretchWeight, stretch: plan.stretch }
+  // Preserve pressure samples for the row cost. Visual density and engraving
+  // consume the adjusted anchors. Endpoints and every bar stay fixed.
+  let pressurePositions: number[] | undefined
+  for (const run of plan.runs) {
+    const { start, end } = run
+    const extra = (positions[end]! - positions[start]!) - (plan.positions[end]! - plan.positions[start]!)
+    if (extra <= 0) continue
+    pressurePositions ??= positions.slice()
+    const advance = scoreStretchForce(run.plan, extra)
+    for (let i = start + 1; i < end; i++)
+      positions[i] = positions[i - 1]! + Math.max(advance, run.plan.credits[i - start - 1]!)
+  }
+  return { positions, pressurePositions, minimumWidth: plan.minimumWidth, stretchWeight: plan.stretchWeight, stretch: plan.stretch }
 }
 
 /** Detached pressure curve, including exact rigid-group and sparse-lane geometry. */

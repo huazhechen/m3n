@@ -12,7 +12,7 @@ export type StaffMeasureMetrics = {
   leading?: boolean; closing?: boolean
   ties?: ReadonlyArray<{ start: number; end: number; minimum: number }>
   tieLeading?: number; tieTrailing?: number
-  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; structural?: boolean; lyricRows: Array<{ lane: string; left: number; after: number }> }>
+  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; structural?: boolean; duration?: number; projectingInk?: boolean; lyricRows: Array<{ lane: string; left: number; after: number }> }>
 }
 type StaffSpacingPreparation = { metrics: StaffMeasureMetrics; onsets: number[] }
 /** Music and visible boundaries use the same hard-spacing solver as numbered notation.
@@ -37,7 +37,7 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
   for (let index = 0; index < columnSequence.length; index++) {
     const column = columnSequence[index]!
     notes.push(columns.length)
-    columns.push({ cells: [
+    columns.push({ duration: column.duration, projectingInk: column.projectingInk, cells: [
       { lane: 'music', left: index === 0 ? Math.max(column.left, metrics.tieLeading ?? 0) : column.left,
         right: Math.max(column.after, index + 1 === metrics.columns.length ? metrics.tieTrailing ?? 0 : 0), before: 0, after: 0,
         stretchLeft: column.left, stretchRight: column.after },
@@ -83,7 +83,7 @@ function staffSpacingSolution(prepared: StaffSpacingPreparation, spacing: number
   const base = staffColumnSpacing(prepared.metrics, spacing)
   const width = staffMinimumAtSpacing(prepared.metrics, spacing) - prepared.metrics.start + Math.max(0, extra)
   const solution = solveScoreSpacing(base.columns, Math.max(Number.EPSILON, width), true, { minimumOnly: true })
-  return { base, positions: solution.positions }
+  return { base, positions: solution.positions, pressurePositions: solution.pressurePositions }
 }
 export function staffSpacingWeight(prepared: StaffSpacingPreparation) {
   return staffColumnSpacing(prepared.metrics, style.minimumNoteGap).stretchWeight
@@ -118,8 +118,8 @@ export function staffReadingSpacing(prepared: StaffSpacingPreparation, spacing: 
 }
 /** Only real adjacent elements vote; no synthesized exterior half-duration samples. */
 export function staffRhythmicSpacing(prepared: StaffSpacingPreparation, spacing: number, extra: number) {
-  const { base, positions } = staffSpacingSolution(prepared, spacing, extra)
-  const result = measureScoreRhythmicIntervals(positions, base.intervals)
+  const { base, positions, pressurePositions } = staffSpacingSolution(prepared, spacing, extra)
+  const result = measureScoreRhythmicIntervals(pressurePositions ?? positions, base.intervals)
   const anchors = base.notes.map(index => prepared.metrics.start + positions[index]!)
   return { anchors, gap: result.clearance * STAFF_SCALE, weight: result.weight, gaps: result.gaps.map(gap => gap * STAFF_SCALE) }
 }

@@ -51,3 +51,22 @@ it.each([false, true])('keeps candidate-only tier graphs exact with equal measur
     expect(canonical.makeLines(ends)).toEqual(expected.makeLines(ends))
   }
 })
+
+it.each(['(3 1 1 3 4 5 6 7)', '(3 4# 5 6 3 4# 5 6)'])('uses reserved ink toward equal rhythmic advances in %s', music => {
+  const doc = projectStaffDocument(analyzeM3N(`{4/4}\nN: ${music} |||`).score)
+  const model = createStaffMeasure(doc.measures[0]!, true, false, measureText, .8)
+  const advances = (extra: number) => {
+    const x = staffSpacingPositions(model.prepared, .8, extra)
+    return x.slice(1).map((right, i) => right - x[i]!)
+  }
+  const hard = advances(0)
+  expect(hard[0]!).toBeGreaterThan(hard[4]!)
+  const tight = advances(1)
+  expect(tight[0]).toBeCloseTo(hard[0]!, 8)
+  expect(tight[4]!).toBeGreaterThan(hard[4]!)
+  const loose = advances(500)
+  for (const [i, gap] of loose.entries()) {
+    expect(gap).toBeCloseTo(loose[0]!, 8)
+    expect(gap).toBeGreaterThanOrEqual(hard[i]!)
+  }
+})
