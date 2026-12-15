@@ -1,3 +1,4 @@
+import { prepareStaffView } from './staff-view'
 import { describePracticeNotes, type NoteDetail } from './sight-reading-history'
 import { compileScorePerformance, parseM3NDocument, type PerformanceNote } from '@m3n/notation'
 import type { StartupBeat } from '@m3n/score-renderer/startup-cue'
@@ -22,13 +23,11 @@ export type SightReadingSheet = {
 
 export async function engraveSightReading(music: SightReadingRound, timed: boolean, continuous: boolean, continuation = false): Promise<Rendering> {
   const score = music.selection?.document ?? parseM3NDocument(music.source)
-  const { prepareStaffScore, prepareStaffMeasurementTask } = await import('@m3n/score-renderer/staff')
-  const options = { transpose: music.selection?.transpose, interactive: timed || continuous || Boolean(music.selection), pageMargin: 8, systemCjk: true }
-  const task = continuous ? await prepareStaffMeasurementTask(score, options) : undefined
-  // Each stream batch continues the same meter. Suppress its repeated opening
-  // signature before measuring so its space is available to the notes.
-  if (continuation && task) task.document.measures[0]!.showMeter = false
-  const render = await prepareStaffScore(score, { ...options, width: scoreWidth, paged: false, fixedLineEnds: music.selection ? undefined : SIGHT_READING_ROW_ENDS }, undefined, task)
+  const render = await prepareStaffView(score, {
+    transpose: music.selection?.transpose, interactive: timed || continuous || Boolean(music.selection),
+    width: scoreWidth, pageMargin: 8, paged: false,
+    fixedLineEnds: music.selection ? undefined : SIGHT_READING_ROW_ENDS,
+  }, { continuation: continuous && continuation })
   const [svg] = render(false)
   if (!svg) throw new Error('练习谱为空')
   const engraved = new Map([...svg.querySelectorAll<SVGGElement>(music.meter ? 'g.note[id], g.rest[id]' : 'g.note[id], g.chord[id]')].map(note => [note.id, note]))

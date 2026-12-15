@@ -1,7 +1,5 @@
-import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTierCandidates, singlePageNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, singlePageNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -111,7 +109,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const header = staffHeader(score, innerWidth, measure, settings.transpose, settings.linearStaffComfort)
     const height = planningPaged ? a4SourcePageHeight(candidateWidth) - 2 * margin : Infinity
     let bestPageCount = Infinity
-    let incumbent: { pages: number; cost: number; spacing: number } | undefined
     let pilotOccupancy: (() => number) | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const pageFloors: (() => number)[] = []
@@ -122,8 +119,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const positionedProofs = new Map<string, ReturnType<typeof singlePageProof>>()
     const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
-    const completionCosts: number[] = []
-    let reorderedTrials = 1
     const tiers = settings.lineBreakMinimumNoteGap === undefined ? scoreLayoutConfig.staff.noteGapCandidates : [settings.lineBreakMinimumNoteGap]
     const rules = settings.spacingTiers ?? tiers.map(noteGap => ({ noteGap, lyricGap: settings.minimumLyricGap ?? 0 }))
     const rootMeasurements = measurements
@@ -329,35 +324,24 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const singlePage = index >= originalCount
       const { spacingCost, overflowCost } = search.horizontal(chosenEnds)
       const totalCost = fontSizeCost + overflowCost + spacingCost
-      completionCosts.push(totalCost)
       rowCount = Math.min(rowCount, chosenEnds.length)
       let floor: number | undefined
       if (preflight) {
         horizontalLowerBound = Math.min(horizontalLowerBound, totalCost)
         pageFloors.push(() => floor ??= coarsePageFloor(chosenEnds))
       }
-      return () => {
-      const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
-      let ceiling = scoreTierPageCeiling({
-        paged: planningPaged, width: candidateWidth, tierCost: spacingCost + overflowCost,
-        totalCost, spacing, maximum: chosenEnds.length + 1, incumbent, widthBound, reorderedTrials,
-      })
-      if (singlePage) ceiling = Math.min(1, ceiling ?? 1)
-      if (ceiling === 0) return []
-      if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return []
+      return { spacing, systemCount: chosenEnds.length, singlePage, tierCost: spacingCost + overflowCost, totalCost,
+        complete(ceiling: number | undefined, maximumCost: number, bounded: boolean) {
+      if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return undefined
       if (singlePage || ceiling === 1 && proposals.length > originalCount) {
-        const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
-          incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + fontSizeCost : Infinity, reorderedTrials)
-        if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return []
+        if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return undefined
       }
       const preparedLines = graph.makeLines(chosenEnds)
       const partition = [String(geometryGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
       const saved = partitions.get(partition)
       if (saved) {
-        if (singlePage && saved.pages > 1) return []
-        const candidate = { pages: saved.pages, cost: saved.quality.spacingCost + saved.quality.overflowCost + saved.quality.verticalCost + saved.quality.bottomWhitespaceCost + saved.quality.pageTurnCost, spacing }
-        if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
-        return [{ ...saved, spacing, lyricGap }]
+        if (singlePage && saved.pages > 1) return undefined
+        return { ...saved, spacing, lyricGap }
       }
       const evaluate = (ends: number[]) => {
         signal?.throwIfAborted()
@@ -386,8 +370,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
               pageCeiling: ceiling, immutableBlocks: true, directional: true,
             })
             if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-            const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
-              incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + horizontal.fontSizeCost : Infinity, reorderedTrials)
             if (!scoreCorePageCostCanWin(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               immutableBlocks: true, directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
@@ -423,9 +405,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         })]
         try {
           const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
-          const cost = horizontal.spacingCost + horizontal.overflowCost + (result.verticalCost ?? 0) + result.bottomWhitespaceCost + (result.pageTurnCost ?? 0)
-          const candidate = { pages: result.heights.length, cost, spacing }
-          if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
           return { ends, pages: result.heights.length, verticalCost: result.verticalCost ?? 0, value: ends, placement: result }
         }
         catch (error) {
@@ -436,7 +415,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         }
       }
       const plan = {...evaluate(chosenEnds), ends: chosenEnds}
-      if (!Number.isFinite(plan.pages) && (singlePage || widthBound || Number.isFinite(bestPageCount))) return []
+      if (!Number.isFinite(plan.pages) && (singlePage || bounded || Number.isFinite(bestPageCount))) return undefined
       bestPageCount = Math.min(bestPageCount, plan.pages)
       const lines = preparedLines
       let rowStart = 0
@@ -446,29 +425,16 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       })
       const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0, plan.placement?.pageTurnCost ?? 0), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
       partitions.set(partition, result)
-      return [{ ...result, spacing, lyricGap }]
+      return { ...result, spacing, lyricGap }
+        },
       }
       })
     })
-    return { get lowerBound() { return lowerBound ??= minimumScorePlanBound(pageFloors, (_, i) => completionCosts[i]!, floor => floor()) }, horizontalLowerBound, rowCount, pilotOccupancy,
+    return { get lowerBound() { return lowerBound ??= minimumScorePlanBound(pageFloors, (_, i) => completions[i]!.totalCost, floor => floor()) }, horizontalLowerBound, rowCount, pilotOccupancy,
       complete: (): Layout => {
-      const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
-      // Finish promising plans first, then restore the original reduction order.
-      const ordered = orderScoreSpacingTrials(completions, (_, index) => completionCosts[index]!)
-      reorderedTrials = ordered.some((trial, index) => trial.index !== index) ? completions.length : 1
-      const trials = ordered.flatMap(({ trial: complete, index }) => complete().map(trial => ({ trial, index })))
-        .sort((a, b) => a.index - b.index).map(({ trial }) => trial)
-    const trial = selectScoreSpacingTrial(trials, candidate => ({
-      pages: candidate.pages,
-      cost: candidate.quality.spacingCost + candidate.quality.overflowCost + candidate.quality.verticalCost + candidate.quality.bottomWhitespaceCost + candidate.quality.pageTurnCost,
-      spacing: candidate.spacing,
-    }))?.trial
-    if (!trial && widthBound) throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')
+    const trial = solveScoreTrials(completions, candidateWidth, planningPaged, plan => plan.totalCost,
+      (plan, _, ceiling, maximumCost, bounded) => plan.complete(ceiling, maximumCost, bounded))?.trial
     if (!trial) throw new Error('五线谱间距候选为空。')
-    // Candidate rows are already measured and cached at their actual width.
-    // Reuse the chosen row nodes for output as well as numeric pagination.
-    if (widthBound && !scoreWidthCandidateCanWin(candidateWidth, trial.quality.totalCost, trial.pages, widthBound))
-      throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent')
     const systems = trial.proxies
     let pages: StaffPage[] = [], paginationError: Error | undefined
     try { pages = trial.placement ? staffPagesFromPlacement(systems, trial.placement)

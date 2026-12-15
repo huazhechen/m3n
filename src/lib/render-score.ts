@@ -1,3 +1,4 @@
+import { loadStaffResources, prepareStaffView } from './staff-view'
 import { DEFAULT_PREFERRED_WIDTH, assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { scoreLayoutYield } from './score-layout-yield'
 import { scoreDisplayDocument } from './score-display-document'
@@ -125,18 +126,6 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
 /** Screen and PNG downloads share the selected notation and settings. */
 export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap' | 'compactLayout' | 'linearStaffComfort'> & { width: number; showLyrics?: boolean }
 
-let staffResourcesReady = false
-let staffResourcesRequest: Promise<typeof import('@m3n/score-renderer/staff')> | undefined
-function loadStaffResources(onPhase?: ScoreRenderInput['onPhase']) {
-  if (!staffResourcesReady) onPhase?.('loading-staff')
-  staffResourcesRequest ??= (async () => {
-    const renderer = await import('@m3n/score-renderer/staff')
-    staffResourcesReady = true
-    return renderer
-  })().catch(error => { staffResourcesRequest = undefined; throw error })
-  return staffResourcesRequest
-}
-
 function prepareNotationResources(staff: boolean) {
   return staff
     ? Promise.all([loadStaffResources(), import('@m3n/score-renderer/staff-measurement')])
@@ -207,12 +196,12 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   const autoWidth = input.autoWidth ?? false
   let render: () => Promise<{ pages: ReaderPages; width: number; message?: string }>
   if (input.notationMode === 'staff') {
-    const [{ prepareStaffScore }] = await Promise.all([loadStaffResources(input.onPhase), fonts()])
+    await Promise.all([loadStaffResources(input.onPhase), fonts()])
     render = async () => {
       const selection = autoWidth ? await selectStaffScoreLayout(input.scoreDocument, input, input.signal) : undefined
       const width = selection?.width ?? preferredWidth
       check()
-      const draw = selection?.render ?? await prepareStaffScore(input.scoreDocument, { ...input, width }, input.signal, selection?.task)
+      const draw = await prepareStaffView(input.scoreDocument, { ...input, width }, { signal: input.signal, task: selection?.task, prepared: selection?.render })
       return { pages: withReadingLayout(input, () => draw(input.paged)), width }
     }
   } else {
