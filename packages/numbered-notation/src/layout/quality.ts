@@ -71,15 +71,23 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
   }
   const lower = comfort?.minimum ?? referenceGap
   const crowdingSpan = comfort ? lower / 4 : lower - tightGap
-  let gapSum=0, crampedSum=0, expandedSum=0
+  let gapSum = 0, deficitSum = 0, deficitSquares = 0, expandedSum = 0
   for (const gap of gaps) {
-    gapSum+=gap
-    if (crowdingSpan > 0) crampedSum += (Math.max(0, lower - gap) / crowdingSpan) ** 2
+    gapSum += gap
+    const deficit = crowdingSpan > 0 ? Math.max(0, lower - gap) / crowdingSpan : 0
+    deficitSum += deficit
+    deficitSquares += deficit ** 2
     expandedSum += expansionLoss(gap, upper)
   }
   const meanRhythmicGap = gapSum / gaps.length
   const { meanRowGap, spacingMeanUnevenCost, spacingUnevenCost } = scoreRowVariation(rowGaps)
-  const spacingCrampedCost = scoreLayoutConfig.costWeights.horizontalCrowding * crampedSum / gaps.length
+  // Charge the squared mean shortfall plus a growing share of its variance.
+  // At one unit of mean shortfall the full mean-square cost applies.
+  const meanDeficit = deficitSum / gaps.length
+  const meanSquare = deficitSquares / gaps.length
+  const crowding = meanDeficit >= 1 ? meanSquare
+    : meanDeficit ** 2 + meanDeficit * (meanSquare - meanDeficit ** 2)
+  const spacingCrampedCost = scoreLayoutConfig.costWeights.horizontalCrowding * crowding
   const spacingExpandedCost = scoreLayoutConfig.costWeights.expansion * expandedSum / gaps.length
   return { meanRhythmicGap, meanRowRhythmicGap: meanRowGap,
     rowRhythmicGapStandardDeviation: Math.sqrt(spacingMeanUnevenCost) * Math.abs(meanRowGap), spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost,
@@ -116,7 +124,7 @@ export function scoreFullWidthSpacing(rows: readonly {
   })), comfort)
 }
 
-/** Each row contributes its mean interval cost. RMS keeps uniform crowding
+/** Each row contributes its own adaptive crowding cost. RMS keeps uniform crowding
  * unchanged while giving isolated crowded rows more influence. */
 export function scoreRowCrowding(sumOfSquares: number, rowCount: number) {
   return Math.sqrt(sumOfSquares / Math.max(1, rowCount))

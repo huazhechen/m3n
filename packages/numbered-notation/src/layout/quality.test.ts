@@ -90,3 +90,18 @@ it.each(['numbered', 'staff'] as const)('scores each mode comfort band and prese
     expect(scoreVerticalCost(vertical.minimum, vertical)).toBe(1)
   })
 })
+
+it.each(['numbered', 'staff'] as const)('scales the variance of local shortfalls with row crowding (%s)', notation => {
+  const comfort = scoreHorizontalComfort(notation)
+  const cost = (gaps: number[]) => scoreFullWidthSpacing([{ rhythmicGaps: gaps }], comfort).spacingCrampedCost
+  // One to four one-unit shortfalls in a four-interval row.
+  expect(cost([9, 12, 12, 12])).toBe(.4375)
+  expect(cost([9, 12, 24, 12])).toBe(.4375)
+  expect(cost([9, 9, 12, 12])).toBe(1.5)
+  expect(cost([9, 9, 9, 12])).toBe(2.8125)
+  expect(cost([9, 9, 9, 9])).toBe(4)
+  // Mixed intervals at and beyond the threshold retain the full mean square.
+  expect(cost([6, 12])).toBe(8)
+  expect(cost([6, 9])).toBe(10)
+  expect(cost([10.5, 10.5])).toBe(1)
+})

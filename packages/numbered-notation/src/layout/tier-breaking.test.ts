@@ -188,14 +188,14 @@ it('charges unabsorbed width to expansion in both row search and full scoring', 
 
 it.each(['numbered', 'staff'] as const)('uses row RMS for the exact %s bound and ranking, keeping proposals additive', notation => {
   const comfort = scoreHorizontalComfort(notation)
-  // In-row means are 2 and 0 for crowding, 0 and 2 for expansion.
+  // Row costs are 1.5 and 0 for crowding, 0 and 2 for expansion.
   const rows = [[9, 12], [72]]
   const search = prepareScoreRowSearch(rows.length, comfort, start => ({ gaps: rows[start]!, density: .5 }))
   const full = scoreFullWidthSpacing(rows.map(rhythmicGaps => ({ rhythmicGaps })), comfort)
-  expect(full.spacingCrampedCost).toBeCloseTo(Math.SQRT2, 12)
+  expect(full.spacingCrampedCost).toBeCloseTo(1.5 / Math.SQRT2, 12)
   expect(full.spacingExpandedCost).toBe(1)
-  expect(search.intervalCost(0, { end: 1, density: .5 })).toBe(2)
+  expect(search.intervalCost(0, { end: 1, density: .5 })).toBe(1.5)
   expect(search.horizontal([1, 2]).spacingCost).toBe(full.spacingCost)
   expect(search.horizontal([]).spacingCost).toBe(0)
-  expect(scoreFullWidthSpacing([[9, 12], [9, 12]].map(rhythmicGaps => ({ rhythmicGaps })), comfort).spacingCrampedCost).toBe(2)
+  expect(scoreFullWidthSpacing([[9, 12], [9, 12]].map(rhythmicGaps => ({ rhythmicGaps })), comfort).spacingCrampedCost).toBe(1.5)
 })
