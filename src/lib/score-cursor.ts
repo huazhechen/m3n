@@ -1,5 +1,6 @@
+import type { TimedScoreElement } from '@m3n/score-core/playback'
 import type { PlaybackScore } from '@m3n/score-renderer'
-import { scoreElementIndex } from './score-elements'
+import { engravedOnset, scoreElementIndex } from './score-elements'
 import { measureHighlightBounds } from './score-measure-highlight'
 
 // Measure the glyph itself, excluding feedback rings and accidentals.
@@ -27,8 +28,7 @@ export function onsetEnd(measure: SVGGElement, left: number, end: number, next?:
 }
 
 export function createPlaybackCursor() {
-  type Span = NonNullable<ReturnType<PlaybackScore['melodyAtTime']>>['current']
-  let active: Span | undefined
+  let active: { score: PlaybackScore; start: number; end: number } | undefined
   let line: SVGLineElement | undefined
   let left = 0, right = 0
   function clear() {
@@ -36,14 +36,18 @@ export function createPlaybackCursor() {
     line?.remove()
   }
   function show(paper: HTMLElement, score: PlaybackScore, time: number) {
-    const position = score.melodyAtTime(time)
-    if (!position) return clear()
-    const { current, next } = position
-    if (active !== current || !line?.isConnected) {
+    if (!active || active.score !== score || time < active.start || time >= active.end || !line?.isConnected) {
       const index = scoreElementIndex(paper)
-      const locate = (span: Span) => {
-        const event = index.elements(span.xmlId, span.rendition, span.tupletSlot)
-          .find(element => element.matches('g.note, g.rest, g.chord'))
+      const eventFor = (span: TimedScoreElement) => index.elements(span.xmlId, span.rendition, span.tupletSlot)
+        .find(element => element.matches('g.note, g.rest, g.chord'))
+      const position = score.melodyAtTime(time, (a, b) => {
+        const first = eventFor(a), other = eventFor(b)
+        return !!first && !!other && first !== other && engravedOnset(first) === engravedOnset(other)
+      })
+      if (!position) return clear()
+      const { current, next } = position
+      const locate = (span: TimedScoreElement) => {
+        const event = eventFor(span)
         const measure = event && index.measures.get(event)
         if (event && measure) return { measure, left: onsetLeft(event as SVGGElement, measure) }
       }
@@ -58,9 +62,9 @@ export function createPlaybackCursor() {
       line.setAttribute('y1', String(bounds.y))
       line.setAttribute('y2', String(bounds.y + bounds.height))
       start.measure.append(line)
-      active = current
+      active = { score, start: position.start, end: position.end }
     }
-    const x = String(left + (right - left) * (time - current.start) / (current.end - current.start))
+    const x = String(left + (right - left) * (time - active.start) / (active.end - active.start))
     line.setAttribute('x1', x)
     line.setAttribute('x2', x)
   }

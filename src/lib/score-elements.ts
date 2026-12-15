@@ -42,6 +42,17 @@ function selectRendition(grouped: Element[], rendition: number) {
   })
 }
 
+/** Staff ties can wrap one printed note or chord in the source IDs of its
+ * continuations. The innermost group of that same kind owns the attack. */
+export function engravedOnset(event: Element) {
+  const kind = event.matches('g.note') ? 'g.note' : event.matches('g.chord') ? 'g.chord' : undefined
+  if (kind) {
+    let child: Element | null
+    while ((child = event.querySelector(`:scope > ${kind}`))) event = child
+  }
+  return event
+}
+
 export function engravedMeasureId(measure: Element) {
   return measure.getAttribute('data-m3n-measure-id') ?? measure.id.replace(/(?:-s\d+|-fragment-\d+)$/, '')
 }

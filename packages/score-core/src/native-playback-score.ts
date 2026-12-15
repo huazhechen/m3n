@@ -60,14 +60,22 @@ export class NativePlaybackScore {
   }
 
   /** Melody cursor uses the same quantized event boundaries as the MIDI clock. */
-  melodyAtTime(milliseconds: number) {
+  melodyAtTime(milliseconds: number, sharesOnset?: (a: TimedScoreElement, b: TimedScoreElement) => boolean) {
     this.check()
     for (const [voice, spans] of this.voices) {
       if (!voice.endsWith(':melody')) continue
       let low = 0, high = spans.length
       while (low < high) { const mid = (low + high) >>> 1; if (spans[mid]!.start <= milliseconds) low = mid + 1; else high = mid }
       const current = spans[low - 1]
-      if (current && current.end > milliseconds) return { current, next: spans[low] }
+      if (!current || current.end <= milliseconds) continue
+      // A single printed head can cover multiple source events. Resolve both
+      // directions so a seek into a continuation uses the same time range.
+      let first = low - 1, last = first
+      if (sharesOnset) {
+        while (first > 0 && spans[first - 1]!.end === spans[first]!.start && sharesOnset(current, spans[first - 1]!)) first--
+        while (last + 1 < spans.length && spans[last]!.end === spans[last + 1]!.start && sharesOnset(current, spans[last + 1]!)) last++
+      }
+      return { current, next: spans[last + 1], start: spans[first]!.start, end: spans[last]!.end }
     }
   }
 
