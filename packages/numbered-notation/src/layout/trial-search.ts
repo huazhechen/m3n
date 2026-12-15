@@ -25,7 +25,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   timings?: WidthTimings,
   expand?: (index: number, maximum: () => number, offer: (plan: P) => void) => void,
 ) {
-  const widthBound = paged ? scoreWidthPolicyState().widthBound : undefined
+  const { widthBound, screen } = paged ? scoreWidthPolicyState() : {}
   const widthCost = widthBound ? 1 / widthBound.quality - 1 : Infinity
   const font = scoreNumberedFontCost(width)
   // Without an incumbent, try to establish the paper budget early.
@@ -61,13 +61,35 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     if (!incumbent || compareScoreSpacingTrials(ranking, incumbent) < 0) incumbent = ranking
     return result
   }
-  for (const { trial, index } of ordered) completed[index] = evaluate(trial, index)
+  // Screen by horizontal cost before paying for positioning and pagination.
+  // The winning width is always solved again without either filter.
+  if (screen?.kind === 'representatives') {
+    const leading = new Map<number, P>()
+    for (const plan of plans) {
+      const prior = leading.get(plan.systemCount)
+      if (!prior || plan.tierCost < prior.tierCost) leading.set(plan.systemCount, plan)
+    }
+    for (const { trial, index } of ordered)
+      if (leading.get(trial.systemCount) === trial) completed[index] = evaluate(trial, index)
+  } else if (screen) {
+    const target = screen.rows * screen.width / width
+    const minimum = plans.reduce((n, plan) => Math.min(n, plan.systemCount), Infinity)
+    for (const { trial, index } of ordered) {
+      const count = trial.systemCount
+      if (count === minimum || Math.abs(count - screen.rows) <= 2 || Math.abs(count - target) <= 2)
+        completed[index] = evaluate(trial, index)
+    }
+  } else {
+    for (const { trial, index } of ordered) completed[index] = evaluate(trial, index)
+  }
   // Stream single-page alternatives only after the seeds have taught the
   // proof their positioned rows. Restore each tier's original tie order.
   const results: (T | undefined)[] = [], indices: number[] = []
   for (let i = 0; i < plans.length; i++) {
     const seed = completed[i]
     results.push(seed); indices.push(i)
+    if (screen && !(screen.kind === 'representatives' && screen.protectSinglePage
+      && (!incumbent || incumbent.pages > 1) && widthCost >= scorePageCost(2))) continue
     expand?.(i, maximum, plan => {
       const result = evaluate(plan, i)
       if (result) { results.push(result); indices.push(i) }

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { projectStaffDocument } from './staff-document.js'
-import { createStaffMeasure, createStaffPreparation, staffSpacingWeight, staffRhythmicSpacing, staffSpacingPositions, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
+import { createStaffMeasure, staffSpacingWeight, staffRhythmicSpacing, staffSpacingPositions, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
 import { xml } from './layout-svg.js'
 import { staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
 const measure = () => ({ width: 0, left: 0, right: 0, ascent: 0, descent: 0 })
@@ -38,18 +38,12 @@ it.each([
 
 it.each([
   ['3^^ |', 1, 2],
-  ['3^ 4^ |', 2, 2 * Math.SQRT2],
-  ['3^ 4 5 |', 3, Math.SQRT2 ** .75 + 2],
-] as const)('caps only surplus allocation in the new reader for %s', (music, capped, uncapped) => {
-  const doc = projectStaffDocument(analyzeM3N(`{4/4}\nN: ${music}`).score)
-  const prepare = (previous: boolean) => createStaffMeasure(doc.measures[0]!, true, false, measure, .8, 0,
-    createStaffPreparation(doc, 0, previous))
-  const current = prepare(false), previous = prepare(true)
-  expect(current.minimum).toBe(previous.minimum)
+  ['3^ 4^ |', 2, Math.SQRT2],
+  ['3^ 4 5 |', 3, Math.SQRT2 ** .75],
+] as const)('caps surplus allocation without capping the comfort weight for %s', (music, capped, firstWeight) => {
+  const current = model(music, true)
   expect(staffSpacingWeight(current.prepared)).toBeCloseTo(capped, 8)
-  expect(staffSpacingWeight(previous.prepared)).toBeCloseTo(uncapped, 8)
-  const original = staffRhythmicSpacing(previous.prepared, .8, 0).gaps
-  expect(staffRhythmicSpacing(current.prepared, .8, 0).gaps).toEqual(original.map(gap => expect.closeTo(gap, 8)))
+  expect(current.metrics.columns[0]!.comfortWeight).toBeCloseTo(firstWeight, 8)
 })
 
 it('keeps row-start clearance fixed at 1.6S while only real inner/bar intervals stretch and score', () => {
@@ -121,23 +115,19 @@ it('excludes the inline section inset from the distance between first and second
   expect(shifted.makeLines([2])[0]!.visualDensityCost).toBeCloseTo(original.visualDensityCost!, 12)
 })
 
-it('separates short-note comfort from hard spacing and stretch in both reader versions', () => {
-  const doc = projectStaffDocument(analyzeM3N('{4/4}\nN: ((3 4 5 6)) (3 4) 5 6 |||').score)
-  const prepare = (linear: boolean) => createStaffMeasure(doc.measures[0]!, true, false, measure, .8, 0,
-    createStaffPreparation(doc, 0, linear))
-  const current = prepare(false), previous = prepare(true)
-  expect(current.minimum).toBe(previous.minimum)
+it('normalizes short-note comfort by the square root of the rhythmic weight', () => {
+  const current = model('((3 4 5 6)) (3 4) 5 6 |||', true)
+  const weights = [.25, .25, .25, .25 ** .75 * .5 ** .25, .5, .5 ** .75, 1, 1]
+  const columns = current.metrics.columns
+  columns.forEach((column, i) => expect(column.comfortWeight).toBeCloseTo(Math.sqrt(weights[i]!), 8))
   for (const extra of [0, 25, 120]) {
-    const a = staffRhythmicSpacing(current.prepared, .8, extra)
-    const b = staffRhythmicSpacing(previous.prepared, .8, extra)
-    expect(a.anchors).toEqual(b.anchors)
-    expect(a.gaps[0]).toBeCloseTo(b.gaps[0]! / 2, 8)
-    expect(a.gaps[3]).toBeCloseTo(b.gaps[3]! * Math.sqrt(.25 ** .75 * .5 ** .25), 8)
-    expect(a.gaps[4]).toBeCloseTo(b.gaps[4]! * Math.sqrt(.5), 8)
-    expect(a.gaps[6]).toBeCloseTo(b.gaps[6]!, 8)
+    const { anchors, gaps } = staffRhythmicSpacing(current.prepared, .8, extra)
+    for (let i = 0; i + 1 < anchors.length; i++) {
+      const clearance = anchors[i + 1]! - anchors[i]! - columns[i]!.comfortAfter! - columns[i + 1]!.comfortLeft!
+      expect(gaps[i]).toBeCloseTo(clearance * STAFF_SCALE / Math.sqrt(weights[i]!), 8)
+    }
   }
 })
-
 
 it.each([
   '{4/4}\nN: 1d 2d 3d 4d |',
@@ -146,39 +136,31 @@ it.each([
   '{4/4}\nN: [1ee3ee5ee:h] 2ee 3ee 4ee |',
   '{4/4}\nN: 1ee 2ee 3ee 4ee |\nL: 春 天 花 开',
   '{4/4}\nN: 1ee 2ee 3ee 4ee |\nB: 1dd 2dd 3dd 4dd |',
-])('excludes ledger protrusions from comfort while preserving safe geometry and the old baseline: %s', source => {
+])('excludes ledger protrusions from comfort while preserving safe geometry: %s', source => {
   const doc = projectStaffDocument(analyzeM3N(source).score)
   const hasBass = source.includes('B:')
   for (const tier of scoreLayoutConfig.staff.noteGapCandidates) {
-    const make = (old: boolean) => createStaffMeasure(doc.measures[0]!, true, hasBass, measure, tier, 120,
-      createStaffPreparation(doc, 0, old))
-    const current = make(false), previous = make(true)
+    const current = createStaffMeasure(doc.measures[0]!, true, hasBass, measure, tier, 120)
     const columns = current.metrics.columns
     expect(columns.some(c => c.comfortLeft! < c.left || c.comfortAfter! < c.after)).toBe(true)
     const notes = current.prepared.entries.flatMap(lane => lane.flatMap(entry => entry.notes))
-    columns.forEach((c, i) => {
+    columns.forEach(c => {
       expect(c.comfortLeft).toBeLessThanOrEqual(c.left)
       expect(c.comfortAfter).toBeLessThanOrEqual(c.after)
-      expect(previous.metrics.columns[i]!.comfortLeft).toBe(c.left)
-      expect(previous.metrics.columns[i]!.comfortAfter).toBe(c.after)
     })
     // Every non-ledger note attachment still contributes its full ink bounds.
     for (const note of notes) {
       expect(columns.some(c => c.comfortLeft! >= note.left && c.comfortAfter! >= note.after)).toBe(true)
     }
-    expect(current.minimum).toBe(previous.minimum)
-    expect(staffSpacingWeight(current.prepared)).toBe(staffSpacingWeight(previous.prepared))
     for (const extra of [0, 31.125, 160]) {
-      const a = staffRhythmicSpacing(current.prepared, tier, extra)
-      const b = staffRhythmicSpacing(previous.prepared, tier, extra)
-      expect(a.anchors).toEqual(b.anchors)
-      for (let i = 0; i < a.gaps.length; i++) {
+      const { anchors, gaps } = staffRhythmicSpacing(current.prepared, tier, extra)
+      for (let i = 0; i < gaps.length; i++) {
         const left = columns[i]!, right = columns[i + 1]
-        const difference = left.after - left.comfortAfter! + (right ? right.left - right.comfortLeft! : 0)
-        expect(a.gaps[i]! - b.gaps[i]!).toBeCloseTo(difference * STAFF_SCALE, 8)
+        const end = anchors[i + 1] ?? current.minimum + extra - current.endInset
+        const clearance = end - anchors[i]! - left.comfortAfter! - (right?.comfortLeft ?? 0)
+        expect(gaps[i]).toBeCloseTo(clearance * STAFF_SCALE, 8)
       }
-      expect(xml(drawStaffMeasure(current, current.minimum + extra, 0)))
-        .toBe(xml(drawStaffMeasure(previous, previous.minimum + extra, 0)))
+      expect(xml(drawStaffMeasure(current, current.minimum + extra, 0))).toContain('ledger-line')
     }
   }
 })

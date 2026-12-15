@@ -45,19 +45,13 @@ it('repositions shared header blocks with N, reusing text metrics and ignoring S
 it.each([12, 24, 36])('bottom-aligns the credit block to the centered group at gap %i', gap => {
   const score = parseM3NDocument('{title="晨光"}{singer="甲"}{lyricist="乙"}{composer="丙"}\nN: 1 2 3 4 |')
   const measure = textMeasurer()
-  const layout = (legacy: boolean) => {
-    const { node, height } = staffHeader(score, 640, measure, 0, legacy).atRowGap(gap)
-    const geometry = new SvgGeometry(node, measure)
-    const [title, subtitle, first, last] = findAll(node, n => n.tagName === 'text').map(n => geometry.ink(n))
-    return { title: title!, subtitle: subtitle!, first: first!, last: last!, height }
-  }
-  const current = layout(false), old = layout(true)
-  expect(current.last.bottom).toBeCloseTo(current.subtitle.bottom, 3)
-  expect(current.height).toBeCloseTo(current.last.bottom, 3)
-  expect(current.last.top - current.first.bottom).toBeCloseTo(gap / 6, 3)
-  expect(current.first.top).toBeGreaterThanOrEqual(0)
-  expect(old.first.top - old.title.bottom).toBeCloseTo(gap * 2 / 3, 3)
-  expect(old.height).toBeGreaterThan(current.height)
+  const { node, height } = staffHeader(score, 640, measure).atRowGap(gap)
+  const geometry = new SvgGeometry(node, measure)
+  const [, subtitle, first, last] = findAll(node, n => n.tagName === 'text').map(n => geometry.ink(n))
+  expect(last!.bottom).toBeCloseTo(subtitle!.bottom, 3)
+  expect(height).toBeCloseTo(last!.bottom, 3)
+  expect(last!.top - first!.bottom).toBeCloseTo(gap / 6, 3)
+  expect(first!.top).toBeGreaterThanOrEqual(0)
 })
 
 it('moves the whole credit block clear of wrapped central text', () => {

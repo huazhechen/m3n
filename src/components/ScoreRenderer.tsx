@@ -87,7 +87,7 @@ export function ScoreRenderer({
     enabled: playbackEnabled, paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
   })
   const { accessibleText, zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
-    compactLayout, setCompactLayout, linearStaffComfort, setUsePreviousLayout,
+    compactLayout, setCompactLayout,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
     paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
@@ -168,7 +168,6 @@ export function ScoreRenderer({
         paged={renderMode === 'paged'}
         compactLayout={compactLayout}
         onCompactLayoutChange={changeCompactLayout}
-        linearStaffComfort={linearStaffComfort} onLayoutVersionChange={setUsePreviousLayout}
         onPagedChange={changePaged}
         notationMode={notationMode}
         onNotationModeChange={changeNotationMode}

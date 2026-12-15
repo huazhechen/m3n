@@ -137,3 +137,59 @@ it.each([.5, 1.1, 1.5, 2, NaN])('uses pilot occupancy %s for order alone, preser
   if (load === 1.5) expect(visited[0]).toBe(720)
   if (load === .5 || Number.isNaN(load)) expect(visited[0]).toBe(540)
 })
+
+describe('iterative paged reader', () => {
+  const options = { ...scoreReadingLayout(true), prune: true, iterative: true, candidatePolicy: exactScoreWidthPolicy }
+  const candidate = (width: number, rows = 24): WidthMeasurement => ({
+    width, rows, pageCount: 2, totalCost: 1 + Math.abs(width - 620) / 100, outside: [], overlaps: [],
+  })
+
+  it('reuses geometry within a width and only publishes a fully solved candidate', async () => {
+    const keys = new Map<number, object>()
+    const finished = new Set<WidthMeasurement>()
+    const published: WidthMeasurement[] = []
+    const phases = new Set<string>()
+    const result = await selectBestWidth((width, policy) => {
+      if (!policy?.geometryKey) throw new Error('unexpected fallback')
+      phases.add(policy.screen?.kind ?? 'full')
+      if (keys.has(width)) expect(policy.geometryKey).toBe(keys.get(width))
+      keys.set(width, policy.geometryKey)
+      const value = candidate(width)
+      if (!policy.screen) finished.add(value)
+      return value
+    }, { ...options, onBest: value => published.push(value) })
+    expect(result.searchStats.strategy).toBe('iterative-reader')
+    expect(phases).toEqual(new Set(['representatives', 'nearby', 'full']))
+    expect(result.best.width).toBe(620)
+    expect(published.at(-1)).toBe(result.best)
+    expect(published.every(value => finished.has(value))).toBe(true)
+    expect(new Set(keys.values()).size).toBe(keys.size)
+    const next = await selectBestWidth((width, policy) => {
+      expect(policy?.geometryKey).not.toBe(keys.get(width))
+      return candidate(width)
+    }, options)
+    expect(next.searchStats.strategy).toBe('iterative-reader')
+  })
+
+  it('falls back to the complete grid when the nomination cannot be confirmed', async () => {
+    const result = await selectBestWidth((width, policy) => {
+      const value = candidate(width)
+      if (policy?.geometryKey && !policy.screen) value.overlaps.push('unsafe')
+      return value
+    }, options)
+    expect(result.searchStats.strategy).not.toBe('iterative-reader')
+    expect(result.best.width).toBe(620)
+    expect(result.candidates).toHaveLength(19)
+  })
+
+  it('propagates cancellation without starting a fallback', async () => {
+    const controller = new AbortController()
+    let count = 0
+    await expect(selectBestWidth(width => {
+      count++
+      controller.abort()
+      return candidate(width)
+    }, { ...options, signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(count).toBe(1)
+  })
+})

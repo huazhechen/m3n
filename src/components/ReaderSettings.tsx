@@ -15,8 +15,6 @@ type Props = LyricsProps & {
   onNotationModeChange: (mode: NotationMode) => void
   paged: boolean
   compactLayout?: boolean
-  linearStaffComfort?: boolean
-  onLayoutVersionChange?: (previous: boolean) => void
   onCompactLayoutChange?: (enabled: boolean) => void
   onPagedChange: (enabled: boolean) => void
   wakeLockControl?: ReactNode
@@ -42,17 +40,6 @@ export function ReaderSettings(props: Props) {
         </label>)}
       </div>
     </fieldset>
-    {props.linearStaffComfort !== undefined && props.onLayoutVersionChange && (
-      <div className="reader-layout-comparison" role="group" aria-label="排版对比">
-        <span>排版对比</span>
-        <div>
-          {['旧版', '新版'].map((label, index) => (
-            <button key={label} type="button" aria-pressed={props.linearStaffComfort === (index === 0)}
-              onClick={() => props.onLayoutVersionChange?.(index === 0)}>{label}</button>
-          ))}
-        </div>
-      </div>
-    )}
     {props.paginationEnabled !== false && <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="分页" {...shortcutHint('pagination', '分页')} aria-checked={props.paged} onClick={() => props.onPagedChange(!props.paged)}><ScoreControlIcon name="paged" /><span className="nav-action-label">分页</span></button>}
     {props.compactLayout !== undefined && props.onCompactLayoutChange && <button className="action-button reader-reading-toggle" type="button" role="switch" aria-label="紧凑" {...shortcutHint('compact', props.paged ? '允许更密排版，优先减少翻页' : '紧凑显示，关闭后使用更大字号')} aria-checked={props.compactLayout} onClick={() => props.onCompactLayoutChange?.(!props.compactLayout)}><ScoreControlIcon name="compact" /><span className="nav-action-label">紧凑</span></button>}
     {props.wakeLockControl}

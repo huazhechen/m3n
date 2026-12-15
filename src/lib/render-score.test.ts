@@ -120,7 +120,7 @@ vi.mock('@m3n/score-renderer/staff-measurement', () => {
     complete: (candidatePolicy: unknown) => adapter.measureStaffWidth(document, width, settings, signal, { ...options, candidatePolicy }) }) }
 })
 
-async function renderMeasuredWidth(notationMode: 'movable' | 'staff', scoreDocument: ScoreDocument, options: Pick<ScoreRenderInput, 'pageMargin' | 'signal' | 'compactLayout' | 'linearStaffComfort'> = {}) {
+async function renderMeasuredWidth(notationMode: 'movable' | 'staff', scoreDocument: ScoreDocument, options: Pick<ScoreRenderInput, 'pageMargin' | 'signal' | 'compactLayout'> = {}) {
   createScore.mockReturnValue({ renderResult: () => ({ pages: [], diagnostics: [] }) })
   prepareStaff.mockResolvedValue(() => [])
   const target = document.createElement('div')
@@ -132,17 +132,20 @@ async function renderMeasuredWidth(notationMode: 'movable' | 'staff', scoreDocum
 describe.each(['movable', 'staff'] as const)('%s reader density', notationMode => {
   afterEach(() => { prepareStaffTask.mockClear(); staffTaskUses.mockClear() })
   it.each([false, true])('restricts every candidate to the selected width grid, compact=%s', async compactLayout => {
-    numberedQuality.mockReset().mockImplementation((_document, { width }) => ({ pageCount: 1, totalCost: width === 710 ? 1 : 100 }))
+    numberedQuality.mockReset().mockImplementation((_document, { width }) => ({ pageCount: 1, totalCost: width <= 640 ? 100 : 1 + Math.abs(width - 710) }))
     staffPageCount.mockReset().mockReturnValue(1)
-    staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: width === 710 ? 1 : 100, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
+    staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: width <= 640 ? 100 : 1 + Math.abs(width - 710), availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
     staffTaskUses.mockClear()
     const selected = await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout })
     expect(selected).toBe(compactLayout ? 710 : 540)
     if (notationMode === 'movable') {
-      expect(numberedQuality.mock.calls).toHaveLength(compactLayout ? 19 : 11)
+      const widths = numberedQuality.mock.calls.map(([, settings]) => settings.width)
+      expect(widths.every(w => w >= 540 && w <= (compactLayout ? 720 : 640) && w % 10 === 0)).toBe(true)
+      expect(widths.filter(w => w === selected).length).toBeGreaterThanOrEqual(2)
       expect(numberedQuality.mock.calls.every(([, settings]) => JSON.stringify(settings.spacingTiers) === JSON.stringify([{ noteGap: 6, lyricGap: 2 }, { noteGap: 18, lyricGap: 4 }]))).toBe(true)
     } else {
-      expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
+      expect(staffTaskUses.mock.calls.some(([, policy]) => policy.screen)).toBe(true)
+      expect(staffTaskUses.mock.calls.some(([, policy]) => !policy.screen)).toBe(true)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
         && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 2))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { spacingTiers: unknown }
@@ -151,23 +154,22 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
   })
 
   it.each([false, true])('uses the compact paper weight in both notation searches, compact=%s', async compactLayout => {
-    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : width === 600 ? 3 : 5 })
+    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : 3 + Math.abs(width - 600) / 50 })
     numberedQuality.mockReset().mockImplementation((_document, { width }) => cost(width))
     staffPageCount.mockReset().mockImplementation((_paged, width) => cost(width).pageCount)
     staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: cost(width).totalCost, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
     expect(await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout })).toBe(compactLayout ? 600 : 540)
   })
 
-  it('keeps the old comparison paper weight while the current reader uses two', async () => {
-    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : width === 600 ? 1.5 : 5 })
+  it('charges two for an extra page in comfortable mode', async () => {
+    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : 1.5 + Math.abs(width - 600) / 50 })
     numberedQuality.mockReset().mockImplementation((_document, { width }) => cost(width))
     staffPageCount.mockReset().mockImplementation((_paged, width) => cost(width).pageCount)
     staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: cost(width).totalCost, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
     expect(await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout: false })).toBe(600)
-    expect(await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout: false, linearStaffComfort: true })).toBe(notationMode === 'staff' ? 540 : 600)
   })
 
-  it.each([[false, false], [false, true], [true, false], [true, true]])('shares mode scoring between screen and PNG, compact=%s previous=%s', async (compactLayout, linearStaffComfort) => {
+  it.each([false, true])('shares mode scoring between screen and PNG, compact=%s', async (compactLayout) => {
     const { parseM3NDocument } = await import('@m3n/notation')
     const score = parseM3NDocument('{4/4}\nN: 1 2 3 4 |||')
     prepareFonts.mockResolvedValue(undefined)
@@ -176,15 +178,14 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     const render = vi.fn((_settings: Record<string, unknown>) => { capturePolicy(); return ['<svg></svg>'] })
     createScore.mockReset().mockReturnValue({ render, renderResult: (settings: Record<string, unknown>) => ({ pages: render(settings), diagnostics: [] }) })
     prepareStaff.mockReset().mockReturnValue(() => { capturePolicy(); return [] })
-    const settingsForOutput = { width: compactLayout ? 640 : 600, paged: false, notationMode, compactLayout, linearStaffComfort }
+    const settingsForOutput = { width: compactLayout ? 640 : 600, paged: false, notationMode, compactLayout }
     const prior = { ...scoreWidthPolicyState() }
     await renderScoreInto(document.createElement('div'), { scoreDocument: score, ...settingsForOutput })
     expect(scoreWidthPolicyState()).toEqual(prior)
     await renderScoreImage(score, settingsForOutput, new AbortController().signal)
     const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
     expect(settings).toMatchObject({ width: settingsForOutput.width, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 6, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 18, lyricGap: 4 }] })
-    const { fontCostRange, pageCostWeight: currentWeight } = scoreReadingLayout(compactLayout)
-    const pageCostWeight = notationMode === 'staff' && linearStaffComfort && !compactLayout ? 1 : currentWeight
+    const { fontCostRange, pageCostWeight } = scoreReadingLayout(compactLayout)
     expect(policies).toEqual([expect.objectContaining({ pageCostWeight, fontCostRange }), expect.objectContaining({ pageCostWeight, fontCostRange })])
     expect(scoreWidthPolicyState()).toEqual(prior)
   })

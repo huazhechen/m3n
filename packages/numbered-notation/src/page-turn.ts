@@ -1,5 +1,5 @@
 import { playbackMeasureIndexes, type ScoreMeasure, type ScoreSemantics } from '@m3n/notation'
-import { scoreLayoutConfig } from '../score-layout-config.js'
+import { scoreLayoutConfig } from './score-layout-config.js'
 
 const weights = scoreLayoutConfig.costWeights.pageTurn
 

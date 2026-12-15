@@ -1,4 +1,5 @@
-import { scoreSectionCoreGap, scorePageTurns } from '@m3n/numbered-notation/layout'
+import { scorePageTurns } from '@m3n/numbered-notation'
+import { scoreSectionCoreGap } from '@m3n/numbered-notation/layout'
 import {
   incomingMeasureKeys, m3nChord, m3nPitch, parseKey, scoreEventIds, parseM3NGrace, parseM3NGroupPitches, scoreEventSuccessors, engravedScoreIntervals,
   type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreEventLyric, type ScoreMeasure,

@@ -1,3 +1,4 @@
+import { createWidthGeometryCache } from './layout/width-candidate-policy.js'
 import { validateScoreSpacingTiers } from './layout/policy.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
 import { selectScoreEndingWidth } from './layout/last-line-width.js'
@@ -110,6 +111,11 @@ function selectNativeLayout(document: ScoreDocument, supplied: NativeRenderOptio
   try { return prepared.complete() } finally { prepared.dispose() }
 }
 
+const nativeWidthGeometry = createWidthGeometryCache(() => ({
+  equivalentRows: new Map<number, NativePageTrialCache>(),
+  partitions: new ScoreBreakPlanCache<NativeLayout>(),
+}))
+
 /** Horizontal plans retain unplaced immutable projections until completed. */
 function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined,
   measurement: boolean) {
@@ -155,8 +161,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     seed.trial.expand?.(maximum, trial => offer({ ...seed, trial, systemCount: trial.systemCount,
       singlePage: true, tierCost: trial.tierCost, totalCost: trial.tierTotalCost }))
   }
-  const equivalentRows = new Map<number, NativePageTrialCache>()
-  const partitions = new ScoreBreakPlanCache<NativeLayout>()
+  const { equivalentRows, partitions } = nativeWidthGeometry()
   return {
     pilotOccupancy: trials[0]?.trial.pilotOccupancy,
     rowCount: trials.reduce((min, { trial }) => Math.min(min, trial.systemCount), Infinity),

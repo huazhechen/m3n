@@ -12,9 +12,11 @@ node tools/benchmark-numbered-spacing.mjs --staff --reader-mode=compact --output
 
 `--reader-mode` 支持 `generic`、`comfortable`、`compact`；`--reader-matrix` 生成两谱式×两模式四组结果。阅读模式审计使用744×1133竖屏、DPR=2，每曲每模式独立文字测量缓存，浏览器字体准备仍复用。默认通用基线保留原有字体度量缓存策略。报告记录共享字体摘要、浏览器版本／视口、可获取的Fontconfig中文回退字体摘要、曲谱摘要和渲染器摘要；Fontconfig探测缺失不影响其他平台使用浏览器系统字体。
 
+阅读器实际分页选宽采用迭代初筛和完整精排。用 `node tools/benchmark-reader-layout.mjs` 测量实际阅读器耗时，完整搜索工具用于对照排版结果。
+
 工具先重建包，再打包浏览器入口。多个审计可以使用隔离输出目录，但不得同时重建同一份包输出。与构建或全量检查并发时先安排好包构建的顺序。
 
-当前默认按每档的全部可达行数搜索，详见文末的行数搜索对照。`--no-neighbor-rows` 只保留各档原始方案。复现上一版的相邻行数搜索需使用提交 `4925cce8`。
+当前在审计时默认按每档的全部可达行数搜索，详见文末的行数搜索对照。`--no-neighbor-rows` 只保留各档原始方案。复现上一版的相邻行数搜索需使用提交 `4925cce8`。
 
 ## 成本解释
 

@@ -13,7 +13,7 @@ import { element, type XmlNode, type MeasureText, type Ink, overlapsX } from './
 const style = scoreLayoutConfig.staff
 
 /** Measured page furniture, independent of the music engraving engine. */
-export function staffHeader(score: ScoreDocument, width: number, measure: MeasureText, transpose = 0, legacy = false) {
+export function staffHeader(score: ScoreDocument, width: number, measure: MeasureText, transpose = 0) {
   const metrics = new Map<string, ReturnType<MeasureText>>()
   const cachedMeasure: MeasureText = (...args) => {
     const key = JSON.stringify(args)
@@ -21,10 +21,10 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
     if (!value) { value = measure(...args); metrics.set(key, value) }
     return value
   }
-  const atRowGap = (gap: number) => layoutStaffHeader(score, width, cachedMeasure, transpose, gap, legacy)
+  const atRowGap = (gap: number) => layoutStaffHeader(score, width, cachedMeasure, transpose, gap)
   return { ...atRowGap(scoreVerticalSpacing('staff').minimum), atRowGap }
 }
-function layoutStaffHeader(score: ScoreDocument, width: number, measure: MeasureText, transpose: number, rowGap: number, legacy: boolean) {
+function layoutStaffHeader(score: ScoreDocument, width: number, measure: MeasureText, transpose: number, rowGap: number) {
   const h = rowGap / 6
   const content = numberedHeaderContent(score),
     children: XmlNode[] = [],
@@ -91,29 +91,14 @@ function layoutStaffHeader(score: ScoreDocument, width: number, measure: Measure
     const x = width - metrics.width
     const ink = { left: x + metrics.left, right: x + metrics.right, top: depth, bottom: depth + metrics.ascent + metrics.descent }
     depth = ink.bottom + h
-    return { line, ink, x }
+    return { line, ink }
   })
-  let creditY = legacy ? titleBottom + 4 * h
-    : Math.max(0, Math.max(0, ...bounds.map(box => box.bottom)) - (rows.at(-1)?.ink.bottom ?? 0))
-  if (!legacy) {
-    const conflicts = rows.flatMap(({ ink }) => bounds.filter(box => overlapsX(ink, box, 2 * h))
-      .map(box => ({ start: box.top - h - ink.bottom, end: box.bottom + h - ink.top })))
-    for (const { start, end } of conflicts.sort((a, b) => a.start - b.start))
-      if (creditY > start && creditY < end) creditY = end
-  }
-  for (const { line, ink, x } of rows) {
-    if (legacy) {
-      const candidate = { left: x, right: width, top: creditY, bottom: creditY + ink.bottom - ink.top }
-      for (const obstacle of bounds) {
-        if (overlapsX(candidate, obstacle, 2 * h) && candidate.bottom + h > obstacle.top && creditY < obstacle.bottom + h) {
-          creditY = obstacle.bottom + h
-          candidate.top = creditY
-          candidate.bottom = creditY + ink.bottom - ink.top
-        }
-      }
-      creditY = put(line, width, creditY, style.credit, 'end').bottom + h
-    } else put(line, width, creditY + ink.top, style.credit, 'end')
-  }
+  let creditY = Math.max(0, Math.max(0, ...bounds.map(box => box.bottom)) - (rows.at(-1)?.ink.bottom ?? 0))
+  const conflicts = rows.flatMap(({ ink }) => bounds.filter(box => overlapsX(ink, box, 2 * h))
+    .map(box => ({ start: box.top - h - ink.bottom, end: box.bottom + h - ink.top })))
+  for (const { start, end } of conflicts.sort((a, b) => a.start - b.start))
+    if (creditY > start && creditY < end) creditY = end
+  for (const { line, ink } of rows) put(line, width, creditY + ink.top, style.credit, 'end')
   y = Math.max(0, ...bounds.map(ink => ink.bottom))
   const target = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][((transpose % 12) + 12) % 12]!
   const labels = sectionOrderLabels(score, (key) => keyLabel(transpose ? sectionVisitKey(key, 'C', target) : key)) ?? []

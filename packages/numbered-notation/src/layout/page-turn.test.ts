@@ -2,7 +2,7 @@ import { parseM3NDocument } from '@m3n/notation'
 import { expect, it } from 'vitest'
 import { layoutNativeScore, repaginateNativeLayout } from '../native-layout.js'
 import { nativeLayoutQuality } from '../native-quality.js'
-import { scorePageTurns } from './page-turn.js'
+import { scorePageTurns } from '../page-turn.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
 import { scoreFixedVerticalSpacing, scoreVerticalCost, scoreVerticalSpacing } from './policy.js'
 

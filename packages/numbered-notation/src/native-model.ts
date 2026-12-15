@@ -1,4 +1,4 @@
-import { scorePageTurns } from './layout/page-turn.js'
+import { scorePageTurns } from './page-turn.js'
 import { SCORE_NUMBER_FONT, SCORE_TEXT_FONT } from './font-family.js'
 import { scoreSectionCoreGap, scoreBarlineGap } from './layout/policy.js'
 import type { NativeMeterGeometry } from './native-meter.js'

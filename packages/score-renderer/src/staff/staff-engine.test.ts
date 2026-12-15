@@ -712,6 +712,16 @@ it.each(['1 1', '6e 6e'])('shortens only facing ledgers to equalize a run starti
   expect(first!.ledgerRight!.count).toBe(1)
 })
 
+it('paints the measured ledger lengths after the same anchors have been repositioned', () => {
+  const result = model('{2/4}\nN: ((1 1 2 3 4 3 2 3)) |||', .8)
+  const width = result.minimum + staffMusicSize() / 2
+  const narrow = drawStaffMeasure(result, width, 0, false, true)
+  const wide = drawStaffMeasure(result, width + 100, 0, false, true)
+  const expected = xml(drawStaffMeasure(result, width + 100, 0))
+  expect(xml(narrow)).toBe(xml(drawStaffMeasure(result, width, 0)))
+  expect(xml(wide)).toBe(expected)
+})
+
 it('keeps accidentals clear and trims only common ledger levels', () => {
   const result = model('{2/4}\nN: ((6d 1 1# 2 3 4 3 2)) |||', .8)
   drawStaffMeasure(result, result.minimum, 0)

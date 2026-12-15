@@ -273,7 +273,10 @@ class StaffNumericMusicRun {
   private readonly boxes = this.output.ink
   constructor(private readonly y: number) {}
   append(entry: StaffMeasureLayout['entries'][number][number]) {
-    this.entries.push(entry)
+    // A later placement can shorten or clear either ledger endpoint on the
+    // borrowed anchors. Keep the lengths used to measure this run's ink.
+    const hasLedgers = entry.notes.some(note => noteGeometry(note.prepared).ledgers.length)
+    this.entries.push(hasLedgers ? { ...entry, notes: entry.notes.map(note => ({ ...note })) } : entry)
     this.firstNotes.push(this.inkEnds.length)
     for (const note of entry.notes) {
       drawNote(note, this.y, true, this.output)

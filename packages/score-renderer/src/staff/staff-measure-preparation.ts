@@ -87,7 +87,7 @@ function appendSignature(target: Signature, next: Signature) {
   target.width += next.width
 }
 /** Only immutable local descriptors belong to a task; candidate anchors are fresh. */
-export function createStaffPreparation(document?: StaffDocument, minimumLyricGap = 0, linearStaffComfort = false): StaffPreparation {
+export function createStaffPreparation(document?: StaffDocument, minimumLyricGap = 0): StaffPreparation {
   if (!Number.isFinite(minimumLyricGap) || minimumLyricGap < 0) throw new Error('歌词最小间距必须为非负有限数值。')
   const attachmentGap = scoreAttachmentGap('staff')
   const incomingTies = new Set<string>()
@@ -112,7 +112,7 @@ export function createStaffPreparation(document?: StaffDocument, minimumLyricGap
       const key = `${first}:${hasBass}`
       let prepared = variants.get(key)
       if (!prepared) {
-        prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE, linearStaffComfort)
+        prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE)
         if (minimumLyricGap > 0) prepared.metrics.minimumLyricGap = minimumLyricGap
         if ([...measure.melody, ...measure.bass].some(entry => branchStarts.has(entry.event.sourceStart)))
           prepared.metrics.tieLeading = Math.max(prepared.metrics.tieLeading ?? 0, staffArcEntrySpan())
@@ -212,7 +212,7 @@ function beamGroups(count: number, unit: number) {
   if (count > 3 && count % 3 === 0) return Array.from({ length: count / 3 }, () => 12 / unit)
   return Array.from({ length: Math.ceil(count * 4 / unit) }, () => 1)
 }
-function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText, incomingTies: ReadonlySet<string>, attachmentGap: number, linearStaffComfort: boolean): PreparedMeasure {
+function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean, measureText: MeasureText, incomingTies: ReadonlySet<string>, attachmentGap: number): PreparedMeasure {
   const signatures: Signature[] = [], beams: PreparedMeasure['beams'] = []
   const entries = [measure.melody, ...(hasBass ? [measure.bass] : [])].map((items, lane) => {
     const hasLyrics = hasVisibleLyrics(items)
@@ -358,15 +358,13 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
     const weight = nextOnset === undefined ? style.rhythmicWeight(duration)
       : scoreRhythmicGapWeight(duration, nextDuration, style.groupSpacingRatio, .75, style.rhythmicWeight)
     // Keep the full pair weight for hard spacing. Only surplus allocation is capped.
-    const comfortWeight = linearStaffComfort ? undefined : nextOnset === undefined ? Math.sqrt(duration)
+    const comfortWeight = nextOnset === undefined ? Math.sqrt(duration)
       : scoreRhythmicGapWeight(duration, nextDuration, style.groupSpacingRatio, .75, Math.sqrt)
     column.naturalAdvance = ordinaryHead.right - ordinaryHead.left
       + weight * staffMusicSize() / 4 * style.spacingIncrementSpaces
     column.rhythmLeft = (ordinaryHead.right - ordinaryHead.left) / 2
     column.rhythmAfter = Math.max(0, column.naturalAdvance - column.rhythmLeft)
-    // Preserve the old comparison baseline, including its ledger clearance.
-    return { ...column, comfortLeft: linearStaffComfort ? column.left : column.comfortLeft,
-      comfortAfter: linearStaffComfort ? column.after : column.comfortAfter, duration: column.structural ? undefined : duration, projectingInk, ledgerSide, comfortWeight }
+    return { ...column, duration: column.structural ? undefined : duration, projectingInk, ledgerSide, comfortWeight }
   })
   // Tie readability is a sparse hard constraint on the same shared column
   // solver as music and lyrics; it never changes rhythm/stretch weights.
@@ -418,6 +416,5 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
   const headWidth = staffGlyphMetrics('noteheadBlack').right - staffGlyphMetrics('noteheadBlack').left
   const increment = staffMusicSize() / 4 * style.spacingIncrementSpaces
   const weights = columns.map(column => Math.max(0, (column.naturalAdvance - headWidth) / increment))
-  return { entries, signatures, beams, metrics: { start, endInset, leading, closing, multiRestWidth, columns, ties, tieLeading, tieTrailing,
-    maximumStretchWeight: linearStaffComfort ? Infinity : 1 }, onsets, weights }
+  return { entries, signatures, beams, metrics: { start, endInset, leading, closing, multiRestWidth, columns, ties, tieLeading, tieTrailing }, onsets, weights }
 }

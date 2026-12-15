@@ -4,7 +4,6 @@
 export { planScoreLinesGlobally, type ScoreLineCandidate } from './line-breaking.js'
 export { greedyScoreLines, planScoreLinesWithinPages } from './page-line-breaking.js'
 export { scoreTwoPageTurnCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin } from './height-feasibility.js'
-export { scorePageTurns } from './page-turn.js'
 export { prepareScorePagination, fitSharedScorePage, type ScorePageBlock } from './pagination.js'
 export { scoreHeightEnvelope, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, type ScoreHeightEnvelope } from './height-envelope.js'
 export { planScoreLinesWithRefinedPages, measureScoreGreedyPageCeiling, type ScorePageCostModel } from './refined-page-breaking.js'
@@ -22,7 +21,7 @@ export { scoreVisualDensity, scoreReadingWindows, type ReadingPoint } from './re
 export { inheritElasticWidth, elasticLineBadness, solveElasticSprings, type SpacingSpring, type ElasticSpacing } from './elastic-spacing.js'
 export { balanceScorePageTail } from './page-tail.js'
 
-export { exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
+export { createWidthGeometryCache, exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 
 export { singlePageNeighbors, singlePageProof, visitScoreNeighbors } from './single-page-neighbors.js'
 export { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch, scoreTierDensityTarget } from './tier-breaking.js'

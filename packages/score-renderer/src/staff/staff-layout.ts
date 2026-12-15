@@ -11,8 +11,42 @@ import { prepareStaffMeasurementTask, type StaffMeasurementTask, type StaffMeasu
 export { prepareStaffMeasurementTask, type StaffMeasurementTask, type StaffMeasurementPlatform } from './staff-measurement-task.js'
 import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks, staffPagesFromPlacement } from './staff-row-pagination.js'
 import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
-import { ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
+import { createWidthGeometryCache, ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
 import { staffLyricPageBound } from './staff-lyric-page-bound.js'
+
+type FixedTrial = { lines: StaffLine[]; proxies: StaffSystem[]; quality: ReturnType<typeof staffQuality>; pages: number;
+  placement?: ReturnType<typeof paginateStaffBlocks> }
+
+function staffQuality(availableAt: (width: number) => number, candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0, pageTurnCost = 0) {
+  const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
+  const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => availableAt(candidateWidth) * (1 - densities[index]!))
+  const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost,
+    width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
+    scoreHorizontalComfort('staff'))
+  const costs = scoreLayoutCosts(candidateWidth, densities)
+  return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
+    ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost + bottomWhitespaceCost + pageTurnCost }
+}
+
+// A graph fixes the projected measures, lyric clearance and music width.
+// Keep ending targets in the row keys because they depend on earlier breaks.
+function createStaffGraphGeometry() {
+  return {
+    rowCache: new Map<string, StaffSystem>(),
+    stagedRows: new Map<string, PreparedStaffSystem>(),
+    sharedRows: new Map<string, { context: string; coordinates: number[] }>(),
+    bounds: new Map<number, import('@m3n/numbered-notation/layout').ScorePageBlock>(),
+    lyricBounds: new Map<string, ReturnType<typeof staffLyricPageBound>>(),
+  }
+}
+
+const staffWidthGeometry = createWidthGeometryCache(() => ({
+  equivalentRows: new ScoreRowGeometryCache<StaffSystem>(Object.is),
+  partitions: new ScoreBreakPlanCache<FixedTrial>(),
+  searches: new Map<string, ReturnType<typeof prepareScoreRowSearch>>(),
+  canonicalGraphs: new Map<string, ReturnType<typeof prepareStaffLineGraph>>(),
+  geometry: new Map<string, ReturnType<typeof createStaffGraphGeometry>>(),
+}))
 
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
@@ -24,8 +58,6 @@ export type StaffSettings = {
   paged?: boolean
   /** Exact audit/control path: false retains only the original tier proposal. */
   neighboringRows?: boolean
-  /** Use the previous short-note comfort curve and uncapped stretch for reader comparisons. */
-  linearStaffComfort?: boolean
   lineBreakMinimumNoteGap?: number
   /** An exact row plan measured with complete measures at this width. */
   fixedLineEnds?: readonly number[]
@@ -65,23 +97,11 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
   const availableAt = (candidateWidth: number) => candidateWidth - 2 * margin
     - (projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter)
     - scoreLayoutConfig.staff.rightGutter - scoreLayoutConfig.staff.contentEdgeInset
-  const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0, pageTurnCost = 0) => {
-    const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
-    const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => availableAt(candidateWidth) * (1 - densities[index]!))
-    const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost,
-      width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
-      scoreHorizontalComfort('staff'))
-    const costs = scoreLayoutCosts(candidateWidth, densities)
-    return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
-      ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost + bottomWhitespaceCost + pageTurnCost }
-  }
   type Layout = {
     systems: StaffSystem[]; pages: StaffPage[]; gutterPublished?: boolean; engraved?: boolean; fittedPages?: StaffPage[]; furniture: XmlNode[]
     header: ReturnType<typeof staffHeader>; lines: StaffLine[]; spacing: number; spacingTier: ScoreSpacingTier; paginationError?: Error
-    quality: ReturnType<typeof qualityFor>
+    quality: ReturnType<typeof staffQuality>
   }
-  type FixedTrial = { lines: StaffLine[]; proxies: StaffSystem[]; quality: ReturnType<typeof qualityFor>; pages: number;
-    placement?: ReturnType<typeof paginateStaffBlocks> }
   const layouts = new Map<number, Layout>()
   const cache = new Map<boolean, { coreGap?: number; markup: string[] }>()
   let maxLyricLayers = 0, proofLyricCount = 0, proofTextCount = 0
@@ -106,18 +126,15 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const innerWidth = candidateWidth - 2 * margin
     const gutter = projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter
     const musicWidth = innerWidth - gutter - scoreLayoutConfig.staff.rightGutter
-    const header = staffHeader(score, innerWidth, measure, settings.transpose, settings.linearStaffComfort)
+    const header = staffHeader(score, innerWidth, measure, settings.transpose)
     const height = planningPaged ? a4SourcePageHeight(candidateWidth) - 2 * margin : Infinity
     let bestPageCount = Infinity
     let pilotOccupancy: (() => number) | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const pageFloors: (() => number)[] = []
     const fontSizeCost = scoreNumberedFontCost(candidateWidth)
-    const equivalentRows = new ScoreRowGeometryCache<StaffSystem>(Object.is)
-    const partitions = new ScoreBreakPlanCache<FixedTrial>()
-    const searches = new Map<string, ReturnType<typeof prepareScoreRowSearch>>()
+    const { equivalentRows, partitions, searches, canonicalGraphs, geometry } = staffWidthGeometry()
     const positionedProofs = new Map<string, ReturnType<typeof singlePageProof>>()
-    const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
     const tiers = settings.lineBreakMinimumNoteGap === undefined ? scoreLayoutConfig.staff.noteGapCandidates : [settings.lineBreakMinimumNoteGap]
     const rules = settings.spacingTiers ?? tiers.map(noteGap => ({ noteGap, lyricGap: settings.minimumLyricGap ?? 0 }))
@@ -188,9 +205,9 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           height - 2 * scoreLayoutConfig.staff.pageInset, minimumGap, minimumCore) : undefined)
       if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const layoutSpacing = tightTier
-      const rowCache = new Map<string, StaffSystem>()
-      const stagedRows = new Map<string, PreparedStaffSystem>()
-      const sharedRows = new Map<string, { context: string; coordinates: number[] }>()
+      const rows = geometry.get(graphKey) ?? createStaffGraphGeometry()
+      geometry.set(graphKey, rows)
+      const { rowCache, stagedRows, sharedRows, bounds, lyricBounds } = rows
       const rowKey = (start: number, end: number, target?: number) => `${start}:${end}:${target ?? availableAt(candidateWidth) / STAFF_SCALE}`
       const rowInputs = (key: string, line: StaffLine) => {
         let inputs = sharedRows.get(key)
@@ -262,7 +279,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       // Cache only width-independent envelopes for possible endings. Their
       // real target depends on all preceding lines in this section.
-      const bounds = new Map<number, ReturnType<typeof coarseBlock>>()
       const boundAt = (start: number, end: number) => {
         const key = start * (members.length + 1) + end
         let block = bounds.get(key)
@@ -281,7 +297,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       // The same full-width interval participates in both the neighborhood
       // bound and the original tier trials. Short tails need their own key.
-      const lyricBounds = new Map<string, ReturnType<typeof staffLyricPageBound>>()
       const lyricBound = (line: StaffLine, start: number, end: number) => {
         const key = rowKey(start, end, line.target)
         if (!lyricBounds.has(key)) lyricBounds.set(key,
@@ -312,7 +327,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         },
       })
       positionedProofs.set(graphKey, positionedProof)
-      if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && planningGraph.candidates.some(edges => edges.length > 1)) {
+      if (planningPaged && !fixed && settings.neighboringRows !== false && planningGraph.candidates.some(edges => edges.length > 1)) {
         if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
         deferred = true
         const page = { instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
@@ -445,7 +460,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         const end = plan.ends[index]!, system = rowFor(rowStart, end, line)
         rowStart = end; return system
       })
-      const result = { lines, proxies: finalSystems, quality: qualityFor(candidateWidth, lines, plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0, plan.placement?.pageTurnCost ?? 0), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
+      const result = { lines, proxies: finalSystems, quality: staffQuality(availableAt, candidateWidth, lines, plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0, plan.placement?.pageTurnCost ?? 0), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
       partitions.set(partition, result)
       return { ...result, spacing, lyricGap }
         },
