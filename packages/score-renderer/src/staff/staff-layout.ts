@@ -117,6 +117,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const fontSizeCost = scoreNumberedFontCost(candidateWidth)
     const equivalentRows = new ScoreRowGeometryCache<StaffSystem>(Object.is)
     const partitions = new ScoreBreakPlanCache<FixedTrial>()
+    const searches = new Map<string, ReturnType<typeof prepareScoreRowSearch>>()
+    const positionedProofs = new Map<string, ReturnType<typeof singlePageProof>>()
     const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
     let lowerBound: number | undefined
     const completionCosts: number[] = []
@@ -125,7 +127,10 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const rules = settings.spacingTiers ?? tiers.map(noteGap => ({ noteGap, lyricGap: settings.minimumLyricGap ?? 0 }))
     const rootMeasurements = measurements
     const completions = rules.flatMap(({ noteGap: spacing, lyricGap }) => {
-      const measurements = rootMeasurements.forLyricGap(lyricGap)
+      // Without a lyric lane the two tiers have the same canonical geometry.
+      // Keep the real tier for final tie-breaking and diagnostics.
+      const geometryGap = !maxLyricLayers && !projected.hasBass ? 0 : lyricGap
+      const measurements = rootMeasurements.forLyricGap(geometryGap)
       const lowerEnvelopeFor = (item: (typeof projected.measures)[number]) => staffMeasureLowerEnvelope(measurements, item)
       const coarseBlocks = new WeakMap<StaffLine, import('@m3n/numbered-notation/layout').ScorePageBlock>()
       const coarseBlock = (line: StaffLine, mayShorten = false) => {
@@ -167,16 +172,17 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (fixed && (fixed.at(-1) !== planningGraph.measured.length || !fixed.every((end, index) =>
         planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && row.density <= 1)))) return []
       const members = planningGraph.measured.map(member => member.measure)
-      const graphKey = `${lyricGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
+      const graphKey = `${geometryGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
         graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true, pageWidth: candidateWidth })
         canonicalGraphs.set(graphKey, graph)
       }
-      const search = prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
+      const search = searches.get(graphKey) ?? prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
         const line = graph.makeLines([end], false, start)[0]!
         return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
       })
+      searches.set(graphKey, search)
       const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
         scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost,
         planningPaged ? members : undefined)
@@ -195,7 +201,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           // near-equal inputs before solving could amplify their roundoff.
           // Matching inputs need no second spacing solve just to query reuse.
           inputs = { context: line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'),
-            coordinates: [lyricGap, line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
+            coordinates: [geometryGap, line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
               ...line.measures.flatMap(member => [member.body, member.head, member.weight])] }
           sharedRows.set(key, inputs)
         }
@@ -272,10 +278,20 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
         })
       }
+      // The same full-width interval participates in both the neighborhood
+      // bound and the original tier trials. Short tails need their own key.
+      const lyricBounds = new Map<string, ReturnType<typeof staffLyricPageBound>>()
+      const lyricBound = (line: StaffLine, start: number, end: number) => {
+        const key = rowKey(start, end, line.target)
+        if (!lyricBounds.has(key)) lyricBounds.set(key,
+          staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation))
+        return lyricBounds.get(key)
+      }
       const originalCount = proposals.length
       const available = height - 2 * scoreLayoutConfig.staff.pageInset - header.height - headerGap
-      const positionedProof = singlePageProof(members.length, {
+      const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
         available, gap: minimumGap, fullWidthHeaderGap: headerGap,
+        sectionEnd: end => end === members.length || Boolean(members[end]?.section),
         instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
         row(start, end) {
           const line = graph.makeLines([end], false, start, false)[0]!
@@ -284,16 +300,18 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           return staffRowBlock(rowFor(start, end, line), start, minimumGap)
         },
       })
+      positionedProofs.set(graphKey, positionedProof)
       if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && members.length) {
         const envelope = lowerEnvelopeFor(members[0]!)
         const neighbors = singlePageNeighbors(planningGraph.candidates, proposals, {
+          budget: search.neighborBudget(candidateWidth),
           available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore: envelope.coreAbove + envelope.coreBelow,
           row(start, end) {
             const line = graph.makeLines([end], false, start, false)[0]!
             const ending = end === members.length || Boolean(members[end]?.section)
             if (!ending && !projected.hasBass && denseLyrics) {
               try {
-                const bound = staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation)
+                const bound = lyricBound(line, start, end)
                 if (bound) return bound
               } catch { signal?.throwIfAborted() } // Fall back to the unpositioned envelope.
             }
@@ -328,7 +346,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return []
       const preparedLines = graph.makeLines(chosenEnds)
-      const partition = [String(lyricGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
+      const partition = [String(geometryGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
       const saved = partitions.get(partition)
       if (saved) {
         if (singlePage && saved.pages > 1) return []
@@ -342,8 +360,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         const horizontal = { spacingCost, overflowCost, fontSizeCost, totalCost }
         if (!singlePage && ceiling !== undefined && lines.length >= 8 && !projected.hasBass && denseLyrics) {
           try {
-            const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...lines.map(line => () =>
-              staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation) ?? coarseBlock(line))], {
+            const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...lines.map((line, i) => () =>
+              lyricBound(line, ends[i - 1] ?? 0, ends[i]!) ?? coarseBlock(line))], {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, pageCeiling: ceiling,
             })
@@ -392,7 +410,11 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         let start = 0
         const blocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
           const first = start; start = end
-          return () => staffRowBlock(rowFor(first, end, lines[index]!), index, minimumGap)
+          return () => {
+            const block = staffRowBlock(rowFor(first, end, lines[index]!), index, minimumGap)
+            if (singlePage && (end === members.length || members[end]?.section)) positionedProof.resolve(ends, index, block)
+            return block
+          }
         })]
         try {
           const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)

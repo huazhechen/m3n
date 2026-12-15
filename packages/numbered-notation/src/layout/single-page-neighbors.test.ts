@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { planScoreTierCandidates } from './tier-breaking.js'
+import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
+import { planScoreTierCandidates, prepareScoreRowSearch } from './tier-breaking.js'
 import { singlePageNeighbors, singlePageProof } from './single-page-neighbors.js'
 
 it('keeps two-step neighbors even if the intermediate layout exceeds one page', () => {
@@ -81,4 +82,21 @@ it('reserves affordable core spacing only for instrumental rows', () => {
   expect(instrumental.fits([1, 2], 1, 1)).toBe(false)
   expect(instrumental.fits([1, 2], 1, 2)).toBe(true)
   expect(singlePageProof(2, page).fits([1, 2], 1, 1)).toBe(true)
+})
+
+it('keeps exactly the affordable exhaustive neighbors on a tall graph', () => {
+  const graph = Array.from({ length: 32 }, (_, start) =>
+    Array.from({ length: Math.min(4, 32 - start) }, (_, i) => ({ end: start + i + 1, density: .2 * (i + 1) })))
+  const plans = planScoreTierCandidates(graph, .5)
+  const page = { gap: 2, available: 14 * 12 - 2 - 5e-7, row: () => ({
+    height: 10, core: { top: 0, bottom: 10 }, ink: [{ left: 0, right: 10, top: 0, bottom: 10 }],
+  }) }
+  const search = prepareScoreRowSearch(graph.length, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    (start, end) => ({ gap: 35 / (end - start), gaps: [35 / (end - start)], density: .2 * (end - start) }))
+  const budget = withScoreWidthCandidatePolicy({ widthBound: { width: 540, quality: .8 } }, () => search.neighborBudget(540))!
+  const all = singlePageNeighbors(graph, plans, { ...page, available: 1000 })
+  const expected = all.filter(plan => plan.length <= 14 && budget.accepts(plan))
+  expect(expected.some(plan => plan.length === 14)).toBe(true)
+  expect(expected.length).toBeLessThan(all.length)
+  expect(singlePageNeighbors(graph, plans, { ...page, budget })).toEqual(expected)
 })

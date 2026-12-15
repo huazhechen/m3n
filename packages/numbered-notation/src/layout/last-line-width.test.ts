@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest'
+import { chooseScoreEndingWidth, fitScoreEndingWidth, selectScoreEndingWidth } from './last-line-width.js'
+
+it('selects the same ending as complete inversion, including rigid tails and near ties', () => {
+  const comfort = { reference: 18, tight: 6, minimum: 12, maximum: 24 }
+  for (const gap of [10, 12, 16, 24, 24 + 1e-13, 30]) for (const count of [0, 1, 7]) {
+    const preceding = Array.from({ length: count }, () => ({ width: 100, available: 100, gap, gaps: [gap] }))
+    for (const slope of [0, .12, .24, .24 + 1e-15, .34, .8, 1.2]) {
+      const measure = (width: number) => ({ width, available: 100, gap: slope ? width * slope : undefined,
+        gaps: slope ? [width * slope] : [] })
+      const full = measure(100)
+      const short = fitScoreEndingWidth(10, 80, full, preceding, measure, comfort)
+      expect(selectScoreEndingWidth(10, 80, full, preceding, measure, comfort))
+        .toEqual(chooseScoreEndingWidth(short, full, preceding, comfort))
+    }
+  }
+})

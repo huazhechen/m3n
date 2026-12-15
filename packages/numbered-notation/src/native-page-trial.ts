@@ -7,6 +7,7 @@ import type { NativeMeasure } from './native-model.js'
 
 /** Optional geometry cache for explicit measurement experiments. */
 export type NativePageTrialCache = {
+  independent?: Map<string, ScorePageBlock>
   horizontal?: Map<string, NativeRowHorizontal>
   rows?: Map<string, NativeRowSnapshot>
   blocks: Map<string, ScorePageBlock>
@@ -19,6 +20,7 @@ export type NativePageTrialCache = {
 
 export type NativeGapTrial = {
   pageProofFor?: (ends: number[], horizontalCost: number) => NativeGapTrial['fixedPageFloor']
+  headerRows?: number
   singlePageHeight?: number
   rowLowerBound?: (start: number, end: number) => ScorePageBlock
   measureRow?: (start: number, end: number) => ScoreRowMetrics

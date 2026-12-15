@@ -1,5 +1,5 @@
 import { scoreHorizontalComfort, scoreVisualDensity } from '@m3n/numbered-notation/layout'
-import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, chooseScoreEndingWidth, fitScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
+import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, selectScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
 import type { StaffPreparation } from './staff-measure-model.js'
 import { staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, type StaffMeasureMetrics } from './staff-spacing.js'
@@ -220,7 +220,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
         if ((!next || next.measures[0]!.measure.section) && previous && !line.measures[0]!.measure.section) {
           const inherited = inheritedTarget(previous, line)
           if (line.minimum < line.target) {
-            const short = fitScoreEndingWidth(line.minimum, inherited, profile(line), preceding, target => {
+            const selected = selectScoreEndingWidth(line.minimum, inherited, profile(line), preceding, target => {
               const trial: StaffLine = { ...line, target }
               const key = `${line.measures.map(member => `${member.id}@${member.measure.beatOffset ?? 0}`).join(',')}:${target}`
               let metrics = endingMetrics.get(key)
@@ -230,7 +230,6 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
               }
               return { ...metrics, width: target, available }
             }, scoreHorizontalComfort('staff'))
-            const selected = chooseScoreEndingWidth(short, profile(line), preceding, scoreHorizontalComfort('staff'))
             line.target = selected.width
             line.unitRhythmicGap = selected.gap; line.rhythmicGaps = selected.gaps
             line.visualDensityCost = selected.visualDensityCost

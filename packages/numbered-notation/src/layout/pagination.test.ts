@@ -449,3 +449,25 @@ describe('linear bottom whitespace cost', () => {
     expect(result.bottomWhitespaceCost).toBeCloseTo(2 / 3)
   })
 })
+
+it('reuses immutable header probes without mixing different gaps or distant collisions', () => {
+  const vertical = scoreVerticalSpacing()
+  let calls = 0
+  const header = { height: 10, atRowGap(gap: number) {
+    calls++
+    return { height: 10 + gap, ink: [{ left: 0, right: 10, top: 0, bottom: 10 + gap }] }
+  } }
+  const blocks = [header, ...Array.from({ length: 10 }, (_, i) => ({
+    height: 10, core: { top: 0, bottom: 10 }, lyricLayers: i % 3,
+    ink: [{ left: i % 3 * 20, right: i % 3 * 20 + 10, top: 0, bottom: i === 0 ? 160 : 10 }],
+  }))]
+  const options = { pageHeight: 420, margin: 10, vertical, gap: vertical.minimum, headerGapRatio: 2 / 3 }
+  const expected = prepareScorePagination(blocks)(options)
+  calls = 0
+  expect(prepareScorePagination(blocks, { immutableBlocks: true })(options)).toEqual(expected)
+  const first = calls
+  expect(first).toBeGreaterThan(1)
+  expect(prepareScorePagination(blocks, { immutableBlocks: true })(options)).toEqual(expected)
+  expect(calls).toBe(first)
+  expect(expected.positions[4]!.top - expected.positions[1]!.top).toBeGreaterThan(160)
+})

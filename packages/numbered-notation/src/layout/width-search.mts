@@ -144,7 +144,13 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
   const coarseOrder = prune && !verify
     ? [...grid.coarse.filter((_, index) => index % 2 === 0), ...grid.coarse.filter((_, index) => index % 2 === 1)]
     : grid.coarse
-  for (const width of coarseOrder) await consider(width)
+  if (prune && !verify && widthRange && suppliedPolicy === exactScoreWidthPolicy) {
+    // Find a one-page incumbent early, but retain the original complete grid.
+    await consider(grid.minimum)
+    const earlyMaximum = grid.maximum !== grid.minimum && chooseBestWidth(candidates, pageCostWeight)?.pageCount !== 1
+    if (earlyMaximum) await consider(grid.maximum)
+    for (const width of coarseOrder) if (width !== grid.minimum && (!earlyMaximum || width !== grid.maximum)) await consider(width)
+  } else for (const width of coarseOrder) await consider(width)
   // A break can improve abruptly in any interval, including when every coarse
   // candidate failed. Always cover the entire grid for both notations.
   const measured = new Set([...candidates.map(candidate => candidate.width), ...skippedWidths])

@@ -1,4 +1,4 @@
-import { scoreSpacingRows, type ScoreSpacingRow, type ScoreSpacingComfort } from './quality.js'
+import { scoreEndingWhitespace, scoreSpacingRows, type ScoreSpacingRow, type ScoreSpacingComfort } from './quality.js'
 
 /** Exact adapter geometry for both endings; no density threshold or gap ratio.
  * Each row gets one comfort, uniformity contribution; each ending pays a fixed alignment penalty.
@@ -24,6 +24,20 @@ export function inheritedScoreEndingWidth(minimum: number, inherited: number, av
  * approximated. The result is bounded by hard minima and the full frame. */
 export function fitScoreEndingWidth(minimum: number, inherited: number, full: ScoreSpacingRow,
   preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort): ScoreSpacingRow {
+  return fitEnding(minimum, inherited, full, preceding, measure, comfort, false)
+}
+
+/** Once a bisection upper endpoint incurs the fixed alignment loss,
+ * every narrower endpoint pays it too. If the full row already wins
+ * against that loss alone, the remaining probes cannot change the choice. */
+export function selectScoreEndingWidth(minimum: number, inherited: number, full: ScoreSpacingRow,
+  preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort) {
+  const short = fitEnding(minimum, inherited, full, preceding, measure, comfort, true)
+  return chooseScoreEndingWidth(short, full, preceding, comfort)
+}
+
+function fitEnding(minimum: number, inherited: number, full: ScoreSpacingRow,
+  preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort, compare: boolean) {
   if (minimum >= full.width) return full
   const gaps = preceding.flatMap(row => row.gap === undefined ? [] : [row.gap])
   if (!gaps.length || full.gap === undefined) return measure(inheritedScoreEndingWidth(minimum, inherited, full.width))
@@ -40,7 +54,14 @@ export function fitScoreEndingWidth(minimum: number, inherited: number, full: Sc
     if (width === low || width === high) break
     const trial = measure(width)
     if (trial.gap! < reference) low = width
-    else high = width
+    else {
+      high = width
+      if (compare && full.gaps.length && scoreEndingWhitespace(high, full.available) > 0) {
+        const loss = scoreEndingWhitespace(high, full.available) / (1 + preceding.filter(row => row.ending).length)
+        if (scoreSpacingRows([...preceding, { ...full, ending: true }], comfort).spacingCost <= loss) return full
+        compare = false
+      }
+    }
   }
   return measure(high)
 }

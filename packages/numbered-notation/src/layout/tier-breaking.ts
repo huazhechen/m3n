@@ -1,4 +1,5 @@
-import { scoreRowCrowding, scoreRowOverflow, scoreRowVariation, scoreRowDiscomfort, type ScoreSpacingComfort } from './quality.js'
+import { scoreWidthPolicyState } from './width-candidate-policy.js'
+import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowVariation, scoreRowDiscomfort, type ScoreSpacingComfort } from './quality.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 
 function tierCost(row: ScoreLineCandidate, densityTarget: number) {
@@ -176,6 +177,26 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     return row
   }
   return {
+    // All paper and vertical costs are nonnegative. Reject unaffordable
+    // horizontal plans before allocating a closure and partition for each.
+    neighborBudget(width: number) {
+      const bound = scoreWidthPolicyState().widthBound
+      if (!bound || !(bound.quality > 0)) return
+      const cost = 1 / bound.quality, font = scoreNumberedFontCost(width)
+      const maximum = cost - 1 - font + 512 * Number.EPSILON * Math.max(1, cost, font)
+      return {
+        rowAt,
+        // Only add nonnegative terms. Omitting row variation and any
+        // undecided suffix gives a lower bound at every prefix.
+        affordable(squares: number, expanded: number, overflow: number, count: number) {
+          return scoreRowCrowding(squares, count) + expanded / count + overflow <= maximum
+        },
+        accepts: (ends: number[]) => {
+          const { spacingCost, overflowCost } = this.horizontal(ends)
+          return spacingCost + overflowCost <= maximum
+        },
+      }
+    },
     intervalCost(start: number, edge: ScoreLineCandidate) {
       const row = rowAt(start, edge.end)
       // Per-row discomfort is shared across all proposal objectives.

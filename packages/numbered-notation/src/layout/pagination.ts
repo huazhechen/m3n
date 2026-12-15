@@ -11,6 +11,19 @@ export type { ScorePageBlock, ScoreBlockPosition } from './geometry.js'
 type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number }
 type NormalizedBlock={block:ScorePageBlock;axis:number;ink:ScoreInk[];top:number;lower:number;core:{top:number;bottom:number};boundaryInk:ScoreInk[];edgeInk:(ScoreInk & {gap:number})[];edgeGap:number;sortState:{sorted:boolean}}
 const normalizedBlocks=new WeakMap<ScorePageBlock,NormalizedBlock>()
+// All partitions of a width probe the same exact binary-search gaps.
+// Keep immutable header geometry with its owner, never across font tasks.
+const fittedHeaders = new WeakMap<ScorePageBlock, Map<number, ScorePageBlock>>()
+function fittedBlock(block: ScorePageBlock, gap: number) {
+  let variants = fittedHeaders.get(block)
+  if (!variants) fittedHeaders.set(block, variants = new Map())
+  let value = variants.get(gap)
+  if (!value) {
+    value = block.atRowGap!(gap)
+    variants.set(gap, value)
+  }
+  return value
+}
 const immutableCollisions=new WeakMap<ScorePageBlock,WeakMap<ScorePageBlock,ScoreCollision>>()
 /** Place measured blocks; elastic pages fit one core parameter after breaking. */
 export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: {
@@ -78,30 +91,31 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     let block = blocks[index]
     if (!block) blocks[index] = block = (sources[index] as () => ScorePageBlock)()
     const item = normalized[index] ?? (normalized[index] = normalize(block, index))
-    return block.atRowGap ? normalize(block.atRowGap(gap), index, true) : item
+    if (!block.atRowGap) return item
+    return policy.immutableBlocks ? normalize(fittedBlock(block, gap), index, true) : normalize(block.atRowGap(gap), index, true)
   }
   const atGap = (gap: number) => Array.from({ length: sources.length }, (_, index) => atIndex(gap, index))
-  type Placed = typeof normalized[number] & { baseline: number }
+  type Placed = typeof normalized[number] & { baseline: number; maxBaseline: number; maxLower: number; maxEdge: number }
   // Cache actual ink overlap constraints while trying different core values.
   // Each pair is measured once; fitting then evaluates scalar maxima only.
   const collisions = new Map<number, Map<number, ScoreCollision>>()
   const collisionDistance = (prior: Placed, item: typeof normalized[number]) => {
-    if (prior.dynamic || item.dynamic) {
-      if (!prior.sortState.sorted) { prior.ink.sort((a,b)=>a.left-b.left);prior.sortState.sorted=true }
-      if (!item.sortState.sorted) { item.ink.sort((a,b)=>a.left-b.left);item.sortState.sorted=true }
-      return scorePageCollision(prior,item)
-    }
     const shared = policy.immutableBlocks ? immutableCollisions.get(prior.block) : undefined
     const known = shared?.get(item.block)
     if (known !== undefined) return known
-    let row = collisions.get(prior.index)
-    if (!row) { row = new Map(); collisions.set(prior.index, row) }
-    const cached = row.get(item.index)
-    if (cached !== undefined) return cached
+    // A dynamic header's index can refer to different geometry at every
+    // gap. Only the identity of the fitted block is safe across probes.
+    let row: Map<number, ScoreCollision> | undefined
+    if (!prior.dynamic && !item.dynamic) {
+      row = collisions.get(prior.index)
+      if (!row) { row = new Map(); collisions.set(prior.index, row) }
+      const cached = row.get(item.index)
+      if (cached !== undefined) return cached
+    }
     if(!prior.sortState.sorted){prior.ink.sort((a,b)=>a.left-b.left);prior.sortState.sorted=true}
     if(!item.sortState.sorted){item.ink.sort((a,b)=>a.left-b.left);item.sortState.sorted=true}
     const distance = scorePageCollision(prior, item)
-    row.set(item.index, distance)
+    row?.set(item.index, distance)
     if (policy.immutableBlocks) {
       const pairs = shared ?? new WeakMap<ScorePageBlock, ScoreCollision>()
       pairs.set(item.block, distance)
@@ -114,11 +128,16 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     // Reuse static placement records between gap probes within this call;
     // dynamic geometry and reentrant pagination retain independent records.
     const placements: Placed[] = []
-    const atBaseline = (item: typeof normalized[number], baseline: number): Placed => {
+    const atBaseline = (item: typeof normalized[number], baseline: number, previous?: Placed): Placed => {
+      // Bound each operand separately in the same addition order as the
+      // collision test. This keeps even floating-point edge contacts exact.
+      const maxBaseline = previous ? Math.max(previous.maxBaseline, baseline) : baseline
+      const maxLower = previous ? Math.max(previous.maxLower, item.lower) : item.lower
+      const maxEdge = previous ? Math.max(previous.maxEdge, item.edgeGap) : item.edgeGap
       const saved = !item.dynamic && placements[item.index]
-      if (saved) { saved.baseline = baseline; return saved }
+      if (saved) { saved.baseline = baseline; saved.maxBaseline = maxBaseline; saved.maxLower = maxLower; saved.maxEdge = maxEdge; return saved }
       const placed = { block:item.block,axis:item.axis,ink:item.ink,top:item.top,
-        lower:item.lower,core:item.core,boundaryInk:item.boundaryInk,edgeInk:item.edgeInk,edgeGap:item.edgeGap,sortState:item.sortState,index:item.index,dynamic:item.dynamic,baseline }
+        lower:item.lower,core:item.core,boundaryInk:item.boundaryInk,edgeInk:item.edgeInk,edgeGap:item.edgeGap,sortState:item.sortState,index:item.index,dynamic:item.dynamic,baseline,maxBaseline,maxLower,maxEdge }
       if (!item.dynamic) placements[item.index] = placed
       return placed
     }
@@ -137,7 +156,11 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         const currentHeaderGap = headerGapRatio === undefined ? headerGap : coreGap * headerGapRatio
         const separation = item.block.core && previous.block.core ? musicGap : currentHeaderGap
         baseline = Math.max(baseline, previous.baseline + previous.core.bottom - item.core.top + separation)
-        for (const prior of placed) {
+        const clearanceLimit = vertical && Number.isFinite(pageHeight)
+          ? Math.max(vertical.maximum, coreGap, headerGapRatio === undefined ? headerGap / .8 : coreGap) * scoreLayoutConfig.page.collisionGapRatio : Infinity
+        for (let j = placed.length - 1; j >= 0; j--) {
+          const prior = placed[j]!
+          if (prior.maxBaseline + (prior.maxLower - item.top + Math.max(clearanceLimit, prior.maxEdge, item.edgeGap)) < baseline - 1e-6) break
           const localGap = vertical ? (prior.block.core && item.block.core ? rowGap(coreGap, prior.block) : (headerGapRatio === undefined ? headerGap / .8 : coreGap)) : item.block.coreGapBefore ?? interpolateScoreCoreGap(gap, maxGap, coreGap, prior.block.coreGapScale)
           // A collision cannot exceed the two complete ink envelopes. Distant
           // rows already clear this upper bound; avoid sweeping their pieces.
@@ -176,7 +199,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           if (n === vertical.minimum && pageCeiling !== undefined && page + 1 > pageCeiling)
             throw Object.assign(new Error('谱行超过当前候选页数上限。'), { code: 'M3N_PAGE_BOUND_REJECTED', pageCount: page + 1 })
           if (publish) { positions.push({page, top: baseline - item.axis}); heights[page] = pageHeight; bottoms[page] = Math.max(bottoms[page] ?? margin, baseline + item.lower) }
-          current.push(atBaseline(item, baseline))
+          current.push(atBaseline(item, baseline, current[current.length - 1]))
         }
         return {positions, heights, bottomWhitespaceCost: scoreBottomWhitespace(bottoms, pageHeight, margin)}
       }
@@ -221,7 +244,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
             const item = atIndex(n, i), baseline = nextBaseline(item, current, n)
             bottom = Math.max(bottom, baseline + item.lower)
             if (bottom > pageHeight - margin + 1e-6) return Infinity
-            current.push(atBaseline(item, baseline))
+            current.push(atBaseline(item, baseline, current[current.length - 1]))
           }
           return bottom
         }) : undefined
@@ -254,7 +277,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         baseline = nextBaseline(item, placed, gap)
       }
       if (baseline + item.lower > pageHeight - margin + 1e-6) throw new Error('单个谱行高于页面，请增加版宽或使用连续布局。')
-      placed.push(atBaseline(item,baseline))
+      placed.push(atBaseline(item,baseline,placed[placed.length - 1]))
     })
     if (placed.length) groups.push({ first, end: normalized.length })
     const balanced = balanceScorePageTail(groups, (first, end) => {
@@ -262,7 +285,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       for (let index = first; index < end; index++) {
         const item = continuousBlocks[index]!, baseline = nextBaseline(item, current, gap)
         if (baseline + item.lower > pageHeight - margin + 1e-6) return false
-        current.push(atBaseline(item,baseline))
+        current.push(atBaseline(item,baseline,current[current.length - 1]))
       }
       return true
     }, (first, end) => blocks.slice(first, end).filter(block => block.core).length,
@@ -275,7 +298,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         let bottom = margin
         for (let index = group.first; index < group.end; index++) {
           const item = currentBlocks[index]!, baseline = nextBaseline(item, current, coreGap)
-          current.push(atBaseline(item,baseline)); bottom = Math.max(bottom, baseline + item.lower)
+          current.push(atBaseline(item,baseline,current[current.length - 1])); bottom = Math.max(bottom, baseline + item.lower)
           if (publish) positions[index] = { page, top: baseline - item.axis }
         }
         return bottom + margin
