@@ -2,7 +2,7 @@ import { scoreLineQuality, scoreNumberedCost, scoreFullWidthSpacing, scoreSpacin
 import type { NativeLayout } from './native-layout-model.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
 
-export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'margin' | 'systems' | 'pages' | 'verticalCost' | 'bottomWhitespaceCost'>) {
+export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'margin' | 'systems' | 'pages' | 'verticalCost' | 'pageTurnCost' | 'bottomWhitespaceCost'>) {
   const width = layout.options.width
   const available = Math.max(1, width - layout.margin * 2)
   const densities = layout.systems.map(system => system.horizontalDensity ?? system.measures.reduce((sum, measure) => sum + measure.minimum, 0) / available)
@@ -21,6 +21,7 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
     gaps: system.rhythmicGaps ?? [], visualDensityCost: system.visualDensityCost, width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
     comfort)
   const verticalCost = layout.verticalCost ?? 0
+  const pageTurnCost = layout.options.paged ? layout.pageTurnCost ?? 0 : 0
   const bottomWhitespaceCost = layout.options.paged ? layout.bottomWhitespaceCost ?? 0 : 0
-  return { ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost + bottomWhitespaceCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
+  return { ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost + bottomWhitespaceCost + pageTurnCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
 }

@@ -1,4 +1,4 @@
-import { scoreSectionCoreGap } from '@m3n/numbered-notation/layout'
+import { scoreSectionCoreGap, scorePageTurns } from '@m3n/numbered-notation/layout'
 import {
   incomingMeasureKeys, m3nChord, m3nPitch, parseKey, scoreEventIds, parseM3NGrace, parseM3NGroupPitches, scoreEventSuccessors, engravedScoreIntervals,
   type ScoreSemantics, type ScoreDocument, type ScoreEvent, type ScoreEventLyric, type ScoreMeasure,
@@ -17,6 +17,7 @@ export type StaffEvent = {
   graces?: Array<{ pitches: StaffPitch[]; duration: number; slash: boolean }>
 }
 export type StaffMeasure = {
+  pageTurn?: { before: number; inside: number }
   id: string; number: number; melody: StaffEvent[]; bass: StaffEvent[]
   source: ScoreMeasure; key: string; previousKey: string
   beatOffset?: number
@@ -83,6 +84,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
     return { letter: nextLetter, octave: nextOctave, accidental: alteration > 0 ? '#'.repeat(alteration) : 'b'.repeat(-alteration) }
   }
   for (const [partIndex, part] of [...display.score.parts.values()].entries()) {
+    const turns = scorePageTurns(part.melody, hasBass ? part.bass : [], input.tempo, displaySemantics)
     const incoming = incomingMeasureKeys(display.score, part.melody, displaySemantics)
     let previousKey = input.key
     let count = Math.max(part.melody.length, hasBass ? part.bass.length : 0)
@@ -154,6 +156,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
       const capacity = meterCount * 4 / meterUnit
       const pickup = !measures.length && duration > 0 && duration < capacity
       measures.push({
+        pageTurn: turns[index],
         ...(pickup ? { beatOffset: capacity - duration } : {}),
         id: `m3n-measure-${partIndex + 1}-${index + 1}`, number: source.interlude ? number : ++number,
         melody: lane(source, 'melody'), bass: hasBass ? lane(part.bass[index], 'bass') : [], source,
@@ -201,6 +204,7 @@ export function splitStaffMeasure(measure: StaffMeasure, maximumBeats: number): 
     key: measure.melody.find(e => e.onset >= start)?.key ?? measure.key,
     previousKey: i === 0 ? measure.previousKey : measure.melody.find(e => e.onset >= start)?.key ?? measure.key,
     force: i === 0 && measure.force, section: i === 0 && measure.section,
+    pageTurn: i && measure.pageTurn ? { ...measure.pageTurn, before: measure.pageTurn.inside } : measure.pageTurn,
     coreGapBefore: i === 0 ? measure.coreGapBefore : undefined,
     joinsPreviousRepeat: i === 0 && measure.joinsPreviousRepeat,
     previousBar: i === 0 ? measure.previousBar : 'invis',

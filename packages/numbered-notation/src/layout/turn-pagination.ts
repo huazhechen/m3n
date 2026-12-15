@@ -1,0 +1,83 @@
+import type { ScoreBlockPosition, ScorePageBlock } from './geometry.js'
+import { scoreVerticalCost, type ScoreVerticalSpacing } from './policy.js'
+import { scoreBottomWhitespace } from './quality.js'
+
+type Placement = { positions: ScoreBlockPosition[]; heights: number[]; bottomWhitespaceCost: number }
+type Span = { first: number; end: number; limit: number; turn: number; links: number }
+
+/** For a fixed row plan, keep the minimum page count and shared gap.
+ * Each partition's largest feasible gap is the minimum of its page limits.
+ * Solve the additive shortest path at each distinct limit, requiring a
+ * limiting page on the path. No page partitions need to be sampled. */
+export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum: Placement, maximumGap: number,
+  vertical: ScoreVerticalSpacing, height: number, margin: number,
+  bottom: (first: number, end: number, gap: number) => number) {
+  const pages = minimum.heights.length, count = blocks.length
+  const firstRow = blocks.findIndex(block => block.core)
+  if (pages < 2 || firstRow < 0 || !blocks.some(block => block.pageTurnBefore !== undefined)) return
+  // Headers stay with the first row. For music rows the number of same-page
+  // links is invariant, so lyric-adjusted vertical loss is additive.
+  if (blocks.slice(firstRow).some(block => !block.core)) return
+  const links = count - firstRow - pages
+  const sums = [0]
+  for (const block of blocks) sums.push(sums.at(-1)! + (block.core ? 1 / (1 + (block.lyricLayers ?? 0)) ** 2 : 0))
+  const latest = minimum.positions.flatMap((pos, i) => i && pos.page !== minimum.positions[i - 1]!.page ? [i] : [])
+  const layers: Span[][] = []
+  const gaps = new Set<number>()
+  let ends = [count]
+  for (let page = pages - 1; page >= 0; page--) {
+    const spans: Span[] = []
+    const starts = new Set<number>()
+    const earliest = page ? firstRow + page : 0
+    for (const end of ends) {
+      // Greedy minimum-gap pagination gives an upper bound on every break.
+      for (let first = page ? Math.min(end - 1, latest[page - 1]!) : 0; first >= earliest; first--) {
+        if (!Number.isFinite(bottom(first, end, vertical.minimum))) break
+        let limit = maximumGap
+        if (!Number.isFinite(bottom(first, end, limit))) {
+          // Replay the same bisection grid as the natural pagination fit.
+          let low = vertical.minimum, high = vertical.maximum
+          for (let i = 0; i < 24; i++) {
+            const mid = (low + high) / 2
+            if (mid <= maximumGap && Number.isFinite(bottom(first, end, mid))) low = mid
+            else high = mid
+          }
+          limit = low
+        }
+        gaps.add(limit)
+        spans.push({ first, end, limit, turn: first ? blocks[first]!.pageTurnBefore ?? 0 : 0,
+          links: sums[end - 1]! - sums[first]! })
+        starts.add(first)
+      }
+    }
+    if (!spans.length) return
+    layers[page] = spans
+    ends = [...starts]
+  }
+  type Path = { cost: number; starts: number[] }
+  let winner: (Path & { gap: number }) | undefined
+  for (const gap of gaps) {
+    const verticalUnit = links > 0 ? scoreVerticalCost(gap, vertical) / links : 0
+    let paths = new Map<number, Path>([[0, { cost: 0, starts: [] }]])
+    for (const layer of layers) {
+      const next = new Map<number, Path>()
+      for (const span of layer) {
+        if (span.limit < gap) continue
+        let tail: number | undefined
+        for (const limited of [0, 1]) {
+          const prev = paths.get(span.first * 2 + limited)
+          if (!prev) continue
+          const key = span.end * 2 + (limited || Number(span.limit === gap))
+          tail ??= scoreBottomWhitespace([bottom(span.first, span.end, gap)], height, margin)
+          const cost = prev.cost + tail + span.turn + verticalUnit * span.links
+          if (cost < (next.get(key)?.cost ?? Infinity))
+            next.set(key, { cost, starts: [...prev.starts, span.first] })
+        }
+      }
+      paths = next
+    }
+    const best = paths.get(count * 2 + 1)
+    if (best && (!winner || best.cost < winner.cost)) winner = { ...best, gap }
+  }
+  return winner
+}

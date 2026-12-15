@@ -451,6 +451,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         }
         const geometry = tieGeometry
         const system = arrangeStaffSystem(node, geometry, width, headings, deferPieces, tupletsPlaced, attachmentGap)
+        system.pageTurnBefore = line.measures[0]!.measure.pageTurn?.before
         system.lyricLayers = coverage.effectiveLayers
         system.coreGapBefore = models[0]?.measure.coreGapBefore
         completed = system

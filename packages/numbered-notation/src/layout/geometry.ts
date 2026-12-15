@@ -6,6 +6,7 @@ export type ScoreInk = { left: number; right: number; top: number; bottom: numbe
  */
 export type ScorePageBlock = {
   height: number
+  pageTurnBefore?: number
   /** Optimistic pagination only: actual tops are <= these top constraints;
    * actual bottoms are >= the bottom constraints. Each horizontal span must
    * be contained in the corresponding actual ink span. */

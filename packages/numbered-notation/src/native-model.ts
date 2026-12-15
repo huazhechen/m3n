@@ -1,3 +1,4 @@
+import { scorePageTurns } from './layout/page-turn.js'
 import { SCORE_NUMBER_FONT, SCORE_TEXT_FONT } from './font-family.js'
 import { scoreSectionCoreGap, scoreBarlineGap } from './layout/policy.js'
 import type { NativeMeterGeometry } from './native-meter.js'
@@ -40,6 +41,7 @@ export type NativeColumn = {
   minimumStart?: number; minimumEnd?: number; naturalStart?: number; naturalEnd?: number
 }
 export type NativeMeasure = {
+  pageTurn?: { before: number; inside: number }
   id: string; source: ScoreMeasure; part: number; index: number; columns: NativeColumn[]; beats: number
   breakBefore: boolean; breakAfter: boolean; coreGapBefore?: number; minimum: number; label?: string
   start: number; end: number; continuation: boolean; lastFragment: boolean; number?: number
@@ -81,6 +83,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
     : document
   let partIndex = 0, measureNumber = 0
   for (const part of document.parts.values()) {
+    const turns = scorePageTurns(part.melody, result.hasBass ? part.bass : [], document.tempo, semantics)
     const incomingKeys = incomingMeasureKeys(displayDocument, part.melody, semantics)
     const resolved = options.fixedDo ? new Map([...resolveScorePitches(part.melody, semantics), ...resolveScorePitches(part.bass, semantics)]) : undefined
     const keyLabel = (key:string) => transposedNumberedKeyLabel(key,options.transpose)
@@ -280,6 +283,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
       const source = part.melody[index] ?? { events: [] }
       if (!source.events.length && !source.multiRest && !source.interlude && !part.bass[index]?.events.length) continue
       const measure: NativeMeasure = { id: `m3n-measure-${partIndex + 1}-${index + 1}`, source, part: partIndex, index, columns: [], beats: 0, breakBefore: index === 0 || Boolean(source.breakBefore || part.melody[index - 1]?.breakAfter || source.events.some(event => event.sectionLabel)), breakAfter: Boolean(source.breakAfter), coreGapBefore: result.measures.at(-1)?.part === partIndex && source.events.some(event => event.sectionLabel && !event.sectionLabelBreakAfter) ? scoreSectionCoreGap() : undefined, minimum: 0, start: 0, end: 0, continuation: false, lastFragment: true }
+      measure.pageTurn = turns[index]
       measure.number = source.interlude ? measureNumber : ++measureNumber
       measureNumber += (source.multiRest ?? 1) - 1
       measure.navigation = [...new Set([...(source.navigation ?? []), ...source.events.flatMap(event => event.navigation)])]
@@ -338,7 +342,7 @@ export function cloneNativeProjection(source: NativeProjection): NativeProjectio
   }
   return {...source, diagnostics:[...source.diagnostics], glyphs:copies,
     measures:source.measures.map(measure=>({
-      id:measure.id,source:measure.source,part:measure.part,index:measure.index,beats:measure.beats,
+      id:measure.id,pageTurn:measure.pageTurn,source:measure.source,part:measure.part,index:measure.index,beats:measure.beats,
       breakBefore:measure.breakBefore,breakAfter:measure.breakAfter,coreGapBefore:measure.coreGapBefore,
       minimum:measure.minimum,label:measure.label,start:measure.start,end:measure.end,
       continuation:measure.continuation,lastFragment:measure.lastFragment,number:measure.number,

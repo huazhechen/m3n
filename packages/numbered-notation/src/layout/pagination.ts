@@ -1,3 +1,4 @@
+import { chooseScorePageTurns } from './turn-pagination.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scoreBottomWhitespace } from './quality.js'
 import { scorePageGeometry } from './page-geometry.js'
@@ -14,7 +15,7 @@ const immutableCollisions=new WeakMap<ScorePageBlock,WeakMap<ScorePageBlock,Scor
 /** Place measured blocks; elastic pages fit one core parameter after breaking. */
 export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: {
   pageHeight: number; margin: number; gap: number; elastic?: boolean; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing
-}): { positions: ScoreBlockPosition[]; heights: number[]; coreGaps?: number[]; verticalCost?: number; bottomWhitespaceCost: number } {
+}): { positions: ScoreBlockPosition[]; heights: number[]; coreGaps?: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number } {
   const { pageHeight, margin, gap } = options
   if (options.elastic) return prepareScorePagination(blocks)(options)
   const capacity = pageHeight - margin * 2
@@ -108,7 +109,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     }
     return distance
   }
-  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; bottomWhitespaceCost: number} => {
+  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
     // Each probe visits a source once and publishes only detached positions.
     // Reuse static placement records between gap probes within this call;
     // dynamic geometry and reentrant pagination retain independent records.
@@ -155,13 +156,13 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       // A fitting probe needs only feasibility. Once a prefix exceeds the
       // minimum page count, no suffix can repair it; publish only final rows.
       let residual = 0
-      const arrange = (n: number, maximumPages?: number, publish = true) => {
+      const arrange = (n: number, maximumPages?: number, publish = true, starts?: readonly number[]) => {
         const positions: ScoreBlockPosition[] = [], heights: number[] = [], bottoms: number[] = []
         let page = 0, current: Placed[] = []
         for (let index = 0; index < sources.length; index++) {
           const item = atIndex(n, index)
           let baseline = nextBaseline(item, current, n)
-          if (current.length && baseline + item.lower > pageHeight - margin + 1e-6) {
+          if (current.length && (starts?.[page + 1] === index || baseline + item.lower > pageHeight - margin + 1e-6)) {
             if (maximumPages !== undefined && page + 1 >= maximumPages) {
               residual = baseline + item.lower - (pageHeight - margin + 1e-6)
               return undefined
@@ -212,7 +213,21 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           else high = middle
         }
       }
-      const fitted = low === vertical.minimum ? minimum : arrange(low)!
+      const plan = pages > 1 ? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,
+        (first, end, n) => {
+          const current: Placed[] = []
+          let bottom = margin
+          for (let i = first; i < end; i++) {
+            const item = atIndex(n, i), baseline = nextBaseline(item, current, n)
+            bottom = Math.max(bottom, baseline + item.lower)
+            if (bottom > pageHeight - margin + 1e-6) return Infinity
+            current.push(atBaseline(item, baseline))
+          }
+          return bottom
+        }) : undefined
+      if (plan) low = plan.gap
+      const fitted = plan ? arrange(low, pages, true, plan.starts)! : low === vertical.minimum ? minimum : arrange(low)!
+      const pageTurnCost = plan?.starts.slice(1).reduce((sum, i) => sum + (blocks[i]!.pageTurnBefore ?? 0), 0) ?? 0
       // Below comfort, each local deficit is the shared deficit divided by
       // (1 + layers). Average squared deficits over actual same-page links.
       let links = 0, sum = 0, previousPage: number | undefined, layers = 0
@@ -224,7 +239,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         previousPage = page
         layers = item.block.lyricLayers ?? 0
       }
-      return {...fitted, coreGaps: Array<number>(pages).fill(low),
+      return {...fitted, pageTurnCost, coreGaps: Array<number>(pages).fill(low),
         verticalCost: links ? cost * (sum / links) : 0}
     }
     // Determine membership once using the minimum; fitting never moves a block

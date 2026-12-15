@@ -428,3 +428,13 @@ it('avoids isolated rest rows and respects forced breaks with no rhythmic interv
   expect(result.lines[0]!.rhythmicGaps).toEqual([])
   expect(result.quality.spacingExpandedCost).toBeGreaterThan(0)
 })
+
+it('includes unavoidable rapid turns in staff measurements and preserves the rendered page count', async () => {
+  const score = analyzeM3N('{1/4}{120qpm}\nN: ' + Array(18).fill('((1 2 3 4))').join(' | {br} ')).score
+  const render = await prepareStaffScore(score, { width: 360 })
+  const info = render.layoutInfo()
+  expect(info.pageCount).toBeGreaterThan(1)
+  expect(info.quality.pageTurnCost).toBe((info.pageCount - 1) * .25)
+  expect(render(true)).toHaveLength(info.pageCount)
+  expect(render(false)).toHaveLength(1)
+})
