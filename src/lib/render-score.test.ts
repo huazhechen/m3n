@@ -144,7 +144,7 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     } else {
       expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
-        && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 2))).toBe(true)
+        && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 1))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { spacingTiers: unknown }
       expect(settings.spacingTiers).toEqual([{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }])
     }

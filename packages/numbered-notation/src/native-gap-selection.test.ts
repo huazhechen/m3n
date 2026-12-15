@@ -95,9 +95,21 @@ it('keeps a fixed partition’s horizontal geometry identical in paged and conti
   expect(timings.layoutTrials).toBeGreaterThanOrEqual(1)
 })
 
+const pageBoundarySource = "{4/4}\nN: " + '1 2 3 4 | '.repeat(48) + '\nL: ' + '春 天 花 开 '.repeat(48)
+
+it('accepts a second page only in comfortable mode at the page-cost boundary', () => {
+  const document = parseM3NDocument(pageBoundarySource)
+  for (const compact of [false, true]) {
+    const policy = scoreReadingLayout(compact)
+    const layout = withScoreWidthCandidatePolicy(policy, () => layoutNativeScore(document,
+      { ...options, width: 432, spacingTiers: policy.spacingTiers.numbered }))
+    expect(layout.pages).toHaveLength(compact ? 1 : 2)
+  }
+})
+
 it.each([false, true])('keeps the tight tier when the loose spacing benefit cannot offset an extra page, compact=%s', compact => withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
-  const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(48) + '\nL: ' + '春 天 花 开 '.repeat(48))
-  const settings = { ...options, width: 432 }
+  const document = parseM3NDocument(pageBoundarySource)
+  const settings = { ...options, width: 448 }
   const tight = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 6 })
   const loose = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 18 })
   expect(tight.pages.length).toBeLessThan(loose.pages.length)
