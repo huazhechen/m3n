@@ -137,3 +137,15 @@ it('returns complete exact geometry or rejects the entire width under a combined
     expect(error).toBeInstanceOf(WidthSearchPruned)
   }
 })
+
+it.each([true, false])('keeps a pickup and short ending with adjacent music, paged=%s', paged => {
+  const music = '1 | ' + '2 3 4 5 | '.repeat(10) + '6 |||'
+  const score = parseM3NDocument('{4/4}\nN: ' + music)
+  const layout = layoutNativeScore(score, { ...options, paged })
+  expect(layout.systems.length).toBeGreaterThan(1)
+  expect(layout.systems.every(row => row.rhythmicGaps?.length)).toBe(true)
+  const forced = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 | {br} 2 3 4 5 |||'), { ...options, paged })
+  expect(forced.systems).toHaveLength(2)
+  expect(forced.systems[0]!.rhythmicGaps).toEqual([])
+  expect(nativeLayoutQuality(forced).spacingExpandedCost).toBeGreaterThan(0)
+})

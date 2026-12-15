@@ -153,3 +153,20 @@ it('includes a minimum interval-cost plan at every reachable count, even with ho
     }
   }
 })
+
+it('charges unabsorbed width to expansion in both row search and full scoring', () => {
+  const comfort = { tight: 6, reference: 18, minimum: 12, maximum: 24 }
+  const graph = [[{ end: 1, density: .25 }, { end: 2, density: .75 }],
+    [{ end: 3, density: .75 }], [{ end: 3, density: .75 }]]
+  const search = prepareScoreRowSearch(3, comfort, (start, end) => start === 0 && end === 1
+    ? { gaps: [], available: 96, density: .25 }
+    : { gap: 16, gaps: [16], available: 96, density: .75 })
+  expect(search.intervalCost(0, graph[0]![0]!)).toBe(2)
+  expect(search.horizontal([1, 3]).spacingCost).toBe(1)
+  expect(search.horizontal([2, 3]).spacingCost).toBe(0)
+  const spacing = scoreFullWidthSpacing([{ rhythmicGaps: [] }, { unitRhythmicGap: 16, rhythmicGaps: [16] }],
+    comfort, () => 72)
+  expect(spacing).toMatchObject({ meanRhythmicGap: 16, meanRowRhythmicGap: 16, spacingExpandedCost: 1,
+    spacingCost: 1, spacingCrampedCost: 0, spacingUnevenCost: 0 })
+  expect(scoreFullWidthSpacing([{ rhythmicGaps: [] }], comfort, () => 24).spacingCost).toBe(0)
+})

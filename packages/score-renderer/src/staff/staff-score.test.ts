@@ -415,3 +415,16 @@ it.each([[false, false], [true, false], [false, true], [true, true]])('compares 
     expect(withScoreWidthCandidatePolicy({ ...policy, widthBound: { width: 610, quality } }, () => bounded.measurementInfo())).toEqual(info)
   }
 })
+
+it('avoids isolated rest rows and respects forced breaks with no rhythmic interval', async () => {
+  const options = { width: 540, spacingTiers: scoreReadingLayout(false).spacingTiers.staff }
+  const score = analyzeM3N('{4/4}\nN: {rest=2} | ' + '2 3 4 5 | '.repeat(10) + '{rest=2} |||').score
+  const info = (await prepareStaffLayout(score, options)).layoutInfo()
+  expect(info.lines.length).toBeGreaterThan(1)
+  expect(info.lines.every(row => row.rhythmicGaps.length)).toBe(true)
+  const forced = analyzeM3N('{4/4}\nN: {rest=2} | {br} 2 3 4 5 |||').score
+  const result = (await prepareStaffLayout(forced, options)).layoutInfo()
+  expect(result.lines).toHaveLength(2)
+  expect(result.lines[0]!.rhythmicGaps).toEqual([])
+  expect(result.quality.spacingExpandedCost).toBeGreaterThan(0)
+})

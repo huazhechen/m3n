@@ -49,6 +49,12 @@ export function scoreRowVariation(rowGaps: readonly number[]) {
 
 export const scoreRowOverflow = (density: number) => 100 * Math.max(0, density - 1) ** 2
 
+/** Unabsorbed space on a rigid row stretches one span. It contributes only
+ * expansion, never an invented interval in the physical gap statistics. */
+function expansionLoss(gap: number, upper: number) {
+  return (Math.max(0, gap / upper - 1) / (scoreLayoutConfig.page.expansionCostUnitRatio - 1)) ** 2
+}
+
 /** Each normalized interval gets one comfort vote, including zero-cost samples.
  * Uniformity compares the rows' inherited rhythmic gaps, so musical variation
  * inside a row does not masquerade as an uneven line break. Normalized
@@ -57,16 +63,19 @@ export const scoreRowOverflow = (density: number) => 100 * Math.max(0, density -
  * Without a band, callers specify the unweighted unit anchor via tightGap.
  * Expansion is zero at the comfortable maximum and reaches its weight at its configured multiple.
  * Both quadratic curves continue beyond those anchors. */
-export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = scoreLayoutConfig.numbered.noteGapCandidates.at(-1)!, tightGap = referenceGap / 2, rowGaps: readonly number[] = gaps, comfort?: { minimum: number; maximum: number }) {
-  if (!gaps.length) return { meanRhythmicGap: 0, meanRowRhythmicGap: 0, rowRhythmicGapStandardDeviation: 0, spacingUnevenCost: 0, spacingMeanUnevenCost: 0, spacingCrampedCost: 0, spacingExpandedCost: 0, spacingCost: 0 }
-  const lower = comfort?.minimum ?? referenceGap, upper = comfort?.maximum ?? referenceGap * 1.5
+export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = scoreLayoutConfig.numbered.noteGapCandidates.at(-1)!, tightGap = referenceGap / 2, rowGaps: readonly number[] = gaps, comfort?: { minimum: number; maximum: number }, unallocatedWidth = 0) {
+  const upper = comfort?.maximum ?? referenceGap * 1.5
+  if (!gaps.length) {
+    const spacingExpandedCost = scoreLayoutConfig.costWeights.expansion * expansionLoss(unallocatedWidth, upper)
+    return { meanRhythmicGap: 0, meanRowRhythmicGap: 0, rowRhythmicGapStandardDeviation: 0, spacingUnevenCost: 0, spacingMeanUnevenCost: 0, spacingCrampedCost: 0, spacingExpandedCost, spacingCost: spacingExpandedCost }
+  }
+  const lower = comfort?.minimum ?? referenceGap
   const crowdingSpan = comfort ? lower / 4 : lower - tightGap
-  const expansionScale = scoreLayoutConfig.page.expansionCostUnitRatio - 1
   let gapSum=0, crampedSum=0, expandedSum=0
   for (const gap of gaps) {
     gapSum+=gap
     if (crowdingSpan > 0) crampedSum += (Math.max(0, lower - gap) / crowdingSpan) ** 2
-    expandedSum+=(Math.max(0,gap/upper-1)/expansionScale)**2
+    expandedSum += expansionLoss(gap, upper)
   }
   const meanRhythmicGap = gapSum / gaps.length
   const { meanRowGap, spacingMeanUnevenCost, spacingUnevenCost } = scoreRowVariation(rowGaps)
@@ -89,7 +98,7 @@ export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pa
   return weight * Math.max(0, Math.sqrt(pages) - 1) / (Math.SQRT2 - 1)
 }
 
-export type ScoreSpacingRow = { ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
+export type ScoreSpacingRow = { unallocatedWidth?: number; ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
 export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: number; maximum?: number }
 
 /** Both adapters rank widths and tiers with full-width rows. The shared row
@@ -97,8 +106,9 @@ export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: 
 export function scoreFullWidthSpacing(rows: readonly {
   fullWidthRhythmicGaps?: readonly number[]; fullWidthRhythmicGap?: number
   rhythmicGaps?: readonly number[]; unitRhythmicGap?: number
-}[], comfort: ScoreSpacingComfort) {
-  return scoreSpacingRows(rows.map(row => ({
+}[], comfort: ScoreSpacingComfort, unallocatedWidth?: (index: number) => number) {
+  return scoreSpacingRows(rows.map((row, index) => ({
+    unallocatedWidth: unallocatedWidth?.(index),
     gaps: row.fullWidthRhythmicGaps ?? row.rhythmicGaps ?? [],
     gap: row.fullWidthRhythmicGap ?? row.unitRhythmicGap,
     // These are full-frame trials, so alignment whitespace is always zero.
@@ -119,7 +129,7 @@ export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: Scor
     rows.flatMap(row => row.gap === undefined ? [] : [row.gap]), band)
   let cramped = 0, expanded = 0, whitespace = 0
   for (const row of rows) {
-    const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band)
+    const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band, row.unallocatedWidth)
     cramped += cost.spacingCrampedCost
     expanded += cost.spacingExpandedCost
     whitespace += scoreEndingWhitespace(row.width, row.available)

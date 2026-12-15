@@ -719,8 +719,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     measureRow(start, end) {
       const measures = plannedFragments.slice(start, end)
       const spacing = rhythmicGapFor(measures)
-      const density = nativeHorizontalSpacing(measures, options).minimumWidth / Math.max(1, available - arcLeading(measures))
-      return { gap: spacing?.gap, gaps: spacing?.gaps ?? [], density }
+      const width = Math.max(1, available - arcLeading(measures))
+      const density = nativeHorizontalSpacing(measures, options).minimumWidth / width
+      return { gap: spacing?.gap, gaps: spacing?.gaps ?? [], density, available: width }
     },
     get pageFloor(){return minimumPages()},
     pageProofFor,

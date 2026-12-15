@@ -67,7 +67,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     - scoreLayoutConfig.staff.rightGutter - scoreLayoutConfig.staff.contentEdgeInset
   const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0) => {
     const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
-    const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'))
+    const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => availableAt(candidateWidth) * (1 - densities[index]!))
     const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [],
       width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
       scoreHorizontalComfort('staff'))
@@ -170,7 +170,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       const search = prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
         const line = graph.makeLines([end], false, start)[0]!
-        return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
+        return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
       })
       const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
         scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost)

@@ -15,7 +15,8 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
   const comfort = scoreHorizontalComfort()
   // Width/tier candidates all pay for a full-width ending. Rendering cannot
   // improve their horizontal rank by shortening a difficult tail.
-  const spacing = scoreFullWidthSpacing(layout.systems, comfort)
+  const spacing = scoreFullWidthSpacing(layout.systems, comfort, index =>
+    Math.max(1, layout.systems[index]!.availableWidth ?? available) * (1 - densities[index]!))
   const rendered = scoreSpacingRows(layout.systems.map(system => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
     gaps: system.rhythmicGaps ?? [], width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
     comfort)

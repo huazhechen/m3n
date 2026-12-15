@@ -114,7 +114,7 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
 /** The widest candidate is also the relaxed occupancy fallback. */
 export const scoreTierDensityTarget = (spacing: number, tiers: readonly number[]): number => spacing === tiers.at(-1) ? .5 : 2/3
 
-export type ScoreRowMetrics = { gap?: number; gaps: readonly number[]; density: number }
+export type ScoreRowMetrics = { available?: number; gap?: number; gaps: readonly number[]; density: number }
 
 /** Cache exact full-width rows within one geometry graph. This avoids building
  * entire placed scores just to get the horizontal bound for every row count. */
@@ -125,8 +125,8 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     const key = start * (size + 1) + end
     let row = rows.get(key)
     if (!row) {
-      const { gap, gaps, density } = measure(start, end)
-      const cost = scoreNumberedSpacing(gaps, comfort.reference, comfort.tight, [], comfort)
+      const { gap, gaps, density, available = 0 } = measure(start, end)
+      const cost = scoreNumberedSpacing(gaps, comfort.reference, comfort.tight, [], comfort, available * (1 - density))
       row = { gap, cramped: cost.spacingCrampedCost, expanded: cost.spacingExpandedCost, overflow: scoreRowOverflow(density) }
       rows.set(key, row)
     }
