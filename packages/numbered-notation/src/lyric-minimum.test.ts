@@ -46,7 +46,7 @@ it.each(scoreReadingLayout(true).spacingTiers.numbered)('retains the tier lyric 
 })
 
 it.each([[false, false], [true, false], [false, true], [true, true]])('compares complete music/lyric tiers through materialization, paged=%s compact=%s', (paged, compact) => withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
-  const score = parseM3NDocument('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28))
+  const score = parseM3NDocument('{4/4}\nN: ' + '1 2 3 4 | '.repeat(20) + '\nL: ' + '春 天 花 开 '.repeat(20))
   const spacingTiers = scoreReadingLayout(true).spacingTiers.numbered
   const options = { width: 600, pageMargin: 0, paged, textMeasurer: measurer }
   const candidates = spacingTiers.map(tier => layoutNativeScore(score, { ...options, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap }))

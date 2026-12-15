@@ -191,7 +191,7 @@ it('keeps width-ranking row costs on full-width rows', () => {
   result.systems[1]!.fullWidthRhythmicGaps = [12, 18, 24]
   for (const system of result.systems) system.fullWidthRhythmicGap = 18
   const quality = nativeLayoutQuality(result)
-  expect(quality.spacingCrampedCost).toBeCloseTo(2)
+  expect(quality.spacingCrampedCost).toBeCloseTo(8)
   expect(quality.spacingExpandedCost).toBe(0)
 })
 

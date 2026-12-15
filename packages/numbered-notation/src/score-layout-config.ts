@@ -5,6 +5,13 @@
  */
 // 歌词横向两两间距随音乐三档选择；纵向净空共用M/8。
 const numberedMusic = 24
+// A 540→720 width change costs one font unit. Keep physical thresholds
+// independent of the relative price of each loss.
+const costWeights = {
+  font: 1, horizontalCrowding: 4, verticalCrowding: 4,
+  uneven: 2, expansion: 2, bottomWhitespace: 1,
+  extraPage: { comfortable: 2, compact: 4 },
+} as const
 // M is the shared layout unit; staff glyph geometry independently follows S.
 const spacing = {
   horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
@@ -204,4 +211,4 @@ const pageWidth = {
   manualMaximumMultiple: 50,
 } as const
 
-export const scoreLayoutConfig = { page, fonts, spacing, numbered, lyrics, staff, imageExport, rendering, scorebook, pageWidth }
+export const scoreLayoutConfig = { costWeights, page, fonts, spacing, numbered, lyrics, staff, imageExport, rendering, scorebook, pageWidth }

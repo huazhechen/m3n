@@ -10,7 +10,7 @@ export function describeScoreWidthSearch(result: WidthSearchResult, pageCostWeig
     width: candidate.width, pages: candidate.pageCount, rows: candidate.rows, spacingTier: candidate.spacingTier,
     rhythmicSpacing: {
       meanIntervalGap: candidate.meanRhythmicGap, meanRowGap: candidate.meanRowRhythmicGap,
-      rowGapStandardDeviation: candidate.rowRhythmicGapStandardDeviation, relativeRowVariance: candidate.spacingUnevenCost,
+      rowGapStandardDeviation: candidate.rowRhythmicGapStandardDeviation, relativeRowVariance: candidate.spacingMeanUnevenCost,
     },
     costs: {
       font: candidate.fontSizeCost ?? 0, cramped: candidate.spacingCrampedCost ?? 0,

@@ -144,14 +144,14 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     } else {
       expect(staffTaskUses.mock.calls).toHaveLength(compactLayout ? 19 : 11)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
-        && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 2 : 1))).toBe(true)
+        && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 4 : 2))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { spacingTiers: unknown }
       expect(settings.spacingTiers).toEqual([{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }])
     }
   })
 
   it.each([false, true])('uses the compact paper weight in both notation searches, compact=%s', async compactLayout => {
-    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : width === 600 ? 1.5 : 4 })
+    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : width === 600 ? 3 : 5 })
     numberedQuality.mockReset().mockImplementation((_document, { width }) => cost(width))
     staffPageCount.mockReset().mockImplementation((_paged, width) => cost(width).pageCount)
     staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: cost(width).totalCost, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))

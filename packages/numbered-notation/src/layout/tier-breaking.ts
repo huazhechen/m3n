@@ -149,8 +149,8 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
         start = end
       }
       const count = Math.max(1, ends.length)
-      const variance = scoreRowVariation(gaps).spacingMeanUnevenCost
-      return { spacingCost: variance + cramped / count + expanded / count, overflowCost: overflow }
+      const { spacingUnevenCost } = scoreRowVariation(gaps)
+      return { spacingCost: spacingUnevenCost + cramped / count + expanded / count, overflowCost: overflow }
     },
   }
 }

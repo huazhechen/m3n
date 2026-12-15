@@ -42,12 +42,12 @@ it('scores individual gaps before averaging and includes comfortable gaps in the
   const cost = (gaps: number[]) => scoreNumberedSpacing(gaps, 16, 8)
   // Their mean is comfortable, but neither interval is.
   expect(cost([8, 40]).meanRhythmicGap).toBe(24)
-  expect(cost([8, 40]).spacingCrampedCost).toBeCloseTo(1 / 2)
-  expect(cost([8, 40]).spacingExpandedCost).toBeCloseTo(((40 / 24 - 1) / 2) ** 2 / 2)
-  expect(cost([8, 16, 20, 24]).spacingCrampedCost).toBeCloseTo(1 / 4)
-  expect(cost([12, 16, 24, 48]).spacingExpandedCost).toBeCloseTo(1 / 16)
+  expect(cost([8, 40]).spacingCrampedCost).toBeCloseTo(2)
+  expect(cost([8, 40]).spacingExpandedCost).toBeCloseTo(((40 / 24 - 1) / 2) ** 2)
+  expect(cost([8, 16, 20, 24]).spacingCrampedCost).toBeCloseTo(1)
+  expect(cost([12, 16, 24, 48]).spacingExpandedCost).toBeCloseTo(1 / 8)
   const gaps = [8, 48, 16, 24]
-  expect(cost(gaps).spacingCost - cost(gaps).spacingUnevenCost).toBeCloseTo(.3125)
+  expect(cost(gaps).spacingCost - cost(gaps).spacingUnevenCost).toBeCloseTo(1.125)
   expect(cost([...gaps, ...gaps]).spacingCost).toBeCloseTo(cost(gaps).spacingCost)
 })
 
@@ -65,11 +65,11 @@ it('uses normalized variance without an extra worst-row penalty', async () => {
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
   const few = cost([16, 16, 16, 32])
   expect(few.spacingMeanUnevenCost).toBeCloseTo(.12)
-  expect(few.spacingUnevenCost).toBeCloseTo(.12)
-  expect(cost([16, 16, 16, 32, 16, 16, 16, 32]).spacingUnevenCost).toBeCloseTo(.12)
+  expect(few.spacingUnevenCost).toBeCloseTo(.24)
+  expect(cost([16, 16, 16, 32, 16, 16, 16, 32]).spacingUnevenCost).toBeCloseTo(.24)
   const many = cost([...Array<number>(19).fill(16), 32])
-  expect(many.spacingUnevenCost).toBeCloseTo(19 / 441)
-  expect(many.spacingUnevenCost).toBe(many.spacingMeanUnevenCost)
+  expect(many.spacingUnevenCost).toBeCloseTo(38 / 441)
+  expect(many.spacingUnevenCost).toBe(2 * many.spacingMeanUnevenCost)
 })
 
 it('uses the same comfort rules at each notation scale and both endpoints', async () => {
@@ -118,21 +118,21 @@ it('compares row uniformity separately from individual interval comfort', async 
   expect(uneven.meanRowRhythmicGap).toBe(18)
   expect(uneven.rowRhythmicGapStandardDeviation).toBeCloseTo(6)
   expect(uneven.spacingUnevenCost).toBeGreaterThan(0)
-  expect(balanced.spacingCrampedCost).toBeCloseTo(.25)
-  expect(balanced.spacingExpandedCost).toBeCloseTo(.0625)
+  expect(balanced.spacingCrampedCost).toBeCloseTo(1)
+  expect(balanced.spacingExpandedCost).toBeCloseTo(.125)
   expect(uneven.spacingCrampedCost).toBe(balanced.spacingCrampedCost)
   expect(uneven.spacingExpandedCost).toBe(balanced.spacingExpandedCost)
   expect(cost(gaps, 16, 8, []).spacingUnevenCost).toBe(0)
 })
 
-it('balances crowding and row variance on equal weights at both notation scales', async () => {
+it('balances crowding and row variance with shared weights at both notation scales', async () => {
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
   for (const scale of [1, .65]) {
     const crowded = cost([12 * scale], 16 * scale, 8 * scale, [12 * scale, 12 * scale])
     const comfortable = cost([16 * scale, 20 * scale], 16 * scale, 8 * scale, [12 * scale, 28 * scale])
-    expect(crowded.spacingCrampedCost).toBeCloseTo(1 / 4)
-    expect(crowded.spacingCost).toBeCloseTo(1 / 4)
-    expect(comfortable.spacingCost).toBeCloseTo(.16)
+    expect(crowded.spacingCrampedCost).toBeCloseTo(1)
+    expect(crowded.spacingCost).toBeCloseTo(1)
+    expect(comfortable.spacingCost).toBeCloseTo(.32)
     expect(crowded.spacingCost).toBeGreaterThan(comfortable.spacingCost)
   }
 })
@@ -141,7 +141,7 @@ it('continues the quadratic crowding curve below the tightest tier', async () =>
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
   for (const minimum of [16, 18]) {
     const gaps = [0, minimum / 4, minimum / 2, minimum, minimum * 1.5]
-    const expected = [4, 9 / 4, 1, 0, 0]
+    const expected = [16, 9, 4, 0, 0]
     gaps.forEach((gap, index) => {
       const result = cost([gap], minimum, minimum / 2, [gap])
       expect(result.spacingCrampedCost).toBeCloseTo(expected[index]!)

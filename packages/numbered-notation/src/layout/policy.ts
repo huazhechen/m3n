@@ -20,7 +20,7 @@ export function scoreReadingLayout(compact: boolean) {
   const { pageWidth } = scoreLayoutConfig
   return {
     fontCostRange: { minimum: pageWidth.minimum, maximum: pageWidth.maximum },
-    pageCostWeight: compact ? 2 : 1,
+    pageCostWeight: scoreLayoutConfig.costWeights.extraPage[compact ? 'compact' : 'comfortable'],
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
     spacingTiers: { numbered: scoreSpacingTiers('numbered'), staff: scoreSpacingTiers('staff') },
   }
@@ -105,8 +105,7 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
 export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
   spacing.comfortable
 
-/** Exact scoring and its inverse proof share the doubled comfort-to-minimum
- * span, reaching cost .25 at the hard minimum for both notations. */
+/** The physical span is independent of the vertical cost weight. */
 export const scoreVerticalCostSpan = (spacing: ScoreVerticalSpacing): number =>
   (scoreVerticalComfort(spacing) - spacing.minimum) * (spacing.crowdingSpanRatio ?? scoreLayoutConfig.page.verticalCrowdingSpanRatio)
 
@@ -114,7 +113,12 @@ export const scoreVerticalCostSpan = (spacing: ScoreVerticalSpacing): number =>
 export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {
   const comfortable = scoreVerticalComfort(spacing)
   if (comfortable <= spacing.minimum || spacing.maximum <= spacing.minimum) return 0
-  return Math.max(0, (comfortable - gap) / scoreVerticalCostSpan(spacing)) ** 2
+  return scoreLayoutConfig.costWeights.verticalCrowding * Math.max(0, (comfortable - gap) / scoreVerticalCostSpan(spacing)) ** 2
+}
+
+/** Minimum affordable gap for the same weighted quadratic used by pagination. */
+export function scoreVerticalGapForBudget(budget: number, spacing: ScoreVerticalSpacing) {
+  return scoreVerticalComfort(spacing) - Math.sqrt(budget / scoreLayoutConfig.costWeights.verticalCrowding) * scoreVerticalCostSpan(spacing)
 }
 
 /** Explicit pixel overrides still use the same row and collision policy. */

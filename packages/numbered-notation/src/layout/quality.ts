@@ -20,7 +20,7 @@ export function scoreLineQuality(densities: readonly number[], lastLineSlack: nu
 export function scoreNumberedFontCost(width: number, range: ScoreFontCostRange | undefined = scoreWidthPolicyState().fontCostRange) {
   const config = range ?? scoreLayoutConfig.pageWidth
   const minimum = config.minimum, maximum = config.maximum
-  return Math.max(0, (width - minimum) / (maximum - minimum)) ** 2
+  return scoreLayoutConfig.costWeights.font * Math.max(0, (width - minimum) / (maximum - minimum)) ** 2
 }
 
 /** Break diagnostics and font/overflow costs; final physical spacing is scored separately. */
@@ -44,7 +44,7 @@ export function scoreRowVariation(rowGaps: readonly number[]) {
     deviationSum+=deviation
   }
   const spacingMeanUnevenCost = deviationSum / Math.max(1, rowGaps.length)
-  return { meanRowGap, spacingMeanUnevenCost }
+  return { meanRowGap, spacingMeanUnevenCost, spacingUnevenCost: scoreLayoutConfig.costWeights.uneven * spacingMeanUnevenCost }
 }
 
 export const scoreRowOverflow = (density: number) => 100 * Math.max(0, density - 1) ** 2
@@ -54,9 +54,9 @@ export const scoreRowOverflow = (density: number) => 100 * Math.max(0, density -
  * inside a row does not masquerade as an uneven line break. Normalized
  * variance keeps repeated layouts comparable regardless of row count.
  * With a comfort band, a quarter of its minimum (M/8) is one unit of shortfall.
- * Without a band, callers specify the unit-cost anchor via tightGap.
- * Expansion is zero at the comfortable maximum and one at its configured multiple.
- * Both quadratic curves continue beyond their unit-cost anchors. */
+ * Without a band, callers specify the unweighted unit anchor via tightGap.
+ * Expansion is zero at the comfortable maximum and reaches its weight at its configured multiple.
+ * Both quadratic curves continue beyond those anchors. */
 export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = scoreLayoutConfig.numbered.noteGapCandidates.at(-1)!, tightGap = referenceGap / 2, rowGaps: readonly number[] = gaps, comfort?: { minimum: number; maximum: number }) {
   if (!gaps.length) return { meanRhythmicGap: 0, meanRowRhythmicGap: 0, rowRhythmicGapStandardDeviation: 0, spacingUnevenCost: 0, spacingMeanUnevenCost: 0, spacingCrampedCost: 0, spacingExpandedCost: 0, spacingCost: 0 }
   const lower = comfort?.minimum ?? referenceGap, upper = comfort?.maximum ?? referenceGap * 1.5
@@ -69,21 +69,19 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
     expandedSum+=(Math.max(0,gap/upper-1)/expansionScale)**2
   }
   const meanRhythmicGap = gapSum / gaps.length
-  const { meanRowGap, spacingMeanUnevenCost } = scoreRowVariation(rowGaps)
-  const spacingUnevenCost = spacingMeanUnevenCost
-  const spacingCrampedCost = crampedSum / gaps.length
-  const spacingExpandedCost = expandedSum / gaps.length
+  const { meanRowGap, spacingMeanUnevenCost, spacingUnevenCost } = scoreRowVariation(rowGaps)
+  const spacingCrampedCost = scoreLayoutConfig.costWeights.horizontalCrowding * crampedSum / gaps.length
+  const spacingExpandedCost = scoreLayoutConfig.costWeights.expansion * expandedSum / gaps.length
   return { meanRhythmicGap, meanRowRhythmicGap: meanRowGap,
     rowRhythmicGapStandardDeviation: Math.sqrt(spacingMeanUnevenCost) * Math.abs(meanRowGap), spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost,
     spacingCost: spacingUnevenCost + spacingCrampedCost + spacingExpandedCost }
 }
 
-/** Each page pays its unused content-height fraction, without averaging or
- * an extra coefficient. Infinite continuous canvases have no paper tail. */
+/** Each page pays its unused content-height fraction, without averaging. Infinite continuous canvases have no paper tail. */
 export function scoreBottomWhitespace(bottoms: readonly number[], pageHeight: number, margin: number): number {
   const capacity = pageHeight - 2 * margin
   if (!Number.isFinite(pageHeight) || capacity <= 0) return 0
-  return bottoms.reduce((cost, bottom) => cost + Math.max(0, Math.min(1, (pageHeight - margin - bottom) / capacity)), 0)
+  return scoreLayoutConfig.costWeights.bottomWhitespace * bottoms.reduce((cost, bottom) => cost + Math.max(0, Math.min(1, (pageHeight - margin - bottom) / capacity)), 0)
 }
 
 /** Diminishing marginal paper cost, normalized to the first extra page. */

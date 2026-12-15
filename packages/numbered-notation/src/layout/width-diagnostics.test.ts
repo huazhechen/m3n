@@ -27,3 +27,13 @@ it('does not claim an exact runner-up when losing widths were pruned or failed',
   result.searchStats.skippedWidths = [560]
   expect(describeScoreWidthSearch(result)).toMatchObject({ allWidthsAttempted: false, alternativeIsExact: false })
 })
+
+it('reports raw variance separately from weighted spacing and paper costs', () => {
+  const candidate: WidthMeasurement = { width: 540, pageCount: 2, rows: 2, totalCost: .5,
+    spacingMeanUnevenCost: .25, spacingUnevenCost: .5, outside: [], overlaps: [] }
+  const result: WidthSearchResult = { candidates: [candidate],
+    searchStats: { strategy: 'synthetic', requests: 1, verifiedWidths: 0, skippedWidths: [] } }
+  expect(describeScoreWidthSearch(result, 4).winner).toMatchObject({
+    rhythmicSpacing: { relativeRowVariance: .25 }, costs: { uneven: .5, pages: 4 }, combinedCost: 4.5,
+  })
+})

@@ -139,7 +139,7 @@ it('retains page-per-row plans without a vertical penalty and floating-point tie
   expect(scoreCorePageCostCanWin(blocks, { ...options, vertical: { minimum: 10, comfortable: 10, maximum: 10 } })).toBe(true)
 })
 
-it('inverts the doubled vertical-cost span without rejecting feasible reduced-cost plans', () => {
+it('inverts the weighted vertical cost at the actual page capacity', () => {
   const blocks = Array.from({ length: 5 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }))
   const options = { pageHeight: 100, margin: 0, gap: 1, headerGap: 1,
@@ -147,12 +147,12 @@ it('inverts the doubled vertical-cost span without rejecting feasible reduced-co
     musicRows: blocks.length, horizontalCost: 0, maximumCost: .04 }
   const exact = prepareScorePagination(blocks)(options)
   expect(exact.coreGaps[0]).toBeCloseTo(12.5, 5)
-  expect(exact.verticalCost).toBeCloseTo(((20 - 12.5) / 38) ** 2, 8)
-  for (const maximumCost of [.04, .1, .25]) {
+  expect(exact.verticalCost).toBeCloseTo(4 * ((20 - 12.5) / 38) ** 2, 8)
+  for (const maximumCost of [.16, .4, 1]) {
     expect(scoreCorePageCostCanWin(blocks, { ...options, maximumCost })).toBe(true)
     expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost })).toBe(true)
   }
-  expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost: .03 })).toBe(false)
+  expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost: .15 })).toBe(false)
 })
 
 

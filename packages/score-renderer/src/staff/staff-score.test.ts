@@ -377,7 +377,7 @@ it.each([false, true])('preserves long exact plans across unpositioned core proo
 })
 
 
-it.each([1, 2])('preserves exact multi-page staff geometry under paper weight %s and incumbent proofs', async pageCostWeight => {
+it.each([1, 2, 4])('preserves exact multi-page staff geometry under paper weight %s and incumbent proofs', async pageCostWeight => {
   const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 ||{br} '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)).score
   const baseline = await prepareStaffScore(score, { width: 564 })
   const expected = withScoreWidthCandidatePolicy({ pageCostWeight }, () => baseline.measurementInfo())

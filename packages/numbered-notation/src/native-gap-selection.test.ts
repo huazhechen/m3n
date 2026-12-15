@@ -2,7 +2,7 @@ import { WidthSearchPruned } from './layout/width-search-error.js'
 import { parseM3NDocument } from '@m3n/notation'
 import { expect, it } from 'vitest'
 import { scorePageCost } from './layout/quality.js'
-import { scoreDisplaySpacing } from './layout/policy.js'
+import { scoreDisplaySpacing, scoreReadingLayout } from './layout/policy.js'
 import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 import { layoutNativeScore, measureNativeLayout, NativeLayoutTask, prepareNativeMeasurement } from './native-layout.js'
 import { NumberedTextMeasurementCache } from './native-measure.js'
@@ -44,7 +44,7 @@ it('completes interleaved exact width plans with independent geometry and safe l
   } finally { for (const { plan } of plans) plan.dispose() }
 })
 
-it.each([1, 2])('compares complete paper and spacing costs at weight %s and preserves the selected geometry', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
+it.each([1, 2, 4])('compares complete paper and spacing costs at weight %s and preserves the selected geometry', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
   const document = parseM3NDocument(source), before = structuredClone(document)
   const fixed = [6, 12, 18].map(minimumNoteGap => layoutNativeScore(document,
     {...options, lineBreakMinimumNoteGap: minimumNoteGap}))
@@ -95,7 +95,7 @@ it('keeps a fixed partition’s horizontal geometry identical in paged and conti
   expect(timings.layoutTrials).toBeGreaterThanOrEqual(1)
 })
 
-it('keeps the tight tier when the loose spacing benefit cannot offset an extra page', () => {
+it.each([false, true])('keeps the tight tier when the loose spacing benefit cannot offset an extra page, compact=%s', compact => withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
   const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(48) + '\nL: ' + '春 天 花 开 '.repeat(48))
   const settings = { ...options, width: 432 }
   const tight = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 6 })
@@ -104,7 +104,7 @@ it('keeps the tight tier when the loose spacing benefit cannot offset an extra p
   const automatic = layoutNativeScore(document, settings)
   expect(automatic.breakSpacing).toBe(6)
   expect(renderNativePages(automatic)).toEqual(renderNativePages(tight))
-})
+}))
 
 it('preserves the best of all three tiers on the one-page floor with joint spacing costs', () => {
   const document = parseM3NDocument('{4/4}\nN: ' + Array(6).fill('1 2 3 4 |').join(' '))
