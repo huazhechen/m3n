@@ -44,6 +44,8 @@ type ScoreControlsProps = {
   onDynamicsChange: (enabled: boolean) => void
   paged: boolean
   compactLayout?: boolean
+  linearStaffComfort?: boolean
+  onLayoutVersionChange?: (previous: boolean) => void
   onCompactLayoutChange?: (enabled: boolean) => void
   onPagedChange: (enabled: boolean) => void
   notationMode: NotationMode
@@ -183,6 +185,7 @@ export function ScoreControls(props: ScoreControlsProps) {
       wakeLockControl={props.wakeLockControl}
       hasLyrics={props.hasLyrics ?? false} showLyrics={props.showLyrics ?? true} onShowLyricsChange={props.onShowLyricsChange ?? (() => {})}
       paged={props.paged} onPagedChange={props.onPagedChange}
+      linearStaffComfort={props.linearStaffComfort} onLayoutVersionChange={props.onLayoutVersionChange}
       compactLayout={props.compactLayout} onCompactLayoutChange={props.onCompactLayoutChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
       paginationEnabled={!props.editorMode}

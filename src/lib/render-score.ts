@@ -22,6 +22,7 @@ export type ScoreRenderInput = {
   width?: number
   autoWidth?: boolean
   compactLayout?: boolean
+  linearStaffComfort?: boolean
   paged: boolean
   measureNumbers?: boolean
   textMeasurementCache?: NumberedTextMeasurementCache
@@ -90,7 +91,7 @@ function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout'>,
   return withScoreWidthCandidatePolicy(reading ? { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.fontCostRange } : undefined, render)
 }
 
-type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout'> & ReturnType<typeof displaySpacing> & { systemCjk: boolean }
+type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout' | 'linearStaffComfort'> & ReturnType<typeof displaySpacing> & { systemCjk: boolean }
 
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
@@ -115,7 +116,7 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
 }
 
 /** Screen and PNG downloads share the selected notation and settings. */
-export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap' | 'compactLayout'> & { width: number; showLyrics?: boolean }
+export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap' | 'compactLayout' | 'linearStaffComfort'> & { width: number; showLyrics?: boolean }
 
 let staffResourcesReady = false
 let staffResourcesRequest: Promise<typeof import('@m3n/score-renderer/staff')> | undefined

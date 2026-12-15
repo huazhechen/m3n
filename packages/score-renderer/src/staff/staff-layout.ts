@@ -26,6 +26,8 @@ export type StaffSettings = {
   paged?: boolean
   /** Exact audit/control path: false retains only the original tier proposal. */
   neighboringRows?: boolean
+  /** Use the previous short-note comfort curve for reader comparisons. */
+  linearStaffComfort?: boolean
   lineBreakMinimumNoteGap?: number
   /** An exact row plan measured with complete measures at this width. */
   fixedLineEnds?: readonly number[]

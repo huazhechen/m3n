@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { projectStaffDocument } from './staff-document.js'
-import { createStaffMeasure, staffRhythmicSpacing, staffSpacingPositions, STAFF_SCALE } from './staff-engine.js'
+import { createStaffMeasure, createStaffPreparation, staffSpacingWeight, staffRhythmicSpacing, staffSpacingPositions, STAFF_SCALE } from './staff-engine.js'
 import { staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
 const measure = () => ({ width: 0, left: 0, right: 0, ascent: 0, descent: 0 })
 const model = (music: string, first = false, spacing = .8) => {
@@ -28,8 +28,8 @@ it.each([
     expect(last * STAFF_SCALE).toBeCloseTo(Math.max(6, space * tier * weight), 8)
     const data = staffRhythmicSpacing(m.prepared, tier, 0)
     expect(data.gaps).toHaveLength(xs.length)
-    expect(data.gaps.at(-1)).toBeCloseTo(last * STAFF_SCALE / weight, 8)
-    expect(final - last).toBeCloseTo(80 * weight / data.weight, 8)
+    expect(data.gaps.at(-1)).toBeCloseTo(last * STAFF_SCALE / (weight < 1 ? Math.sqrt(weight) : weight), 8)
+    expect(final - last).toBeCloseTo(80 * weight / staffSpacingWeight(m.prepared), 8)
   }
 })
 
@@ -78,7 +78,7 @@ it('uses the last shared time span in a grand staff, rather than an earlier long
   const data = staffRhythmicSpacing(m.prepared, .8, 0)
   const last = m.minimum - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
   expect(last * STAFF_SCALE).toBeCloseTo(6, 8)
-  expect(data.gaps.at(-1)).toBeCloseTo(12, 8) // final eighth: weight .5
+  expect(data.gaps.at(-1)).toBeCloseTo(6 / Math.sqrt(.5), 8) // final eighth, shared by both staves
 })
 
 it('counts shared staff columns across measures, excluding barlines and parallel voices', () => {
@@ -99,4 +99,21 @@ it('excludes the inline section inset from the distance between first and second
   shifted.measured[0]!.head = heading.head + 30
   shifted.measured[0]!.inset = heading.inset + 30
   expect(shifted.makeLines([2])[0]!.visualDensityCost).toBeCloseTo(original.visualDensityCost!, 12)
+})
+
+it('separates short-note comfort from hard spacing and stretch in both reader versions', () => {
+  const doc = projectStaffDocument(analyzeM3N('{4/4}\nN: ((3 4 5 6)) (3 4) 5 6 |||').score)
+  const prepare = (linear: boolean) => createStaffMeasure(doc.measures[0]!, true, false, measure, .8, 0,
+    createStaffPreparation(doc, 0, linear))
+  const current = prepare(false), previous = prepare(true)
+  expect(current.minimum).toBe(previous.minimum)
+  for (const extra of [0, 25, 120]) {
+    const a = staffRhythmicSpacing(current.prepared, .8, extra)
+    const b = staffRhythmicSpacing(previous.prepared, .8, extra)
+    expect(a.anchors).toEqual(b.anchors)
+    expect(a.gaps[0]).toBeCloseTo(b.gaps[0]! / 2, 8)
+    expect(a.gaps[3]).toBeCloseTo(b.gaps[3]! * Math.sqrt(.25 ** .75 * .5 ** .25), 8)
+    expect(a.gaps[4]).toBeCloseTo(b.gaps[4]! * Math.sqrt(.5), 8)
+    expect(a.gaps[6]).toBeCloseTo(b.gaps[6]!, 8)
+  }
 })

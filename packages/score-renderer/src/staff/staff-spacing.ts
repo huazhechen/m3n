@@ -12,7 +12,7 @@ export type StaffMeasureMetrics = {
   leading?: boolean; closing?: boolean
   ties?: ReadonlyArray<{ start: number; end: number; minimum: number }>
   tieLeading?: number; tieTrailing?: number
-  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; structural?: boolean; duration?: number; projectingInk?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
+  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; comfortWeight?: number; structural?: boolean; duration?: number; projectingInk?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
 }
 type StaffSpacingPreparation = { metrics: StaffMeasureMetrics; onsets: number[] }
 /** Music and visible boundaries use the same hard-spacing solver as numbered notation.
@@ -26,7 +26,7 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
   const saved = variants.get(spacing)
   if (saved) return saved
   const columns: SpacingColumn[] = [], notes: number[] = [], intervals: ScoreRhythmicInterval[] = []
-  const elements: Array<{ left: number; right: number; weight: number; boundary: boolean; structural?: boolean }> = []
+  const elements: Array<{ left: number; right: number; weight: number; comfortWeight?: number; boundary: boolean; structural?: boolean }> = []
   const neutral = scoreLayoutConfig.numbered.zeroDurationGapRatio
   if (metrics.leading) {
     columns.push({ cells: [{ lane: 'music', left: 0, right: 0, before: 0, after: 0 }] })
@@ -57,7 +57,7 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
           before: 0, after: 0, beforeStretch: 0, afterStretch: 0 }] : []),
       ...column.lyricRows.map(row => ({ lane: row.lane, sparse: true, left: row.left, right: row.after, before: 0, after: 0 })),
     ] })
-    elements.push({ left: column.left, right: column.after,
+    elements.push({ left: column.left, right: column.after, comfortWeight: column.comfortWeight,
       weight: Math.max(0, (column.naturalAdvance - (head.right - head.left)) / increment), boundary: false, structural: Boolean(column.structural) })
   }
   if (metrics.closing) {
@@ -77,7 +77,8 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     before.stretchRight = (before.stretchRight ?? before.right - half) + half
     after.stretchLeft = (after.stretchLeft ?? after.left - half) + half
     before.afterStretch = weight; after.beforeStretch = weight
-    if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right, weight })
+    if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right,
+      weight: right.structural ? neutral : left.comfortWeight ?? weight })
   }
   applyScorePairGap(columns, lyricPairGap(spacing, style.noteGapCandidates, metrics.minimumLyricGap) / STAFF_SCALE,
     lane => lane.startsWith('lyrics-'), (metrics.minimumLyricGap ?? 0) / (2 * STAFF_SCALE))
