@@ -11,10 +11,17 @@
     <meta name="description" content="浏览曲库，查看简谱或五线谱，实时播放、移调与导出图片；配合音阶和节拍器练琴。" />
     <title>谱间</title>
     <style>
-      #startup { margin: 18vh auto 0; max-width: 25rem; padding: 24px; color: #163f45; font: 16px/1.6 system-ui, sans-serif; }
-      #startup h1 { font-size: 1.25rem; }
+      #startup {
+        position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+        display: flex; flex-direction: column; overflow: auto;
+        background: #f5f6f0; color: #174f54; text-align: center;
+        font: 16px/1.6 system-ui, sans-serif;
+      }
+      #startup-panel { flex: none; margin: auto; width: 100%; max-width: 440px; padding: 24px; box-sizing: border-box; }
+      #startup img { display: block; margin: 0 auto 16px; }
+      #startup h1 { margin: 0; font: 500 16px/1.5 system-ui, sans-serif; letter-spacing: .08em; }
       #startup button { padding: 10px 20px; border: 0; border-radius: 8px; background: #176e6e; color: white; font: inherit; }
-      #startup details { margin-top: 16px; color: #4e6660; overflow-wrap: anywhere; }
+      #startup details { margin-top: 16px; color: #4e6660; overflow-wrap: anywhere; text-align: left; }
     </style>
     <script>
       // Keep this independent of module loading, application CSS and browser storage.
@@ -74,12 +81,15 @@
   </head>
   <body>
     <div id="startup" role="status">
-      <h1 id="startup-title">正在打开谱间…</h1>
-      <noscript>请启用 JavaScript，或在系统浏览器中打开此链接。</noscript>
-      <div id="startup-help" hidden>
-        <p>自动重试后仍未打开。请检查网络后重新加载，或用系统浏览器打开。</p>
-        <button type="button" id="startup-reload">重新加载</button>
-        <details><summary>错误详情</summary><p id="startup-reason"></p></details>
+      <div id="startup-panel">
+        <img src="/src/assets/brand/favicon.svg?no-inline" width="56" height="56" alt="" />
+        <h1 id="startup-title">正在打开谱间</h1>
+        <noscript>请启用 JavaScript，或在系统浏览器中打开此链接。</noscript>
+        <div id="startup-help" hidden>
+          <p>自动重试后仍未打开。请检查网络后重新加载，或用系统浏览器打开。</p>
+          <button type="button" id="startup-reload">重新加载</button>
+          <details><summary>错误详情</summary><p id="startup-reason"></p></details>
+        </div>
       </div>
     </div>
     <div id="root"></div>

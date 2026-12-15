@@ -53,6 +53,13 @@ test('a stalled startup times out once and a late successful mount clears the no
   try {
     await page.goto('/', { waitUntil: 'commit' })
     await expect(page.locator('#startup')).toBeVisible()
+    for (const [width, height] of [[390, 844], [744, 1133], [844, 390]] as const) {
+      await page.setViewportSize({ width, height })
+      const panel = await page.locator('#startup-panel').boundingBox()
+      expect(panel!.x + panel!.width / 2).toBeCloseTo(width / 2, 0)
+      expect(panel!.y + panel!.height / 2).toBeCloseTo(height / 2, 0)
+      await expect(page.locator('#startup-title')).toHaveCSS('text-align', 'center')
+    }
     await page.clock.fastForward(21000)
     await page.waitForURL(/_m3n_retry=/, { waitUntil: 'commit' })
     await expect(page.locator('#startup')).toBeVisible()
