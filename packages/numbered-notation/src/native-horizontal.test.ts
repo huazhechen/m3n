@@ -241,7 +241,7 @@ it('leaves a row without internal springs compact and without rhythm samples', (
   const compact = projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])
   placeNativeHorizontal(projection.measures, options, 0, spacing.minimumWidth + 200)
   expect(projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])).toEqual(compact)
-  expect(nativeRhythmicSpacing(projection.measures, options, spacing.minimumWidth + 200)).toEqual({ gap: undefined, gaps: [] })
+  expect(nativeRhythmicSpacing(projection.measures, options, spacing.minimumWidth + 200)).toEqual({ gap: undefined, gaps: [], visualDensityCost: 0 })
 })
 
 
@@ -314,3 +314,11 @@ it('retains every line candidate and selected partition when passage reuse is en
     }
   }
 })
+
+it('counts shared music columns once across numbered barlines', () => {
+    const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 |\nB: 1 2 3 4 | 5 6 7 1 |';
+    const { measures } = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer });
+    const options = { minimumNoteGap: 6, width: 1200 };
+    const width = nativeHorizontalSpacing(measures, options).minimumWidth;
+    expect(nativeRhythmicSpacing(measures, options, width).visualDensityCost).toBe((7 / 32) ** 4);
+});

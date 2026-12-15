@@ -14,6 +14,8 @@ const costWeights = {
 } as const
 // M is the shared layout unit; staff glyph geometry independently follows S.
 const spacing = {
+  visualDensity: { window: 8, referenceWidth: 640, unitIntervals: 32,
+    dense: numberedMusic * 5 / 8, comfortable: numberedMusic * 7 / 8 },
   horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
   vertical: { minimum: numberedMusic / 2, comfortable: numberedMusic, maximum: numberedMusic * 1.5, crowdingSpanRatio: 2 },
 }

@@ -18,7 +18,7 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
   const spacing = scoreFullWidthSpacing(layout.systems, comfort, index =>
     Math.max(1, layout.systems[index]!.availableWidth ?? available) * (1 - densities[index]!))
   const rendered = scoreSpacingRows(layout.systems.map(system => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
-    gaps: system.rhythmicGaps ?? [], width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
+    gaps: system.rhythmicGaps ?? [], visualDensityCost: system.visualDensityCost, width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
     comfort)
   const verticalCost = layout.verticalCost ?? 0
   const bottomWhitespaceCost = layout.options.paged ? layout.bottomWhitespaceCost ?? 0 : 0

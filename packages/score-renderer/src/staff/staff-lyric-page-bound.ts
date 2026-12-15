@@ -1,6 +1,6 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { borrowStaffMeasure, positionStaffMeasure, type StaffPreparation } from './staff-engine.js'
-import { staffLineExtras, type StaffLine } from './line-layout.js'
+import { staffLineExtras, staffMeasureTarget, type StaffLine } from './line-layout.js'
 import { staffInvariantMusicInk } from './staff-invariant-music.js'
 import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 import { staffLyricDrawing } from './staff-lyric-drawing.js'
@@ -14,12 +14,12 @@ export function staffLyricPageBound(line: StaffLine, width: number, measure: Mea
   // An inline heading changes the horizontal origin of the whole row.
   if (line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) return undefined
   const style = scoreLayoutConfig.staff, node = element('g'), music: Ink[] = []
-  const extras = staffLineExtras(line, equal), inset = line.measures[0]!.inset
+  const extras = staffLineExtras(line, equal)
   let x = 0
   for (let index = 0; index < line.measures.length; index++) {
     const member = line.measures[index]!
     const model = borrowStaffMeasure(member.measure, index === 0, false, measure, spacing, style.engine.initialBassY, preparation)
-    const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
+    const target = staffMeasureTarget(member, index, extras[index]!)
     positionStaffMeasure(model, target, x)
     const fixed = staffInvariantMusicInk([model])
     music.push(...fixed)

@@ -1,3 +1,4 @@
+import { scoreVisualDensity } from './layout/reading-density.js'
 import { lyricPairGap } from './lyric-spacing.js'
 import { measureScoreRhythmicIntervals } from './layout/rhythmic-spacing.js'
 import { scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
@@ -31,7 +32,7 @@ export function nativeBarMetrics(kind: string | undefined) {
 }
 
 type HorizontalItem = { measure: NativeMeasure; navigationMeasure?: NativeMeasure; column?: NativeColumn; controlColumn?: NativeColumn; controls?: NativeControl[]; boundary?: boolean; opening?: boolean; prefix?: boolean; left: number; right: number; cells: SpacingCell[]; fixedAfter?: number }
-type HorizontalOptions = { minimumNoteGap?: number; minimumNoteGapFloor?: number; minimumLyricGap?: number; equalMeasures?: boolean }
+type HorizontalOptions = { width?: number; minimumNoteGap?: number; minimumNoteGapFloor?: number; minimumLyricGap?: number; equalMeasures?: boolean }
 const zeroDurationGap = (options: HorizontalOptions) => (options.minimumNoteGap ?? nativeStyle.minimumNoteGap) * nativeStyle.zeroDurationGapRatio
 // A sustain dash keeps its musical duration and identity, but spaces as an eighth.
 const spacingDuration = (glyph?: NativeGlyph) => glyph?.multiRest ? 1 : glyph?.sustain ? .5 : glyph?.beats
@@ -444,12 +445,13 @@ export function nativeUnitRhythmicGap(measures: NativeMeasure[], options: Horizo
   return nativeRhythmicSpacing(measures, options, width).gap
 }
 
-export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number): { gap?: number; gaps: readonly number[] } {
+export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number) {
   const items = itemsFor(measures, options, measures, true)
   const positions = options.equalMeasures ? equalMeasurePositions(items, width) : solveScoreSpacing(items, width, true).positions
   const analysis = rhythmicGapIntervals(items)
   const measured = measureScoreRhythmicIntervals(positions, analysis.intervals)
-  return { gap: measured.gap, gaps: measured.gaps }
+  const anchors = positions.filter((_, i) => items[i]!.column)
+  return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width) }
 }
 
 type RhythmicGapIntervals={weight:number;intervals:{start:number;end:number;left:number;right:number;weight:number}[]}

@@ -1,3 +1,4 @@
+import { prepareStaffLineGraph } from './line-layout.js'
 import { expect, it } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
@@ -78,4 +79,24 @@ it('uses the last shared time span in a grand staff, rather than an earlier long
   const last = m.minimum - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
   expect(last * STAFF_SCALE).toBeCloseTo(6, 8)
   expect(data.gaps.at(-1)).toBeCloseTo(12, 8) // final eighth: weight .5
+})
+
+it('counts shared staff columns across measures, excluding barlines and parallel voices', () => {
+  const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 |\nB: 1 2 3 4 | 5 6 7 1 |'
+  const doc = projectStaffDocument(analyzeM3N(source).score)
+  const graph = prepareStaffLineGraph(doc, 240, false, measure, .8, undefined, undefined, { pageWidth: 1600 })
+  expect(graph.makeLines([2])[0]!.visualDensityCost).toBe((7 / 32) ** 4)
+  expect(graph.makeLines([1, 2]).map(line => line.visualDensityCost)).toEqual([0, 0])
+})
+
+it('excludes the inline section inset from the distance between first and second measures', () => {
+  const doc = projectStaffDocument(analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1 |').score)
+  const graph = prepareStaffLineGraph(doc, 240, false, measure, .8, undefined, undefined, { pageWidth: 1200 })
+  const heading = graph.measured[0]!
+  // At a fixed music width translating the system must leave anchor distances unchanged.
+  const original = graph.makeLines([2])[0]!
+  const shifted = prepareStaffLineGraph(doc, 240 + 30 * STAFF_SCALE, false, measure, .8, undefined, undefined, { pageWidth: 1200 })
+  shifted.measured[0]!.head = heading.head + 30
+  shifted.measured[0]!.inset = heading.inset + 30
+  expect(shifted.makeLines([2])[0]!.visualDensityCost).toBeCloseTo(original.visualDensityCost!, 12)
 })

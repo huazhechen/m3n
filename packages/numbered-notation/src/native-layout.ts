@@ -500,6 +500,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const systems: NativeSystem[] = lines.map(({ measures, density }, index) => {
     const spacing = rhythmicGapFor(measures)
     return { horizontalDensity: density, fullWidthRhythmicGap: spacing?.gap, fullWidthRhythmicGaps: spacing?.gaps,
+      visualDensityCost: spacing?.visualDensityCost, fullWidthVisualDensityCost: spacing?.visualDensityCost,
       unitRhythmicGap: spacing?.gap, rhythmicGaps: spacing?.gaps,
       index, measures, lanes: [],
       top: 0, bottom: 0, page: 0, volta: measures.some(measure => measure.source.ending), relations: [] }
@@ -521,7 +522,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return nativeHorizontalSpacing(measures,options)
   }
   const rowFor = (system: NativeSystem): ScoreSpacingRow => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
-    gaps: system.rhythmicGaps ?? [], width: system.targetWidth!, available: system.availableWidth! })
+    gaps: system.rhythmicGaps ?? [], visualDensityCost: system.visualDensityCost, width: system.targetWidth!, available: system.availableWidth! })
   let preceding: ScoreSpacingRow[] = []
   for (const system of systems) {
     const previous = systems[system.index - 1], next = systems[system.index + 1]
@@ -540,6 +541,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
           scoreHorizontalComfort())
         system.targetWidth = selected.width
         system.unitRhythmicGap = selected.gap; system.rhythmicGaps = selected.gaps
+        system.visualDensityCost = selected.visualDensityCost
       }
     }
     preceding.push(rowFor(system))
@@ -722,7 +724,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const spacing = rhythmicGapFor(measures)
       const width = Math.max(1, available - arcLeading(measures))
       const density = nativeHorizontalSpacing(measures, options).minimumWidth / width
-      return { gap: spacing?.gap, gaps: spacing?.gaps ?? [], density, available: width }
+      return { gap: spacing?.gap, visualDensityCost: spacing?.visualDensityCost, gaps: spacing?.gaps ?? [], density, available: width }
     },
     get pageFloor(){return minimumPages()},
     pageProofFor,

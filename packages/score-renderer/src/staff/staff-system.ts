@@ -12,7 +12,7 @@ import { displayedTempo, engravedScoreIntervals, engravedScoreTies } from '@m3n/
 import { createStaffPreparation, createStaffMeasure, borrowStaffMeasure, drawStaffMeasure, drawStaffTie, STAFF_SCALE, type StaffMeasureLayout, type StaffPreparation, type StaffNoteAnchor } from './staff-engine.js'
 import { staffArcEntrySpan, staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
 import type { StaffDocument, StaffEvent } from './staff-document.js'
-import { staffLineExtras, type StaffLine } from './line-layout.js'
+import { staffLineExtras, staffMeasureTarget, type StaffLine } from './line-layout.js'
 import { staffLyricDrawing, staffVerseAttributes } from './staff-lyric-drawing.js'
 import { arrangeStaffSystem, placeStaffTuplets } from './system-layout.js'
 import { element, nodes, findAll, readXml, hasClass, SvgGeometry, translate, type XmlNode, type Ink, type MeasureText } from './layout-svg.js'
@@ -158,7 +158,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         const model = numericOnly
           ? borrowStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
           : createStaffMeasure(member.measure, index === 0, document.hasBass, measureText, spacing, bassY, preparation)
-        const target = member.body + (index ? 0 : member.head - inset) + extras[index]!
+        const target = staffMeasureTarget(member, index, extras[index]!)
         const next = line.measures[index + 1]?.measure
         const suppressEndRepeat = Boolean(next?.joinsPreviousRepeat ||
           next?.source.left?.startsWith('rpt'))

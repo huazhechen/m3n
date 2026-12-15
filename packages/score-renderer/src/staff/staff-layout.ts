@@ -68,7 +68,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
   const qualityFor = (candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0) => {
     const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
     const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => availableAt(candidateWidth) * (1 - densities[index]!))
-    const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [],
+    const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost,
       width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
       scoreHorizontalComfort('staff'))
     const costs = scoreLayoutCosts(candidateWidth, densities)
@@ -168,12 +168,12 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const graphKey = `${lyricGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
-        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true })
+        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true, pageWidth: candidateWidth })
         canonicalGraphs.set(graphKey, graph)
       }
       const search = prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
         const line = graph.makeLines([end], false, start)[0]!
-        return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
+        return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
       })
       const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
         scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost)
@@ -542,6 +542,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           minimum: line.minimum * STAFF_SCALE,
           target: line.target * STAFF_SCALE,
           unitRhythmicGap: line.unitRhythmicGap,
+          visualDensityCost: line.visualDensityCost,
+          fullWidthVisualDensityCost: line.fullWidthVisualDensityCost,
           fullWidthRhythmicGap: line.fullWidthRhythmicGap ?? line.unitRhythmicGap,
           fullWidthRhythmicGaps: [...(line.fullWidthRhythmicGaps ?? line.rhythmicGaps ?? [])],
           rhythmicGaps: [...(line.rhythmicGaps ?? [])],

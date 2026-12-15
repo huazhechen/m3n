@@ -121,6 +121,8 @@ export class PreparedNumberedNotationScore {
       measureRows: this.layout.systems.map(system => system.measures.map(measure => measure.id)),
       lines: blocks.map((block, index) => ({ core: block.core ? { ...block.core } : undefined,
         unitRhythmicGap: this.layout.systems[index]?.unitRhythmicGap,
+        visualDensityCost: this.layout.systems[index]?.visualDensityCost,
+        fullWidthVisualDensityCost: this.layout.systems[index]?.fullWidthVisualDensityCost,
         fullWidthRhythmicGap: this.layout.systems[index]?.fullWidthRhythmicGap ?? this.layout.systems[index]?.unitRhythmicGap,
         fullWidthRhythmicGaps: [...(this.layout.systems[index]?.fullWidthRhythmicGaps ?? this.layout.systems[index]?.rhythmicGaps ?? [])],
         rhythmicGaps: [...(this.layout.systems[index]?.rhythmicGaps ?? [])],

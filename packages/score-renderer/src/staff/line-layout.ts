@@ -1,4 +1,4 @@
-import { scoreHorizontalComfort } from '@m3n/numbered-notation/layout'
+import { scoreHorizontalComfort, scoreVisualDensity } from '@m3n/numbered-notation/layout'
 import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, chooseScoreEndingWidth, fitScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
 import type { StaffPreparation } from './staff-measure-model.js'
@@ -8,9 +8,9 @@ import type { MeasureText } from './layout-svg.js'
 
 export { STAFF_SCALE }
 export type MeasuredStaffMeasure = { id: string; measure: StaffMeasure; body: number; reading: number; head: number; weight: number; inset: number; stretch?: readonly [ScoreStretch, ScoreStretch] }
-export type StaffLine = { fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
+export type StaffLine = { visualDensityCost?: number; fullWidthVisualDensityCost?: number; fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
 type StaffMeasureDescription = { weight: number; beats: number; labelWidth: number }
-export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spacing: number) => number) & { preferred?: (measure: StaffMeasure, first: boolean, spacing: number) => number; localReading?: (measure: StaffMeasure, spacing: number, extra: number) => number; rhythmic?: (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => { gap: number; weight: number; gaps: readonly number[] }; weight?: (measure: StaffMeasure) => number; split?: (measure: StaffMeasure, maximumBeats: number) => StaffMeasure[]; describe?: (measure: StaffMeasure) => StaffMeasureDescription; stretch?: (measure: StaffMeasure, first: boolean, spacing: number) => ScoreStretch }
+export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spacing: number) => number) & { preferred?: (measure: StaffMeasure, first: boolean, spacing: number) => number; localReading?: (measure: StaffMeasure, spacing: number, extra: number) => number; rhythmic?: (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => { gap: number; weight: number; gaps: readonly number[]; anchors?: readonly number[] }; weight?: (measure: StaffMeasure) => number; split?: (measure: StaffMeasure, maximumBeats: number) => StaffMeasure[]; describe?: (measure: StaffMeasure) => StaffMeasureDescription; stretch?: (measure: StaffMeasure, first: boolean, spacing: number) => ScoreStretch }
 // Only the built-in immutable measurement task opts in. Custom minimum
 // functions remain live and may return different widths on later calls.
 type MeasuredVariants = { labelWidth: number; values: Array<MeasuredStaffMeasure | undefined> }
@@ -94,7 +94,7 @@ function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): 
  * selection. Row-only consumers keep exact drawing/rhythm metrics without
  * rebuilding the already selected plan's unused candidate table. */
 export function prepareStaffLineGraph(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,
-  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean; rowsOnly?: boolean } = {}) {
+  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean; rowsOnly?: boolean; pageWidth?: number } = {}) {
   const minimum = suppliedMinimum ?? createStaffMeasureMinimum(document.hasBass, measureText, createStaffPreparation(document))
   const available = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
   const measured: MeasuredStaffMeasure[] = []
@@ -160,8 +160,25 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
   // A row's full-width metrics depend on its members, not on the other
   // breaks in the candidate plan. Ending shortening still uses each plan's
   // own preceding rows and never mutates these cached full-width metrics.
-  const rowMetrics = new Map<number, { members: MeasuredStaffMeasure[]; minimumWidth: number; weight: number; rhythmicReady: boolean; gap?: number; gaps?: readonly number[] }>()
-  const endingMetrics = new Map<string, { gap?: number; gaps: readonly number[] }>()
+  type Rhythm = Pick<ScoreSpacingRow, 'gaps' | 'gap' | 'visualDensityCost'>
+  const measureRhythm = (line: StaffLine): Rhythm => {
+    const gaps: number[] = [], anchors: number[] = []
+    const extras = staffLineExtras(line, equal)
+    let clearance = 0, weight = 0, origin = 0
+    line.measures.forEach((member, index) => {
+      const extra = Math.max(0, extras[index]!)
+      const result = minimum.rhythmic!(member.measure, index === 0, spacing, extra)
+      clearance += result.gap
+      weight += result.weight
+      gaps.push(...result.gaps)
+      if (result.anchors) for (const x of result.anchors) anchors.push((origin + x) * STAFF_SCALE)
+      origin += staffMeasureTarget(member, index, extras[index]!)
+    })
+    return { gap: weight > 0 ? clearance / weight : undefined, gaps,
+      visualDensityCost: scoreVisualDensity(anchors, options.pageWidth ?? width) }
+  }
+  const rowMetrics = new Map<number, { members: MeasuredStaffMeasure[]; minimumWidth: number; weight: number; rhythm?: Rhythm }>()
+  const endingMetrics = new Map<string, Rhythm>()
   const makeLines = (ends: number[], shorten = true, begin = 0, rhythmic = true) => {
     const lines: StaffLine[] = []
     let start = begin
@@ -171,30 +188,17 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
       if (!metrics) {
         const members = measured.slice(start, end)
         metrics = { members, minimumWidth: minimumFor(members),
-          weight: members.reduce((sum, member) => sum + member.weight, 0), rhythmicReady: false }
+          weight: members.reduce((sum, member) => sum + member.weight, 0) }
         rowMetrics.set(key, metrics)
       }
       const { members, minimumWidth, weight } = metrics
       const line: StaffLine = { measures: members.slice(), minimum: minimumWidth, reading: minimumWidth,
         target: Math.max(available, minimumWidth), weight }
       if (rhythmic && minimum.rhythmic) {
-        if (!metrics.rhythmicReady) {
-          let gap = 0, weights = 0
-          const gaps: number[] = []
-          const extras = staffLineExtras(line, equal)
-          members.forEach((member, index) => {
-            const cell = extras[index]!
-            const result = minimum.rhythmic!(member.measure, index === 0, spacing, Math.max(0, cell))
-            gap += result.gap; weights += result.weight
-            gaps.push(...result.gaps)
-          })
-          if (weights > 0) metrics.gap = gap / weights
-          metrics.gaps = gaps
-          metrics.rhythmicReady = true
-        }
-        if (metrics.gap !== undefined) line.unitRhythmicGap = metrics.gap
-        line.rhythmicGaps = metrics.gaps
-        line.fullWidthRhythmicGap = metrics.gap; line.fullWidthRhythmicGaps = metrics.gaps
+        const rhythm = metrics.rhythm ??= measureRhythm(line)
+        line.unitRhythmicGap = line.fullWidthRhythmicGap = rhythm.gap
+        line.rhythmicGaps = line.fullWidthRhythmicGaps = rhythm.gaps
+        line.visualDensityCost = line.fullWidthVisualDensityCost = rhythm.visualDensityCost
       }
       lines.push(line); start = end
     }
@@ -203,7 +207,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     if (shorten && rhythmic && minimum.rhythmic) {
       let preceding: ScoreSpacingRow[] = []
       const profile = (line: StaffLine): ScoreSpacingRow => ({ gap: line.unitRhythmicGap,
-        gaps: line.rhythmicGaps ?? [], width: line.target, available })
+        gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, width: line.target, available })
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!, previous = lines[i - 1], next = lines[i + 1]
         if (line.measures[0]!.measure.section) preceding = []
@@ -215,13 +219,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
               const key = `${line.measures.map(member => `${member.id}@${member.measure.beatOffset ?? 0}`).join(',')}:${target}`
               let metrics = endingMetrics.get(key)
               if (!metrics) {
-                let gap = 0, weights = 0
-                const gaps: number[] = [], extras = staffLineExtras(trial, equal)
-                trial.measures.forEach((member, index) => {
-                  const result = minimum.rhythmic!(member.measure, index === 0, spacing, Math.max(0, extras[index]!))
-                  gap += result.gap; weights += result.weight; gaps.push(...result.gaps)
-                })
-                metrics = { gap: weights > 0 ? gap / weights : undefined, gaps }
+                metrics = measureRhythm(trial)
                 endingMetrics.set(key, metrics)
               }
               return { ...metrics, width: target, available }
@@ -229,6 +227,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
             const selected = chooseScoreEndingWidth(short, profile(line), preceding, scoreHorizontalComfort('staff'))
             line.target = selected.width
             line.unitRhythmicGap = selected.gap; line.rhythmicGaps = selected.gaps
+            line.visualDensityCost = selected.visualDensityCost
           }
         }
         preceding.push(profile(line))
@@ -263,6 +262,11 @@ function staffLinePlans(line: StaffLine) {
   return saved
 }
 export function staffLineStretch(line: StaffLine): ScoreStretch { return staffLinePlans(line).merged }
+/** Inline headings offset the whole system and never stretch the first measure. */
+export function staffMeasureTarget(member: MeasuredStaffMeasure, index: number, extra: number) {
+  return member.body + (index === 0 ? member.head - member.inset : 0) + extra
+}
+
 /** The same allocation drives rhythmic scoring and final measure drawing. */
 export function staffLineExtras(line: StaffLine, equal: boolean): number[] {
   if (equal) return line.measures.map(member => (line.target - line.measures[0]!.head) / line.measures.length - member.body)

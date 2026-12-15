@@ -106,22 +106,33 @@ export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pa
   return weight * Math.max(0, Math.sqrt(pages) - 1) / (Math.SQRT2 - 1)
 }
 
-export type ScoreSpacingRow = { unallocatedWidth?: number; ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
+export type ScoreSpacingRow = { visualDensityCost?: number; unallocatedWidth?: number; ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
 export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: number; maximum?: number }
 
 /** Both adapters rank widths and tiers with full-width rows. The shared row
  * weighting matches ending decisions; shortened drawing frames cannot change rank. */
 export function scoreFullWidthSpacing(rows: readonly {
+  fullWidthVisualDensityCost?: number; visualDensityCost?: number
   fullWidthRhythmicGaps?: readonly number[]; fullWidthRhythmicGap?: number
   rhythmicGaps?: readonly number[]; unitRhythmicGap?: number
 }[], comfort: ScoreSpacingComfort, unallocatedWidth?: (index: number) => number) {
   return scoreSpacingRows(rows.map((row, index) => ({
     unallocatedWidth: unallocatedWidth?.(index),
+    visualDensityCost: row.fullWidthVisualDensityCost ?? row.visualDensityCost,
     gaps: row.fullWidthRhythmicGaps ?? row.rhythmicGaps ?? [],
     gap: row.fullWidthRhythmicGap ?? row.unitRhythmicGap,
     // These are full-frame trials, so alignment whitespace is always zero.
     width: 1, available: 1,
   })), comfort)
+}
+
+/** Physical compression and sustained visual density can describe the
+ * same cluster. Combine them once per row before aggregating across rows. */
+export function scoreRowDiscomfort(row: Pick<ScoreSpacingRow, 'gaps' | 'unallocatedWidth' | 'visualDensityCost'>, comfort: ScoreSpacingComfort) {
+  const band = comfort.minimum === undefined || comfort.maximum === undefined ? undefined
+    : { minimum: comfort.minimum, maximum: comfort.maximum }
+  const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band, row.unallocatedWidth)
+  return { cramped: Math.hypot(cost.spacingCrampedCost, row.visualDensityCost ?? 0), expanded: cost.spacingExpandedCost }
 }
 
 /** Each row contributes its own adaptive crowding cost. RMS keeps uniform crowding
@@ -143,9 +154,9 @@ export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: Scor
     rows.flatMap(row => row.gap === undefined ? [] : [row.gap]), band)
   let crampedSquares = 0, expanded = 0, whitespace = 0
   for (const row of rows) {
-    const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band, row.unallocatedWidth)
-    crampedSquares += cost.spacingCrampedCost ** 2
-    expanded += cost.spacingExpandedCost
+    const cost = scoreRowDiscomfort(row, comfort)
+    crampedSquares += cost.cramped ** 2
+    expanded += cost.expanded
     whitespace += scoreEndingWhitespace(row.width, row.available)
   }
   const count = Math.max(1, rows.length)

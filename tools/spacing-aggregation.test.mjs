@@ -15,3 +15,12 @@ test('aggregation comparison holds geometry and curves fixed, including full-wid
   assert.deepEqual(compareSpacingAggregation([...lines, ...lines], { reference: 16, tight: 8 }).row, cost.row)
   assert.throws(() => compareSpacingAggregation([{ rhythmicGaps: [16] }], { reference: 16, tight: 8 }), /Full-width/)
 })
+
+test('both aggregation trials include full-width visual density only', () => {
+  const costs = compareSpacingAggregation([
+    { fullWidthRhythmicGaps: [18], fullWidthVisualDensityCost: 1, visualDensityCost: 3 },
+    { fullWidthRhythmicGaps: [18, 18], fullWidthVisualDensityCost: 0 },
+  ], { reference: 18, tight: 6, minimum: 12, maximum: 24 })
+  assert.equal(costs.row.spacingCost, Math.sqrt(.5))
+  assert.equal(costs.interval.spacingCost, costs.row.spacingCost)
+})

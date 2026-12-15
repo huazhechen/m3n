@@ -120,7 +120,8 @@ export function staffReadingSpacing(prepared: StaffSpacingPreparation, spacing: 
 export function staffRhythmicSpacing(prepared: StaffSpacingPreparation, spacing: number, extra: number) {
   const { base, positions } = staffSpacingSolution(prepared, spacing, extra)
   const result = measureScoreRhythmicIntervals(positions, base.intervals)
-  return { gap: result.clearance * STAFF_SCALE, weight: result.weight, gaps: result.gaps.map(gap => gap * STAFF_SCALE) }
+  const anchors = base.notes.map(index => prepared.metrics.start + positions[index]!)
+  return { anchors, gap: result.clearance * STAFF_SCALE, weight: result.weight, gaps: result.gaps.map(gap => gap * STAFF_SCALE) }
 }
 export function staffMinimumAtSpacing(metrics: StaffMeasureMetrics, spacing: number, _reading = false): number {
   return Math.max(engine.minimumMeasureWidth, metrics.start + staffColumnSpacing(metrics, spacing).minimumWidth,
