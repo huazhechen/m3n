@@ -1,8 +1,33 @@
 import { scoreVerticalComfort, scoreVerticalGapForBudget, scoreVerticalCost, type ScoreVerticalSpacing } from './policy.js'
 import { scorePageCost } from './quality.js'
-import { scorePageCollision, scorePageDistance } from './page-collision.js'
+import { scorePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScorePageGeometry } from './page-geometry.js'
 import type { ScorePageBlock } from './geometry.js'
+
+// Only adapters holding immutable proof geometry opt in. Keep horizontal
+// sorting and pair separation independent of the vertical gap being tested.
+type Ink = ScorePageGeometry['ink']
+const sortedInk = new WeakMap<readonly Ink[number][], { axis: number; pieces: Ink }>()
+const pairs = new WeakMap<Ink, WeakMap<Ink, ScoreCollision>>()
+function normalize(ink: readonly Ink[number][], axis: number, immutable?: boolean) {
+  const cached = immutable && sortedInk.get(ink)
+  if (cached && cached.axis === axis) return cached.pieces
+  const pieces = ink.map(piece => axis === 0 ? piece : ({ ...piece, top: piece.top - axis, bottom: piece.bottom - axis }))
+    .sort((a,b) => a.left - b.left)
+  if (immutable) sortedInk.set(ink, { axis, pieces })
+  return pieces
+}
+function collision(upper: Ink, lower: Ink, immutable?: boolean) {
+  if (!immutable) return scorePageCollision({ ink: upper }, { ink: lower })
+  let row = pairs.get(upper)
+  if (!row) pairs.set(upper, row = new WeakMap())
+  let pair = row.get(lower)
+  if (!pair) {
+    pair = scorePageCollision({ ink: upper }, { ink: lower })
+    row.set(lower, pair)
+  }
+  return pair
+}
 
 /** Optimistic pagination of a fixed plan. Optional one-sided ink constraints
  * strengthen the ordinary core/edge floor without requiring exact placement.
@@ -10,7 +35,7 @@ import type { ScorePageBlock } from './geometry.js'
  * more pages than the exact plan. */
 export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
   pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
-  directional?: boolean; pageCeiling?: number
+  immutableBlocks?: boolean; directional?: boolean; pageCeiling?: number
   /** Independent proofs aligned to the same row origins after baseline normalization; never cross their ink channels. */
   additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
 }): number {
@@ -20,10 +45,20 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
   for(let index=0;index<sources.length;index++) {
     const source=sources[index]!
     const block=typeof source==='function' ? source() : source
-    const axis=block.baseline ?? 0,pieces=[...(block.ink ?? []),...(block.boundaryInk ?? [])]
+    const axis=block.baseline ?? 0
     const directional=options.directional ? block.lowerBoundGeometry : undefined
-    let top=directional ? directional.top-axis : Math.min(0,...pieces.map(piece=>piece.top-axis))
-    let bottom=directional ? directional.bottom-axis : Math.max(0,...pieces.map(piece=>piece.bottom-axis))
+    let top = directional ? directional.top - axis : 0
+    let bottom = directional ? directional.bottom - axis : 0
+    if (!directional) {
+      for (const piece of block.ink ?? []) {
+        top = Math.min(top, piece.top - axis)
+        bottom = Math.max(bottom, piece.bottom - axis)
+      }
+      for (const piece of block.boundaryInk ?? []) {
+        top = Math.min(top, piece.top - axis)
+        bottom = Math.max(bottom, piece.bottom - axis)
+      }
+    }
     const extraSource=options.directional ? options.additionalBounds?.[index] : undefined
     const extraBlock=typeof extraSource==='function' ? extraSource() : extraSource
     const extra=extraBlock?.lowerBoundGeometry, extraAxis=extraBlock?.baseline ?? 0
@@ -36,21 +71,19 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
     let next=previous ? Math.max(first,baseline+previous.bottom-coreTop+(previous.music && music ? localGap : headerGap))+(block.gapBefore ?? 0) : first
     let bottomInk: ScorePageGeometry['ink']|undefined
     if(options.directional && (directional || block.resolvedInk)) {
-      const normalize=(ink:readonly ScorePageGeometry['ink'][number][])=>ink.map(piece=>axis===0 ? piece : ({...piece,top:piece.top-axis,bottom:piece.bottom-axis})).sort((a,b)=>a.left-b.left)
-      const topInk=normalize(directional?.topInk ?? block.ink ?? [])
-      bottomInk=directional?.bottomInk===directional?.topInk ? topInk : normalize(directional?.bottomInk ?? block.ink ?? [])
+      const topInk=normalize(directional?.topInk ?? block.ink ?? [], axis, options.immutableBlocks)
+      bottomInk=directional?.bottomInk===directional?.topInk ? topInk : normalize(directional?.bottomInk ?? block.ink ?? [], axis, options.immutableBlocks)
       if(previous?.bottomInk && previous.coordinateSpace === directional?.coordinateSpace) {
-        const pair=scorePageCollision({ink:previous.bottomInk},{ink:topInk})
+        const pair=collision(previous.bottomInk, topInk, options.immutableBlocks)
         next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
       }
     }
     let additional: Prior['additional']
     if(extra) {
-      const normalize=(ink:readonly ScorePageGeometry['ink'][number][])=>ink.map(piece=>extraAxis===0 ? piece : ({...piece,top:piece.top-extraAxis,bottom:piece.bottom-extraAxis})).sort((a,b)=>a.left-b.left)
-      const topInk=normalize(extra.topInk)
-      additional={coordinateSpace:extra.coordinateSpace,bottomInk:extra.bottomInk===extra.topInk ? topInk : normalize(extra.bottomInk)}
+      const topInk=normalize(extra.topInk, extraAxis, options.immutableBlocks)
+      additional={coordinateSpace:extra.coordinateSpace,bottomInk:extra.bottomInk===extra.topInk ? topInk : normalize(extra.bottomInk, extraAxis, options.immutableBlocks)}
       if(previous?.additional && previous.additional.coordinateSpace===extra.coordinateSpace) {
-        const pair=scorePageCollision({ink:previous.additional.bottomInk},{ink:topInk})
+        const pair=collision(previous.additional.bottomInk, topInk, options.immutableBlocks)
         next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
       }
     }
@@ -80,7 +113,7 @@ export function scoreUnpositionedCoreBound(core: { top: number; bottom: number }
 export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
   pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
   additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
-  directional?: boolean; minimumPages: number; maximumPages: number; musicRows: number
+  immutableBlocks?: boolean; directional?: boolean; minimumPages: number; maximumPages: number; musicRows: number
   horizontalCost: number; maximumCost: number; maxLyricLayers?: number
 }): boolean {
   const vertical = options.vertical

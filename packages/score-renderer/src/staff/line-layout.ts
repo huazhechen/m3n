@@ -256,15 +256,27 @@ export function planStaffLines(document: StaffDocument, width: number, equal: bo
   return graph.makeLines(planScoreLinesGlobally(graph.candidates))
 }
 
-const lineStretchPlans = new WeakMap<StaffLine, { groups: ScoreStretch[]; merged: ScoreStretch }>()
+type LineStretch = { groups: ScoreStretch[]; merged: ScoreStretch }
+const lineStretchPlans = new WeakMap<StaffLine, LineStretch>()
+// Allocated widths change the force, never the spring breakpoints. Sharing
+// by the first prepared spring still requires every group to match exactly.
+const mergedPlans = new WeakMap<ScoreStretch, Map<number, LineStretch>>()
 function staffLinePlans(line: StaffLine) {
-  let saved = lineStretchPlans.get(line)
-  if (!saved) {
+  const saved = lineStretchPlans.get(line)
+  if (saved) return saved
+  const first = line.measures[0]?.stretch?.[1]
+  let bucket = first && mergedPlans.get(first)
+  let plans = bucket?.get(line.measures.length)
+  if (!plans || !line.measures.every((member, i) => member.stretch?.[i === 0 ? 1 : 0] === plans!.groups[i])) {
     const groups = line.measures.map((member, index) => member.stretch?.[index === 0 ? 1 : 0] ?? prepareScoreStretch([member.weight]))
-    saved = { groups, merged: mergeScoreStretch(groups) }
-    lineStretchPlans.set(line, saved)
+    plans = { groups, merged: mergeScoreStretch(groups) }
+    if (first) {
+      if (!bucket) mergedPlans.set(first, bucket = new Map())
+      bucket.set(groups.length, plans)
+    }
   }
-  return saved
+  lineStretchPlans.set(line, plans)
+  return plans
 }
 export function staffLineStretch(line: StaffLine): ScoreStretch { return staffLinePlans(line).merged }
 /** Inline headings offset the whole system and never stretch the first measure. */

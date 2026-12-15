@@ -1,3 +1,4 @@
+import { scoreWidthCandidatePageCeiling } from './spacing-trials.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowVariation, scoreRowDiscomfort, type ScoreSpacingComfort } from './quality.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -33,11 +34,11 @@ type EdgeCost = (start: number, row: ScoreLineCandidate) => number
  * Missing edges (hard breaks, fragments, indivisible bars) stay missing. */
 export function planScoreTierCandidates(candidates: Graph, densityTarget: number, neighboringRows = true,
   originalPlan?: number[], intervalCost?: EdgeCost,
-  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean }[]): number[][] {
+  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean }[], maximumRows = candidates.length): number[][] {
   const original = originalPlan ?? planScoreTier(candidates, densityTarget)
   if (!original) return []
   if (!neighboringRows || !original.length) return [original]
-  const plans = tierPlans(candidates, densityTarget, original, intervalCost)
+  const plans = tierPlans(candidates, densityTarget, original, maximumRows, intervalCost)
   if (!pagedMeasures) return plans
 
   // A page turn can only land on a row boundary. Offer each repeat junction
@@ -57,7 +58,7 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
     const graph = candidates.map((rows, start) => start >= cut ? rows : rows.filter(row => row.end <= cut))
     const best = planScoreTier(graph, densityTarget)
     if (!best) continue
-    for (const plan of tierPlans(graph, densityTarget, best, intervalCost)) {
+    for (const plan of tierPlans(graph, densityTarget, best, maximumRows, intervalCost)) {
       const key = plan.join(',')
       if (!seen.has(key)) {
         seen.add(key)
@@ -68,9 +69,9 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
   return plans
 }
 
-function tierPlans(candidates: Graph, densityTarget: number, original: number[], intervalCost?: EdgeCost) {
+function tierPlans(candidates: Graph, densityTarget: number, original: number[], maximumRows: number, intervalCost?: EdgeCost) {
   const plans = [original]
-  const byCount = planScoreCounts(candidates, densityTarget)
+  const byCount = planScoreCounts(candidates, densityTarget, undefined, undefined, maximumRows)
   for (const count of [original.length - 1, original.length + 1]) {
     const plan = byCount.get(count)
     if (plan) plans.push(plan)
@@ -84,7 +85,7 @@ function tierPlans(candidates: Graph, densityTarget: number, original: number[],
     byCount.set(original.length, original)
     for (const power of [1, 2, 4]) {
       const cost: EdgeCost = power === 1 ? intervalCost : (start, row) => intervalCost(start, row) ** power
-      const alternatives = planScoreCounts(candidates, densityTarget, undefined, cost)
+      const alternatives = planScoreCounts(candidates, densityTarget, undefined, cost, maximumRows)
       for (const [count, plan] of alternatives) {
         if (!representatives.some(group => {
           const prior = group.get(count)
@@ -103,7 +104,7 @@ export function planScoreTierForCount(candidates: Graph, densityTarget: number, 
 
 /** One suffix DP for all reachable counts. Only backpointers survive a layer.
  * The next layer can be empty only when no longer path exists from any start. */
-function planScoreCounts(candidates: Graph, densityTarget: number, requested?: number, intervalCost?: EdgeCost) {
+function planScoreCounts(candidates: Graph, densityTarget: number, requested?: number, intervalCost?: EdgeCost, maximumRows = candidates.length) {
   const n = candidates.length
   const plans = new Map<number, number[]>()
   if (requested !== undefined && (requested < 1 || requested > n)) return plans
@@ -117,7 +118,7 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
   const steps: { first: number; next: Int32Array }[] = []
   let previous = new Float64Array(n + 1), current = new Float64Array(n + 1)
   let first = n, last = n
-  for (let count = 1; count <= (requested ?? n); count++) {
+  for (let count = 1; count <= (requested ?? Math.min(maximumRows, n)); count++) {
     let begin = n
     for (let end = first; end <= last; end++) begin = Math.min(begin, firstIncoming[end]!)
     if (begin >= last) break
@@ -164,19 +165,29 @@ export type ScoreRowMetrics = { visualDensityCost?: number; available?: number; 
  * entire placed scores just to get the horizontal bound for every row count. */
 export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpacingComfort>,
   measure: (start: number, end: number) => ScoreRowMetrics) {
-  const rows = new Map<number, { gap?: number; cramped: number; expanded: number; overflow: number }>()
+  type Row = { gap?: number; cramped: number; expanded: number; overflow: number }
+  // Rows are short ranges even on very long scores. Index by length so
+  // storage tracks reachable intervals instead of the full square.
+  const rows: Row[][] = Array.from({ length: size }, () => [])
   const rowAt = (start: number, end: number) => {
-    const key = start * (size + 1) + end
-    let row = rows.get(key)
+    let row = rows[start]![end - start]
     if (!row) {
       const { gap, gaps, density, available = 0, visualDensityCost } = measure(start, end)
       const cost = scoreRowDiscomfort({ gaps, visualDensityCost, unallocatedWidth: available * (1 - density) }, comfort)
       row = { gap, ...cost, overflow: scoreRowOverflow(density) }
-      rows.set(key, row)
+      rows[start]![end - start] = row
     }
     return row
   }
   return {
+    // Even with zero horizontal and vertical loss the incumbent limits the
+    // paper budget. Each page can omit at most one gap. Unit moves preserve
+    // row count, so unreachable counts cannot contribute neighbors either.
+    maximumRows(width: number, available: number, gap: number, core = 0) {
+      const pages = scoreWidthCandidatePageCeiling(width, scoreNumberedFontCost(width), size + 1, scoreWidthPolicyState().widthBound)
+      if (pages === undefined || gap + core <= 0) return size
+      return Math.min(size, pages * Math.floor((available + gap + 1e-5) / (gap + core)))
+    },
     // All paper and vertical costs are nonnegative. Reject unaffordable
     // horizontal plans before allocating a closure and partition for each.
     neighborBudget(width: number) {

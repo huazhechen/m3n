@@ -20,7 +20,7 @@ export { wrapNativeText }
 export type NativeHeaderPreparation = Map<string, unknown>
 
 /** Shared measured geometry for header painting and the first system's position. */
-export function nativeHeaderGeometry(document: ScoreDocument, width: number, margin: number, measurer: TextMeasurer, minimumCoreGap = nativeHeaderGap(), options: {fixedDo?:boolean;transpose?:number;tempoScale?:number;minimumNoteGap?:number} = {}, preparation?: NativeHeaderPreparation, commonPreparation?: NativeHeaderPreparation) {
+export function nativeHeaderGeometry(document: ScoreDocument, width: number, margin: number, measurer: TextMeasurer, minimumCoreGap = nativeHeaderGap(), options: {fixedDo?:boolean;transpose?:number;tempoScale?:number;minimumNoteGap?:number} = {}, preparation?: NativeHeaderPreparation, commonPreparation?: NativeHeaderPreparation, numeric = false) {
   const h = minimumCoreGap / 4
   const once = <T>(key: string, create: () => T): T => {
     if (!preparation) return create()
@@ -154,10 +154,12 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   let orderBottom = sideTop + sidesHeight
   const labels = common('order-labels', () => sectionOrderLabels(document,key=>transposedNumberedKeyLabel(key,options.transpose).replaceAll('#','♯').replaceAll('b','♭')))
   for (const [index, names] of once('order-lines', () => numberedOrderLines(labels, available, measurer, nativeStyle.text)).entries()) {
-    const labels = [{ text: index ? '→' : '演奏顺序：', framed: false }, ...names.flatMap((name, index) => [
-      ...(index ? [{ text: '→', framed: false }] : []), { text: name, framed: true },
-    ])]
-    const measured = labels.map(item => ({ ...item, metrics: measurer.measureText(item.text, { fontSize: nativeStyle.text, fontFamily: SCORE_TEXT_FONT, fontWeight: item.framed ? scoreLayoutConfig.fonts.boldWeight : SCORE_TEXT_WEIGHT }) }))
+    const measured = once(`order-metrics:${index}`, () => {
+      const labels = [{ text: index ? '→' : '演奏顺序：', framed: false }, ...names.flatMap((name, index) => [
+        ...(index ? [{ text: '→', framed: false }] : []), { text: name, framed: true },
+      ])]
+      return labels.map(item => ({ ...item, metrics: measurer.measureText(item.text, { fontSize: nativeStyle.text, fontFamily: SCORE_TEXT_FONT, fontWeight: item.framed ? scoreLayoutConfig.fonts.boldWeight : SCORE_TEXT_WEIGHT }) }))
+    })
     const height = Math.max(...measured.map(item => item.metrics.h + (item.framed ? nativeStyle.text * (7 / 16) : 0)))
     const top = orderBottom + minimumCoreGap
     let x = margin
@@ -182,6 +184,29 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
       ...shifted(creditPieces, creditsTop), ...shifted(signaturePainted, signaturesTop - signatureInk.top)], -margin) }]
   let orderIndex = 0
   for (const row of orderRows) {
+    // The browser paints each order label as one unanchored text node,
+    // plus an optional stroked frame. Mirror SVG coordinate rounding before
+    // measuring. Design fonts may add stroke and keep the full painter.
+    if (numeric && !measurer.designMetrics) {
+      const ink: ReturnType<typeof pieces> = []
+      for (const item of row.items) {
+        if (item.framed) {
+          const stroke = nativeStyle.frameStroke, half = n(stroke) / 2
+          const x = n(item.x + stroke / 2), y = n(item.y + stroke / 2)
+          ink.push({ left: x - half, right: x + n(item.width - stroke) + half,
+            top: y - half, bottom: y + n(item.height - stroke) + half })
+        }
+        const metrics = once(`order-ink:${item.framed}:${item.text}`, () => measurer.measureText(item.text, {
+          fontSize: nativeStyle.text, fontFamily: SCORE_TEXT_FONT, fontStyle: 'normal',
+          fontWeight: item.framed ? scoreLayoutConfig.fonts.boldWeight : SCORE_TEXT_WEIGHT,
+        }))
+        const x = n(item.x + item.textInset), top = n(item.baseline) - metrics.baseline
+        ink.push({ left: x + (metrics.inkLeft ?? 0), right: x + (metrics.inkRight ?? metrics.w),
+          top, bottom: top + (metrics.inkBottom ?? metrics.h) })
+      }
+      blocks.push({ height: row.height, svg: '', ink: shifted(ink, -row.top) })
+      continue
+    }
     let rowSvg = ''
     for (const item of row.items) {
       if (item.framed) rowSvg += `<g data-m3n-order-index="${orderIndex++}">`

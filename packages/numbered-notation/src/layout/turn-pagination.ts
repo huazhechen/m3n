@@ -56,6 +56,30 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
   }
   type Path = { cost: number; starts: number[] }
   let winner: (Path & { gap: number }) | undefined
+  if (pages === 2) {
+    // A cut determines both spans. Visit cuts in the same order as the DP
+    // (limiting gap insertion order, then last-page span order).
+    const prefixes = new Map(layers[0]!.map(span => [span.end, span]))
+    const byGap = new Map<number, Span[]>()
+    for (const suffix of layers[1]!) {
+      const prefix = prefixes.get(suffix.first)
+      if (!prefix) continue
+      const gap = Math.min(prefix.limit, suffix.limit)
+      const group = byGap.get(gap)
+      if (group) group.push(suffix)
+      else byGap.set(gap, [suffix])
+    }
+    for (const gap of gaps) {
+      const unit = links > 0 ? scoreVerticalCost(gap, vertical) / links : 0
+      for (const suffix of byGap.get(gap) ?? []) {
+        const prefix = prefixes.get(suffix.first)!
+        const cost = scoreBottomWhitespace([bottom(0, prefix.end, gap)], height, margin) + unit * prefix.links
+          + scoreBottomWhitespace([bottom(suffix.first, count, gap)], height, margin) + suffix.turn + unit * suffix.links
+        if (cost < (winner?.cost ?? Infinity)) winner = { cost, starts: [0, suffix.first], gap }
+      }
+    }
+    return winner
+  }
   for (const gap of gaps) {
     const verticalUnit = links > 0 ? scoreVerticalCost(gap, vertical) / links : 0
     let paths = new Map<number, Path>([[0, { cost: 0, starts: [] }]])

@@ -386,7 +386,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   recordPart('headerGeometryMs', headerStarted)
   const headerHeight = header.height
   const headerAtGap = (gap: number) => nativeHeaderGeometry(headerDocument, options.width, margin, measurer,
-    nativeHeaderGap(gap), options, headerPreparation, preparation.commonHeader)
+    nativeHeaderGap(gap), options, headerPreparation, preparation.commonHeader, measurement)
   let resolvedHeaderGap: number | undefined
   let resolvedHeader: ReturnType<typeof nativeHeaderGeometry>
   const resolvedHeaderAt = (gap: number) => {
@@ -493,13 +493,16 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const { search } = context
     const plans = options.lineDensityTarget === undefined ? [linePlan.ends]
       : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost,
-        options.paged ? fragments : undefined)
+        options.paged ? fragments : undefined, options.paged ? search.maximumRows(options.width,
+          Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin, scoreVerticalSpacing().minimum) : undefined)
     const originalCount = plans.length
     let proof: ReturnType<typeof singlePageProof> | undefined
     if (options.paged && options.lineDensityTarget !== undefined && supplied.neighboringRows !== false) {
+      const lyrics = projection.glyphs.some(glyph => glyph.lyrics.size)
       const page = {
         available: original.singlePageHeight!, headerRows: original.headerRows, budget: search.neighborBudget(options.width),
-        instrumentalSpacing: projection.glyphs.some(glyph => glyph.lyrics.size) ? undefined : scoreVerticalSpacing(),
+        instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
+        lyricSpacing: lyrics ? scoreVerticalSpacing() : undefined,
         sectionEnd: (end: number) => end === fragments.length || startsNativeSection(fragments[end]!, fragments[end - 1]),
         gap: scoreVerticalSpacing().minimum,
         row(start: number, end: number) {
@@ -697,6 +700,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // All proposals share canonical fragment geometry. Keep each proof and
   // its optional stopping ceiling local to one partition.
   const maxLyricLayers = projection.glyphs.reduce((max, glyph) => Math.max(max, glyph.lyrics.size), 0)
+  // Full-width proof rows belong to this canonical fragment sequence.
+  // Check the numeric interval before slicing measures or deriving arc insets.
+  const intervals = new Map<number, ScorePageBlock>()
+  let descriptions = 0
+  for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
   const pageProofFor = (ends: number[], horizontalCost: number, placed = false): NativeGapTrial['fixedPageFloor'] => {
     const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
     return (pageCeiling, maximumCost) => {
@@ -719,9 +727,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       }
       // Strong one-sided proofs are optional. Sparse descriptions rarely
       // strengthen enough row adjacencies to repay their preparation cost.
-      let descriptions = 0
-      if (ends.length >= 8) for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
-      const descriptionsProof = descriptions >= 8
+      const descriptionsProof = ends.length >= 8 && descriptions >= 8
       const directional = descriptionsProof || maxLyricLayers > 0
       const tupletsByFirst = descriptionsProof ? tupletIndex() : undefined
       let start = 0
@@ -730,18 +736,30 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         let saved: ScorePageBlock | undefined
         return () => {
           if (saved) return saved
+          const interval = (first * (plannedFragments.length + 1) + end) * 2 + Number(descriptionsProof)
+          if (!placed) {
+            const cached = intervals.get(interval)
+            if (cached) {
+              if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
+              return saved = cached
+            }
+          }
           const members = plannedFragments.slice(first, end)
           // Only a section ending may be shortened. Other rows have their
           // exact full frame before we know anything about the preceding rows.
-          if (!placed && (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1))))
-            return saved = fixedCoreLowerBound(first, end)
-          const x = margin + arcLeading(members)
-          const width = placed ? systems[index]!.targetWidth! : available - arcLeading(members)
+          if (!placed && (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1)))) {
+            saved = fixedCoreLowerBound(first, end)
+            intervals.set(interval, saved)
+            return saved
+          }
+          const leading = arcLeading(members), x = margin + leading
+          const width = placed ? systems[index]!.targetWidth! : available - leading
           const key = members.every(measure => !measure.continuation && measure.lastFragment)
             ? `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}` : undefined
           if (key !== undefined) {
             const cached = widthCache.fixedRowBounds.get(key)
             if (cached) {
+              if (!placed) intervals.set(interval, cached)
               if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
               return saved = cached
             }
@@ -750,13 +768,14 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
             const floor = fixedCoreLowerBound(first, end)
             saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
           } else saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
+          if (!placed) intervals.set(interval, saved)
           if (key !== undefined) widthCache.fixedRowBounds.set(key, saved)
           return saved
         }
       })
       const sources = [...header.blocks, ...blocks]
       const context = {
-        pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
+        immutableBlocks: true, pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
         gap: options.coreGap ?? scoreVerticalSpacing().minimum,
         vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap), headerGap: nativeHeaderGap(), pageCeiling,
       }

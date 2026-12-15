@@ -100,3 +100,29 @@ it('keeps exactly the affordable exhaustive neighbors on a tall graph', () => {
   expect(expected.length).toBeLessThan(all.length)
   expect(singlePageNeighbors(graph, plans, { ...page, budget })).toEqual(expected)
 })
+
+it('charges only resolved music links at their own lyric coverage', () => {
+  const row = () => ({ height: 10, core: { top: 0, bottom: 10 },
+    ink: [{ left: 0, right: 1, top: 0, bottom: 10 }] })
+  const proof = singlePageProof(3, { available: 66.1, gap: 12, row,
+    lyricSpacing: { minimum: 12, comfortable: 24, maximum: 36 } })
+  const ends = [1, 2, 3]
+  proof.resolve(ends, 0, { ...row(), resolvedInk: true, lyricLayers: 1 })
+  expect(proof.fits(ends, 1, 1)).toBe(true)
+  proof.resolve(ends, 1, { ...row(), resolvedInk: true, lyricLayers: 0 })
+  expect(proof.fits(ends, 1, 1)).toBe(false)
+  expect(proof.fits(ends, 1, Infinity)).toBe(true)
+})
+
+it('keeps every affordable row count including exact page-edge fits', () => {
+  const graph = Array.from({ length: 12 }, (_, start) =>
+    Array.from({ length: Math.min(4, 12 - start) }, (_, i) => ({ end: start + i + 1, density: .2 * (i + 1) })))
+  const search = prepareScoreRowSearch(graph.length, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    () => ({ gaps: [16], density: .8 }))
+  const limit = withScoreWidthCandidatePolicy({ widthBound: { width: 540, quality: .8 } }, () =>
+    search.maximumRows(540, 46 - 5e-7, 2, 10))
+  expect(limit).toBe(4)
+  const all = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost)
+  const limited = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost, undefined, limit)
+  expect(limited).toEqual(all.filter(plan => plan.length <= limit))
+})

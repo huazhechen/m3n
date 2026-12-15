@@ -20,6 +20,8 @@ describe('header text blocks in the native implementation', () => {
                 for (const gap of [12, 12.0000001, 17.123456789, 24, 36, 63.9999999]) {
                     const header = nativeHeaderGeometry(document, width, 32, measurer, gap, { minimumNoteGap }, preparation);
                     expect(header).toEqual(nativeHeaderGeometry(document, width, 32, measurer, gap, { minimumNoteGap }));
+                    const numeric = nativeHeaderGeometry(document, width, 32, measurer, gap, { minimumNoteGap }, preparation, undefined, true);
+                    expect(numeric.blocks.map(block => block.ink)).toEqual(header.blocks.map(block => block.ink));
                     for (const block of header.blocks) expect(block.ink).toEqual(nativeSvgPieces(block.svg, measurer));
                 }
             }

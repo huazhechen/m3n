@@ -12,7 +12,7 @@ const indexedClassSet = new Set(indexedClasses)
  * up after anchoring to local music, a lower attachment only farther down.
  * Keep separate channels: its opposite edge is not a valid constraint.
  * This does not replace or approximate any geometry used by exact layout. */
-export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, width: number, sectionHeadings: Set<string>, attachmentGap: number, rulesOnly = false, fixedMusic?: Ink[], geometry = new SvgGeometry(node, measureText, true)): ScorePageBlock & { invariantHeightLowerBound: number } {
+export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, width: number, sectionHeadings: Set<string>, attachmentGap: number, rulesOnly = false, fixedMusic?: Ink[], geometry = new SvgGeometry(node, measureText, true), numeric?: { rules: Ink[]; verses: Map<number, Ink[]> }): ScorePageBlock & { invariantHeightLowerBound: number } {
   const scale = STAFF_SCALE, style = scoreLayoutConfig.staff
   // Index the small proof subset once. Keep each category and the combined
   // attachment list in tree order, including nodes with multiple classes.
@@ -36,7 +36,7 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   const firstMeasure = nodes(node).find(n => hasClass(n, 'measure'))
   const inlineHeading = sectionHeadings.has(firstMeasure?.attributes.id ?? '') ? undefined : byClass('reh')[0]
   const inset = inlineHeading ? staffInlineHeadingInset(inlineHeading, geometry) : 0
-  const rules = byClass('staff-line').flatMap(rule => geometry.pieces(rule))
+  const rules = numeric?.rules ?? byClass('staff-line').flatMap(rule => geometry.pieces(rule))
   // Deferred music painting can supply its exact prepared heads and stems
   // before the remaining beam and relation primitives are available.
   const music = fixedMusic ?? (rulesOnly ? rules : geometry.withoutClasses(node, omitted))
@@ -70,9 +70,9 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   // horizontal spans and row heights do not depend on beam directions. An
   // invariant music subset therefore gives a lower baseline for every row.
   // Only bottoms are constraints: exact music may move the lyrics down.
-  if (byClass('verse').length && !staves.some(staff => staff.attributes['data-staff'] === 'bass')
+  if (numeric || byClass('verse').length && !staves.some(staff => staff.attributes['data-staff'] === 'bass')
     && nodes(node).filter(n => hasClass(n, 'measure')).every(m => nodes(m).filter(n => hasClass(n, 'staff')).length <= 1)) {
-    const rows = new Map<number, Ink[]>()
+    const rows = numeric?.verses ?? new Map<number, Ink[]>()
     for (const staff of staves) for (const verse of findAll(staff, n => hasClass(n, 'verse') && n.children.length > 0)) {
       if (!textContent(verse).replace(/[\s\u200B\u2800]/g, '')) continue
       const row = Number(/-v(\d+)/.exec(verse.attributes.id ?? '')?.[1] ?? 1)

@@ -3,6 +3,7 @@ import { STAFF_SCALE } from './staff-measure-preparation.js'
 import { staffLineInk } from './staff-glyph-primitive.js'
 import { staffGlyphMetrics } from './staff-music-font.js'
 import { staffMinimumUnpositionedStem } from './staff-engine.js'
+import { staffLyricDrawing } from './staff-lyric-drawing.js'
 import { staffMusicCentre } from './staff-row-pagination.js'
 import type { StaffMeasure } from './staff-document.js'
 import type { StaffMeasurementTask } from './staff-measurement-task.js'
@@ -67,6 +68,34 @@ export function staffMeasureLowerEnvelope(measurements: StaffMeasurementTask, it
       // contributes only its top.
     }
   })
+  // A visible verse clears at least the last staff rule, even in a
+  // shortened ending. Its height is independent of the horizontal origin.
+  if (!projected.hasBass) {
+    const verses = new Map<number, { top: number; bottom: number }>()
+    for (const entry of prepared.entries[0]!) for (let i = 0; i < entry.notes.length; i++) {
+      const child = entry.item.children?.[i] ?? entry.item
+      for (const lyric of child.lyrics) {
+        if (lyric.kind === 'placeholder') continue
+        const value = lyric.kind === 'extender' ? '_' : lyric.text.replaceAll('~', ' ')
+        if (!value.replace(/[\s\u200B\u2800]/g, '')) continue
+        const drawing = staffLyricDrawing(value, 0, 0, Boolean(lyric.underlined && lyric.kind === 'text'),
+          measure, measurements.preparation.lyricTexts)
+        for (const piece of drawing.numericInk!) {
+          if (piece.left >= -1e-7 || piece.right <= 1e-7) continue
+          const row = verses.get(lyric.verseIndex)
+          if (!row) verses.set(lyric.verseIndex, { top: piece.top, bottom: piece.bottom })
+          else { row.top = Math.min(row.top, piece.top); row.bottom = Math.max(row.bottom, piece.bottom) }
+        }
+      }
+    }
+    let edge = core.bottom, gap = scoreLayoutConfig.staff.musicLyricGap
+    for (const row of verses.values()) {
+      edge += gap + (row.bottom - row.top) * STAFF_SCALE
+      gap = scoreLayoutConfig.staff.lyricGap
+    }
+    bottom = Math.max(bottom, edge - 1e-7)
+    musicBottom = Math.max(musicBottom, edge - 1e-7)
+  }
   saved = scoreHeightEnvelope({ height: bottom, core, ink: [{ left: 0, right: 1, top, bottom }] }, staffMusicCentre,
     [item.melody, item.bass].some(lane => lane.some(event => [event, ...(event.children ?? [])].some(child => child.lyrics.some(lyric => lyric.text.trim())))))
   if (!projected.hasBass) for (const entry of prepared.entries[0]!) {

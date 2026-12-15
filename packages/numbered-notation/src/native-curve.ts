@@ -115,10 +115,18 @@ export function prepareNativeArc(commands: readonly NativeArcCommand[]) {
   return {extrema, slice(x:number,slopes=false): Slice | undefined {
     const saved = cache.get(x)
     if (saved && (!slopes || saved.full)) return slopes?saved.full:saved.plain
-    const values: {y:number;slope:number}[] = []
+    // Plain slices need only extrema. Retain individual ordinates only
+    // when the caller needs the tangents at coincident boundary points.
+    const values: {y:number;slope:number}[] | undefined = slopes ? [] : undefined
+    let top = Infinity, bottom = -Infinity
     for (const edge of edges) {
       if (x<edge.left || x>edge.right) continue
-      if (edge.vertical) { values.push({y:edge.start.y,slope:0},{y:edge.end.y,slope:0}); continue }
+      if (edge.vertical) {
+        values?.push({y:edge.start.y,slope:0},{y:edge.end.y,slope:0})
+        top = Math.min(top, edge.start.y, edge.end.y)
+        bottom = Math.max(bottom, edge.start.y, edge.end.y)
+        continue
+      }
       let t: number
       if (x===edge.start.x) t=0
       else if (x===edge.end.x) t=1
@@ -172,11 +180,12 @@ export function prepareNativeArc(commands: readonly NativeArcCommand[]) {
         const dy=edge.derivatives.length===1?edge.derivatives[0]!.y:curveCoordinate(edge.derivatives,t,'y')
         slope=dy/dx
       }
-      values.push({y:curveCoordinate(edge.points,t,'y'),slope})
+      const y = curveCoordinate(edge.points,t,'y')
+      top = Math.min(top, y); bottom = Math.max(bottom, y)
+      values?.push({y,slope})
     }
-    if (!values.length) { if(cache.size<512)cache.set(x,{}); return undefined }
-    const top=Math.min(...values.map(value=>value.y)),bottom=Math.max(...values.map(value=>value.y))
-    if(!slopes) {
+    if (top > bottom) { if(cache.size<512)cache.set(x,{}); return undefined }
+    if(!values) {
       const plain=Object.freeze({top,bottom,topSlope:0,bottomSlope:0})
       if(cache.size<512)cache.set(x,{plain})
       return plain
@@ -206,16 +215,14 @@ export function nativeArcInkLift(commands: readonly NativeArcCommand[], left: nu
     for (const y of ys) { bottomBound = Math.max(bottomBound, y); magnitude = Math.max(magnitude, Math.abs(y)) }
   }
   const below = bottomBound - initial + magnitude * Number.EPSILON * 32
-  const obstacles = pieces.flatMap(piece => {
-    if (piece.top + 1e-7 >= below) return []
+  const obstacles: { piece: NativeInk; top: number; bottom: number }[] = []
+  for (const piece of pieces) {
+    if (piece.top + 1e-7 >= below) continue
     const a = Math.max(left, piece.left), b = Math.min(right, piece.right)
-    if (b - a < 1e-8) return []
-    const edges = [a, b, ...slicer.extrema.filter(x => x > a && x < b)].flatMap(x => {
-      const slice = slicer.slice(x)
-      return slice ? [slice] : []
-    })
-    return edges.length ? [{ piece, top: Math.min(...edges.map(e => e.top)), bottom: Math.max(...edges.map(e => e.bottom)) }] : []
-  })
+    if (b - a < 1e-8) continue
+    const range = sliceRange(slicer, a, b)
+    if (range) obstacles.push({ piece, ...range })
+  }
   let lift = initial
   for (let pass = 0; pass < obstacles.length; pass++) {
     const previous = lift
@@ -235,11 +242,18 @@ export function nativeRibbonRange(ribbon: NativeRibbon, left: number, right: num
   const a = Math.max(left, ribbon.left), b = Math.min(right, ribbon.right)
   if (a > b) return undefined
   const slicer = ribbon.slicer ?? prepareNativeArc(ribbon.commands)
-  const slices = [a, b, ...slicer.extrema.filter(x => x > a && x < b)]
-    .flatMap(x => { const slice = slicer.slice(x); return slice ? [slice] : [] })
-  if (!slices.length) return undefined
-  return { top: Math.min(...slices.map(slice => slice.top)),
-    bottom: Math.max(...slices.map(slice => slice.bottom)) }
+  return sliceRange(slicer, a, b)
+}
+
+function sliceRange(slicer: ReturnType<typeof prepareNativeArc>, a: number, b: number) {
+  const left = slicer.slice(a), right = slicer.slice(b)
+  let top = Math.min(left?.top ?? Infinity, right?.top ?? Infinity)
+  let bottom = Math.max(left?.bottom ?? -Infinity, right?.bottom ?? -Infinity)
+  for (const x of slicer.extrema) if (x > a && x < b) {
+    const slice = slicer.slice(x)
+    if (slice) { top = Math.min(top, slice.top); bottom = Math.max(bottom, slice.bottom) }
+  }
+  return top > bottom ? undefined : { top, bottom }
 }
 
 /** Bound the maximum difference between the real facing edges. Each interval

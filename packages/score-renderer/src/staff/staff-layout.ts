@@ -87,15 +87,15 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
   const layouts = new Map<number, Layout>()
   const cache = new Map<boolean, { coreGap?: number; markup: string[] }>()
   let maxLyricLayers = 0, proofLyricCount = 0, proofTextCount = 0
-  const denseLyrics = projected.measures.some(member => member.melody.some(entry => {
+  for (const member of projected.measures) for (const entry of member.melody) {
     if (entry.event.text) proofTextCount++
     for (const child of entry.children ?? [entry]) {
       maxLyricLayers = Math.max(maxLyricLayers, child.lyrics.length)
       for (const lyric of child.lyrics)
         if (lyric.kind !== 'placeholder') proofLyricCount++
     }
-    return proofLyricCount >= 8
-  }))
+  }
+  const denseLyrics = proofLyricCount >= 8
   // Sparse instructions across a long instrumental score are not a dense verse.
   const denseAttachments = denseLyrics || proofTextCount >= Math.max(8, projected.measures.length / 2)
   const pendingLayouts = new Map<number, ReturnType<typeof prepareLayout>>()
@@ -183,9 +183,12 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
       })
       searches.set(graphKey, search)
+      const envelope = planningPaged && members.length ? lowerEnvelopeFor(members[0]!) : undefined
+      const minimumCore = envelope ? envelope.coreAbove + envelope.coreBelow : 0
       const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
         scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost,
-        planningPaged ? members : undefined)
+        planningPaged ? members : undefined, planningPaged ? search.maximumRows(candidateWidth,
+          height - 2 * scoreLayoutConfig.staff.pageInset, minimumGap, minimumCore) : undefined)
       if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const layoutSpacing = tightTier
       const rowCache = new Map<string, StaffSystem>()
@@ -263,19 +266,20 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       // Cache only width-independent envelopes for possible endings. Their
       // real target depends on all preceding lines in this section.
       const bounds = new Map<number, ReturnType<typeof coarseBlock>>()
+      const boundAt = (start: number, end: number) => {
+        const key = start * (members.length + 1) + end
+        let block = bounds.get(key)
+        if (!block) {
+          const line = graph.makeLines([end], false, start, false)[0]!
+          block = coarseBlock(line, end === members.length || Boolean(members[end]?.section))
+          bounds.set(key, block)
+        }
+        return block
+      }
       const coarsePageFloor = (ends: number[], pageCeiling?: number) => {
-        const blocks = ends.map((end, index) => () => {
-          const start = ends[index - 1] ?? 0, key = start * (members.length + 1) + end
-          let block = bounds.get(key)
-          if (!block) {
-            const line = graph.makeLines([end], false, start, false)[0]!
-            block = coarseBlock(line, end === members.length || Boolean(members[end]?.section))
-            bounds.set(key, block)
-          }
-          return block
-        })
+        const blocks = ends.map((end, index) => () => boundAt(ends[index - 1] ?? 0, end))
         return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
-          pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
+          pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, immutableBlocks: true, directional: true,
         })
       }
       // The same full-width interval participates in both the neighborhood
@@ -293,30 +297,28 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         available, gap: minimumGap, fullWidthHeaderGap: headerGap,
         sectionEnd: end => end === members.length || Boolean(members[end]?.section),
         instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
+        lyricSpacing: !projected.hasBass && maxLyricLayers ? vertical : undefined,
+        headerRows: 1,
         row(start, end) {
           const line = graph.makeLines([end], false, start, false)[0]!
           // A section tail can shorten differently under each partition.
           if (end === members.length || members[end]?.section) return coarseBlock(line, true)
+          if (!projected.hasBass && denseLyrics) {
+            try {
+              const bound = lyricBound(line, start, end)
+              if (bound) return bound
+            } catch { signal?.throwIfAborted() } // Fall back to the unpositioned envelope.
+          }
+          if (!projected.hasBass && !denseAttachments) return prepareRow(start, end, line).lowerBound
           return staffRowBlock(rowFor(start, end, line), start, minimumGap)
         },
       })
       positionedProofs.set(graphKey, positionedProof)
       if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && members.length) {
-        const envelope = lowerEnvelopeFor(members[0]!)
         const neighbors = singlePageNeighbors(planningGraph.candidates, proposals, {
           budget: search.neighborBudget(candidateWidth),
-          available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore: envelope.coreAbove + envelope.coreBelow,
-          row(start, end) {
-            const line = graph.makeLines([end], false, start, false)[0]!
-            const ending = end === members.length || Boolean(members[end]?.section)
-            if (!ending && !projected.hasBass && denseLyrics) {
-              try {
-                const bound = lyricBound(line, start, end)
-                if (bound) return bound
-              } catch { signal?.throwIfAborted() } // Fall back to the unpositioned envelope.
-            }
-            return coarseBlock(line, ending)
-          },
+          available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore,
+          row: boundAt,
         })
         for (const plan of neighbors) proposals.push(plan)
       }
@@ -339,12 +341,12 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       })
       if (singlePage) ceiling = Math.min(1, ceiling ?? 1)
       if (ceiling === 0) return []
+      if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return []
       if (singlePage) {
         const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
           incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + fontSizeCost : Infinity, reorderedTrials)
         if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return []
       }
-      if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return []
       const preparedLines = graph.makeLines(chosenEnds)
       const partition = [String(geometryGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
       const saved = partitions.get(partition)
@@ -363,7 +365,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...lines.map((line, i) => () =>
               lyricBound(line, ends[i - 1] ?? 0, ends[i]!) ?? coarseBlock(line))], {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              directional: true, pageCeiling: ceiling,
+              immutableBlocks: true, directional: true, pageCeiling: ceiling,
             })
             if (pages > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
           } catch { signal?.throwIfAborted() }
@@ -378,14 +380,14 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             const coarseSources = [staffHeaderBlock(header), ...lines.map(line => () => coarseBlock(line))]
             const floor = scoreCorePageLowerBound(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              pageCeiling: ceiling, directional: true,
+              pageCeiling: ceiling, immutableBlocks: true, directional: true,
             })
             if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
             const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
               incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + horizontal.fontSizeCost : Infinity, reorderedTrials)
             if (!scoreCorePageCostCanWin(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
+              immutableBlocks: true, directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
               horizontalCost: horizontal.totalCost, maximumCost, maxLyricLayers,
             })) return { ends, pages: Infinity, verticalCost: Infinity }
             let start = 0
@@ -398,7 +400,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
               // semantic proof. Enforce both without mixing their x domains.
               additionalBounds: coarseSources,
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
+              immutableBlocks: true, directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
               horizontalCost: horizontal.totalCost, maximumCost, maxLyricLayers,
             })) return { ends, pages: Infinity, verticalCost: Infinity }
           } catch {
@@ -412,7 +414,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           const first = start; start = end
           return () => {
             const block = staffRowBlock(rowFor(first, end, lines[index]!), index, minimumGap)
-            if (singlePage && (end === members.length || members[end]?.section)) positionedProof.resolve(ends, index, block)
+            if (planningPaged) positionedProof.resolve(ends, index, block)
             return block
           }
         })]

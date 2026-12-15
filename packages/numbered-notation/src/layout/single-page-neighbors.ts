@@ -1,4 +1,5 @@
 import { scoreHeaderGap, scoreVerticalGapForBudget, type ScoreVerticalSpacing } from './policy.js'
+import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scorePageCollision, scorePageDistance } from './page-collision.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -10,6 +11,7 @@ type SinglePageBounds = {
   available: number; gap: number; row: (start: number, end: number) => ScorePageBlock
   headerRows?: number
   instrumentalSpacing?: ScoreVerticalSpacing
+  lyricSpacing?: ScoreVerticalSpacing
   sectionEnd?: (end: number) => boolean
   minimumCore?: number
   budget?: ReturnType<ReturnType<typeof prepareScoreRowSearch>['neighborBudget']>
@@ -22,7 +24,7 @@ type SinglePageBounds = {
 export function singlePageProof(size: number, page: SinglePageBounds) {
   // Match pagination tolerance and allow for suffix addition order.
   const limit = page.available + 1e-6 + 256 * Number.EPSILON * size * Math.max(1, page.available)
-  const rows = new Map<number, ReturnType<typeof prepare>>()
+  const rows: Row[][] = Array.from({ length: size }, () => [])
   function prepare(end: number, block: ScorePageBlock) {
     const geometry = block.lowerBoundGeometry
     const top = geometry?.top ?? Math.min(...(block.ink ?? []).map(p => p.top))
@@ -32,15 +34,24 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     const sorted = (ink: readonly ScoreInk[]) => [...ink].sort((a, b) => a.left - b.left)
     const resolved = block.resolvedInk ? sorted(block.ink ?? []) : []
     const core = block.core ?? { top, bottom }
-    return { end, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom, core, space: geometry?.coordinateSpace,
+    return { end, layers: block.resolvedInk ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom, core, space: geometry?.coordinateSpace,
       above: geometry ? sorted(geometry.topInk) : resolved, below: geometry ? sorted(geometry.bottomInk) : resolved,
       distances: new WeakMap<object, ReturnType<typeof scorePageCollision>>() }
   }
   type Row = ReturnType<typeof prepare>
+  // Count feasibility only needs the core. Leave expensive directional
+  // geometry suspended until an actual adjacent pair needs it.
+  const pending: ScorePageBlock[][] = Array.from({ length: size }, () => [])
+  const extent = (start: number, end: number) => {
+    const index = end - start
+    const row = rows[start]![index]
+    if (row) return row.core.bottom - row.core.top
+    const block = pending[start]![index] ??= page.row(start, end)
+    return block.core ? block.core.bottom - block.core.top : 0
+  }
   const at = (start: number, end: number) => {
-    const key = start * (size + 1) + end
-    let row = rows.get(key)
-    if (!row) { row = prepare(end, page.row(start, end)); rows.set(key, row) }
+    let row = rows[start]![end - start]
+    if (!row) { row = prepare(end, pending[start]![end - start] ?? page.row(start, end)); rows[start]![end - start] = row }
     return row
   }
   function distance(upper: Row, lower: Row, gap = page.gap) {
@@ -60,7 +71,9 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   function tailKey(ends: readonly number[], index: number) {
     let first = index
     while (first && !sectionEnds![ends[first - 1]!]) first--
-    return [ends[first - 1] ?? 0, ...ends.slice(first, index + 1)].join(',')
+    let key = String(ends[first - 1] ?? 0)
+    for (; first <= index; first++) key += ',' + ends[first]
+    return key
   }
   function fits(ends: readonly number[], horizontal = 0, maximum = Infinity) {
     // With no lyrics every music gap follows the same fitted parameter.
@@ -72,13 +85,32 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       const needed = scoreVerticalGapForBudget(Math.max(0, maximum - horizontal + tolerance), page.instrumentalSpacing)
       gap = Math.max(gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
     }
+    // With lyrics, only count links whose exact coverage is known. The
+    // unresolved links contribute zero loss and need only minimum clearance.
+    const spacing = page.lyricSpacing
+    if (spacing && ends.length > 1 && Number.isFinite(maximum)) {
+      let sum = 0
+      for (let i = 0; i < ends.length - 1; i++) {
+        const end = ends[i]!, start = ends[i - 1] ?? 0
+        const layers = sectionEnds?.[end] ? tails.get(tailKey(ends, i))?.layers : rows[start]![end - start]?.layers
+        if (layers !== undefined) sum += 1 / (1 + layers) ** 2
+      }
+      if (sum) {
+        const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(maximum), Math.abs(horizontal))
+        const needed = scoreVerticalGapForBudget(Math.max(0, maximum - horizontal + tolerance) / (sum / (ends.length - 1)), spacing)
+        gap = Math.max(gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
+      }
+    }
     const capacity = limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
     let previous: Row | undefined, baseline = 0
     for (let i = 0; i < ends.length; i++) {
       const end = ends[i]!
       const tail = sectionEnds?.[end] ? tails.get(tailKey(ends, i)) : undefined
       const row: Row = tail ?? at(previous?.end ?? 0, end)
-      baseline = previous ? baseline + distance(previous, row, gap) : row.first
+      const local = spacing && previous
+        ? previous.layers === undefined ? page.gap : scoreLyricRowGap(gap, spacing, previous.layers)
+        : gap
+      baseline = previous ? baseline + distance(previous, row, local) : row.first
       if (baseline + row.bottom > capacity) return false
       previous = row
     }
@@ -93,10 +125,9 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       if (!tails.has(key)) tails.set(key, prepare(end, block))
       return
     }
-    const key = start * (size + 1) + end
-    if (!rows.get(key)?.resolved) rows.set(key, prepare(end, block))
+    if (!rows[start]![end - start]?.resolved) rows[start]![end - start] = prepare(end, block)
   }
-  return { at, distance, limit, fits, resolve }
+  return { at, distance, limit, fits, resolve, extent }
 }
 
 /** Relax the neighborhood to the complete graph. If even its lowest
@@ -138,6 +169,7 @@ function possibleCounts(graph: Graph, page: SinglePageBounds, proof: ReturnType<
   if (eligible.length > 12 && maximum >= 14) {
     const n = graph.length
     const edges = graph.map((group, start) => group.map(({ end }) => {
+      if (start && end < n) return { end, height: proof.extent(start, end) + page.gap }
       const row = at(start, end)
       const extent = end === n ? row.bottom : row.core.bottom + page.gap
       return { end, height: extent + (start ? -row.core.top : row.first) }
@@ -177,26 +209,12 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     maximum = Math.max(maximum, plan.length)
   }
   const possible = possibleCounts(graph, page, proof, eligible, maximum)
-  // A shifted endpoint needs at most two unit moves. A suffix lower bound
-  // ignores their joint budget, so even an infeasible intermediate survives.
+  // Intermediate moves need not fit the page. Only reject a prefix if
+  // even its shortest legal completion would exceed the available height.
   for (const plan of eligible) {
     if (!possible[plan.length]) continue
     const canMove = (i: number, end: number) => legal(plan[i - 1] ?? 0, end) && legal(end, plan[i + 1]!)
     if (!plan.some((end, i) => i + 1 < plan.length && (canMove(i, end - 1) || canMove(i, end + 1)))) continue
-    const suffix = plan.map(() => new Map<Row, number>())
-    const remaining = (row: Row, i: number): number => {
-      if (i === plan.length) return row.bottom
-      const cached = suffix[i]!.get(row)
-      if (cached !== undefined) return cached
-      let least = Infinity
-      for (const edge of graph[row.end] ?? []) {
-        if (Math.abs(edge.end - plan[i]!) > (i + 1 === plan.length ? 0 : 2)) continue
-        const next = at(row.end, edge.end)
-        least = Math.min(least, distance(row, next) + remaining(next, i + 1))
-      }
-      suffix[i]!.set(row, least)
-      return least
-    }
     // Once both moves have been spent, the unchanged suffix is forced.
     // Evaluate its exact adjacent distances once per seed. Keep graph order
     // so ties are reduced in the same order as the complete traversal.
@@ -205,6 +223,29 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     tail[plan.length - 1] = original.at(-1)!.bottom
     for (let i = plan.length - 2; i >= 0; i--)
       tail[i] = distance(original[i]!, original[i + 1]!) + tail[i + 1]!
+    // Limit suffix relaxation to the remaining move count. A legal
+    // final partition may still pass through an infeasible intermediate.
+    const suffix = plan.map(() => new Map<Row, number>())
+    function remaining(row: Row, i: number, moves: number): number {
+      if (i === plan.length) return row.bottom
+      if (moves === 2) {
+        const next = at(row.end, plan[i]!)
+        if (i + 1 === plan.length) return distance(row, next) + next.bottom
+        return distance(row, next) + distance(next, original[i + 1]!) + tail[i + 1]!
+      }
+      const cached = suffix[i]!.get(row)
+      if (cached !== undefined) return cached
+      let least = Infinity
+      for (const edge of graph[row.end] ?? []) {
+        const delta = Math.abs(edge.end - plan[i]!)
+        if (delta + moves > 2 || (i + 1 === plan.length && delta)) continue
+        if (delta && (edge.density > 1 || delta + moves === 2 && !legal(edge.end, plan[i + 1]!))) continue
+        const next = at(row.end, edge.end)
+        least = Math.min(least, distance(row, next) + remaining(next, i + 1, moves + delta))
+      }
+      suffix[i]!.set(row, least)
+      return least
+    }
     const path = plan.slice()
     const emit = () => {
       const key = encode(path)
@@ -230,11 +271,12 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
           if (!step || !legal(end, plan[i + 1]!)) continue
           const next = at(end, plan[i + 1]!)
           const rest = i + 2 < plan.length ? distance(next, original[i + 2]!) + tail[i + 2]! : next.bottom
-          if (y + distance(row, next) + rest > limit) continue
+          const height = y + distance(row, next) + rest
+          if (height > limit) continue
           path[i] = end
           emit()
         } else {
-          if (y + remaining(row, i + 1) > limit) continue
+          if (used && y + remaining(row, i + 1, used) > limit) continue
           path[i] = end
           if (i + 1 < plan.length) visit(i + 1, row, y, used, step, sq, ex, ov)
           else if (used) emit()
