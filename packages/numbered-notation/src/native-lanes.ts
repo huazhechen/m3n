@@ -1,7 +1,7 @@
 import { isNativeMeasureNumber } from './native-system-labels.js'
 import type { NativeSystem } from './native-layout-model.js'
 import type { TextMeasurer } from './native-measure.js'
-import { nativeSvgPieces, type NativeInk } from './native-ink.js'
+import { nativeSvgPieces, unionNativeInk, type NativeInk } from './native-ink.js'
 import { NativeMusicPainter, nativeBeamLayout } from './native-music.js'
 import { placedNativeLyricPieces } from './native-lyrics.js'
 import { nativeBarPieces, nativeLaneBarPositions } from './native-bars.js'
@@ -11,13 +11,13 @@ import { nativeAnnotationPieces } from './native-annotations.js'
 import { nativeRibbonRange } from './native-curve.js'
 import { scoreVerticalSpacing } from './layout/policy.js'
 
-/** Final painted primitives in each lane's baseline coordinates. Keep separate
- * objects separate: a remote verse or the empty span between parentheses must
- * not become an obstacle across the whole system. */
+/** Keep music primitives separate, but reserve each visual lyric row as
+ * a rectangle even when some syllables are missing. */
 export function nativeLanePieces(system: NativeSystem, measurer: TextMeasurer, coreOnly = false, includeRelations = true): Map<string, NativeInk[]> {
   const painter = new NativeMusicPainter(measurer), result = new Map<string, NativeInk[]>()
   for (const lane of system.lanes) {
     const pieces: NativeInk[] = []
+    const lyricRows = new Map<number, NativeInk[]>()
     const add = (svg: string) => pieces.push(...nativeSvgPieces(svg, measurer).filter(ink => ink.right > ink.left && ink.bottom > ink.top))
     for (const [index, measure] of system.measures.entries()) {
       const members=[]
@@ -47,7 +47,11 @@ export function nativeLanePieces(system: NativeSystem, measurer: TextMeasurer, c
         for (const [row, baseline] of glyph.lyricBaselines ?? []) {
           const data = glyph.lyrics.get(row)
           if (data && (data.texts.some(text => text.replaceAll('\u200B', '').trim()) || data.annotation))for(const ink of placedNativeLyricPieces(glyph,row,baseline,measurer))
-            if(ink.right>ink.left && ink.bottom>ink.top)pieces.push(ink)
+            if (ink.right > ink.left && ink.bottom > ink.top) {
+              const tier = lyricRows.get(baseline)
+              if (tier) tier.push(ink)
+              else lyricRows.set(baseline, [ink])
+            }
         }
       }
       pieces.push(...beams.pieces)
@@ -67,6 +71,7 @@ export function nativeLanePieces(system: NativeSystem, measurer: TextMeasurer, c
     }
     if (!coreOnly) for (const decoration of system.decorationLayout ?? []) if (decoration.lane === lane.id && !isNativeMeasureNumber(decoration)) add(decoration.svg)
     if (includeRelations && !coreOnly && lane.id === 'melody') for (const volta of system.voltas ?? []) add(volta.svg)
+    for (const tier of lyricRows.values()) pieces.push(unionNativeInk(tier))
     result.set(lane.id, pieces)
   }
   return result

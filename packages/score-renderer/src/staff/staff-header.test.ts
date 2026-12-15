@@ -44,18 +44,20 @@ it('repositions shared header blocks with N, reusing text metrics and ignoring S
   } finally { scoreLayoutConfig.staff.space = previous }
 })
 
-it.each([12, 24, 36])('bottom-aligns the credit block to the centered group at gap %i', gap => {
-  const score = parseM3NDocument('{title="晨光"}{singer="甲"}{lyricist="乙"}{composer="丙"}\nN: 1 2 3 4 |')
-  const measure = textMeasurer()
-  const header = staffHeader(score, 640, measure)
-  const { node, height } = header.atRowGap(gap)
-  expect(header.heightAtGap(gap)).toBe(height)
-  const geometry = new SvgGeometry(node, measure)
-  const [, subtitle, first, last] = findAll(node, n => n.tagName === 'text').map(n => geometry.ink(n))
-  expect(last!.bottom).toBeCloseTo(subtitle!.bottom, 3)
-  expect(height).toBeCloseTo(last!.bottom, 3)
-  expect(last!.top - first!.bottom).toBeCloseTo(gap / 6, 3)
-  expect(first!.top).toBeGreaterThanOrEqual(0)
+it.each([12, 24, 36])('reserves the full title band above all credits at gap %i', gap => {
+  for (const singer of ['', '{singer="甲"}']) {
+    const score = parseM3NDocument('{title="晨光"}' + singer + '{lyricist="乙"}{composer="丙"}\nN: 1 2 3 4 |')
+    const measure = textMeasurer()
+    const header = staffHeader(score, 640, measure)
+    const { node, height } = header.atRowGap(gap)
+    expect(header.heightAtGap(gap)).toBe(height)
+    const geometry = new SvgGeometry(node, measure)
+    const title = geometry.ink(findAll(node, n => n.attributes['data-m3n-role'] === 'title')[0]!)
+    const [first, last] = findAll(node, n => n.attributes['text-anchor'] === 'end').map(n => geometry.ink(n))
+    expect(first!.top).toBeCloseTo(title.bottom, 3)
+    expect(height).toBeCloseTo(last!.bottom, 3)
+    expect(last!.top - first!.bottom).toBeCloseTo(gap / 6, 3)
+  }
 })
 
 it('moves the whole credit block clear of wrapped central text', () => {

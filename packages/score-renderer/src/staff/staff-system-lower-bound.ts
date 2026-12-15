@@ -81,17 +81,15 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
       pieces.push(...geometry.pieces(verse))
     }
     if (rows.size) {
-      const lyrics = [...rows.values()].flat()
+      const lyrics = [...rows.values()].map(pieces => union(pieces))
       const bottom = inkBottomAlongX(music, lyrics, attachmentGap / scale / 2, Math.max(...rules.map(piece => piece.bottom)))
       let baseline = Number.isFinite(bottom) ? bottom : union(music).bottom
       for (const [index, row] of [...rows.keys()].sort((a, b) => a - b).entries()) {
         const pieces = rows.get(row)!, bounds = union(pieces)
         const dy = baseline + (index === 0 ? style.musicLyricGap : style.lyricGap) / scale - bounds.top
-        for (const piece of pieces) {
-          const moved = moveInk(piece, 0, dy), bound = positioned(moved)
-          rawBottom = Math.max(rawBottom, moved.bottom * scale)
-          if (bound.right > bound.left) bottomInk.push(bound)
-        }
+        const moved = moveInk(bounds, 0, dy), bound = positioned(moved)
+        rawBottom = Math.max(rawBottom, moved.bottom * scale)
+        if (bound.right > bound.left) bottomInk.push(bound)
         baseline = bounds.bottom + dy
       }
     }

@@ -39,5 +39,5 @@ test('mobile PNG keeps text pixels and shared fonts in a continuous score', asyn
   expect(bytes.subarray(1, 4).toString()).toBe('PNG')
   await assertPngTextPixels(page, bytes, expectedText)
   await expect(page.locator('dialog[open]')).toHaveCount(0)
-  expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)/.test(url))).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
+  expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)/.test(url))).toEqual([expect.stringMatching(/NotoSansSC-Regular-.*\.woff2$/)])
 })

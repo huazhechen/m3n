@@ -21,7 +21,7 @@ test('work display fetches its own source and uses the shared face with fallback
   await expect(page.locator('.top-nav').getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
   await expect(page.locator('.score-paper svg').first()).toHaveAttribute('data-m3n-metrics', 'font-design')
-  expect(requests).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
+  expect(requests).toEqual([expect.stringMatching(/NotoSansSC-Regular-.*\.woff2$/)])
   expect(sources).toHaveLength(1)
   await page.goto('/works/font-scope/edit', { waitUntil: 'domcontentloaded' })
   await expect(page).toHaveURL('/works/font-scope')
@@ -42,7 +42,7 @@ test('reader prepares rendering and embedded fonts before a slow source package 
     await expect.poll(() => requests.some(url => /width-measurement-.*\.js$/.test(url)), { intervals: [20, 40, 80, 100] }).toBe(true)
     expect(requests.some(url => /staff-score-.*\.js$/.test(url))).toBe(false)
     await expect(page.locator('.score-paper svg')).toHaveCount(0)
-    expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)/.test(url))).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
+    expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)/.test(url))).toEqual([expect.stringMatching(/NotoSansSC-Regular-.*\.woff2$/)])
   } finally { release() }
   await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()

@@ -7,12 +7,12 @@ import { DefaultTextMeasurer } from './native-measure.js';
 const plain = '{title="谱头"}{4/4}\nN: 1 2 3 4 |||';
 const measure = new DefaultTextMeasurer();
 describe('measured header side arrangement in the native engine', () => {
-    it.each([320, 599, 600, 800, 1000])('shares the top when content fits at %s', width => {
+    it.each([320, 599, 600, 800, 1000])('aligns the credits to the bottom of the title when content fits at %s', width => {
         const one = plain.replace('{4/4}', '{composer="甲"}{4/4}');
         const many = plain.replace('{4/4}', '{lyricist="甲"}{composer="乙"}{4/4}');
         const native = [one, many].map(source => nativeHeaderGeometry(parseM3NDocument(source), width, 32, measure));
         expect(native[0]!.signaturesTop).toBeCloseTo(native[1]!.signaturesTop, 5);
-        expect(native[1]!.signaturesTop).toBeCloseTo(native[1]!.creditsTop, 5);
+        for (const header of native) expect(header.creditsTop).toBeCloseTo(header.titleBottom, 5);
     });
     it('clears only truly intersecting credit ink on wide pages', () => {
         const source = plain.replace('{4/4}', `{composer="甲${'很长的署名'.repeat(9)}"}{120qpm}{4/4}`);
@@ -55,7 +55,7 @@ describe('subtitle shares measured vertical space with the sides', () => {
         const native = nativeHeaderGeometry(parseM3NDocument(source), 1000, 32, measure);
         expect(native.subtitleTop).toBeCloseTo(native.titleBottom + 4, 4);
         expect(native.signaturesTop).toBeCloseTo(native.titleBottom + 8, 4);
-        expect(native.creditsTop).toBeCloseTo(native.signaturesTop, 4);
+        expect(native.creditsTop).toBeCloseTo(native.titleBottom, 4);
     });
 });
 it('keeps the configured ink clearance when the subtitle conflicts horizontally with left information', () => {

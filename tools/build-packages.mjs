@@ -26,7 +26,7 @@ if (!verifyTypes) for (const { source, out } of layouts) {
   rmSync(out, { recursive: true, force: true })
   // Copy the shared web font, hand-authored ESM and declarations before dependent packages compile.
   for (const file of readdirSync(source, { recursive: true })) {
-    if (basename(file) !== 'NotoSansSC-Medium.woff2' && !/\.(?:mjs|d\.mts)$/.test(file) && !(emitOnly && file.endsWith('.json'))) continue
+    if (basename(file) !== 'NotoSansSC-Regular.woff2' && !/\.(?:mjs|d\.mts)$/.test(file) && !(emitOnly && file.endsWith('.json'))) continue
     const target = join(out, file)
     mkdirSync(dirname(target), { recursive: true })
     cpSync(join(source, file), target)

@@ -21,7 +21,7 @@ export function sourceFiles() {
 export function rendererInputs() {
   const inputs = ['packages/notation/src', 'packages/numbered-notation/src', 'packages/score-renderer/src/staff'].flatMap(filesBelow)
     .filter(file => /\.(ts|mts|mjs|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
-  inputs.push('tools/fonts/NotoSansCJKsc-Medium.otf', 'tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py')
+  inputs.push('tools/fonts/NotoSansCJKsc-Regular.otf', 'tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
   inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts', 'src/lib/score-fonts.ts')
   return [...new Set(inputs)].sort()

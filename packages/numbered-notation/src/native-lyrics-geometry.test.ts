@@ -14,6 +14,16 @@ import { nativeSystemCore } from './native-core.js'
 
 const options = { width: 800, paged: false }
 const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 | {br} 5 6 7 1e |||\nL: 春天在哪里 | 就在这里呀')
+it('reserves the space between separated syllables on the same visual row', () => {
+  const score = layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||\nL: 春%%夏'), options)
+  const system = score.systems[0]!
+  const [first, , , last] = score.projection.glyphs
+  const baseline = first!.lyricBaselines!.get(0)!
+  const boxes = nativeLanePieces(system, score.measurer).get('melody')!
+  expect(boxes.some(box => box.left < first!.x && box.right > last!.x &&
+    box.top < baseline && box.bottom >= baseline - .001)).toBe(true)
+})
+
 it('reuses lyric preparation while preserving exact coordinate rounding', () => {
   const cached=new DefaultTextMeasurer(),fresh=new DefaultTextMeasurer()
   cacheNativeLyricHeights(cached,new WeakMap())

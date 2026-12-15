@@ -216,6 +216,7 @@ export function arrangeStaffSystem(
   }
   const staffsByMeasure = measures.map(m => nodes(m).filter(n => hasClass(n, 'staff')))
   const lanes = Math.max(0, ...staffsByMeasure.map(staffs => staffs.length))
+  const lyricRows = new Map<number, Ink[]>()
   let staffSpacing = 0
   for (let lane = 0; lane < lanes; lane++) {
     const staffs = staffsByMeasure.flatMap(staffs => staffs[lane] ?? [])
@@ -237,23 +238,22 @@ export function arrangeStaffSystem(
     }
     if (!rows.size) continue
     const music = staffs.flatMap(staff => geometry.withoutClasses(staff, ['verse']))
-    const lyricPieces: Ink[] = []
+    // Reserve the rectangle between the first and last syllable of each
+    // verse, including empty slots where a tuplet could otherwise intrude.
     const rowBounds = new Map<number, Ink>()
-    for (const [row, members] of rows) {
-      const pieces = members.flatMap(verse => geometry.pieces(verse))
-      rowBounds.set(row, union(pieces))
-      for (const piece of pieces) lyricPieces.push(piece)
-    }
-    // A clef tail or isolated low note outside the lyric columns must not
-    // lower the whole verse. Staff rules preserve the common reading baseline.
+    for (const [row, members] of rows)
+      rowBounds.set(row, union(members.flatMap(verse => geometry.pieces(verse))))
+    const placed: Ink[] = []
+    lyricRows.set(lane, placed)
     const rules = staffs.flatMap(staff => (staffRules.get(staff) ?? []).flatMap(rule => geometry.pieces(rule)))
-    const musicBottom = inkBottomAlongX(music, lyricPieces, gap / 2, Math.max(...rules.map(piece => piece.bottom)))
+    const musicBottom = inkBottomAlongX(music, [...rowBounds.values()], gap / 2, Math.max(...rules.map(piece => piece.bottom)))
     let bottom = Number.isFinite(musicBottom) ? musicBottom : union(music).bottom
     for (const [index, row] of [...rows.keys()].sort((a, b) => a - b).entries()) {
       const members = rows.get(row)!,
         bounds = rowBounds.get(row)!
       const dy = bottom + (index === 0 ? style.musicLyricGap : style.lyricGap) / scale - bounds.top
       members.forEach((v) => translate(v, 0, dy))
+      placed.push(moveInk(bounds, 0, dy))
       bottom = bounds.bottom + dy
     }
     if (lane + 1 < lanes) {
@@ -308,7 +308,10 @@ export function arrangeStaffSystem(
   // Endings and other attachments use the same music obstacles. Rows without
   // either need no intermediate collection; the final partition still runs.
   let endingObstacles: Ink[] | undefined
-  const musicObstacles = () => endingObstacles ??= geometry.withoutClasses(node, decorations.filter(name => name !== 'm3n-tuplet-label'))
+  const musicObstacles = () => endingObstacles ??= [
+    ...geometry.withoutClasses(node, decorations.filter(name => name !== 'm3n-tuplet-label')),
+    ...[...lyricRows.values()].flat(),
+  ]
   for (const row of endingRows) {
     const top = Math.min(...row.map(({ ink }) => ink.top))
     let right = Number.NEGATIVE_INFINITY
@@ -352,6 +355,7 @@ export function arrangeStaffSystem(
         ? geometry.withoutClasses(staffs[lane]!, decorations.filter(name => name !== 'm3n-tuplet-label')) : [])
       for (const slur of nodes(node).filter(n => hasClass(n, 'slur') && n.attributes['data-m3n-staff'] === String(lane)))
         pieces.push(...geometry.pieces(slur))
+      pieces.push(...(lyricRows.get(lane) ?? []))
       laneMusic.set(lane, pieces)
     }
     return pieces
@@ -453,10 +457,11 @@ export function arrangeStaffSystem(
     detach(node)
     node.children = [element('g', { transform: `translate(${inset} 0)` }, node.children), label]
   }
-  return finishStaffSystem(node, geometry, byClass, staffSpacing, deferPieces, attachmentGap)
+  return finishStaffSystem(node, geometry, byClass, staffSpacing, deferPieces, attachmentGap,
+    [...lyricRows.values()].flat().map(row => moveInk(row, inset, 0)))
 }
 function finishStaffSystem(node: XmlNode, geometry: SvgGeometry, byClass: (name: string) => XmlNode[],
-  staffSpacing: number, deferPieces: boolean, attachmentGap: number): StaffSystem {
+  staffSpacing: number, deferPieces: boolean, attachmentGap: number, lyricRows: Ink[] = []): StaffSystem {
   const scale = STAFF_SCALE
   // The stave itself is the stable core. Notes, lyrics and controls only
   // enlarge a particular row gap when their actual ink requires clearance.
@@ -470,6 +475,8 @@ function finishStaffSystem(node: XmlNode, geometry: SvgGeometry, byClass: (name:
     // The shared paginator already sees ordinary music ink. Only symbols
     // excluded from row spacing need the separate page-boundary channel.
     const pieces = partition.all, spacingPieces = partition.without, boundaryPieces = partition.boundary
+    for (const row of lyricRows)
+      spacingPieces.push({ left: row.left * scale, right: row.right * scale, top: row.top * scale, bottom: row.bottom * scale })
     const edgePieces = partition.selected.map(p => ({ ...p, gap: attachmentGap }))
     result.pieces = pieces; result.spacingPieces = spacingPieces; result.boundaryPieces = boundaryPieces; result.edgePieces = edgePieces
     result.ink = union(pieces)

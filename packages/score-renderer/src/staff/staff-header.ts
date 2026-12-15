@@ -83,8 +83,7 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
       }
       y += h
     }
-    // Align the two measured ink blocks, including wrapped lines. Slide the
-    // entire credit block down on conflict so its internal leading stays even.
+    // Reserve the full title band. Credits can share space with subtitles only.
     let depth = 0
     const rows = lines.map(line => {
       const metrics = cachedMeasure(line, style.credit, false, false, SCORE_TEXT_FONT)
@@ -93,8 +92,8 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
       depth = ink.bottom + h
       return { line, ink }
     })
-    let creditY = Math.max(0, Math.max(0, ...bounds.map(box => box.bottom)) - (rows.at(-1)?.ink.bottom ?? 0))
-    const conflicts = rows.flatMap(({ ink }) => bounds.filter(box => overlapsX(ink, box, 2 * h))
+    let creditY = titleBottom
+    const conflicts = rows.flatMap(({ ink }) => bounds.slice(titleLines.length).filter(box => overlapsX(ink, box, 2 * h))
       .map(box => ({ start: box.top - h - ink.bottom, end: box.bottom + h - ink.top })))
     for (const { start, end } of conflicts.sort((a, b) => a.start - b.start))
       if (creditY > start && creditY < end) creditY = end

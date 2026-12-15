@@ -19,8 +19,8 @@
       "types": "./dist/layout/quality.d.ts",
       "import": "./dist/layout/quality.js"
     },
-    "./NotoSansSC-Medium.woff2": {
-      "import": "./dist/font-assets/NotoSansSC-Medium.woff2"
+    "./NotoSansSC-Regular.woff2": {
+      "import": "./dist/font-assets/NotoSansSC-Regular.woff2"
     },
     "./fonts": {
       "types": "./dist/fonts.d.ts",

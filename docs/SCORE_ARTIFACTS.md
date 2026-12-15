@@ -24,9 +24,9 @@ npm run prepare:scores
 | --- | --- |
 | `BarlowSemiCondensed-Medium.ttf` | 共用西文和数字。 |
 | `Bravura.ttf` | 共用音乐字形。 |
-| `NotoSansSC-Medium.woff2` | 曲库、独立作品和示例共用的中文子集，独立加载。 |
+| `NotoSansSC-Regular.woff2` | 曲库、独立作品和示例共用的中文子集，独立加载。 |
 
-提交钩子使用仓库内的 `tools/fonts/NotoSansCJKsc-Medium.otf`（来源和许可见 `public/licenses/noto-sans/`）。生成器合并 `src/scores`、`src/works`、`src/examples` 下所有谱源、谱集标题和固定标签，排除西文及音乐字体已覆盖的字符。保留原始三次曲线，移除设备提示并展开 CFF 子程序。若内置谱源包含字体无法覆盖的字符，生成会报告缺字并停止。自编谱不参与子集生成。
+提交钩子使用仓库内的 `tools/fonts/NotoSansCJKsc-Regular.otf`（来源和许可见 `public/licenses/noto-sans/`）。生成器合并 `src/scores`、`src/works`、`src/examples` 下所有谱源、谱集标题和固定标签，排除西文及音乐字体已覆盖的字符。保留原始三次曲线，移除设备提示并展开 CFF 子程序。若内置谱源包含字体无法覆盖的字符，生成会报告缺字并停止。自编谱不参与子集生成。
 
 增删谱源时完整暂存输入，提交钩子会重新计算字符集并暂存字体、清单和摘要。可用 `node tools/verify-font-design-outlines.mjs` 对照 FontTools 与网页解析器的全部字形边界和进宽。
 

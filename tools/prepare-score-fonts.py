@@ -57,7 +57,7 @@ for name, code in symbol_codes.items():
 
 # One static face across the library, standalone works and examples. Keep
 # original cubic outlines, including exact extrema used by the layout engine.
-source = root / 'tools/fonts/NotoSansCJKsc-Medium.otf'
+source = root / 'tools/fonts/NotoSansCJKsc-Regular.otf'
 labels = '演唱作词作曲编曲音域：→演奏顺序：目录–'
 sources = sorted(path for scope in ('scores', 'works', 'examples')
                  for path in (root / 'src' / scope).rglob('*.m3n'))
@@ -79,11 +79,11 @@ with TTFont(source, recalcTimestamp=False) as face:
     sub.populate(unicodes=sorted(codes))
     sub.subset(face)
     face.flavor = 'woff2'
-    cjk_path = assets / 'NotoSansSC-Medium.woff2'
+    cjk_path = assets / 'NotoSansSC-Regular.woff2'
     face.save(cjk_path)
 with TTFont(cjk_path) as web:
     assert set(web.getBestCmap()) == codes
-cjk = dict(file=cjk_path.name, characters=''.join(map(chr, sorted(codes))), weight=500,
+cjk = dict(file=cjk_path.name, characters=''.join(map(chr, sorted(codes))), weight=400,
            bytes=cjk_path.stat().st_size, sha256=hashlib.sha256(cjk_path.read_bytes()).hexdigest())
 
 resources = root / 'packages/numbered-notation/src/font-resources.ts'

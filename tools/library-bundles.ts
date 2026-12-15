@@ -16,7 +16,7 @@ export async function validateScoreFonts() {
     inputs: Record<string, string>
     fonts: Array<{ file: string; characters: string; weight: number; style: string; bytes: number; sha256: string }>
   }
-  if (JSON.stringify(manifest.cjk) !== JSON.stringify(CJK_FONT) || !manifest.inputs['tools/fonts/NotoSansCJKsc-Medium.otf']) {
+  if (JSON.stringify(manifest.cjk) !== JSON.stringify(CJK_FONT) || !manifest.inputs['tools/fonts/NotoSansCJKsc-Regular.otf']) {
     throw new Error('共享中文字体清单已过期，请运行 npm run prepare:scores。')
   }
   const expected = ['BarlowSemiCondensed-Medium.ttf', 'Bravura.ttf']

@@ -83,7 +83,7 @@ test.describe('touch guide', () => {
     await toc.getByRole('button', { name: '规则细节', exact: true }).click()
     await expect(toc).toBeHidden()
     await expect(page.locator('h4#规则细节')).toBeVisible()
-    expect(fontRequests).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
+    expect(fontRequests).toEqual([expect.stringMatching(/NotoSansSC-Regular-.*\.woff2$/)])
     fontRequests.length = 0
     await page.goto('/editor/docs?doc=manual#规则细节', { waitUntil: 'domcontentloaded' })
     await expect(page).not.toHaveURL(/doc=/)
@@ -94,7 +94,7 @@ test.describe('touch guide', () => {
       const header = (await page.locator('.top-nav').boundingBox())!
       expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
     }).toPass()
-    expect(fontRequests).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
+    expect(fontRequests).toEqual([expect.stringMatching(/NotoSansSC-Regular-.*\.woff2$/)])
   })
 
 })

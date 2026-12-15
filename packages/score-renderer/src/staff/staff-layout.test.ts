@@ -182,18 +182,20 @@ describe('staff layout contract', () => {
     expect(systemDistance(lyrics, plain, 26.4)).toBeGreaterThan(lyricBase)
     expect(systemDistance({ ...outside, hasLyrics: false }, plain, 26.4)).toBeCloseTo(base)
   })
-  it('does not lower lyrics for nonoverlapping clef tails or isolated low notes', () => {
+  it('clears the entire lyric rectangle while ignoring ink outside its ends', () => {
     const place = (obstacleX: number, obstacleBottom: number) => {
       const rules = [40, 50, 60, 70, 80].map(y => element('path', { class: 'staff-line', d: `M0 ${y} H300`, fill: 'none', stroke: '#000', 'stroke-width': '1' }))
       const lyric = element('g', { class: 'verse' }, [element('text', { x: '80', y: '200', 'font-size': '16' }, ['春'])])
       const node = element('g', { class: 'system' }, [element('g', { class: 'measure' }, [element('g', { class: 'staff' }, [
-        ...rules, element('rect', { x: String(obstacleX), y: '60', width: '10', height: String(obstacleBottom - 60) }), lyric,
+        ...rules, element('g', { class: 'verse' }, [element('text', { x: '210', y: '200', 'font-size': '16' }, ['夏'])]),
+        element('rect', { x: String(obstacleX), y: '60', width: '10', height: String(obstacleBottom - 60) }), lyric,
       ])])])
       const geometry = new SvgGeometry(node, textMeasurer())
       arrangeStaffSystem(node, geometry, 320, new Set())
       return geometry.ink(lyric).top
     }
     expect(place(0, 160)).toBeCloseTo(place(0, 80))
+    expect(place(145, 160)).toBeCloseTo(place(80, 160))
     expect(place(80, 160)).toBeGreaterThan(place(0, 160) + 70)
   })
   it('clears structural clefs without adding the full musical collision gap twice', async () => {

@@ -1,4 +1,4 @@
-import cjkUrl from '@m3n/numbered-notation/NotoSansSC-Medium.woff2'
+import cjkUrl from '@m3n/numbered-notation/NotoSansSC-Regular.woff2'
 
 /** A single loading notification covers the embedded faces and shared subset. */
 export async function prepareScoreFonts(onLoading?: () => void) {

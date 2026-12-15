@@ -136,14 +136,13 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   const forbidden = (moving: Bounds[], obstacles: Bounds[], centered = false) => moving.flatMap(ink => obstacles.flatMap(other =>
     ink.right + nativeStyle.text > other.left + 1e-6 && other.right + (centered ? nativeStyle.text : 0) > ink.left + 1e-6
       ? [{ start: other.top - ink.bottom - (centered ? centeredGap : 0), end: other.bottom + (centered ? centeredGap : h) - ink.top }] : []))
-  const minimumOffset = (intervals: { start: number; end: number }[]) => {
-    let offset = 0
+  const minimumOffset = (intervals: { start: number; end: number }[], offset = 0) => {
     for (const interval of intervals.sort((a, b) => a.start - b.start)) {
       if (offset > interval.start + 1e-6 && offset < interval.end - 1e-6) offset = interval.end
     }
     return offset
   }
-  const creditOffset = minimumOffset(forbidden(creditBounds, centerBounds, true))
+  const creditOffset = minimumOffset(forbidden(creditBounds, centerBounds, true), titleBottom - sideTop)
   const signatureOffset = minimumOffset([...forbidden(signatureBounds, centerBounds, true),
     ...forbidden(signatureBounds, creditBounds.map(ink => ({ ...ink, top: ink.top + creditOffset, bottom: ink.bottom + creditOffset })))])
   const subtitleBottom = subtitleTop - sideTop + subtitleHeight
