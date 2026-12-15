@@ -467,7 +467,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const original = canonicalFor(partitionFor(linePlan.ends))
     const search = prepareScoreRowSearch(fragments.length, scoreHorizontalComfort(), original.measureRow!)
     const plans = options.lineDensityTarget === undefined ? [linePlan.ends]
-      : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost)
+      : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost,
+        options.paged ? fragments : undefined)
     const proposals = plans.map(ends => {
       let canonical = ends === linePlan.ends ? original : undefined
       let partition: NativeGapTrial['partition'] | undefined

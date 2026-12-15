@@ -199,3 +199,31 @@ it.each(['numbered', 'staff'] as const)('uses row RMS for the exact %s bound and
   expect(search.horizontal([]).spacingCost).toBe(0)
   expect(scoreFullWidthSpacing([[9, 12], [9, 12]].map(rhythmicGaps => ({ rhythmicGaps })), comfort).spacingCrampedCost).toBe(1.5)
 })
+
+it('adds independent repeat junction proposals without displacing natural or mandatory breaks', () => {
+  const graph = Array.from({ length: 9 }, (_, start) =>
+    Array.from({ length: Math.min(3, (start < 6 ? 6 : 9) - start) },
+      (_, i) => ({ end: start + i + 1, density: (i + 1) / 3 })))
+  const measures = graph.map((_, i) => ({
+    source: { left: [2, 4, 6].includes(i) ? 'rptstart' : undefined,
+      right: [1, 3, 5].includes(i) ? 'rptend' : undefined },
+    lastFragment: true,
+  }))
+  const cost = (_start: number, row: ScoreLineCandidate) => 1 - row.density
+  const natural = planScoreTierCandidates(graph, .5, true, undefined, cost)
+  const expanded = planScoreTierCandidates(graph, .5, true, undefined, cost, measures)
+  expect(expanded.slice(0, natural.length)).toEqual(natural)
+  expect(expanded.length).toBeGreaterThan(natural.length)
+  expect(new Set(expanded.map(plan => plan.join(','))).size).toBe(expanded.length)
+  expect(expanded.every(plan => plan.includes(6))).toBe(true)
+  for (const cut of [2, 4]) {
+    const forced = graph.map((rows, start) => rows.filter(row => start >= cut || row.end <= cut))
+    for (const plan of planScoreTierCandidates(forced, .5, true, undefined, cost))
+      expect(expanded).toContainEqual(plan)
+  }
+  expect(planScoreTierCandidates(graph, .5, false, undefined, cost, measures)).toEqual([natural[0]])
+  // Neither an internal fragment nor a repeat already forced onto a new
+  // line creates additional plans.
+  const fragments = measures.map((m, i) => ({ ...m, lastFragment: i !== 1, continuation: i === 4 }))
+  expect(planScoreTierCandidates(graph, .5, true, undefined, cost, fragments)).toEqual(natural)
+})

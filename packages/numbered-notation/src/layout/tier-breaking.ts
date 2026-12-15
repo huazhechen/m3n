@@ -31,10 +31,43 @@ type EdgeCost = (start: number, row: ScoreLineCandidate) => number
 /** Keep the original and its two neighbors first for deterministic ties.
  * Missing edges (hard breaks, fragments, indivisible bars) stay missing. */
 export function planScoreTierCandidates(candidates: Graph, densityTarget: number, neighboringRows = true,
-  originalPlan?: number[], intervalCost?: EdgeCost): number[][] {
+  originalPlan?: number[], intervalCost?: EdgeCost,
+  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean }[]): number[][] {
   const original = originalPlan ?? planScoreTier(candidates, densityTarget)
   if (!original) return []
   if (!neighboringRows || !original.length) return [original]
+  const plans = tierPlans(candidates, densityTarget, original, intervalCost)
+  if (!pagedMeasures) return plans
+
+  // A page turn can only land on a row boundary. Offer each repeat junction
+  // independently so that reaching one never forces a break at the others.
+  // Existing mandatory breaks have no crossing edges and need no new search.
+  const cuts: number[] = []
+  let reach = 0
+  for (let i = 1; i < candidates.length; i++) {
+    for (const row of candidates[i - 1]!) reach = Math.max(reach, row.end)
+    const prev = pagedMeasures[i - 1]!, next = pagedMeasures[i]!
+    if (reach > i && prev.lastFragment && !next.continuation &&
+      prev.source.right === 'rptend' && next.source.left === 'rptstart') cuts.push(i)
+  }
+  if (!cuts.length) return plans
+  const seen = new Set(plans.map(plan => plan.join(',')))
+  for (const cut of cuts) {
+    const graph = candidates.map((rows, start) => start >= cut ? rows : rows.filter(row => row.end <= cut))
+    const best = planScoreTier(graph, densityTarget)
+    if (!best) continue
+    for (const plan of tierPlans(graph, densityTarget, best, intervalCost)) {
+      const key = plan.join(',')
+      if (!seen.has(key)) {
+        seen.add(key)
+        plans.push(plan)
+      }
+    }
+  }
+  return plans
+}
+
+function tierPlans(candidates: Graph, densityTarget: number, original: number[], intervalCost?: EdgeCost) {
   const plans = [original]
   const byCount = planScoreCounts(candidates, densityTarget)
   for (const count of [original.length - 1, original.length + 1]) {

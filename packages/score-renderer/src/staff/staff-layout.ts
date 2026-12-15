@@ -176,7 +176,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
       })
       const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
-        scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost)
+        scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost,
+        planningPaged ? members : undefined)
       if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const layoutSpacing = tightTier
       const rowCache = new Map<string, StaffSystem>()
