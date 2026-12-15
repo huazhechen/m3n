@@ -115,17 +115,31 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
     firstIncoming[row.end] = Math.min(firstIncoming[row.end]!, start)
     return { end: row.end, cost: intervalCost ? intervalCost(start, row) : tierCost(row, densityTarget) }
   }))
+  // A suffix needs enough remaining rows to reach its start from zero.
+  // Compute the furthest reachable prefix for each remaining count. This
+  // relaxes holes in sparse graphs and leaves all legal paths intact.
+  const limit = requested ?? Math.min(maximumRows, n)
+  const reach = new Int32Array(limit + 1)
+  let cursor = 0
+  for (let i = 1; i <= limit; i++) {
+    let end = reach[i - 1]!
+    while (cursor <= reach[i - 1]! && cursor < n) {
+      for (const row of rows[cursor++]!) end = Math.max(end, row.end)
+    }
+    reach[i] = end
+  }
   const steps: { first: number; next: Int32Array }[] = []
   let previous = new Float64Array(n + 1), current = new Float64Array(n + 1)
   let first = n, last = n
-  for (let count = 1; count <= (requested ?? Math.min(maximumRows, n)); count++) {
+  for (let count = 1; count <= limit; count++) {
     let begin = n
     for (let end = first; end <= last; end++) begin = Math.min(begin, firstIncoming[end]!)
-    if (begin >= last) break
-    const next = new Int32Array(last - begin)
-    current.fill(Infinity, begin, last)
+    const stop = Math.min(last, reach[limit - count]! + 1)
+    if (begin >= stop) break
+    const next = new Int32Array(stop - begin)
+    current.fill(Infinity, begin, stop)
     let final = -1
-    for (let start = last - 1; start >= begin; start--) {
+    for (let start = stop - 1; start >= begin; start--) {
       for (const row of rows[start]!) {
         if (row.end < first || row.end > last) continue
         const value = row.cost + previous[row.end]!
@@ -203,10 +217,11 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     },
     // All paper and vertical costs are nonnegative. Reject unaffordable
     // horizontal plans before allocating a closure and partition for each.
-    neighborBudget(width: number) {
+    neighborBudget(width: number, limit = Infinity) {
       const bound = scoreWidthPolicyState().widthBound
-      if (!bound || !(bound.quality > 0)) return
-      const cost = 1 / bound.quality, font = scoreNumberedFontCost(width)
+      const cost = Math.min(limit + 1, bound && bound.quality > 0 ? 1 / bound.quality : Infinity)
+      if (!Number.isFinite(cost)) return
+      const font = scoreNumberedFontCost(width)
       const maximum = cost - 1 - font + 512 * Number.EPSILON * Math.max(1, cost, font)
       return {
         rowAt, maximum, horizontal: this.horizontal,

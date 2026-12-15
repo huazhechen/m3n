@@ -24,7 +24,7 @@ export { balanceScorePageTail } from './page-tail.js'
 
 export { exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 
-export { singlePageNeighbors, singlePageProof } from './single-page-neighbors.js'
+export { singlePageNeighbors, singlePageProof, visitScoreNeighbors } from './single-page-neighbors.js'
 export { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch, scoreTierDensityTarget } from './tier-breaking.js'
 export { ScoreBreakPlanCache, ScoreRowGeometryCache, scoreNumbersEqual } from './row-geometry-cache.js'
 
@@ -39,4 +39,4 @@ export * from './scorebook-packing.mjs'
 
 export { describeScoreWidthSearch } from './width-diagnostics.js'
 export * from './lyric-coverage.js'
-export { solveScoreTrials } from './trial-search.js'
+export { solveScoreTrials, minimumScoreTrialBound } from './trial-search.js'

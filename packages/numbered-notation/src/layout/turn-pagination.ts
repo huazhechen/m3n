@@ -11,7 +11,7 @@ type Span = { first: number; end: number; limit: number; turn: number; links: nu
  * limiting page on the path. No page partitions need to be sampled. */
 export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum: Placement, maximumGap: number,
   vertical: ScoreVerticalSpacing, height: number, margin: number,
-  bottom: (first: number, end: number, gap: number) => number) {
+  bottom: (first: number, end: number, gap: number) => number, accelerate = false) {
   const pages = minimum.heights.length, count = blocks.length
   const firstRow = blocks.findIndex(block => block.core)
   if (pages < 2 || firstRow < 0 || !blocks.some(block => block.pageTurnBefore !== undefined)) return
@@ -32,17 +32,14 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
     for (const end of ends) {
       // Greedy minimum-gap pagination gives an upper bound on every break.
       for (let first = page ? Math.min(end - 1, latest[page - 1]!) : 0; first >= earliest; first--) {
-        if (!Number.isFinite(bottom(first, end, vertical.minimum))) break
+        const capacity = height - margin + 1e-6
+        const minimumBottom = bottom(first, end, vertical.minimum)
+        if (!(minimumBottom <= capacity)) break
         let limit = maximumGap
-        if (!Number.isFinite(bottom(first, end, limit))) {
-          // Replay the same bisection grid as the natural pagination fit.
-          let low = vertical.minimum, high = vertical.maximum
-          for (let i = 0; i < 24; i++) {
-            const mid = (low + high) / 2
-            if (mid <= maximumGap && Number.isFinite(bottom(first, end, mid))) low = mid
-            else high = mid
-          }
-          limit = low
+        const maximumBottom = bottom(first, end, limit)
+        if (!(maximumBottom <= capacity)) {
+          limit = fitScorePageGap(vertical, maximumGap, minimumBottom - capacity, maximumBottom - capacity,
+            gap => bottom(first, end, gap) - capacity, accelerate && end - first >= 4)
         }
         gaps.add(limit)
         spans.push({ first, end, limit, turn: first ? blocks[first]!.pageTurnBefore ?? 0 : 0,
@@ -104,4 +101,31 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
     if (best && (!winner || best.cost < winner.cost)) winner = { ...best, gap }
   }
   return winner
+}
+
+/** Negative or zero residual means the placement fits. Interpolation only
+ * tightens the bracket. Replay the original binary grid for identical gaps. */
+export function fitScorePageGap(vertical: ScoreVerticalSpacing, upper: number, left: number, right: number,
+  residual: (gap: number) => number, accelerate: boolean, checkBudget?: (gap: number) => void) {
+  let low = vertical.minimum, high = vertical.maximum
+  let feasible = low, infeasible = upper
+  if (accelerate) {
+    const resolution = (high - low) / 2 ** 26
+    for (let probe = 0; probe < 4 && infeasible - feasible > resolution * 2; probe++) {
+      const estimate = feasible + (infeasible - feasible) * -left / (right - left)
+      if (!Number.isFinite(estimate)) break
+      const gap = Math.max(feasible + resolution, Math.min(infeasible - resolution, estimate))
+      let value: number
+      try { value = residual(gap) }
+      catch { break } // Extra probes must never prevent the original fit.
+      if (value <= 0) { feasible = gap; left = value }
+      else { infeasible = gap; right = value; checkBudget?.(gap) }
+    }
+  }
+  for (let iteration = 0; iteration < 24; iteration++) {
+    const middle = (low + high) / 2
+    if (middle <= feasible || middle < infeasible && residual(middle) <= 0) low = middle
+    else { high = middle; checkBudget?.(middle) }
+  }
+  return low
 }

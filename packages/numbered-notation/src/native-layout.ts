@@ -6,11 +6,11 @@ import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/n
 import { keyedDisplayPerformance } from './display-performance.js'
 import { scoreTierDensityTarget, planScoreTierCandidates, prepareScoreRowSearch } from './layout/tier-breaking.js'
 import { scorePageGeometry } from './layout/page-geometry.js'
-import { singlePageNeighbors, singlePageProof } from './layout/single-page-neighbors.js'
+import { visitScoreNeighbors, singlePageProof } from './layout/single-page-neighbors.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
 import { minimumScorePlanBound } from './layout/spacing-trials.js'
-import { solveScoreTrials } from './layout/trial-search.js'
+import { solveScoreTrials, minimumScoreTrialBound } from './layout/trial-search.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
 import { repaginateNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
@@ -149,15 +149,20 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       systemCount: trial.systemCount, singlePage: trial.singlePage, tierCost: trial.tierCost, totalCost: trial.tierTotalCost,
     }))
   })
-  // Plans are prepared for every tier before any row is engraved. Cache only
-  // this width's equivalent rows; pagination still runs independently.
+  type Proposal = typeof trials[number]
+  const deferred = trials.some(item => item.trial.expand)
+  const expand = (seed: Proposal, maximum: () => number, offer: (plan: Proposal) => void) => {
+    seed.trial.expand?.(maximum, trial => offer({ ...seed, trial, systemCount: trial.systemCount,
+      singlePage: true, tierCost: trial.tierCost, totalCost: trial.tierTotalCost }))
+  }
   const equivalentRows = new Map<number, NativePageTrialCache>()
   const partitions = new ScoreBreakPlanCache<NativeLayout>()
   return {
     pilotOccupancy: trials[0]?.trial.pilotOccupancy,
     rowCount: trials.reduce((min, { trial }) => Math.min(min, trial.systemCount), Infinity),
-    horizontalLowerBound: trials.reduce((min, { trial }) => Math.min(min, trial.tierTotalCost), Infinity),
-    lowerBound: () => minimumScorePlanBound(trials, item => item.trial.tierTotalCost, item => supplied.paged ? item.trial.fixedPageFloor() : 1),
+    horizontalLowerBound: deferred ? scoreNumberedFontCost(supplied.width) : trials.reduce((min, { trial }) => Math.min(min, trial.tierTotalCost), Infinity),
+    lowerBound: () => minimumScoreTrialBound(trials, minimumScorePlanBound(trials, item => item.totalCost,
+      item => supplied.paged ? item.trial.fixedPageFloor() : 1), expand),
     dispose: () => { for (const item of preparations) releaseNativeLyricHeights(supplied.textMeasurer ?? item.runtimeMeasurer?.value) },
     complete: (): NativeLayout => {
   let oversized: { index: number; error: Error; minimumNoteGap: number; minimumLyricGap: number; preparation: NativeLayoutPreparation; partition: NativeGapTrial['partition'] } | undefined
@@ -201,7 +206,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       throw error
     }
     return { candidate, pages: candidate.pages.length, minimumLyricGap, quality: nativeLayoutQuality(candidate) }
-  }, timings)
+  }, timings, deferred ? (index, maximum, offer) => expand(trials[index]!, maximum, offer) : undefined)
   const selected = winner?.trial.candidate
   const selectedSpacing = winner?.ranking.spacing ?? 0
   if (!selected) {
@@ -463,17 +468,28 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       canonicalTrials?.searches.set(fragmentKey, context)
     }
     const { search } = context
+    // The core is a weighted average of column heights. Attachments and
+    // additional lanes can only enlarge it. Missing ink leaves the original
+    // zero bound in place, including for empty fragments.
+    let minimumCore = Infinity
+    if (options.paged) for (const fragment of fragments) {
+      if (!fragment.columns.some(column => column.glyphs.length)) { minimumCore = 0; break }
+      for (const column of fragment.columns) for (const glyph of column.glyphs) {
+        const box = glyph.coreInk?.length ? nativeCoreInkBox(glyph.coreInk) : undefined
+        minimumCore = Math.min(minimumCore, box ? Math.max(0, box.bottom) - Math.min(0, box.top) : 0)
+      }
+    }
+    minimumCore = Number.isFinite(minimumCore) ? Math.max(0, minimumCore - 1e-7) : 0
     const plans = options.lineDensityTarget === undefined ? [linePlan.ends]
       : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost,
         options.paged ? fragments : undefined, options.paged ? search.maximumRows(options.width,
-          Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin, scoreVerticalSpacing().minimum) : undefined)
-    const horizontalCosts: ReturnType<typeof search.horizontal>[] = []
-    const originalCount = plans.length
+          Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin, scoreVerticalSpacing().minimum, minimumCore) : undefined)
+    let expand: NativeGapTrial['expand']
     let proof: ReturnType<typeof singlePageProof> | undefined
     if (options.paged && options.lineDensityTarget !== undefined && supplied.neighboringRows !== false) {
       const lyrics = projection.glyphs.some(glyph => glyph.lyrics.size)
       const page = {
-        available: original.singlePageHeight!, headerRows: original.headerRows, horizontalCosts, budget: search.neighborBudget(options.width),
+        available: original.singlePageHeight!, headerRows: original.headerRows, minimumCore,
         instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
         lyricSpacing: lyrics ? scoreVerticalSpacing() : undefined,
         fullEnding: search.fullEnding,
@@ -489,36 +505,35 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         },
       }
       proof = context.proof ??= singlePageProof(fragments.length, page)
-      const neighbors = singlePageNeighbors(linePlan.candidates, plans, page, proof)
-      for (const plan of neighbors) plans.push(plan)
+      expand = (maximum, offer) => visitScoreNeighbors(linePlan.candidates, plans, page, search, proof!,
+        options.width, scoreNumberedFontCost(options.width), maximum, (ends, cost) => offer(propose(ends, cost)))
     }
-    const proposals = plans.map((ends, index) => {
+    const propose = (ends: number[], cost?: ReturnType<typeof search.horizontal>): NativeGapTrial => {
       let canonical = ends === linePlan.ends ? original : undefined
       let partition: NativeGapTrial['partition'] | undefined
       const rows = () => partition ??= partitionFor(ends)
       // Thousands of single-page probes can fail after placement. Release
       // each probe's workspace immediately, retaining only shared row data.
-      const singlePage = index >= originalCount
+      const singlePage = Boolean(cost)
       const resolve = () => singlePage ? canonicalFor(rows(), false) : canonical ??= canonicalFor(rows())
-      const horizontal = horizontalCosts[index - originalCount] ?? search.horizontal(ends)
+      const horizontal = cost ?? search.horizontal(ends)
       const tierCost = horizontal.spacingCost + horizontal.overflowCost
       const tierTotalCost = tierCost + scoreNumberedFontCost(options.width)
       const floor = singlePage ? undefined : canonical?.fixedPageFloor ?? original.pageProofFor!(ends, tierTotalCost)
-      const fixedPageFloor: NativeGapTrial['fixedPageFloor'] = singlePage
-        ? (ceiling, cost) => {
-          if (ceiling === undefined) return 1
-          return proof!.fits(ends, tierTotalCost, cost) ? 1 : Infinity
-        }
+      const fixedPageFloor: NativeGapTrial['fixedPageFloor'] = singlePage ? () => 1
         : (ceiling, cost) => {
-          if (ceiling === 1 && plans.length > originalCount && proof && !proof.fits(ends, tierTotalCost, cost)) return Infinity
-          return floor!(ceiling, cost)
+          const pages = floor!(ceiling, cost)
+          if (ceiling === 1 && pages <= 1 && expand && proof && !proof.fits(ends, tierTotalCost, cost)) return Infinity
+          return pages
         }
       return { singlePage, get partition() { return rows() }, get pageFloor() { return resolve().pageFloor },
         fixedPageFloor,
         score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost,
         systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number, verticalBudget?: number) => resolve().complete(cache, ceiling, verticalBudget,
           proof && ((i, block) => proof!.resolve(ends, i, block))) }
-    })
+    }
+    const proposals = plans.map(ends => propose(ends))
+    proposals[proposals.length - 1]!.expand = expand
     if (timings) {
       timings.neighborRowPlanningMs = (timings.neighborRowPlanningMs ?? 0) + performance.now() - proposalStarted
       timings.lineBreakProposals = (timings.lineBreakProposals ?? 0) + proposals.length

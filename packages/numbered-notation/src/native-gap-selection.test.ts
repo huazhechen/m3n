@@ -1,6 +1,7 @@
 import { WidthSearchPruned } from './layout/width-search-error.js'
 import { parseM3NDocument } from '@m3n/notation'
-import { expect, it } from 'vitest'
+import * as neighbors from './layout/single-page-neighbors.js'
+import { expect, it, vi } from 'vitest'
 import { scorePageCost } from './layout/quality.js'
 import { scoreDisplaySpacing, scoreReadingLayout } from './layout/policy.js'
 import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
@@ -169,4 +170,14 @@ it('measures visible numbered lyric rows and skips placeholder cells', () => {
   expect(layers('L: 春风花开')).toBeCloseTo(1)
   expect(layers('L: 春风%%')).toBeGreaterThan(0)
   expect(layers('L: 春风%%')).toBeLessThan(1)
+})
+
+it('expands neighboring breaks even when only the last seed in each tier schedules them', () => {
+  const visit = vi.spyOn(neighbors, 'visitScoreNeighbors')
+  try {
+    const spacingTiers = scoreReadingLayout(true).spacingTiers.numbered
+    measureNativeLayout(parseM3NDocument(source), { ...options, width: 424, spacingTiers })
+    expect(visit).toHaveBeenCalledTimes(spacingTiers.length)
+    expect(visit.mock.calls.some(([, seeds]) => seeds.length > 1)).toBe(true)
+  } finally { visit.mockRestore() }
 })

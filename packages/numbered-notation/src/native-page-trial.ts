@@ -26,6 +26,7 @@ export type NativeGapTrial = {
   rowLowerBound?: (start: number, end: number) => ScorePageBlock
   measureRow?: (start: number, end: number) => ScoreRowMetrics
   readonly singlePage?: boolean
+  expand?: (maximum: () => number, offer: (trial: NativeGapTrial) => void) => void
   readonly neighbors?: readonly NativeGapTrial[]
   readonly partition: readonly (readonly NativeMeasure[])[]
   readonly pageFloor: number

@@ -18,7 +18,7 @@ type SinglePageBounds = {
   sectionEnd?: (end: number) => boolean
   minimumCore?: number
   budget?: ReturnType<ReturnType<typeof prepareScoreRowSearch>['neighborBudget']>
-  horizontalCosts?: { spacingCost: number; overflowCost: number }[]
+  offer?: (ends: number[], cost?: { spacingCost: number; overflowCost: number }) => void
   fullWidthHeaderGap?: number
 }
 
@@ -149,7 +149,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     }
     return (y + (previous?.bottom ?? 0)) / page.available
   }
-  return { at, distance, limit, fits, resolve, extent, pilotOccupancy }
+  return { at, distance, limit, fits, resolve, extent, pilotOccupancy, known: (start: number, end: number) => rows[start]![end - start] }
 }
 
 /** Relax the neighborhood to the complete graph. If even its lowest
@@ -303,12 +303,10 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
       const key = encode(path)
       if (seen.has(key)) return
       seen.add(key)
-      if (budget) {
-        const cost = budget.horizontal(path)
-        if (cost.spacingCost + cost.overflowCost + vertical > budget.maximum) return
-        page.horizontalCosts?.push(cost)
-      }
-      neighbors.push(path.slice())
+      const cost = budget?.horizontal(path)
+      if (budget && cost && cost.spacingCost + cost.overflowCost + vertical > budget.maximum) return
+      if (page.offer) page.offer(path, cost)
+      else neighbors.push(path.slice())
     }
     function visit(i: number, previous: Row | undefined, baseline: number, moves: number, legalFirst: boolean, squares = 0, expanded = 0, overflow = 0) {
       const start = previous?.end ?? 0
@@ -346,4 +344,21 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     visit(0, undefined, 0, 0, false)
   }
   return neighbors
+}
+
+/** Path belongs to the enumerator until it survives both the current cost
+ * and positioned height bounds. Only then allocate an independent plan. */
+export function visitScoreNeighbors(graph: Graph, plans: number[][], page: SinglePageBounds,
+  search: ReturnType<typeof prepareScoreRowSearch>, proof: ReturnType<typeof singlePageProof>,
+  width: number, font: number, maximum: () => number,
+  offer: (ends: number[], cost: ReturnType<typeof search.horizontal>) => void,
+  coarse = proof) {
+  singlePageNeighbors(graph, plans, { ...page, budget: search.neighborBudget(width, maximum()),
+    offer(path, cost = search.horizontal(path)) {
+      const total = cost.spacingCost + cost.overflowCost + font
+      const limit = maximum()
+      if (total > limit + 512 * Number.EPSILON * Math.max(1, total)) return
+      if (proof.fits(path, total, limit)) offer(path.slice(), cost)
+    },
+  }, coarse === proof ? proof : { ...coarse, at: (start, end) => proof.known(start, end) ?? coarse.at(start, end) })
 }

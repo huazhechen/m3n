@@ -62,6 +62,9 @@ it('covers all feasible row counts and matches exhaustive tier costs at each cou
     visit(0, 0, 0)
     const original = planScoreTier(graph, 2 / 3)!, plans = planScoreTierCandidates(graph, 2 / 3)
     expect(plans[0]).toEqual(original)
+    const limit = 1 + trial % graph.length
+    expect(planScoreTierCandidates(graph, 2 / 3, true, original, undefined, undefined, limit))
+      .toEqual(plans.filter((plan, index) => index === 0 || plan.length <= limit))
     expect(planScoreTierCandidates(graph, 2 / 3, false)).toEqual([original])
     expect(plans.map(plan => plan.length).sort()).toEqual([...byCount.keys()].sort())
     for (const plan of plans) {

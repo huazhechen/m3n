@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, singlePageNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -122,6 +122,12 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const tiers = settings.lineBreakMinimumNoteGap === undefined ? scoreLayoutConfig.staff.noteGapCandidates : [settings.lineBreakMinimumNoteGap]
     const rules = settings.spacingTiers ?? tiers.map(noteGap => ({ noteGap, lyricGap: settings.minimumLyricGap ?? 0 }))
     const rootMeasurements = measurements
+    type Proposal = {
+      spacing: number; systemCount: number; singlePage: boolean; tierCost: number; totalCost: number
+      complete(ceiling: number | undefined, maximumCost: number, bounded: boolean): (FixedTrial & { spacing: number; lyricGap: number }) | undefined
+      expand?: (maximum: () => number, offer: (plan: Proposal) => void) => void
+    }
+    let deferred = false
     const completions = rules.flatMap(({ noteGap: spacing, lyricGap }) => {
       // Without a lyric lane the two tiers have the same canonical geometry.
       // Keep the real tier for final tie-breaking and diagnostics.
@@ -287,8 +293,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation))
         return lyricBounds.get(key)
       }
-      const horizontalCosts: ReturnType<typeof search.horizontal>[] = []
-      const originalCount = proposals.length
+      let expand: Proposal['expand']
       const available = height - 2 * scoreLayoutConfig.staff.pageInset - header.height - headerGap
       const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
         available, gap: minimumGap, fullWidthHeaderGap: headerGap,
@@ -312,23 +317,21 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         },
       })
       positionedProofs.set(graphKey, positionedProof)
-      if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && members.length) {
+      if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && planningGraph.candidates.some(edges => edges.length > 1)) {
         if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
-        const neighbors = singlePageNeighbors(planningGraph.candidates, proposals, {
-          horizontalCosts, budget: search.neighborBudget(candidateWidth),
-          instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
-          available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore,
-          row: boundAt,
-        })
-        for (const plan of neighbors) proposals.push(plan)
+        deferred = true
+        const page = { instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
+          available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore, row: boundAt }
+        expand = (maximum, offer) => visitScoreNeighbors(planningGraph.candidates, proposals, page, search, positionedProof,
+          candidateWidth, fontSizeCost, maximum, (ends, cost) => offer(propose(ends, cost)), singlePageProof(members.length, page))
       }
-      return proposals.map((chosenEnds, index) => {
-      const singlePage = index >= originalCount
-      const { spacingCost, overflowCost } = horizontalCosts[index - originalCount] ?? search.horizontal(chosenEnds)
+      const propose = (chosenEnds: number[], cost?: ReturnType<typeof search.horizontal>): Proposal => {
+      const singlePage = Boolean(cost)
+      const { spacingCost, overflowCost } = cost ?? search.horizontal(chosenEnds)
       const totalCost = fontSizeCost + overflowCost + spacingCost
       rowCount = Math.min(rowCount, chosenEnds.length)
       let floor: number | undefined
-      if (preflight) {
+      if (preflight && !singlePage) {
         horizontalLowerBound = Math.min(horizontalLowerBound, totalCost)
         pageFloors.push(() => floor ??= coarsePageFloor(chosenEnds))
       }
@@ -343,7 +346,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             immutableBlocks: true, directional: true }, chosenEnds.length,
           i => members[chosenEnds[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers)) return undefined
       }
-      if (singlePage || ceiling === 1 && proposals.length > originalCount) {
+      if (!singlePage && ceiling === 1 && expand) {
         if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return undefined
       }
       const preparedLines = graph.makeLines(chosenEnds)
@@ -451,12 +454,19 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       return { ...result, spacing, lyricGap }
         },
       }
-      })
+      }
+      const seeds = proposals.map(ends => propose(ends))
+      seeds[seeds.length - 1]!.expand = expand
+      return seeds
     })
-    return { get lowerBound() { return lowerBound ??= minimumScorePlanBound(pageFloors, (_, i) => completions[i]!.totalCost, floor => floor()) }, horizontalLowerBound, rowCount, pilotOccupancy,
+    if (deferred) horizontalLowerBound = fontSizeCost
+    return { get lowerBound() { return lowerBound ??= minimumScoreTrialBound(completions,
+      minimumScorePlanBound(pageFloors, (_, i) => completions[i]!.totalCost, floor => floor()),
+      (plan, maximum, offer) => plan.expand?.(maximum, offer)) }, horizontalLowerBound, rowCount, pilotOccupancy,
       complete: (): Layout => {
     const trial = solveScoreTrials(completions, candidateWidth, planningPaged, plan => plan.totalCost,
-      (plan, _, ceiling, maximumCost, bounded) => plan.complete(ceiling, maximumCost, bounded))?.trial
+      (plan, _, ceiling, maximumCost, bounded) => plan.complete(ceiling, maximumCost, bounded), undefined,
+      deferred ? (index, maximum, offer) => completions[index]!.expand?.(maximum, offer) : undefined)?.trial
     if (!trial) throw new Error('五线谱间距候选为空。')
     const systems = trial.proxies
     let pages: StaffPage[] = [], paginationError: Error | undefined

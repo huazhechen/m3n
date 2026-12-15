@@ -484,3 +484,16 @@ it('rejects unaffordable single-page compression while retaining exact fits with
   const two = { ...options, pageHeight: 36 }
   expect(fit({ ...two, verticalBudget: 0 })).toEqual(fit(two))
 })
+
+it('preserves every binary fit decision for alternative page turns', () => {
+  const blocks: ScorePageBlock[] = Array.from({ length: 19 }, (_, i) => ({
+    height: 23, pageTurnBefore: i % 4 ? 0.5 : 0, core: { top: 0, bottom: 16 },
+    ink: [{ left: 0, right: 100, top: -i % 3, bottom: 18 + i % 5 }],
+  }))
+  const reference = prepareScorePagination(blocks)
+  const optimized = prepareScorePagination(blocks, { immutableBlocks: true })
+  for (const pageHeight of [151, 177.4, 213, 262.5, 315]) {
+    const policy = { pageHeight, margin: 5, gap: 5, vertical: { minimum: 5, comfortable: 13, maximum: 21 } }
+    expect(optimized(policy)).toEqual(reference(policy))
+  }
+})

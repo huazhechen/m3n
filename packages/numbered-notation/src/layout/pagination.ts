@@ -1,4 +1,4 @@
-import { chooseScorePageTurns } from './turn-pagination.js'
+import { chooseScorePageTurns, fitScorePageGap } from './turn-pagination.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scoreBottomWhitespace } from './quality.js'
 import { scorePageGeometry } from './page-geometry.js'
@@ -226,31 +226,9 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           throw Object.assign(new Error('谱行间距超出排版成本上限。'), { code: 'M3N_PAGE_BOUND_REJECTED', pageCount: 1 })
       }
       if (arrange(high, pages, false)) low = high
-      else {
-        let feasible = low, infeasible = high
-        if (policy.immutableBlocks && sources.length >= 8) {
-          // Probe estimates only choose additional exact evaluations. The
-          // original 24-step grid is replayed using certified monotone bounds.
-          let lowerResidual = minimumResidual, upperResidual = residual
-          const resolution = (high - low) / 2 ** 26
-          for (let probe = 0; probe < 4 && infeasible - feasible > resolution * 2; probe++) {
-            const estimate = feasible + (infeasible - feasible) * -lowerResidual / (upperResidual - lowerResidual)
-            if (!Number.isFinite(estimate)) break
-            const n = Math.max(feasible + resolution, Math.min(infeasible - resolution, estimate))
-            let possible: ReturnType<typeof arrange>
-            try { possible = arrange(n, pages, false) }
-            catch { break } // Optional probes must not prevent the original fit.
-            if (possible) { feasible = n; lowerResidual = residual }
-            else { infeasible = n; upperResidual = residual; checkBudget(n) }
-          }
-        }
-        for (let iteration = 0; iteration < 24; iteration++) {
-          const middle = (low + high) / 2
-          const fits = middle <= feasible || middle < infeasible && Boolean(arrange(middle, pages, false))
-          if (fits) low = middle
-          else { high = middle; checkBudget(middle) }
-        }
-      }
+      else low = fitScorePageGap(vertical, high, minimumResidual, residual,
+        gap => arrange(gap, pages, false) ? Math.min(0, residual) : residual > 0 ? residual : Infinity,
+        Boolean(policy.immutableBlocks && sources.length >= 8), checkBudget)
       const plan = pages > 1 ? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,
         (first, end, n) => {
           const current: Placed[] = []
@@ -258,11 +236,11 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           for (let i = first; i < end; i++) {
             const item = atIndex(n, i), baseline = nextBaseline(item, current, n)
             bottom = Math.max(bottom, baseline + item.lower)
-            if (bottom > pageHeight - margin + 1e-6) return Infinity
+            if (bottom > pageHeight - margin + 1e-6) return bottom
             current.push(atBaseline(item, baseline, current[current.length - 1]))
           }
           return bottom
-        }) : undefined
+        }, policy.immutableBlocks) : undefined
       if (plan) low = plan.gap
       const fitted = plan ? arrange(low, pages, true, plan.starts)! : low === vertical.minimum ? minimum : arrange(low)!
       const pageTurnCost = plan?.starts.slice(1).reduce((sum, i) => sum + (blocks[i]!.pageTurnBefore ?? 0), 0) ?? 0
