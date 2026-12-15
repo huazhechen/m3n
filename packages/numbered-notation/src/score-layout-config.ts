@@ -10,7 +10,7 @@ const numberedMusic = 24
 const costWeights = {
   font: 1, horizontalCrowding: 4, verticalCrowding: 4,
   uneven: 2, expansion: 2, bottomWhitespace: 1,
-  extraPage: { comfortable: 2, compact: 4 },
+  extraPage: { comfortable: 2, compact: 8 },
 } as const
 // M is the shared layout unit; staff glyph geometry independently follows S.
 const spacing = {

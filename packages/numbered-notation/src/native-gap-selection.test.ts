@@ -44,7 +44,7 @@ it('completes interleaved exact width plans with independent geometry and safe l
   } finally { for (const { plan } of plans) plan.dispose() }
 })
 
-it.each([1, 2, 4])('compares complete paper and spacing costs at weight %s and preserves the selected geometry', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
+it.each([1, 2, 4, 8])('compares complete paper and spacing costs at weight %s and preserves the selected geometry', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
   const document = parseM3NDocument(source), before = structuredClone(document)
   const fixed = [6, 12, 18].map(minimumNoteGap => layoutNativeScore(document,
     {...options, lineBreakMinimumNoteGap: minimumNoteGap}))
