@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { orderScoreSpacingTrials, scoreSpacingTrialPageCeiling, compareScoreSpacingTrials as compare, type ScoreSpacingTrial } from './spacing-trials.js'
+import { minimumScorePlanBound, orderScoreSpacingTrials, scoreSpacingTrialPageCeiling, compareScoreSpacingTrials as compare, type ScoreSpacingTrial } from './spacing-trials.js'
 import { scorePageCost } from './quality.js'
 
 it('combines paper and spacing cost before the looser spacing tie breaker', () => {
@@ -96,4 +96,15 @@ it('preserves the original three-tier reduction when priority reverses a chain o
     const lower = items.map(item => Math.max(0, item.cost - random()))
     expect(run(items, lower)).toEqual(replay(items))
   }
+})
+
+it('refines every competitive page floor and skips only proven losses', () => {
+  const plans = [{ horizontal: 2, pages: 1 }, { horizontal: .7, pages: 1 }, { horizontal: .1, pages: 3 }]
+  const visited: number[] = []
+  const bound = minimumScorePlanBound(plans, plan => plan.horizontal, plan => {
+    visited.push(plan.horizontal)
+    return plan.pages
+  })
+  expect(bound).toBe(Math.min(...plans.map(plan => plan.horizontal + scorePageCost(plan.pages))))
+  expect(visited).toEqual([.1, .7])
 })

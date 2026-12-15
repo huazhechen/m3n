@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { planScoreTier, planScoreTierCandidates } from './tier-breaking.js'
+import { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch } from './tier-breaking.js'
+import { scoreFullWidthSpacing, scoreNumberedCost } from './quality.js'
 import { minimumScoreWidthForRows } from './width-search.mjs'
 import { prepareScorePagination } from './pagination.js'
 import { scoreVerticalSpacing } from './policy.js'
@@ -44,7 +45,7 @@ it('matches exhaustive legal break plans with every row scored', () => {
     expect(cost).toBeCloseTo(best, 10)
   }
 })
-it('adds only adjacent feasible row counts and matches exhaustive tier costs at each count', () => {
+it('covers all feasible row counts and matches exhaustive tier costs at each count', () => {
   let seed = 421
   const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
   for (let trial = 0; trial < 60; trial++) {
@@ -62,7 +63,7 @@ it('adds only adjacent feasible row counts and matches exhaustive tier costs at 
     const original = planScoreTier(graph, 2 / 3)!, plans = planScoreTierCandidates(graph, 2 / 3)
     expect(plans[0]).toEqual(original)
     expect(planScoreTierCandidates(graph, 2 / 3, false)).toEqual([original])
-    expect(plans.map(plan => plan.length)).toEqual([original.length, ...[original.length - 1, original.length + 1].filter(count => byCount.has(count))])
+    expect(plans.map(plan => plan.length).sort()).toEqual([...byCount.keys()].sort())
     for (const plan of plans) {
       let start = 0, cost = 0
       for (const end of plan) { cost += objective(graph[start]!.find(row => row.end === end)!.density); start = end }
@@ -95,4 +96,60 @@ it('checks remote ink without mutating measured row geometry', () => {
   const fitted = prepareScorePagination(rows)({pageHeight:160,margin:0,gap:8,vertical:{minimum:8,comfortable:12,maximum:16}})
   expect(fitted.positions[2]!.top-fitted.positions[0]!.top).toBeGreaterThanOrEqual(80+.5*fitted.coreGaps[0]!)
   expect(JSON.stringify(rows)).toBe(before)
+})
+
+it('keeps unreachable counts out while including distant forced suffixes', () => {
+  const graph = Array.from({ length: 8 }, (_, i) => [{ end: i + 1, density: .5 }])
+  graph[0]!.push({ end: 7, density: 1 })
+  expect(planScoreTierCandidates(graph, .5)).toEqual([[7, 8], [1, 2, 3, 4, 5, 6, 7, 8]])
+})
+
+it('adds a physical optimum for the same count and caches exact full-width scores', () => {
+  const graph = [[{ end: 1, density: .5 }, { end: 2, density: .95 }],
+    [{ end: 3, density: .5 }], [{ end: 3, density: .95 }]]
+  const comfort = { tight: 6, reference: 18, minimum: 12, maximum: 24 }
+  let calls = 0
+  const measure = (start: number, end: number) => {
+    const gap = start === 2 || end === 2 ? 7 : start ? 16 : 20
+    return { gap, gaps: [gap, gap + 1], density: start === 2 ? 1.1 : .8 }
+  }
+  const search = prepareScoreRowSearch(graph.length, comfort, (start, end) => {
+    calls++
+    return measure(start, end)
+  })
+  const plans = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost)
+  expect(plans).toEqual([[2, 3], [1, 3]])
+  for (const plan of plans) {
+    const rows = plan.map((end, i) => measure(plan[i - 1] ?? 0, end))
+    const spacing = scoreFullWidthSpacing(rows.map(row => ({ fullWidthRhythmicGaps: row.gaps,
+      fullWidthRhythmicGap: row.gap })), comfort)
+    expect(search.horizontal(plan)).toEqual({ spacingCost: spacing.spacingCost,
+      overflowCost: scoreNumberedCost(600, rows.map(row => row.density)).overflowCost })
+  }
+  expect(calls).toBe(4)
+})
+
+it('includes a minimum interval-cost plan at every reachable count, even with holes in the graph', () => {
+  let seed = 93
+  const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
+  for (let sample = 0; sample < 60; sample++) {
+    const graph = Array.from({ length: 8 }, (_, start) =>
+      Array.from({ length: 8 - start }, (_, i) => ({ end: start + i + 1, density: random(), cost: random() }))
+        .filter(() => random() < .55))
+    const best = new Map<number, number>()
+    function visit(start: number, count: number, cost: number) {
+      if (start === graph.length) best.set(count, Math.min(cost, best.get(count) ?? Infinity))
+      else for (const edge of graph[start]!) visit(edge.end, count + 1, cost + edge.cost)
+    }
+    visit(0, 0, 0)
+    const cost = (start: number, end: number) => graph[start]!.find(edge => edge.end === end)!.cost
+    const plans = planScoreTierCandidates(graph, 2 / 3, true, undefined, (start, edge) => cost(start, edge.end))
+    expect(new Set(plans.map(ends => ends.join(','))).size).toBe(plans.length)
+    expect(new Set(plans.map(ends => ends.length))).toEqual(new Set(best.keys()))
+    for (const [count, expected] of best) {
+      const costs = plans.filter(ends => ends.length === count).map(ends =>
+        ends.reduce((sum, end, index) => sum + cost(ends[index - 1] ?? 0, end), 0))
+      expect(Math.min(...costs)).toBeCloseTo(expected, 12)
+    }
+  }
 })

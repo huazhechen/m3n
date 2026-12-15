@@ -10,12 +10,12 @@ export { planScoreLinesWithRefinedPages, measureScoreGreedyPageCeiling, type Sco
 export { scorePageCollision, scorePageDistance } from './page-collision.js'
 export { sortedScoreInkSeparation as sortedInkSeparation } from './ink-separation.js'
 export type { ScoreInk } from './geometry.js'
-export { scoreTierPageCeiling, selectScoreSpacingTrial, scoreTierProofCost, orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, type ScoreSpacingTrial } from './spacing-trials.js'
+export { minimumScorePlanBound, scoreTierPageCeiling, selectScoreSpacingTrial, scoreTierProofCost, orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, type ScoreSpacingTrial } from './spacing-trials.js'
 
 export { scoreLayoutConfig } from '../score-layout-config.js'
 export * from './policy.js'
 export { chooseScoreEndingWidth, fitScoreEndingWidth, inheritedScoreEndingWidth } from './last-line-width.js'
-export { scoreBottomWhitespace, scoreSpacingRows, scoreFullWidthSpacing, type ScoreSpacingRow, type ScoreSpacingComfort, scoreLineQuality, scoreNumberedSpacing as scorePhysicalSpacing, scoreNumberedCost as scoreLayoutCosts } from './quality.js'
+export { scoreNumberedFontCost, scoreBottomWhitespace, scoreSpacingRows, scoreFullWidthSpacing, type ScoreSpacingRow, type ScoreSpacingComfort, scoreLineQuality, scoreNumberedSpacing as scorePhysicalSpacing, scoreNumberedCost as scoreLayoutCosts } from './quality.js'
 export { applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, solveScoreSpacing, fitSpacingSprings, type SpacingColumn } from './spacing.js'
 export { scoreReadingWindows, type ReadingPoint } from './reading-density.js'
 export { inheritElasticWidth, elasticLineBadness, solveElasticSprings, type SpacingSpring, type ElasticSpacing } from './elastic-spacing.js'
@@ -23,7 +23,7 @@ export { balanceScorePageTail } from './page-tail.js'
 
 export { exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 
-export { planScoreTier, planScoreTierCandidates, scoreTierDensityTarget } from './tier-breaking.js'
+export { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch, scoreTierDensityTarget } from './tier-breaking.js'
 export { ScoreBreakPlanCache, ScoreRowGeometryCache, scoreNumbersEqual } from './row-geometry-cache.js'
 
 export { measureScoreRhythmicIntervals, type ScoreRhythmicInterval } from './rhythmic-spacing.js'

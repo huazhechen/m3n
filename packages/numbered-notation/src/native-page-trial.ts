@@ -1,3 +1,4 @@
+import type { ScoreRowMetrics } from './layout/tier-breaking.js'
 import type { NativeLayout } from './native-layout-model.js'
 import type { NativeRowHorizontal, NativeRowSnapshot } from './native-row-cache.js'
 import type { ScorePageBlock } from './layout/pagination.js'
@@ -17,6 +18,8 @@ export type NativePageTrialCache = {
 }
 
 export type NativeGapTrial = {
+  pageProofFor?: (ends: number[], horizontalCost: number) => NativeGapTrial['fixedPageFloor']
+  measureRow?: (start: number, end: number) => ScoreRowMetrics
   readonly neighbors?: readonly NativeGapTrial[]
   readonly partition: readonly (readonly NativeMeasure[])[]
   readonly pageFloor: number

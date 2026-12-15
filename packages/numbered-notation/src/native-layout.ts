@@ -5,11 +5,11 @@ import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
 import { keyedDisplayPerformance } from './display-performance.js'
 import { WidthSearchPruned } from './layout/width-search-error.js'
-import { scoreTierDensityTarget, planScoreTierCandidates } from './layout/tier-breaking.js'
+import { scoreTierDensityTarget, planScoreTierCandidates, prepareScoreRowSearch } from './layout/tier-breaking.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
 import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
-import { orderScoreSpacingTrials, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost } from './layout/spacing-trials.js'
+import { minimumScorePlanBound, orderScoreSpacingTrials, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost } from './layout/spacing-trials.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
 import { repaginateNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
@@ -148,7 +148,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   return {
     rowCount: Math.min(...trials.map(({trial}) => trial.systemCount)),
     horizontalLowerBound: Math.min(...trials.map(({trial}) => trial.tierTotalCost)),
-    lowerBound: () => Math.min(...trials.map(({trial}) => trial.tierTotalCost + (supplied.paged ? scorePageCost(trial.fixedPageFloor()) : 0))),
+    lowerBound: () => minimumScorePlanBound(trials, item => item.trial.tierTotalCost, item => supplied.paged ? item.trial.fixedPageFloor() : 1),
     dispose: () => { for (const item of preparations) releaseNativeLyricHeights(supplied.textMeasurer ?? item.runtimeMeasurer?.value) },
     complete: (): NativeLayout => {
   const widthBound = supplied.paged ? scoreWidthPolicyState().widthBound : undefined
@@ -447,25 +447,39 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   if (fixedPartition === 'plan') {
     const proposalStarted = timings ? performance.now() : 0
     const fragments = lines.flatMap(line => line.measures)
-    const ends = options.lineDensityTarget === undefined ? [linePlan.ends]
-      : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends)
-    const proposals = ends.map(ends => {
-      let canonical: NativeGapTrial | undefined, start = 0
-      const partition = ends.map(end => { const row = fragments.slice(start, end); start = end; return row })
+    const partitionFor = (ends: number[]) => {
+      let start = 0
+      return ends.map(end => { const row = fragments.slice(start, end); start = end; return row })
+    }
+    const canonicalFor = (partition: NativeGapTrial['partition']) => {
       const key = partition.map(row => nativeRowIdentity(row))
-      const resolve = () => {
-        if (!canonical) {
-          canonical = canonicalTrials?.get(key)
-          if (!canonical) {
-            canonical = prepareNativeScoreAtGap(headerDocument,
-              { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition)
-            canonicalTrials?.set(key, canonical)
-          }
-        }
-        return canonical
+      let trial = canonicalTrials?.get(key)
+      if (!trial) {
+        trial = prepareNativeScoreAtGap(headerDocument,
+          { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition)
+        canonicalTrials?.set(key, trial)
       }
-      return { partition, get pageFloor() { return resolve().pageFloor }, fixedPageFloor: (ceiling?: number, cost?: number) => resolve().fixedPageFloor(ceiling, cost),
-        get score() { return resolve().score }, get tierTotalCost() { return resolve().tierTotalCost }, get tierCost() { return resolve().tierCost },
+      return trial
+    }
+    // The original partition maps split fragments to canonical glyphs once.
+    // Its immutable row reader uses the same arc insets and lyric constraints
+    // as every subsequent fixed partition, even for a loose proposal tier.
+    const original = canonicalFor(partitionFor(linePlan.ends))
+    const search = prepareScoreRowSearch(fragments.length, scoreHorizontalComfort(), original.measureRow!)
+    const plans = options.lineDensityTarget === undefined ? [linePlan.ends]
+      : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost)
+    const proposals = plans.map(ends => {
+      let canonical = ends === linePlan.ends ? original : undefined
+      let partition: NativeGapTrial['partition'] | undefined
+      const rows = () => partition ??= partitionFor(ends)
+      const resolve = () => canonical ??= canonicalFor(rows())
+      const horizontal = search.horizontal(ends)
+      const tierCost = horizontal.spacingCost + horizontal.overflowCost
+      const tierTotalCost = tierCost + scoreNumberedFontCost(options.width)
+      const fixedPageFloor = canonical?.fixedPageFloor ?? original.pageProofFor!(ends, tierTotalCost)
+      return { get partition() { return rows() }, get pageFloor() { return resolve().pageFloor },
+        fixedPageFloor,
+        score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost,
         systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number) => resolve().complete(cache, ceiling) }
     })
     if (timings) {
@@ -603,9 +617,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     return block
   }
-  // Equivalent spacing tiers resolve to this same immutable fixed plan.
-  // An early-stopped proof belongs only to its original page ceiling.
-  const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
   const finishLayout = (blocks:ScorePageBlock[], measuredSystems:NativeSystem[], pageCeiling?:number,
     sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[]):NativeLayout => {
     const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
@@ -626,8 +637,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     record('verticalPaginationMs')
     return layout
   }
-  return { partition: lines.map(line => line.measures), get pageFloor(){return minimumPages()},
-    fixedPageFloor: (pageCeiling?: number, maximumCost?: number) => {
+  // All proposals share canonical fragment geometry. Keep each proof and
+  // its optional stopping ceiling local to one partition.
+  const pageProofFor = (ends: number[], horizontalCost: number, placed = false): NativeGapTrial['fixedPageFloor'] => {
+    const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
+    return (pageCeiling, maximumCost) => {
       const cached = fixedPageFloors.get(pageCeiling)
       if (cached !== undefined) {
         if (timings) timings.fixedPlanPageBoundCacheHits = (timings.fixedPlanPageBoundCacheHits ?? 0) + 1
@@ -637,8 +651,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         const canWin = (maximumCost: number) => {
           if (pageCeiling !== undefined && pages > pageCeiling) return false
           const possible = scoreCorePageCostCanWin(sources, {...context, directional,
-            minimumPages: pages, maximumPages: pageCeiling ?? systems.length + 1, musicRows: systems.length,
-            horizontalCost: quality.totalCost, maximumCost})
+            minimumPages: pages, maximumPages: pageCeiling ?? ends.length + 1, musicRows: ends.length,
+            horizontalCost, maximumCost})
           if (!possible && timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
           return possible
         }
@@ -648,7 +662,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       // Strong one-sided proofs are optional. Sparse descriptions rarely
       // strengthen enough row adjacencies to repay their preparation cost.
       let descriptions = 0
-      if (systems.length >= 8) for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
+      if (ends.length >= 8) for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
       const descriptionsProof = descriptions >= 8
       const directional = descriptionsProof || projection.glyphs.some(glyph => glyph.lyrics.size > 0)
       const tupletsByFirst = descriptionsProof ? new Map<string, NativeRelation[]>() : undefined
@@ -657,13 +671,18 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         if (peers) peers.push(relation); else tupletsByFirst.set(relation.first.id, [relation])
       }
       let start = 0
-      const blocks = linePlan.ends.map((end, index) => {
+      const blocks = ends.map((end, index) => {
         const first = start; start = end
         let saved: ScorePageBlock | undefined
         return () => {
           if (saved) return saved
           const members = plannedFragments.slice(first, end)
-          const { x, width } = placementFrame(systems[index]!)
+          // Only a section ending may be shortened. Other rows have their
+          // exact full frame before we know anything about the preceding rows.
+          if (!placed && (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1))))
+            return saved = fixedCoreLowerBound(first, end)
+          const x = margin + arcLeading(members)
+          const width = placed ? systems[index]!.targetWidth! : available - arcLeading(members)
           const key = members.every(measure => !measure.continuation && measure.lastFragment)
             ? `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}` : undefined
           if (key !== undefined) {
@@ -694,7 +713,18 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       if (timings && pageCeiling !== undefined && strengthened > pageCeiling)
         timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
       return remember(strengthened)
+    }
+  }
+  return { partition: lines.map(line => line.measures),
+    measureRow(start, end) {
+      const measures = plannedFragments.slice(start, end)
+      const spacing = rhythmicGapFor(measures)
+      const density = nativeHorizontalSpacing(measures, options).minimumWidth / Math.max(1, available - arcLeading(measures))
+      return { gap: spacing?.gap, gaps: spacing?.gaps ?? [], density }
     },
+    get pageFloor(){return minimumPages()},
+    pageProofFor,
+    fixedPageFloor: pageProofFor(linePlan.ends, quality.totalCost, true),
     score: 1 / (1 + quality.totalCost), tierTotalCost: quality.totalCost, tierCost: quality.spacingCost + quality.overflowCost, systemCount: systems.length, complete: (rowCache, pageLimit) => {
   // Preparation and completion can be interleaved across spacing trials.
   // The deferred path must not charge another trial's work to this one.

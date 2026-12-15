@@ -1,7 +1,7 @@
 import { WidthSearchPruned } from '@m3n/numbered-notation/layout'
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
 import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
-import { scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTierCandidates, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, orderScoreSpacingTrials, scoreWidthPolicyState, compareScoreSpacingTrials, scoreTierPageCeiling, scoreWidthCandidateCanWin, selectScoreSpacingTrial, scoreTierProofCost, planScoreTierCandidates, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -108,7 +108,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     let bestPageCount = Infinity
     let incumbent: { pages: number; cost: number; spacing: number } | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
-    const lowerCosts: (() => number)[] = []
+    const pageFloors: (() => number)[] = []
+    const fontSizeCost = scoreNumberedFontCost(candidateWidth)
     const equivalentRows = new ScoreRowGeometryCache<StaffSystem>(Object.is)
     const partitions = new ScoreBreakPlanCache<FixedTrial>()
     const canonicalGraphs = new Map<string, ReturnType<typeof prepareStaffLineGraph>>()
@@ -122,7 +123,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const measurements = rootMeasurements.forLyricGap(lyricGap)
       const lowerEnvelopeFor = (item: (typeof projected.measures)[number]) => staffMeasureLowerEnvelope(measurements, item)
       const coarseBlocks = new WeakMap<StaffLine, import('@m3n/numbered-notation/layout').ScorePageBlock>()
-      const coarseBlock = (line: StaffLine) => {
+      const coarseBlock = (line: StaffLine, mayShorten = false) => {
         const cached = coarseBlocks.get(line)
         if (cached) return cached
         const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
@@ -137,7 +138,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         // Equal full-width staves share a common horizontal domain. Contained
         // music must meet the adjacent row's full-width staff rules. Shortened
         // endings and inline headings do not certify that common domain.
-        if (!projected.hasBass && line.target === availableAt(candidateWidth) / STAFF_SCALE
+        if (!mayShorten && !projected.hasBass && line.target === availableAt(candidateWidth) / STAFF_SCALE
           && !line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) {
           const extents = line.measures.map(member => measurements.fixedMusicExtents.get(member.measure)!)
           let top = Math.min(...extents.map(item => item.top)) + 1e-7
@@ -156,19 +157,10 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         coarseBlocks.set(line, block)
         return block
       }
-      const coarsePageFloor = (lines: StaffLine[], pageCeiling?: number) => {
-        const blocks = lines.map(line => () => coarseBlock(line))
-        return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
-          pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
-        })
-      }
-
       const fixed = settings.fixedLineEnds
       const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, fixed ? projected.measures : undefined, { candidatesOnly: true })
       if (fixed && (fixed.at(-1) !== planningGraph.measured.length || !fixed.every((end, index) =>
         planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && row.density <= 1)))) return []
-      const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates, scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false)
-      if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const members = planningGraph.measured.map(member => member.measure)
       const graphKey = `${lyricGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
@@ -176,6 +168,13 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true })
         canonicalGraphs.set(graphKey, graph)
       }
+      const search = prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
+        const line = graph.makeLines([end], false, start)[0]!
+        return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
+      })
+      const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
+        scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost)
+      if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const layoutSpacing = tightTier
       const rowCache = new Map<string, StaffSystem>()
       const stagedRows = new Map<string, PreparedStaffSystem>()
@@ -249,44 +248,54 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         equivalentRows.set(inputs.context, inputs.coordinates, system)
         return system
       }
-      const linePlans = new Map<string, StaffLine[]>()
-      const linesFor = (ends: number[]) => {
-        const key = ends.join(':')
-        let lines = linePlans.get(key)
-        if (!lines) { lines = graph.makeLines(ends); linePlans.set(key, lines) }
-        return lines
+      // Cache only width-independent envelopes for possible endings. Their
+      // real target depends on all preceding lines in this section.
+      const bounds = new Map<number, ReturnType<typeof coarseBlock>>()
+      const coarsePageFloor = (ends: number[], pageCeiling?: number) => {
+        const blocks = ends.map((end, index) => () => {
+          const start = ends[index - 1] ?? 0, key = start * (members.length + 1) + end
+          let block = bounds.get(key)
+          if (!block) {
+            const line = graph.makeLines([end], false, start, false)[0]!
+            block = coarseBlock(line, end === members.length || Boolean(members[end]?.section))
+            bounds.set(key, block)
+          }
+          return block
+        })
+        return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
+          pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, directional: true,
+        })
       }
       return proposals.map(chosenEnds => {
-      const preparedLines = linesFor(chosenEnds)
-      const partition = [String(lyricGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
-      const planHorizontal = qualityFor(candidateWidth, preparedLines, 0)
-      completionCosts.push(planHorizontal.totalCost)
-      rowCount = Math.min(rowCount, preparedLines.length)
+      const { spacingCost, overflowCost } = search.horizontal(chosenEnds)
+      const totalCost = fontSizeCost + overflowCost + spacingCost
+      completionCosts.push(totalCost)
+      rowCount = Math.min(rowCount, chosenEnds.length)
+      let floor: number | undefined
       if (preflight) {
-      const horizontal = planHorizontal.totalCost
-      horizontalLowerBound = Math.min(horizontalLowerBound, horizontal)
-      lowerCosts.push(() => {
-      const pages = coarsePageFloor(preparedLines)
-      return horizontal + scorePageCost(pages)
-      })
+        horizontalLowerBound = Math.min(horizontalLowerBound, totalCost)
+        pageFloors.push(() => floor ??= coarsePageFloor(chosenEnds))
       }
       return () => {
+      const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
+      const ceiling = scoreTierPageCeiling({
+        paged: planningPaged, width: candidateWidth, tierCost: spacingCost + overflowCost,
+        totalCost, spacing, maximum: chosenEnds.length + 1, incumbent, widthBound, reorderedTrials,
+      })
+      if (ceiling === 0) return []
+      if (ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return []
+      const preparedLines = graph.makeLines(chosenEnds)
+      const partition = [String(lyricGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
       const saved = partitions.get(partition)
       if (saved) {
         const candidate = { pages: saved.pages, cost: saved.quality.spacingCost + saved.quality.overflowCost + saved.quality.verticalCost + saved.quality.bottomWhitespaceCost, spacing }
         if (!incumbent || compareScoreSpacingTrials(candidate, incumbent) < 0) incumbent = candidate
         return [{ ...saved, spacing, lyricGap }]
       }
-      const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
       const evaluate = (ends: number[]) => {
         signal?.throwIfAborted()
-        const lines = linesFor(ends)
-        const horizontal = lines === preparedLines ? planHorizontal : qualityFor(candidateWidth, lines, 0)
-        const ceiling = scoreTierPageCeiling({
-          paged: planningPaged, width: candidateWidth, tierCost: horizontal.spacingCost + horizontal.overflowCost,
-          totalCost: horizontal.totalCost, spacing, maximum: ends.length + 1, incumbent, widthBound, reorderedTrials,
-        })
-        if (ceiling === 0) return { ends, pages: Infinity, verticalCost: Infinity }
+        const lines = preparedLines
+        const horizontal = { spacingCost, overflowCost, fontSizeCost, totalCost }
         if (ceiling !== undefined && lines.length >= 8 && !projected.hasBass && denseLyrics) {
           try {
             const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...lines.map(line => () =>
@@ -358,7 +367,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const plan = {...evaluate(chosenEnds), ends: chosenEnds}
       if (!Number.isFinite(plan.pages) && (widthBound || Number.isFinite(bestPageCount))) return []
       bestPageCount = Math.min(bestPageCount, plan.pages)
-      const lines = linesFor(plan.ends)
+      const lines = preparedLines
       let rowStart = 0
       const finalSystems = lines.map((line, index) => {
         const end = plan.ends[index]!, system = rowFor(rowStart, end, line)
@@ -370,7 +379,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       })
     })
-    return { get lowerBound() { return lowerBound ??= Math.min(...lowerCosts.map(lower => lower())) }, horizontalLowerBound, rowCount,
+    return { get lowerBound() { return lowerBound ??= minimumScorePlanBound(pageFloors, (_, i) => completionCosts[i]!, floor => floor()) }, horizontalLowerBound, rowCount,
       complete: (): Layout => {
       const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
       // Finish promising plans first, then restore the original reduction order.

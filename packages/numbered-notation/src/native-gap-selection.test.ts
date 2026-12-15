@@ -63,9 +63,23 @@ it.each([1, 2])('compares complete paper and spacing costs at weight %s and pres
   expect(document).toEqual(before)
 }))
 
-it('keeps explicit-tier horizontal geometry identical in paged and continuous display', () => {
+it('optimizes each canvas independently within an explicit tier', () => {
   const document = parseM3NDocument(source)
   const explicit = { ...options, lineBreakMinimumNoteGap: 12 }
+  const paged = layoutNativeScore(document, explicit)
+  const continuous = layoutNativeScore(document, { ...explicit, paged: false })
+  const horizontal = (layout: typeof paged) => {
+    const quality = nativeLayoutQuality(layout)
+    return quality.spacingCost + quality.overflowCost
+  }
+  expect(horizontal(continuous)).toBeLessThanOrEqual(horizontal(paged) + 1e-12)
+  expect(nativeLayoutQuality(continuous).bottomWhitespaceCost).toBe(0)
+  expect(continuous.pages).toHaveLength(1)
+})
+
+it('keeps a fixed partition’s horizontal geometry identical in paged and continuous display', () => {
+  const document = parseM3NDocument(source)
+  const explicit = { ...options, lineBreakMinimumNoteGap: 12, neighboringRows: false }
   const paged = layoutNativeScore(document, explicit)
   const continuous = layoutNativeScore(document, { ...explicit, paged: false })
   expect(continuous.options.minimumNoteGap).toBe(paged.options.minimumNoteGap)

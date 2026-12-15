@@ -16,9 +16,13 @@ export function compareScoreSpacingTrials(a: ScoreSpacingTrial, b: ScoreSpacingT
 
 /** Priority affects work only. Adapters retain the original index for their
  * final reduction, whose roundoff-aware comparison is order-sensitive. */
-export function orderScoreSpacingTrials<T>(trials: readonly T[], lowerCost: (trial: T, index: number) => number): { trial: T; index: number }[] {
+function orderedBounds<T>(trials: readonly T[], lowerCost: (trial: T, index: number) => number) {
   return trials.map((trial, index) => ({ trial, index, lower: lowerCost(trial, index) }))
     .sort((a, b) => a.lower - b.lower || a.index - b.index)
+}
+
+export function orderScoreSpacingTrials<T>(trials: readonly T[], lowerCost: (trial: T, index: number) => number): { trial: T; index: number }[] {
+  return orderedBounds(trials, lowerCost)
 }
 
 /** Vertical cost is nonnegative. The first prefix whose paper plus horizontal
@@ -67,7 +71,8 @@ export function scoreTierPageCeiling(options: {
   reorderedTrials: number
 }): number | undefined {
   const { paged, width, tierCost, totalCost, spacing, maximum, incumbent, widthBound, reorderedTrials } = options
-  if (!paged) return undefined
+  // A continuous canvas always has one page with no paper cost.
+  if (!paged) return scoreSpacingTrialPageCeiling(tierCost, spacing, incumbent, 1, reorderedTrials) === 0 ? 0 : undefined
   const local = scoreSpacingTrialPageCeiling(tierCost, spacing, incumbent, maximum, reorderedTrials)
   const global = scoreWidthCandidatePageCeiling(width, totalCost, maximum, widthBound)
   return local === undefined ? global : global === undefined ? local : Math.min(local, global)
@@ -87,4 +92,16 @@ export function selectScoreSpacingTrial<T>(trials: readonly (T | undefined)[], d
 export function scoreTierProofCost(widthCost: number, incumbentCost: number, reorderedTrials: number): number {
   const limit = Math.min(widthCost, incumbentCost)
   return Number.isFinite(limit) ? limit + 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(limit)) : limit
+}
+
+/** Paper cost is nonnegative. Once the cheapest remaining horizontal
+ * proposal reaches the current minimum, further page proofs cannot lower it. */
+export function minimumScorePlanBound<T>(plans: readonly T[], horizontal: (plan: T, index: number) => number,
+  pageFloor: (plan: T) => number) {
+  let bound = Infinity
+  for (const { trial, lower } of orderedBounds(plans, horizontal)) {
+    if (lower >= bound) break
+    bound = Math.min(bound, lower + scorePageCost(pageFloor(trial)))
+  }
+  return bound
 }

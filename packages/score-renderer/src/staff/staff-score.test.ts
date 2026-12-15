@@ -19,7 +19,7 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // text resolution here. The browser layout audit covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
-it.each([false, true])('compares neighboring-row plans and preserves both compound lyric rules, compact=%s', async compact => {
+it.each([false, true])('compares row-count plans and preserves both compound lyric rules, compact=%s', async compact => {
     const reading = scoreReadingLayout(compact)
     const source = '{4/4}\nN: ' + Array(8).fill('1 2 3 4').join(' | ') + ' |||\nL: ' + '春 天 花 开 '.repeat(8)
     const score = analyzeM3N(source).score

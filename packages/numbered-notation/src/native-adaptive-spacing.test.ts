@@ -53,7 +53,7 @@ describe('tight 6px and loose 18px note spacing', () => {
   const rows = (layout: ReturnType<typeof layoutNativeScore>) => layout.systems.map(system =>
     system.measures.map(measure => measure.columns.map(column => column.glyphs.map(glyph => [glyph.id, glyph.x]))))
 
-  it('proposes three partitions before selecting a canonical layout', () => {
+  it('prepares three spacing tiers before selecting a canonical layout', () => {
     const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16))
     const before = structuredClone(document), timings: Record<string, number> = {}
     const automatic = layoutNativeScore(document, { ...options, width: 540 }, timings)

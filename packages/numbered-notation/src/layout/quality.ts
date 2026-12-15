@@ -29,11 +29,25 @@ export function scoreNumberedCost(width: number, densities: readonly number[]) {
   const mean = stretches.reduce((sum, stretch) => sum + stretch, 0) / Math.max(1, stretches.length)
   const lineStretchCost = stretches.reduce((sum, stretch) => sum + stretch ** 2, 0)
   const lineUniformityCost = stretches.reduce((sum, stretch) => sum + (stretch - mean) ** 2, 0)
-  const overflowCost = densities.reduce((sum, density) => sum + 100 * Math.max(0, density - 1) ** 2, 0)
+  const overflowCost = densities.reduce((sum, density) => sum + scoreRowOverflow(density), 0)
   const layoutCost = lineStretchCost + lineUniformityCost + overflowCost
   const fontSizeCost = scoreNumberedFontCost(width)
   return { lineStretchCost, lineUniformityCost, overflowCost, layoutCost, fontSizeCost }
 }
+
+export function scoreRowVariation(rowGaps: readonly number[]) {
+  const meanRowGap = rowGaps.reduce((sum, gap) => sum + gap, 0) / Math.max(1, rowGaps.length)
+  const denominator = Math.max(Number.EPSILON, meanRowGap) ** 2
+  let deviationSum=0
+  for(const gap of rowGaps) {
+    const deviation=(gap-meanRowGap)**2/denominator
+    deviationSum+=deviation
+  }
+  const spacingMeanUnevenCost = deviationSum / Math.max(1, rowGaps.length)
+  return { meanRowGap, spacingMeanUnevenCost }
+}
+
+export const scoreRowOverflow = (density: number) => 100 * Math.max(0, density - 1) ** 2
 
 /** Each normalized interval gets one comfort vote, including zero-cost samples.
  * Uniformity compares the rows' inherited rhythmic gaps, so musical variation
@@ -55,14 +69,7 @@ export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = sco
     expandedSum+=(Math.max(0,gap/upper-1)/expansionScale)**2
   }
   const meanRhythmicGap = gapSum / gaps.length
-  const meanRowGap = rowGaps.reduce((sum, gap) => sum + gap, 0) / Math.max(1, rowGaps.length)
-  const denominator = Math.max(Number.EPSILON, meanRowGap) ** 2
-  let deviationSum=0
-  for(const gap of rowGaps) {
-    const deviation=(gap-meanRowGap)**2/denominator
-    deviationSum+=deviation
-  }
-  const spacingMeanUnevenCost = deviationSum / Math.max(1, rowGaps.length)
+  const { meanRowGap, spacingMeanUnevenCost } = scoreRowVariation(rowGaps)
   const spacingUnevenCost = spacingMeanUnevenCost
   const spacingCrampedCost = crampedSum / gaps.length
   const spacingExpandedCost = expandedSum / gaps.length
