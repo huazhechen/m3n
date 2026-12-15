@@ -639,6 +639,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   // All proposals share canonical fragment geometry. Keep each proof and
   // its optional stopping ceiling local to one partition.
+  const maxLyricLayers = projection.glyphs.reduce((max, glyph) => Math.max(max, glyph.lyrics.size), 0)
   const pageProofFor = (ends: number[], horizontalCost: number, placed = false): NativeGapTrial['fixedPageFloor'] => {
     const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
     return (pageCeiling, maximumCost) => {
@@ -650,7 +651,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const remember = (pages: number) => {
         const canWin = (maximumCost: number) => {
           if (pageCeiling !== undefined && pages > pageCeiling) return false
-          const possible = scoreCorePageCostCanWin(sources, {...context, directional,
+          const possible = scoreCorePageCostCanWin(sources, {...context, directional, maxLyricLayers,
             minimumPages: pages, maximumPages: pageCeiling ?? ends.length + 1, musicRows: ends.length,
             horizontalCost, maximumCost})
           if (!possible && timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
@@ -664,7 +665,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       let descriptions = 0
       if (ends.length >= 8) for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
       const descriptionsProof = descriptions >= 8
-      const directional = descriptionsProof || projection.glyphs.some(glyph => glyph.lyrics.size > 0)
+      const directional = descriptionsProof || maxLyricLayers > 0
       const tupletsByFirst = descriptionsProof ? new Map<string, NativeRelation[]>() : undefined
       if (tupletsByFirst) for (const relation of relations) if (relation.kind === 'tuplet') {
         const peers = tupletsByFirst.get(relation.first.id)

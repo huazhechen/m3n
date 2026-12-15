@@ -1,3 +1,4 @@
+import { ScoreLyricCoverage, visibleScoreLyric } from './layout/lyric-coverage.js'
 import { nativeRowDirectionalProof, type NativeCoreStencil } from './native-row-proof.js'
 import { isNativeMeasureNumber } from './native-system-labels.js'
 import { cloneNativeProjection, type NativeMeasure } from './native-model.js'
@@ -29,7 +30,19 @@ export function nativeRowGeometry(system: NativeSystem, measurer: TextMeasurer, 
       const y = system.lanes.find(lane => lane.id === item.lane)!.y
       return (item.ink ?? nativeSvgPieces(item.svg, measurer)).map(piece => ({ ...piece, top: piece.top + y, bottom: piece.bottom + y }))
     })
-  return { resolvedInk: true, height, baseline: system.lanes[0]?.y ?? 0, core, ink, boundaryInk,
+  const coverage = new ScoreLyricCoverage()
+  const bottom = system.lanes.at(-1)?.id
+  for (const measure of system.measures) {
+    coverage.startMeasure(measure.start)
+    for (const column of measure.columns) for (const glyph of column.glyphs) {
+      if (glyph.lane !== bottom) continue
+      let layers = 0
+      for (const row of glyph.lyrics.values()) if (row.annotation || row.texts.some(visibleScoreLyric)) layers++
+      coverage.anchor(column.x, layers)
+    }
+    coverage.endMeasure(measure.end)
+  }
+  return { lyricLayers: coverage.effectiveLayers, resolvedInk: true, height, baseline: system.lanes[0]?.y ?? 0, core, ink, boundaryInk,
     coreGapBefore: system.measures[0]?.coreGapBefore,
     coreGapScale: 1 }
 }

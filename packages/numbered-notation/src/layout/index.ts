@@ -36,3 +36,4 @@ export * from './width-search.mjs'
 export * from './scorebook-packing.mjs'
 
 export { describeScoreWidthSearch } from './width-diagnostics.js'
+export * from './lyric-coverage.js'

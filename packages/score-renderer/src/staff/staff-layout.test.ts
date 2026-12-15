@@ -675,3 +675,15 @@ it('keeps grand-staff expressions attached to the indicated staff', () => {
     }
   }
 })
+
+it('measures visible staff lyric rows and skips placeholder cells', () => {
+  const layers = (lyrics: string) => {
+    const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1 2 3 4 |||\n' + lyrics).score)
+    const measure = textMeasurer(), lines = planStaffLines(document, 720, false, measure, .25)
+    return engraveStaffSystems(document, lines, 720, measure, .25, false)[0]!.lyricLayers!
+  }
+  expect(layers('')).toBe(0)
+  expect(layers('L: 春风花开')).toBeCloseTo(1)
+  expect(layers('L: 春风%%')).toBeGreaterThan(0)
+  expect(layers('L: 春风%%')).toBeLessThan(1)
+})

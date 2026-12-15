@@ -16,6 +16,7 @@ export type ScorePageBlock = {
   core?: { top: number; bottom: number }
   coreGapBefore?: number
   coreGapScale?: number
+  lyricLayers?: number
   gapBefore?: number
   resolvedInk?: boolean
   ink?: readonly ScoreInk[]

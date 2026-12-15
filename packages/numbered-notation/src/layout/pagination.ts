@@ -1,3 +1,4 @@
+import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scoreBottomWhitespace } from './quality.js'
 import { scorePageGeometry } from './page-geometry.js'
 import { balanceScorePageTail } from './page-tail.js'
@@ -122,6 +123,8 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     }
     for (const item of normalized)
       if (item && item.lower - item.top > pageHeight - margin * 2 + 1e-6) throw new Error('单个谱行高于页面，请增加版宽或使用连续布局。')
+    const rowGap = (n: number, block: ScorePageBlock) => vertical && Number.isFinite(pageHeight)
+      ? scoreLyricRowGap(n, vertical, block.lyricLayers) : n
     const nextBaseline = (item: typeof normalized[number], placed: Placed[], coreGap: number) => {
       let baseline = margin - item.top
       const previous = placed.at(-1)
@@ -129,12 +132,12 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         // Header adapters and their external clearance follow this same N.
         // Lyrics reduce the starting clearance, while retaining the same page
         // stretch ceiling. Inline sections instead use their fixed core clearance.
-        const musicGap = vertical ? coreGap : item.block.coreGapBefore ?? interpolateScoreCoreGap(gap, maxGap, coreGap, previous.block.coreGapScale)
+        const musicGap = vertical ? rowGap(coreGap, previous.block) : item.block.coreGapBefore ?? interpolateScoreCoreGap(gap, maxGap, coreGap, previous.block.coreGapScale)
         const currentHeaderGap = headerGapRatio === undefined ? headerGap : coreGap * headerGapRatio
         const separation = item.block.core && previous.block.core ? musicGap : currentHeaderGap
         baseline = Math.max(baseline, previous.baseline + previous.core.bottom - item.core.top + separation)
         for (const prior of placed) {
-          const localGap = vertical ? (prior.block.core && item.block.core ? coreGap : (headerGapRatio === undefined ? headerGap / .8 : coreGap)) : item.block.coreGapBefore ?? interpolateScoreCoreGap(gap, maxGap, coreGap, prior.block.coreGapScale)
+          const localGap = vertical ? (prior.block.core && item.block.core ? rowGap(coreGap, prior.block) : (headerGapRatio === undefined ? headerGap / .8 : coreGap)) : item.block.coreGapBefore ?? interpolateScoreCoreGap(gap, maxGap, coreGap, prior.block.coreGapScale)
           // A collision cannot exceed the two complete ink envelopes. Distant
           // rows already clear this upper bound; avoid sweeping their pieces.
           const clearance=Math.max(localGap*scoreLayoutConfig.page.collisionGapRatio,prior.edgeGap,item.edgeGap)
@@ -210,17 +213,19 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         }
       }
       const fitted = low === vertical.minimum ? minimum : arrange(low)!
-      // Score the chosen shared parameter, independently of mandatory lyric
-      // or attachment clearance. A single musical row has no row spacing.
-      let previousPage: number | undefined, hasAdjacentRows = false
-      for (const item of atGap(low)) {
-        if (!item.block.core) continue
+      // Below comfort, each local deficit is the shared deficit divided by
+      // (1 + layers). Average squared deficits over actual same-page links.
+      let links = 0, sum = 0, previousPage: number | undefined, layers = 0
+      const cost = scoreVerticalCost(low, vertical)
+      if (cost) for (const item of atGap(low)) {
+        if (!item.block.core) { previousPage = undefined; continue }
         const page = fitted.positions[item.index]!.page
-        if (previousPage === page) { hasAdjacentRows = true; break }
+        if (previousPage === page) { links++; sum += 1 / (1 + layers) ** 2 }
         previousPage = page
+        layers = item.block.lyricLayers ?? 0
       }
       return {...fitted, coreGaps: Array<number>(pages).fill(low),
-        verticalCost: hasAdjacentRows ? scoreVerticalCost(low, vertical) : 0}
+        verticalCost: links ? cost * (sum / links) : 0}
     }
     // Determine membership once using the minimum; fitting never moves a block
     // to another page or changes a line's horizontal layout.

@@ -81,7 +81,7 @@ export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() 
   pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
   additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
   directional?: boolean; minimumPages: number; maximumPages: number; musicRows: number
-  horizontalCost: number; maximumCost: number
+  horizontalCost: number; maximumCost: number; maxLyricLayers?: number
 }): boolean {
   const vertical = options.vertical
   if (!vertical || vertical.maximum <= vertical.minimum) return true
@@ -91,7 +91,11 @@ export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() 
     const budget = options.maximumCost - options.horizontalCost - scorePageCost(pages) + tolerance
     if (budget < 0) continue
     if (comfortable <= vertical.minimum || pages >= options.musicRows || budget >= scoreVerticalCost(vertical.minimum, vertical)) return true
-    const needed = scoreVerticalGapForBudget(budget, vertical)
+    // Every term in the mean is at least the cost at maximum coverage.
+    // Invert that relaxed curve to bound every physical row gap from below.
+    const layers = options.maxLyricLayers ?? 0
+    const reduction = (comfortable - vertical.minimum) * layers / (1 + layers)
+    const needed = scoreVerticalGapForBudget(budget, vertical) - reduction
     const gap = Math.max(vertical.minimum, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
     if (gap <= vertical.minimum || scoreCorePageLowerBound(sources, { ...options, gap, pageCeiling: pages }) <= pages) return true
   }
@@ -105,7 +109,7 @@ export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() 
   options: Parameters<typeof scoreCorePageCostCanWin>[1]): boolean {
   const budget = options.maximumCost - options.horizontalCost - scorePageCost(options.minimumPages)
   const penalizesCrowding = options.vertical && scoreVerticalComfort(options.vertical) > options.vertical.minimum
-  const direct = penalizesCrowding && options.minimumPages === options.maximumPages && budget >= 0
+  const direct = !options.maxLyricLayers && penalizesCrowding && options.minimumPages === options.maximumPages && budget >= 0
     && budget < scoreVerticalCost(options.vertical!.minimum, options.vertical!) - 1e-10
   const pages = direct ? options.minimumPages : scoreCorePageLowerBound(sources, { ...options, pageCeiling: options.maximumPages })
   return pages <= options.maximumPages && scoreCorePageCostCanWin(sources, { ...options, minimumPages: pages })

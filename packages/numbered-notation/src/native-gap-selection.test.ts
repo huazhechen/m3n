@@ -149,3 +149,12 @@ it.each([true, false])('keeps a pickup and short ending with adjacent music, pag
   expect(forced.systems[0]!.rhythmicGaps).toEqual([])
   expect(nativeLayoutQuality(forced).spacingExpandedCost).toBeGreaterThan(0)
 })
+
+it('measures visible numbered lyric rows and skips placeholder cells', () => {
+  const layers = (lyrics: string) => layoutNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||\n' + lyrics), options)
+    .verticalBlocks.find(block => block.core)!.lyricLayers!
+  expect(layers('')).toBe(0)
+  expect(layers('L: 春风花开')).toBeCloseTo(1)
+  expect(layers('L: 春风%%')).toBeGreaterThan(0)
+  expect(layers('L: 春风%%')).toBeLessThan(1)
+})

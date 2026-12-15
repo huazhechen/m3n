@@ -1,4 +1,4 @@
-import { scoreVoltaLabelGeometry } from '@m3n/numbered-notation/layout'
+import { scoreVoltaLabelGeometry, ScoreLyricCoverage, visibleScoreLyric } from '@m3n/numbered-notation/layout'
 import { staffSystemText, staffSystemWrappedText } from './staff-system-text.js'
 import type { StaffSystem } from './system-layout.js'
 import { staffInvariantMusicInk } from './staff-invariant-music.js'
@@ -151,6 +151,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       const inset = line.measures[0]!.inset
       const extras = staffLineExtras(line, Boolean(document.score.equalMeasures))
       let x = 0
+      const coverage = new ScoreLyricCoverage()
       const memberSequence = line.measures
       for (let index = 0; index < memberSequence.length; index++) {
         const member = memberSequence[index]!
@@ -172,6 +173,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
           && melodyEntries[firstSoundingIndex]!.item.event.expression
           && melodyEntries.slice(0, firstSoundingIndex + 1).every(entry => entry.item.event.tempo === melodyEntries[0]!.item.event.tempo)
           ? firstSoundingIndex : -1
+        coverage.startMeasure(x + model.start)
         const entriesSequence = model.entries
         for (let lane = 0; lane < entriesSequence.length; lane++) {
           const entries = entriesSequence[lane]!
@@ -184,6 +186,12 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             entry.notes.forEach((note, i) => {
               const child = item.children?.[i] ?? item
               if (item.children && endpoints.has(child.id)) anchors.set(child.id, { first: note, last: note, item: child, measure: measureNode, staff })
+              if (lane === entriesSequence.length - 1) {
+                let layers = 0
+                for (const lyric of child.lyrics) if (lyric.kind === 'extender' ||
+                  (lyric.kind !== 'placeholder' && visibleScoreLyric(lyric.text.replaceAll('~', ' ')))) layers++
+                coverage.anchor((note.headLeft + note.headRight) / 2, layers)
+              }
               if (!child.lyrics.length) return
               let lyricAttributes = preparation?.lyricAttributes.get(child)
               if (preparation && !lyricAttributes) {
@@ -237,6 +245,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
             for (const nav of event.navigation) addNavigation(nav, cx, top, measureNode)
           }
         }
+        coverage.endMeasure(x + target - model.endInset)
         for (const nav of member.measure.source.navigation ?? []) {
           const opening = nav === 'segno' || nav === 'coda'
           addNavigation(nav, opening ? x + model.start : x + target - engine.navigationBarInset, engine.navigationY, measureNode)
@@ -441,6 +450,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         }
         const geometry = tieGeometry
         const system = arrangeStaffSystem(node, geometry, width, headings, deferPieces, tupletsPlaced, attachmentGap)
+        system.lyricLayers = coverage.effectiveLayers
         system.coreGapBefore = models[0]?.measure.coreGapBefore
         completed = system
         return system

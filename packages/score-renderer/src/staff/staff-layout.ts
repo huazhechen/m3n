@@ -84,11 +84,14 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     placement?: ReturnType<typeof paginateStaffBlocks> }
   const layouts = new Map<number, Layout>()
   const cache = new Map<boolean, { coreGap?: number; markup: string[] }>()
-  let proofLyricCount = 0, proofTextCount = 0
+  let maxLyricLayers = 0, proofLyricCount = 0, proofTextCount = 0
   const denseLyrics = projected.measures.some(member => member.melody.some(entry => {
     if (entry.event.text) proofTextCount++
-    for (const child of entry.children ?? [entry]) for (const lyric of child.lyrics)
-      if (lyric.kind !== 'placeholder') proofLyricCount++
+    for (const child of entry.children ?? [entry]) {
+      maxLyricLayers = Math.max(maxLyricLayers, child.lyrics.length)
+      for (const lyric of child.lyrics)
+        if (lyric.kind !== 'placeholder') proofLyricCount++
+    }
     return proofLyricCount >= 8
   }))
   // Sparse instructions across a long instrumental score are not a dense verse.
@@ -324,7 +327,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             if (!scoreCorePageCostCanWin(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
-              horizontalCost: horizontal.totalCost, maximumCost,
+              horizontalCost: horizontal.totalCost, maximumCost, maxLyricLayers,
             })) return { ends, pages: Infinity, verticalCost: Infinity }
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
@@ -337,7 +340,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
               additionalBounds: coarseSources,
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
-              horizontalCost: horizontal.totalCost, maximumCost,
+              horizontalCost: horizontal.totalCost, maximumCost, maxLyricLayers,
             })) return { ends, pages: Infinity, verticalCost: Infinity }
           } catch {
             // Failure to establish a bound is not a certificate of rejection.
