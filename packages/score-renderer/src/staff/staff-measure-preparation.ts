@@ -355,8 +355,7 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
     const nextDuration = nextOnset === undefined ? undefined : (onsets[onsetIndex + 2] ?? end) - nextOnset
     const weight = nextOnset === undefined ? style.rhythmicWeight(duration)
       : scoreRhythmicGapWeight(duration, nextDuration, style.groupSpacingRatio, .75, style.rhythmicWeight)
-    // Only the comfort sample changes. Geometry and surplus use the original
-    // directed pair, including the last duration against a closing bar.
+    // Keep the full pair weight for hard spacing. Only surplus allocation is capped.
     const comfortWeight = linearStaffComfort ? undefined : nextOnset === undefined ? Math.sqrt(duration)
       : scoreRhythmicGapWeight(duration, nextDuration, style.groupSpacingRatio, .75, Math.sqrt)
     column.naturalAdvance = ordinaryHead.right - ordinaryHead.left
@@ -415,5 +414,6 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
   const headWidth = staffGlyphMetrics('noteheadBlack').right - staffGlyphMetrics('noteheadBlack').left
   const increment = staffMusicSize() / 4 * style.spacingIncrementSpaces
   const weights = columns.map(column => Math.max(0, (column.naturalAdvance - headWidth) / increment))
-  return { entries, signatures, beams, metrics: { start, endInset, leading, closing, multiRestWidth, columns, ties, tieLeading, tieTrailing }, onsets, weights }
+  return { entries, signatures, beams, metrics: { start, endInset, leading, closing, multiRestWidth, columns, ties, tieLeading, tieTrailing,
+    maximumStretchWeight: linearStaffComfort ? Infinity : 1 }, onsets, weights }
 }

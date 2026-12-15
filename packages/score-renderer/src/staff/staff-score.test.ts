@@ -233,11 +233,16 @@ describe('staff page packing', () => {
     const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(8) + '1^^ |||').score
     const info = (await prepareStaffScore(score, { width: 768 })).layoutInfo()
     expect(info.pageCount).toBe(1)
+    const document = projectStaffDocument(score)
+    const width = 768 - scoreLayoutConfig.staff.singleGutter - scoreLayoutConfig.staff.rightGutter
+    // Tiers propose breaks, but every proposal is positioned on the same tight geometry.
+    const canonical = prepareStaffLineGraph(document, width, false, textMeasurer(),
+      scoreLayoutConfig.staff.noteGapCandidates[0]!, undefined, undefined, { pageWidth: 768 })
     for (const spacing of scoreLayoutConfig.staff.noteGapCandidates) {
-      const graph = prepareStaffLineGraph(projectStaffDocument(score), 768 - scoreLayoutConfig.staff.singleGutter - scoreLayoutConfig.staff.rightGutter, false, textMeasurer(), spacing)
+      const graph = prepareStaffLineGraph(document, width, false, textMeasurer(), spacing)
       const ends = planScoreTier(graph.candidates, spacing === scoreLayoutConfig.staff.noteGapCandidates.at(-1) ? .5 : 2/3)
       if (!ends) continue
-      const lines = graph.makeLines(ends)
+      const lines = canonical.makeLines(ends)
       const quality = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'))
       expect(info.quality.spacingCost).toBeLessThanOrEqual(quality.spacingCost + 1e-9)
     }

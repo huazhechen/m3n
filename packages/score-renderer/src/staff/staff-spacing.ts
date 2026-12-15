@@ -7,6 +7,7 @@ const engine = style.engine
 const STAFF_SCALE = engine.scale
 
 export type StaffMeasureMetrics = {
+  maximumStretchWeight?: number
   minimumLyricGap?: number
   start: number; multiRestWidth: number; endInset: number
   leading?: boolean; closing?: boolean
@@ -76,7 +77,8 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     before.right += half; after.left += half
     before.stretchRight = (before.stretchRight ?? before.right - half) + half
     after.stretchLeft = (after.stretchLeft ?? after.left - half) + half
-    before.afterStretch = weight; after.beforeStretch = weight
+    const stretch = Math.min(weight, metrics.maximumStretchWeight ?? 1)
+    before.afterStretch = stretch; after.beforeStretch = stretch
     if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right,
       weight: right.structural ? neutral : left.comfortWeight ?? weight })
   }

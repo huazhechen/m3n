@@ -29,8 +29,24 @@ it.each([
     const data = staffRhythmicSpacing(m.prepared, tier, 0)
     expect(data.gaps).toHaveLength(xs.length)
     expect(data.gaps.at(-1)).toBeCloseTo(last * STAFF_SCALE / (weight < 1 ? Math.sqrt(weight) : weight), 8)
-    expect(final - last).toBeCloseTo(80 * weight / staffSpacingWeight(m.prepared), 8)
+    expect(final - last).toBeCloseTo(80 * Math.min(1, weight) / staffSpacingWeight(m.prepared), 8)
   }
+})
+
+it.each([
+  ['1^^ |', 1, 2],
+  ['1^ 2^ |', 2, 2 * Math.SQRT2],
+  ['1^ 2 3 |', 3, Math.SQRT2 ** .75 + 2],
+] as const)('caps only surplus allocation in the new reader for %s', (music, capped, uncapped) => {
+  const doc = projectStaffDocument(analyzeM3N(`{4/4}\nN: ${music}`).score)
+  const prepare = (previous: boolean) => createStaffMeasure(doc.measures[0]!, true, false, measure, .8, 0,
+    createStaffPreparation(doc, 0, previous))
+  const current = prepare(false), previous = prepare(true)
+  expect(current.minimum).toBe(previous.minimum)
+  expect(staffSpacingWeight(current.prepared)).toBeCloseTo(capped, 8)
+  expect(staffSpacingWeight(previous.prepared)).toBeCloseTo(uncapped, 8)
+  const original = staffRhythmicSpacing(previous.prepared, .8, 0).gaps
+  expect(staffRhythmicSpacing(current.prepared, .8, 0).gaps).toEqual(original.map(gap => expect.closeTo(gap, 8)))
 })
 
 it('keeps row-start clearance fixed at 1.6S while only real inner/bar intervals stretch and score', () => {
