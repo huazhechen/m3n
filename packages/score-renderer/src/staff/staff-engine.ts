@@ -3,7 +3,7 @@ import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import type { StaffEvent, StaffMeasure } from './staff-document.js'
 import { element, setNumericPath, type Ink, type MeasureText, type XmlNode } from './layout-svg.js'
 import { staffCommandPath, staffBeamPath, staffLineInk, type StaffNumericPath } from './staff-glyph-primitive.js'
-import { staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, type StaffGlyph } from './staff-music-font.js'
+import { ledgerGeometry, staffMusicSize, staffGlyph, staffGlyphMetrics, appendStaffGlyphInk, type StaffGlyph } from './staff-music-font.js'
 import { staffMinimumAtSpacing } from './staff-spacing.js'
 import type { Signature, PreparedMeasure, StaffPreparation, StaffNoteAnchor, StaffBeam, StaffMeasureLayout } from './staff-measure-model.js'
 import { noteGeometry, positionNote, positionBeam, beamStructure, positionStaffMeasure } from './staff-measure-position.js'
@@ -88,14 +88,17 @@ function drawNote(note: StaffNoteAnchor, staveY: number, numericOnly = false, ou
   const numeric = output?.numeric ?? (numericOnly && supportsNumericNote(note))
   const drawing = output ?? new StaffNoteOutput(numeric), result = drawing.nodes, ink = drawing.ink
   if (p.signature.width) result.push(element('g', { class: 'inline-signature' }, drawSignature(p.signature, note.x - p.left, staveY)))
+  const fullReach = unit * ledgerGeometry.reach
   if (!p.rest) {
-    for (const { y, xs } of fixed.ledgers) {
+    for (const [level, { y, xs }] of fixed.ledgers.entries()) {
+      const ledgerLeft = note.ledgerLeft && level < note.ledgerLeft.count ? note.ledgerLeft.reach : fullReach
+      const ledgerRight = note.ledgerRight && level < note.ledgerRight.count ? note.ledgerRight.reach : fullReach
       let left = Infinity, right = -Infinity
       for (const x of xs) {
-        left = Math.min(left, note.x + x - unit * .3)
-        right = Math.max(right, note.x + x + fixed.glyph.right + unit * .3)
+        left = Math.min(left, note.x + x - ledgerLeft)
+        right = Math.max(right, note.x + x + fixed.glyph.right + ledgerRight)
       }
-      drawing.line(left, staveY + y, right, staveY + y, unit * .1, 'ledger-line', note)
+      drawing.line(left, staveY + y, right, staveY + y, unit * 2 * ledgerGeometry.halfStroke, 'ledger-line', note)
     }
   }
   for (const head of p.heads) drawing.glyph(p.head, note.x + head.x, staveY + head.y + (p.rest && p.dur === 1 ? -(staffMusicSize() / 4) : 0), size, p.rest ? 'rest-symbol' : 'notehead')
@@ -124,9 +127,9 @@ function drawNote(note: StaffNoteAnchor, staveY: number, numericOnly = false, ou
         // move the dot. The staff grid alone is not an obstacle.
         const left = s.x + metrics.left, right = s.x + metrics.right
         const paintedRule = rule >= staffMusicSize() && rule <= staffMusicSize() * 2
-          || fixed.ledgers.some(ledger => Math.abs(ledger.y - rule) < unit * 1e-7
-            && Math.min(...ledger.xs) - unit * .3 < right
-            && Math.max(...ledger.xs) + fixed.glyph.right + unit * .3 > left)
+          || fixed.ledgers.some((ledger, level) => Math.abs(ledger.y - rule) < unit * 1e-7
+            && Math.min(...ledger.xs) - (note.ledgerLeft && level < note.ledgerLeft.count ? note.ledgerLeft.reach : fullReach) < right
+            && Math.max(...ledger.xs) + fixed.glyph.right + (note.ledgerRight && level < note.ledgerRight.count ? note.ledgerRight.reach : fullReach) > left)
         if (paintedRule && Math.abs(center - rule) < radius + unit * .15)
           y += rule + (below ? unit / 2 : -unit / 2) - center
       }

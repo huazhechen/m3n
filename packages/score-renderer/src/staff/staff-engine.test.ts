@@ -688,3 +688,37 @@ describe('staff accidental display', () => {
     }
   })
 })
+
+it.each(['1 1', '6e 6e'])('shortens only facing ledgers to equalize a run starting on %s', start => {
+  const result = model(`{2/4}\nN: ((${start} 2 3 4 3 2 3)) |||`, .8)
+  const space = staffMusicSize() / 4
+  const width = result.minimum + 2 * space
+  const drawing = drawStaffMeasure(result, width, 0)
+  const notes = result.entries[0]!.flatMap(entry => entry.notes)
+  const [first, second] = notes
+  const advance = (notes.at(-1)!.x - first!.x) / (notes.length - 1)
+  for (let i = 1; i < notes.length; i++)
+    expect(notes[i]!.x - notes[i - 1]!.x).toBeCloseTo(advance, 8)
+  const geometry = new SvgGeometry(drawing, measureText)
+  const rules = findAll(drawing, node => node.attributes.class === 'ledger-line').map(node => geometry.ink(node))
+  expect(rules).toHaveLength(2)
+  expect(rules[1]!.left - rules[0]!.right).toBeCloseTo(.2 * space, 2)
+  expect(first!.headLeft - rules[0]!.left).toBeCloseTo(.35 * space, 2)
+  expect(rules[1]!.right - second!.headRight).toBeCloseTo(.35 * space, 2)
+  drawStaffMeasure(result, width + 10 * space, 0)
+  expect(first!.ledgerRight).toBeUndefined()
+  expect(second!.ledgerLeft).toBeUndefined()
+  drawStaffMeasure(result, width, 0)
+  expect(first!.ledgerRight!.count).toBe(1)
+})
+
+it('keeps accidentals clear and trims only common ledger levels', () => {
+  const result = model('{2/4}\nN: ((6d 1 1# 2 3 4 3 2)) |||', .8)
+  drawStaffMeasure(result, result.minimum, 0)
+  const [low, middle, altered] = result.entries[0]!.flatMap(entry => entry.notes)
+  expect(low!.ledgerRight?.count).toBe(1)
+  expect(middle!.ledgerLeft?.count).toBe(1)
+  expect(middle!.ledgerRight).toBeUndefined()
+  expect(altered!.ledgerLeft).toBeUndefined()
+  expect(altered!.x - altered!.prepared.left).toBeGreaterThan(middle!.headRight + staffMusicSize() / 4 * .35)
+})

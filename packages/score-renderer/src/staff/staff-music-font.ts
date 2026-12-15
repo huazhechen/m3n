@@ -5,6 +5,9 @@ import { element, type Ink, type XmlNode, type XmlRenderOptions } from './layout
 export type StaffGlyph = keyof typeof glyphs
 export const staffGlyphCharacter = (name: StaffGlyph): string => glyphs[name].character
 export const staffMusicSize = () => scoreLayoutConfig.staff.music / scoreLayoutConfig.staff.engine.scale // SMuFL: one em = four staff spaces.
+/** Ledger reach and the gap between facing stroke endpoints, in staff spaces.
+ * The gap includes both half-strokes used in geometric bounds. */
+export const ledgerGeometry = { reach: .3, minimumReach: .125, gap: .3, halfStroke: .05 } as const
 /** Compact entrance allowance for a continuation into a later ending. */
 export const staffArcEntrySpan = () => staffMusicSize() / 2
 export const staffGlyphMetrics = (name: StaffGlyph, size = staffMusicSize()) => {

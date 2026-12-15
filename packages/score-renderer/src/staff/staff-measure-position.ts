@@ -1,5 +1,5 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
-import { staffMusicSize, staffGlyphMetrics } from './staff-music-font.js'
+import { ledgerGeometry, staffMusicSize, staffGlyphMetrics } from './staff-music-font.js'
 import { staffSpacingPositions } from './staff-spacing.js'
 import type { PreparedNote, PreparedMeasure, StaffNoteAnchor, StaffBeam, StaffStave, StaffMeasureLayout } from './staff-measure-model.js'
 
@@ -31,6 +31,7 @@ export function noteGeometry(note: PreparedNote): FixedNoteGeometry {
 }
 export function positionNote(note: StaffNoteAnchor, x: number, y: number, compact = true) {
   const p = note.prepared, fixed = noteGeometry(p)
+  note.ledgerLeft = note.ledgerRight = undefined
   note.x = x; note.direction = p.direction
   note.headLeft = x + fixed.left
   note.headRight = x + fixed.right + fixed.glyph.right
@@ -162,8 +163,21 @@ export function positionStaffMeasure(model: StaffMeasureLayout, width: number, x
       const stave = staveSequence[lane]!
       stave.x = x; stave.width = width; stave.noteStartX = x + model.start
     }
+    let previous: StaffNoteAnchor | undefined
     for (const { note, stave, column, endColumn, before, fraction } of staffPlacementProgram(model)) {
       positionNote(note, positions[column]!, stave.y)
+      const side = model.metrics.columns[column]!.ledgerSide
+      if (previous && side && side === model.metrics.columns[column - 1]?.ledgerSide) {
+        const space = staffMusicSize() / 4
+        const reach = (note.headLeft - previous.headRight - ledgerGeometry.gap * space) / 2
+        if (reach < ledgerGeometry.reach * space) {
+          // Simple heads enumerate ledgers from the staff outwards. Shorten
+          // only the shared levels, retaining the outer rules at full length.
+          const count = Math.min(noteGeometry(previous.prepared).ledgers.length, noteGeometry(note.prepared).ledgers.length)
+          previous.ledgerRight = note.ledgerLeft = { count, reach: Math.max(ledgerGeometry.minimumReach * space, reach) }
+        }
+      }
+      previous = note
       const end = endColumn < 0 ? x + width - model.endInset : positions[endColumn]!
       const time = endColumn === 0 ? positions[0]! : positions[before]! + (end - positions[before]!) * fraction
       note.durationEndX = Math.max(note.headRight, time - staffMusicSize() / 8)

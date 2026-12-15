@@ -1,6 +1,6 @@
 import { scoreLayoutConfig, applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, prepareScoreStretch, scoreStretchForce, type ScoreStretch, scoreBarlineGap, solveScoreSpacing, scoreReadingWindows, measureScoreRhythmicIntervals, type ScoreRhythmicInterval, type SpacingColumn } from '@m3n/numbered-notation/layout'
 import { lyricPairGap } from '@m3n/numbered-notation'
-import { staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
+import { ledgerGeometry, staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
 
 const style = scoreLayoutConfig.staff
 const engine = style.engine
@@ -12,7 +12,7 @@ export type StaffMeasureMetrics = {
   leading?: boolean; closing?: boolean
   ties?: ReadonlyArray<{ start: number; end: number; minimum: number }>
   tieLeading?: number; tieTrailing?: number
-  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; structural?: boolean; duration?: number; projectingInk?: boolean; lyricRows: Array<{ lane: string; left: number; after: number }> }>
+  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; structural?: boolean; duration?: number; projectingInk?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
 }
 type StaffSpacingPreparation = { metrics: StaffMeasureMetrics; onsets: number[] }
 /** Music and visible boundaries use the same hard-spacing solver as numbered notation.
@@ -33,11 +33,22 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     elements.push({ left: 0, right: 0, weight: neutral, boundary: true })
   }
   const head = staffGlyphMetrics('noteheadBlack'), increment = staffMusicSize() / 4 * style.spacingIncrementSpaces
+  const space = staffMusicSize() / 4
+  const reach = (ledgerGeometry.reach + ledgerGeometry.halfStroke) * space
+  const closest = head.right + (2 * ledgerGeometry.minimumReach + ledgerGeometry.gap) * space
   const columnSequence = metrics.columns
+  // Sparse constraints can span several edges. Keep their full hard solution.
+  const flexibleLedgers = !metrics.ties?.length && !columnSequence.some(column => column.lyricRows.length)
   for (let index = 0; index < columnSequence.length; index++) {
     const column = columnSequence[index]!
     notes.push(columns.length)
-    columns.push({ duration: column.duration, projectingInk: column.projectingInk, cells: [
+    const previous = columnSequence[index - 1]
+    // Two simple heads on the same side share at least one ledger. An
+    // accidental on the right note or a flag on the left keeps full clearance.
+    const shared = flexibleLedgers && column.ledgerSide && previous?.ledgerSide === column.ledgerSide
+      && column.left <= reach && previous.after <= head.right + reach
+    const runMinimumBefore = shared ? closest : undefined
+    columns.push({ duration: column.duration, projectingInk: column.projectingInk, runMinimumBefore, cells: [
       { lane: 'music', left: index === 0 ? Math.max(column.left, metrics.tieLeading ?? 0) : column.left,
         right: Math.max(column.after, index + 1 === metrics.columns.length ? metrics.tieTrailing ?? 0 : 0), before: 0, after: 0,
         stretchLeft: column.left, stretchRight: column.after },
@@ -57,7 +68,6 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     const left = elements[i - 1]!, right = elements[i]!
     // A bar's right gap is structural; its left gap carries the final time span.
     const weight = left.boundary ? 0 : right.boundary ? left.weight : right.structural ? neutral : left.weight
-    const space = staffMusicSize() / 4
     const gap = left.boundary ? scoreBarlineGap('staff') / STAFF_SCALE
       : right.boundary ? space * Math.max(style.barlineMinimumGapSpaces, spacing * weight)
         : space * spacing * weight

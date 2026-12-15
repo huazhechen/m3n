@@ -3,7 +3,7 @@ import { lyricSpacing, hasLyricHyphen, lyricHyphenAdvance } from '@m3n/numbered-
 import { engravedScoreIntervals, engravedScoreTies } from '@m3n/notation'
 import type { StaffDocument, StaffEvent, StaffMeasure } from './staff-document.js'
 import { SvgGeometry, type MeasureText } from './layout-svg.js'
-import { staffArcEntrySpan, staffMusicSize, staffGlyphMetrics, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
+import { ledgerGeometry, staffArcEntrySpan, staffMusicSize, staffGlyphMetrics, staffSignatureAdvance, type StaffGlyph } from './staff-music-font.js'
 import { staffDuration } from './staff-duration.js'
 import { staffTiePorts } from './staff-tie-ports.js'
 import { drawStaffBar, repeatBarOffset } from './staff-bar-drawing.js'
@@ -310,7 +310,7 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
   const columns = onsets.map((onset, onsetIndex) => {
     const notes = timed.filter(value => Math.abs(value.onset - onset) < 1e-7)
     const column = { left: 0, after: 0, lyricLeft: 0, lyricAfter: 0, rhythmLeft: 0, rhythmAfter: 0, naturalAdvance: 0, structural: false, lyricRows: [] as Array<{ lane: string; left: number; after: number }> }
-    let projectingInk = false
+    let projectingInk = false, ledgerSide = 0
     for (const { note, laneIndex } of notes) {
       column.structural ||= Boolean(note.signature.width)
       const chord = note.item.chord ? measureText(note.item.chord, scoreLayoutConfig.staff.chord / STAFF_SCALE).width / 2 : 0
@@ -322,10 +322,13 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
       if (!note.rest) {
         const space = staffMusicSize() / 4
         const ledgerHeads = note.heads.filter(head => head.y <= staffMusicSize() - space || head.y >= staffMusicSize() * 2 + space)
+        if (!hasBass && notes.length === 1 && note.head === 'noteheadBlack' && note.heads.length === 1 && ledgerHeads.length && !note.graces.length)
+          ledgerSide = ledgerHeads[0]!.y < staffMusicSize() ? -1 : 1
         projectingInk ||= ledgerHeads.length > 0 || note.symbols.some(symbol => symbol.glyph.startsWith('accidental'))
+        const reach = space * (ledgerGeometry.reach + ledgerGeometry.halfStroke)
         for (const head of ledgerHeads) {
-          column.left = Math.max(column.left, -head.x + space * .35)
-          column.after = Math.max(column.after, head.x + staffGlyphMetrics(note.head, note.size).right + space * .35)
+          column.left = Math.max(column.left, -head.x + reach)
+          column.after = Math.max(column.after, head.x + staffGlyphMetrics(note.head, note.size).right + reach)
         }
       }
       const center = staffGlyphMetrics(note.head).right / 2
@@ -356,7 +359,7 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
       + weight * staffMusicSize() / 4 * style.spacingIncrementSpaces
     column.rhythmLeft = (ordinaryHead.right - ordinaryHead.left) / 2
     column.rhythmAfter = Math.max(0, column.naturalAdvance - column.rhythmLeft)
-    return { ...column, duration: column.structural ? undefined : duration, projectingInk }
+    return { ...column, duration: column.structural ? undefined : duration, projectingInk, ledgerSide }
   })
   // Tie readability is a sparse hard constraint on the same shared column
   // solver as music and lyrics; it never changes rhythm/stretch weights.

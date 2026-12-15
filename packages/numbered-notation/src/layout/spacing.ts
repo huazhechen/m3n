@@ -31,6 +31,9 @@ export type SpacingCell = {
 export type SpacingColumn = { cells: SpacingCell[]; fixedAfter?: number
   /** Consecutive equal durations may share surplus locally around projecting ink. */
   duration?: number; projectingInk?: boolean
+  /** Certified local advance when the adapter can shorten facing ink.
+   * Only applies inside a fixed-span run, never to row or measure sizing. */
+  runMinimumBefore?: number
 }
 /** One hard clearance between successive visible cells in a sparse lane.
  * Whole-row chains stay flush. Independently composed measure chains may
@@ -302,7 +305,7 @@ function expandGroups(solution: SpacingSolution, members: { group: number; offse
     pressurePositions: solution.pressurePositions && expand(solution.pressurePositions) }
 }
 
-type RhythmRun = { start: number; end: number; plan: ScoreStretch }
+type RhythmRun = { start: number; end: number; minimum: number; plan: ScoreStretch }
 
 /** Fit only the interior of a same-duration run. Each hard advance is already
  * paid for. A larger one receives surplus only once its neighbours catch up. */
@@ -317,8 +320,11 @@ function rhythmRuns(columns: readonly SpacingColumn[], positions: number[], weig
       ink ||= columns[end]!.projectingInk
     }
     if (ink && end - start >= 2) {
-      const hard = positions.slice(start + 1, end + 1).map((x, i) => x - positions[start + i]!)
-      runs.push({ start, end, plan: prepareScoreStretch(hard.map(() => 1), hard) })
+      const hard = positions.slice(start + 1, end + 1).map((x, i) => {
+        const edge = start + i + 1
+        return columns[edge]!.runMinimumBefore ?? x - positions[edge - 1]!
+      })
+      runs.push({ start, end, minimum: hard.reduce((sum, gap) => sum + gap, 0), plan: prepareScoreStretch(hard.map(() => 1), hard) })
     }
     start = end
   }
@@ -337,7 +343,7 @@ function fillMinimumPlan(plan: Exclude<MinimumPlan, { groups: SpacingColumn[] }>
   let pressurePositions: number[] | undefined
   for (const run of plan.runs) {
     const { start, end } = run
-    const extra = (positions[end]! - positions[start]!) - (plan.positions[end]! - plan.positions[start]!)
+    const extra = positions[end]! - positions[start]! - run.minimum
     if (extra <= 0) continue
     pressurePositions ??= positions.slice()
     const advance = scoreStretchForce(run.plan, extra)

@@ -25,6 +25,7 @@ export type StaffPreparation = {
 export type StaffNoteAnchor = {
   prepared: PreparedNote; x: number; ys: number[]; headLeft: number; headRight: number; direction: number
   durationEndX?: number
+  ledgerLeft?: { count: number; reach: number }; ledgerRight?: { count: number; reach: number }
   stemX: number; stemEnd: number; beam?: StaffBeam
 }
 export type StaffBeam = { notes: StaffNoteAnchor[]; lane: number }
