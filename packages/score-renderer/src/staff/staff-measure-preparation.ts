@@ -309,13 +309,15 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
   const onsets = [...new Set(timed.map(({ onset }) => Math.round(onset * 1e8) / 1e8))].sort((a, b) => a - b)
   const columns = onsets.map((onset, onsetIndex) => {
     const notes = timed.filter(value => Math.abs(value.onset - onset) < 1e-7)
-    const column = { left: 0, after: 0, lyricLeft: 0, lyricAfter: 0, rhythmLeft: 0, rhythmAfter: 0, naturalAdvance: 0, structural: false, lyricRows: [] as Array<{ lane: string; left: number; after: number }> }
+    const column = { left: 0, after: 0, comfortLeft: 0, comfortAfter: 0, lyricLeft: 0, lyricAfter: 0, rhythmLeft: 0, rhythmAfter: 0, naturalAdvance: 0, structural: false, lyricRows: [] as Array<{ lane: string; left: number; after: number }> }
     let projectingInk = false, ledgerSide = 0
     for (const { note, laneIndex } of notes) {
       column.structural ||= Boolean(note.signature.width)
       const chord = note.item.chord ? measureText(note.item.chord, scoreLayoutConfig.staff.chord / STAFF_SCALE).width / 2 : 0
       column.left = Math.max(column.left, note.left)
       column.after = Math.max(column.after, note.after)
+      column.comfortLeft = Math.max(column.comfortLeft, note.left)
+      column.comfortAfter = Math.max(column.comfortAfter, note.after)
       if (chord) column.lyricRows.push({ lane: `harmony-${laneIndex}`, left: chord, after: chord })
       // Ledger rules project past the head. The old generous constant gap
       // hid this ink; rhythmic tightening must reserve the visible rules.
@@ -362,7 +364,9 @@ function prepareMeasure(measure: StaffMeasure, first: boolean, hasBass: boolean,
       + weight * staffMusicSize() / 4 * style.spacingIncrementSpaces
     column.rhythmLeft = (ordinaryHead.right - ordinaryHead.left) / 2
     column.rhythmAfter = Math.max(0, column.naturalAdvance - column.rhythmLeft)
-    return { ...column, duration: column.structural ? undefined : duration, projectingInk, ledgerSide, comfortWeight }
+    // Preserve the old comparison baseline, including its ledger clearance.
+    return { ...column, comfortLeft: linearStaffComfort ? column.left : column.comfortLeft,
+      comfortAfter: linearStaffComfort ? column.after : column.comfortAfter, duration: column.structural ? undefined : duration, projectingInk, ledgerSide, comfortWeight }
   })
   // Tie readability is a sparse hard constraint on the same shared column
   // solver as music and lyrics; it never changes rhythm/stretch weights.

@@ -13,7 +13,7 @@ export type StaffMeasureMetrics = {
   leading?: boolean; closing?: boolean
   ties?: ReadonlyArray<{ start: number; end: number; minimum: number }>
   tieLeading?: number; tieTrailing?: number
-  columns: ReadonlyArray<{ left: number; after: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; comfortWeight?: number; structural?: boolean; duration?: number; projectingInk?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
+  columns: ReadonlyArray<{ left: number; after: number; comfortLeft?: number; comfortAfter?: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; comfortWeight?: number; structural?: boolean; duration?: number; projectingInk?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
 }
 type StaffSpacingPreparation = { metrics: StaffMeasureMetrics; onsets: number[] }
 /** Music and visible boundaries use the same hard-spacing solver as numbered notation.
@@ -58,7 +58,8 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
           before: 0, after: 0, beforeStretch: 0, afterStretch: 0 }] : []),
       ...column.lyricRows.map(row => ({ lane: row.lane, sparse: true, left: row.left, right: row.after, before: 0, after: 0 })),
     ] })
-    elements.push({ left: column.left, right: column.after, comfortWeight: column.comfortWeight,
+    // Ledger protrusions constrain safe geometry but do not consume comfort clearance.
+    elements.push({ left: column.comfortLeft ?? column.left, right: column.comfortAfter ?? column.after, comfortWeight: column.comfortWeight,
       weight: Math.max(0, (column.naturalAdvance - (head.right - head.left)) / increment), boundary: false, structural: Boolean(column.structural) })
   }
   if (metrics.closing) {
