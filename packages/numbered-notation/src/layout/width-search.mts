@@ -175,7 +175,11 @@ function firstProbe(grid: WidthGrid, plan: PreparedWidthCandidate) {
   if (!Number.isFinite(load) || load <= 2 / 3) return grid.minimum
   const pages = Math.ceil(load * (grid.minimum / grid.maximum) ** 2)
   const occupancy = pages === 1 && (plan.rowCount ?? 0) >= 14 ? .625 : .75
-  const target = Math.max(grid.minimum, (grid.minimum + config.middle) / 2, grid.minimum * Math.sqrt(load / (occupancy * pages)))
+  // Minimum-gap occupancy omits unpositioned attachments. Give multi-page
+  // pilots at least the middle frame so the first incumbent is less likely
+  // to pay for an avoidable extra page.
+  const initial = pages > 1 ? config.middle : (grid.minimum + config.middle) / 2
+  const target = Math.max(grid.minimum, initial, grid.minimum * Math.sqrt(load / (occupancy * pages)))
   const step = Math.max(1, Math.round(config.coarseStep / grid.step)) * grid.step
   return Math.min(grid.maximum, grid.minimum + Math.round((target - grid.minimum) / step) * step)
 }

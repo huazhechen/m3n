@@ -35,5 +35,5 @@ export type NativeGapTrial = {
   tierTotalCost: number
   tierCost: number
   systemCount: number
-  complete(cache?: NativePageTrialCache, pageLimit?: number, recordRow?: (index: number, block: ScorePageBlock) => void): NativeLayout
+  complete(cache?: NativePageTrialCache, pageLimit?: number, verticalBudget?: number, recordRow?: (index: number, block: ScorePageBlock) => void): NativeLayout
 }

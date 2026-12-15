@@ -153,15 +153,25 @@ export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() 
  * the cut before the first music row as well. Only check affordable cuts. */
 export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageLowerBound>[0],
   options: Parameters<typeof scoreCorePageLowerBound>[1], rows: number,
-  turnAt: (index: number) => number | undefined, horizontal: number, maximum: number) {
+  turnAt: (index: number) => number | undefined, horizontal: number, maximum: number, maxLyricLayers?: number) {
   const budget = maximum - horizontal - scorePageCost(2)
     + 512 * Number.EPSILON * Math.max(1, Math.abs(maximum), Math.abs(horizontal))
   if (budget < 0) return false
   const header = sources.length - rows
   if (header > 1) return true
+  const vertical = options.vertical
   const one = { ...options, pageCeiling: 1 }
   for (let i = header ? 0 : 1; i < rows; i++) {
-    if ((turnAt(i) ?? 0) > budget) continue
+    const remaining = budget - (turnAt(i) ?? 0)
+    if (remaining < 0) continue
+    // The cut and compression must be affordable together. Lyric coverage
+    // can lower both the cost and local gap. Relax by the largest possible
+    // coverage, as for the whole-plan compression bound.
+    if (vertical && maxLyricLayers !== undefined && rows > 2) {
+      const reduction = (scoreVerticalComfort(vertical) - vertical.minimum) * maxLyricLayers / (1 + maxLyricLayers)
+      const needed = scoreVerticalGapForBudget(remaining, vertical) - reduction
+      one.gap = Math.max(options.gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
+    }
     const cut = header + i
     if (scoreCorePageLowerBound(sources.slice(0, cut), one) <= 1 &&
       scoreCorePageLowerBound(sources.slice(cut), one) <= 1) return true

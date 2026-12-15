@@ -3,8 +3,8 @@ import type { ScoreInk } from './geometry.js'
 const fullSpanExtrema = new WeakMap<readonly ScoreInk[], { top: number; bottom: number; finite: boolean }>()
 
 /** Maximum vertical separation of horizontally intersecting ink. Both inputs
- * are sorted by left edge. Sweep starts, discarding expired heap leaders;
- * only the highest upper bottom / lowest lower top can constrain placement. */
+ * are sorted by left edge. Only the highest upper bottom and the lowest
+ * lower top at each horizontal position can constrain placement. */
 export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: readonly ScoreInk[]): number {
   if (!upper.length || !lower.length) return -Infinity
   const a = contours.get(upper), b = contours.get(lower)
@@ -42,51 +42,41 @@ export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: read
     }
     return distance
   }
+  // At each start only the opposite set can constrain the distance.
+  // Each live piece ending no later than a stronger piece is dominated
+  // for every future start. Most music columns retain just one or two.
   const high: ScoreInk[] = [], low: ScoreInk[] = []
-  const priority = (ink: ScoreInk, highest: boolean) => highest ? ink.bottom : -ink.top
-  const push = (heap: ScoreInk[], ink: ScoreInk, highest: boolean) => {
-    let index = heap.length
-    heap.push(ink)
-    while (index > 0) {
-      const parent = (index - 1) >> 1
-      if (priority(heap[parent]!, highest) >= priority(ink, highest)) break
-      heap[index] = heap[parent]!; index = parent
-    }
-    heap[index] = ink
-  }
-  const discardExpired = (heap: ScoreInk[], x: number, highest: boolean) => {
-    while (heap.length && heap[0]!.right <= x) {
-      const last = heap.pop()!
-      if (!heap.length) break
-      let index = 0
-      while (index * 2 + 1 < heap.length) {
-        let child = index * 2 + 1
-        if (child + 1 < heap.length && priority(heap[child + 1]!, highest) > priority(heap[child]!, highest)) child++
-        if (priority(last, highest) >= priority(heap[child]!, highest)) break
-        heap[index] = heap[child]!; index = child
-      }
-      heap[index] = last
-    }
-  }
   let i = 0, j = 0, distance = -Infinity
   while (i < upper.length || j < lower.length) {
-    if (i < upper.length && (j === lower.length || upper[i]!.left <= lower[j]!.left)) {
-      const ink = upper[i++]!
-      if (ink.right <= ink.left) continue
-      discardExpired(low, ink.left, false)
-      if (low.length) distance = Math.max(distance, ink.bottom - low[0]!.top)
-      else if (j === lower.length) break
-      // Once every lower interval has started, only its active heap can
-      // intersect later upper ink. No future lower start can query this heap.
-      if (j < lower.length) push(high, ink, true)
-    } else {
-      const ink = lower[j++]!
-      if (ink.right <= ink.left) continue
-      discardExpired(high, ink.left, true)
-      if (high.length) distance = Math.max(distance, high[0]!.bottom - ink.top)
-      else if (i === upper.length) break
-      if (i < upper.length) push(low, ink, false)
+    const above = i < upper.length && (j === lower.length || upper[i]!.left <= lower[j]!.left)
+    const ink = above ? upper[i++]! : lower[j++]!
+    if (ink.right <= ink.left) continue
+    const opposite = above ? low : high
+    for (let k = opposite.length - 1; k >= 0; k--) {
+      const piece = opposite[k]!
+      if (piece.right <= ink.left) {
+        const last = opposite.pop()!
+        if (k < opposite.length) opposite[k] = last
+      } else distance = Math.max(distance, above ? ink.bottom - piece.top : piece.bottom - ink.top)
     }
+    if (above ? j === lower.length : i === upper.length) {
+      if (!opposite.length) break
+      continue
+    }
+    const own = above ? high : low
+    let needed = true
+    for (let k = own.length - 1; k >= 0; k--) {
+      const piece = own[k]!
+      if (piece.right <= ink.left || piece.right <= ink.right && (above ? piece.bottom <= ink.bottom : piece.top >= ink.top)) {
+        const last = own.pop()!
+        if (k < own.length) own[k] = last
+      } else if (piece.right >= ink.right && (above ? piece.bottom >= ink.bottom : piece.top <= ink.top)) {
+        needed = false
+        break
+      }
+    }
+    if (needed) own.push(ink)
+    if (a && b && own.length > 16) return contourSeparation(contour(upper, false), contour(lower, true))
   }
   return distance
 }

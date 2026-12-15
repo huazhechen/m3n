@@ -236,3 +236,15 @@ it('requires an affordable cut with room for both pages, including a header-only
   expect(scoreTwoPageTurnCanWin([{ height: 24, ink: [{ left: 0, right: 1, top: 0, bottom: 24 }] }, ...rows.slice(2)],
     options, 2, turn, 0, scorePageCost(2))).toBe(true)
 })
+
+it('charges the turn and remaining vertical compression against one budget', () => {
+  const rows = Array.from({ length: 4 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
+    ink: [{ left: 0, right: 1, top: 0, bottom: 10 }] }))
+  const options = { pageHeight: 32, margin: 0, gap: 12, headerGap: 8,
+    vertical: { minimum: 12, comfortable: 24, maximum: 36 } }
+  const possible = (budget: number, layers: number) => scoreTwoPageTurnCanWin(rows, options, 4,
+    () => .25, 0, scorePageCost(2) + budget, layers)
+  expect(possible(1, 0)).toBe(false)
+  expect(possible(1.25, 0)).toBe(true)
+  expect(possible(.5, 1)).toBe(true)
+})

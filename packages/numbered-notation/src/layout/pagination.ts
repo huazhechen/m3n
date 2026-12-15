@@ -8,7 +8,7 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scorePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScoreInk, ScorePageBlock, ScoreBlockPosition } from './geometry.js'
 export type { ScorePageBlock, ScoreBlockPosition } from './geometry.js'
-type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number }
+type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number; verticalBudget?: number }
 type NormalizedBlock={block:ScorePageBlock;axis:number;ink:ScoreInk[];top:number;lower:number;core:{top:number;bottom:number};boundaryInk:ScoreInk[];edgeInk:(ScoreInk & {gap:number})[];edgeGap:number;sortState:{sorted:boolean}}
 const normalizedBlocks=new WeakMap<ScorePageBlock,NormalizedBlock>()
 // All partitions of a width probe the same exact binary-search gaps.
@@ -123,7 +123,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     }
     return distance
   }
-  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
+  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling, verticalBudget }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
     // Each probe visits a source once and publishes only detached positions.
     // Reuse static placement records between gap probes within this call;
     // dynamic geometry and reentrant pagination retain independent records.
@@ -210,6 +210,21 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       if (pageCeiling !== undefined && pages > pageCeiling)
         throw Object.assign(new Error('谱行超过当前候选页数上限。'), {code:'M3N_PAGE_BOUND_REJECTED',pageCount:pages})
       let low = vertical.minimum, high = vertical.maximum
+      // The one-page link set cannot change. Even the largest remaining
+      // gap must pay for the same lyric-adjusted squared deficits.
+      let coverage = 0
+      if (pages === 1 && verticalBudget !== undefined && Number.isFinite(verticalBudget)) {
+        let links = 0
+        for (let i = 1; i < blocks.length; i++) if (blocks[i - 1]!.core && blocks[i]!.core) {
+          links++
+          coverage += 1 / (1 + (blocks[i - 1]!.lyricLayers ?? 0)) ** 2
+        }
+        coverage /= Math.max(1, links)
+      }
+      const checkBudget = (upper: number) => {
+        if (coverage && scoreVerticalCost(upper, vertical) * coverage > verticalBudget! + 1e-10)
+          throw Object.assign(new Error('谱行间距超出排版成本上限。'), { code: 'M3N_PAGE_BOUND_REJECTED', pageCount: 1 })
+      }
       if (arrange(high, pages, false)) low = high
       else {
         let feasible = low, infeasible = high
@@ -226,14 +241,14 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
             try { possible = arrange(n, pages, false) }
             catch { break } // Optional probes must not prevent the original fit.
             if (possible) { feasible = n; lowerResidual = residual }
-            else { infeasible = n; upperResidual = residual }
+            else { infeasible = n; upperResidual = residual; checkBudget(n) }
           }
         }
         for (let iteration = 0; iteration < 24; iteration++) {
           const middle = (low + high) / 2
           const fits = middle <= feasible || middle < infeasible && Boolean(arrange(middle, pages, false))
           if (fits) low = middle
-          else high = middle
+          else { high = middle; checkBudget(middle) }
         }
       }
       const plan = pages > 1 ? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,

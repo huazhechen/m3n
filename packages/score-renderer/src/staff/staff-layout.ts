@@ -287,6 +287,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation))
         return lyricBounds.get(key)
       }
+      const horizontalCosts: ReturnType<typeof search.horizontal>[] = []
       const originalCount = proposals.length
       const available = height - 2 * scoreLayoutConfig.staff.pageInset - header.height - headerGap
       const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
@@ -314,7 +315,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && members.length) {
         if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
         const neighbors = singlePageNeighbors(planningGraph.candidates, proposals, {
-          budget: search.neighborBudget(candidateWidth),
+          horizontalCosts, budget: search.neighborBudget(candidateWidth),
           instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
           available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore,
           row: boundAt,
@@ -323,7 +324,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       return proposals.map((chosenEnds, index) => {
       const singlePage = index >= originalCount
-      const { spacingCost, overflowCost } = search.horizontal(chosenEnds)
+      const { spacingCost, overflowCost } = horizontalCosts[index - originalCount] ?? search.horizontal(chosenEnds)
       const totalCost = fontSizeCost + overflowCost + spacingCost
       rowCount = Math.min(rowCount, chosenEnds.length)
       let floor: number | undefined
@@ -340,7 +341,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           [staffHeaderBlock(header), ...chosenEnds.map((end, i) => () => boundAt(chosenEnds[i - 1] ?? 0, end))],
           { pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
             immutableBlocks: true, directional: true }, chosenEnds.length,
-          i => members[chosenEnds[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost)) return undefined
+          i => members[chosenEnds[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers)) return undefined
       }
       if (singlePage || ceiling === 1 && proposals.length > originalCount) {
         if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return undefined
@@ -358,12 +359,17 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         const horizontal = { spacingCost, overflowCost, fontSizeCost, totalCost }
         if (!singlePage && ceiling !== undefined && lines.length >= 8 && !projected.hasBass && denseLyrics) {
           try {
-            const pages = scoreCorePageLowerBound([staffHeaderBlock(header), ...lines.map((line, i) => () =>
-              lyricBound(line, ends[i - 1] ?? 0, ends[i]!) ?? coarseBlock(line))], {
-              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              immutableBlocks: true, directional: true, pageCeiling: ceiling,
-            })
-            if (pages > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
+            const sources = [staffHeaderBlock(header), ...lines.map((line, i) => () => {
+              const start = ends[i - 1] ?? 0, end = ends[i]!
+              const system = rowCache.get(rowKey(start, end, line.target))
+              return system ? staffRowBlock(system, i, minimumGap) : lyricBound(line, start, end) ?? coarseBlock(line)
+            })]
+            const context = { pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap,
+              vertical, headerGap, immutableBlocks: true, directional: true, pageCeiling: ceiling }
+            const pages = scoreCorePageLowerBound(sources, context)
+            if (pages > ceiling || pages === 2 && ceiling === 2 && !scoreTwoPageTurnCanWin(
+              sources, context, ends.length, i => members[ends[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers))
+              return { ends, pages: Infinity, verticalCost: Infinity }
           } catch { signal?.throwIfAborted() }
         }
         // Sparse long plans benefit from suspended full-model bounds. Dense
@@ -387,8 +393,16 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end
-              return () => prepareRow(first, end, lines[index]!).lowerBound
+              return () => {
+                const system = rowCache.get(rowKey(first, end, lines[index]!.target))
+                return system ? staffRowBlock(system, index, minimumGap) : prepareRow(first, end, lines[index]!).lowerBound
+              }
             })]
+            if (ceiling === 2 && floor === 2 && !scoreTwoPageTurnCanWin(lowerBlocks, {
+              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+              immutableBlocks: true, directional: true,
+            }, ends.length, i => members[ends[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers))
+              return { ends, pages: Infinity, verticalCost: Infinity }
             if (!scoreCorePagePlanCanWin(lowerBlocks, {
               // The staged subset omits fixed ornaments present in the
               // semantic proof. Enforce both without mixing their x domains.
@@ -413,7 +427,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           }
         })]
         try {
-          const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
+          const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling, maximumCost - totalCost)
           return { ends, pages: result.heights.length, verticalCost: result.verticalCost ?? 0, value: ends, placement: result }
         }
         catch (error) {

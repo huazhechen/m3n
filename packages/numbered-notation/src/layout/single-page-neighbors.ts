@@ -2,6 +2,7 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, scoreVerticalCost, scoreVerticalGapForBudget, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scorePageCollision, scorePageDistance } from './page-collision.js'
+import { scorePageGeometry } from './page-geometry.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 import type { prepareScoreRowSearch } from './tier-breaking.js'
@@ -17,6 +18,7 @@ type SinglePageBounds = {
   sectionEnd?: (end: number) => boolean
   minimumCore?: number
   budget?: ReturnType<ReturnType<typeof prepareScoreRowSearch>['neighborBudget']>
+  horizontalCosts?: { spacingCost: number; overflowCost: number }[]
   fullWidthHeaderGap?: number
 }
 
@@ -34,9 +36,14 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     const first = page.fullWidthHeaderGap === undefined ? -Infinity
       : scorePageDistance({ collision: -top, edge: -Infinity }, page.gap, -Infinity) - page.fullWidthHeaderGap
     const sorted = (ink: readonly ScoreInk[]) => [...ink].sort((a, b) => a.left - b.left)
-    const resolved = block.resolvedInk ? sorted(block.ink ?? []) : []
+    const exact = block.resolvedInk ? scorePageGeometry(block, true) : undefined
+    const resolved = exact && !block.baseline ? exact.ink : block.resolvedInk ? sorted(block.ink ?? []) : []
+    if (exact && !block.baseline && !exact.sorted) {
+      resolved.sort((a, b) => a.left - b.left)
+      exact.sorted = true
+    }
     const core = block.core ?? { top, bottom }
-    return { end, layers: block.resolvedInk ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom, core, space: geometry?.coordinateSpace,
+    return { end, layers: block.resolvedInk ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom: exact ? exact.bottom + (block.baseline ?? 0) : bottom, core, space: geometry?.coordinateSpace,
       above: geometry ? sorted(geometry.topInk) : resolved, below: geometry ? sorted(geometry.bottomInk) : resolved,
       distances: new WeakMap<object, ReturnType<typeof scorePageCollision>>() }
   }
@@ -219,7 +226,6 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
   const encode = (plan: number[]) => graph.length < 1024
     ? String.fromCharCode(...plan) : plan.join(',')
   const neighbors: number[][] = []
-  const legal = (start: number, end: number) => graph[start]?.some(edge => edge.end === end && edge.density <= 1)
   const eligible = plans.filter(plan => plan.length >= 2 &&
     plan.length * (page.minimumCore ?? 0) + (plan.length - 1) * page.gap <= proof.limit)
   if (!eligible.length) return neighbors
@@ -229,6 +235,12 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     maximum = Math.max(maximum, plan.length)
   }
   const gaps = minimumGapsByCount(graph, page, proof, eligible, maximum)
+  const edges = graph.map((group, start) => {
+    const allowed: boolean[] = []
+    for (const edge of group) if (edge.density <= 1) allowed[edge.end - start] = true
+    return allowed
+  })
+  const legal = (start: number, end: number) => edges[start]?.[end - start] === true
   // Intermediate moves need not fit the page. Only reject a prefix if
   // even its shortest legal completion would exceed the available height.
   for (const plan of eligible) {
@@ -269,19 +281,32 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
       suffix[i]!.set(row, least)
       return least
     }
+    // Once the last move is used the suffix is fixed. Combine its sums
+    // with the changed prefix before encoding or allocating the partition.
     const path = plan.slice()
+    const squaresAfter = new Float64Array(plan.length + 1), expandedAfter = squaresAfter.slice(), overflowAfter = squaresAfter.slice()
+    if (budget) for (let i = plan.length - 1; i >= 0; i--) {
+      const row = budget.rowAt(plan[i - 1] ?? 0, plan[i]!)
+      squaresAfter[i] = squaresAfter[i + 1]! + row.cramped ** 2
+      expandedAfter[i] = expandedAfter[i + 1]! + row.expanded
+      overflowAfter[i] = overflowAfter[i + 1]! + row.overflow
+    }
     // Every instrumental link increases by at least the smaller of the
     // core and collision slopes. Even if all slack goes to these links,
     // a tight page must pay at least the corresponding compression cost.
     const slope = (plan.length - 1) * Math.min(1, scoreLayoutConfig.page.collisionGapRatio)
-    const emit = (height: number) => {
+    const emit = (height: number, sq: number, ex: number, ov: number) => {
+      const spacing = page.instrumentalSpacing
+      const vertical = budget && spacing && slope > 0 ? scoreVerticalCost(gap + (limit - height) / slope, spacing) : 0
+      if (budget && budget.cost(sq, ex, ov, plan.length) + vertical > budget.maximum +
+        256 * Number.EPSILON * plan.length * Math.max(1, budget.maximum)) return
       const key = encode(path)
       if (seen.has(key)) return
       seen.add(key)
       if (budget) {
-        const spacing = page.instrumentalSpacing
-        const vertical = spacing && slope > 0 ? scoreVerticalCost(gap + (limit - height) / slope, spacing) : 0
-        if (!budget.accepts(path, vertical)) return
+        const cost = budget.horizontal(path)
+        if (cost.spacingCost + cost.overflowCost + vertical > budget.maximum) return
+        page.horizontalCosts?.push(cost)
       }
       neighbors.push(path.slice())
     }
@@ -306,12 +331,14 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
           const height = y + distance(row, next) + rest
           if (height > limit) continue
           path[i] = end
-          emit(height)
+          const last = budget?.rowAt(end, plan[i + 1]!)
+          emit(height, sq + (last?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
+            ex + (last?.expanded ?? 0) + expandedAfter[i + 2]!, ov + (last?.overflow ?? 0) + overflowAfter[i + 2]!)
         } else {
           if (used && y + remaining(row, i + 1, used) > limit) continue
           path[i] = end
           if (i + 1 < plan.length) visit(i + 1, row, y, used, step, sq, ex, ov)
-          else if (used) emit(y + row.bottom)
+          else if (used) emit(y + row.bottom, sq, ex, ov)
         }
         path[i] = plan[i]!
       }

@@ -471,3 +471,16 @@ it('reuses immutable header probes without mixing different gaps or distant coll
   expect(calls).toBe(first)
   expect(expected.positions[4]!.top - expected.positions[1]!.top).toBeGreaterThan(160)
 })
+
+it('rejects unaffordable single-page compression while retaining exact fits with lyrics', () => {
+  const rows = Array.from({ length: 4 }, (_, i) => ({ height: 10, core: { top: 0, bottom: 10 },
+    lyricLayers: i % 2, ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] }))
+  const fit = prepareScorePagination(rows, { immutableBlocks: true })
+  const options = { pageHeight: 81, margin: 0, gap: 12, vertical: scoreVerticalSpacing() }
+  const exact = fit(options)
+  expect(exact.verticalCost).toBeGreaterThan(0)
+  expect(fit({ ...options, verticalBudget: exact.verticalCost })).toEqual(exact)
+  expect(() => fit({ ...options, verticalBudget: 0 })).toThrow('成本上限')
+  const two = { ...options, pageHeight: 36 }
+  expect(fit({ ...two, verticalBudget: 0 })).toEqual(fit(two))
+})

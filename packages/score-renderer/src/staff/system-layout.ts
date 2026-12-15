@@ -108,18 +108,29 @@ export function arrangeStaffSystem(
   const classes = new Map<string, XmlNode[]>()
   const wanted = new Set(['reh', 'dir', 'harm', 'verse', 'm3n-tuplet-label', 'staff-line', 'ending', 'mNum', 'staff-clef'])
   const interesting = /(?:^|\s)(?:reh|dir|harm|verse|m3n-tuplet-label|staff-line|ending|mNum|staff-clef)(?:\s|$)/
+  const attached: XmlNode[] = []
+  const staffVerses = new Map<XmlNode, XmlNode[]>()
+  const staffRules = new Map<XmlNode, XmlNode[]>()
   let needsArrangement = false
-  const index = (child: XmlNode) => {
-    if (isDecoration(child) || hasClass(child, 'verse') || child.attributes['data-staff'] === 'bass') needsArrangement = true
+  const index = (child: XmlNode, staff?: XmlNode) => {
+    if (hasClass(child, 'staff')) staff = child
+    if (isDecoration(child)) attached.push(child)
+    if (attached.length || hasClass(child, 'verse') || child.attributes['data-staff'] === 'bass') needsArrangement = true
     const raw = child.attributes.class
     if (raw && interesting.test(raw)) for (const name of raw.split(/\s+/)) if (wanted.has(name)) {
       let members = classes.get(name)
       if (!members) { members = []; classes.set(name, members) }
       members.push(child)
+      if (staff && (name === 'verse' || name === 'staff-line')) {
+        const groups = name === 'verse' ? staffVerses : staffRules
+        const group = groups.get(staff)
+        if (group) group.push(child)
+        else groups.set(staff, [child])
+      }
     }
     // Prepared numeric events contain only note primitives, never movable
     // attachments or staff rules. Those are appended outside the event.
-    if (!child.preparedMusicInk) for (const member of child.children) if (typeof member !== 'string') index(member)
+    if (!child.preparedMusicInk) for (const member of child.children) if (typeof member !== 'string') index(member, staff)
   }
   index(node)
   const byClass = (name: string) => classes.get(name) ?? []
@@ -127,7 +138,7 @@ export function arrangeStaffSystem(
   // no-op. Collect the final exact partition directly, including when the
   // paginator consumes it immediately; do not compile a one-use music tree.
   if (!needsArrangement) return finishStaffSystem(node, geometry, byClass, 0, deferPieces, attachmentGap)
-  geometry.compileStatic(node, n => isDecoration(n) || hasClass(n, 'verse'), [...decorations, 'verse'])
+  if (deferPieces) geometry.compileStatic(node, n => isDecoration(n) || hasClass(n, 'verse'), [...decorations, 'verse'])
   const scale = STAFF_SCALE,
     gap = attachmentGap / scale
   const measures = nodes(node).filter((n) => hasClass(n, 'measure'))
@@ -178,7 +189,7 @@ export function arrangeStaffSystem(
   // afterwards is excluded by that pass, so repeating it sees identical music.
   if (!tupletsPlaced) placeStaffTuplets(node, geometry, [...tuplets], attachmentGap)
   const verses = byClass('verse')
-  for (const verse of verses) if (!textContent(verse).replace(/[\s\u200B\u2800]/g, '')) verse.children = []
+  for (const verse of verses) if (!verse.preparedMusicInk && !textContent(verse).replace(/[\s\u200B\u2800]/g, '')) verse.children = []
   // Pack actual lyric ink for each staff independently, with no phantom row
   // for trailing placeholders. The engine's music and bass staves stay intact.
   for (const measure of byClass('mNum').length ? measures : []) {
@@ -206,7 +217,8 @@ export function arrangeStaffSystem(
     const staffs = staffsByMeasure.flatMap(staffs => staffs[lane] ?? [])
     const rows = new Map<number, XmlNode[]>()
     for (const staff of staffs)
-      for (const verse of findAll(staff, (n) => hasClass(n, 'verse') && n.children.length > 0)) {
+      for (const verse of staffVerses.get(staff) ?? []) {
+        if (!verse.children.length) continue
         const row = Number(/-v(\d+)/.exec(verse.attributes.id ?? '')?.[1] ?? 1)
         const members = rows.get(row)
         if (members) members.push(verse)
@@ -224,7 +236,7 @@ export function arrangeStaffSystem(
     const lyricPieces = [...rows.values()].flatMap(row => row.flatMap(verse => geometry.pieces(verse)))
     // A clef tail or isolated low note outside the lyric columns must not
     // lower the whole verse. Staff rules preserve the common reading baseline.
-    const rules = staffs.flatMap(staff => findAll(staff, child => hasClass(child, 'staff-line')).flatMap(rule => geometry.pieces(rule)))
+    const rules = staffs.flatMap(staff => (staffRules.get(staff) ?? []).flatMap(rule => geometry.pieces(rule)))
     const musicBottom = inkBottomAlongX(music, lyricPieces, gap / 2, Math.max(...rules.map(piece => piece.bottom)))
     let bottom = Number.isFinite(musicBottom) ? musicBottom : union(music).bottom
     for (const [index, row] of [...rows.keys()].sort((a, b) => a - b).entries()) {
@@ -315,7 +327,7 @@ export function arrangeStaffSystem(
   // Keep the section's directions next to its melody: tempo above heading,
   // heading above directions, then music. Ordinary tempo is outside octave
   // lines; place those outer levels last as well.
-  const attachments = findAll(node, (n) => isMovableDecoration(n) && !hasClass(n, 'mNum') && !groupedHairpins.has(n) && !groupedEndings.has(n)).sort(
+  const attachments = (groupedEndings.size || groupedHairpins.size ? findAll(node, isMovableDecoration) : attached).filter((n) => isMovableDecoration(n) && !hasClass(n, 'mNum') && !groupedHairpins.has(n) && !groupedEndings.has(n)).sort(
     (a, b) => placementOrder(a) - placementOrder(b),
   )
   const music = attachments.length ? musicObstacles() : []
