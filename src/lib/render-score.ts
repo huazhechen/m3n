@@ -22,6 +22,7 @@ export type ScoreRenderInput = {
   scoreDocument: ScoreDocument
   width?: number
   autoWidth?: boolean
+  naturalSpacing?: boolean
   compactLayout?: boolean
   paged: boolean
   measureNumbers?: boolean

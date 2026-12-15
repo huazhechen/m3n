@@ -112,6 +112,9 @@ for (const notation of ['movable', 'staff']) {
     await page.goto('/editor/docs?doc=manual', { waitUntil: 'networkidle' })
     await expect(page.locator('.document-example .score-paper svg')).toHaveCount(1)
     await expect(page.locator('.document-example .score-paper svg').first()).toHaveAttribute('viewBox', /^0 0 600 /)
+    const measure = page.locator('.document-example .score-paper svg .measure').first()
+    const frame = page.locator('.document-example .score-paper svg').first()
+    expect((await measure.boundingBox())!.width).toBeLessThan((await frame.boundingBox())!.width / 2)
     await page.evaluate(() => {
       window.addEventListener('beforeprint', () => {
         const scores = [...document.querySelectorAll('.document-example-print svg')]
@@ -120,10 +123,12 @@ for (const notation of ['movable', 'staff']) {
         document.documentElement.dataset.printOverflow = String(scores.some(svg => {
           const bounds = svg.getBoundingClientRect()
           const parent = svg.parentElement!.getBoundingClientRect()
-          return bounds.width > parent.width + 1
+          const measure = svg.querySelector('.measure')!.getBoundingClientRect()
+          return bounds.width > parent.width + 1 || measure.width >= bounds.width / 2
         }))
       })
     })
+    await page.emulateMedia({ media: 'print' })
     await page.pdf()
     await expect(page.locator('html')).toHaveAttribute('data-print-width', 'true')
     expect(await page.locator('html').getAttribute('data-printed-examples')).toBe(String(await page.locator('.document-example').count()))

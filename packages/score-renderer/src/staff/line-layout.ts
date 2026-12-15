@@ -1,5 +1,5 @@
 import { scoreHorizontalComfort, scoreVisualDensity } from '@m3n/numbered-notation/layout'
-import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, selectScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
+import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, fitNaturalScoreRow, selectScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
 import type { StaffPreparation } from './staff-measure-model.js'
 import { staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, type StaffMeasureMetrics } from './staff-spacing.js'
@@ -100,7 +100,7 @@ function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): 
  * selection. Row-only consumers keep exact drawing/rhythm metrics without
  * rebuilding the already selected plan's unused candidate table. */
 export function prepareStaffLineGraph(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,
-  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean; rowsOnly?: boolean; pageWidth?: number } = {}) {
+  suppliedMinimum?: StaffMeasureMinimum, fixedMeasures?: readonly StaffMeasure[], options: { candidatesOnly?: boolean; rowsOnly?: boolean; pageWidth?: number; naturalSpacing?: boolean } = {}) {
   const minimum = suppliedMinimum ?? createStaffMeasureMinimum(document.hasBass, measureText, createStaffPreparation(document))
   const available = (width - scoreLayoutConfig.staff.contentEdgeInset) / STAFF_SCALE
   const measured: MeasuredStaffMeasure[] = []
@@ -217,10 +217,10 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!, previous = lines[i - 1], next = lines[i + 1]
         if (line.measures[0]!.measure.section) preceding = []
-        if ((!next || next.measures[0]!.measure.section) && previous && !line.measures[0]!.measure.section) {
-          const inherited = inheritedTarget(previous, line)
+        if (options.naturalSpacing || ((!next || next.measures[0]!.measure.section) && previous && !line.measures[0]!.measure.section)) {
           if (line.minimum < line.target) {
-            const selected = selectScoreEndingWidth(line.minimum, inherited, profile(line), preceding, target => {
+            const measure = (target: number) => {
+              if (options.naturalSpacing) return { ...measureRhythm({ ...line, target }), width: target, available }
               const trial: StaffLine = { ...line, target }
               const key = `${line.measures.map(member => `${member.id}@${member.measure.beatOffset ?? 0}`).join(',')}:${target}`
               let metrics = endingMetrics.get(key)
@@ -229,7 +229,10 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
                 endingMetrics.set(key, metrics)
               }
               return { ...metrics, width: target, available }
-            }, scoreHorizontalComfort('staff'))
+            }
+            const selected = options.naturalSpacing
+              ? fitNaturalScoreRow(line.minimum, profile(line), measure, scoreHorizontalComfort('staff'))
+              : selectScoreEndingWidth(line.minimum, inheritedTarget(previous!, line), profile(line), preceding, measure, scoreHorizontalComfort('staff'))
             line.target = selected.width
             line.unitRhythmicGap = selected.gap; line.rhythmicGaps = selected.gaps
             line.visualDensityCost = selected.visualDensityCost

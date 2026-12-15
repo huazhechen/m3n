@@ -1,7 +1,7 @@
 import { createWidthGeometryCache } from './layout/width-candidate-policy.js'
 import { validateScoreSpacingTiers } from './layout/policy.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
-import { selectScoreEndingWidth } from './layout/last-line-width.js'
+import { fitNaturalScoreRow, selectScoreEndingWidth } from './layout/last-line-width.js'
 import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
 import { keyedDisplayPerformance } from './display-performance.js'
@@ -591,13 +591,15 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const width = available - arcLeading(system.measures)
     system.availableWidth = width; system.targetWidth = width
     system.sectionEnding = !next || startsSection(next, system)
-    if (previous && !startsSection(system, previous) && (!next || startsSection(next, system))) {
-      const inherited = nativeInheritedLineWidth(spacingFor(system.measures), width,
-        spacingFor(previous.measures), previous.targetWidth!)
-      if (spacingFor(system.measures).minimumWidth < width) {
-        const selected = selectScoreEndingWidth(spacingFor(system.measures).minimumWidth, inherited, rowFor(system), preceding,
-          target => ({ ...rhythmicGapFor(system.measures, target), width: target, available: width }),
-          scoreHorizontalComfort())
+    if (options.naturalSpacing || (previous && !startsSection(system, previous) && system.sectionEnding)) {
+      const spacing = spacingFor(system.measures)
+      if (spacing.minimumWidth < width) {
+        const measure = (target: number) => ({ ...rhythmicGapFor(system.measures, target), width: target, available: width })
+        const selected = options.naturalSpacing
+          ? fitNaturalScoreRow(spacing.minimumWidth, rowFor(system), measure, scoreHorizontalComfort())
+          : selectScoreEndingWidth(spacing.minimumWidth,
+            nativeInheritedLineWidth(spacing, width, spacingFor(previous!.measures), previous!.targetWidth!),
+            rowFor(system), preceding, measure, scoreHorizontalComfort())
         system.targetWidth = selected.width
         system.unitRhythmicGap = selected.gap; system.rhythmicGaps = selected.gaps
         system.visualDensityCost = selected.visualDensityCost

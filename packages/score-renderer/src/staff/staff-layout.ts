@@ -51,6 +51,7 @@ const staffWidthGeometry = createWidthGeometryCache(() => ({
 const ns = 'http://www.w3.org/2000/svg'
 export type StaffSettings = {
   measurementPlatform?: StaffMeasurementPlatform
+  naturalSpacing?: boolean
   systemCjk?: boolean
   semantics?: import('@m3n/notation').ScoreSemantics; width?: number; transpose?: number; tempoScale?: number; measureNumbers?: boolean
   includeBass?: boolean; pageMargin?: number; coreGap?: number
@@ -186,10 +187,10 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (fixed && (fixed.at(-1) !== planningGraph.measured.length || !fixed.every((end, index) =>
         planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && row.density <= 1)))) return []
       const members = planningGraph.measured.map(member => member.measure)
-      const graphKey = `${geometryGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
+      const graphKey = `${settings.naturalSpacing ? 1 : 0}:${geometryGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
-        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true, pageWidth: candidateWidth })
+        graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true, pageWidth: candidateWidth, naturalSpacing: settings.naturalSpacing })
         canonicalGraphs.set(graphKey, graph)
       }
       const search = searches.get(graphKey) ?? prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {

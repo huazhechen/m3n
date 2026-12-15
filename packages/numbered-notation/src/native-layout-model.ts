@@ -9,6 +9,7 @@ import type { prepareScorePagination, ScorePageBlock } from './layout/pagination
 
 export type NativeRenderOptions = {
   semantics?: ScoreSemantics
+  naturalSpacing?: boolean
   systemCjk?: boolean
   fixedDo?: boolean
   transpose?: number; tempoScale?: number

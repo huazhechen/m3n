@@ -133,7 +133,7 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
         const autoWidth = autoSearchWidth && !manualWidthRef.current && renderMode === 'paged' && !compact && !previewWidth && (selectedWidth?.scoreDocument !== scoreDocument || selectedWidth.settings !== autoWidthSettings)
         const { message, width } = await renderScoreInto(paper, {
           scoreDocument, semantics, accessibleText, width: autoWidth ? undefined : requestedWidth ?? selectedWidth?.width, autoWidth, paged: renderMode === 'paged', notationMode, measureNumbers: true, transpose: playbackTranspose,
-          compactLayout, sheetClass: 'score-page-sheet', signal: controller.signal,
+          naturalSpacing: previewWidth !== undefined, compactLayout, sheetClass: 'score-page-sheet', signal: controller.signal,
           onPhase: phase => { if (!controller.signal.aborted) setRenderPhase(phase) },
         })
         if (controller.signal.aborted) return

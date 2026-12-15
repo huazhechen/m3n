@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { chooseScoreEndingWidth, fitScoreEndingWidth, selectScoreEndingWidth } from './last-line-width.js'
+import { fitNaturalScoreRow, chooseScoreEndingWidth, fitScoreEndingWidth, selectScoreEndingWidth } from './last-line-width.js'
 
 it('selects the same ending as complete inversion, including rigid tails and near ties', () => {
   const comfort = { reference: 18, tight: 6, minimum: 12, maximum: 24 }
@@ -14,4 +14,14 @@ it('selects the same ending as complete inversion, including rigid tails and nea
         .toEqual(chooseScoreEndingWidth(short, full, preceding, comfort))
     }
   }
+})
+
+it('limits the widest rhythmic interval, keeping full rows and hard clearances', () => {
+  const comfort = { reference: 16, tight: 8 }
+  const measure = (width: number) => ({ width, available: 200, gaps: [25, width / 4, width / 8] })
+  expect(fitNaturalScoreRow(40, measure(200), measure, comfort).width).toBeCloseTo(80)
+  const dense = { width: 200, available: 200, gaps: [12, 18] }
+  expect(fitNaturalScoreRow(40, dense, measure, comfort)).toBe(dense)
+  const rigid = (width: number) => ({ width, available: 200, gaps: [] })
+  expect(fitNaturalScoreRow(40, rigid(200), rigid, comfort).width).toBe(40)
 })

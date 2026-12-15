@@ -1,5 +1,26 @@
 import { scoreEndingWhitespace, scoreSpacingRows, type ScoreSpacingRow, type ScoreSpacingComfort } from './quality.js'
 
+/** Short examples keep the page scale. Only distribute space while every
+ * rhythmic clearance fits its normalized budget, respecting hard minima. */
+export function fitNaturalScoreRow(minimum: number, full: ScoreSpacingRow,
+  measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort): ScoreSpacingRow {
+  if (minimum >= full.width) return full
+  const limit = 1.25 * comfort.reference
+  if (full.gaps.length && full.gaps.every(gap => gap <= limit)) return full
+  const first = measure(minimum)
+  if (!full.gaps.length) return first
+  const limits = first.gaps.map(gap => Math.max(limit, gap))
+  let low = first, high = full.width
+  for (let iteration = 0; iteration < 48; iteration++) {
+    const width = (low.width + high) / 2
+    if (width === low.width || width === high) break
+    const trial = measure(width)
+    if (trial.gaps.every((gap, index) => gap <= limits[index]!)) low = trial
+    else high = width
+  }
+  return low
+}
+
 /** Exact adapter geometry for both endings; no density threshold or gap ratio.
  * Each row gets one comfort, uniformity contribution; each ending pays a fixed alignment penalty.
  * Compare with the preceding rows of this section; prefer alignment on ties. */
