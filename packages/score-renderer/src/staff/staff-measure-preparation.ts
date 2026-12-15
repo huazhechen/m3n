@@ -167,7 +167,9 @@ function prepareNote(item: StaffEvent, bass: boolean, accidentalState: Map<strin
     const pitch = item.pitches[index]!, identity = `${pitch.key[0]}/${pitch.key.split('/')[1]}`
     const defaultValue = alterations(key).includes(pitch.key[0]!) ? fifths(key) < 0 ? 'b' : '#' : ''
     const current = accidentalState.get(identity) ?? defaultValue, actual = pitch.accidental === 'n' ? '' : pitch.accidental
-    if (pitch.explicit || current !== actual) {
+    // The first explicit spelling of a pitch after a barline or key change
+    // may be a courtesy reminder even when it matches the key signature.
+    if (current !== actual || (pitch.explicit && !accidentalState.has(identity))) {
       const glyph = accidentalGlyphs[actual || 'n']
       if (!glyph) throw new Error(`五线谱无法表示变音记号：${actual}`)
       const m = staffGlyphMetrics(glyph, size)

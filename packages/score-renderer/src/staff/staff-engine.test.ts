@@ -647,3 +647,44 @@ it('engraves X on the middle line in either clef, independent of key or transpos
     }
   }
 })
+
+describe('staff accidental display', () => {
+  const signs = (source: string, transpose = 0) => {
+    const document = projectStaffDocument(analyzeM3N(source).score, transpose)
+    return document.measures.map((measure, index) => {
+      const prepared = createStaffMeasure(measure, index === 0, document.hasBass, measureText, .25)
+      return prepared.entries.map(lane => lane.flatMap(entry => entry.notes.map(note =>
+        note.prepared.symbols.filter(s => s.glyph.startsWith('accidental')).map(s => s.glyph))))
+    })
+  }
+  const sharp = ['accidentalSharp'], natural = ['accidentalNatural'], flat = ['accidentalFlat']
+
+  it('preserves courtesy resets on first use in the next bar, including signature flats', () => {
+    expect(signs('{key=C}{4/4}\nN: 2# 2# 3 4 | 1 2= 2= 4 |||')).toEqual([
+      [[sharp, [], [], []]], [[[], natural, [], []]],
+    ])
+    expect(signs('{key=F}{4/4}\nN: 4# 4# 3 2 | 4= 4= 4 4 |||')).toEqual([
+      [[natural, [], [], []]], [[flat, [], [], []]],
+    ])
+  })
+
+  it('tracks changes by octave and staff, including after transposition', () => {
+    for (const transpose of [0, 2]) {
+      expect(signs('{key=C}{4/4}\nN: 1# 1#e 1# 1= | 1 1b 1b 1= |||\nB: 1# 1= 1= 1# | 1 2 3 4 |', transpose)).toEqual([
+        [[sharp, sharp, [], natural], [sharp, natural, [], sharp]],
+        [[[], flat, [], natural], [[], [], [], []]],
+      ])
+    }
+  })
+
+  it('reserves the same space for a repeated sign as for inherited pitch, including ties and graces', () => {
+    const explicit = model('{key=F}{4/4}\nN: 5#{ac(5#)} (5# 5#~) 5# 5= |||')
+    const inherited = model('{key=F}{4/4}\nN: 5{ac(5#)} (5 5~) 5 5= |||')
+    expect(explicit.minimum).toBe(inherited.minimum)
+    for (const prepared of [explicit, inherited]) {
+      const svg = xml(drawStaffMeasure(prepared, prepared.minimum + 40, 0))
+      expect(svg.match(/data-m3n-glyph="accidentalSharp"/g)).toHaveLength(1)
+      expect(svg.match(/data-m3n-glyph="accidentalNatural"/g)).toHaveLength(1)
+    }
+  })
+})
