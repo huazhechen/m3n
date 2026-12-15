@@ -357,3 +357,14 @@ it.each([false, true])('keeps passage slices identical to independently measured
     }
   }
 })
+
+it('counts close accidental pairs even when the alteration is in a second voice', () => {
+  const options = { minimumNoteGap: 6, width: 640 }
+  const density = (bass: string) => {
+    const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 |\nB: ' + bass
+    const { measures } = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer })
+    const width = nativeHorizontalSpacing(measures, options).minimumWidth
+    return nativeRhythmicSpacing(measures, options, width).visualDensityCost
+  }
+  expect(density('1 2# 3 4# | 5 6# 7 1# |')).toBeGreaterThan(density('1 2 3 4 | 5 6 7 1 |'))
+})

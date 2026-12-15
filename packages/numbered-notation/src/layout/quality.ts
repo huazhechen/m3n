@@ -132,7 +132,15 @@ export function scoreRowDiscomfort(row: Pick<ScoreSpacingRow, 'gaps' | 'unalloca
   const band = comfort.minimum === undefined || comfort.maximum === undefined ? undefined
     : { minimum: comfort.minimum, maximum: comfort.maximum }
   const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band, row.unallocatedWidth)
-  return { cramped: Math.hypot(cost.spacingCrampedCost, row.visualDensityCost ?? 0), expanded: cost.spacingExpandedCost }
+  // Normalized duration gaps can be short even when music columns are far
+  // apart. At half a dense run, restore the full rhythmic penalty. Keep it
+  // unchanged for short rows where no eight-column window can be observed.
+  const density = row.visualDensityCost
+  const unit = scoreLayoutConfig.costWeights.horizontalCrowding
+  const relief = density === undefined || row.gaps.length < scoreLayoutConfig.spacing.visualDensity.window - 1
+    ? 0 : Math.max(0, .5 - 2 * Math.sqrt(density))
+  const scale = unit > 0 ? 1 - relief * Math.min(1, cost.spacingCrampedCost / unit) : 1
+  return { cramped: Math.hypot(cost.spacingCrampedCost * scale, density ?? 0), expanded: cost.spacingExpandedCost }
 }
 
 /** Each row contributes its own adaptive crowding cost. RMS keeps uniform crowding

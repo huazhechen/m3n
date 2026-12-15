@@ -16,7 +16,7 @@ export function staffSectionLabelWidth(label: string, measureText: MeasureText):
 export type MeasuredStaffMeasure = { id: string; measure: StaffMeasure; body: number; reading: number; head: number; weight: number; inset: number; stretch?: readonly [ScoreStretch, ScoreStretch] }
 export type StaffLine = { visualDensityCost?: number; fullWidthVisualDensityCost?: number; fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
 type StaffMeasureDescription = { weight: number; beats: number; labelWidth: number }
-export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spacing: number) => number) & { preferred?: (measure: StaffMeasure, first: boolean, spacing: number) => number; localReading?: (measure: StaffMeasure, spacing: number, extra: number) => number; rhythmic?: (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => { gap: number; weight: number; gaps: readonly number[]; anchors?: readonly number[] }; weight?: (measure: StaffMeasure) => number; split?: (measure: StaffMeasure, maximumBeats: number) => StaffMeasure[]; describe?: (measure: StaffMeasure) => StaffMeasureDescription; stretch?: (measure: StaffMeasure, first: boolean, spacing: number) => ScoreStretch }
+export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spacing: number) => number) & { preferred?: (measure: StaffMeasure, first: boolean, spacing: number) => number; localReading?: (measure: StaffMeasure, spacing: number, extra: number) => number; rhythmic?: (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => { gap: number; weight: number; gaps: readonly number[]; anchors?: readonly number[]; accidentalGaps?: readonly number[] }; weight?: (measure: StaffMeasure) => number; split?: (measure: StaffMeasure, maximumBeats: number) => StaffMeasure[]; describe?: (measure: StaffMeasure) => StaffMeasureDescription; stretch?: (measure: StaffMeasure, first: boolean, spacing: number) => ScoreStretch }
 // Only the built-in immutable measurement task opts in. Custom minimum
 // functions remain live and may return different widths on later calls.
 type MeasuredVariants = { labelWidth: number; values: Array<MeasuredStaffMeasure | undefined> }
@@ -168,7 +168,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
   // own preceding rows and never mutates these cached full-width metrics.
   type Rhythm = Pick<ScoreSpacingRow, 'gaps' | 'gap' | 'visualDensityCost'>
   const measureRhythm = (line: StaffLine): Rhythm => {
-    const gaps: number[] = [], anchors: number[] = []
+    const gaps: number[] = [], anchors: number[] = [], accidentalGaps: number[] = []
     const extras = staffLineExtras(line, equal)
     let clearance = 0, weight = 0, origin = 0
     line.measures.forEach((member, index) => {
@@ -177,11 +177,12 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
       clearance += result.gap
       weight += result.weight
       gaps.push(...result.gaps)
+      if (result.accidentalGaps) accidentalGaps.push(...result.accidentalGaps)
       if (result.anchors) for (const x of result.anchors) anchors.push((origin + x) * STAFF_SCALE)
       origin += staffMeasureTarget(member, index, extras[index]!)
     })
     return { gap: weight > 0 ? clearance / weight : undefined, gaps,
-      visualDensityCost: scoreVisualDensity(anchors, options.pageWidth ?? width) }
+      visualDensityCost: scoreVisualDensity(anchors, options.pageWidth ?? width, accidentalGaps) }
   }
   const rowMetrics = new Map<number, { members: MeasuredStaffMeasure[]; minimumWidth: number; weight: number; rhythm?: Rhythm }>()
   const endingMetrics = new Map<string, Rhythm>()

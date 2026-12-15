@@ -12,7 +12,7 @@ export type StaffMeasureMetrics = {
   leading?: boolean; closing?: boolean
   ties?: ReadonlyArray<{ start: number; end: number; minimum: number }>
   tieLeading?: number; tieTrailing?: number
-  columns: ReadonlyArray<{ left: number; after: number; comfortLeft?: number; comfortAfter?: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; comfortWeight?: number; structural?: boolean; duration?: number; projectingInk?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
+  columns: ReadonlyArray<{ left: number; after: number; comfortLeft?: number; comfortAfter?: number; lyricLeft: number; lyricAfter: number; rhythmLeft: number; rhythmAfter: number; naturalAdvance: number; comfortWeight?: number; structural?: boolean; duration?: number; projectingInk?: boolean; accidental?: boolean; ledgerSide?: number; lyricRows: Array<{ lane: string; left: number; after: number }> }>
 }
 type StaffSpacingPreparation = { metrics: StaffMeasureMetrics; onsets: number[] }
 /** Music and visible boundaries use the same hard-spacing solver as numbered notation.
@@ -134,7 +134,14 @@ export function staffRhythmicSpacing(prepared: StaffSpacingPreparation, spacing:
   const { base, positions, pressurePositions } = staffSpacingSolution(prepared, spacing, extra)
   const result = measureScoreRhythmicIntervals(pressurePositions ?? positions, base.intervals)
   const anchors = base.notes.map(index => prepared.metrics.start + positions[index]!)
-  return { anchors, gap: result.clearance * STAFF_SCALE, weight: result.weight, gaps: result.gaps.map(gap => gap * STAFF_SCALE) }
+  const accidentalGaps: number[] = []
+  const columns = prepared.metrics.columns
+  for (let i = 1; i < columns.length; i++) {
+    const a = columns[i - 1]!, b = columns[i]!
+    if (a.accidental || b.accidental)
+      accidentalGaps.push((anchors[i]! - anchors[i - 1]! - (a.comfortAfter ?? a.after) - (b.comfortLeft ?? b.left)) * STAFF_SCALE)
+  }
+  return { anchors, accidentalGaps, gap: result.clearance * STAFF_SCALE, weight: result.weight, gaps: result.gaps.map(gap => gap * STAFF_SCALE) }
 }
 export function staffMinimumAtSpacing(metrics: StaffMeasureMetrics, spacing: number, _reading = false): number {
   return Math.max(engine.minimumMeasureWidth, metrics.start + staffColumnSpacing(metrics, spacing).minimumWidth,

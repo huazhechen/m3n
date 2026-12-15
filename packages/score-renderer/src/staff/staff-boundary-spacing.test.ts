@@ -170,3 +170,15 @@ it('leaves non-ledger comfort unchanged, including accidentals and flags', () =>
   const m = createStaffMeasure(doc.measures[0]!, true, false, measure, .8)
   expect(m.metrics.columns.every(c => c.comfortLeft === c.left && c.comfortAfter === c.after)).toBe(true)
 })
+
+it('measures both sides of accidentals once per pair, excluding ledger lines', () => {
+  const current = model('1 2# 4# 5 |')
+  const { anchors, accidentalGaps } = staffRhythmicSpacing(current.prepared, .8, 25)
+  expect(accidentalGaps).toHaveLength(3)
+  const columns = current.metrics.columns
+  accidentalGaps.forEach((gap, i) => {
+    const clearance = anchors[i + 1]! - anchors[i]! - columns[i]!.comfortAfter! - columns[i + 1]!.comfortLeft!
+    expect(gap).toBeCloseTo(clearance * STAFF_SCALE, 8)
+  })
+  expect(staffRhythmicSpacing(model('1ee 2ee 3ee 4ee |').prepared, .8, 25).accidentalGaps).toEqual([])
+})

@@ -2,7 +2,7 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 
 /** Ordered music columns span barlines and count simultaneous voices once.
  * Use the page width even when an ending occupies only part of its frame. */
-export function scoreVisualDensity(positions: readonly number[], pageWidth: number) {
+export function scoreVisualDensity(positions: readonly number[], pageWidth: number, accidentalGaps?: readonly number[]) {
   const { window, referenceWidth, unitIntervals, dense, comfortable } = scoreLayoutConfig.spacing.visualDensity
   if (positions.length < window) return 0
   const step = window - 1
@@ -13,7 +13,24 @@ export function scoreVisualDensity(positions: readonly number[], pageWidth: numb
     sum += t * t * (3 - 2 * t)
   }
   const mean = sum / (positions.length - step)
-  return (mean * (positions.length - 1) / unitIntervals) ** 4
+  const run = (mean * (positions.length - 1) / unitIntervals) ** 4
+  // A projecting accidental can leave very little readable space despite
+  // generous center distances. Count each affected pair once, using music
+  // extents only. One window of half-clearance pairs costs one crowding unit.
+  if (!accidentalGaps?.length) return run
+  const target = scoreLayoutConfig.spacing.horizontalComfort.minimum
+  let loss = 0
+  for (const gap of accidentalGaps) {
+    const deficit = Math.max(0, 1 - Math.max(0, gap) * referenceWidth / (pageWidth * target))
+    loss += Math.min(2, (2 * deficit) ** 2)
+  }
+  // Fade isolated pairs in over half a window. Beyond one and a half
+  // windows use mean severity so that a key full of accidentals does
+  // not incur an unbounded surcharge merely for its spelling.
+  const isolated = Math.min(1, 2 * loss / window)
+  const pairs = Math.max(window, accidentalGaps.length / 1.5)
+  const pressure = scoreLayoutConfig.costWeights.horizontalCrowding * loss / pairs
+  return Math.hypot(run, pressure * isolated)
 }
 
 /** Reading diagnostics use each notation's own preferred advances, not ink

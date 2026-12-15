@@ -34,7 +34,7 @@ type EdgeCost = (start: number, row: ScoreLineCandidate) => number
  * Missing edges (hard breaks, fragments, indivisible bars) stay missing. */
 export function planScoreTierCandidates(candidates: Graph, densityTarget: number, neighboringRows = true,
   originalPlan?: number[], intervalCost?: EdgeCost,
-  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean }[], maximumRows = candidates.length,
+  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean; pageTurn?: { before: number } }[], maximumRows = candidates.length,
   balanceCost?: EdgeCost): number[][] {
   const original = originalPlan ?? planScoreTier(candidates, densityTarget)
   if (!original) return []
@@ -58,8 +58,29 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
     if (reach > i && prev.lastFragment && !next.continuation &&
       prev.source.right === 'rptend' && next.source.left === 'rptstart') cuts.push(i)
   }
-  if (!cuts.length) return plans
+  const rises = new Set(pagedMeasures.flatMap((measure, i) =>
+    i && !measure.continuation && measure.pageTurn && measure.pageTurn.before < (pagedMeasures[i + 1]?.pageTurn?.before ?? 0) ? [i] : []))
+  if (!cuts.length && !rises.size) return plans
   const seen = new Set(plans.map(plan => plan.join(',')))
+  // Where turning becomes harder, combine a roomier opening with a
+  // shorter closing (or vice versa). Both sides must already break at
+  // the junction, so mandatory cuts and indivisible bars remain intact.
+  if (rises.size) {
+    const primary = new Map<number, number[]>()
+    for (const plan of plans) if (!primary.has(plan.length)) primary.set(plan.length, plan)
+    for (const [count, short] of primary) {
+      const long = primary.get(count + 2)
+      if (!long || count + 1 > maximumRows) continue
+      for (let i = 0; i < count - 1; i++) {
+        const cut = short[i]!
+        if (long[i + 1] !== cut || !rises.has(cut)) continue
+        for (const plan of [long.slice(0, i + 1).concat(short.slice(i)), short.slice(0, i).concat(long.slice(i + 1))]) {
+          const key = plan.join(',')
+          if (!seen.has(key)) { seen.add(key); plans.push(plan) }
+        }
+      }
+    }
+  }
   for (const cut of cuts) {
     const graph = candidates.map((rows, start) => start >= cut ? rows : rows.filter(row => row.end <= cut))
     const best = planScoreTier(graph, densityTarget)
@@ -224,6 +245,7 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     return row
   }
   return {
+    rowAt,
     // A nonempty prefix whose clamped mean reaches the full row gap
     // takes fitEnding's full-width branch before inherited stretch matters.
     fullEnding(ends: readonly number[], first: number, index: number) {

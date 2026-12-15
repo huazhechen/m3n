@@ -38,3 +38,23 @@ it.each(['numbered', 'staff'] as const)('combines both costs consistently for %s
   expect(search.horizontal([1]).spacingCost).toBe(cost.spacingCost)
   expect(scoreSpacingRows([{ gaps, width: 1, available: 1, visualDensityCost: 0 }], comfort).spacingCrampedCost).toBe(4)
 })
+
+it('normalizes accidental clearances and limits the effect of isolated pairs', () => {
+  const sample = (gaps: number[]) => scoreVisualDensity(anchors(22), 640, gaps)
+  expect(sample([12, 16])).toBe(0)
+  expect(sample([0])).toBeLessThan(sample(Array(8).fill(6)))
+  expect(sample(Array(8).fill(6))).toBe(4)
+  expect(sample(Array(24).fill(6))).toBe(sample(Array(12).fill(6)))
+  expect(scoreVisualDensity(anchors(11), 320, Array(8).fill(3))).toBe(4)
+})
+
+it.each(['numbered', 'staff'] as const)('reduces rhythmic pressure only with enough open positions for %s', notation => {
+  const comfort = scoreHorizontalComfort(notation)
+  const cramped = (count: number, visualDensityCost?: number) => scoreFullWidthSpacing([
+    { rhythmicGaps: Array(count).fill(9), visualDensityCost },
+  ], comfort).spacingCrampedCost
+  expect(cramped(6, 0)).toBe(4)
+  expect(cramped(16)).toBe(4)
+  expect(cramped(16, 0)).toBe(2)
+  expect(cramped(16, scoreVisualDensity(anchors(15, 17), 640))).toBeGreaterThan(4)
+})

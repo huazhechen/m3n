@@ -257,7 +257,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
         glyph.musicRight ?? glyph.right, spacingDuration(glyph)!, nativeStyle.music * .25, scale))
       const glyph = column.glyphs.length === 1 ? column.glyphs[0] : undefined
       const duration = glyph && !glyph.sustain && !glyph.multiRest ? glyph.beats : undefined
-      const projectingInk = glyph?.pitches.some(pitch => Boolean(pitch.accidental))
+      const projectingInk = column.glyphs.some(note => !note.sustain && note.pitches.some(pitch => Boolean(pitch.accidental)))
       items.push({ measure, column, duration, projectingInk, left: Math.max(...cells.map(cell => cell.left)), right: Math.max(...cells.map(cell => cell.right)), cells })
     }
     // A split measure has no visible closing bar until its final fragment.
@@ -549,8 +549,15 @@ export function nativeRhythmicSpacing(measures: NativeMeasure[], options: Horizo
   const { positions, pressurePositions } = rowPositions(items, options, width)
   const analysis = rhythmicGapIntervals(items)
   const measured = measureScoreRhythmicIntervals(pressurePositions ?? positions, analysis.intervals)
-  const anchors = positions.filter((_, i) => items[i]!.column)
-  return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width) }
+  const anchors: number[] = [], accidentalGaps: number[] = []
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!, previous = items[i - 1]
+    if (!item.column) continue
+    anchors.push(positions[i]!)
+    if (previous?.column && previous.measure === item.measure && (previous.projectingInk || item.projectingInk))
+      accidentalGaps.push(positions[i]! - positions[i - 1]! - previous.right - item.left)
+  }
+  return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps) }
 }
 
 type RhythmicGapIntervals={weight:number;intervals:{start:number;end:number;left:number;right:number;weight:number}[]}

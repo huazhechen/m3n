@@ -248,3 +248,12 @@ it('finds balanced breaks when every legal rhythm gap is comfortable', () => {
   expect(plans).toEqual([[2, 3], [1, 3]])
   expect(search.horizontal([1, 3]).spacingCost).toBeLessThan(search.horizontal([2, 3]).spacingCost)
 })
+
+it('combines both sides of a shared break before a more difficult turn', () => {
+  const graph = [[1, 2], [2], [3, 4], [4]].map(ends => ends.map(end => ({ end, density: .8 })))
+  const measures = graph.map((_, i) => ({ source: {}, lastFragment: true, pageTurn: { before: i === 3 ? .25 : 0 } }))
+  const plans = planScoreTierCandidates(graph, .7, true, undefined, undefined, measures)
+  expect(plans).toEqual(expect.arrayContaining([[2, 4], [1, 2, 4], [2, 3, 4], [1, 2, 3, 4]]))
+  expect(new Set(plans.map(plan => plan.join())).size).toBe(4)
+  expect(planScoreTierCandidates(graph, .7, true, undefined, undefined, measures, 2)).toEqual([[2, 4]])
+})

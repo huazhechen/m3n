@@ -145,22 +145,22 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
       expect(staffTaskUses.mock.calls.some(([, policy]) => policy.screen)).toBe(true)
       expect(staffTaskUses.mock.calls.some(([, policy]) => !policy.screen)).toBe(true)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
-        && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 2))).toBe(true)
+        && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 4))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { spacingTiers: unknown }
       expect(settings.spacingTiers).toEqual([{ noteGap: .8, lyricGap: 2 }])
     }
   })
 
   it.each([false, true])('uses the compact paper weight in both notation searches, compact=%s', async compactLayout => {
-    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : 3 + Math.abs(width - 600) / 50 })
+    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : 5 + Math.abs(width - 600) / 50 })
     numberedQuality.mockReset().mockImplementation((_document, { width }) => cost(width))
     staffPageCount.mockReset().mockImplementation((_paged, width) => cost(width).pageCount)
     staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: cost(width).totalCost, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
     expect(await renderMeasuredWidth(notationMode, {} as ScoreDocument, { compactLayout })).toBe(compactLayout ? 600 : 540)
   })
 
-  it('charges two for an extra page in comfortable mode', async () => {
-    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : 1.5 + Math.abs(width - 600) / 50 })
+  it('charges four for an extra page in comfortable mode', async () => {
+    const cost = (width: number) => ({ pageCount: width === 540 ? 2 : 1, totalCost: width === 540 ? 0 : 3.5 + Math.abs(width - 600) / 50 })
     numberedQuality.mockReset().mockImplementation((_document, { width }) => cost(width))
     staffPageCount.mockReset().mockImplementation((_paged, width) => cost(width).pageCount)
     staffLayoutInfo.mockReset().mockImplementation(width => ({ totalCost: cost(width).totalCost, availableWidth: width, lines: [{ minimum: width / 2, target: width }] }))
