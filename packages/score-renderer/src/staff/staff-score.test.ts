@@ -19,11 +19,13 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // text resolution here. The browser layout audit covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
+const explicitTiers = [{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }]
+
 it.each([false, true])('compares row-count plans and preserves both compound lyric rules, compact=%s', async compact => {
     const reading = scoreReadingLayout(compact)
     const source = '{4/4}\nN: ' + Array(8).fill('1 2 3 4').join(' | ') + ' |||\nL: ' + '春 天 花 开 '.repeat(8)
     const score = analyzeM3N(source).score
-    const options = { width: 540, spacingTiers: reading.spacingTiers.staff }
+    const options = { width: 540, spacingTiers: explicitTiers }
     const expanded = await prepareStaffLayout(score, options)
     const original = await prepareStaffLayout(score, { ...options, neighboringRows: false })
     const byTier = await Promise.all(options.spacingTiers.map(tier =>
@@ -400,7 +402,7 @@ it.each([1, 2, 4, 8])('preserves exact multi-page staff geometry under paper wei
 
 it.each([[false, false], [true, false], [false, true], [true, true]])('compares compound tiers against exact staff layouts, paged=%s compact=%s', async (paged, compact) => {
   const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28)).score
-  const policy = pageBounds.scoreReadingLayout(compact), spacingTiers = policy.spacingTiers.staff
+  const policy = pageBounds.scoreReadingLayout(compact), spacingTiers = explicitTiers
   const run = <T,>(measure: () => T) => withScoreWidthCandidatePolicy(policy, measure)
   const settings = { width: 600, paged }
   const candidates = await Promise.all(spacingTiers.map(tier => prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap })))

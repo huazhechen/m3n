@@ -50,7 +50,7 @@ export async function inspect(fixtureIndex, notation, compact, width) {
   return { fixture: fixture.name, source, notation, compact, width, measures: count, partitions: partitions.length, testedTrials: tested, feasibleTrials: accepted.length,
     baselineMs, enumerationMs: performance.now() - enumerationStarted, baseline: original, exhaustive,
     costGain: original.combinedCost - exhaustive.combinedCost,
-    scope: 'All original-measure boundary partitions and both spacing tiers at this width. No intra-measure split enumeration or width search.' }
+    scope: 'All original-measure boundary partitions under the reader spacing rule at this width. No intra-measure split enumeration or width search.' }
 }
 
 export const fixtureCount = fixtures.length

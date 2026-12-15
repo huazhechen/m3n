@@ -493,7 +493,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const plans = options.lineDensityTarget === undefined ? [linePlan.ends]
       : planScoreTierCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost,
         options.paged ? fragments : undefined, options.paged ? search.maximumRows(options.width,
-          Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin, scoreVerticalSpacing().minimum, minimumCore) : undefined)
+          Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin, scoreVerticalSpacing().minimum, minimumCore) : undefined, search.balanceCost)
     let expand: NativeGapTrial['expand']
     let proof: ReturnType<typeof singlePageProof> | undefined
     if (options.paged && options.lineDensityTarget !== undefined && supplied.neighboringRows !== false) {

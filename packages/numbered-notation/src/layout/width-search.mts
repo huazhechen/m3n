@@ -210,6 +210,13 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
       }
     }
   }
+  // A minimum-gap seed can understate the number of comfortable rows.
+  // Revisit both extremes without screening before accepting a page turn:
+  // the narrow end preserves type size, the wide end may save a page.
+  if (confirmed && best.pageCount > 1) {
+    await probe(minimum, 'full')
+    await probe(maximum, 'full')
+  }
   if (!confirmed) return
   const skippedWidths: number[] = []
   // Only fully solved widths count toward audit coverage.

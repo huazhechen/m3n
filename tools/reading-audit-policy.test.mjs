@@ -10,8 +10,8 @@ test('reader audit enumerates both notations and both actual reading policies',(
   assert.equal(policy.widthRange.step,10)
   assert.equal(policy.widthRange.maximum,readerMode==='compact'?720:640)
   assert.deepEqual(policy.fontCostRange,{minimum:540,maximum:720})
-  assert.equal(policy.spacingTiers.numbered.length,2)
-  assert.equal(policy.spacingTiers.staff.length,2)
+  assert.equal(policy.spacingTiers.numbered.length,1)
+  assert.equal(policy.spacingTiers.staff.length,1)
  }
  assert.throws(()=>readingAuditPolicy('unknown'),/Invalid reader mode/)
  assert.deepEqual(readingAuditScenarios({staff:true,mode:'compact'}),[{notation:'staff',readerMode:'compact'}])

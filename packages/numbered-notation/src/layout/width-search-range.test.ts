@@ -144,6 +144,17 @@ describe('iterative paged reader', () => {
     width, rows, pageCount: 2, totalCost: 1 + Math.abs(width - 620) / 100, outside: [], overlaps: [],
   })
 
+  it.each([540, 640])('reconsiders a screened endpoint at %i before accepting a page turn', async endpoint => {
+    const result = await selectBestWidth((width, policy) => {
+      if (width === endpoint && !policy?.screen)
+        return { ...candidate(width), totalCost: .1, pageCount: width === 640 ? 1 : 2 }
+      return candidate(width)
+    }, { ...options, ...scoreReadingLayout(false) })
+    expect(result.best.width).toBe(endpoint)
+    expect(result.best.pageCount).toBe(endpoint === 640 ? 1 : 2)
+    expect(result.searchStats.strategy).toBe('iterative-reader')
+  })
+
   it('reuses geometry within a width and only publishes a fully solved candidate', async () => {
     const keys = new Map<number, object>()
     const finished = new Set<WidthMeasurement>()

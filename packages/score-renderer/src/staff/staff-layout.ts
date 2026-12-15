@@ -203,7 +203,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const proposals = fixed ? [[...fixed]] : planScoreTierCandidates(planningGraph.candidates,
         scoreTierDensityTarget(spacing, scoreLayoutConfig.staff.noteGapCandidates), settings.neighboringRows !== false, undefined, search.intervalCost,
         planningPaged ? members : undefined, planningPaged ? search.maximumRows(candidateWidth,
-          height - 2 * scoreLayoutConfig.staff.pageInset, minimumGap, minimumCore) : undefined)
+          height - 2 * scoreLayoutConfig.staff.pageInset, minimumGap, minimumCore) : undefined, search.balanceCost)
       if (!proposals.length) throw new Error('换行候选无法覆盖完整内容。')
       const layoutSpacing = tightTier
       const rows = geometry.get(graphKey) ?? createStaffGraphGeometry()

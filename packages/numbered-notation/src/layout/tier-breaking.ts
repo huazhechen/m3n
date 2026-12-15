@@ -34,7 +34,8 @@ type EdgeCost = (start: number, row: ScoreLineCandidate) => number
  * Missing edges (hard breaks, fragments, indivisible bars) stay missing. */
 export function planScoreTierCandidates(candidates: Graph, densityTarget: number, neighboringRows = true,
   originalPlan?: number[], intervalCost?: EdgeCost,
-  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean }[], maximumRows = candidates.length): number[][] {
+  pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean }[], maximumRows = candidates.length,
+  balanceCost?: EdgeCost): number[][] {
   const original = originalPlan ?? planScoreTier(candidates, densityTarget)
   if (!original) return []
   if (!neighboringRows || !original.length) return [original]
@@ -43,7 +44,7 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
     const nearby = screen.kind === 'nearby' ? screen.rows + 2 : 0
     maximumRows = Math.min(maximumRows, Math.max(original.length + 4, nearby))
   }
-  const plans = tierPlans(candidates, densityTarget, original, maximumRows, intervalCost)
+  const plans = tierPlans(candidates, densityTarget, original, maximumRows, intervalCost, balanceCost)
   if (!pagedMeasures) return plans
 
   // A page turn can only land on a row boundary. Offer each repeat junction
@@ -63,7 +64,7 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
     const graph = candidates.map((rows, start) => start >= cut ? rows : rows.filter(row => row.end <= cut))
     const best = planScoreTier(graph, densityTarget)
     if (!best) continue
-    for (const plan of tierPlans(graph, densityTarget, best, maximumRows, intervalCost)) {
+    for (const plan of tierPlans(graph, densityTarget, best, maximumRows, intervalCost, balanceCost)) {
       const key = plan.join(',')
       if (!seen.has(key)) {
         seen.add(key)
@@ -74,9 +75,9 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
   return plans
 }
 
-function tierPlans(candidates: Graph, densityTarget: number, original: number[], maximumRows: number, intervalCost?: EdgeCost) {
+function tierPlans(candidates: Graph, densityTarget: number, original: number[], maximumRows: number, intervalCost?: EdgeCost, balanceCost?: EdgeCost) {
   const plans = [original]
-  const [byCount, ...others] = planScoreCounts(candidates, densityTarget, undefined, intervalCost, maximumRows)
+  const [byCount, ...others] = planScoreCounts(candidates, densityTarget, undefined, intervalCost, maximumRows, balanceCost)
   for (const count of [original.length - 1, original.length + 1]) {
     const plan = byCount.get(count)
     if (plan) plans.push(plan)
@@ -107,12 +108,12 @@ export function planScoreTierForCount(candidates: Graph, densityTarget: number, 
 
 /** One suffix DP for all reachable counts. Only backpointers survive a layer.
  * The next layer can be empty only when no longer path exists from any start. */
-function planScoreCounts(candidates: Graph, densityTarget: number, requested?: number, intervalCost?: EdgeCost, maximumRows = candidates.length) {
+function planScoreCounts(candidates: Graph, densityTarget: number, requested?: number, intervalCost?: EdgeCost, maximumRows = candidates.length, balanceCost?: EdgeCost) {
   const n = candidates.length
   // Every objective traverses the same legal suffixes. Share the graph,
   // reachability windows and layer allocations while keeping separate
   // floating-point sums and backpointers for each objective.
-  const stride = intervalCost ? 4 : 1
+  const stride = intervalCost ? (balanceCost ? 5 : 4) : 1
   const plans: [Map<number, number[]>, ...Map<number, number[]>[]] = [new Map()]
   for (let k = 1; k < stride; k++) plans.push(new Map())
   if (requested !== undefined && (requested < 1 || requested > n)) return plans
@@ -133,6 +134,7 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
         costs[at + 1] = value
         costs[at + 2] = value ** 2
         costs[at + 3] = value ** 4
+        if (balanceCost) costs[at + 4] = balanceCost(start, row)
       }
     }
   }
@@ -269,6 +271,14 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
       const row = rowAt(start, edge.end)
       // Per-row discomfort is shared across all proposal objectives.
       return row.cramped + row.expanded
+    },
+    // Inside the comfort band, discomfort alone ties every partition.
+    // Propose a balanced path per count without excluding any legal edge.
+    // Only whole-plan variation determines the actual uniformity score.
+    balanceCost(start: number, edge: ScoreLineCandidate) {
+      const row = rowAt(start, edge.end)
+      const deviation = row.gap === undefined ? 0 : row.gap / comfort.reference - 1
+      return row.cramped + row.expanded + deviation ** 2 + row.overflow
     },
     horizontal(ends: readonly number[]) {
       const gaps: number[] = []

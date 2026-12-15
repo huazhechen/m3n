@@ -235,3 +235,16 @@ it('adds independent repeat junction proposals without displacing natural or man
   const fragments = measures.map((m, i) => ({ ...m, lastFragment: i !== 1, continuation: i === 4 }))
   expect(planScoreTierCandidates(graph, .5, true, undefined, cost, fragments)).toEqual(natural)
 })
+
+it('finds balanced breaks when every legal rhythm gap is comfortable', () => {
+  const graph = [[{ end: 1, density: .6 }, { end: 2, density: .7 }],
+    [{ end: 3, density: .6 }], [{ end: 3, density: .7 }]]
+  const search = prepareScoreRowSearch(3, scoreHorizontalComfort(), (start, end) => {
+    const gap = start === 1 || end === 1 ? 18 : start === 0 ? 12 : 24
+    return { gap, gaps: [gap], density: .7 }
+  })
+  const plans = planScoreTierCandidates(graph, 2 / 3, true, undefined, search.intervalCost,
+    undefined, 2, search.balanceCost)
+  expect(plans).toEqual([[2, 3], [1, 3]])
+  expect(search.horizontal([1, 3]).spacingCost).toBeLessThan(search.horizontal([2, 3]).spacingCost)
+})

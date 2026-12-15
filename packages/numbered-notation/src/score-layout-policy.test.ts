@@ -4,10 +4,10 @@ import { scoreLayoutConfig } from './score-layout-config.js'
 import { scoreVerticalSpacing, scoreVerticalCost, scoreRhythmicGapWeight, scoreReadingLayout, scoreLyricGapScale, scoreDisplaySpacing } from './layout/policy.js'
 import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
 
-it('keeps music and lyric floors paired while both reading modes compare the same two tiers', () => {
+it('keeps music and lyric floors paired while both reading modes use a single shared floor', () => {
   for (const compact of [false, true]) {
-    expect(scoreReadingLayout(compact).spacingTiers.numbered).toEqual([{ noteGap: 6, lyricGap: 2 }, { noteGap: 18, lyricGap: 4 }])
-    expect(scoreReadingLayout(compact).spacingTiers.staff).toEqual([{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }])
+    expect(scoreReadingLayout(compact).spacingTiers.numbered).toEqual([{ noteGap: 6, lyricGap: 2 }])
+    expect(scoreReadingLayout(compact).spacingTiers.staff).toEqual([{ noteGap: .8, lyricGap: 2 }])
   }
   const { widthRange: comfortableRange, pageCostWeight: comfortableWeight, ...comfortable } = scoreReadingLayout(false)
   const { widthRange: compactRange, pageCostWeight: compactWeight, ...compact } = scoreReadingLayout(true)

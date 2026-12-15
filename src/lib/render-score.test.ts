@@ -140,14 +140,14 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
       const widths = numberedQuality.mock.calls.map(([, settings]) => settings.width)
       expect(widths.every(w => w >= 540 && w <= (compactLayout ? 720 : 640) && w % 10 === 0)).toBe(true)
       expect(widths.filter(w => w === selected).length).toBeGreaterThanOrEqual(2)
-      expect(numberedQuality.mock.calls.every(([, settings]) => JSON.stringify(settings.spacingTiers) === JSON.stringify([{ noteGap: 6, lyricGap: 2 }, { noteGap: 18, lyricGap: 4 }]))).toBe(true)
+      expect(numberedQuality.mock.calls.every(([, settings]) => JSON.stringify(settings.spacingTiers) === JSON.stringify([{ noteGap: 6, lyricGap: 2 }]))).toBe(true)
     } else {
       expect(staffTaskUses.mock.calls.some(([, policy]) => policy.screen)).toBe(true)
       expect(staffTaskUses.mock.calls.some(([, policy]) => !policy.screen)).toBe(true)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
         && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 2))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { spacingTiers: unknown }
-      expect(settings.spacingTiers).toEqual([{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }])
+      expect(settings.spacingTiers).toEqual([{ noteGap: .8, lyricGap: 2 }])
     }
   })
 
@@ -182,7 +182,7 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     expect(scoreWidthPolicyState()).toEqual(prior)
     await renderScoreImage(score, settingsForOutput, new AbortController().signal)
     const settings = notationMode === 'staff' ? prepareStaff.mock.lastCall![1] : render.mock.lastCall![0]
-    expect(settings).toMatchObject({ width: settingsForOutput.width, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 6, lyricGap: 2 }, { noteGap: notationMode === 'staff' ? 2.4 : 18, lyricGap: 4 }] })
+    expect(settings).toMatchObject({ width: settingsForOutput.width, spacingTiers: [{ noteGap: notationMode === 'staff' ? .8 : 6, lyricGap: 2 }] })
     const { fontCostRange, pageCostWeight } = scoreReadingLayout(compactLayout)
     expect(policies).toEqual([expect.objectContaining({ pageCostWeight, fontCostRange }), expect.objectContaining({ pageCostWeight, fontCostRange })])
     expect(scoreWidthPolicyState()).toEqual(prior)
