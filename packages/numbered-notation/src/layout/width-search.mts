@@ -166,7 +166,7 @@ async function searchWidths(measure: MeasureWidth, { verify, signal, prune = fal
 }
 
 /** Use the first tier's minimum-gap load to prioritize a width. Page area
- * scales quadratically with width. Aim for 75% occupancy to leave space for
+ * scales quadratically with width. Leave extra space on tall single-page plans for
  * attachments and comfortable gaps. This estimate never excludes a width. */
 function firstProbe(grid: WidthGrid, plan: PreparedWidthCandidate) {
   if (!plan.pilotOccupancy || (plan.rowCount ?? 0) < 9) return grid.minimum
@@ -174,7 +174,8 @@ function firstProbe(grid: WidthGrid, plan: PreparedWidthCandidate) {
   try { load = plan.pilotOccupancy() } catch { return grid.minimum }
   if (!Number.isFinite(load) || load <= 2 / 3) return grid.minimum
   const pages = Math.ceil(load * (grid.minimum / grid.maximum) ** 2)
-  const target = Math.max(grid.minimum, (grid.minimum + config.middle) / 2, grid.minimum * Math.sqrt(load / (.75 * pages)))
+  const occupancy = pages === 1 && (plan.rowCount ?? 0) >= 14 ? .625 : .75
+  const target = Math.max(grid.minimum, (grid.minimum + config.middle) / 2, grid.minimum * Math.sqrt(load / (occupancy * pages)))
   const step = Math.max(1, Math.round(config.coarseStep / grid.step)) * grid.step
   return Math.min(grid.maximum, grid.minimum + Math.round((target - grid.minimum) / step) * step)
 }

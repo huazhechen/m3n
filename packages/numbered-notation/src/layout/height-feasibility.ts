@@ -147,3 +147,24 @@ export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() 
   const pages = direct ? options.minimumPages : scoreCorePageLowerBound(sources, { ...options, pageCeiling: options.maximumPages })
   return pages <= options.maximumPages && scoreCorePageCostCanWin(sources, { ...options, minimumPages: pages })
 }
+
+/** A two-page plan must have a cut whose two spans fit independently.
+ * A header-only first page is possible under greedy fallback, so include
+ * the cut before the first music row as well. Only check affordable cuts. */
+export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageLowerBound>[0],
+  options: Parameters<typeof scoreCorePageLowerBound>[1], rows: number,
+  turnAt: (index: number) => number | undefined, horizontal: number, maximum: number) {
+  const budget = maximum - horizontal - scorePageCost(2)
+    + 512 * Number.EPSILON * Math.max(1, Math.abs(maximum), Math.abs(horizontal))
+  if (budget < 0) return false
+  const header = sources.length - rows
+  if (header > 1) return true
+  const one = { ...options, pageCeiling: 1 }
+  for (let i = header ? 0 : 1; i < rows; i++) {
+    if ((turnAt(i) ?? 0) > budget) continue
+    const cut = header + i
+    if (scoreCorePageLowerBound(sources.slice(0, cut), one) <= 1 &&
+      scoreCorePageLowerBound(sources.slice(cut), one) <= 1) return true
+  }
+  return false
+}

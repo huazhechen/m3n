@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, singlePageNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, singlePageNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -315,6 +315,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
         const neighbors = singlePageNeighbors(planningGraph.candidates, proposals, {
           budget: search.neighborBudget(candidateWidth),
+          instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
           available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore,
           row: boundAt,
         })
@@ -332,7 +333,15 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       return { spacing, systemCount: chosenEnds.length, singlePage, tierCost: spacingCost + overflowCost, totalCost,
         complete(ceiling: number | undefined, maximumCost: number, bounded: boolean) {
-      if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return undefined
+      if (!singlePage && ceiling !== undefined) {
+        const pages = floor ?? coarsePageFloor(chosenEnds, ceiling)
+        if (pages > ceiling) return undefined
+        if (pages === 2 && ceiling === 2 && !scoreTwoPageTurnCanWin(
+          [staffHeaderBlock(header), ...chosenEnds.map((end, i) => () => boundAt(chosenEnds[i - 1] ?? 0, end))],
+          { pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+            immutableBlocks: true, directional: true }, chosenEnds.length,
+          i => members[chosenEnds[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost)) return undefined
+      }
       if (singlePage || ceiling === 1 && proposals.length > originalCount) {
         if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return undefined
       }

@@ -1,4 +1,5 @@
-import { scoreHeaderGap, scoreVerticalGapForBudget, type ScoreVerticalSpacing } from './policy.js'
+import { scoreLayoutConfig } from '../score-layout-config.js'
+import { scoreHeaderGap, scoreVerticalCost, scoreVerticalGapForBudget, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scorePageCollision, scorePageDistance } from './page-collision.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
@@ -147,11 +148,11 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
 /** Relax the neighborhood to the complete graph. If even its lowest
  * horizontal costs or shortest height cannot fit, skip the entire count.
  * For small sets, checking individual paths avoids measuring unused rows. */
-function possibleCounts(graph: Graph, page: SinglePageBounds, proof: ReturnType<typeof singlePageProof>,
+function minimumGapsByCount(graph: Graph, page: SinglePageBounds, proof: ReturnType<typeof singlePageProof>,
   eligible: number[][], maximum: number) {
   const { budget } = page
   const { at, limit } = proof
-  const possible = new Uint8Array(maximum + 1).fill(1)
+  const gaps = new Float64Array(maximum + 1).fill(page.gap)
   if (budget) {
     // At fixed count minimize each nonnegative sum independently.
     // Different minimizing paths can only make this test more permissive.
@@ -175,10 +176,15 @@ function possibleCounts(graph: Graph, page: SinglePageBounds, proof: ReturnType<
           next[j + 2] = Math.min(next[j + 2]!, previous[i + 2]! + edge.overflow)
         }
       }
-      possible[count] = Number(budget.affordable(next[n * 3]!, next[n * 3 + 1]!, next[n * 3 + 2]!, count))
+      const cost = budget.cost(next[n * 3]!, next[n * 3 + 1]!, next[n * 3 + 2]!, count)
+      if (cost > budget.maximum) gaps[count] = Infinity
+      else if (page.instrumentalSpacing) {
+        const needed = scoreVerticalGapForBudget(budget.maximum - cost, page.instrumentalSpacing)
+        gaps[count] = Math.max(page.gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
+      }
       const swap = previous; previous = next; next = swap
     }
-    if (!eligible.some(plan => possible[plan.length])) return possible
+    if (!eligible.some(plan => Number.isFinite(gaps[plan.length]))) return gaps
   }
   if (eligible.length > 12 && maximum >= 14) {
     const n = graph.length
@@ -197,16 +203,16 @@ function possibleCounts(graph: Graph, page: SinglePageBounds, proof: ReturnType<
         if (!Number.isFinite(y)) continue
         for (const edge of edges[start]!) next[edge.end] = Math.min(next[edge.end]!, y + edge.height)
       }
-      if (next[n]! > limit) possible[count] = 0
+      if (next[n]! > limit) gaps[count] = Infinity
       const swap = previous; previous = next; next = swap
     }
   }
-  return possible
+  return gaps
 }
 
 /** Enumerate exactly the union of two rounds of legal unit moves. */
 export function singlePageNeighbors(graph: Graph, plans: readonly number[][], page: SinglePageBounds, proof = singlePageProof(graph.length, page)) {
-  const { at, distance, limit } = proof
+  const { at } = proof
   type Row = ReturnType<typeof at>
   const { budget } = page
   const seen = new Set<string>()
@@ -215,18 +221,21 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
   const neighbors: number[][] = []
   const legal = (start: number, end: number) => graph[start]?.some(edge => edge.end === end && edge.density <= 1)
   const eligible = plans.filter(plan => plan.length >= 2 &&
-    plan.length * (page.minimumCore ?? 0) + (plan.length - 1) * page.gap <= limit)
+    plan.length * (page.minimumCore ?? 0) + (plan.length - 1) * page.gap <= proof.limit)
   if (!eligible.length) return neighbors
   let maximum = 0
   for (const plan of eligible) {
     seen.add(encode(plan))
     maximum = Math.max(maximum, plan.length)
   }
-  const possible = possibleCounts(graph, page, proof, eligible, maximum)
+  const gaps = minimumGapsByCount(graph, page, proof, eligible, maximum)
   // Intermediate moves need not fit the page. Only reject a prefix if
   // even its shortest legal completion would exceed the available height.
   for (const plan of eligible) {
-    if (!possible[plan.length]) continue
+    const gap = gaps[plan.length]!
+    if (!Number.isFinite(gap)) continue
+    const distance = (upper: Row, lower: Row) => proof.distance(upper, lower, gap)
+    const limit = proof.limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
     const canMove = (i: number, end: number) => legal(plan[i - 1] ?? 0, end) && legal(end, plan[i + 1]!)
     if (!plan.some((end, i) => i + 1 < plan.length && (canMove(i, end - 1) || canMove(i, end + 1)))) continue
     // Once both moves have been spent, the unchanged suffix is forced.
@@ -261,11 +270,20 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
       return least
     }
     const path = plan.slice()
-    const emit = () => {
+    // Every instrumental link increases by at least the smaller of the
+    // core and collision slopes. Even if all slack goes to these links,
+    // a tight page must pay at least the corresponding compression cost.
+    const slope = (plan.length - 1) * Math.min(1, scoreLayoutConfig.page.collisionGapRatio)
+    const emit = (height: number) => {
       const key = encode(path)
       if (seen.has(key)) return
       seen.add(key)
-      if (!budget || budget.accepts(path)) neighbors.push(path.slice())
+      if (budget) {
+        const spacing = page.instrumentalSpacing
+        const vertical = spacing && slope > 0 ? scoreVerticalCost(gap + (limit - height) / slope, spacing) : 0
+        if (!budget.accepts(path, vertical)) return
+      }
+      neighbors.push(path.slice())
     }
     function visit(i: number, previous: Row | undefined, baseline: number, moves: number, legalFirst: boolean, squares = 0, expanded = 0, overflow = 0) {
       const start = previous?.end ?? 0
@@ -288,12 +306,12 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
           const height = y + distance(row, next) + rest
           if (height > limit) continue
           path[i] = end
-          emit()
+          emit(height)
         } else {
           if (used && y + remaining(row, i + 1, used) > limit) continue
           path[i] = end
           if (i + 1 < plan.length) visit(i + 1, row, y, used, step, sq, ex, ov)
-          else if (used) emit()
+          else if (used) emit(y + row.bottom)
         }
         path[i] = plan[i]!
       }

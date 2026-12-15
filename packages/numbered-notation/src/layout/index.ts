@@ -3,7 +3,7 @@
  */
 export { planScoreLinesGlobally, type ScoreLineCandidate } from './line-breaking.js'
 export { greedyScoreLines, planScoreLinesWithinPages } from './page-line-breaking.js'
-export { scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin } from './height-feasibility.js'
+export { scoreTwoPageTurnCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin } from './height-feasibility.js'
 export { scorePageTurns } from './page-turn.js'
 export { prepareScorePagination, fitSharedScorePage, type ScorePageBlock } from './pagination.js'
 export { scoreHeightEnvelope, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, type ScoreHeightEnvelope } from './height-envelope.js'

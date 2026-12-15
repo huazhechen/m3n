@@ -45,7 +45,7 @@ import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, ty
 import { nativeLanePieces } from './native-lanes.js'
 import { placedNativeControlInk } from './native-controls.js'
 import { nativeCoreInkBox } from './native-core.js'
-import { scoreCorePageCostCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
+import { scoreTwoPageTurnCanWin, scoreCorePageCostCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
 export type { NativeRenderOptions, NativeRelation, NativeLane, NativeSystem, NativePage, NativeLayout } from './native-layout-model.js'
@@ -693,6 +693,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const remember = (pages: number) => {
         const canWin = (maximumCost: number) => {
           if (pageCeiling !== undefined && pages > pageCeiling) return false
+          if (pages === 2 && pageCeiling === 2 && !scoreTwoPageTurnCanWin(sources, { ...context, directional }, ends.length, i => {
+            const first = plannedFragments[ends[i - 1] ?? 0]!
+            return first.continuation ? first.pageTurn?.inside : first.pageTurn?.before
+          }, horizontalCost, maximumCost)) return false
           const possible = scoreCorePageCostCanWin(sources, {...context, directional, maxLyricLayers,
             minimumPages: pages, maximumPages: pageCeiling ?? ends.length + 1, musicRows: ends.length,
             horizontalCost, maximumCost})

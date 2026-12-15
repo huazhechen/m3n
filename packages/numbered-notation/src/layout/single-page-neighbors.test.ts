@@ -148,3 +148,19 @@ it('estimates occupancy on the shortest seed using adjacent ink and available mu
   }) })
   expect(proof.pilotOccupancy([[1, 2, 3, 4], [2, 4]])).toBe(24 / 50)
 })
+
+it('keeps exact instrumental gap ties and never charges the same gap to lyric rows', () => {
+  const graph = Array.from({ length: 4 }, (_, start) =>
+    Array.from({ length: 4 - start }, (_, i) => ({ end: start + i + 1, density: .8 })))
+  const search = prepareScoreRowSearch(4, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    () => ({ gap: 16, gaps: [16], density: .8 }))
+  const budget = withScoreWidthCandidatePolicy({ widthBound: { width: 640, quality: .8 } }, () => search.neighborBudget(540))
+  const spacing = { minimum: 12, comfortable: 24, maximum: 36 }
+  const page = { gap: 12, available: 38, budget, row: () => ({
+    height: 10, core: { top: 0, bottom: 10 }, ink: [{ left: 0, right: 1, top: 0, bottom: 10 }],
+  }) }
+  const seeds = [[1, 4]]
+  expect(singlePageNeighbors(graph, seeds, { ...page, instrumentalSpacing: spacing })).toEqual([[2, 4], [3, 4]])
+  expect(singlePageNeighbors(graph, seeds, { ...page, available: 37, instrumentalSpacing: spacing })).toEqual([])
+  expect(singlePageNeighbors(graph, seeds, { ...page, available: 37, lyricSpacing: spacing })).toEqual([[2, 4], [3, 4]])
+})

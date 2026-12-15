@@ -209,15 +209,16 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
       const cost = 1 / bound.quality, font = scoreNumberedFontCost(width)
       const maximum = cost - 1 - font + 512 * Number.EPSILON * Math.max(1, cost, font)
       return {
-        rowAt,
+        rowAt, maximum,
+        cost: (squares: number, expanded: number, overflow: number, count: number) => scoreRowCrowding(squares, count) + expanded / count + overflow,
         // Only add nonnegative terms. Omitting row variation and any
         // undecided suffix gives a lower bound at every prefix.
         affordable(squares: number, expanded: number, overflow: number, count: number) {
-          return scoreRowCrowding(squares, count) + expanded / count + overflow <= maximum
+          return this.cost(squares, expanded, overflow, count) <= maximum
         },
-        accepts: (ends: number[]) => {
+        accepts: (ends: number[], vertical = 0) => {
           const { spacingCost, overflowCost } = this.horizontal(ends)
-          return spacingCost + overflowCost <= maximum
+          return spacingCost + overflowCost + vertical <= maximum
         },
       }
     },

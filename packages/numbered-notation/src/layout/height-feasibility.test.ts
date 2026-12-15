@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound } from './height-feasibility.js'
+import { scoreTwoPageTurnCanWin, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound } from './height-feasibility.js'
 import { scorePageCost } from './quality.js'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
@@ -224,4 +224,15 @@ it('keeps captured geometry bounds and crowding costs identical in both reading 
     expect(scoreCorePagePlanCanWin(blocks, { ...options, pageHeight: 45 })).toBe(false)
   })
   expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
+})
+
+it('requires an affordable cut with room for both pages, including a header-only fallback', () => {
+  const rows = Array.from({ length: 4 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
+    ink: [{ left: 0, right: 1, top: 0, bottom: 10 }] }))
+  const options = { pageHeight: 24, margin: 0, gap: 4, headerGap: 4 }
+  const turn = (i: number) => i === 2 ? .25 : 0
+  expect(scoreTwoPageTurnCanWin(rows, options, 4, turn, 0, scorePageCost(2) + .24)).toBe(false)
+  expect(scoreTwoPageTurnCanWin(rows, options, 4, turn, 0, scorePageCost(2) + .25)).toBe(true)
+  expect(scoreTwoPageTurnCanWin([{ height: 24, ink: [{ left: 0, right: 1, top: 0, bottom: 24 }] }, ...rows.slice(2)],
+    options, 2, turn, 0, scorePageCost(2))).toBe(true)
 })
