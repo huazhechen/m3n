@@ -43,7 +43,7 @@ type ItemBinding = { measure: number; navigationMeasure?: number; column?: Colum
 type HorizontalTemplate = { measures: NativeMeasure[]; items: HorizontalItem[]; bindings?: ItemBinding[] }
 export type NativeHorizontalTemplates = Map<string, HorizontalTemplate>
 const horizontalTemplates=new WeakMap<HorizontalOptions,NativeHorizontalTemplates>()
-const horizontalSolutions=new WeakMap<HorizontalItem[],Map<string,ReturnType<typeof solveScoreMinimumSpacing>>>()
+const horizontalSolutions=new WeakMap<HorizontalItem[],Map<number | string | undefined,ReturnType<typeof solveScoreMinimumSpacing>>>()
 type RowPositions = { positions: number[]; pressurePositions?: number[] }
 const equalPositions=new WeakMap<HorizontalItem[],Map<number,RowPositions>>()
 const equalSlices=new WeakMap<HorizontalItem[],HorizontalItem[][]>()
@@ -56,7 +56,8 @@ export function cacheNativeHorizontal(options:HorizontalOptions,templates?:Nativ
 const solveScoreSpacing:typeof solveScoreMinimumSpacing=(columns,width,justify,edges)=>{
   const cache=horizontalSolutions.get(columns as HorizontalItem[])
   if(!cache)return solveScoreMinimumSpacing(columns,width,justify,edges)
-  const key=`${width}:${justify}:${JSON.stringify(edges)}`
+  const key = edges === undefined && (width === undefined ? justify === undefined : justify === true)
+    ? width : `${width}:${justify}:${JSON.stringify(edges)}`
   let solution=cache.get(key)
   if(!solution){solution=solveScoreMinimumSpacing(columns,width,justify,edges);cache.set(key,solution)}
   return solution
@@ -665,25 +666,36 @@ export function nativeCoreHorizontalIsAffine(measures: NativeMeasure[], options:
 }
 
 /** Read-only time-column coordinates for fixed-width geometry proofs. */
-export function nativeCoreHorizontalCoordinates(measures: NativeMeasure[], options: HorizontalOptions, width: number, frame?: { origin: number; start: number; end: number }): Map<NativeColumn, number> | undefined {
+const coreIndices = new WeakMap<HorizontalItem[], WeakMap<readonly ColumnBinding[], number[]>>()
+export function nativeCoreHorizontalCoordinates(measures: NativeMeasure[], options: HorizontalOptions, width: number,
+  columns: readonly ColumnBinding[], frame?: { origin: number; start: number; end: number }): number[] | undefined {
   if (measures.some(measure => measure.continuation || !measure.lastFragment)) return undefined
   const items = itemsFor(measures, options, measures, true)
   const { positions } = rowPositions(items, options, width)
-  const targets = new Map(measures.map(measure => [measure.id, measure]))
-  const coordinates = new Map<NativeColumn, number>()
+  // Template and stencil refer to the same immutable row across widths.
+  // Bind the selected lane once. Each width still solves its own positions.
+  let bindings = coreIndices.get(items)
+  if (!bindings) coreIndices.set(items, bindings = new WeakMap())
+  let indices = bindings.get(columns)
+  if (!indices) {
+    const targets = new Map(measures.map(measure => [measure.id, measure]))
+    const byColumn = new Map<NativeColumn, number>()
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!
+      if (!item.column) continue
+      const target = targets.get(item.measure.id)!
+      const column = target === item.measure ? item.column : target.columns[item.measure.columns.indexOf(item.column)]!
+      byColumn.set(column, i)
+    }
+    indices = columns.map(c => byColumn.get(measures[c.measure]!.columns[c.column]!)!)
+    bindings.set(columns, indices)
+  }
   if (frame) for (let index = 0; index < items.length; index++) {
     const item = items[index]!, x = frame.origin + positions[index]!
     if (item.measure.id === measures[0]!.id) frame.start = Math.min(frame.start, x - item.left)
-    if (item.measure.id === measures.at(-1)!.id) frame.end = Math.max(frame.end, x + item.right)
+    if (item.measure.id === measures[measures.length - 1]!.id) frame.end = Math.max(frame.end, x + item.right)
   }
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index]!
-    if (!item.column) continue
-    const target = targets.get(item.measure.id)!
-    const column = target === item.measure ? item.column : target.columns[item.measure.columns.indexOf(item.column)]!
-    coordinates.set(column, positions[index]!)
-  }
-  return coordinates
+  return indices.map(index => positions[index]!)
 }
 
 /** Bounds need music coordinates only. Reuse the immutable constraint chain

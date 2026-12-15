@@ -106,18 +106,21 @@ export function arrangeStaffSystem(
     return index.query(Math.min(...pieces.map(p => p.left)), Math.max(...pieces.map(p => p.right)), gap)
   }
   const classes = new Map<string, XmlNode[]>()
+  const numberMeasures = new Set<XmlNode>()
   const wanted = new Set(['reh', 'dir', 'harm', 'verse', 'm3n-tuplet-label', 'staff-line', 'ending', 'mNum', 'staff-clef'])
   const interesting = /(?:^|\s)(?:reh|dir|harm|verse|m3n-tuplet-label|staff-line|ending|mNum|staff-clef)(?:\s|$)/
   const attached: XmlNode[] = []
   const staffVerses = new Map<XmlNode, XmlNode[]>()
   const staffRules = new Map<XmlNode, XmlNode[]>()
   let needsArrangement = false
-  const index = (child: XmlNode, staff?: XmlNode) => {
+  const index = (child: XmlNode, staff?: XmlNode, measure?: XmlNode) => {
+    if (!measure && hasClass(child, 'measure')) measure = child
     if (hasClass(child, 'staff')) staff = child
     if (isDecoration(child)) attached.push(child)
     if (attached.length || hasClass(child, 'verse') || child.attributes['data-staff'] === 'bass') needsArrangement = true
     const raw = child.attributes.class
     if (raw && interesting.test(raw)) for (const name of raw.split(/\s+/)) if (wanted.has(name)) {
+      if (measure && name === 'mNum') numberMeasures.add(measure)
       let members = classes.get(name)
       if (!members) { members = []; classes.set(name, members) }
       members.push(child)
@@ -130,7 +133,7 @@ export function arrangeStaffSystem(
     }
     // Prepared numeric events contain only note primitives, never movable
     // attachments or staff rules. Those are appended outside the event.
-    if (!child.preparedMusicInk) for (const member of child.children) if (typeof member !== 'string') index(member, staff)
+    if (!child.preparedMusicInk) for (const member of child.children) if (typeof member !== 'string') index(member, staff, measure)
   }
   index(node)
   const byClass = (name: string) => classes.get(name) ?? []
@@ -192,7 +195,8 @@ export function arrangeStaffSystem(
   for (const verse of verses) if (!verse.preparedMusicInk && !textContent(verse).replace(/[\s\u200B\u2800]/g, '')) verse.children = []
   // Pack actual lyric ink for each staff independently, with no phantom row
   // for trailing placeholders. The engine's music and bass staves stay intact.
-  for (const measure of byClass('mNum').length ? measures : []) {
+  for (const measure of measures) {
+    if (!numberMeasures.has(measure)) continue
     if (measure !== measures.at(-1)) {
       const removeNumbers = (parent: XmlNode) => {
         parent.children = parent.children.filter((child) => typeof child === 'string' || !hasClass(child, 'mNum'))
@@ -233,7 +237,13 @@ export function arrangeStaffSystem(
     }
     if (!rows.size) continue
     const music = staffs.flatMap(staff => geometry.withoutClasses(staff, ['verse']))
-    const lyricPieces = [...rows.values()].flatMap(row => row.flatMap(verse => geometry.pieces(verse)))
+    const lyricPieces: Ink[] = []
+    const rowBounds = new Map<number, Ink>()
+    for (const [row, members] of rows) {
+      const pieces = members.flatMap(verse => geometry.pieces(verse))
+      rowBounds.set(row, union(pieces))
+      for (const piece of pieces) lyricPieces.push(piece)
+    }
     // A clef tail or isolated low note outside the lyric columns must not
     // lower the whole verse. Staff rules preserve the common reading baseline.
     const rules = staffs.flatMap(staff => (staffRules.get(staff) ?? []).flatMap(rule => geometry.pieces(rule)))
@@ -241,7 +251,7 @@ export function arrangeStaffSystem(
     let bottom = Number.isFinite(musicBottom) ? musicBottom : union(music).bottom
     for (const [index, row] of [...rows.keys()].sort((a, b) => a - b).entries()) {
       const members = rows.get(row)!,
-        bounds = union(members.flatMap((v) => geometry.pieces(v)))
+        bounds = rowBounds.get(row)!
       const dy = bottom + (index === 0 ? style.musicLyricGap : style.lyricGap) / scale - bounds.top
       members.forEach((v) => translate(v, 0, dy))
       bottom = bounds.bottom + dy
@@ -259,7 +269,7 @@ export function arrangeStaffSystem(
   const groupedHairpins = new Set<XmlNode>()
   // Align sequential wedges on the same local lane and clear music as one
   // unit. Independent placement otherwise follows each note's vertical ink.
-  for (const measure of measures) {
+  for (const measure of attached.some(child => hasClass(child, 'hairpin')) ? measures : []) {
     const hairpins = nodes(measure).filter((n) => hasClass(n, 'hairpin'))
       .map((node) => ({ node, ink: geometry.ink(node) }))
       .sort((a, b) => a.ink.left - b.ink.left)

@@ -71,7 +71,7 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
 
 function tierPlans(candidates: Graph, densityTarget: number, original: number[], maximumRows: number, intervalCost?: EdgeCost) {
   const plans = [original]
-  const byCount = planScoreCounts(candidates, densityTarget, undefined, undefined, maximumRows)
+  const [byCount, ...others] = planScoreCounts(candidates, densityTarget, undefined, intervalCost, maximumRows)
   for (const count of [original.length - 1, original.length + 1]) {
     const plan = byCount.get(count)
     if (plan) plans.push(plan)
@@ -83,9 +83,7 @@ function tierPlans(candidates: Graph, densityTarget: number, original: number[],
     // extreme rows. Only the original whole-plan costs rank the proposals.
     const representatives = [byCount]
     byCount.set(original.length, original)
-    for (const power of [1, 2, 4]) {
-      const cost: EdgeCost = power === 1 ? intervalCost : (start, row) => intervalCost(start, row) ** power
-      const alternatives = planScoreCounts(candidates, densityTarget, undefined, cost, maximumRows)
+    for (const alternatives of others) {
       for (const [count, plan] of alternatives) {
         if (!representatives.some(group => {
           const prior = group.get(count)
@@ -99,22 +97,40 @@ function tierPlans(candidates: Graph, densityTarget: number, original: number[],
 }
 
 export function planScoreTierForCount(candidates: Graph, densityTarget: number, count: number) {
-  return planScoreCounts(candidates, densityTarget, count).get(count)
+  return planScoreCounts(candidates, densityTarget, count)[0].get(count)
 }
 
 /** One suffix DP for all reachable counts. Only backpointers survive a layer.
  * The next layer can be empty only when no longer path exists from any start. */
 function planScoreCounts(candidates: Graph, densityTarget: number, requested?: number, intervalCost?: EdgeCost, maximumRows = candidates.length) {
   const n = candidates.length
-  const plans = new Map<number, number[]>()
+  // Every objective traverses the same legal suffixes. Share the graph,
+  // reachability windows and layer allocations while keeping separate
+  // floating-point sums and backpointers for each objective.
+  const stride = intervalCost ? 4 : 1
+  const plans: [Map<number, number[]>, ...Map<number, number[]>[]] = [new Map()]
+  for (let k = 1; k < stride; k++) plans.push(new Map())
   if (requested !== undefined && (requested < 1 || requested > n)) return plans
-  // A suffix starting before the earliest predecessor of the previous
-  // layer cannot reach it. Restrict storage as well as work on forced scores.
   const firstIncoming = new Int32Array(n + 1).fill(n)
-  const rows = candidates.map((peers, start) => peers.map(row => {
-    firstIncoming[row.end] = Math.min(firstIncoming[row.end]!, start)
-    return { end: row.end, cost: intervalCost ? intervalCost(start, row) : tierCost(row, densityTarget) }
-  }))
+  const offsets = new Int32Array(n + 1)
+  for (let i = 0; i < n; i++) offsets[i + 1] = offsets[i]! + candidates[i]!.length
+  const ends = new Int32Array(offsets[n]!)
+  const costs = new Float64Array(ends.length * stride)
+  for (let start = 0; start < n; start++) {
+    let index = offsets[start]!
+    for (const row of candidates[start]!) {
+      firstIncoming[row.end] = Math.min(firstIncoming[row.end]!, start)
+      ends[index] = row.end
+      const at = index++ * stride
+      costs[at] = tierCost(row, densityTarget)
+      if (intervalCost) {
+        const value = intervalCost(start, row)
+        costs[at + 1] = value
+        costs[at + 2] = value ** 2
+        costs[at + 3] = value ** 4
+      }
+    }
+  }
   // A suffix needs enough remaining rows to reach its start from zero.
   // Compute the furthest reachable prefix for each remaining count. This
   // relaxes holes in sparse graphs and leaves all legal paths intact.
@@ -124,42 +140,49 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
   for (let i = 1; i <= limit; i++) {
     let end = reach[i - 1]!
     while (cursor <= reach[i - 1]! && cursor < n) {
-      for (const row of rows[cursor++]!) end = Math.max(end, row.end)
+      for (const row of candidates[cursor++]!) end = Math.max(end, row.end)
     }
     reach[i] = end
   }
   const steps: { first: number; next: Int32Array }[] = []
-  let previous = new Float64Array(n + 1), current = new Float64Array(n + 1)
+  let previous = new Float64Array((n + 1) * stride), current = new Float64Array((n + 1) * stride)
   let first = n, last = n
   for (let count = 1; count <= limit; count++) {
     let begin = n
     for (let end = first; end <= last; end++) begin = Math.min(begin, firstIncoming[end]!)
     const stop = Math.min(last, reach[limit - count]! + 1)
     if (begin >= stop) break
-    const next = new Int32Array(stop - begin)
-    current.fill(Infinity, begin, stop)
+    const next = new Int32Array((stop - begin) * stride)
+    current.fill(Infinity, begin * stride, stop * stride)
     let final = -1
     for (let start = stop - 1; start >= begin; start--) {
-      for (const row of rows[start]!) {
-        if (row.end < first || row.end > last) continue
-        const value = row.cost + previous[row.end]!
-        if (value < current[start]! - 1e-12 || Number.isFinite(value) && Math.abs(value - current[start]!) <= 1e-12 && row.end > next[start - begin]!) {
-          current[start] = value
-          next[start - begin] = row.end
-          final = Math.max(final, start)
+      for (let j = offsets[start]!; j < offsets[start + 1]!; j++) {
+        const end = ends[j]!
+        if (end < first || end > last) continue
+        for (let k = 0; k < stride; k++) {
+          const i = start * stride + k, pointer = i - begin * stride
+          const value = costs[j * stride + k]! + previous[end * stride + k]!
+          if (value < current[i]! - 1e-12 || Number.isFinite(value) && Math.abs(value - current[i]!) <= 1e-12 && end > next[pointer]!) {
+            current[i] = value
+            next[pointer] = end
+            final = Math.max(final, start)
+          }
         }
       }
     }
     if (final < 0) break
     steps.push({ first: begin, next })
-    if ((requested === undefined || requested === count) && begin === 0 && Number.isFinite(current[0])) {
-      const ends: number[] = []
-      for (let start = 0, remaining = count; remaining > 0; remaining--) {
-        const step = steps[remaining - 1]!
-        start = step.next[start - step.first]!
-        ends.push(start)
+    if ((requested === undefined || requested === count) && begin === 0) {
+      for (let k = 0; k < stride; k++) {
+        if (!Number.isFinite(current[k])) continue
+        const path: number[] = []
+        for (let start = 0, remaining = count; remaining > 0; remaining--) {
+          const step = steps[remaining - 1]!
+          start = step.next[(start - step.first) * stride + k]!
+          path.push(start)
+        }
+        plans[k]!.set(count, path)
       }
-      plans.set(count, ends)
     }
     first = begin
     last = final

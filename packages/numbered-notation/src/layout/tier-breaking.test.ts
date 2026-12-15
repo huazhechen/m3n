@@ -141,8 +141,13 @@ it('retains original proposals before adding distinct alternatives for increasin
   const cost = (start: number, edge: ScoreLineCandidate) =>
     start === 0 ? pairs[edge.end - 1]![0]! : pairs[start - 1]![1]!
   const original = [4, 5]
-  expect(planScoreTierCandidates(graph, .5, true, original, cost))
+  let evaluations = 0
+  expect(planScoreTierCandidates(graph, .5, true, original, (start, edge) => {
+    evaluations++
+    return cost(start, edge)
+  }))
     .toEqual([original, [1, 5], [2, 5], [3, 5]])
+  expect(evaluations).toBe(graph.flat().length)
   expect(planScoreTierCandidates(graph, .5, false, original, cost)).toEqual([original])
   expect(planScoreTierCandidates(graph, .5, true, original, () => 0)).toEqual([original])
 })

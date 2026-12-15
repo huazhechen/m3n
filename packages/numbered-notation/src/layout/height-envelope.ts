@@ -16,14 +16,18 @@ export function scoreHeightEnvelope(block: ScorePageBlock, centre = block.baseli
 }
 
 export function mergeScoreHeightEnvelopes(items: readonly ScoreHeightEnvelope[]): ScoreHeightEnvelope {
-  const coreAbove = Math.max(0, ...items.map(item => item.coreAbove))
-  const coreBelow = Math.max(0, ...items.map(item => item.coreBelow))
-  // Extras are measured from the merged core: do not add peaks belonging to
-  // different measures and invent empty vertical space between those peaks.
-  return { coreAbove, coreBelow,
-    extraAbove: Math.max(0, ...items.map(item => item.coreAbove + item.extraAbove)) - coreAbove,
-    extraBelow: Math.max(0, ...items.map(item => item.coreBelow + item.extraBelow)) - coreBelow,
-    hasLyrics: items.some(item => item.hasLyrics) }
+  // Extras are measured from the merged core. Independent peaks can
+  // occur in different measures, so accumulate the full extents first.
+  let coreAbove = 0, coreBelow = 0, above = 0, below = 0, hasLyrics = false
+  for (const item of items) {
+    coreAbove = Math.max(coreAbove, item.coreAbove)
+    coreBelow = Math.max(coreBelow, item.coreBelow)
+    above = Math.max(above, item.coreAbove + item.extraAbove)
+    below = Math.max(below, item.coreBelow + item.extraBelow)
+    hasLyrics ||= item.hasLyrics
+  }
+  return { coreAbove, coreBelow, extraAbove: Math.max(0, above - coreAbove),
+    extraBelow: Math.max(0, below - coreBelow), hasLyrics }
 }
 
 export function scoreEnvelopeBlock(envelope: ScoreHeightEnvelope, width: number, centre = 0): ScorePageBlock {

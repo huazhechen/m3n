@@ -886,7 +886,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   for (const system of systems) placeSystem(system,rowCache)
   record('horizontalPlacementMs')
   cacheNativeHairpins(systems)
-  const rowKeys = nativeRowCacheKeys(systems, relations, systemOf, rowCache)
+  // For canonical numeric rows with only local arcs or parentheses, the
+  // frame already identifies the exact horizontal solution. Keep the full
+  // coordinate/context comparison for cross-row attachments and endings.
+  const localRows = keys && !systems.some(system => system.volta) &&
+    relations.every(r => r.kind === 'slur' || r.kind === 'tie' || r.kind === 'inst')
+  const rowKeys = localRows ? keys : nativeRowCacheKeys(systems, relations, systemOf, rowCache)
   const headerBlocks = rowCache?.headers ?? header.blocks.map((block,index) => ({ height: block.height, ink: block.ink,
     atRowGap: (gap: number) => { const resolved = resolvedHeaderAt(gap).blocks[index]!; return {height:resolved.height,ink:resolved.ink} } }))
   if (rowCache) rowCache.headers = headerBlocks

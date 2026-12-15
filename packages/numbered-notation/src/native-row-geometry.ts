@@ -117,9 +117,8 @@ export function nativeRowCoreLowerBound(measures: NativeMeasure[], measurer: Tex
     if (stencil && (!stencil.hasLyrics || lyricEdge)) {
       cacheNativeHorizontal(horizontal, templates)
       const frame = {origin: horizontal.x ?? 0, start: Infinity, end: -Infinity}
-      const positions = nativeCoreHorizontalCoordinates(measures, horizontal, horizontal.width, horizontal.tupletsByFirst ? frame : undefined)
-      if (positions) {
-        const xs = stencil.columns.map(column => positions.get(measures[column.measure]!.columns[column.column]!)!)
+      const xs = nativeCoreHorizontalCoordinates(measures, horizontal, horizontal.width, stencil.columns, horizontal.tupletsByFirst ? frame : undefined)
+      if (xs) {
         if (xs.every(Number.isFinite)) {
           let width = 0, upper = 0, lower = 0
           for (let index = 0; index < xs.length; index++) {

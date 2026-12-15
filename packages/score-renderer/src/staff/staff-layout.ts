@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -138,12 +138,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const coarseBlock = (line: StaffLine, mayShorten = false) => {
         const cached = coarseBlocks.get(line)
         if (cached) return cached
-        const members = line.measures.map(member => lowerEnvelopeFor(member.measure))
-        const coreAbove = Math.max(...members.map(e => e.coreAbove)), coreBelow = Math.max(...members.map(e => e.coreBelow))
-        const envelope = { coreAbove, coreBelow,
-          extraAbove: Math.max(...members.map(e => e.coreAbove + e.extraAbove)) - coreAbove,
-          extraBelow: Math.max(...members.map(e => e.coreBelow + e.extraBelow)) - coreBelow,
-          hasLyrics: members.some(e => e.hasLyrics) }
+        const envelope = mergeScoreHeightEnvelopes(line.measures.map(member => lowerEnvelopeFor(member.measure)))
         // Keep the physical staff origin for composition with positioned bounds.
         const block = { ...scoreEnvelopeBlock(envelope, 1, staffMusicCentre), baseline: 0, resolvedInk: false,
           coreGapScale: envelope.hasLyrics ? scoreLyricGapScale(minimumGap) : 1 }
@@ -382,7 +377,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           try {
             // Tier-specific ceilings can be stricter than the width's
             // all-tier bound. Try cached semantic envelopes before drawing.
-            const coarseSources = [staffHeaderBlock(header), ...lines.map(line => () => coarseBlock(line))]
+            const coarseSources = [staffHeaderBlock(header), ...lines.map((line, i) => () =>
+              i + 1 === lines.length || members[ends[i]!]?.section ? coarseBlock(line) : boundAt(ends[i - 1] ?? 0, ends[i]!))]
             const floor = scoreCorePageLowerBound(coarseSources, {
               pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
               pageCeiling: ceiling, immutableBlocks: true, directional: true,
