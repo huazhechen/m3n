@@ -24,6 +24,7 @@ export { balanceScorePageTail } from './page-tail.js'
 
 export { exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 
+export { singlePageNeighbors, singlePageProof } from './single-page-neighbors.js'
 export { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch, scoreTierDensityTarget } from './tier-breaking.js'
 export { ScoreBreakPlanCache, ScoreRowGeometryCache, scoreNumbersEqual } from './row-geometry-cache.js'
 

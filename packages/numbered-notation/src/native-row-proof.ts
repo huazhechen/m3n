@@ -70,10 +70,15 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
   }
   edge.top = Math.min(edge.top, core.top, ...(proofProfiles ?? []).map(piece => piece.top))
 
-  const ink: NativeInk[] = []
+  const ink: NativeInk[] = [], music: NativeInk[] = []
   const glyphs: {glyph: NativeGlyph; x: number}[] = []
   for (const [index, column] of columns.entries()) {
     const x = origin + xs[index]!
+    // Static music is visible on both sides of the inter-row gap. Use
+    // actual pieces so a narrow accent cannot claim the entire column.
+    const inset = 1e-7
+    for (const piece of column.ink) if (piece.right - piece.left > 2 * inset && piece.bottom - piece.top > 2 * inset)
+      music.push({ top: piece.top + inset, bottom: piece.bottom - inset, left: x + piece.left + inset, right: x + piece.right - inset })
     const lowest = column.lowest
     if (lowest && lowest.right + x > lowest.left + x) ink.push({left: lowest.left + x, right: lowest.right + x, top: lowest.top, bottom: lowest.bottom})
     for (const glyph of column.glyphs) if (glyph.annotations.length) glyphs.push({glyph, x})
@@ -90,6 +95,6 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
     return top
   }
   const labels = pageWidth === undefined ? [] : nativeAnnotationTopWitnesses(glyphs, musicTop, measurer, pageWidth, margin)
-  const geometry = { ...edge, top: Math.min(edge.top, ...labels.map(piece => piece.top)), topInk: [...labels, ...(proofProfiles ?? []).map(piece => ({...piece, left: piece.left + origin, right: piece.right + origin}))], bottomInk: ink }
+  const geometry = { ...edge, top: Math.min(edge.top, ...labels.map(piece => piece.top)), topInk: [...music, ...labels, ...(proofProfiles ?? []).map(piece => ({...piece, left: piece.left + origin, right: piece.right + origin}))], bottomInk: ink }
   return {coreTop: core.top, geometry}
 }

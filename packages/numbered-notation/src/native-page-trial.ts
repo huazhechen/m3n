@@ -19,7 +19,10 @@ export type NativePageTrialCache = {
 
 export type NativeGapTrial = {
   pageProofFor?: (ends: number[], horizontalCost: number) => NativeGapTrial['fixedPageFloor']
+  singlePageHeight?: number
+  rowLowerBound?: (start: number, end: number) => ScorePageBlock
   measureRow?: (start: number, end: number) => ScoreRowMetrics
+  readonly singlePage?: boolean
   readonly neighbors?: readonly NativeGapTrial[]
   readonly partition: readonly (readonly NativeMeasure[])[]
   readonly pageFloor: number
@@ -29,5 +32,5 @@ export type NativeGapTrial = {
   tierTotalCost: number
   tierCost: number
   systemCount: number
-  complete(cache?: NativePageTrialCache, pageLimit?: number): NativeLayout
+  complete(cache?: NativePageTrialCache, pageLimit?: number, recordRow?: (index: number, block: ScorePageBlock) => void): NativeLayout
 }
