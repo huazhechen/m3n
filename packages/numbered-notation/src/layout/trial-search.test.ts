@@ -28,3 +28,20 @@ it('applies the final width bound only to paged searches', () => {
     expect(run(false)?.trial.quality).toEqual(quality)
   })
 })
+
+it('limits alternatives only during screening and revisits every competitive seed in the full solve', () => {
+  const candidates = Array.from({ length: 6 }, (_, i) => ({
+    systemCount: i < 3 ? 20 : 21, spacing: 6, totalCost: .1, tierCost: .1,
+  }))
+  const run = () => {
+    const seen: number[] = []
+    solveScoreTrials(candidates, 540, true, plan => plan.tierCost, (_, i) => {
+      seen.push(i)
+      return { pages: 2, quality }
+    })
+    return seen
+  }
+  expect(withScoreWidthCandidatePolicy({ screen: { kind: 'nearby', rows: 20, width: 540, perCount: 1 } }, run))
+    .toEqual([0, 1, 3])
+  expect(run()).toEqual([0, 1, 2, 3, 4, 5])
+})

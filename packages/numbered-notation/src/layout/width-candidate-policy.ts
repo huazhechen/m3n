@@ -1,8 +1,8 @@
 /** A search bound belongs to one synchronous numeric measurement. */
 export type ScoreWidthCandidateBound = Readonly<{ width: number; quality: number }>
 export type ScoreFontCostRange = Readonly<{ minimum: number; maximum: number }>
-export type ScoreWidthScreen = { kind: 'representatives'; protectSinglePage: boolean }
-  | { kind: 'nearby'; width: number; rows: number }
+export type ScoreWidthScreen = { kind: 'representatives'; protectSinglePage: boolean; wideRange?: boolean; longScore?: boolean }
+  | { kind: 'nearby'; width: number; rows: number; perCount?: number }
 export type ScoreWidthCandidatePolicy = Readonly<{
   screen?: ScoreWidthScreen
   /** Opaque identity for one width in one search, shared across passes. */

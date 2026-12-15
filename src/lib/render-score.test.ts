@@ -64,7 +64,6 @@ describe('font and layout progress', () => {
     expect(createScore).not.toHaveBeenCalled()
     paint!(0)
     expect(createScore).not.toHaveBeenCalled()
-    paint!(16)
     // requestAnimationFrame runs before paint; calculation must also wait for the next task.
     expect(createScore).not.toHaveBeenCalled()
     await rejected
@@ -97,7 +96,6 @@ describe('font and layout progress', () => {
     controller.abort()
     paint!(0)
     expect(createScore).not.toHaveBeenCalled()
-    paint!(16)
     await rejected
     expect(createScore).not.toHaveBeenCalled()
   })

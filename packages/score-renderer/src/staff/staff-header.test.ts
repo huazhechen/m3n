@@ -29,6 +29,8 @@ it('repositions shared header blocks with N, reusing text metrics and ignoring S
     const subtitle = findAll(node, child => child.tagName === 'text' && textContent(child) === 'Subtitle')[0]!
     return geometry.ink(subtitle).top - geometry.ink(title).bottom
   }
+  for (const gap of [12, 17.125, 24, 32, 36])
+    expect(header.heightAtGap(gap)).toBe(header.atRowGap(gap).height)
   expect(gapAt(18)).toBeCloseTo(6)
   expect(gapAt(36)).toBeCloseTo(12)
   const before = measure.mock.calls.length
@@ -45,7 +47,9 @@ it('repositions shared header blocks with N, reusing text metrics and ignoring S
 it.each([12, 24, 36])('bottom-aligns the credit block to the centered group at gap %i', gap => {
   const score = parseM3NDocument('{title="晨光"}{singer="甲"}{lyricist="乙"}{composer="丙"}\nN: 1 2 3 4 |')
   const measure = textMeasurer()
-  const { node, height } = staffHeader(score, 640, measure).atRowGap(gap)
+  const header = staffHeader(score, 640, measure)
+  const { node, height } = header.atRowGap(gap)
+  expect(header.heightAtGap(gap)).toBe(height)
   const geometry = new SvgGeometry(node, measure)
   const [, subtitle, first, last] = findAll(node, n => n.tagName === 'text').map(n => geometry.ink(n))
   expect(last!.bottom).toBeCloseTo(subtitle!.bottom, 3)

@@ -2,14 +2,14 @@ import { prepareScorePagination, type ScorePageBlock, scoreLayoutConfig, scoreHe
 import type { StaffSystem, StaffPage } from './system-layout.js'
 
 export const staffMusicCentre = scoreLayoutConfig.staff.music * 1.5
-export type StaffHeaderSize = number | { height: number; atRowGap: (gap: number) => { height: number } }
+export type StaffHeaderSize = number | { height: number; heightAtGap?: (gap: number) => number; atRowGap: (gap: number) => { height: number } }
 const headerBlocks = new WeakMap<object, ScorePageBlock>()
 export function staffHeaderBlock(header: StaffHeaderSize): ScorePageBlock {
   const cached = typeof header === 'number' ? undefined : headerBlocks.get(header)
   const height = typeof header === 'number' ? header : header.height
   if (cached && cached.height === height) return cached
   const block = { height, ink: [{ left: -Infinity, right: Infinity, top: 0, bottom: height }],
-    ...(typeof header === 'number' ? {} : { atRowGap: (gap: number) => staffHeaderBlock(header.atRowGap(gap).height) }) }
+    ...(typeof header === 'number' ? {} : { atRowGap: (gap: number) => staffHeaderBlock(header.heightAtGap?.(gap) ?? header.atRowGap(gap).height) }) }
   if (typeof header !== 'number') headerBlocks.set(header, block)
   return block
 }

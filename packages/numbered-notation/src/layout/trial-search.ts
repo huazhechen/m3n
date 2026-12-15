@@ -69,15 +69,31 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
       const prior = leading.get(plan.systemCount)
       if (!prior || plan.tierCost < prior.tierCost) leading.set(plan.systemCount, plan)
     }
+    // The first width has no cost ceiling. Establish one with a short
+    // list balanced between horizontal loss and additional rows. These
+    // priorities only nominate seeds and never enter the layout score.
+    const limit = shortest >= 16 && screen.wideRange ? 1
+      : screen.longScore || shortest >= 10 ? 3 : Infinity
+    if (leading.size > limit) {
+      const ranked = [...leading.values()].sort((a, b) =>
+        a.tierCost - b.tierCost + .05 * (a.systemCount - b.systemCount))
+      for (const plan of ranked.slice(limit)) leading.delete(plan.systemCount)
+    }
     for (const { trial, index } of ordered)
       if (leading.get(trial.systemCount) === trial) completed[index] = evaluate(trial, index)
   } else if (screen) {
+    const tried = new Map<number, number>()
     const target = screen.rows * screen.width / width
     const minimum = plans.reduce((n, plan) => Math.min(n, plan.systemCount), Infinity)
     for (const { trial, index } of ordered) {
       const count = trial.systemCount
-      if (count === minimum || Math.abs(count - screen.rows) <= 2 || Math.abs(count - target) <= 2)
-        completed[index] = evaluate(trial, index)
+      if (count !== minimum && Math.abs(count - screen.rows) > 2 && Math.abs(count - target) > 2) continue
+      if (screen.perCount) {
+        const n = tried.get(count) ?? 0
+        if (n >= (count === screen.rows ? Math.max(2, screen.perCount) : screen.perCount)) continue
+        tried.set(count, n + 1)
+      }
+      completed[index] = evaluate(trial, index)
     }
   } else {
     for (const { trial, index } of ordered) completed[index] = evaluate(trial, index)
@@ -85,10 +101,12 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   // Stream single-page alternatives only after the seeds have taught the
   // proof their positioned rows. Restore each tier's original tie order.
   const results: (T | undefined)[] = [], indices: number[] = []
+  const protect = screen?.kind === 'representatives' && screen.protectSinglePage
+    && plans.some(plan => plan.systemCount < 14)
   for (let i = 0; i < plans.length; i++) {
     const seed = completed[i]
     results.push(seed); indices.push(i)
-    if (screen && !(screen.kind === 'representatives' && screen.protectSinglePage
+    if (screen && !(protect
       && (!incumbent || incumbent.pages > 1) && widthCost >= scorePageCost(2))) continue
     expand?.(i, maximum, plan => {
       const result = evaluate(plan, i)

@@ -161,7 +161,11 @@ export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageL
   if (header > 1) return true
   const vertical = options.vertical
   const one = { ...options, pageCeiling: 1 }
-  for (let i = header ? 0 : 1; i < rows; i++) {
+  // A balanced cut is more likely to fit both pages. Still visit every
+  // legal cut, including a possible header-only first page.
+  for (let offset = 0; offset < rows; offset++) {
+    const i = Math.floor(rows / 2) + (offset % 2 ? -(offset + 1) / 2 : offset / 2)
+    if (!header && !i) continue
     const remaining = budget - (turnAt(i) ?? 0)
     if (remaining < 0) continue
     // The cut and compression must be affordable together. Lyric coverage

@@ -89,6 +89,75 @@ const minimumCell = (lane: string, left: number, right: number, duration: number
   }
 }
 
+// A row inside an already measured passage has the same internal springs.
+// Reopen only its two exterior edges and the first lyric in each verse.
+// Keep context-sensitive barlines and parallel voices on the general path.
+type Passage = { items: HorizontalItem[]; start: number; end: number }
+const passages = new WeakMap<NativeHorizontalTemplates, Map<string, Passage>>()
+function indexPassage(templates: NativeHorizontalTemplates, items: HorizontalItem[]) {
+  const lane = items[0]?.cells[0]?.lane
+  if (!lane || lane === 'bass' || items.some(item => item.cells[0]?.lane !== lane ||
+    item.cells.some((cell, i) => i && !cell.sparse) || item.measure.continuation || !item.measure.lastFragment)) return
+  let ranges = passages.get(templates)
+  if (!ranges) passages.set(templates, ranges = new Map())
+  for (let start = 0; start < items.length;) {
+    const measure = items[start]!.measure
+    let end = start + 1
+    while (items[end]?.measure === measure) end++
+    ranges.set(measure.id, { items, start, end })
+    start = end
+  }
+}
+
+function passageRow(templates: NativeHorizontalTemplates, measures: NativeMeasure[]): HorizontalTemplate | undefined {
+  const ranges = passages.get(templates)
+  if (!ranges || !measures.length) return
+  const first = ranges.get(measures[0]!.id)
+  if (!first || measures[0]!.source.left === 'rptstart') return
+  const glyph = first.items[first.start]!.column?.glyphs[0]
+  if (!glyph || glyph.multiRest) return
+  let end = first.start
+  const owners: NativeMeasure[] = []
+  for (const measure of measures) {
+    const range = ranges.get(measure.id)
+    if (!range || range.items !== first.items || range.start !== end) return
+    owners.push(first.items[end]!.measure)
+    end = range.end
+  }
+  const last = first.items[end - 1]!
+  if (!last.boundary || last.opening || last.measure.source.right === 'rptboth' ||
+    first.items[end]?.measure.source.left === 'rptstart' || last.fixedAfter !== undefined) return
+  const items = first.items.slice(first.start, end)
+  const head = items[0]!, duration = spacingDuration(glyph) ?? 0
+  const music = glyph.musicLeft ?? glyph.left
+  const left = (glyph.parenthesisLeft ? Math.max(music, glyph.inkLeft ?? 0) : music) + (glyph.parenthesisLeft ?? 0)
+  const cells = head.cells.slice()
+  cells[0] = { ...cells[0]!, left: Math.max(left, glyph.arcEntry ?? -Infinity), stretchLeft: music,
+    placeholderLeft: music, beforeStretch: duration > 0 ? scoreRhythmicWeight(duration) : 1 }
+  items[0] = { ...head, cells }
+  items[items.length - 1] = { ...last, cells: [{ ...last.cells[0]!, right: last.right, stretchRight: last.right, afterStretch: 1 }] }
+  const seen = new Set<string>()
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!
+    for (let j = 1; j < item.cells.length; j++) {
+      const lyric = item.cells[j]!
+      if (seen.has(lyric.lane)) continue
+      seen.add(lyric.lane)
+      if (!lyric.before) continue
+      if (items[i] === item) items[i] = { ...item, cells: item.cells.slice() }
+      items[i]!.cells[j] = { ...lyric, before: 0 }
+    }
+  }
+  return { items, measures: owners }
+}
+
+function cacheConstraints(items: HorizontalItem[]) {
+  horizontalSolutions.set(items, new Map())
+  equalPositions.set(items, new Map())
+  equalSlices.set(items, [])
+  cacheScoreMinimumSpacing(items)
+}
+
 /** Build one shared horizontal constraint chain, including zero-time bars. */
 function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surrounding = measures, readOnly = false): HorizontalItem[] {
   const cache=surrounding===measures ? horizontalContexts.get(options) : undefined
@@ -98,7 +167,14 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
   // page width. Rebind only the placement targets for this private projection.
   const templates=cache && measures.every(measure=>!measure.continuation && measure.lastFragment) ? horizontalTemplates.get(options) : undefined
   const templateKey=templates ? measures.map(measure=>measure.id).join(':') : undefined
-  const template=templateKey===undefined ? undefined : templates?.get(templateKey)
+  let template = templateKey === undefined ? undefined : templates?.get(templateKey)
+  if (!template && templates && templateKey && readOnly) {
+    template = passageRow(templates, measures)
+    if (template) {
+      templates.set(templateKey, template)
+      cacheConstraints(template.items)
+    }
+  }
   if(template && readOnly)return template.items
   if(template) {
     if(!template.bindings) {
@@ -307,7 +383,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
         Math.max(glyph.inkLeft ?? 0, glyph.musicLeft ?? glyph.left) + (glyph.parenthesisLeft ?? 0))) : next.left
     item.fixedAfter = item.right + nativeStyle.inlineSectionGap + left
   }
-  if(cache){cache.set(measures,items);horizontalSolutions.set(items,new Map());equalPositions.set(items,new Map());equalSlices.set(items,[]);cacheScoreMinimumSpacing(items)}
+  if (cache) { cache.set(measures, items); cacheConstraints(items) }
   if(templateKey!==undefined)templates!.set(templateKey,{measures,items})
   return items
 }
@@ -327,6 +403,8 @@ export function measureNativeHorizontal(measures: NativeMeasure[], options: Hori
 
 function measureHorizontalGroup(measures: NativeMeasure[], options: HorizontalOptions) {
   const items = itemsFor(measures, options)
+  const templates = horizontalTemplates.get(options)
+  if (templates) indexPassage(templates, items)
   const result = solveScoreSpacing(items)
   const natural = result
   type Selection = { item: HorizontalItem; index: number }

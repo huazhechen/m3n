@@ -114,6 +114,7 @@ function selectNativeLayout(document: ScoreDocument, supplied: NativeRenderOptio
 const nativeWidthGeometry = createWidthGeometryCache(() => ({
   equivalentRows: new Map<number, NativePageTrialCache>(),
   partitions: new ScoreBreakPlanCache<NativeLayout>(),
+  searches: new Map<number, NativeCanonicalTrials['searches']>(),
 }))
 
 /** Horizontal plans retain unplaced immutable projections until completed. */
@@ -136,6 +137,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   // In an instrumental score both lyric settings describe identical glyphs.
   // Keep the selected tier's original metadata on the returned measurement.
   const instrumental = measurement && !document.lyrics.length
+  const { equivalentRows, partitions, searches } = nativeWidthGeometry()
   const canonicalTrials = new Map<number, NativeCanonicalTrials>()
   const trials = rules.flatMap(({ noteGap: minimumNoteGap, lyricGap: minimumLyricGap }) => {
     const geometryGap = instrumental ? supplied.minimumLyricGap ?? 0 : minimumLyricGap
@@ -144,7 +146,11 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       : supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
     preparations.add(tierPreparation)
     let canonical = canonicalTrials.get(geometryGap)
-    if (!canonical) { canonical = new NativeCanonicalTrials(); canonicalTrials.set(geometryGap, canonical) }
+    if (!canonical) {
+      canonical = new NativeCanonicalTrials(searches.get(geometryGap))
+      searches.set(geometryGap, canonical.searches)
+      canonicalTrials.set(geometryGap, canonical)
+    }
     const lineDensityTarget = supplied.lineDensityTarget ?? (supplied.minimumNoteGap === undefined
       ? scoreTierDensityTarget(minimumNoteGap, nativeStyle.noteGapCandidates) : undefined)
     const trial = prepareNativeScoreAtGap(document,
@@ -161,7 +167,6 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     seed.trial.expand?.(maximum, trial => offer({ ...seed, trial, systemCount: trial.systemCount,
       singlePage: true, tierCost: trial.tierCost, totalCost: trial.tierTotalCost }))
   }
-  const { equivalentRows, partitions } = nativeWidthGeometry()
   return {
     pilotOccupancy: trials[0]?.trial.pilotOccupancy,
     rowCount: trials.reduce((min, { trial }) => Math.min(min, trial.systemCount), Infinity),
@@ -262,10 +267,10 @@ function layoutNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderO
 // Canonical measurements are independent of the proposal tier. Share only
 // within one width, lyric geometry and identical ordered fragment sequence.
 class NativeCanonicalTrials extends ScoreBreakPlanCache<NativeGapTrial> {
-  readonly searches = new Map<string, {
+  constructor(readonly searches = new Map<string, {
     search: ReturnType<typeof prepareScoreRowSearch>
     proof?: ReturnType<typeof singlePageProof>
-  }>()
+  }>()) { super() }
 }
 
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation, measurement = false,

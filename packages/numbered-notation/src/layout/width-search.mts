@@ -103,6 +103,7 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
   policy: ScoreWidthCandidatePolicy): Promise<WidthSearchResult | undefined> {
   const { minimum, maximum, step } = grid
   const { pageCostWeight: weight, fontCostRange } = policy
+  const wideRange = maximum === config.maximum
   const seen = new Set<string>()
   const keys = new Map<number, object>()
   const candidates: WidthMeasurement[] = []
@@ -118,8 +119,10 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
     const geometryKey = keys.get(width) ?? {}
     keys.set(width, geometryKey)
     const screen = pass === 'representatives'
-      ? { kind: pass, protectSinglePage: width === maximum && maximum === config.maximum }
-      : pass === 'nearby' && best ? { kind: pass, width: best.width, rows: best.rows } : undefined
+      ? { kind: pass, protectSinglePage: width === maximum && wideRange, wideRange,
+          longScore: wideRange && best && best.rows >= 26 && best.pageCount > 1 && width > minimum && width < maximum }
+      : pass === 'nearby' && best ? { kind: pass, width: best.width, rows: best.rows,
+          perCount: best.rows < 18 ? undefined : best.rows >= 24 ? 2 : best.totalCost > .6 ? 4 : 1 } : undefined
     let candidate: WidthMeasurement
     try {
       candidate = await measure(width, { ...policy, geometryKey, screen,
@@ -143,13 +146,24 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
 
   const half = Math.ceil((maximum - minimum) / step / 2)
   await probe(minimum + half * step)
-  await probe(maximum)
-  await probe(minimum)
+  // A tall pilot may save a page before reaching the smallest type.
+  // Start halfway towards the wide end, then refine around that transition.
+  const quarter = Math.floor(half / 2)
+  const tall = wideRange && best && best.pageCount >= 3 && best.rows >= 26
+  if (tall) await probe(maximum - quarter * step)
+  const savedPage = tall && best && best.pageCount <= 2
+  if (!savedPage) await probe(maximum)
+  // A low-loss multi-page pilot can move straight to its neighbors
+  // when the wider page did not save paper and a half-step did not help.
+  const settled = () => wideRange && best && best.rows >= 26 && best.pageCount === 2
+    && best.totalCost < .5 && best.width === minimum + half * step
+  if (!tall && !settled()) await probe(minimum)
   if (!best) return
   const longScore = (c: WidthMeasurement) => c.pageCount > 1 && c.rows >= 18
   // Probe both directions, starting with the largest cost's preferred side.
-  for (let n = half; n >= 1; n = Math.floor(n / 2)) {
-    if (n === 1 && longScore(best)) break
+  const initialStep = savedPage ? 1 : tall ? Math.floor(quarter / 2) : settled() ? quarter : half
+  for (let n = initialStep; n >= 1; n = Math.floor(n / 2)) {
+    if ((n === 1 && longScore(best)) || (n < quarter && settled())) break
     const start = best.width
     const narrower = Math.max(best.fontSizeCost ?? 0, best.bottomWhitespaceCost ?? 0,
       best.spacingExpandedCost ?? 0, scorePageCost(best.pageCount, weight))
@@ -158,9 +172,13 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
     const jump = (narrower >= wider ? -n : n) * step
     await probe(start + jump)
     await probe(start - jump)
-    if (start !== best.width) await probe(2 * best.width - start)
+    if (!tall && start !== best.width) await probe(2 * best.width - start)
   }
 
+  // Once the page count drops, probe back towards larger type before
+  // walking the grid. A failed jump leaves both adjacent probes intact.
+  if (savedPage && best.totalCost < 1.5 * scoreNumberedFontCost(best.width, fontCostRange))
+    await probe(best.width - Math.floor(quarter / 2) * step, 'nearby')
   const center = best.width
   if (longScore(best)) {
     const refine = (width: number) => probe(width, 'nearby')
@@ -172,7 +190,7 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
     // Discrete line breaks can separate two useful widths by a losing one.
     if (best.width < center && best.verticalCost === 0 && (best.fontSizeCost ?? 0) < best.totalCost * 2 / 3)
       await refine(best.width - 2 * step)
-    if (best.width === center && best.totalCost > scoreNumberedFontCost(center, fontCostRange) * 1.5) {
+    if (center !== minimum && best.width === center && best.totalCost > Math.max(.5, scoreNumberedFontCost(center, fontCostRange) * 1.5)) {
       const stride = ((best.verticalCost ?? 0) > (best.spacingCrampedCost ?? 0) ? 4 : 3) * step
       for (let width = center + stride; width < maximum; width += stride) await refine(width)
       const alternate = best.width
@@ -185,7 +203,7 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
   } else {
     await probe(center, 'full')
     for (const delta of [-step, step]) {
-      const screen = best.pageCount === 1 && (best.fontSizeCost ?? 0) > .5 && (best.verticalCost ?? 0) > 0
+      const screen = best.pageCount === 1 && (best.fontSizeCost ?? 0) > .4
       if (await probe(center + delta, screen ? 'nearby' : 'full')) {
         if (screen) await probe(center + delta, 'full')
         await probe(center + 2 * delta, 'full')

@@ -339,3 +339,21 @@ it('credits the accidental against rhythmic stretch while retaining its full min
     expect(loose[0]).toBeCloseTo(loose[1]!, 8);
     expect(loose[1]).toBeCloseTo(loose[2]!, 8);
 });
+
+it.each([false, true])('keeps passage slices identical to independently measured rows, equal=%s', equalMeasures => {
+  for (const source of [
+    '{4/4}\nN: 1 0 2 3 | 4 0 5 6 | (7 1e) 2 3 4 |||\nL1: Morning evening sunshine moonlight morning evening\nL2: 春风吹过田野',
+    '{4/4}\nN: 1 2 3 4 :|| ||: 5 6 7 1e | (2 3) 4 5 6 :|||',
+    '{4/4}\nN: 1 2 3 4 | {key=G}5 6 7 1e | 3# 4 5 6 |||',
+  ]) {
+    const { measures } = projectNativeScore(parseM3NDocument(source), { textMeasurer: new DefaultTextMeasurer() })
+    const options = { minimumNoteGap: 6, minimumLyricGap: 2, equalMeasures }
+    cacheNativeHorizontal(options, new Map())
+    measureNativeHorizontal(measures, options)
+    for (let i = 0; i < measures.length; i++) for (let end = i + 1; end <= measures.length; end++) {
+      const row = measures.slice(i, end)
+      expect(nativeHorizontalSpacing(row, options)).toEqual(nativeHorizontalSpacing(row, { ...options }))
+      expect(nativeRhythmicSpacing(row, options, 540)).toEqual(nativeRhythmicSpacing(row, { ...options }, 540))
+    }
+  }
+})

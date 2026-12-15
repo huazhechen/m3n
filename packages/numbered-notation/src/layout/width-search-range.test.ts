@@ -171,6 +171,19 @@ describe('iterative paged reader', () => {
     expect(next.searchStats.strategy).toBe('iterative-reader')
   })
 
+  it.each([2, 3])('probes the page transition before the widest grid point, intermediate pages=%i', async pages => {
+    const visits: number[] = []
+    const result = await selectBestWidth((width, policy) => {
+      if (policy?.screen?.kind === 'representatives') visits.push(width)
+      return { ...candidate(width, 30), pageCount: width === 720 ? 2 : width >= 680 ? pages : 3,
+        totalCost: Math.abs(width - 680) / 100 }
+    }, options)
+    expect(visits.slice(0, 2)).toEqual([630, 680])
+    if (pages === 3) expect(visits[2]).toBe(720)
+    expect(result.best.width).toBe(pages === 3 ? 720 : 680)
+    expect(result.searchStats.strategy).toBe('iterative-reader')
+  })
+
   it('falls back to the complete grid when the nomination cannot be confirmed', async () => {
     const result = await selectBestWidth((width, policy) => {
       const value = candidate(width)
