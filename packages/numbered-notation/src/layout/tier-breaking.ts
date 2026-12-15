@@ -43,11 +43,21 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
   }
   for (const [count, plan] of byCount) if (Math.abs(count - original.length) > 1) plans.push(plan)
   if (intervalCost) {
-    // Minimize the sum of per-row discomfort at each fixed count. Variance,
-    // overflow, ending context and pagination are evaluated on whole plans.
-    for (const [count, plan] of planScoreCounts(candidates, densityTarget, undefined, intervalCost)) {
-      const other = count === original.length ? original : byCount.get(count)!
-      if (plan.some((end, i) => end !== other[i])) plans.push(plan)
+    // At a fixed count the root and divisor of a power mean do not
+    // affect its minimizer. Higher powers propose alternatives with fewer
+    // extreme rows. Only the original whole-plan costs rank the proposals.
+    const representatives = [byCount]
+    byCount.set(original.length, original)
+    for (const power of [1, 2, 4]) {
+      const cost: EdgeCost = power === 1 ? intervalCost : (start, row) => intervalCost(start, row) ** power
+      const alternatives = planScoreCounts(candidates, densityTarget, undefined, cost)
+      for (const [count, plan] of alternatives) {
+        if (!representatives.some(group => {
+          const prior = group.get(count)
+          return prior && plan.every((end, i) => end === prior[i])
+        })) plans.push(plan)
+      }
+      representatives.push(alternatives)
     }
   }
   return plans
@@ -135,7 +145,7 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
   return {
     intervalCost(start: number, edge: ScoreLineCandidate) {
       const row = rowAt(start, edge.end)
-      // Keep the additive proposal objective. RMS requires the whole plan.
+      // Per-row discomfort is shared across all proposal objectives.
       return row.cramped + row.expanded
     },
     horizontal(ends: readonly number[]) {

@@ -129,7 +129,22 @@ it('adds a physical optimum for the same count and caches exact full-width score
   expect(calls).toBe(4)
 })
 
-it('includes a minimum interval-cost plan at every reachable count, even with holes in the graph', () => {
+it('retains original proposals before adding distinct alternatives for increasingly severe rows', () => {
+  // Every path uses two rows. The density winner is supplied by the adapter.
+  // Discomfort pairs (0, 8), (3, 6), (5, 5) minimize powers 1, 2 and 4.
+  const pairs = [[0, 8], [3, 6], [5, 5], [6, 6]]
+  const graph = [pairs.map((_, i) => ({ end: i + 1, density: .8 })),
+    ...pairs.map(() => [{ end: 5, density: .8 }])]
+  const cost = (start: number, edge: ScoreLineCandidate) =>
+    start === 0 ? pairs[edge.end - 1]![0]! : pairs[start - 1]![1]!
+  const original = [4, 5]
+  expect(planScoreTierCandidates(graph, .5, true, original, cost))
+    .toEqual([original, [1, 5], [2, 5], [3, 5]])
+  expect(planScoreTierCandidates(graph, .5, false, original, cost)).toEqual([original])
+  expect(planScoreTierCandidates(graph, .5, true, original, () => 0)).toEqual([original])
+})
+
+it.each([1, 2, 4])('includes the minimum power-%i discomfort plan at every reachable count', power => {
   let seed = 93
   const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
   for (let sample = 0; sample < 60; sample++) {
@@ -139,7 +154,7 @@ it('includes a minimum interval-cost plan at every reachable count, even with ho
     const best = new Map<number, number>()
     function visit(start: number, count: number, cost: number) {
       if (start === graph.length) best.set(count, Math.min(cost, best.get(count) ?? Infinity))
-      else for (const edge of graph[start]!) visit(edge.end, count + 1, cost + edge.cost)
+      else for (const edge of graph[start]!) visit(edge.end, count + 1, cost + edge.cost ** power)
     }
     visit(0, 0, 0)
     const cost = (start: number, end: number) => graph[start]!.find(edge => edge.end === end)!.cost
@@ -148,7 +163,7 @@ it('includes a minimum interval-cost plan at every reachable count, even with ho
     expect(new Set(plans.map(ends => ends.length))).toEqual(new Set(best.keys()))
     for (const [count, expected] of best) {
       const costs = plans.filter(ends => ends.length === count).map(ends =>
-        ends.reduce((sum, end, index) => sum + cost(ends[index - 1] ?? 0, end), 0))
+        ends.reduce((sum, end, index) => sum + cost(ends[index - 1] ?? 0, end) ** power, 0))
       expect(Math.min(...costs)).toBeCloseTo(expected, 12)
     }
   }
