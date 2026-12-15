@@ -116,6 +116,12 @@ export function scoreFullWidthSpacing(rows: readonly {
   })), comfort)
 }
 
+/** Each row contributes its mean interval cost. RMS keeps uniform crowding
+ * unchanged while giving isolated crowded rows more influence. */
+export function scoreRowCrowding(sumOfSquares: number, rowCount: number) {
+  return Math.sqrt(sumOfSquares / Math.max(1, rowCount))
+}
+
 /** All horizontal costs share row weighting. A short, sparse ending must have
  * the same comfort vote as a dense row. Whitespace is normalized by ending
  * opportunities, so repeating a score leaves its quality unchanged.
@@ -127,15 +133,15 @@ export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: Scor
   const intervals = rows.flatMap(row => row.gaps)
   const base = scoreNumberedSpacing(intervals, comfort.reference, comfort.tight,
     rows.flatMap(row => row.gap === undefined ? [] : [row.gap]), band)
-  let cramped = 0, expanded = 0, whitespace = 0
+  let crampedSquares = 0, expanded = 0, whitespace = 0
   for (const row of rows) {
     const cost = scoreNumberedSpacing(row.gaps, comfort.reference, comfort.tight, [], band, row.unallocatedWidth)
-    cramped += cost.spacingCrampedCost
+    crampedSquares += cost.spacingCrampedCost ** 2
     expanded += cost.spacingExpandedCost
     whitespace += scoreEndingWhitespace(row.width, row.available)
   }
   const count = Math.max(1, rows.length)
-  const spacingCrampedCost = cramped / count, spacingExpandedCost = expanded / count
+  const spacingCrampedCost = scoreRowCrowding(crampedSquares, count), spacingExpandedCost = expanded / count
   // Only ending opportunities can choose to leave whitespace. Ordinary full
   // rows must not dilute the cost of the one tail in a long score.
   const endingWhitespaceCost = whitespace / Math.max(1, rows.filter(row => row.ending).length)

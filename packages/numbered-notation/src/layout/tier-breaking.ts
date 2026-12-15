@@ -1,4 +1,4 @@
-import { scoreRowOverflow, scoreRowVariation, scoreNumberedSpacing, type ScoreSpacingComfort } from './quality.js'
+import { scoreRowCrowding, scoreRowOverflow, scoreRowVariation, scoreNumberedSpacing, type ScoreSpacingComfort } from './quality.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 
 function tierCost(row: ScoreLineCandidate, densityTarget: number) {
@@ -135,22 +135,23 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
   return {
     intervalCost(start: number, edge: ScoreLineCandidate) {
       const row = rowAt(start, edge.end)
+      // Keep the additive proposal objective. RMS requires the whole plan.
       return row.cramped + row.expanded
     },
     horizontal(ends: readonly number[]) {
       const gaps: number[] = []
-      let start = 0, cramped = 0, expanded = 0, overflow = 0
+      let start = 0, crampedSquares = 0, expanded = 0, overflow = 0
       for (const end of ends) {
         const row = rowAt(start, end)
         if (row.gap !== undefined) gaps.push(row.gap)
-        cramped += row.cramped
+        crampedSquares += row.cramped ** 2
         expanded += row.expanded
         overflow += row.overflow
         start = end
       }
       const count = Math.max(1, ends.length)
       const { spacingUnevenCost } = scoreRowVariation(gaps)
-      return { spacingCost: spacingUnevenCost + cramped / count + expanded / count, overflowCost: overflow }
+      return { spacingCost: spacingUnevenCost + scoreRowCrowding(crampedSquares, count) + expanded / count, overflowCost: overflow }
     },
   }
 }

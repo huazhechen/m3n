@@ -34,7 +34,7 @@ describe('section-ending justification by actual cost', () => {
     const sparse = scoreSpacingRows([row(8, 1000, 2), row(24, 700, 30)], comfort)
     const dense = scoreSpacingRows([row(8, 1000, 30), row(24, 700, 2)], comfort)
     expect(sparse.spacingCost).toBeCloseTo(dense.spacingCost)
-    expect(sparse.spacingCrampedCost).toBeCloseTo(2)
+    expect(sparse.spacingCrampedCost).toBeCloseTo(4 / Math.SQRT2)
     expect(sparse.endingWhitespaceCost).toBeCloseTo(1 / 2)
     const rows = [row(12), row(24, 700)]
     expect(scoreSpacingRows([...rows, ...rows], comfort).spacingCost).toBeCloseTo(scoreSpacingRows(rows, comfort).spacingCost)

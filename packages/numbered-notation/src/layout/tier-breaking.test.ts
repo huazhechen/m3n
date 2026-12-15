@@ -3,7 +3,7 @@ import { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch } from '.
 import { scoreFullWidthSpacing, scoreNumberedCost } from './quality.js'
 import { minimumScoreWidthForRows } from './width-search.mjs'
 import { prepareScorePagination } from './pagination.js'
-import { scoreVerticalSpacing } from './policy.js'
+import { scoreHorizontalComfort, scoreVerticalSpacing } from './policy.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 import type { ScorePageBlock } from './geometry.js'
 
@@ -169,4 +169,18 @@ it('charges unabsorbed width to expansion in both row search and full scoring', 
   expect(spacing).toMatchObject({ meanRhythmicGap: 16, meanRowRhythmicGap: 16, spacingExpandedCost: 1,
     spacingCost: 1, spacingCrampedCost: 0, spacingUnevenCost: 0 })
   expect(scoreFullWidthSpacing([{ rhythmicGaps: [] }], comfort, () => 24).spacingCost).toBe(0)
+})
+
+it.each(['numbered', 'staff'] as const)('uses row RMS for the exact %s bound and ranking, keeping proposals additive', notation => {
+  const comfort = scoreHorizontalComfort(notation)
+  // In-row means are 2 and 0 for crowding, 0 and 2 for expansion.
+  const rows = [[9, 12], [72]]
+  const search = prepareScoreRowSearch(rows.length, comfort, start => ({ gaps: rows[start]!, density: .5 }))
+  const full = scoreFullWidthSpacing(rows.map(rhythmicGaps => ({ rhythmicGaps })), comfort)
+  expect(full.spacingCrampedCost).toBeCloseTo(Math.SQRT2, 12)
+  expect(full.spacingExpandedCost).toBe(1)
+  expect(search.intervalCost(0, { end: 1, density: .5 })).toBe(2)
+  expect(search.horizontal([1, 2]).spacingCost).toBe(full.spacingCost)
+  expect(search.horizontal([]).spacingCost).toBe(0)
+  expect(scoreFullWidthSpacing([[9, 12], [9, 12]].map(rhythmicGaps => ({ rhythmicGaps })), comfort).spacingCrampedCost).toBe(2)
 })
