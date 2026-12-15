@@ -70,3 +70,12 @@ it.each(['(3 1 1 3 4 5 6 7)', '(3 4# 5 6 3 4# 5 6)'])('uses reserved ink toward 
     expect(gap).toBeGreaterThanOrEqual(hard[i]!)
   }
 })
+
+it('justifies staff examples up to each section ending', () => {
+  const doc = projectStaffDocument(analyzeM3N('{4/4}\n===A\nN: 1 2 3 4 |{br} 4 3 2 1 ||\n===B\nN: 2 3 4 5 |||').score)
+  const graph = prepareStaffLineGraph(doc, 600, false, measureText, .8, undefined, undefined, { naturalSpacing: true })
+  const lines = graph.makeLines([1, 2, 3])
+  const full = graph.makeLines([1, 2, 3], false)
+  expect(lines[0]!.target).toBe(full[0]!.target)
+  for (const index of [1, 2]) expect(lines[index]!.target).toBeLessThan(full[index]!.target / 2)
+})

@@ -25,3 +25,9 @@ it('limits the widest rhythmic interval, keeping full rows and hard clearances',
   const rigid = (width: number) => ({ width, available: 200, gaps: [] })
   expect(fitNaturalScoreRow(40, rigid(200), rigid, comfort).width).toBe(40)
 })
+
+it.each([149.99, 150, 150.01])('justifies examples from 75%% natural width inclusive (%s)', natural => {
+  const measure = (width: number) => ({ width, available: 200, gaps: [width * 20 / natural] })
+  const row = fitNaturalScoreRow(40, measure(200), measure, { reference: 16, tight: 8 })
+  expect(row.width).toBeCloseTo(natural >= 150 ? 200 : natural, 8)
+})

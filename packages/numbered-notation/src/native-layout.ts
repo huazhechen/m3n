@@ -591,7 +591,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const width = available - arcLeading(system.measures)
     system.availableWidth = width; system.targetWidth = width
     system.sectionEnding = !next || startsSection(next, system)
-    if (options.naturalSpacing || (previous && !startsSection(system, previous) && system.sectionEnding)) {
+    if (system.sectionEnding && (options.naturalSpacing || (previous && !startsSection(system, previous)))) {
       const spacing = spacingFor(system.measures)
       if (spacing.minimumWidth < width) {
         const measure = (target: number) => ({ ...rhythmicGapFor(system.measures, target), width: target, available: width })

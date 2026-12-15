@@ -1,21 +1,25 @@
 import { scoreEndingWhitespace, scoreSpacingRows, type ScoreSpacingRow, type ScoreSpacingComfort } from './quality.js'
 
-/** Short examples keep the page scale. Only distribute space while every
- * rhythmic clearance fits its normalized budget, respecting hard minima. */
+/** Justify rows whose natural spacing fills at least three quarters of
+ * the frame. Shorter examples keep their scale and hard clearances. */
 export function fitNaturalScoreRow(minimum: number, full: ScoreSpacingRow,
   measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort): ScoreSpacingRow {
-  if (minimum >= full.width) return full
+  const threshold = full.width * 0.75
+  if (minimum >= threshold) return full
   const limit = 1.25 * comfort.reference
   if (full.gaps.length && full.gaps.every(gap => gap <= limit)) return full
   const first = measure(minimum)
   if (!full.gaps.length) return first
   const limits = first.gaps.map(gap => Math.max(limit, gap))
-  let low = first, high = full.width
+  const fits = (row: ScoreSpacingRow) => row.gaps.every((gap, index) => gap <= limits[index]!)
+  // Probe the boundary directly so exact equality does not depend on bisection precision.
+  if (fits(measure(threshold))) return full
+  let low = first, high = threshold
   for (let iteration = 0; iteration < 48; iteration++) {
     const width = (low.width + high) / 2
     if (width === low.width || width === high) break
     const trial = measure(width)
-    if (trial.gaps.every((gap, index) => gap <= limits[index]!)) low = trial
+    if (fits(trial)) low = trial
     else high = width
   }
   return low

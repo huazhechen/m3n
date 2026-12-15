@@ -31,7 +31,7 @@ it('changes row clearance without moving measured lyric tiers and attachments', 
   expect(spacious.systems[1]!.top).toBeGreaterThan(compact.systems[1]!.top)
 })
 
-it('limits stretch on every example row while keeping the same page and breaks', () => {
+it('justifies all rows before the short example ending, including manual breaks', () => {
   const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 |{br} 1 2 3 4 | 2 3 4 5 | 3 4 5 6 | 4 5 6 7 |{br} 1 2 3 4 |||')
   const options = { width: 600, paged: false }
   const regular = layoutNativeScore(document, options)
@@ -39,9 +39,15 @@ it('limits stretch on every example row while keeping the same page and breaks',
   expect(example.pages[0]!.width).toBe(600)
   expect(example.systems.map(row => row.measures.length)).toEqual(regular.systems.map(row => row.measures.length))
   expect(example.systems.length).toBeGreaterThanOrEqual(3)
-  for (const row of [example.systems[0]!, example.systems.at(-1)!]) {
-    expect(row.targetWidth!).toBeLessThan(row.availableWidth! / 2)
-    expect(Math.max(...row.rhythmicGaps!)).toBeCloseTo(22.5)
-  }
-  expect(regular.systems[0]!.targetWidth).toBe(regular.systems[0]!.availableWidth)
+  for (const row of example.systems.slice(0, -1)) expect(row.targetWidth).toBe(row.availableWidth)
+  const ending = example.systems.at(-1)!
+  expect(ending.targetWidth!).toBeLessThan(ending.availableWidth! / 2)
+  expect(Math.max(...ending.rhythmicGaps!)).toBeCloseTo(22.5)
+})
+
+it('allows whitespace on single-line sections', () => {
+  const document = parseM3NDocument('{4/4}\n===A\nN: 1 2 3 4 ||\n===B\nN: 4 3 2 1 |||')
+  const example = layoutNativeScore(document, { width: 600, paged: false, naturalSpacing: true })
+  expect(example.systems).toHaveLength(2)
+  for (const row of example.systems) expect(row.targetWidth!).toBeLessThan(row.availableWidth! / 2)
 })

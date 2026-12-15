@@ -217,7 +217,8 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!, previous = lines[i - 1], next = lines[i + 1]
         if (line.measures[0]!.measure.section) preceding = []
-        if (options.naturalSpacing || ((!next || next.measures[0]!.measure.section) && previous && !line.measures[0]!.measure.section)) {
+        const sectionEnding = !next || next.measures[0]!.measure.section
+        if (sectionEnding && (options.naturalSpacing || (previous && !line.measures[0]!.measure.section))) {
           if (line.minimum < line.target) {
             const measure = (target: number) => {
               if (options.naturalSpacing) return { ...measureRhythm({ ...line, target }), width: target, available }
