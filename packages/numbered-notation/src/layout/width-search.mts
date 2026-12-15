@@ -30,6 +30,7 @@ export type WidthSearchResult = { candidates: WidthCandidate[]; searchStats: Wid
 type MaybePromise<T> = T | Promise<T>
 export type MeasureWidth = (width: number, policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>
 export type PreparedWidthCandidate = {
+  pilotOccupancy?: () => number
   rowCount?: number; horizontalLowerBound?: number; lowerBound: () => number
   complete: (policy?: ScoreWidthCandidatePolicy) => MaybePromise<WidthMeasurement>; dispose?: () => void
 }
@@ -100,7 +101,7 @@ export function probeWidthCandidates(measure: MeasureWidth, options: WidthSearch
   return searchWidths(measure, options)
 }
 
-async function searchWidths(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions, pilotRows = 0): Promise<WidthSearchResult> {
+async function searchWidths(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions, pilotWidth?: number): Promise<WidthSearchResult> {
   if (!Number.isFinite(pageCostWeight) || pageCostWeight < 0) throw new Error('Invalid score page cost weight')
   if (fontCostRange && (!Number.isFinite(fontCostRange.minimum) || !Number.isFinite(fontCostRange.maximum) || fontCostRange.maximum <= fontCostRange.minimum))
     throw new Error('Invalid score font cost range')
@@ -149,12 +150,7 @@ async function searchWidths(measure: MeasureWidth, { verify, signal, prune = fal
     ? [...grid.coarse.filter((_, index) => index % 2 === 0), ...grid.coarse.filter((_, index) => index % 2 === 1)]
     : grid.coarse
   if (prune && !verify && widthRange && suppliedPolicy === exactScoreWidthPolicy) {
-    // A long minimum-width plan often needs another page. Try the middle
-    // reading width first to establish a useful paper and horizontal budget.
-    // The pilot remains eligible, including narrower-width ties.
-    const first = pilotRows >= 12
-      ? grid.minimum + Math.round((Math.max(grid.minimum, Math.min(grid.maximum, config.middle)) - grid.minimum) / grid.step) * grid.step
-      : grid.minimum
+    const first = pilotWidth ?? grid.minimum
     await consider(first)
     const earlyMaximum = grid.maximum !== first && chooseBestWidth(candidates, pageCostWeight)?.pageCount !== 1
     if (earlyMaximum) await consider(grid.maximum)
@@ -167,6 +163,20 @@ async function searchWidths(measure: MeasureWidth, { verify, signal, prune = fal
     if (!measured.has(width)) await consider(width)
   return { candidates, searchStats: { strategy: widthSearchStrategy, requests,
     verifiedWidths, skippedWidths, ...(widthRange ? { widthRange } : {}) } }
+}
+
+/** Use the first tier's minimum-gap load to prioritize a width. Page area
+ * scales quadratically with width. Aim for 75% occupancy to leave space for
+ * attachments and comfortable gaps. This estimate never excludes a width. */
+function firstProbe(grid: WidthGrid, plan: PreparedWidthCandidate) {
+  if (!plan.pilotOccupancy || (plan.rowCount ?? 0) < 9) return grid.minimum
+  let load
+  try { load = plan.pilotOccupancy() } catch { return grid.minimum }
+  if (!Number.isFinite(load) || load <= 2 / 3) return grid.minimum
+  const pages = Math.ceil(load * (grid.minimum / grid.maximum) ** 2)
+  const target = Math.max(grid.minimum, (grid.minimum + config.middle) / 2, grid.minimum * Math.sqrt(load / (.75 * pages)))
+  const step = Math.max(1, Math.round(config.coarseStep / grid.step)) * grid.step
+  return Math.min(grid.maximum, grid.minimum + Math.round((target - grid.minimum) / step) * step)
 }
 
 /** Both adapters expose exact horizontal plans and safe combined lower costs.
@@ -226,7 +236,7 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       // eager order and reuse the minimum-width plan already prepared here.
       if (width === grid.minimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
         const result = await searchWidths((candidateWidth, policy) => candidateWidth === grid.minimum
-          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, fontCostRange, onBest, widthRange }, plan.rowCount)
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, fontCostRange, onBest, widthRange }, firstProbe(grid, plan))
         return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {

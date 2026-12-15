@@ -112,6 +112,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const height = planningPaged ? a4SourcePageHeight(candidateWidth) - 2 * margin : Infinity
     let bestPageCount = Infinity
     let incumbent: { pages: number; cost: number; spacing: number } | undefined
+    let pilotOccupancy: (() => number) | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
     const pageFloors: (() => number)[] = []
     const fontSizeCost = scoreNumberedFontCost(candidateWidth)
@@ -316,6 +317,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       })
       positionedProofs.set(graphKey, positionedProof)
       if (planningPaged && !fixed && !settings.linearStaffComfort && settings.neighboringRows !== false && members.length) {
+        if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
         const neighbors = singlePageNeighbors(planningGraph.candidates, proposals, {
           budget: search.neighborBudget(candidateWidth),
           available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore,
@@ -448,7 +450,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       })
     })
-    return { get lowerBound() { return lowerBound ??= minimumScorePlanBound(pageFloors, (_, i) => completionCosts[i]!, floor => floor()) }, horizontalLowerBound, rowCount,
+    return { get lowerBound() { return lowerBound ??= minimumScorePlanBound(pageFloors, (_, i) => completionCosts[i]!, floor => floor()) }, horizontalLowerBound, rowCount, pilotOccupancy,
       complete: (): Layout => {
       const widthBound = planningPaged ? scoreWidthPolicyState().widthBound : undefined
       // Finish promising plans first, then restore the original reduction order.
@@ -572,7 +574,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     prepareMeasurement(candidateWidth = width) {
       const prepared = prepareLayout(candidateWidth, true)
       pendingLayouts.set(candidateWidth, prepared)
-      return { get lowerBound() { return prepared.lowerBound }, horizontalLowerBound: prepared.horizontalLowerBound, rowCount: prepared.rowCount }
+      return { get lowerBound() { return prepared.lowerBound }, horizontalLowerBound: prepared.horizontalLowerBound, rowCount: prepared.rowCount, pilotOccupancy: prepared.pilotOccupancy }
     },
     /** Search only needs scalar ranking metadata, without walking SVG trees. */
     measurementInfo(candidateWidth = width) {

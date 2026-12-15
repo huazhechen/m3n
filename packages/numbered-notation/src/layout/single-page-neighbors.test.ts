@@ -140,3 +140,11 @@ it('shares an ending across prefixes only when both must fill its frame', () => 
   expect(proof.fits([3, 5, 8])).toBe(true)
   expect(proof.fits([2, 6, 8])).toBe(true)
 })
+
+it('estimates occupancy on the shortest seed using adjacent ink and available music height', () => {
+  const proof = singlePageProof(4, { available: 50, gap: 4, row: () => ({
+    height: 12, core: { top: -5, bottom: 5 }, resolvedInk: true,
+    ink: [{ left: 0, right: 10, top: -7, bottom: 5 }],
+  }) })
+  expect(proof.pilotOccupancy([[1, 2, 3, 4], [2, 4]])).toBe(24 / 50)
+})

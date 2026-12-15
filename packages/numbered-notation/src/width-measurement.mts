@@ -29,6 +29,7 @@ export function prepareNumberedWidth(documentScore: ScoreDocument, width: number
   const deferred = withScoreWidthCandidatePolicy(options.candidatePolicy, () => PreparedNumberedNotationScore.prepareMeasurement(documentScore, settings, timings))
   return {
     timings,
+    pilotOccupancy: deferred.pilotOccupancy,
     rowCount: deferred.rowCount,
     horizontalLowerBound: deferred.horizontalLowerBound,
     lowerBound: () => withScoreWidthCandidatePolicy(options.candidatePolicy, deferred.lowerBound),

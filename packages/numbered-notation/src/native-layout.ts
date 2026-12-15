@@ -152,6 +152,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   const equivalentRows = new Map<number, NativePageTrialCache>()
   const partitions = new ScoreBreakPlanCache<NativeLayout>()
   return {
+    pilotOccupancy: trials[0]?.trial.pilotOccupancy,
     rowCount: trials.reduce((min, { trial }) => Math.min(min, trial.systemCount), Infinity),
     horizontalLowerBound: trials.reduce((min, { trial }) => Math.min(min, trial.tierTotalCost), Infinity),
     lowerBound: () => minimumScorePlanBound(trials, item => item.trial.tierTotalCost, item => supplied.paged ? item.trial.fixedPageFloor() : 1),
@@ -262,6 +263,7 @@ export function prepareNativeMeasurement(document: ScoreDocument, supplied: Nati
   return {
     lowerBound: prepared.lowerBound,
     horizontalLowerBound: prepared.horizontalLowerBound,
+    pilotOccupancy: prepared.pilotOccupancy,
     rowCount: prepared.rowCount,
     dispose: prepared.dispose,
     complete: () => {
@@ -549,7 +551,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       timings.neighborRowPlanningMs = (timings.neighborRowPlanningMs ?? 0) + performance.now() - proposalStarted
       timings.lineBreakProposals = (timings.lineBreakProposals ?? 0) + proposals.length
     }
-    return Object.assign(proposals[0]!, { neighbors: proposals.slice(1) })
+    return Object.assign(proposals[0]!, { pilotOccupancy: proof && (() => proof.pilotOccupancy(plans)), neighbors: proposals.slice(1) })
   }
   const rhythmicGapFor=(measures:NativeMeasure[], width=available-arcLeading(measures))=>{
     const key=measures.every(m=>!m.continuation && m.lastFragment) ? `${horizontalKey}:${width}:${measures.map(m=>m.id).join(':')}` : undefined

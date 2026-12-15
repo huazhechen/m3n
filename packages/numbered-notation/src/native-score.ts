@@ -75,7 +75,7 @@ export class PreparedNumberedNotationScore {
   }
   static prepareMeasurement(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
     const prepared = prepareNativeMeasurement(document, { ...options, paged: true }, timings)
-    return { lowerBound: prepared.lowerBound, horizontalLowerBound: prepared.horizontalLowerBound, rowCount: prepared.rowCount, dispose: prepared.dispose,
+    return { lowerBound: prepared.lowerBound, horizontalLowerBound: prepared.horizontalLowerBound, pilotOccupancy: prepared.pilotOccupancy, rowCount: prepared.rowCount, dispose: prepared.dispose,
       complete: () => new PreparedNumberedNotationScore(document, options, timings, true, prepared.complete()) }
   }
   readonly pageCount: number

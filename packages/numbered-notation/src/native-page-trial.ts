@@ -20,6 +20,7 @@ export type NativePageTrialCache = {
 
 export type NativeGapTrial = {
   pageProofFor?: (ends: number[], horizontalCost: number) => NativeGapTrial['fixedPageFloor']
+  pilotOccupancy?: () => number
   headerRows?: number
   singlePageHeight?: number
   rowLowerBound?: (start: number, end: number) => ScorePageBlock

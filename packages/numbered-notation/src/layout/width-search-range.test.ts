@@ -121,3 +121,19 @@ it.each([{ minimum: 540, maximum: 540 }, { minimum: 640, maximum: 540 }, { minim
       .rejects.toThrow('Invalid score font cost range')
   },
 )
+
+it.each([.5, 1.1, 1.5, 2, NaN])('uses pilot occupancy %s for order alone, preserving narrower ties', async load => {
+  const visited: number[] = []
+  const run = (width: number): WidthMeasurement => {
+    visited.push(width)
+    return { width, rows: 14, pageCount: 1, totalCost: 10, outside: [], overlaps: [] }
+  }
+  const result = await selectBestWidth(run, {
+    widthRange: { minimum: 540, maximum: 720, step: 10 }, prune: true, candidatePolicy: exactScoreWidthPolicy,
+    prepareCandidate: width => ({ rowCount: 14, pilotOccupancy: () => load, lowerBound: () => 0, complete: () => run(width) }),
+  })
+  expect(result.best.width).toBe(540)
+  expect(visited.toSorted((a, b) => a - b)).toEqual(Array.from({ length: 19 }, (_, i) => 540 + i * 10))
+  if (load === 1.5) expect(visited[0]).toBe(720)
+  if (load === .5 || Number.isNaN(load)) expect(visited[0]).toBe(540)
+})

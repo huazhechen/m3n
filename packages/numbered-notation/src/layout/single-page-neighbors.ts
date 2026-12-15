@@ -129,7 +129,19 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     }
     if (!rows[start]![end - start]?.resolved) rows[start]![end - start] = prepare(end, block)
   }
-  return { at, distance, limit, fits, resolve, extent }
+  // Only a scheduling hint. Measure the fewest-row seed with the same
+  // adjacent geometry as the proof; other seeds can have a different height.
+  function pilotOccupancy(plans: readonly number[][]) {
+    const ends = plans.reduce((a, b) => a.length <= b.length ? a : b)
+    let previous: Row | undefined, y = 0
+    for (const end of ends) {
+      const row: Row = at(previous?.end ?? 0, end)
+      y = previous ? y + distance(previous, row) : row.first
+      previous = row
+    }
+    return (y + (previous?.bottom ?? 0)) / page.available
+  }
+  return { at, distance, limit, fits, resolve, extent, pilotOccupancy }
 }
 
 /** Relax the neighborhood to the complete graph. If even its lowest
