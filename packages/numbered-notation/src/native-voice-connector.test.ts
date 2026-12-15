@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { layoutNativeScore } from './native-layout.js'
 import { nativeSvgInk } from './native-ink.js'
-import { nativeStyle } from './native-style.js'
+import { nativeArcEntrySpan, nativeStyle } from './native-style.js'
 import { DefaultTextMeasurer } from './native-measure.js'
 import { renderNativePages } from './native-svg.js'
 import { nativeVoiceConnectorSvg } from './native-voice-connector.js'
@@ -78,3 +78,20 @@ it.each([
   expect(decorated.top).toBeCloseTo(plain.top, 5)
   expect(decorated.bottom).toBeCloseTo(plain.bottom, 5)
 })
+
+it.each([false, true].flatMap(paged => [false, true].map(fixedDo => ({ paged, fixedDo }))))(
+  'keeps incoming ties and slurs beyond the voice bracket (paged=$paged, fixedDo=$fixedDo)',
+  ({ paged, fixedDo }) => {
+    const score = parseM3NDocument('{key=G}{2/4}\nN: 1 3~ | {br}3 4 |||\nB: 1d {lg}2d | 3d{/} 4d |')
+    const layout = layoutNativeScore(score, { width: 540, pageMargin: 2, paged, fixedDo, textMeasurer })
+    const second = layout.systems[1]!
+    const bracket = nativeSvgInk(nativeVoiceConnectorSvg(second, layout.margin, textMeasurer), textMeasurer)
+    for (const kind of ['tie', 'slur']) {
+      const relation = layout.relations.find(item => item.kind === kind)!
+      const arc = second.relationLayout!.get(relation)!.ink
+      expect(arc.left).toBeGreaterThan(bracket.right)
+      expect(arc.right).toBeCloseTo(relation.last.x, 3)
+      expect(arc.right - arc.left).toBeGreaterThanOrEqual(nativeArcEntrySpan() - .001)
+    }
+  },
+)

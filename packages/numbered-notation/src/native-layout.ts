@@ -25,7 +25,7 @@ import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignMeasurer } from './font-design.js'
 import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
 import { nativeBarInk, nativeLaneBarPositions } from './native-bars.js'
-import { nativeArcEntrySpan, nativeHeaderGap, nativeStyle } from './native-style.js'
+import { nativeArcEntrySpan, nativeHeaderGap, nativeStyle, nativeVoicePrefixWidth } from './native-style.js'
 import { placeNativeNavigation, placeNativeBarLabels } from './native-system-labels.js'
 import { placeNativeVoltas } from './native-volta-layout.js'
 import { cacheNativeLyricHeights, releaseNativeLyricHeights, placeNativeLyrics } from './native-lyrics.js'
@@ -609,7 +609,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   const placementFrame = (system: NativeSystem) => {
     const leading = arcLeading(system.measures)
-    if (leading > 0) system.arcContinuationLeft = margin
+    if (leading > 0) {
+      // The incoming ribbon owns the leading space, never the voice bracket.
+      const hasBass = system.measures.some(m => m.columns.some(c => c.glyphs.some(g => g.lane === 'bass')))
+      system.arcContinuationLeft = margin + (hasBass ? nativeVoicePrefixWidth() : 0)
+    }
     return { x: margin + leading, width: system.targetWidth! }
   }
   const placeSystem = (system: NativeSystem,cache?:NativePageTrialCache) => {

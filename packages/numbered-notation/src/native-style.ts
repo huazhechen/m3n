@@ -7,6 +7,9 @@ export const nativeStyle = scoreLayoutConfig.numbered
 
 export const nativeHeaderGap = (rowGap = scoreVerticalSpacing().minimum) => scoreHeaderGap(rowGap)
 
+/** Horizontal space reserved for the bracket and joining rule before the music. */
+export const nativeVoicePrefixWidth = () => nativeStyle.music
+
 /** Visible entrance span shared by line continuations and later endings. */
 export const nativeArcEntrySpan = () => nativeStyle.music * .54
 

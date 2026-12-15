@@ -2,7 +2,7 @@ import { scoreVisualDensity } from './layout/reading-density.js'
 import { lyricPairGap } from './lyric-spacing.js'
 import { measureScoreRhythmicIntervals } from './layout/rhythmic-spacing.js'
 import { scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
-import { nativeStyle } from './native-style.js'
+import { nativeStyle, nativeVoicePrefixWidth } from './native-style.js'
 import { prepareScoreStretch, inheritScoreStretchWidth } from './layout/stretch-spacing.js'
 import { inheritedScoreEndingWidth } from './layout/last-line-width.js'
 import type { NativeColumn, NativeControl, NativeGlyph, NativeMeasure } from './native-model.js'
@@ -209,8 +209,11 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
   const laneSet = new Set<string>()
   for (const measure of measures) for (const column of measure.columns) for (const glyph of column.glyphs) laneSet.add(glyph.lane)
   const lanes = [...laneSet]
-  if (measures[0] && lanes.includes('bass')) items.push({ measure: measures[0], prefix: true, left: 0, right: nativeStyle.music,
-    cells: lanes.map(lane => minimumCell(lane, 0, nativeStyle.music, 0, 0.45, scale)) })
+  if (measures[0] && lanes.includes('bass')) {
+    const prefix = nativeVoicePrefixWidth()
+    items.push({ measure: measures[0], prefix: true, left: 0, right: prefix,
+      cells: lanes.map(lane => minimumCell(lane, 0, prefix, 0, 0.45, scale)) })
+  }
   const bar = (measure: NativeMeasure, kind: string | undefined, opening = false) => {
     const geometry = nativeBarMetrics(kind)
     const index = surrounding.indexOf(measure), previous = surrounding[index - 1]
