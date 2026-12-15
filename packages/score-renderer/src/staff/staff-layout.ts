@@ -295,6 +295,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const available = height - 2 * scoreLayoutConfig.staff.pageInset - header.height - headerGap
       const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
         available, gap: minimumGap, fullWidthHeaderGap: headerGap,
+        fullEnding: search.fullEnding,
         sectionEnd: end => end === members.length || Boolean(members[end]?.section),
         instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
         lyricSpacing: !projected.hasBass && maxLyricLayers ? vertical : undefined,
@@ -342,7 +343,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (singlePage) ceiling = Math.min(1, ceiling ?? 1)
       if (ceiling === 0) return []
       if (!singlePage && ceiling !== undefined && (floor ?? coarsePageFloor(chosenEnds, ceiling)) > ceiling) return []
-      if (singlePage) {
+      if (singlePage || ceiling === 1 && proposals.length > originalCount) {
         const maximumCost = scoreTierProofCost(widthBound ? 1 / widthBound.quality - 1 : Infinity,
           incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + fontSizeCost : Infinity, reorderedTrials)
         if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return []

@@ -126,3 +126,17 @@ it('keeps every affordable row count including exact page-edge fits', () => {
   const limited = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost, undefined, limit)
   expect(limited).toEqual(all.filter(plan => plan.length <= limit))
 })
+
+it('shares an ending across prefixes only when both must fill its frame', () => {
+  const search = prepareScoreRowSearch(8, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    (start, end) => ({ gap: end === 8 ? 16 : start === 3 || end === 3 ? 14 : 20, gaps: [16], density: .8 }))
+  const row = (bottom: number) => ({ height: bottom, core: { top: 0, bottom },
+    ink: [{ left: 0, right: 10, top: 0, bottom }] })
+  const proof = singlePageProof(8, {
+    gap: 2, available: 34, row: () => row(10), sectionEnd: end => end === 8, fullEnding: search.fullEnding,
+  })
+  proof.resolve([1, 5, 8], 2, { ...row(11), resolvedInk: true })
+  expect(proof.fits([2, 5, 8])).toBe(false)
+  expect(proof.fits([3, 5, 8])).toBe(true)
+  expect(proof.fits([2, 6, 8])).toBe(true)
+})

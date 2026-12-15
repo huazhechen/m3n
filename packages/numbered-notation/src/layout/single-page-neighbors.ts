@@ -12,6 +12,7 @@ type SinglePageBounds = {
   headerRows?: number
   instrumentalSpacing?: ScoreVerticalSpacing
   lyricSpacing?: ScoreVerticalSpacing
+  fullEnding?: ReturnType<typeof prepareScoreRowSearch>['fullEnding']
   sectionEnd?: (end: number) => boolean
   minimumCore?: number
   budget?: ReturnType<ReturnType<typeof prepareScoreRowSearch>['neighborBudget']>
@@ -65,12 +66,13 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     return scorePageDistance(pair, gap, core)
   }
   // Ending width depends on the complete sequence since the last section
-  // boundary. Reuse it only when that entire prefix matches.
+  // boundary. Require the full prefix unless the ending is proven full width.
   const tails = new Map<string, Row>()
   const sectionEnds = page.sectionEnd && Array.from({ length: size + 1 }, (_, i) => i > 0 && page.sectionEnd!(i))
   function tailKey(ends: readonly number[], index: number) {
     let first = index
     while (first && !sectionEnds![ends[first - 1]!]) first--
+    if (page.fullEnding?.(ends, first, index)) return 'full:' + (ends[index - 1] ?? 0) + ':' + ends[index]
     let key = String(ends[first - 1] ?? 0)
     for (; first <= index; first++) key += ',' + ends[first]
     return key

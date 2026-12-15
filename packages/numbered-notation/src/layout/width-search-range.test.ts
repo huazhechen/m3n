@@ -10,7 +10,7 @@ describe.each([false, true])('reader width grid, compact=%s', compact => {
   const winner = widthRange.maximum - widthRange.step
   const measure = (width: number): WidthMeasurement => ({ width, rows: 4, pageCount: 1, totalCost: width === winner ? 50 : 100, outside: [], overlaps: [] })
 
-  it.each([undefined, 8, 64])('covers the selected grid with prepared row count %s', async rowCount => {
+  it.each([undefined, 8, 16, 64])('covers the selected grid with prepared row count %s', async rowCount => {
     const measured: number[] = [], prepared: number[] = [], disposed: number[] = []
     const run = (width: number) => { measured.push(width); return measure(width) }
     const result = await selectBestWidth(run, {
@@ -56,7 +56,7 @@ it.each([
 
 // The narrower two-page choice wins at weight 1; the single page wins at 2.
 // Exercise eager, pilot and prepared search, including overlapping async tasks.
-it.each([undefined, 8, 64])('keeps weighted bounds and ranking consistent with exhaustive search, rows=%s', async rowCount => {
+it.each([undefined, 8, 16, 64])('keeps weighted bounds and ranking consistent with exhaustive search, rows=%s', async rowCount => {
   const run = async (pageCostWeight: number, prune: boolean) => {
     const measure = async (width: number, policy?: Parameters<typeof withScoreWidthCandidatePolicy>[0]): Promise<WidthMeasurement> => {
       await Promise.resolve()
@@ -87,7 +87,7 @@ it.each([-1, NaN, Infinity])('rejects invalid page weights before measurement: %
     .rejects.toThrow('Invalid score page cost weight')
 })
 
-it.each([undefined, 8, 64])('keeps shared font scoring, scoped comfort and pruning equal to exhaustive search, rows=%s', async rowCount => {
+it.each([undefined, 8, 16, 64])('keeps shared font scoring, scoped comfort and pruning equal to exhaustive search, rows=%s', async rowCount => {
   await Promise.all([false, true].map(async compact => {
     const { widthRange, pageCostWeight, fontCostRange } = scoreReadingLayout(compact)
     const run = (prune: boolean) => selectBestWidth(async (width, policy) => {

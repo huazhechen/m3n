@@ -286,8 +286,7 @@ class NativeCanonicalTrials extends ScoreBreakPlanCache<NativeGapTrial> {
 }
 
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation, measurement = false,
-  fixedPartition?: 'plan' | NativePartition, canonicalTrials?: NativeCanonicalTrials): NativeGapTrial {
-  const widthCache = preparation.widthCache
+  fixedPartition?: 'plan' | NativePartition, canonicalTrials?: NativeCanonicalTrials, widthCache = preparation.widthCache): NativeGapTrial {
   let stageStarted = timings ? performance.now() : 0
   const record = (name: string) => {
     if (!timings) return
@@ -475,7 +474,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       let trial = canonicalTrials?.get(key)
       if (!trial) {
         trial = prepareNativeScoreAtGap(headerDocument,
-          { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition)
+          { ...supplied, minimumNoteGap: nativeStyle.noteGapCandidates[0]!, lineDensityTarget: undefined }, timings, preparation, measurement, partition, undefined, widthCache)
         if (retain) canonicalTrials?.set(key, trial)
       }
       return trial
@@ -503,6 +502,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         available: original.singlePageHeight!, headerRows: original.headerRows, budget: search.neighborBudget(options.width),
         instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
         lyricSpacing: lyrics ? scoreVerticalSpacing() : undefined,
+        fullEnding: search.fullEnding,
         sectionEnd: (end: number) => end === fragments.length || startsNativeSection(fragments[end]!, fragments[end - 1]),
         gap: scoreVerticalSpacing().minimum,
         row(start: number, end: number) {
@@ -529,12 +529,16 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const horizontal = search.horizontal(ends)
       const tierCost = horizontal.spacingCost + horizontal.overflowCost
       const tierTotalCost = tierCost + scoreNumberedFontCost(options.width)
+      const floor = singlePage ? undefined : canonical?.fixedPageFloor ?? original.pageProofFor!(ends, tierTotalCost)
       const fixedPageFloor: NativeGapTrial['fixedPageFloor'] = singlePage
         ? (ceiling, cost) => {
           if (ceiling === undefined) return 1
           return proof!.fits(ends, tierTotalCost, cost) ? 1 : Infinity
         }
-        : canonical?.fixedPageFloor ?? original.pageProofFor!(ends, tierTotalCost)
+        : (ceiling, cost) => {
+          if (ceiling === 1 && plans.length > originalCount && proof && !proof.fits(ends, tierTotalCost, cost)) return Infinity
+          return floor!(ceiling, cost)
+        }
       return { singlePage, get partition() { return rows() }, get pageFloor() { return resolve().pageFloor },
         fixedPageFloor,
         score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost,
@@ -837,7 +841,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // The deferred path must not charge another trial's work to this one.
   stageStarted = timings ? performance.now() : 0
   // Numeric trials only need the placed blocks. A complete interval and
-  // exact frame identify rows with no external relation or volta dependency.
+  // exact frame identify rows with no external relation dependency. Volta spans
+  // follow the fixed fragment sequence and align only within their own row.
   // The final render always owns and positions a fresh projection.
   const independent = measurement && rowCache?.unifiedSpacing ? rowCache.independent ??= new Map<string, ScorePageBlock>() : undefined
   const keys = independent && systems.map(system => nativeRowIdentity(system.measures) + '@' + system.targetWidth)
@@ -1008,7 +1013,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   // Endings share measured geometry across wrapping and pagination.
   const voltasStarted = timings ? performance.now() : 0
-  placeNativeVoltas(systems, relationBounds, measurer, options.width, new Set(activeSystems))
+  if (activeSystems.some(system => system.volta)) placeNativeVoltas(systems, relationBounds, measurer, options.width, new Set(activeSystems))
   recordPart('voltasMs', voltasStarted)
   // Place chord names before local descriptions and section headings.
   for (const system of activeSystems) {
@@ -1048,7 +1053,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const block = blocks[headers.length + index] = rowBlockFor(system)
       // Open arcs and parentheses use only local endpoints and row edges.
       // Hairpins and tuplets can depend on other rows' actual coordinates.
-      if ((recordRow || independent) && !system.volta && system.relations.every(relation =>
+      if ((recordRow || independent) && system.relations.every(relation =>
         relation.kind === 'slur' || relation.kind === 'tie' || relation.kind === 'inst' ||
         systemOf.get(relation.first) === index && systemOf.get(relation.last) === index)) {
         if (independent && keys) independent.set(keys[index]!, block)

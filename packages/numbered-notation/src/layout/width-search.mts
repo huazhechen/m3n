@@ -96,7 +96,11 @@ export function chooseBestWidth(candidates: WidthCandidate[], pageCostWeight = 1
 }
 
 /** Cover every interval of the selected grid unless an exact bound proves it cannot win. */
-export async function probeWidthCandidates(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+export function probeWidthCandidates(measure: MeasureWidth, options: WidthSearchOptions = {}): Promise<WidthSearchResult> {
+  return searchWidths(measure, options)
+}
+
+async function searchWidths(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions, pilotRows = 0): Promise<WidthSearchResult> {
   if (!Number.isFinite(pageCostWeight) || pageCostWeight < 0) throw new Error('Invalid score page cost weight')
   if (fontCostRange && (!Number.isFinite(fontCostRange.minimum) || !Number.isFinite(fontCostRange.maximum) || fontCostRange.maximum <= fontCostRange.minimum))
     throw new Error('Invalid score font cost range')
@@ -145,11 +149,16 @@ export async function probeWidthCandidates(measure: MeasureWidth, { verify, sign
     ? [...grid.coarse.filter((_, index) => index % 2 === 0), ...grid.coarse.filter((_, index) => index % 2 === 1)]
     : grid.coarse
   if (prune && !verify && widthRange && suppliedPolicy === exactScoreWidthPolicy) {
-    // Find a one-page incumbent early, but retain the original complete grid.
-    await consider(grid.minimum)
-    const earlyMaximum = grid.maximum !== grid.minimum && chooseBestWidth(candidates, pageCostWeight)?.pageCount !== 1
+    // A long minimum-width plan often needs another page. Try the middle
+    // reading width first to establish a useful paper and horizontal budget.
+    // The pilot remains eligible, including narrower-width ties.
+    const first = pilotRows >= 12
+      ? grid.minimum + Math.round((Math.max(grid.minimum, Math.min(grid.maximum, config.middle)) - grid.minimum) / grid.step) * grid.step
+      : grid.minimum
+    await consider(first)
+    const earlyMaximum = grid.maximum !== first && chooseBestWidth(candidates, pageCostWeight)?.pageCount !== 1
     if (earlyMaximum) await consider(grid.maximum)
-    for (const width of coarseOrder) if (width !== grid.minimum && (!earlyMaximum || width !== grid.maximum)) await consider(width)
+    for (const width of coarseOrder) if (width !== first && (!earlyMaximum || width !== grid.maximum)) await consider(width)
   } else for (const width of coarseOrder) await consider(width)
   // A break can improve abruptly in any interval, including when every coarse
   // candidate failed. Always cover the entire grid for both notations.
@@ -216,8 +225,8 @@ async function probePreparedWidths(prepare: PrepareWidthCandidate, { signal, can
       // Long plans amortize global preparation. Short plans keep the usual
       // eager order and reuse the minimum-width plan already prepared here.
       if (width === grid.minimum && plan.rowCount !== undefined && plan.rowCount <= 32) {
-        const result = await probeWidthCandidates((candidateWidth, policy) => candidateWidth === grid.minimum
-          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, fontCostRange, onBest, widthRange })
+        const result = await searchWidths((candidateWidth, policy) => candidateWidth === grid.minimum
+          ? plan.complete(policy) : measure(candidateWidth, policy), { signal, prune: true, candidatePolicy: exactScoreWidthPolicy, pageCostWeight, fontCostRange, onBest, widthRange }, plan.rowCount)
         return { ...result, searchStats: { ...result.searchStats, preparedWidths: 1, refinedWidths: 0, preparationPilotRows: 32 } }
       }
       try {

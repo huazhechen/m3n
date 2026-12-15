@@ -180,6 +180,19 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     return row
   }
   return {
+    // A nonempty prefix whose clamped mean reaches the full row gap
+    // takes fitEnding's full-width branch before inherited stretch matters.
+    fullEnding(ends: readonly number[], first: number, index: number) {
+      if (first === index) return true
+      const gap = rowAt(ends[index - 1]!, ends[index]!).gap
+      if (gap === undefined || gap > comfort.maximum) return false
+      let count = 0, sum = 0
+      for (let i = first; i < index; i++) {
+        const value = rowAt(ends[i - 1] ?? 0, ends[i]!).gap
+        if (value !== undefined) { sum += value; count++ }
+      }
+      return count > 0 && gap <= Math.max(comfort.minimum, Math.min(comfort.maximum, sum / count))
+    },
     // Even with zero horizontal and vertical loss the incumbent limits the
     // paper budget. Each page can omit at most one gap. Unit moves preserve
     // row count, so unreachable counts cannot contribute neighbors either.
