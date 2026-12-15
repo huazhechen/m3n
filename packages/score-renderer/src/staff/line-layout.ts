@@ -7,6 +7,12 @@ import { splitStaffMeasure, type StaffDocument, type StaffMeasure } from './staf
 import type { MeasureText } from './layout-svg.js'
 
 export { STAFF_SCALE }
+
+export function staffSectionLabelWidth(label: string, measureText: MeasureText): number {
+  const content = label.replace(/[\t\r\n]/g, '').trim()
+  return measureText(content, scoreLayoutConfig.staff.sectionLabel, true).width + scoreLayoutConfig.staff.sectionLabelInset
+}
+
 export type MeasuredStaffMeasure = { id: string; measure: StaffMeasure; body: number; reading: number; head: number; weight: number; inset: number; stretch?: readonly [ScoreStretch, ScoreStretch] }
 export type StaffLine = { visualDensityCost?: number; fullWidthVisualDensityCost?: number; fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; measures: MeasuredStaffMeasure[]; minimum: number; reading?: number; localReadingPenalty?: number; target: number; weight: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[] }
 type StaffMeasureDescription = { weight: number; beats: number; labelWidth: number }
@@ -85,7 +91,7 @@ export function createStaffMeasureMinimum(hasBass: boolean, measureText: Measure
 function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): StaffMeasureDescription {
   const label = measure.melody[0]?.event
   return {
-    labelWidth: label?.sectionLabel ? measureText(label.sectionLabel, scoreLayoutConfig.staff.annotation, true).width + scoreLayoutConfig.staff.sectionLabelInset : 0,
+    labelWidth: label?.sectionLabel ? staffSectionLabelWidth(label.sectionLabel, measureText) : 0,
     weight: Math.max(...[measure.melody, measure.bass].map(lane => lane.reduce((n, e) => n + Math.sqrt(e.beats), 0)), 1),
     beats: Math.max(...[measure.melody, measure.bass].map(lane => lane.reduce((n, e) => n + e.beats, 0))),
   }

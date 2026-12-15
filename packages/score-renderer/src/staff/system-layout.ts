@@ -17,7 +17,7 @@ import {
   type Ink,
   type XmlNode,
 } from './layout-svg.js'
-import { STAFF_SCALE } from './line-layout.js'
+import { STAFF_SCALE, staffSectionLabelWidth } from './line-layout.js'
 
 export type StaffSystem = { materializeInk?: () => void; node: XmlNode; pieces: Ink[]; spacingPieces: Ink[]; boundaryPieces?: Ink[]; edgePieces: Array<Ink & { gap: number }>; ink: Ink; core: Ink; section: boolean; staffSpacing: number; hasLyrics?: boolean; lyricLayers?: number; coreGapBefore?: number }
 const style = scoreLayoutConfig.staff
@@ -41,8 +41,15 @@ export function staffHeadingFrame(ink: Ink): XmlNode {
     fill: 'none', stroke: '#000', 'stroke-width': String(style.frameStroke / STAFF_SCALE) })
 }
 export function staffInlineHeadingInset(label: XmlNode, geometry: SvgGeometry): number {
-  const content = textContent(label).replace(/[\t\r\n]/g, '').trim()
-  return (geometry.measure(content, style.sectionLabel, true).width + style.sectionLabelInset) / STAFF_SCALE
+  return staffSectionLabelWidth(textContent(label), geometry.measure) / STAFF_SCALE
+}
+
+// The whole stave moves right after placement. Keep text inside its remaining
+// width, including a margin for differences between measured and painted glyphs.
+export function staffAttachmentShift(attachment: XmlNode, ink: Ink, available: number): number {
+  const text = hasClass(attachment, 'dir') || hasClass(attachment, 'harm') || hasClass(attachment, 'tempo')
+  const right = available - (text ? style.contentEdgeInset / STAFF_SCALE : 0)
+  return Math.min(Math.max(0, -ink.left), right - ink.right)
 }
 /** Resolve rhythm labels before enclosing slurs consume their geometry.
  * Re-running during attachment layout is idempotent: outer slurs never push
@@ -123,12 +130,17 @@ export function arrangeStaffSystem(
   geometry.compileStatic(node, n => isDecoration(n) || hasClass(n, 'verse'), [...decorations, 'verse'])
   const scale = STAFF_SCALE,
     gap = attachmentGap / scale
+  const measures = nodes(node).filter((n) => hasClass(n, 'measure'))
+  const hasStandaloneHeading = sectionHeadings.has(measures[0]?.attributes.id ?? '')
+  const inlineHeading = hasStandaloneHeading ? undefined : byClass('reh')[0]
+  const inset = inlineHeading ? staffInlineHeadingInset(inlineHeading, geometry) : 0
+  const available = width / scale - inset
   for (const label of byClass('reh'))
     for (const text of findAll(label, (n) => n.tagName === 'text' || n.tagName === 'tspan'))
       text.attributes['font-size'] = String(style.sectionLabel / scale)
   for (const attachment of [...new Set(['reh', 'dir', 'harm'].flatMap(byClass))]) {
     const ink = geometry.ink(attachment)
-    if (ink.right - ink.left <= (width - style.attachmentWrapInset) / scale) continue
+    if (ink.right - ink.left <= available - style.attachmentWrapInset / scale) continue
     const text = findAll(attachment, (n) => n.tagName === 'text')[0]
     if (!text) continue
     const size = Math.max(
@@ -141,7 +153,7 @@ export function arrangeStaffSystem(
         w: geometry.measure(value, style.fontSize, bold).width,
       }),
     }
-    const lines = numberedHeadingLines(textContent(attachment), (width - style.attachmentWrapInset) / scale, size, measurer, bold ? scoreLayoutConfig.fonts.boldWeight : scoreLayoutConfig.fonts.regularWeight)
+    const lines = numberedHeadingLines(textContent(attachment), available - style.attachmentWrapInset / scale, size, measurer, bold ? scoreLayoutConfig.fonts.boldWeight : scoreLayoutConfig.fonts.regularWeight)
     const x = Number(text.attributes.x ?? 0),
       y = Number(text.attributes.y ?? 0)
     attachment.children = lines.map((line, i) =>
@@ -169,7 +181,6 @@ export function arrangeStaffSystem(
   for (const verse of verses) if (!textContent(verse).replace(/[\s\u200B\u2800]/g, '')) verse.children = []
   // Pack actual lyric ink for each staff independently, with no phantom row
   // for trailing placeholders. The engine's music and bass staves stay intact.
-  const measures = nodes(node).filter((n) => hasClass(n, 'measure'))
   for (const measure of byClass('mNum').length ? measures : []) {
     if (measure !== measures.at(-1)) {
       const removeNumbers = (parent: XmlNode) => {
@@ -297,8 +308,6 @@ export function arrangeStaffSystem(
   // markings. Text is moved only when its actual horizontal span collides.
   const isStandaloneHeading = (attachment: XmlNode) =>
     hasClass(attachment, 'reh') && sectionHeadings.has(measures[0]?.attributes.id ?? '')
-  const hasStandaloneHeading = sectionHeadings.has(measures[0]?.attributes.id ?? '')
-  const inlineHeading = hasStandaloneHeading ? undefined : byClass('reh')[0]
   const isHeadingTempo = (attachment: XmlNode) => hasStandaloneHeading && hasClass(attachment, 'tempo')
   const placementOrder = (attachment: XmlNode) =>
     isHeadingTempo(attachment) ? 4 : isStandaloneHeading(attachment) ? 3 :
@@ -337,8 +346,7 @@ export function arrangeStaffSystem(
     // This framed label is moved beside the stave after attachment placement.
     // Its temporary position above the music must not lift tempo or directions.
     if (attachment === inlineHeading) continue
-    let dx = Math.max(0, -ink.left)
-    if (ink.right + dx > width / scale) dx -= ink.right + dx - width / scale
+    const dx = staffAttachmentShift(attachment, ink, available)
     let dy = 0
     const below = hasClass(attachment, 'dynam') || isHairpin(attachment) || attachment.attributes['data-m3n-below'] === 'true'
     const standalone = isStandaloneHeading(attachment)
@@ -410,7 +418,6 @@ export function arrangeStaffSystem(
   if (inlineHeading) {
     const label = inlineHeading,
       ink = geometry.ink(label)
-    const inset = staffInlineHeadingInset(label, geometry)
     const staff = measures[0] && nodes(measures[0]).find((n) => hasClass(n, 'staff'))
     const lines = staff ? nodes(staff).filter((n) => hasClass(n, 'staff-line')) : []
     const center = lines.length

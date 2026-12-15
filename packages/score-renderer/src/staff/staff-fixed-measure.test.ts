@@ -32,7 +32,8 @@ describe('fixed staff measure preparation', () => {
     const threshold = minimum.describe!(document.measures[0]!).labelWidth * 2
     const graph = (width: number, candidatesOnly = false, spacing = .25) => prepareStaffLineGraph(document, width, false, measure, spacing, minimum, document.measures, { candidatesOnly })
     const wide = graph(threshold + 1).measured[0]!, narrow = graph(threshold - 1).measured[0]!
-    expect(wide.inset).toBeGreaterThan(0)
+    const style = scoreLayoutConfig.staff
+    expect(wide.inset * STAFF_SCALE).toBeCloseTo(measure(event.sectionLabel, style.sectionLabel, true).width + style.sectionLabelInset)
     expect(narrow.inset).toBe(0)
     expect(graph(threshold).measured[0]).toBe(wide)
     expect(graph(threshold - 2).measured[0]).toBe(narrow)

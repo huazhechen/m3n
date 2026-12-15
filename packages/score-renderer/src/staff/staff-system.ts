@@ -12,7 +12,7 @@ import { displayedTempo, engravedScoreIntervals, engravedScoreTies } from '@m3n/
 import { createStaffPreparation, createStaffMeasure, borrowStaffMeasure, drawStaffMeasure, drawStaffTie, STAFF_SCALE, type StaffMeasureLayout, type StaffPreparation, type StaffNoteAnchor } from './staff-engine.js'
 import { staffArcEntrySpan, staffMusicSize, staffGlyph, staffGlyphMetrics, staffNavigationGlyph } from './staff-music-font.js'
 import type { StaffDocument, StaffEvent } from './staff-document.js'
-import { staffLineExtras, staffMeasureTarget, type StaffLine } from './line-layout.js'
+import { staffLineExtras, staffMeasureTarget, staffSectionLabelWidth, type StaffLine } from './line-layout.js'
 import { staffLyricDrawing, staffVerseAttributes } from './staff-lyric-drawing.js'
 import { arrangeStaffSystem, placeStaffTuplets } from './system-layout.js'
 import { element, nodes, findAll, readXml, hasClass, SvgGeometry, translate, type XmlNode, type Ink, type MeasureText } from './layout-svg.js'
@@ -91,9 +91,8 @@ export function prepareStaffSystems(document: StaffDocument, lines: StaffLine[],
 
 function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale: number,
   preparation: StaffPreparation, selectedLine: number|undefined, endpointLine: ((id: string) => number | undefined)|undefined, numericOnly: boolean, deferPieces: boolean, lowerOnly: boolean) {
-  const scale = STAFF_SCALE, rawWidth = width / scale, attachmentGap = preparation.attachmentGap
+  const scale = STAFF_SCALE, attachmentGap = preparation.attachmentGap
   const text = staffSystemText
-  const wrap = (value: string, x: number, y: number, cls: string, bold = false) => staffSystemWrappedText(value,x,y,cls,rawWidth,measureText,bold)
   let plans = preparation && relationPlans.get(preparation)
   if (preparation && !plans) { plans = new WeakMap(); relationPlans.set(preparation, plans) }
   let relations = plans?.get(document)
@@ -119,6 +118,8 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
   return lines.map((line, lineIndex) => ({ line, lineIndex }))
     .filter(({ lineIndex }) => selectedLine === undefined || lineIndex === selectedLine)
     .map(({ line, lineIndex }) => {
+    const rawWidth = width / scale - (line.measures[0]?.inset ?? 0)
+    const wrap = (value: string, x: number, y: number, cls: string, bold = false) => staffSystemWrappedText(value,x,y,cls,rawWidth,measureText,bold)
     let bassY = engine.initialBassY
     for (let pass = 0; pass < 8; pass++) {
       const addTempo = (qpm: number, meterCount: number, meterUnit: number, tempoX: number, parent: XmlNode, direction?: string) => {
@@ -293,7 +294,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       }
       const headings = new Set(line.measures.filter(m => {
         const e = m.measure.melody[0]?.event
-        return e?.sectionLabelBreakAfter || (e?.sectionLabel && measureText(e.sectionLabel, style.sectionLabel, true).width + style.sectionLabelInset > width / 2)
+        return e?.sectionLabelBreakAfter || (e?.sectionLabel && staffSectionLabelWidth(e.sectionLabel, measureText) > width / 2)
       }).map(m => m.id))
       // A fixed plan normally consumes these borrowed anchors before their
       // next placement. Standalone callers may interleave other plans; a

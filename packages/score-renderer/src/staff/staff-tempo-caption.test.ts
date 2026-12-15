@@ -20,6 +20,17 @@ function engrave(source: string, tempoScale = 1) {
 }
 
 describe('staff tempo captions', () => {
+  it.each(['', '===Opening\n'])('fits a right-edge expression beside the stave heading %s', heading => {
+    const { systems, measure } = engrave(`{4/4}\n${heading}N: 1 2 3 4 | 5 6 7 {expression="sempre molto cantabile"}1e |||`)
+    const node = systems[0]!.node, geometry = new SvgGeometry(node, measure)
+    const direction = findAll(node, n => hasClass(n, 'dir'))[0]!
+    const label = findAll(node, n => hasClass(n, 'reh'))[0]
+    const style = scoreLayoutConfig.staff
+    const inset = label ? measure(textContent(label), style.sectionLabel, true).width + style.sectionLabelInset : 0
+    expect(geometry.ink(direction).right * STAFF_SCALE + inset).toBeLessThanOrEqual(528 - style.contentEdgeInset + 1e-7)
+    expect(systems[0]!.ink.right).toBeLessThanOrEqual(528)
+  })
+
   it('keeps an instruction below its section heading and above its own music', () => {
     const source = "{4/4}{60qpm}\n===Practice{br}\nN: {text=\"Switch breath\"}1 2 3 4 |\n===Other\nN: 5 6 7 1e |||"
     const { document, systems, measure } = engrave(source)

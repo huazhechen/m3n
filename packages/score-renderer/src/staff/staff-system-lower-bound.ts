@@ -1,5 +1,5 @@
 import { scoreInkChannel, scoreLayoutConfig, type ScorePageBlock } from '@m3n/numbered-notation/layout'
-import { staffDecorationClasses, staffAttachmentGap, staffHeadingFrame, staffInlineHeadingInset } from './system-layout.js'
+import { staffDecorationClasses, staffAttachmentShift, staffAttachmentGap, staffHeadingFrame, staffInlineHeadingInset } from './system-layout.js'
 import { STAFF_SCALE } from './line-layout.js'
 import { SvgGeometry, findAll, hasClass, nodes, moveInk, overlapsX, union, textContent, inkBottomAlongX, type Ink, type MeasureText, type XmlNode } from './layout-svg.js'
 
@@ -96,11 +96,11 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
       }
     }
   }
+  const available = width / scale - inset
   for (const attachment of attachments) {
     const ink = geometry.ink(attachment)
-    if (ink.right <= ink.left || ink.bottom <= ink.top || ink.right - ink.left > (width - style.attachmentWrapInset) / scale) continue
-    let dx = Math.max(0, -ink.left)
-    if (ink.right + dx > width / scale) dx -= ink.right + dx - width / scale
+    if (ink.right <= ink.left || ink.bottom <= ink.top || ink.right - ink.left > available - style.attachmentWrapInset / scale) continue
+    const dx = staffAttachmentShift(attachment, ink, available)
     const below = hasClass(attachment, 'dynam') || attachment.attributes['data-m3n-below'] === 'true'
     const gap = staffAttachmentGap(attachment, attachmentGap)
     // The exact attachment pass also clears clefs. Its one-sided anchored
@@ -133,14 +133,13 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
   // one-sided proof without completing curves or the attachment pipeline.
   if (sectionHeadings.has(firstMeasure?.attributes.id ?? '')) for (const heading of byClass('reh')) {
     const ink = geometry.ink(heading)
-    if (ink.right - ink.left > (width - style.attachmentWrapInset) / scale
+    if (ink.right - ink.left > available - style.attachmentWrapInset / scale
       || findAll(heading, child => child.tagName === 'rect').length
       || findAll(heading, child => child.tagName === 'text' || child.tagName === 'tspan')
         .some(child => Number(child.attributes['font-size']) !== style.sectionLabel / scale)) continue
     const frame = staffHeadingFrame(ink)
     const pieces = new SvgGeometry(frame, measureText).pieces(frame), bounds = union(pieces)
-    let dx = Math.max(0, -bounds.left)
-    if (bounds.right + dx > width / scale) dx -= bounds.right + dx - width / scale
+    const dx = staffAttachmentShift(heading, bounds, available)
     const dy = headingTop - staffAttachmentGap(heading, attachmentGap) - bounds.bottom
     for (const piece of pieces) {
       const moved = moveInk(piece, dx, dy), bound = positioned(moved)
