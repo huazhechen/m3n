@@ -26,7 +26,7 @@ export async function prepareStaffView(score: ScoreDocument, settings: StaffSett
 } = {}) {
   if (options.prepared) return options.prepared
   const { prepareStaffScore, prepareStaffMeasurementTask } = await loadStaffResources()
-  const input = { ...settings, systemCjk: true }
+  const input = { systemCjk: true, ...settings }
   let task = options.task
   if (options.continuation) {
     task = await prepareStaffMeasurementTask(score, input, options.signal)

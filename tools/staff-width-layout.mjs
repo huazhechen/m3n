@@ -15,7 +15,7 @@ export async function search(source, { auditLayout = false, prune = !auditLayout
   const started = performance.now()
   const score = readScore(source)
   const reading = readingAuditPolicy(readerMode)
-  const settings = { systemCjk: true, neighboringRows, ...(reading ? { spacingTiers: reading.spacingTiers.staff } : {}) }
+  const settings = { systemCjk: false, neighboringRows, ...(reading ? { spacingTiers: reading.spacingTiers.staff } : {}) }
   const task = await prepareStaffMeasurementTask(score, settings)
   const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)
@@ -27,11 +27,11 @@ export async function search(source, { auditLayout = false, prune = !auditLayout
 }
 
 export async function measure(source, width, verify = false, settings = {}) {
-  return measureStaffWidth(readScore(source), width, { systemCjk: true, ...settings }, undefined, { auditLayout: verify })
+  return measureStaffWidth(readScore(source), width, { systemCjk: false, ...settings }, undefined, { auditLayout: verify })
 }
 
 export async function preview(source,width,settings = {}) {
- const render=await prepareStaffScore(readScore(source),{systemCjk:true,...settings,width})
+ const render=await prepareStaffScore(readScore(source),{systemCjk:false,...settings,width})
  const host=document.createElement('main');document.body.replaceChildren(host)
  const pages=render(true);host.replaceChildren(...pages)
  pages.forEach(svg=>{svg.style.display='block';svg.style.marginBottom=`${scoreLayoutConfig.rendering.previewPageGap}px`})

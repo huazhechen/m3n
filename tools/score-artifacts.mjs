@@ -21,9 +21,9 @@ export function sourceFiles() {
 export function rendererInputs() {
   const inputs = ['packages/notation/src', 'packages/numbered-notation/src', 'packages/score-renderer/src/staff'].flatMap(filesBelow)
     .filter(file => /\.(ts|mts|mjs|json)$/.test(file) && !file.endsWith('.test.ts') && !file.endsWith('/font-resources.ts') && !file.endsWith('/font-assets/manifest.json'))
-  inputs.push('tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py')
+  inputs.push('tools/fonts/NotoSansCJKsc-Medium.otf', 'tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
-  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts')
+  inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts', 'src/lib/score-fonts.ts')
   return [...new Set(inputs)].sort()
 }
 
@@ -61,6 +61,12 @@ export function assertFullyStaged(files, cwd = root) {
   if (partial.length) throw new Error(`这些排版输入含未暂存改动，请先完整暂存再提交：\n${partial.join('\n')}`)
 }
 
+function stageArtifacts() {
+  execFileSync('git', ['add', '--', 'config/score-artifacts.json', fontManifestFile,
+    'packages/score-renderer/src/staff/staff-glyphs.json', 'packages/numbered-notation/src/font-assets',
+    'packages/numbered-notation/src/display-font-data.ts'], { cwd: root, stdio: 'inherit' })
+}
+
 export async function prepareScoreArtifacts({ check = false, staged = false, force = false } = {}) {
   if (staged) assertFullyStaged([...sourceFiles(), ...rendererInputs()])
   const { previous, stale: outdated, deleted } = staleScores()
@@ -68,7 +74,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   if (check) {
     assert(!stale.length && !deleted.length, `乐谱生成结果过期，请运行 npm run prepare:scores：\n${[...stale, ...deleted].join('\n')}`)
     await validateScoreFonts()
-    console.log('Shared TTFs match every score.')
+    console.log('Shared fonts match every score.')
     return
   }
   if (!stale.length && !deleted.length) {
@@ -77,17 +83,18 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
       // Regenerate the record too, even when only an auxiliary asset is stale.
       return prepareScoreArtifacts({ staged, force: true })
     }
-    if (staged) execFileSync('git', ['add', '--', 'packages/numbered-notation/src/font-assets', 'packages/numbered-notation/src/display-font-data.ts'], { cwd: root })
+    if (staged) stageArtifacts()
     console.log('Score artifacts are current.'); return
   }
-  if (staged) assertFullyStaged(stale)
+  if (staged) assertFullyStaged([...stale, ...deleted])
   const interpreter = python()
   console.log(`Preparing shared fonts for ${stale.length} changed scores.`)
-  const snapshots = new Map(stale.map(file => [file, read(file).toString()]))
+  // Every score contributes to the shared character set, even a previously clean one.
+  const snapshots = sourceFiles().map(file => [file, hash(read(file))])
   execFileSync(interpreter, ['tools/prepare-score-fonts.py'], { cwd: root, stdio: 'inherit' })
   execFileSync(interpreter, ['tools/prepare-staff-glyphs.py'], { cwd: root, stdio: 'inherit' })
   // Reject score edits made while shared fonts were generated.
-  for (const [file, source] of snapshots) assert.equal(read(file).toString(), source, `乐谱在生成期间发生变化：${file}`)
+  assert.deepEqual(sourceFiles().map(file => [file, hash(read(file))]), snapshots, '乐谱在字体生成期间发生变化，请重新运行。')
   const preparedFingerprint = rendererFingerprint()
   const entries = { ...previous.entries }
   for (const file of deleted) delete entries[file]
@@ -98,7 +105,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   const output = JSON.stringify({ version: 1, staffGeneration: 'deferred', rendererSha256: preparedFingerprint, fontManifestSha256: hash(read(fontManifestFile)), entries }, null, 2) + '\n'
   writeFileSync(recordPath + '.tmp', output); renameSync(recordPath + '.tmp', recordPath)
   assert.equal(preparedFingerprint, rendererFingerprint(), 'Renderer changed while preparing score artifacts; rerun the command.')
-  if (staged) execFileSync('git', ['add', '--', ...stale, 'config/score-artifacts.json', 'packages/numbered-notation/src/font-assets', 'packages/numbered-notation/src/font-resources.ts', 'packages/numbered-notation/src/display-font-data.ts', 'packages/score-renderer/src/staff/staff-glyphs.json'], { cwd: root, stdio: 'inherit' })
+  if (staged) stageArtifacts()
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

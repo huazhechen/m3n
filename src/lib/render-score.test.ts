@@ -416,7 +416,7 @@ describe('numbered PNG notation', () => {
     prepareNumbered.mockReturnValue({ renderContinuous: continuous })
     const score = {} as ScoreDocument
     const pages = await renderScoreImage(score, { width: 600, paged: true, notationMode }, new AbortController().signal)
-    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: true, fixedDo: notationMode === 'fixed' }))
+    expect(prepareNumbered).toHaveBeenCalledExactlyOnceWith(score, expect.objectContaining({ width: 600, systemCjk: false, fixedDo: notationMode === 'fixed' }))
     expect(pages[0]?.dataset.page).toBe('continuous')
     expect(prepareFonts).toHaveBeenCalledWith()
     expect(prepareNumbered).toHaveBeenCalledOnce()

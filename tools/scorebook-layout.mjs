@@ -1,5 +1,6 @@
+import { prepareScoreFonts } from '../src/lib/score-fonts'
 import { parseM3NDocument } from '@m3n/notation'
-import { prepareNumberedNotationFonts, renderSharedNumberedNotationScores, NumberedTextMeasurementCache, NumberedLayoutTask } from '@m3n/numbered-notation'
+import { renderSharedNumberedNotationScores, NumberedTextMeasurementCache, NumberedLayoutTask } from '@m3n/numbered-notation'
 import { a4ImagePlacement } from '@m3n/score-renderer/view'
 import { attachScoreReading } from '../src/lib/score-reading-dom'
 import { renderScoreInto } from '../src/lib/render-score'
@@ -11,12 +12,12 @@ export async function prepare() {
   textMeasurementCache = new NumberedTextMeasurementCache()
   layoutTask = new NumberedLayoutTask()
   measurementSource = measurementDocument = measurementDescription = undefined
-  await prepareNumberedNotationFonts()
+  await prepareScoreFonts()
 }
 
 /** Finish font installation before any width is measured. */
 export async function prepareSources() {
-  await prepareNumberedNotationFonts()
+  await prepareScoreFonts()
   textMeasurementCache = new NumberedTextMeasurementCache()
   layoutTask = new NumberedLayoutTask()
   measurementSource = measurementDocument = measurementDescription = undefined
@@ -33,7 +34,7 @@ let textMeasurementCache, layoutTask
 async function prepareMeasurement(source) {
   if (source !== measurementSource) {
     const document = parseM3NDocument(source)
-    await prepareNumberedNotationFonts()
+    await prepareScoreFonts()
     measurementSource = source
     measurementDocument = document
     measurementDescription = describeAccessibleScore(document, { forDisplay: true })
@@ -47,7 +48,7 @@ export async function measure(source, width, paged = true, coreGap, host = docum
   const parseFontsMs = performance.now() - started
   textMeasurementCache ??= new NumberedTextMeasurementCache()
   layoutTask ??= new NumberedLayoutTask()
-  const { candidate } = measureNumberedWidth(scoreDocument, width, { host, paged, auditLayout, settings: { systemCjk: true, coreGap, textMeasurementCache, layoutTask },
+  const { candidate } = measureNumberedWidth(scoreDocument, width, { host, paged, auditLayout, settings: { systemCjk: false, coreGap, textMeasurementCache, layoutTask },
     afterMount: host => attachScoreReading(host, measurementDescription) })
   candidate.timings.parseFontsMs = parseFontsMs
   candidate.timings.totalMs += parseFontsMs
@@ -62,8 +63,8 @@ export async function sharedA4Page(sources, width, host = document.querySelector
   if (sources.length < 2) throw new Error('A shared page needs at least two scores')
   const pxPerMm = 96 / 25.4, scale = 186 / width
   const documents = sources.map(source => parseM3NDocument(source))
-  await prepareNumberedNotationFonts()
-  const fitted = renderSharedNumberedNotationScores(documents, { systemCjk: true, width, pageMargin: 0, textMeasurementCache })
+  await prepareScoreFonts()
+  const fitted = renderSharedNumberedNotationScores(documents, { systemCjk: false, width, pageMargin: 0, textMeasurementCache })
   host.innerHTML = fitted.markup.join('')
   const pages = [...host.querySelectorAll(':scope > svg')]
   const safety = auditLayout ? inspectScorePages(pages) : { outside: [], overlaps: [] }

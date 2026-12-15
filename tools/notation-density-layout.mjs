@@ -1,7 +1,8 @@
+import { prepareScoreFonts } from '../src/lib/score-fonts'
 import { selectBestWidth } from '@m3n/numbered-notation/layout'
 import { createSvgInkMeasurer } from '@m3n/numbered-notation/audit'
 import { analyzeM3N, A4_CONTENT_WIDTH_MM } from '@m3n/notation'
-import { prepareNumberedNotationFonts, SCORE_NUMBER_FONT, SCORE_TEXT_FONT, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import { SCORE_NUMBER_FONT, SCORE_TEXT_FONT, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 import { prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
@@ -19,8 +20,8 @@ async function compareAtSize(source, width, auditLayout, includeSvg, profile, co
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
-  await prepareNumberedNotationFonts()
-  const settings = { coreGap, systemCjk: true }
+  await prepareScoreFonts()
+  const settings = { coreGap, systemCjk: false }
   const numbered = measureNumberedWidth(score, width, { auditLayout, settings })
   let render
   const staff = await measureStaffWidth(score, width, settings, undefined, { auditLayout, onPrepared(value) { render = value } })
@@ -98,8 +99,8 @@ function staffProfile(pages) {
 export async function preferredStaffWidth(source) {
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
-  await prepareNumberedNotationFonts()
-  const { best } = await selectBestWidth(width => measureStaffWidth(analysis.score, width, { systemCjk: true }))
+  await prepareScoreFonts()
+  const { best } = await selectBestWidth(width => measureStaffWidth(analysis.score, width, { systemCjk: false }))
   return best.width
 }
 
@@ -109,14 +110,14 @@ export async function optimalPages(source) {
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
-  await prepareNumberedNotationFonts()
-  const settings = { systemCjk: true, layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
+  await prepareScoreFonts()
+  const settings = { systemCjk: false, layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
   const numberedSearch = await selectBestWidth(width => measureNumberedWidth(score, width, { settings }).candidate)
   const numbered = measureNumberedWidth(score, numberedSearch.best.width, { settings, auditLayout: true })
-  const staffTask = await prepareStaffMeasurementTask(score, { systemCjk: true })
-  const staffSearch = await selectBestWidth(width => measureStaffWidth(score, width, { systemCjk: true }, undefined, { task: staffTask }))
+  const staffTask = await prepareStaffMeasurementTask(score, { systemCjk: false })
+  const staffSearch = await selectBestWidth(width => measureStaffWidth(score, width, { systemCjk: false }, undefined, { task: staffTask }))
   let staffPrepared
-  const staff = await measureStaffWidth(score, staffSearch.best.width, { systemCjk: true }, undefined,
+  const staff = await measureStaffWidth(score, staffSearch.best.width, { systemCjk: false }, undefined,
     { task: staffTask, auditLayout: true, onPrepared(value) { staffPrepared = value } })
   const summarize = (candidate, displayedEvents, search) => ({ width: candidate.width,
     pages: candidate.pageCount, rows: candidate.rows, displayedEvents,

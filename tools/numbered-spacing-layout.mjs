@@ -1,5 +1,6 @@
+import { prepareScoreFonts } from '../src/lib/score-fonts'
 import { analyzeM3N } from '@m3n/notation'
-import { prepareNumberedNotationFonts, NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
+import { NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
 import { selectBestWidth, exactScoreWidthPolicy, describeScoreWidthSearch } from '@m3n/numbered-notation/layout'
 import { readingAuditPolicy } from './lib/reading-audit-policy.mjs'
 import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
@@ -8,7 +9,7 @@ const textMeasurementCache = new NumberedTextMeasurementCache()
 
 /** Reuse installed display faces and measured glyphs across the batch. */
 export async function initialize() {
-  await prepareNumberedNotationFonts()
+  await prepareScoreFonts()
   textMeasurementCache.synchronizeFonts()
 }
 
@@ -17,9 +18,9 @@ export async function search(source, auditLayout = false, prune = !auditLayout, 
   const analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score
-  await prepareNumberedNotationFonts()
+  await prepareScoreFonts()
   const reading = readingAuditPolicy(readerMode)
-  const settings = { systemCjk: true, neighboringRows, layoutTask: new NumberedLayoutTask(),
+  const settings = { systemCjk: false, neighboringRows, layoutTask: new NumberedLayoutTask(),
     textMeasurementCache: reading ? new NumberedTextMeasurementCache() : textMeasurementCache,
     ...(reading ? { spacingTiers: reading.spacingTiers.numbered } : {}) }
   const searchStarted = performance.now()

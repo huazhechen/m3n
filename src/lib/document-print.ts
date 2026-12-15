@@ -1,3 +1,4 @@
+import { prepareScoreFonts } from './score-fonts'
 import { analyzeM3N } from '@m3n/notation'
 import { scoreDisplaySpacing } from '@m3n/numbered-notation/layout'
 import type { NotationMode } from './renderer-settings'
@@ -5,15 +6,15 @@ import type { NotationMode } from './renderer-settings'
 /** Native beforeprint is synchronous. Prepare engines and fonts in advance. */
 export async function prepareDocumentPrint(notationMode: NotationMode) {
   const layout = { naturalSpacing: true, paged: false }
-  const fonts = import('@m3n/numbered-notation/fonts').then(module => module.prepareNumberedNotationFonts())
+  const fonts = prepareScoreFonts()
   const renderer = notationMode === 'staff'
     ? import('@m3n/score-renderer/staff').then(module => (source: string, width: number) =>
       module.createStaffScore(analyzeM3N(source).score, {
-        width, ...layout, systemCjk: true, interactive: false, ...scoreDisplaySpacing('staff', false),
+        width, ...layout, systemCjk: false, interactive: false, ...scoreDisplaySpacing('staff', false),
       })(false))
     : import('@m3n/numbered-notation').then(module => (source: string, width: number) =>
       module.NumberedNotationScore.create(analyzeM3N(source).score).render({
-        width, ...layout, systemCjk: true, fixedDo: notationMode === 'fixed', ...scoreDisplaySpacing('numbered', false),
+        width, ...layout, systemCjk: false, fixedDo: notationMode === 'fixed', ...scoreDisplaySpacing('numbered', false),
       }).join(''))
   const [draw] = await Promise.all([renderer, fonts])
   return (source: string, width: number) => {

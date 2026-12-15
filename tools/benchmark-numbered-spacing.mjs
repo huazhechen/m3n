@@ -103,7 +103,7 @@ const openBrowser=async()=>{
   page = await browser.newPage(readerMatrix || readerMode !== 'generic'
     ? { viewport: { width: 744, height: 1133 }, deviceScaleFactor: 2 } : undefined)
   report.browser = { chromium: browser.version(), platform: process.platform, viewport: page.viewportSize(),
-    deviceScaleFactor: await page.evaluate(() => devicePixelRatio), systemCjk: true }
+    deviceScaleFactor: await page.evaluate(() => devicePixelRatio), systemCjk: false }
   if (process.argv.includes('--trace-widths')) page.on('console', message => console.log(message.text()))
   await page.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname

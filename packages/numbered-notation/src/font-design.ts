@@ -10,16 +10,17 @@ type DesignFace = { resource: ScoreFontResource; font: Font; family: string; cha
 const faces = new Map<string, DesignFace>()
 const pending = new Map<string, { data: Uint8Array; promise: Promise<void> }>()
 let revision = 0
+let missingText: TextMeasurer | undefined
 
-/** Parse the archived TTF designs for offline geometry. No raster or device metrics
- * enter line breaking; glyph shaping and exact curve bounds stay in font units. */
-export async function prepareFontDesigns(resources: readonly (ScoreFontResource & { data: Uint8Array })[]) {
+/** Shape text and measure exact curve bounds in font units. Only browser
+ * callers provide a fallback for text outside the published subset. */
+export async function prepareFontDesigns(resources: readonly (ScoreFontResource & { data: Uint8Array })[], fallback?: TextMeasurer) {
   await Promise.all(resources.map(resource => {
     const saved = pending.get(resource.file)
     if (saved?.data === resource.data) return saved.promise
     const promise = (async () => {
       const { default: fontkit } = await import('@pdf-lib/fontkit')
-      const family = resource.file === 'SystemCjk' ? SCORE_CJK_FONT
+      const family = resource.file === 'SystemCjk' || resource.file.startsWith('NotoSansSC-') ? SCORE_CJK_FONT
         : resource.file.startsWith('Barlow') ? SCORE_LATIN_FONT : SCORE_MUSIC_FONT
       const opened = fontkit.create(resource.data) as Font | { fonts: Font[] }
       const font = 'fonts' in opened ? opened.fonts[resource.fontIndex ?? 0] : opened
@@ -30,12 +31,12 @@ export async function prepareFontDesigns(resources: readonly (ScoreFontResource 
     pending.set(resource.file, { data: resource.data, promise })
     return promise
   }))
+  missingText = fallback
 }
 
 export const designTextStyle = { boldStrokeEm: .015, italicShear: Math.tan(Math.PI / 15) } as const
 
-/** Available after explicit archived font preparation. System-font
- * editor previews and injected test measurers retain their existing contract. */
+/** Available once all three shared designs are ready. */
 export function fontDesignMeasurer(cache?: NumberedTextMeasurementCache, timings?: Record<string, number>): TextMeasurer | undefined {
   if (![SCORE_LATIN_FONT, SCORE_MUSIC_FONT, SCORE_CJK_FONT].every(family => [...faces.values()].some(face => face.family === family))) return undefined
   return new FontDesignMeasurer(cache, timings)
@@ -76,9 +77,13 @@ class FontDesignMeasurer implements TextMeasurer {
         face = [...faces.values()].find(face => face.family === name && face.characters.has(char))
         if (face) break
       }
-      // Match the published three-font policy; never ask the OS for a fallback.
+      // Check the other published faces before falling back for local text.
       face ??= [...faces.values()].find(face => face.characters.has(char))
-      if (!face || !face.font.hasGlyphForCodePoint(char.codePointAt(0)!)) throw new Error(`乐谱设计字体缺少字符：${char}`)
+      if (!face || !face.font.hasGlyphForCodePoint(char.codePointAt(0)!)) {
+        // Keep shaping intact for mixed text by measuring the whole string.
+        if (missingText) return missingText.measureText(text, style)
+        throw new Error(`乐谱设计字体缺少字符：${char}`)
+      }
       const previous = runs.at(-1)
       if (previous?.face === face) previous.text += char
       else runs.push({ face, text: char })

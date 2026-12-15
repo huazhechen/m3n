@@ -7,8 +7,8 @@ test.describe('touch guide', () => {
   test('unified guide plays examples, keeps notation and resolves legacy reference links', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('m3n:playback-tone', 'synth'))
     await page.setViewportSize({ width: 320, height: 844 })
-    const archiveRequests: string[] = []
-    page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) archiveRequests.push(request.url()) })
+    const fontRequests: string[] = []
+    page.on('request', request => { if (/\.(woff2?|ttf|otf)(?:[?#]|$)/.test(request.url())) fontRequests.push(request.url()) })
     await page.goto('/editor/docs?doc=guide', { waitUntil: 'domcontentloaded' })
     await waitForMount(page, '.doc-toc-toggle')
     const toggle = page.getByRole('button', { name: '目录', exact: true })
@@ -83,6 +83,8 @@ test.describe('touch guide', () => {
     await toc.getByRole('button', { name: '规则细节', exact: true }).click()
     await expect(toc).toBeHidden()
     await expect(page.locator('h4#规则细节')).toBeVisible()
+    expect(fontRequests).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
+    fontRequests.length = 0
     await page.goto('/editor/docs?doc=manual#规则细节', { waitUntil: 'domcontentloaded' })
     await expect(page).not.toHaveURL(/doc=/)
     await expect(page.locator('h4#规则细节')).toBeVisible()
@@ -92,7 +94,7 @@ test.describe('touch guide', () => {
       const header = (await page.locator('.top-nav').boundingBox())!
       expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
     }).toPass()
-    expect(archiveRequests).toEqual([])
+    expect(fontRequests).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
   })
 
 })

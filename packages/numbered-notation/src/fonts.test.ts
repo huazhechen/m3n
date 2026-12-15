@@ -64,3 +64,29 @@ it('retries failed preparation and only marks successful fonts as ready', async 
   expect(onLoading).toHaveBeenCalledTimes(2)
   expect(load).toHaveBeenCalledTimes(3)
 })
+
+it('shares a single subset download and retries a failed response', async () => {
+  vi.resetModules()
+  const { prepareReadingFonts } = await import('./fonts.js')
+  const { prepareFontDesigns } = await import('./font-design.js')
+  const add = vi.fn()
+  const bytes = new Uint8Array([1, 2, 3])
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(bytes))
+  vi.stubGlobal('fetch', request)
+  vi.stubGlobal('document', { fonts: { add }, createElement: () => ({ getContext: () => null }) })
+  vi.stubGlobal('FontFace', class {
+    constructor(family: string, source: ArrayBuffer) { Object.assign(this, { family, source }) }
+    async load() { return this }
+  })
+  const load = () => prepareReadingFonts('/score/assets/subset.woff2')
+  await expect(load()).rejects.toThrow('503')
+  await Promise.all([load(), load()])
+  await load()
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(add).toHaveBeenCalledOnce()
+  const face = add.mock.calls[0]![0]
+  expect(face.family).toBe('Noto Sans SC')
+  expect(new Uint8Array(face.source)).toEqual(bytes)
+  expect(vi.mocked(prepareFontDesigns).mock.calls.at(-1)![0].at(-1)!.data.buffer).toBe(face.source)
+})

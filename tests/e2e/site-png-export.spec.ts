@@ -5,7 +5,7 @@ import { waitForEditor } from './editor-state'
 
 // Keep the native raster export late in the serial browser queue, so its
 // canvas allocations do not overlap initial module transforms and font proofs.
-test('mobile PNG keeps text pixels and system fonts in a continuous score', async ({ page }, info) => {
+test('mobile PNG keeps text pixels and shared fonts in a continuous score', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 390, height: 844 })
   const requests: string[] = []
@@ -39,5 +39,5 @@ test('mobile PNG keeps text pixels and system fonts in a continuous score', asyn
   expect(bytes.subarray(1, 4).toString()).toBe('PNG')
   await assertPngTextPixels(page, bytes, expectedText)
   await expect(page.locator('dialog[open]')).toHaveCount(0)
-  expect(requests.filter(url => /NotoSansSC|fontkit|score-fonts\.bin/.test(url))).toEqual([])
+  expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)/.test(url))).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
 })

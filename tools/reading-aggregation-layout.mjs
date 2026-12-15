@@ -10,7 +10,7 @@ export async function search(source, _audit, _prune, mode, notation) {
   const started = performance.now(), analysis = analyzeM3N(source)
   if (analysis.diagnostics.some(item => item.severity === 'error')) throw new Error('Invalid score source')
   const score = analysis.score, reading = scoreReadingLayout(mode === 'compact')
-  const settings = { systemCjk: true, spacingTiers: reading.spacingTiers[notation] }
+  const settings = { systemCjk: false, spacingTiers: reading.spacingTiers[notation] }
   const measure = await createReadingObjectiveMeasurer(score, notation, reading, { neighboringRows: false })
   const intervalCandidates = [], rowCandidates = [], trials = []
   const { minimum, maximum, step } = reading.widthRange

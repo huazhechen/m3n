@@ -1,3 +1,4 @@
+import { prepareScoreFonts } from './score-fonts'
 import { loadStaffResources, prepareStaffView } from './staff-view'
 import { DEFAULT_PREFERRED_WIDTH, assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { scoreLayoutYield } from './score-layout-yield'
@@ -131,7 +132,7 @@ function prepareNotationResources(staff: boolean) {
 
 export async function prepareScoreRendering(notationMode: NotationMode = 'movable') {
   await Promise.all([
-    import('@m3n/numbered-notation/fonts').then(fonts => fonts.prepareNumberedNotationFonts()),
+    prepareScoreFonts(),
     prepareNotationResources(notationMode === 'staff'),
   ])
 }
@@ -150,22 +151,21 @@ function prefetchAlternateNotation(notationMode: NotationMode | undefined) {
   })
 }
 
-/** PNG uses the reader's system fonts and current width, as one continuous score. */
+/** PNG uses the reader's shared fonts and current width, as one continuous score. */
 export async function renderScoreImage(scoreDocument: ScoreDocument, settings: ScoreDisplaySettings, signal: AbortSignal) {
   const spacing = displaySpacing(settings)
   scoreDocument = scoreDisplayDocument(scoreDocument, settings.showLyrics !== false)
   signal.throwIfAborted()
-  const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
-  await prepareNumberedNotationFonts()
+  await prepareScoreFonts()
   signal.throwIfAborted()
   if (settings.notationMode === 'staff') {
     const { prepareStaffScore } = await loadStaffResources()
-    const render = await prepareStaffScore(scoreDocument, { ...settings, ...spacing, systemCjk: true, interactive: false }, signal)
+    const render = await prepareStaffScore(scoreDocument, { ...settings, ...spacing, systemCjk: false, interactive: false }, signal)
     return withReadingLayout(settings, () => render(false))
   }
   const { PreparedNumberedNotationScore, NumberedNotationScore } = await import('@m3n/numbered-notation')
   signal.throwIfAborted()
-  const options = { ...settings, ...spacing, fixedDo: settings.notationMode === 'fixed', systemCjk: true, pageMargin: 0 }
+  const options = { ...settings, ...spacing, fixedDo: settings.notationMode === 'fixed', systemCjk: false, pageMargin: 0 }
   const markup = withReadingLayout(settings, () => settings.paged
     ? new PreparedNumberedNotationScore(scoreDocument, options).renderContinuous(spacing.coreGap)
     : NumberedNotationScore.create(scoreDocument).render({ ...options, paged: false }))
@@ -179,15 +179,14 @@ type ReaderPages = SVGSVGElement[] | string
 export async function renderScoreInto(target: HTMLElement, options: ScoreRenderInput) {
   const semantics = options.semantics ?? prepareScoreSemantics(options.scoreDocument)
   assertScoreSemantics(options.scoreDocument, semantics)
-  const input = { ...options, ...displaySpacing(options), semantics, systemCjk: true }
+  const input = { ...options, ...displaySpacing(options), semantics, systemCjk: false }
   const check = () => input.signal?.throwIfAborted()
   check()
   if (input.autoWidth) delete target.dataset.selectedWidth
   input.onPhase?.('loading-library')
   const fonts = async () => {
-    const { prepareNumberedNotationFonts } = await import('@m3n/numbered-notation/fonts')
     check()
-    await prepareNumberedNotationFonts(() => { check(); input.onPhase?.('loading-fonts') })
+    await prepareScoreFonts(() => { check(); input.onPhase?.('loading-fonts') })
   }
   const preferredWidth = input.width ?? DEFAULT_PREFERRED_WIDTH
   const autoWidth = input.autoWidth ?? false

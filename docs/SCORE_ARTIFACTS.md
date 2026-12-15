@@ -12,18 +12,23 @@ python3 -m venv .tmp/font-subset-env
 npm run prepare:scores
 ```
 
-依赖版本由 `tools/requirements-fonts.txt` 锁定。生成器依次使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python。网页与浏览器审计使用系统中文字体。离线字形轮廓审计从 Fontconfig 读取系统字体，也可用 `M3N_SYSTEM_CJK_FONT` 指定已安装字体文件，字体集合用 `M3N_SYSTEM_CJK_FONT_INDEX` 指定字面索引（默认 0）。
+依赖版本由 `tools/requirements-fonts.txt` 锁定。生成器依次使用 `M3N_FONT_PYTHON`、已有的 `.tmp/font-subset-env/bin/python` 或系统 Python。网页与浏览器分页审计使用内置字体。需要对照系统字体的离线工具从 Fontconfig 读取系统字体，也可用 `M3N_SYSTEM_CJK_FONT` 指定已安装字体文件，字体集合用 `M3N_SYSTEM_CJK_FONT_INDEX` 指定字面索引（默认 0）。
 
 生成器写入共享字体和摘要。生成完成后再校验或构建使用这些文件的产物。
 
 ## 提交的结果
 
-`packages/numbered-notation/src/font-assets/` 保存以下两份 TTF 和 `manifest.json`：
+`packages/numbered-notation/src/font-assets/` 保存以下共享字体和 `manifest.json`：
 
 | 文件 | 用途 |
 | --- | --- |
 | `BarlowSemiCondensed-Medium.ttf` | 共用西文和数字。 |
 | `Bravura.ttf` | 共用音乐字形。 |
+| `NotoSansSC-Medium.woff2` | 曲库、独立作品和示例共用的中文子集，独立加载。 |
+
+提交钩子使用仓库内的 `tools/fonts/NotoSansCJKsc-Medium.otf`（来源和许可见 `public/licenses/noto-sans/`）。生成器合并 `src/scores`、`src/works`、`src/examples` 下所有谱源、谱集标题和固定标签，排除西文及音乐字体已覆盖的字符。保留原始三次曲线，移除设备提示并展开 CFF 子程序。若内置谱源包含字体无法覆盖的字符，生成会报告缺字并停止。自编谱不参与子集生成。
+
+增删谱源时完整暂存输入，提交钩子会重新计算字符集并暂存字体、清单和摘要。可用 `node tools/verify-font-design-outlines.mjs` 对照 FontTools 与网页解析器的全部字形边界和进宽。
 
 字体清单记录生成器及输入字体的摘要，以及输出字符覆盖、长度和 SHA-256。西文及音乐字体同时保留同源 WOFF2，并生成 `display-font-data.ts`，供渲染库内嵌使用；归档 TTF 供设计度量和布局审计使用。生产构建校验内嵌字节与 WOFF2 一致。
 

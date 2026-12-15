@@ -26,7 +26,7 @@ try {
   await page.goto(origin)
   await page.addScriptTag({ url: origin + '/bundle.js' })
   await page.evaluate(() => m3n.initialize())
-  report.browser = { chromium: browser.version(), viewport: page.viewportSize(), deviceScaleFactor: 2, systemCjk: true }
+  report.browser = { chromium: browser.version(), viewport: page.viewportSize(), deviceScaleFactor: 2, systemCjk: false }
   const count = await page.evaluate(() => m3n.fixtureCount)
   for (let fixture = 0; fixture < count; fixture++) for (const notation of ['numbered', 'staff']) for (const compact of [false, true]) for (const width of [540, 640]) {
     const result = await page.evaluate(args => m3n.inspect(...args), [fixture, notation, compact, width])

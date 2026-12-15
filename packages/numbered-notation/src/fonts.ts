@@ -1,6 +1,8 @@
-import { SCORE_MUSIC_FONT, SCORE_LATIN_FONT } from './font-family.js'
+import { CanvasTextMeasurer } from './native-measure.js'
+import { prepareFontDesigns } from './font-design.js'
+import { SCORE_MUSIC_FONT, SCORE_LATIN_FONT, SCORE_CJK_FONT } from './font-family.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
-import { LATIN_FONTS, BRAVURA_FONTS } from './font-resources.js'
+import { LATIN_FONTS, BRAVURA_FONTS, CJK_FONT } from './font-resources.js'
 import { displayFontSources } from './display-font-data.js'
 
 type DisplayFontResource = { file: string; characters: string; weight?: number; style?: string }
@@ -36,7 +38,7 @@ function install(font: DisplayFontResource, family: string) {
   return promise
 }
 
-/** Prepare the shared Latin and musical faces before measuring system text. */
+/** Prepare the embedded Latin and musical faces for all renderers. */
 export async function prepareNumberedNotationFonts(onLoading?: () => void): Promise<void> {
   if (typeof document === 'undefined' || typeof FontFace === 'undefined') return
   if (!preparation) {
@@ -52,4 +54,33 @@ export async function prepareNumberedNotationFonts(onLoading?: () => void): Prom
   }
   if (!preparation.ready) onLoading?.()
   await preparation.promise
+}
+
+let readingFonts: { promise: Promise<void>; ready: boolean } | undefined
+
+/** Both FontFace and the design measurer consume the same downloaded bytes. */
+export async function prepareReadingFonts(url: string, onLoading?: () => void) {
+  if (!readingFonts) {
+    const entry = { promise: Promise.resolve(), ready: false }
+    entry.promise = (async () => {
+      const [response] = await Promise.all([fetch(url), import('@pdf-lib/fontkit')])
+      if (!response.ok) throw new Error(`中文字体加载失败 (${response.status})`)
+      const buffer = await response.arrayBuffer()
+      const face = new FontFace(SCORE_CJK_FONT, buffer, { weight: String(CJK_FONT.weight) })
+      const embedded = [...LATIN_FONTS, ...BRAVURA_FONTS].map(font => {
+        const binary = atob(displayFontSources[font.file]!.split(',')[1]!)
+        return { ...font, data: Uint8Array.from(binary, character => character.charCodeAt(0)) }
+      })
+      const context = document.createElement('canvas').getContext('2d')
+      await Promise.all([
+        face.load(),
+        prepareFontDesigns([...embedded, { ...CJK_FONT, data: new Uint8Array(buffer) }], context ? new CanvasTextMeasurer(context) : undefined),
+      ])
+      document.fonts.add(face)
+      entry.ready = true
+    })().catch(error => { readingFonts = undefined; throw error })
+    readingFonts = entry
+  }
+  if (!readingFonts.ready) onLoading?.()
+  await readingFonts.promise
 }

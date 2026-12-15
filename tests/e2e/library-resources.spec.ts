@@ -1,11 +1,11 @@
 import { waitForMount } from './page-ready'
 import { expect, test } from './fixtures'
 
-test('work display fetches its own source and uses browser fonts', async ({ page }) => {
+test('work display fetches its own source and uses the shared face with fallback for arbitrary text', async ({ page }) => {
   const requests: string[] = []
   const sources: string[] = []
   page.on('request', request => { if (request.url().endsWith('font-scope-work.m3n')) sources.push(request.url()) })
-  page.on('request', request => { if (/NotoSansSC|fontkit|score-fonts\.bin/.test(request.url())) requests.push(request.url()) })
+  page.on('request', request => { if (/\.(woff2?|ttf|otf)(?:[?#]|$)/.test(request.url())) requests.push(request.url()) })
   await page.route('**/works-catalog.json', route => route.fulfill({ json: [{
     slug: 'font-scope', title: '任意文字蝴蝶🦋', sourcePath: 'font-scope.m3n', sourceUrl: 'assets/font-scope-work.m3n', modifiedAt: 0,
   }] }))
@@ -20,7 +20,8 @@ test('work display fetches its own source and uses browser fonts', async ({ page
   await expect(page.locator('.top-nav').getByRole('button', { name: '更多', exact: true })).toHaveCount(0)
   await expect(page.locator('.top-nav').getByRole('button', { name: '导出 PNG', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0)
-  expect(requests).toEqual([])
+  await expect(page.locator('.score-paper svg').first()).toHaveAttribute('data-m3n-metrics', 'font-design')
+  expect(requests).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
   expect(sources).toHaveLength(1)
   await page.goto('/works/font-scope/edit', { waitUntil: 'domcontentloaded' })
   await expect(page).toHaveURL('/works/font-scope')
@@ -36,12 +37,12 @@ test('reader prepares rendering and embedded fonts before a slow source package 
   try {
     await page.goto('/catalog-probe', { waitUntil: 'domcontentloaded' })
     await expect.poll(() => page.evaluate(() =>
-      ['Barlow Semi Condensed', 'Bravura'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
+      ['Barlow Semi Condensed', 'Bravura', 'Noto Sans SC'].every(family => [...document.fonts].some(font => font.family.replace(/["']/g, '') === family && font.status === 'loaded')),
     ), { intervals: [20, 40, 80, 100] }).toBe(true)
     await expect.poll(() => requests.some(url => /width-measurement-.*\.js$/.test(url)), { intervals: [20, 40, 80, 100] }).toBe(true)
     expect(requests.some(url => /staff-score-.*\.js$/.test(url))).toBe(false)
     await expect(page.locator('.score-paper svg')).toHaveCount(0)
-    expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)|score-fonts\.bin|fontkit/.test(url))).toEqual([])
+    expect(requests.filter(url => /\.(woff2?|ttf|otf)(?:[?#]|$)/.test(url))).toEqual([expect.stringMatching(/NotoSansSC-Medium-.*\.woff2$/)])
   } finally { release() }
   await waitForMount(page, '.score-paper svg')
   await expect(page.locator('.score-paper svg').first()).toBeVisible()
