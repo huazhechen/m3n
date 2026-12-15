@@ -29,7 +29,7 @@
       "sourceSha256": "02e38e1fdd70b4c8316f7bca1c8eefec4e4c8d022599478bc8d217ea3b4efa2d"
     },
     "src/scores/bai_hua_lin_01.m3n": {
-      "sourceSha256": "4a1f35c6c31e609a42225be6e20630a744abdb206f21dc957b5f51132d476dea"
+      "sourceSha256": "3e3f1fde201bed25c2dc13448160a44fdc7aa747414f3a06cfe98dd147a60781"
     },
     "src/scores/ban_yin_jie_kou_qin_ji_ben_gong_01.m3n": {
       "sourceSha256": "a2174a0f6f7d2a4fd4bee22610a243ca9ee5f7115fc249987365f13e17b26b99"
@@ -89,7 +89,7 @@
       "sourceSha256": "fabf4bb388c9b5f851598a5aa056e5e486a327d6e6e6a6bf68fd325e3d156773"
     },
     "src/scores/hong_mei_hua_er_kai_01.m3n": {
-      "sourceSha256": "b5318f2167cc1ada928bc4a707e0d4ff27b188fac0f88c6eb39451d0922ae97b"
+      "sourceSha256": "c6891457a96d44ed988e888cad03978f3ed8135b50badbc8b86a8e1765ad49b9"
     },
     "src/scores/hou_lai_01.m3n": {
       "sourceSha256": "1bd0aced41079a4922ba3d25b2385d7d79cd906f78d74ef77a1fbae357060c78"
@@ -122,7 +122,7 @@
       "sourceSha256": "10beba0c1c410e39d36ddffd6f22c53a55e00849dd161eb32541d1feae32fac5"
     },
     "src/scores/man_bu_ren_sheng_lu_01.m3n": {
-      "sourceSha256": "3966744ce5bb694724a789bdc667ff2d32df4f4c16df004bf86f833f02526fc1"
+      "sourceSha256": "92c748c6314a426ea40bfc1979bf6a593836b873c3da049671157bec1844a658"
     },
     "src/scores/man_man_xi_huan_ni_01.m3n": {
       "sourceSha256": "bcfdacde811fe35ab3f33debcaa8646ee007860073b10494a2420c61d455d554"
@@ -140,7 +140,7 @@
       "sourceSha256": "e57095d3f5014fe8a09f35cffebde62a701f19e22af89a9cf4c247fdd39685eb"
     },
     "src/scores/mo_si_ke_jiao_wai_de_wan_shang_01.m3n": {
-      "sourceSha256": "3ce20d5e38a03b91604ab82132c1e0685084cae1423145ecbde08e1a479850bd"
+      "sourceSha256": "df06b75d9a2decca4416943fbc187fae82b56c8c58713c415634fa4fd1af1b5d"
     },
     "src/scores/moon_river_01.m3n": {
       "sourceSha256": "99d5933eb04e31917804a10b4d494f585a41decdbe6692ab78b4f2e90f38657f"
@@ -203,7 +203,7 @@
       "sourceSha256": "e831e584a94d4e5b6ada218425f75cd50186bdd806c817d61626e23140dc08d8"
     },
     "src/scores/sound_of_silence_01.m3n": {
-      "sourceSha256": "1096c3d17dad2811597ed23886315663d4ace3356af9f449d58e84fd0823d319"
+      "sourceSha256": "8d914530a04e58af9fbf5b0de379a5c03917184de6d0bd27ea5c5d93be193713"
     },
     "src/scores/su_shan_na_01.m3n": {
       "sourceSha256": "d08f25168648205869b305cfe95efa2efc4158b9295b2b8348ba37881be6eb83"
@@ -221,7 +221,7 @@
       "sourceSha256": "62c00f16a776ab5db0c6cfc989727d87098d8f443c575ff628b9648ed2dbee0d"
     },
     "src/scores/tong_hua_zhen_01.m3n": {
-      "sourceSha256": "769373336495a3e28e768267968949701064dd68e714de1cf6e603b319ab6652"
+      "sourceSha256": "0f27a895d326818efbc49c3b4d2dab331c1e9cbac5467112c7879523316c7020"
     },
     "src/scores/tong_zhuo_de_ni_01.m3n": {
       "sourceSha256": "5599c85e66541f2bae52e8b516b1a52c04a9260c8b83b6b7da5bc6f3ea9adf8b"
@@ -245,7 +245,7 @@
       "sourceSha256": "f899fd75156a21d6968f9346bed59bdffc0ea815ee699afae9b3a999b7545354"
     },
     "src/scores/wo_he_wo_de_zu_guo_01.m3n": {
-      "sourceSha256": "d5df50e7cf7556f6334ff01cf5be3056cab8bb0f0efbba07e261e219d541ae63"
+      "sourceSha256": "6f9b24e4f24d7d9086b416dc8d4f7a952c350d9ec4c9cdf7add804846006fb2d"
     },
     "src/scores/wo_niu_yu_huang_li_niao_01.m3n": {
       "sourceSha256": "f51b5e76a8913250e10ca1c964c023a52db1a171a025c1bd7416da4579c899f3"
@@ -296,7 +296,7 @@
       "sourceSha256": "97b9a4ac849de96860cf851bdeec4ec6cfb779ff485a5c95b8566699a4a378f4"
     },
     "src/scores/yue_ding_01.m3n": {
-      "sourceSha256": "b8c64b22e72ba17803e8adffa7f727d8145959b7be8e74e57dab39a97bc32bfe"
+      "sourceSha256": "4db87312c29695a46159f1123db5141d91babc75dca1369805e3196a211dcd08"
     },
     "src/scores/yue_liang_dai_biao_wo_de_xin_01.m3n": {
       "sourceSha256": "bf8956d6f1b744be851a779edeaf0bb86b559521e0104c5b81484e7399311130"
@@ -317,7 +317,7 @@
       "sourceSha256": "2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4"
     },
     "src/scores/si_le_dou_yao_ai_01.m3n": {
-      "sourceSha256": "02facb3aa11477fd99a645fab2050e850f3a5c2059c3f6d3f669e11c12111a33"
+      "sourceSha256": "981ca276d498dd8730162697ce598c98f68d6ec742ee06f11504c793c84d9c4d"
     },
     "src/scores/ni_shi_wo_xin_ai_de_gu_niang_01.m3n": {
       "sourceSha256": "8aa8f17f71b0b9d9655f93f2cb44b8f69ad136c34a207a04737769209a72cfeb"
@@ -440,7 +440,7 @@
       "sourceSha256": "e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49"
     },
     "src/scores/hua_zhuang_wu_hui_01.m3n": {
-      "sourceSha256": "82b58d5ac064d5568705d1bae05cbfc053e35d1e4ca59fee574b73b143f167b1"
+      "sourceSha256": "7360cc5f37ff6b8cd1aa344dd1dd759fe5e33fd6adb3c803184b8d4f6d661334"
     },
     "src/scores/xiong_ya_li_wu_qu_di_wu_hao_01.m3n": {
       "sourceSha256": "9caf47a9f9b717dc2eff75ecb9f874f51887fb45dcd1b386c722c824a4486573"
