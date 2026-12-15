@@ -102,7 +102,7 @@ it('accepts a second page only in comfortable mode at the page-cost boundary', (
   for (const compact of [false, true]) {
     const policy = scoreReadingLayout(compact)
     const layout = withScoreWidthCandidatePolicy(policy, () => layoutNativeScore(document,
-      { ...options, width: 432, spacingTiers: policy.spacingTiers.numbered }))
+      { ...options, width: 424, spacingTiers: policy.spacingTiers.numbered }))
     expect(layout.pages).toHaveLength(compact ? 1 : 2)
   }
 })

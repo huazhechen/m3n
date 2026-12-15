@@ -50,12 +50,11 @@ const yieldToPaint = () => new Promise<void>(resolve => {
 async function selectScoreLayout<Prepared>(adapter: {
   measure(width: number, policy: Parameters<MeasureWidth>[1], onPrepared: (prepared: Prepared) => void): ReturnType<MeasureWidth>
   prepare(width: number, policy: Parameters<PrepareWidthCandidate>[1], onPrepared: (prepared: Prepared) => void): ReturnType<PrepareWidthCandidate>
-}, signal?: AbortSignal, compactLayout?: boolean) {
+}, signal?: AbortSignal, reading?: ReturnType<typeof readingLayout>) {
   let current: Prepared | undefined
   let winner: Prepared | undefined
   const onPrepared = (prepared: Prepared) => { current = prepared }
   const yieldForCandidate = scoreLayoutYield(yieldToBrowser, signal)
-  const reading = compactLayout === undefined ? undefined : scoreReadingLayout(compactLayout)
   const { best } = await selectBestWidth(async (width, policy) => {
     await yieldForCandidate()
     return adapter.measure(width, policy, onPrepared)
@@ -86,8 +85,16 @@ function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged
 }
 
 /** Mode scoring applies equally to automatic search and fixed-width output. */
-function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout'>, render: () => T): T {
-  const reading = settings.compactLayout === undefined ? undefined : scoreReadingLayout(settings.compactLayout)
+function readingLayout(settings: Pick<ScoreRenderInput, 'compactLayout' | 'notationMode' | 'linearStaffComfort'>) {
+  if (settings.compactLayout === undefined) return undefined
+  const reading = scoreReadingLayout(settings.compactLayout)
+  // Preserve the reader comparison baseline, including its original paper preference.
+  return settings.notationMode === 'staff' && settings.linearStaffComfort && !settings.compactLayout
+    ? { ...reading, pageCostWeight: 1 } : reading
+}
+
+function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout' | 'notationMode' | 'linearStaffComfort'>, render: () => T): T {
+  const reading = readingLayout(settings)
   return withScoreWidthCandidatePolicy(reading ? { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.fontCostRange } : undefined, render)
 }
 
@@ -100,7 +107,7 @@ async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings:
   const selection = await selectScoreLayout<import('@m3n/numbered-notation').PreparedNumberedNotationScore>({
     measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }).candidate,
     prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }),
-  }, signal, settings.compactLayout)
+  }, signal, readingLayout(settings))
   return { ...selection, settings: taskSettings }
 }
 
@@ -111,7 +118,7 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
   const selection = await selectScoreLayout<Awaited<ReturnType<typeof import('@m3n/score-renderer/staff')['prepareStaffScore']>>>({
     measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
     prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
-  }, signal, settings.compactLayout)
+  }, signal, readingLayout(settings))
   return { width: selection.width, task, render: selection.prepared }
 }
 

@@ -14,7 +14,7 @@ it('keeps music and lyric floors paired while both reading modes compare the sam
   expect(comfortable).toEqual(compact)
   expect(comfortableRange).toEqual({ minimum: 540, maximum: 640, step: 10 })
   expect(compactRange).toEqual({ minimum: 540, maximum: 720, step: 10 })
-  expect(comfortableWeight).toBe(1)
+  expect(comfortableWeight).toBe(2)
   expect(compactWeight).toBe(8)
 })
 
