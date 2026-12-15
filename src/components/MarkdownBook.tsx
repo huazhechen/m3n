@@ -36,12 +36,12 @@ function TocSection({ section, activeHeadingId, onSelect }: {
   </section>
 }
 
-const DocumentScoreWidth = createContext(800)
+const DOCUMENT_SCORE_WIDTH = 600
 const DocumentCornerPlayback = createContext(false)
 const DocumentNotation = createContext<NotationMode>('movable')
 
-function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }: {
-  source: string; notationMode: NotationMode; cornerPlayback: boolean; previewWidth: number
+function DocumentExample({ source, notationMode, cornerPlayback }: {
+  source: string; notationMode: NotationMode; cornerPlayback: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(() => typeof IntersectionObserver !== 'function')
@@ -64,7 +64,7 @@ function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }:
     const print = () => {
       cleanup()
       if (draw && host.current) {
-        printed = draw(source, previewWidth)
+        printed = draw(source, DOCUMENT_SCORE_WIDTH)
         host.current.append(printed)
         host.current.classList.add('has-print-score')
       }
@@ -77,23 +77,22 @@ function DocumentExample({ source, notationMode, cornerPlayback, previewWidth }:
       window.removeEventListener('beforeprint', print)
       window.removeEventListener('afterprint', cleanup)
     }
-  }, [source, notationMode, previewWidth])
+  }, [source, notationMode])
   return <div className="document-example" ref={host}>
     {ready
-      ? <NotationEditor embedded playbackOnly notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} initialSource={source} />
+      ? <NotationEditor embedded playbackOnly notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={DOCUMENT_SCORE_WIDTH} initialSource={source} />
       : <div className="document-example-pending"><pre><code>{source}</code></pre></div>}
     <Link className="action-button" to="/editor" state={{ exampleSource: source }}>在编辑器试改</Link>
   </div>
 }
 
 function MarkdownCode(props: ComponentPropsWithoutRef<'code'>) {
-  const previewWidth = useContext(DocumentScoreWidth)
   const cornerPlayback = useContext(DocumentCornerPlayback)
   const notationMode = useContext(DocumentNotation)
   const className = props.className ?? ''
   const value = String(props.children ?? '').replace(/\n$/, '')
   if (className.includes('language-m3n')) {
-    return <DocumentExample source={value} notationMode={notationMode} cornerPlayback={cornerPlayback} previewWidth={previewWidth} />
+    return <DocumentExample source={value} notationMode={notationMode} cornerPlayback={cornerPlayback} />
   }
   return <code className={className}>{props.children}</code>
 }
@@ -116,29 +115,6 @@ export function MarkdownBook({ source, notationMode }: MarkdownBookProps) {
   const tocToggleRef = useRef<HTMLButtonElement>(null)
   const activeHeadingIdRef = useRef('')
   const articleRef = useRef<HTMLElement>(null)
-  const [scoreWidth, setScoreWidth] = useState(800)
-  useEffect(() => {
-    const article = articleRef.current
-    if (!article) return
-    const updateWidth = () => {
-      const style = getComputedStyle(article)
-      const width = article.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      if (width <= 0) return
-      // Native notes are 22 units high; solve for the shared layout width
-      // before fitting every score to the document column.
-      // Interface text is 3/8 of the shared control size; notes use 1/2.
-      const fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * 4 / 3
-      setScoreWidth(Math.max(320, Math.round(width * 22 / fontSize)))
-    }
-    const observer = new ResizeObserver(updateWidth)
-    observer.observe(article)
-    window.addEventListener('resize', updateWidth)
-    updateWidth()
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', updateWidth)
-    }
-  }, [])
   const sections = useMemo(() => documentSections(source), [source])
   const headings = useMemo(() => flattenDocumentSections(sections), [sections])
 
@@ -282,7 +258,6 @@ export function MarkdownBook({ source, notationMode }: MarkdownBookProps) {
       </aside>
       <article ref={articleRef} className="markdown-panel">
           <DocumentNotation.Provider value={notationMode}>
-          <DocumentScoreWidth.Provider value={scoreWidth}>
           <DocumentCornerPlayback.Provider value={true}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
@@ -291,7 +266,6 @@ export function MarkdownBook({ source, notationMode }: MarkdownBookProps) {
             {escapeTableCodePipes(source)}
           </ReactMarkdown>
           </DocumentCornerPlayback.Provider>
-          </DocumentScoreWidth.Provider>
           </DocumentNotation.Provider>
         <button
           ref={tocToggleRef}

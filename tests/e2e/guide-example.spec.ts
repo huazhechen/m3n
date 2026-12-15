@@ -39,6 +39,7 @@ test.describe('touch guide', () => {
     await example.scrollIntoViewIfNeeded()
     await waitForMount(page, '.document-example .score-paper svg')
     await expect(example.locator('.score-paper svg').first()).toBeVisible()
+    await expect(page.locator('.document-example .score-paper svg').first()).toHaveAttribute('viewBox', /^0 0 600 /)
     await expect(example.locator('.control-transport')).toHaveCount(0)
     await expect(selector.getByRole('button', { name: '首调', exact: true })).toHaveAttribute('aria-pressed', 'true')
     const play = example.getByRole('button', { name: '播放', exact: true })
@@ -55,6 +56,7 @@ test.describe('touch guide', () => {
     const papers = page.locator('.document-example .score-paper')
     await expect.poll(() => papers.evaluateAll(elements => elements.length > 0 && elements.every(element => (element as HTMLElement).dataset.notation === 'staff')), { intervals: [20, 40, 80] }).toBe(true)
     await expect(example.locator('g.staff').first()).toBeAttached()
+    await expect(page.locator('.document-example .score-paper svg').first()).toHaveAttribute('viewBox', /^0 0 600 /)
     expect(await example.getByLabel('M3N source').textContent()).toBe(source)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.getByRole('link', { name: '完整语法参考', exact: true }).first().click()
@@ -109,9 +111,11 @@ for (const notation of ['movable', 'staff']) {
     }, notation)
     await page.goto('/editor/docs?doc=manual', { waitUntil: 'networkidle' })
     await expect(page.locator('.document-example .score-paper svg')).toHaveCount(1)
+    await expect(page.locator('.document-example .score-paper svg').first()).toHaveAttribute('viewBox', /^0 0 600 /)
     await page.evaluate(() => {
       window.addEventListener('beforeprint', () => {
         const scores = [...document.querySelectorAll('.document-example-print svg')]
+        document.documentElement.dataset.printWidth = String(scores.every(svg => svg.getAttribute('viewBox')?.startsWith('0 0 600 ')))
         document.documentElement.dataset.printedExamples = String(scores.length)
         document.documentElement.dataset.printOverflow = String(scores.some(svg => {
           const bounds = svg.getBoundingClientRect()
@@ -121,6 +125,7 @@ for (const notation of ['movable', 'staff']) {
       })
     })
     await page.pdf()
+    await expect(page.locator('html')).toHaveAttribute('data-print-width', 'true')
     expect(await page.locator('html').getAttribute('data-printed-examples')).toBe(String(await page.locator('.document-example').count()))
     await expect(page.locator('html')).toHaveAttribute('data-print-overflow', 'false')
     await expect(page.locator('.document-example-print')).toHaveCount(0)
