@@ -29,7 +29,7 @@ describe('native measured-block pagination', () => {
         expect(() => paginateScoreBlocks([{ height: 361 }], options)).toThrow('单个谱行');
     });
 });
-it('fits paged core gaps while keeping core defaults at the 8px minimum', () => {
+it('fits paged core gaps while keeping core defaults at the 0.5em minimum', () => {
     const document = parseM3NDocument('{4/4}\nN: ' + Array.from({ length: 30 }, () => '1 2 3 4 |').join(' '));
     const options = { width: 320, paged: true };
     const natural = layoutNativeScore(document, options);
@@ -43,11 +43,11 @@ it('fits paged core gaps while keeping core defaults at the 8px minimum', () => 
     };
     expect(step(natural)).toBeGreaterThanOrEqual(natural.pages[0]!.coreGap! - 1e-6);
     for (const page of natural.pages) {
-        expect(page.coreGap).toBeGreaterThanOrEqual(8);
+        expect(page.coreGap).toBeGreaterThanOrEqual(12);
         expect(page.coreGap).toBeLessThanOrEqual(36 + 1e-6);
     }
-    expect(continuous.pages[0]!.coreGap).toBeCloseTo(8);
-    expect(step(continuous)).toBeCloseTo(14.8);
+    expect(continuous.pages[0]!.coreGap).toBeCloseTo(12);
+    expect(step(continuous)).toBeCloseTo(16.8);
     for (const width of [320, 600, 800, 1000]) {
         const paged = layoutNativeScore(document, { width, paged: true });
         const continuous = layoutNativeScore(document, { width, paged: false });
@@ -86,9 +86,9 @@ it('uses the same row parameter after lyric and non-lyric rows, including repagi
         nativeSystemCore(system, layout.measurer)!.top - nativeSystemCore(layout.systems[index]!, layout.measurer)!.bottom);
     expect(layout.systems).toHaveLength(3);
     const continuousGaps = gaps();
-    expect(layout.pages[0]!.coreGap).toBe(8);
-    expect(continuousGaps[0]).toBeGreaterThan(8);
-    expect(continuousGaps[1]).toBeGreaterThanOrEqual(8);
+    expect(layout.pages[0]!.coreGap).toBe(12);
+    expect(continuousGaps[0]).toBeGreaterThan(12);
+    expect(continuousGaps[1]).toBeGreaterThanOrEqual(12);
     repaginateNativeLayout(layout, true);
     // A roomy page can still stretch both gaps to the configured ceiling.
     expect(layout.pages[0]!.coreGap).toBe(36);

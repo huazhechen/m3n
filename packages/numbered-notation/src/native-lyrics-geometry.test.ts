@@ -75,7 +75,7 @@ describe('native lyric and music lower envelopes', () => {
     // A short ending can move the extremal ink into different x ranges.
     // Check clearance where the painted pieces actually overlap.
     for (const a of upper) for (const b of lower) if (a.left < b.right && b.left < a.right)
-      expect(next.y + b.top - (first.y + a.bottom)).toBeGreaterThanOrEqual(4 - 1e-6)
+      expect(next.y + b.top - (first.y + a.bottom)).toBeGreaterThanOrEqual(6 - 1e-6)
   })
 
   it('uses beam and low-octave geometry when that body extends farther', () => {

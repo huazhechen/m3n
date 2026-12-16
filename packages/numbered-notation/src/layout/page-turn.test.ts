@@ -75,7 +75,7 @@ it('matches exhaustive three-page splits with unequal row heights and shared cle
     core: { top: 0, bottom: height }, pageTurnBefore: costs[i],
   }))
   const vertical = scoreVerticalSpacing()
-  const capacity = 150
+  const capacity = 165
   const fit = prepareScorePagination(blocks)
   const result = fit({ margin: 0, gap: vertical.minimum, vertical, pageHeight: capacity })
   expect(result.heights).toHaveLength(3)

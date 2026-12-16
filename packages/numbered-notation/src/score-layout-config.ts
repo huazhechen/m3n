@@ -17,7 +17,7 @@ const costWeights = {
 const spacing = {
   visualDensity: { window: 8, referenceWidth: 640, targetAdvance: 17, unitWindows: 16 },
   horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
-  vertical: { minimum: numberedMusic / 3, comfortable: numberedMusic, maximum: numberedMusic * 1.5, crowdingSpanRatio: 2 },
+  vertical: { minimum: numberedMusic / 2, comfortable: numberedMusic, maximum: numberedMusic * 1.5, crowdingSpanRatio: 2 },
 }
 const lyrics = { fontSize: 14, pairGaps: [0, numberedMusic / 12, numberedMusic / 6] } as const
 

@@ -48,10 +48,10 @@ it.each(['numbered', 'staff'] as const)('scores horizontal discomfort in both di
 })
 
 it('uses shared M-based vertical spacing independently of staff S', () => {
-  expect(scoreVerticalSpacing('staff')).toEqual({ minimum: 8, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
-  expect(scoreVerticalSpacing('numbered')).toEqual({ minimum: 8, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
+  expect(scoreVerticalSpacing('staff')).toEqual({ minimum: 12, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
+  expect(scoreVerticalSpacing('numbered')).toEqual({ minimum: 12, comfortable: 24, maximum: 36, crowdingSpanRatio: 2 })
   const spacing = scoreVerticalSpacing('staff')
-  expect(scoreVerticalCost(8, spacing)).toBe(1)
+  expect(scoreVerticalCost(12, spacing)).toBe(1)
   expect(scoreVerticalCost(24, spacing)).toBe(0)
   expect(scoreVerticalCost(30, spacing)).toBe(0)
 })

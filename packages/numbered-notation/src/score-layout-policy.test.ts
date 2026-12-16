@@ -27,24 +27,24 @@ it('preserves the configured staff space and physical print readability', () => 
 it('uses the same M-based vertical bounds and crowding span for both notations', () => {
   for (const notation of ['numbered', 'staff'] as const) {
     const spacing = scoreVerticalSpacing(notation)
-    expect(spacing.minimum).toBeCloseTo(scoreLayoutConfig.numbered.music / 3)
-    expect(spacing.comfortable).toBeCloseTo(spacing.minimum * 3)
-    expect(spacing.maximum).toBeCloseTo(spacing.minimum * 4.5)
+    expect(spacing.minimum).toBeCloseTo(.5 * scoreLayoutConfig.numbered.music)
+    expect(spacing.comfortable).toBeCloseTo(spacing.minimum * 2)
+    expect(spacing.maximum).toBeCloseTo(spacing.minimum * 3)
     expect(scoreVerticalCost(spacing.minimum, spacing)).toBeCloseTo(1)
     expect(scoreVerticalCost(spacing.comfortable, spacing)).toBe(0)
     expect(scoreVerticalCost(spacing.maximum, spacing)).toBe(0)
   }
 })
 
-it('uses a 32px numbered crowding span while keeping continuous reading at one M', () => {
+it('uses one M as the numbered crowding span while keeping continuous reading at one M', () => {
   const vertical = scoreVerticalSpacing('numbered')
-  for (const [gap, cost] of [[8, 1], [12, 9 / 16], [16, 1 / 4], [20, 1 / 16], [24, 0], [36, 0]]) {
+  for (const [gap, cost] of [[12, 1], [15, 9 / 16], [18, 1 / 4], [21, 1 / 16], [24, 0], [36, 0]]) {
     expect(scoreVerticalCost(gap!, vertical)).toBe(cost)
     withScoreWidthCandidatePolicy(scoreReadingLayout(true), () => expect(scoreVerticalCost(gap!, vertical)).toBe(cost))
   }
   expect(scoreDisplaySpacing('numbered', false)).toEqual({ coreGap: 24 })
   expect(scoreDisplaySpacing('staff', false)).toEqual({ coreGap: 24 })
-  expect(scoreLyricGapScale(24)).toBe(1 / 3)
+  expect(scoreLyricGapScale(24)).toBe(.5)
   expect(scoreVerticalSpacing('staff')).toEqual(vertical)
 })
 
