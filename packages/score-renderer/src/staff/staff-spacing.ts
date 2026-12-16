@@ -7,7 +7,6 @@ const engine = style.engine
 const STAFF_SCALE = engine.scale
 
 export type StaffMeasureMetrics = {
-  balanceAdvance?: boolean
   minimumLyricGap?: number
   start: number; multiRestWidth: number; endInset: number
   leading?: boolean; closing?: boolean
@@ -51,8 +50,7 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     const runMinimumBefore = shared ? closest : undefined
     columns.push({ duration: column.duration, projectingInk: column.projectingInk, runMinimumBefore, cells: [
       { lane: 'music', left: index === 0 ? Math.max(column.left, metrics.tieLeading ?? 0) : column.left,
-        right: Math.max(column.after, index + 1 === metrics.columns.length ? metrics.tieTrailing ?? 0 : 0), before: 0, after: 0,
-        stretchLeft: column.left, stretchRight: column.after },
+        right: Math.max(column.after, index + 1 === metrics.columns.length ? metrics.tieTrailing ?? 0 : 0), before: 0, after: 0 },
       ...(metrics.ties ?? []).flatMap((tie, i) => index === tie.start || index === tie.end
         ? [{ lane: `tie-${i}`, sparse: true, left: 0, right: index === tie.start ? tie.minimum : 0,
           before: 0, after: 0, beforeStretch: 0, afterStretch: 0 }] : []),
@@ -76,19 +74,15 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     const half = gap / 2
     const before = columns[i - 1]!.cells[0]!, after = columns[i]!.cells[0]!
     before.right += half; after.left += half
-    before.stretchRight = (before.stretchRight ?? before.right - half) + half
-    after.stretchLeft = (after.stretchLeft ?? after.left - half) + half
-    // Give the interior of a rapid, even run the same square-root response
-    // as rhythmic comfort. Keep isolated pairs and both bar edges unchanged.
-    const duration = columns[i]!.duration
-    const inFastRun = duration !== undefined && duration < .5 && columns[i - 1]!.duration === duration
-      && (columns[i - 2]?.duration === duration || columns[i + 1]?.duration === duration)
-    const stretch = inFastRun ? Math.sqrt(weight) : Math.min(weight, 1)
+    // Credit clearance beyond the same facing ink used to score the row.
+    // Dampen duration differences for surplus only. Hard bar edges stay rigid.
+    before.stretchRight = left.right
+    after.stretchLeft = right.left
+    const units = right.structural ? neutral : left.comfortWeight ?? weight
+    const stretch = weight > 0 ? units ** .75 : 0
     before.afterStretch = stretch; after.beforeStretch = stretch
-    if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right,
-      weight: right.structural ? neutral : left.comfortWeight ?? weight })
+    if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right, weight: units })
   }
-  if (metrics.balanceAdvance) for (const column of columns) column.cells[0]!.balanceAdvance = true
   applyScorePairGap(columns, lyricPairGap(spacing, style.noteGapCandidates, metrics.minimumLyricGap) / STAFF_SCALE,
     lane => lane.startsWith('lyrics-'), (metrics.minimumLyricGap ?? 0) / (2 * STAFF_SCALE))
   // This chain belongs to immutable prepared metrics and one spacing tier.

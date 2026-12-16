@@ -3,22 +3,17 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 /** Ordered music columns span barlines and count simultaneous voices once.
  * Use the page width even when an ending occupies only part of its frame. */
 export function scoreVisualDensity(positions: readonly number[], pageWidth: number, accidentalGaps?: readonly number[], rhythmicGaps?: readonly number[]) {
-  const { window, referenceWidth, unitIntervals, dense, comfortable } = scoreLayoutConfig.spacing.visualDensity
+  const { window, referenceWidth, targetAdvance, unitWindows } = scoreLayoutConfig.spacing.visualDensity
   if (positions.length < window) return 0
   const step = window - 1
-  const tightBand = (comfortable - dense) / 3
-  let sum = 0, close = 0
+  // Sum squared shortfalls without clipping the tightest windows. A longer
+  // run costs more, and adding open columns cannot dilute a dense passage.
+  let squaredShortfall = 0
   for (let i = step; i < positions.length; i++) {
     const advance = (positions[i]! - positions[i - step]!) * referenceWidth / (pageWidth * step)
-    close += Math.max(0, Math.min(1, (dense + tightBand - advance) / tightBand))
-    const t = Math.max(0, Math.min(1, (comfortable - advance) / (comfortable - dense)))
-    sum += t * t * (3 - 2 * t)
+    squaredShortfall += Math.max(0, targetAdvance - advance) ** 2
   }
-  const mean = sum / (positions.length - step)
-  const density = (mean * (positions.length - 1) / unitIntervals) ** 4
-  // Count very tight windows separately so a short burst is still
-  // visible in a row whose remaining columns are widely spaced.
-  const run = density + (close / window) ** 2
+  const run = squaredShortfall / unitWindows
   if (!accidentalGaps?.length) return run
   const unit = scoreLayoutConfig.costWeights.horizontalCrowding
   const target = scoreLayoutConfig.spacing.horizontalComfort.minimum

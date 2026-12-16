@@ -33,13 +33,13 @@ function summarize(row, sample) {
 }
 
 const baseline = load('v4'), continuous = load('solof')
-for (const variant of ['solo', 'optimized']) {
+for (const [variant, name] of Object.entries({ solo: 'solo', optimized: 'soft', square: 'sq' })) {
   const path = variant === 'solo' ? root : join(root, variant)
   mkdirSync(path, { recursive: true })
   const index = []
   for (const paged of [true, false]) {
     const from = paged ? 'v4' : 'dualf'
-    const to = variant === 'solo' ? (paged ? 'solo' : 'solof') : (paged ? 'soft' : 'softf')
+    const to = paged ? name : name + 'f'
     const reference = paged ? baseline : continuous
     const samples = load(to)
     if (samples.size !== reference.size) throw Error('Incomplete audit ' + to)
@@ -51,8 +51,10 @@ for (const variant of ['solo', 'optimized']) {
       writeFileSync(join(path, key + '.json'), JSON.stringify([a, a === b ? null : b]))
     }
   }
-  const delta = row => row[3].c - row[2].c
-  index.sort((a, b) => delta(b) - delta(a))
+  const delta = (row, key) => row[3][key] - row[2][key]
+  index.sort((a, b) => variant === 'square'
+    ? delta(b, 'p') - delta(a, 'p') || delta(b, 'd') - delta(a, 'd')
+    : delta(b, 'c') - delta(a, 'c'))
   writeFileSync(join(path, 'index.json'), JSON.stringify(index))
 }
 for (const font of ['BarlowSemiCondensed-Medium', 'NotoSansSC-Regular', 'Bravura']) {

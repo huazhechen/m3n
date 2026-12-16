@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, scoreStretchCandidates, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -146,11 +146,11 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       expand?: (maximum: () => number, offer: (plan: Proposal) => void) => void
     }
     let deferred = false
-    const completions = scoreStretchCandidates(rules).flatMap(({ noteGap: spacing, lyricGap, balanceAdvance }) => {
+    const completions = rules.flatMap(({ noteGap: spacing, lyricGap }) => {
       // Without a lyric lane the two tiers have the same canonical geometry.
       // Keep the real tier for final tie-breaking and diagnostics.
       const geometryGap = !maxLyricLayers && !projected.hasBass ? 0 : lyricGap
-      const measurements = rootMeasurements.forLyricGap(geometryGap, balanceAdvance)
+      const measurements = rootMeasurements.forLyricGap(geometryGap)
       const lowerEnvelopeFor = (item: (typeof projected.measures)[number]) => staffMeasureLowerEnvelope(measurements, item)
       const coarseBlocks = new WeakMap<StaffLine, import('@m3n/numbered-notation/layout').ScorePageBlock>()
       const coarseBlock = (line: StaffLine, mayShorten = false) => {
@@ -187,7 +187,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (fixed && (fixed.at(-1) !== planningGraph.measured.length || !fixed.every((end, index) =>
         planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && row.density <= 1)))) return []
       const members = planningGraph.measured.map(member => member.measure)
-      const graphKey = `${settings.naturalSpacing ? 1 : 0}:${geometryGap}:${balanceAdvance}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
+      const graphKey = `${settings.naturalSpacing ? 1 : 0}:${geometryGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
       let graph = canonicalGraphs.get(graphKey)
       if (!graph) {
         graph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, tightTier, measurements.minimum, members, { rowsOnly: true, pageWidth: candidateWidth, naturalSpacing: settings.naturalSpacing })
@@ -219,7 +219,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           // near-equal inputs before solving could amplify their roundoff.
           // Matching inputs need no second spacing solve just to query reuse.
           inputs = { context: line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'),
-            coordinates: [geometryGap, Number(balanceAdvance), line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
+            coordinates: [geometryGap, line.target, inset, line.minimum, layoutSpacing, Number(Boolean(score.equalMeasures)),
               ...line.measures.flatMap(member => [member.body, member.head, member.weight])] }
           sharedRows.set(key, inputs)
         }
@@ -362,7 +362,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         if (!positionedProof.fits(chosenEnds, totalCost, maximumCost)) return undefined
       }
       const preparedLines = graph.makeLines(chosenEnds)
-      const partition = [String(geometryGap), String(balanceAdvance), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
+      const partition = [String(geometryGap), ...preparedLines.map(line => line.measures.map(member => measurements.memberIdentityFor(member.measure)).join(':'))]
       const saved = partitions.get(partition)
       if (saved) {
         if (singlePage && saved.pages > 1) return undefined

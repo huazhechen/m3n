@@ -1,5 +1,5 @@
 import { createWidthGeometryCache } from './layout/width-candidate-policy.js'
-import { scoreStretchCandidates, validateScoreSpacingTiers } from './layout/policy.js'
+import { validateScoreSpacingTiers } from './layout/policy.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
 import { fitNaturalScoreRow, selectScoreEndingWidth } from './layout/last-line-width.js'
 import type { ScoreSpacingRow } from './layout/quality.js'
@@ -85,7 +85,7 @@ function nativeMeasurement(layout: NativeLayout) {
   })))
   return { quality: nativeLayoutQuality(layout), pageCount: layout.pages.length, systemCount: layout.systems.length,
     width: layout.options.width, margin: layout.margin, pagination: layout.pagination,
-    selection: { partition, balanceAdvance: layout.options.balanceAdvance, minimumNoteGap: layout.options.minimumNoteGap, lineDensityTarget: layout.options.lineDensityTarget, breakSpacing: layout.breakSpacing, minimumLyricGap: layout.options.minimumLyricGap } }
+    selection: { partition, minimumNoteGap: layout.options.minimumNoteGap, lineDensityTarget: layout.options.lineDensityTarget, breakSpacing: layout.breakSpacing, minimumLyricGap: layout.options.minimumLyricGap } }
 }
 
 /** Measurement publishes detached geometry and decisions, never arena glyphs. */
@@ -96,7 +96,7 @@ export function measureNativeLayout(document: ScoreDocument, supplied: NativeRen
 /** Materialize the exact winning partition with independently owned glyphs. */
 export function materializeNativeMeasurement(document: ScoreDocument, supplied: NativeRenderOptions, measurement: Pick<ReturnType<typeof measureNativeLayout>, 'selection'>, timings?: Record<string, number>) {
   const cache = supplied.textMeasurementCache ?? new NumberedTextMeasurementCache()
-  const options = { ...supplied, balanceAdvance: measurement.selection.balanceAdvance, minimumLyricGap: measurement.selection.minimumLyricGap ?? supplied.minimumLyricGap, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
+  const options = { ...supplied, minimumLyricGap: measurement.selection.minimumLyricGap ?? supplied.minimumLyricGap, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
   const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
   try {
     const layout = layoutNativeScoreAtGap(document, options, timings, preparation, measurement.selection.partition)
@@ -112,9 +112,9 @@ function selectNativeLayout(document: ScoreDocument, supplied: NativeRenderOptio
 }
 
 const nativeWidthGeometry = createWidthGeometryCache(() => ({
-  equivalentRows: new Map<string, NativePageTrialCache>(),
+  equivalentRows: new Map<number, NativePageTrialCache>(),
   partitions: new ScoreBreakPlanCache<NativeLayout>(),
-  searches: new Map<string, NativeCanonicalTrials['searches']>(),
+  searches: new Map<number, NativeCanonicalTrials['searches']>(),
 }))
 
 /** Horizontal plans retain unplaced immutable projections until completed. */
@@ -138,19 +138,18 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   // Keep the selected tier's original metadata on the returned measurement.
   const instrumental = measurement && !document.lyrics.length
   const { equivalentRows, partitions, searches } = nativeWidthGeometry()
-  const canonicalTrials = new Map<string, NativeCanonicalTrials>()
-  const trials = scoreStretchCandidates(rules).flatMap(({ noteGap: minimumNoteGap, lyricGap: minimumLyricGap, balanceAdvance }) => {
+  const canonicalTrials = new Map<number, NativeCanonicalTrials>()
+  const trials = rules.flatMap(({ noteGap: minimumNoteGap, lyricGap: minimumLyricGap }) => {
     const geometryGap = instrumental ? supplied.minimumLyricGap ?? 0 : minimumLyricGap
-    const geometryKey = `${geometryGap}:${balanceAdvance}`
-    const options = { ...supplied, balanceAdvance, minimumLyricGap: geometryGap }
+    const options = { ...supplied, minimumLyricGap: geometryGap }
     const tierPreparation = geometryGap === (supplied.minimumLyricGap ?? 0) ? preparation
       : supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
     preparations.add(tierPreparation)
-    let canonical = canonicalTrials.get(geometryKey)
+    let canonical = canonicalTrials.get(geometryGap)
     if (!canonical) {
-      canonical = new NativeCanonicalTrials(searches.get(geometryKey))
-      searches.set(geometryKey, canonical.searches)
-      canonicalTrials.set(geometryKey, canonical)
+      canonical = new NativeCanonicalTrials(searches.get(geometryGap))
+      searches.set(geometryGap, canonical.searches)
+      canonicalTrials.set(geometryGap, canonical)
     }
     const lineDensityTarget = supplied.lineDensityTarget ?? (supplied.minimumNoteGap === undefined
       ? scoreTierDensityTarget(minimumNoteGap, nativeStyle.noteGapCandidates) : undefined)
@@ -158,7 +157,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       { ...options, coreGap: supplied.paged ? undefined : supplied.coreGap, minimumNoteGap, lineDensityTarget }, timings, tierPreparation, measurement,
       supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonical)
     return [trial, ...(trial.neighbors ?? [])].map(trial => ({
-      spacing: minimumNoteGap, minimumLyricGap, balanceAdvance, geometryKey, preparation: tierPreparation, trial,
+      spacing: minimumNoteGap, minimumLyricGap, preparation: tierPreparation, trial,
       systemCount: trial.systemCount, singlePage: trial.singlePage, tierCost: trial.tierCost, totalCost: trial.tierTotalCost,
     }))
   })
@@ -176,9 +175,9 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       item => supplied.paged ? item.trial.fixedPageFloor() : 1), expand),
     dispose: () => { for (const item of preparations) releaseNativeLyricHeights(supplied.textMeasurer ?? item.runtimeMeasurer?.value) },
     complete: (): NativeLayout => {
-  let oversized: { index: number; error: Error; minimumNoteGap: number; minimumLyricGap: number; balanceAdvance: boolean; preparation: NativeLayoutPreparation; partition: NativeGapTrial['partition'] } | undefined
+  let oversized: { index: number; error: Error; minimumNoteGap: number; minimumLyricGap: number; preparation: NativeLayoutPreparation; partition: NativeGapTrial['partition'] } | undefined
   const winner = solveScoreTrials(trials, supplied.width, supplied.paged, item => item.tierCost,
-    ({ spacing: minimumNoteGap, minimumLyricGap, balanceAdvance, geometryKey, preparation: tierPreparation, trial }, index, ceiling, maximumCost) => {
+    ({ spacing: minimumNoteGap, minimumLyricGap, preparation: tierPreparation, trial }, index, ceiling, maximumCost) => {
     if (ceiling !== undefined && (measurement || trial.singlePage)) {
       const started = timings ? performance.now() : 0
       let impossible = false
@@ -192,9 +191,10 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     }
     let candidate: NativeLayout
     try {
-      const key = [geometryKey, ...trial.partition.map(row => nativeRowIdentity(row))]
-      let rowCache = equivalentRows.get(geometryKey)
-      if (!rowCache) { rowCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), unifiedSpacing: supplied.minimumNoteGap === undefined }; equivalentRows.set(geometryKey, rowCache) }
+      const geometryGap = instrumental ? supplied.minimumLyricGap ?? 0 : minimumLyricGap
+      const key = [String(geometryGap), ...trial.partition.map(row => nativeRowIdentity(row))]
+      let rowCache = equivalentRows.get(geometryGap)
+      if (!rowCache) { rowCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), unifiedSpacing: supplied.minimumNoteGap === undefined }; equivalentRows.set(geometryGap, rowCache) }
       const saved = partitions.get(key)
       if (trial.singlePage && saved && saved.pages.length > 1) return undefined
       candidate = saved ?? trial.complete(rowCache, ceiling, maximumCost - trial.tierTotalCost)
@@ -210,7 +210,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
         return undefined
       }
       if (error instanceof Error && error.message.includes('单个谱行')) {
-        if (!oversized || index < oversized.index) oversized = { index, error, minimumNoteGap, minimumLyricGap, balanceAdvance, preparation: tierPreparation, partition: trial.partition }
+        if (!oversized || index < oversized.index) oversized = { index, error, minimumNoteGap, minimumLyricGap, preparation: tierPreparation, partition: trial.partition }
         return undefined
       }
       throw error
@@ -223,7 +223,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     if (!supplied.paged && oversized) {
       const canonical = supplied.minimumNoteGap === undefined
       const fallback = layoutNativeScoreAtGap(document, { ...supplied,
-        minimumNoteGap: canonical ? nativeStyle.noteGapCandidates[0]! : oversized.minimumNoteGap, minimumLyricGap: oversized.minimumLyricGap, balanceAdvance: oversized.balanceAdvance }, timings, oversized.preparation,
+        minimumNoteGap: canonical ? nativeStyle.noteGapCandidates[0]! : oversized.minimumNoteGap, minimumLyricGap: oversized.minimumLyricGap }, timings, oversized.preparation,
         canonical ? oversized.partition : undefined)
       fallback.breakSpacing = oversized.minimumNoteGap
       return fallback
@@ -301,7 +301,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const minimumNoteGapFloor = supplied.minimumNoteGapFloor ?? 0
   if (!Number.isFinite(minimumNoteGapFloor) || minimumNoteGapFloor < 0 || minimumNoteGapFloor > minimumNoteGap) throw new Error('最小间距下限必须非负且不大于最小基础间距。')
   const options = { ...supplied, semantics: expanded ? semantics.unfolded : semantics, width: Math.max(nativeStyle.minimumWidth, Math.round(supplied.width)), minimumNoteGap, minimumNoteGapFloor, equalMeasures: supplied.equalMeasures ?? document.equalMeasures }
-  const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.minimumLyricGap ?? 0}:${options.equalMeasures ?? false}:${options.balanceAdvance ?? false}`
+  const horizontalKey = `${minimumNoteGap}:${minimumNoteGapFloor}:${options.minimumLyricGap ?? 0}:${options.equalMeasures ?? false}`
   const measuredProjection = preparation.measuredProjections.get(horizontalKey)
   let measurer = options.textMeasurer
   if(!measurer && preparation.runtimeMeasurer?.timings===timings)measurer=preparation.runtimeMeasurer?.value

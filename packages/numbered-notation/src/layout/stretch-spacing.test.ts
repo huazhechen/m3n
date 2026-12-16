@@ -87,20 +87,3 @@ it('balances a run inside fixed endpoints without borrowing from another duratio
     expect(x[2]! - x[1]!).toBeCloseTo(x[3]! - x[2]!, 8)
   }
 })
-
-it('balances advances from surplus alone while preserving the hard chain and rigid joins', () => {
-  const chain = (balanceAdvance: boolean) => [3, 3, 11, 3].map((left, index) => ({
-    cells: [{ lane: 'music', left, right: 3, before: 0, after: 0, balanceAdvance,
-      beforeStretch: index === 3 ? 0 : 1, afterStretch: index === 2 ? 0 : 1 }],
-  }))
-  const original = chain(false), balanced = chain(true)
-  const hard = solveScoreMinimumSpacing(original)
-  expect(solveScoreMinimumSpacing(balanced)).toEqual(hard)
-  const width = hard.minimumWidth + 12
-  const a = solveScoreMinimumSpacing(original, width, true)
-  const b = solveScoreMinimumSpacing(balanced, width, true)
-  expect(b.positions[1]).toBeGreaterThan(a.positions[1]!)
-  expect(b.positions.slice(2)).toEqual(a.positions.slice(2))
-  expect(b.positions[3]! - b.positions[2]!).toBe(6)
-  expect(scoreSpacingStretch(balanced)).toEqual(b.stretch)
-})

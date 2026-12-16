@@ -4,13 +4,6 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 /** One spacing tier is an indivisible set of music and lyric constraints. */
 export type ScoreSpacingTier = Readonly<{ noteGap: number; lyricGap: number }>
 
-/** Keep hard geometry identical. Let the whole score objective choose
- * between rhythmic pressure and pressure balanced with visible advance. */
-export function scoreStretchCandidates(rules: readonly ScoreSpacingTier[]) {
-  const baseline = rules.map(rule => ({ ...rule, balanceAdvance: false }))
-  return baseline.concat(rules.map(rule => ({ ...rule, balanceAdvance: true })))
-}
-
 /** One hard floor for reading. Actual rhythm spacing varies continuously by row. */
 export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly ScoreSpacingTier[] {
   const gaps = scoreLayoutConfig[notation].noteGapCandidates, lyrics = scoreLayoutConfig.lyrics.pairGaps

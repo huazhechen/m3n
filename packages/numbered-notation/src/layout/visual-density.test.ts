@@ -6,26 +6,29 @@ import { prepareScoreRowSearch } from './tier-breaking.js'
 
 const anchors = (step: number, count = 33) => Array.from({ length: count }, (_, index) => index * step)
 
-it('normalizes music columns to page width and smooths the 15–21 px band', () => {
+it('charges each complete eight-column window by squared shortfall at reference width', () => {
   expect(scoreVisualDensity(anchors(10, 7), 640)).toBe(0)
-  expect(scoreVisualDensity(anchors(15, 8), 640)).toBe((7 / 32) ** 4 + (1 / 8) ** 2)
-  expect(scoreVisualDensity(anchors(15), 640)).toBe(1 + (26 / 8) ** 2)
-  expect(scoreVisualDensity(anchors(16.5), 640)).toBe(.84375 ** 4 + (26 * .25 / 8) ** 2)
-  expect(scoreVisualDensity(anchors(18), 640)).toBe(.5 ** 4)
+  expect(scoreVisualDensity(anchors(15, 8), 640)).toBe(4 / 16)
+  expect(scoreVisualDensity(anchors(13), 640)).toBe(26)
+  expect(scoreVisualDensity(anchors(15), 640)).toBe(26 * 4 / 16)
+  expect(scoreVisualDensity(anchors(16.5), 640)).toBe(26 * .25 / 16)
+  expect(scoreVisualDensity(anchors(17), 640)).toBe(0)
   expect(scoreVisualDensity(anchors(21), 640)).toBe(0)
-  expect(scoreVisualDensity(anchors(9).map(x => x + 4), 320)).toBe(.5 ** 4)
+  expect(scoreVisualDensity(anchors(7.5).map(x => x + 4), 320)).toBe(26 * 4 / 16)
 })
 
-it('charges a dense run even when the overall mean advance is comfortable', () => {
-  const row = (step: (index: number) => number) => {
-    const xs = [0]
-    for (let i = 0; i < 32; i++) xs.push(xs[i]! + step(i))
-    return scoreVisualDensity(xs, 640)
-  }
-  expect(row(i => i < 16 ? 12 : 32)).toBeGreaterThan(row(i => i % 2 ? 12 : 32))
-  // Eleven fully tight windows, then one at 12 + 24/7 px.
-  expect(row(i => i < 16 ? 12 : 24)).toBeCloseTo(.5 ** 4 + ((11 + (5 - 24 / 7) / 2) / 8) ** 2, 12)
-  expect(row(i => i % 2 ? 12 : 24)).toBeCloseTo(.5 ** 4, 12)
+it('prefers evenly spaced windows to concentrating the same shortage in a tight burst', () => {
+  // The two overlapping windows average 13 and 18, or 15.5 and 15.5.
+  const split = scoreVisualDensity([0, 20, 45, 53, 60, 71, 84, 91, 146], 640)
+  const even = scoreVisualDensity([0, 37.5, 45, 53, 60, 71, 84, 108.5, 146], 640)
+  expect(even).toBeLessThan(split)
+  expect(even).toBe(2 * 1.5 ** 2 / 16)
+  expect(split).toBe(1)
+})
+
+it('keeps a local burst visible even when the remaining columns are widely spaced', () => {
+  const tight = anchors(12, 8)
+  expect(scoreVisualDensity([...tight, 140, 170, 200], 640)).toBe(scoreVisualDensity(tight, 640))
 })
 
 it.each(['numbered', 'staff'] as const)('combines both costs consistently for %s proposals, bounds and endings', notation => {

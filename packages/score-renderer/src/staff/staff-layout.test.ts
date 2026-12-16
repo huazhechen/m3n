@@ -104,7 +104,12 @@ describe('staff layout contract', () => {
     const baseHeads = findAll(baseNode, n => hasClass(n, 'notehead')).map(n => baseGeometry.ink(n))
     const baseBar = baseGeometry.ink(findAll(baseNode, n => hasClass(n, 'staff-bar'))[1]!)
     expect(heads[0]!.left).toBeCloseTo(baseHeads[0]!.left, 8)
-    expect(right - (baseBar.left - baseHeads.at(-1)!.right)).toBeCloseTo(extra / heads.length, 8)
+    const tailGrowth = right - (baseBar.left - baseHeads.at(-1)!.right)
+    expect(tailGrowth + heads.at(-1)!.right - baseHeads.at(-1)!.right).toBeCloseTo(extra, 8)
+    if (extra && heads.length > 1) {
+      expect(tailGrowth).toBeGreaterThan(0)
+      expect(tailGrowth).toBeLessThan(extra / heads.length)
+    }
     expect(left).toBeGreaterThanOrEqual(.25 * staffMusicSize() / 4 - 1e-7)
     expect(right).toBeGreaterThanOrEqual(.8 * staffMusicSize() / 4 - 1e-7)
   })

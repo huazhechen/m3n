@@ -32,18 +32,22 @@ it.each([
     const tail = m.metrics.columns.at(-1)!
     const comfortLast = last + tail.after - (tail.comfortAfter ?? tail.after)
     expect(data.gaps.at(-1)).toBeCloseTo(comfortLast * STAFF_SCALE / (weight < 1 ? Math.sqrt(weight) : weight), 8)
-    expect(final - last).toBeCloseTo(80 * Math.min(1, weight) / staffSpacingWeight(m.prepared), 8)
+    const expanded = staffRhythmicSpacing(m.prepared, tier, 80)
+    expect(expanded.gap - data.gap).toBeCloseTo(80 * STAFF_SCALE, 8)
+    expect(final).toBeGreaterThan(last)
+    expect(expanded.gaps.at(-1)).toBeCloseTo((final + tail.after - (tail.comfortAfter ?? tail.after)) * STAFF_SCALE / tail.comfortWeight!, 8)
   }
 })
 
 it.each([
-  ['3^^ |', 1, 2],
-  ['3^ 4^ |', 2, Math.SQRT2],
-  ['3^ 4 5 |', 3, Math.SQRT2 ** .75],
-] as const)('caps surplus allocation without capping the comfort weight for %s', (music, capped, firstWeight) => {
+  ['3^^ |', 2],
+  ['3^ 4^ |', Math.SQRT2],
+  ['3^ 4 5 |', Math.SQRT2 ** .75],
+] as const)('dampens duration differences for surplus without changing comfort for %s', (music, firstWeight) => {
   const current = model(music, true)
-  expect(staffSpacingWeight(current.prepared)).toBeCloseTo(capped, 8)
-  expect(current.metrics.columns[0]!.comfortWeight).toBeCloseTo(firstWeight, 8)
+  const weights = current.metrics.columns.map(column => column.comfortWeight!)
+  expect(weights[0]).toBeCloseTo(firstWeight, 8)
+  expect(staffSpacingWeight(current.prepared)).toBeCloseTo(weights.reduce((sum, w) => sum + w ** .75, 0), 8)
 })
 
 it('keeps row-start clearance fixed at 1.6S while only real inner/bar intervals stretch and score', () => {
@@ -64,10 +68,10 @@ it('does not create samples for invisible exterior edges', () => {
 })
 
 it.each([
-  ['((3 4 5 6)) 3 4 5 |', .5],
-  ['((3 4) 5) 3 4 5 |', .25],
-  ['(3 4 5 6) 3 4 |', .5],
-] as const)('shares surplus within rapid runs while preserving the hard gap for %s', (music, share) => {
+  '((3 4 5 6)) 3 4 5 |',
+  '((3 4) 5) 3 4 5 |',
+  '(3 4 5 6) 3 4 |',
+])('equalizes pressure across rapid runs while preserving the hard gap for %s', music => {
   const m = model(music, true)
   const positions = (extra: number) => staffSpacingPositions(m.prepared, .8, extra)
   const minimum = positions(0), expanded = positions(80)
@@ -75,7 +79,11 @@ it.each([
   const [left, right] = m.metrics.columns
   const hard = (gap - left!.after - right!.left) * STAFF_SCALE
   expect(hard).toBeCloseTo(6 * left!.duration!, 8)
-  expect(expanded[1]! - expanded[0]! - gap).toBeCloseTo(80 * share / staffSpacingWeight(m.prepared), 8)
+  expect(expanded[1]! - expanded[0]!).toBeGreaterThan(gap)
+  // Once every spring is active, clearance divided by stretch weight is constant.
+  const rhythm = staffRhythmicSpacing(m.prepared, .8, 2000)
+  const forces = rhythm.gaps.map((value, i) => value * m.metrics.columns[i]!.comfortWeight! ** .25)
+  for (const force of forces) expect(force).toBeCloseTo(forces[0]!, 8)
 })
 
 it('preserves 75:25 note-pair direction without an extra beam discount', () => {
@@ -114,7 +122,12 @@ it('counts shared staff columns across measures, excluding barlines and parallel
   const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 |\nB: 1 2 3 4 | 5 6 7 1 |'
   const doc = projectStaffDocument(analyzeM3N(source).score)
   const graph = prepareStaffLineGraph(doc, 240, false, measure, .8, undefined, undefined, { pageWidth: 1600 })
-  expect(graph.makeLines([2])[0]!.visualDensityCost).toBe((7 / 32) ** 4 + (1 / 8) ** 2)
+  const cost = graph.makeLines([2])[0]!.visualDensityCost!
+  expect(cost).toBeGreaterThan(0)
+  // Exactly one eight-column window. Doubling the page width halves its normalized advance.
+  const wider = prepareStaffLineGraph(doc, 240, false, measure, .8, undefined, undefined, { pageWidth: 3200 })
+  const advance = 17 - Math.sqrt(cost * 16)
+  expect(wider.makeLines([2])[0]!.visualDensityCost).toBeCloseTo((17 - advance / 2) ** 2 / 16, 8)
   expect(graph.makeLines([1, 2]).map(line => line.visualDensityCost)).toEqual([0, 0])
 })
 

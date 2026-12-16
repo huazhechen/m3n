@@ -320,7 +320,11 @@ it('counts shared music columns once across numbered barlines', () => {
     const { measures } = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer });
     const options = { minimumNoteGap: 6, width: 1200 };
     const width = nativeHorizontalSpacing(measures, options).minimumWidth;
-    expect(nativeRhythmicSpacing(measures, options, width).visualDensityCost).toBe((7 / 32) ** 4 + (1 / 8) ** 2);
+    placeNativeHorizontal(measures, options, 0, width);
+    const xs = measures.flatMap(m => m.columns.map(c => c.x!));
+    expect(xs).toHaveLength(8);
+    const advance = (xs[7]! - xs[0]!) * 640 / (7 * options.width);
+    expect(nativeRhythmicSpacing(measures, options, width).visualDensityCost).toBeCloseTo((17 - advance) ** 2 / 16, 8);
 });
 
 it('credits the accidental against rhythmic stretch while retaining its full minimum width', () => {

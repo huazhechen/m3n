@@ -7,8 +7,8 @@
 *{box-sizing:border-box}body{margin:0 auto;max-width:1500px;color:#163c3a;background:#f1f4f2;font:15px/1.55 system-ui;padding:14px}h1{font-size:22px;margin:0}small{font-size:13px;color:#476562}nav,header,.actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:9px 0}header{justify-content:space-between}input,select,button{min-width:0;max-width:100%;font:inherit;color:inherit;background:white;border:1px solid #bacbc6;border-radius:6px;padding:6px 9px}button{cursor:pointer}button:hover,button[aria-pressed=true]{background:#165e55;color:white}select#pick{flex:1}input{width:148px}details{margin:6px 0 12px}summary{cursor:pointer}table{font-variant-numeric:tabular-nums;width:100%;max-width:660px;background:white;border-collapse:collapse}td,th{padding:3px 7px;text-align:right;border-bottom:1px solid #e4ebe7}td:first-child,th:first-child{text-align:left}.up{color:#a43b16}.down{color:#097653}main{display:flex;gap:12px;align-items:flex-start}article{flex:1;min-width:0}article header{margin:0;padding:10px;background:white;border-top:3px solid #17695f;display:block}article+article header{border-color:#c57739}article b{font-size:17px}svg{display:block;width:100%;height:auto;background:white;margin:2px 0 12px}body[data-view=a] article+article,body[data-view=b] article:first-child{display:none}body:not([data-view=both]) article{max-width:840px;margin:auto}.actions{position:sticky;top:0;background:#f1f4f2;padding:6px 0;z-index:1;border-bottom:1px solid #d8e5de}#title{margin-right:auto;font-weight:600}#msg{margin:0}button:disabled{opacity:.5}
 @media(max-width:690px){body{padding:8px;font-size:14px}input{width:110px}#title{width:100%}small{font-size:12px}article header{padding:5px}article b{font-size:14px}main{gap:4px}nav{gap:4px}select,input,button{padding:6px}}
 </style>
-<header><h1>谱间 · 行内余量分配对照</h1><small>基线 67f12107　·　147 份乐谱　·　按总成本增幅排序</small></header>
-<nav><label>对比版本 <select id="experiment"><option value="solo">仅新算法</option><option value="optimized">单次分配优化版</option></select></label><span id="info"></span></nav>
+<header><h1>谱间 · 行内余量分配对照</h1><small>基线 67f12107　·　147 份乐谱　·　<span id="order">按总成本增幅排序</span></small></header>
+<nav><label>对比版本 <select id="experiment"><option value="solo">仅新算法</option><option value="optimized">单次分配优化版</option><option value="square">单次分配＋平方损失</option></select></label><span id="info"></span></nav>
 <nav><input id="q" type="search" placeholder="搜索曲名" aria-label="搜索曲名"><select id="mode" aria-label="阅读方式"><option value="">全部模式</option><option value="1">分页</option><option value="0">连续</option></select><select id="font" aria-label="字号"><option value="">全部字号</option><option value="0">大字号</option><option value="1">小字号</option></select><select id="notation" aria-label="谱式"><option value="">全部谱式</option><option value="staff">五线谱</option><option value="movable">首调简谱</option><option value="fixed">固定调简谱</option></select><select id="filter" aria-label="变化"><option value="">全部结果</option><option value="p">增页</option><option value="w">字号变小</option><option value="s">窄音距增加</option><option value="d">密集窗口增加</option><option value="a">变音窄间隙增加</option></select><button id="reset">重置</button></nav>
 <nav><button id="prev">上一组</button><select id="pick" aria-label="排版样本"></select><button id="next">下一组</button><small id="count"></small></nav>
 <details><summary id="delta">读取数据中…</summary><table><thead><tr><th>成本项</th><th>基线</th><th>仅新算法</th><th>变化</th></tr></thead><tbody></tbody></table>
@@ -18,11 +18,13 @@
 <script>
 const $=id=>document.getElementById(id), root='stretch-67f12107/',pick=$('pick'),main=document.querySelector('main')
 const experiment=$('experiment')
-const optimized=new URLSearchParams(location.search).get('variant')==='optimized'
-experiment.value=optimized?'optimized':'solo'
-const variant=optimized?'单次分配优化版':'仅新算法'
-experiment.onchange=()=>{location.search=experiment.value==='optimized'?'?variant=optimized':''}
-$('info').textContent=optimized?'按节奏净空分配，五线谱减弱时值权重差异。':'把节奏权重和中心距等权混合。'
+const requested=new URLSearchParams(location.search).get('variant')
+experiment.value=['optimized','square'].includes(requested)?requested:'solo'
+const variant=experiment.selectedOptions[0].textContent, square=experiment.value==='square'
+const folder=experiment.value==='solo'?'':experiment.value+'/'
+experiment.onchange=()=>{location.search=experiment.value==='solo'?'':'?variant='+experiment.value}
+if(square)$('order').textContent='按增页数、密集窗口增量排序'
+$('info').textContent=square?'按节奏净空分配，对连续 8 个位置的平均音距不足部分按平方计分。':experiment.value==='optimized'?'按节奏净空分配，五线谱减弱时值权重差异。':'把节奏权重和中心距等权混合。'
 document.querySelector('button[data-view=b]').textContent=variant
 document.querySelector('th:nth-child(3)').textContent=variant
 const labels={staff:'五线谱',fixed:'固定调',movable:'首调'},choices=['q','mode','font','notation','filter']
@@ -35,7 +37,7 @@ async function read(file){const res=await fetch(root+file+'.json');if(!res.ok)th
 function label([key,t]){const [m,f,n]=key.split('-');return [t,labels[n],+f?'小字号':'大字号',+m?'分页':'连续'].join(' · ')}
 function metrics(r,label,staff){
  const e=document.createElement('article'),header=document.createElement('header')
- header.innerHTML='<b>'+label+' · '+fmt(r.c)+'</b>　'+r.p+' 页　'+r.n+' 行　'+r.w+' px<br><small>窄音距 '+r.s+'　密集窗口 '+r.d+(staff?'':'　变音窄间隙 '+r.a)+(r.turn?'　翻页小节 '+r.turn:'')+'</small>'
+ header.innerHTML='<b>'+label+(square?'':' · '+fmt(r.c))+'</b>　'+r.p+' 页　'+r.n+' 行　'+r.w+' px<br><small>窄音距 '+r.s+'　密集窗口 '+r.d+(staff?'':'　变音窄间隙 '+r.a)+(r.turn?'　翻页小节 '+r.turn:'')+'</small>'
  e.append(header);main.append(e);return e
 }
 async function show(){
@@ -47,16 +49,20 @@ async function show(){
  const [key,t,a,b]=row
  history.replaceState(null,'',location.pathname+location.search+'#'+key)
  $('title').textContent=label(row)
- $('delta').textContent='总成本 '+fmt(a.c)+' → '+fmt(b.c)+'（'+sign(b.c-a.c)+'）　查看分项'
+ $('delta').textContent=square?'横向拥挤评分已变，总成本不可直接比较。展开查看分项。':'总成本 '+fmt(a.c)+' → '+fmt(b.c)+'（'+sign(b.c-a.c)+'）　查看分项'
  ;['字号','横向拥挤','横向拉伸','行间不均','纵向拥挤','页底留白','翻页位置','增页'].forEach((name,i)=>{
  const v=r=>i===7?(key[2]==='1'?8:4)*(Math.sqrt(r.p)-1)/(Math.SQRT2-1):r.v[i]
  const x=v(a),y=v(b)
+ if(square&&i===1){
+   table.insertAdjacentHTML('beforeend','<tr><td>'+name+'</td><td>'+fmt(x)+'</td><td>'+fmt(y)+'</td><td>口径不同</td></tr>')
+   return
+ }
  table.insertAdjacentHTML('beforeend','<tr><td>'+name+'</td><td>'+fmt(x)+'</td><td>'+fmt(y)+'</td><td class="'+(y>x?'up':y<x?'down':'')+'">'+sign(y-x)+'</td></tr>')
  })
  const left=metrics(a,'基线',key.includes('staff')),right=metrics(b,variant,key.includes('staff'))
  $('msg').textContent='正在加载谱面…'
  try{
- const [x,y]=await read((optimized?'optimized/':'')+key)
+ const [x,y]=await read(folder+key)
  if(id!==serial)return
  left.insertAdjacentHTML('beforeend',x);right.insertAdjacentHTML('beforeend',y||x)
  $('msg').textContent=y?'':'两份谱面相同'
@@ -67,7 +73,7 @@ function update(key){
  shown=rows.filter(([k,t,a,b])=>t.toLowerCase().includes(q.toLowerCase())&&(!m||m===k[0])&&(!f||f===k[2])&&(!n||n===k.split('-')[2])&&(!c||b[c]>a[c]))
  pick.textContent=''
  const list=document.createDocumentFragment()
- shown.forEach((r,i)=>list.append(new Option((i+1)+' · '+label(r)+'　'+sign(r[3].c-r[2].c),r[0])))
+ shown.forEach((r,i)=>list.append(new Option((i+1)+' · '+label(r)+'　'+(square?'密集窗口 '+r[2].d+' → '+r[3].d:sign(r[3].c-r[2].c)),r[0])))
  pick.append(list)
  if(key&&shown.some(r=>r[0]===key))pick.value=key
  show()
@@ -76,5 +82,5 @@ choices.forEach(k=>$(k).oninput=()=>update())
 $('reset').onclick=()=>{choices.forEach(k=>$(k).value='');update()}
 pick.onchange=show
 for(const [id,d] of [['next',1],['prev',-1]])$(id).onclick=()=>{pick.selectedIndex=(pick.selectedIndex+d+shown.length)%shown.length;show()}
-read(optimized?'optimized/index':'index').then(data=>{rows=data;update(location.hash.slice(1))}).catch(()=>$('delta').textContent='数据加载失败，请刷新重试')
+read(folder+'index').then(data=>{rows=data;update(location.hash.slice(1))}).catch(()=>$('delta').textContent='数据加载失败，请刷新重试')
 </script></html>

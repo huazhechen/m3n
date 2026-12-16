@@ -452,7 +452,11 @@ it.each([.6, 1.8])('uses the same duration-normalized gap around dotted notes at
   const result = model('{4/4}\nN: 7. (7) 7 7 |', spacing)
   for (const extra of [0, 80]) {
     const xs = staffSpacingPositions(result.prepared, spacing, extra)
-    const gaps = xs.slice(1).map((x, i) => (x - xs[i]! - result.prepared.metrics.columns[i]!.after - result.prepared.metrics.columns[i + 1]!.left) / result.prepared.weights[i]!)
+    const gaps = xs.slice(1).map((x, i) => {
+      const left = result.prepared.metrics.columns[i]!, right = result.prepared.metrics.columns[i + 1]!
+      if (!extra) return (x - xs[i]! - left.after - right.left) / result.prepared.weights[i]!
+      return (x - xs[i]! - left.comfortAfter! - right.comfortLeft!) / left.comfortWeight! ** .75
+    })
     for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0]!, 8)
   }
 })
@@ -476,7 +480,7 @@ it.each([.6, 1.8])('opens the long side of staff syncopation at spacing %s', asy
   for (const extra of [0, 80]) {
     const xs = staffSpacingPositions(result.prepared, spacing, extra)
     const gaps = xs.slice(1).map((x, i) => x - xs[i]! - result.prepared.metrics.columns[i]!.after - result.prepared.metrics.columns[i + 1]!.left)
-    expect(gaps[1]! / gaps[0]!).toBeCloseTo(Math.sqrt(2), 8)
+    expect(gaps[1]! / gaps[0]!).toBeCloseTo(extra ? 2 ** (.25 * .75) : Math.sqrt(2), 8)
   }
 })
 
