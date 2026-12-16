@@ -7,7 +7,7 @@ export type ScoreSpacingTier = Readonly<{ noteGap: number; lyricGap: number }>
 /** One hard floor for reading. Actual rhythm spacing varies continuously by row. */
 export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly ScoreSpacingTier[] {
   const gaps = scoreLayoutConfig[notation].noteGapCandidates, lyrics = scoreLayoutConfig.lyrics.pairGaps
-  return [{ noteGap: gaps[0]!, lyricGap: lyrics[1]! }]
+  return [{ noteGap: gaps[0]!, lyricGap: lyrics[0]! }]
 }
 
 /** Continuous reading selects one logical width, with a shared display cap.

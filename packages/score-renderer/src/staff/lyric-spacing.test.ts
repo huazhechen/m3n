@@ -47,7 +47,7 @@ it('keeps 4px between music and lyrics and 3px between lyric rows', () => {
   expect((secondTop - firstBottom) * STAFF_SCALE).toBeCloseTo(3)
 })
 
-it.each([2, 4])('preserves a %spx lyric floor with canonical tight music spacing', gap => {
+it.each([0, 2, 4])('preserves a %spx lyric floor with canonical tight music spacing', gap => {
   const document = projectStaffDocument(analyzeM3N(source).score)
   const preparation = createStaffPreparation(document, gap)
   const measure = document.measures[0]!
@@ -65,7 +65,7 @@ it.each([2, 4])('preserves a %spx lyric floor with canonical tight music spacing
   }
 })
 
-it.each([2, 4])('keeps the %spx lyric floor across adjacent measure workspaces', gap => {
+it.each([0, 2, 4])('keeps the %spx lyric floor across adjacent measure workspaces', gap => {
   const score = analyzeM3N('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||\nL: Morning evening sunshine moonlight morning evening sunshine moonlight').score
   const document = projectStaffDocument(score), preparation = createStaffPreparation(document, gap)
   const models = document.measures.map((m, i) => createStaffMeasure(m, i === 0, false, measureText, .8, undefined, preparation))

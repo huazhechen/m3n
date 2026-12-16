@@ -19,7 +19,7 @@ const measurer: TextMeasurer = { measureText(text, style) {
 } }
 const source = '{4/4}\nN: 1 0 2 3 | 4 0 5 6 |||\nL1: Morning evening sunshine moonlight morning evening\nL2: (Morning) (evening) (sunshine) (moonlight) (morning) (evening)'
 
-it.each(explicitTiers)('reserves the tier lyric floor across rests, bars and verses, tier=%j', tier => {
+it.each([{ noteGap: 6, lyricGap: 0 }, ...explicitTiers])('reserves the tier lyric floor across rests, bars and verses, tier=%j', tier => {
   const projection = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer })
   // Final engraving uses canonical tight music spacing, independently of the
   // tier that proposed the partition. The lyric floor remains a hard limit.
