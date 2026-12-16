@@ -63,6 +63,21 @@ it('does not create samples for invisible exterior edges', () => {
   expect(data.weight).toBeCloseTo(3)
 })
 
+it.each([
+  ['((3 4 5 6)) 3 4 5 |', .5],
+  ['((3 4) 5) 3 4 5 |', .25],
+  ['(3 4 5 6) 3 4 |', .5],
+] as const)('shares surplus within rapid runs while preserving the hard gap for %s', (music, share) => {
+  const m = model(music, true)
+  const positions = (extra: number) => staffSpacingPositions(m.prepared, .8, extra)
+  const minimum = positions(0), expanded = positions(80)
+  const gap = minimum[1]! - minimum[0]!
+  const [left, right] = m.metrics.columns
+  const hard = (gap - left!.after - right!.left) * STAFF_SCALE
+  expect(hard).toBeCloseTo(6 * left!.duration!, 8)
+  expect(expanded[1]! - expanded[0]! - gap).toBeCloseTo(80 * share / staffSpacingWeight(m.prepared), 8)
+})
+
 it('preserves 75:25 note-pair direction without an extra beam discount', () => {
   const m = model('(1 2) 3 4 |')
   const head = staffGlyphMetrics('noteheadBlack'), unit = staffMusicSize() / 4 * scoreLayoutConfig.staff.spacingIncrementSpaces

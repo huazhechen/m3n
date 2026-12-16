@@ -77,7 +77,12 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     before.right += half; after.left += half
     before.stretchRight = (before.stretchRight ?? before.right - half) + half
     after.stretchLeft = (after.stretchLeft ?? after.left - half) + half
-    const stretch = Math.min(weight, 1)
+    // Give the interior of a rapid, even run the same square-root response
+    // as rhythmic comfort. Keep isolated pairs and both bar edges unchanged.
+    const duration = columns[i]!.duration
+    const inFastRun = duration !== undefined && duration < .5 && columns[i - 1]!.duration === duration
+      && (columns[i - 2]?.duration === duration || columns[i + 1]?.duration === duration)
+    const stretch = inFastRun ? Math.sqrt(weight) : Math.min(weight, 1)
     before.afterStretch = stretch; after.beforeStretch = stretch
     if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right,
       weight: right.structural ? neutral : left.comfortWeight ?? weight })
