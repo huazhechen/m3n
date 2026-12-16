@@ -39,7 +39,7 @@ const sharedScoreGap = numberedMusic * .75 * sharedScoreGapRowRatio
 const typography = { title: numberedMusic * 4 / 3, subtitle: numberedMusic * 2 / 3,
   credit: numberedMusic * .6, text: numberedMusic * 2 / 3, annotation: numberedMusic * .6,
   navigation: numberedMusic * 2 / 3, fine: numberedMusic * 2 / 3,
-  measureNumber: numberedMusic / 2, fingering: numberedMusic / 2, expression: numberedMusic / 2,
+  measureNumber: numberedMusic / 2, fingering: numberedMusic / 2, expression: numberedMusic * 2 / 3,
   voltaLabel: numberedMusic * .6, repeatCount: numberedMusic * .6 }
 
 // 共用净空不随档位或行距变化；内部净空独立于线宽。
