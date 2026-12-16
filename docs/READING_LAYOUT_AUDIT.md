@@ -1,6 +1,6 @@
 # 阅读器排版审计
 
-当前基线为 `49dbd4b2`，对应本地标签 `layout-baseline-49dbd4b2`。审计页见 [排版审计](/score/layout-review.html)。基线数据及发布方法见文末。
+排版基线和候选快照仅用于当前需求的开发与验证。清理时删除临时快照、对比报告和已发布的审计页，无需生成新基线、创建标签或归档。
 
 `tools/benchmark-numbered-spacing.mjs` 默认保留通用核心基线：540～720px、5px网格和默认三档。阅读器使用独立的540～640／540～720px、10px网格、统一的音乐6px和歌词0px下限及阅读模式评分；审阅阅读器时显式选择模式。
 
@@ -575,15 +575,15 @@ Chromium 744×1133、DPR 2，147 份输入共 882 组分页结果。
 
 沿用上节 9 个分页样本和交替测量方法，相对基线的耗时降幅中位数为 41.4%。该结果只代表这组样本。
 
-### 当前基线和后续对照
+### 临时排版对照
 
-固定 `49dbd4b2` 的 147 份输入、大／小字号、三种谱式和分页／连续两种阅读方式，共 1764 组。分页基线为 975 页、10015 行，连续基线为 9848 行。以上为本轮审计记录，曲库变化后需在相同输入上重新测量两版。
+需要对照时，在相同输入和阅读设置下测量两版。以下命令将审计页打包到临时目录。
 
 仅发布基线时按总成本降序展示。可追加一个候选目录名，按增页数和密集窗口增量排序，启用并排查看和变化筛选。若评分规则变化，需统一口径后再比较成本。地址片段依次表示分页、字号、谱式和输入序号。
 
 ```sh
-node tools/layout-review/publish.mjs .tmp/layout-review dist 49dbd4b2
-node tools/layout-review/publish.mjs .tmp/layout-review dist 49dbd4b2 candidate
+node tools/layout-review/publish.mjs .tmp/layout-review .tmp/layout-review/site base
+node tools/layout-review/publish.mjs .tmp/layout-review .tmp/layout-review/site base candidate
 ```
 
-每版使用独立的本地目录，包含 `index.jsonl` 和按样本键命名的 `<key>.gz` 压缩 SVG。每行包括样本键 `k`、曲名 `title`、小字号标记 `compactLayout` 和测量结果 `sample`。测量结果包含版宽、行数、页数、成本、相邻中心距、变音净空、谱行和分页位置，字段依次为 `width, rows, pages, costs, xs, acc, systems, ends`。仅使用受信任的本地快照。快照不提交到 Git，常规网站构建不会生成它们。清空 dist 后需重新发布审计页。
+每版使用独立的本地目录，包含 `index.jsonl` 和按样本键命名的 `<key>.gz` 压缩 SVG。每行包括样本键 `k`、曲名 `title`、小字号标记 `compactLayout` 和测量结果 `sample`。测量结果包含版宽、行数、页数、成本、相邻中心距、变音净空、谱行和分页位置，字段依次为 `width, rows, pages, costs, xs, acc, systems, ends`。仅使用受信任的本地快照。快照不提交到 Git，常规网站构建不会生成它们。
