@@ -182,7 +182,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
       origin += staffMeasureTarget(member, index, extras[index]!)
     })
     return { gap: weight > 0 ? clearance / weight : undefined, gaps,
-      visualDensityCost: scoreVisualDensity(anchors, options.pageWidth ?? width, accidentalGaps) }
+      visualDensityCost: scoreVisualDensity(anchors, options.pageWidth ?? width, accidentalGaps, gaps) }
   }
   const rowMetrics = new Map<number, { members: MeasuredStaffMeasure[]; minimumWidth: number; weight: number; rhythm?: Rhythm }>()
   const endingMetrics = new Map<string, Rhythm>()

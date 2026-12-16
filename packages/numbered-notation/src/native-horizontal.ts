@@ -557,7 +557,7 @@ export function nativeRhythmicSpacing(measures: NativeMeasure[], options: Horizo
     if (previous?.column && previous.measure === item.measure && (previous.projectingInk || item.projectingInk))
       accidentalGaps.push(positions[i]! - positions[i - 1]! - previous.right - item.left)
   }
-  return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps) }
+  return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps, measured.gaps) }
 }
 
 type RhythmicGapIntervals={weight:number;intervals:{start:number;end:number;left:number;right:number;weight:number}[]}

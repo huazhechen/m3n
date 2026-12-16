@@ -99,7 +99,7 @@ it('counts shared staff columns across measures, excluding barlines and parallel
   const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 |\nB: 1 2 3 4 | 5 6 7 1 |'
   const doc = projectStaffDocument(analyzeM3N(source).score)
   const graph = prepareStaffLineGraph(doc, 240, false, measure, .8, undefined, undefined, { pageWidth: 1600 })
-  expect(graph.makeLines([2])[0]!.visualDensityCost).toBe((7 / 32) ** 4)
+  expect(graph.makeLines([2])[0]!.visualDensityCost).toBe((7 / 32) ** 4 + (1 / 8) ** 2)
   expect(graph.makeLines([1, 2]).map(line => line.visualDensityCost)).toEqual([0, 0])
 })
 

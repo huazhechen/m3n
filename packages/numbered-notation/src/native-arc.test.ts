@@ -387,3 +387,14 @@ it('clears measured endpoint side ink through nesting and line breaks', () => {
     }
   }
 })
+
+it.each(['3', '5', '7'])('leaves clearance between a tapered slur and flat-topped %s', degree => {
+  const layout = layoutNativeScore(parseM3NDocument(`{4/4}\nN: {lg}${degree} 2 1 ${degree}{/} |||`), options)
+  const slur = layout.relations.find(relation => relation.kind === 'slur')!
+  const arc = nativeArcGeometry(slur, layout.systems[0]!)
+  for (const glyph of [slur.first, slur.last]) {
+    const inset = (glyph === slur.first ? 1 : -1) * nativeStyle.music / 8
+    const edge = nativeArcSlice(arc.commands, glyph.x + inset)!
+    expect(-nativeTiePortTop(glyph) - edge.bottom).toBeCloseTo(nativeStyle.music * .05)
+  }
+})

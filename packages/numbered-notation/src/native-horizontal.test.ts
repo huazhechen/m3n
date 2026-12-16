@@ -320,7 +320,7 @@ it('counts shared music columns once across numbered barlines', () => {
     const { measures } = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer });
     const options = { minimumNoteGap: 6, width: 1200 };
     const width = nativeHorizontalSpacing(measures, options).minimumWidth;
-    expect(nativeRhythmicSpacing(measures, options, width).visualDensityCost).toBe((7 / 32) ** 4);
+    expect(nativeRhythmicSpacing(measures, options, width).visualDensityCost).toBe((7 / 32) ** 4 + (1 / 8) ** 2);
 });
 
 it('credits the accidental against rhythmic stretch while retaining its full minimum width', () => {
@@ -361,7 +361,7 @@ it.each([false, true])('keeps passage slices identical to independently measured
 it('counts close accidental pairs even when the alteration is in a second voice', () => {
   const options = { minimumNoteGap: 6, width: 640 }
   const density = (bass: string) => {
-    const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 |\nB: ' + bass
+    const source = '{4/4}\nN: 1 2 3 4 | 5 6 7 1 | 1 2 3 4 | 5 6 7 1 |\nB: ' + bass.repeat(2)
     const { measures } = projectNativeScore(parseM3NDocument(source), { textMeasurer: measurer })
     const width = nativeHorizontalSpacing(measures, options).minimumWidth
     return nativeRhythmicSpacing(measures, options, width).visualDensityCost

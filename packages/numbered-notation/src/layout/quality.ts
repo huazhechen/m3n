@@ -139,8 +139,11 @@ export function scoreRowDiscomfort(row: Pick<ScoreSpacingRow, 'gaps' | 'unalloca
   const unit = scoreLayoutConfig.costWeights.horizontalCrowding
   const relief = density === undefined || row.gaps.length < scoreLayoutConfig.spacing.visualDensity.window - 1
     ? 0 : Math.max(0, .5 - 2 * Math.sqrt(density))
-  const scale = unit > 0 ? 1 - relief * Math.min(1, cost.spacingCrampedCost / unit) : 1
-  return { cramped: Math.hypot(cost.spacingCrampedCost * scale, density ?? 0), expanded: cost.spacingExpandedCost }
+  // Keep the first quarter-unit intact. Discounting only the excess keeps
+  // the row cost monotone without changing already comfortable partitions.
+  const excess = Math.max(0, cost.spacingCrampedCost - unit / 4)
+  const cramped = cost.spacingCrampedCost - relief * excess
+  return { cramped: Math.hypot(cramped, density ?? 0), expanded: cost.spacingExpandedCost }
 }
 
 /** Each row contributes its own adaptive crowding cost. RMS keeps uniform crowding

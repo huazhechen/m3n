@@ -2,35 +2,50 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 
 /** Ordered music columns span barlines and count simultaneous voices once.
  * Use the page width even when an ending occupies only part of its frame. */
-export function scoreVisualDensity(positions: readonly number[], pageWidth: number, accidentalGaps?: readonly number[]) {
+export function scoreVisualDensity(positions: readonly number[], pageWidth: number, accidentalGaps?: readonly number[], rhythmicGaps?: readonly number[]) {
   const { window, referenceWidth, unitIntervals, dense, comfortable } = scoreLayoutConfig.spacing.visualDensity
   if (positions.length < window) return 0
   const step = window - 1
-  let sum = 0
+  const tightBand = (comfortable - dense) / 3
+  let sum = 0, close = 0
   for (let i = step; i < positions.length; i++) {
     const advance = (positions[i]! - positions[i - step]!) * referenceWidth / (pageWidth * step)
+    close += Math.max(0, Math.min(1, (dense + tightBand - advance) / tightBand))
     const t = Math.max(0, Math.min(1, (comfortable - advance) / (comfortable - dense)))
     sum += t * t * (3 - 2 * t)
   }
   const mean = sum / (positions.length - step)
-  const run = (mean * (positions.length - 1) / unitIntervals) ** 4
-  // A projecting accidental can leave very little readable space despite
-  // generous center distances. Count each affected pair once, using music
-  // extents only. One window of half-clearance pairs costs one crowding unit.
+  const density = (mean * (positions.length - 1) / unitIntervals) ** 4
+  // Count very tight windows separately so a short burst is still
+  // visible in a row whose remaining columns are widely spaced.
+  const run = density + (close / window) ** 2
   if (!accidentalGaps?.length) return run
+  const unit = scoreLayoutConfig.costWeights.horizontalCrowding
   const target = scoreLayoutConfig.spacing.horizontalComfort.minimum
+  // A short physical gap can simply be a short note. Only charge extra
+  // for projected ink when the duration-normalized row is also compressed.
+  // Ramp from the comfort floor to full pressure over a sixth of the floor.
+  let compression = 1
+  if (rhythmicGaps) {
+    if (!rhythmicGaps.length) return run
+    const meanGap = rhythmicGaps.reduce((sum, gap) => sum + gap, 0) / rhythmicGaps.length
+    if (meanGap >= target) return run
+    compression = 1.5 * Math.min(1, (target - meanGap) / (target / 6))
+  }
   let loss = 0
   for (const gap of accidentalGaps) {
     const deficit = Math.max(0, 1 - Math.max(0, gap) * referenceWidth / (pageWidth * target))
     loss += Math.min(2, (2 * deficit) ** 2)
   }
-  // Fade isolated pairs in over half a window. Beyond one and a half
-  // windows use mean severity so that a key full of accidentals does
-  // not incur an unbounded surcharge merely for its spelling.
-  const isolated = Math.min(1, 2 * loss / window)
+  // One half-clearance pair contributes one loss unit. Ignore isolated
+  // losses, then ramp up over half a window. For rows with pervasive
+  // accidentals, ease the mean surcharge by at most a quarter so that
+  // moving the crowding to a neighbouring row is less attractive.
+  const isolated = Math.max(0, Math.min(1, 2 * loss / window - 2.5))
   const pairs = Math.max(window, accidentalGaps.length / 1.5)
-  const pressure = scoreLayoutConfig.costWeights.horizontalCrowding * loss / pairs
-  return Math.hypot(run, pressure * isolated)
+  const scale = Math.max(.75, Math.min(1, window * 1.5 / accidentalGaps.length))
+  const pressure = unit * loss / pairs * scale
+  return Math.hypot(run, pressure * isolated * compression)
 }
 
 /** Reading diagnostics use each notation's own preferred advances, not ink

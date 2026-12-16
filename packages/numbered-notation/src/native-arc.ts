@@ -135,6 +135,16 @@ export function nativeArcGeometry(relation: NativeRelation, system: NativeSystem
   // footprint. Its height must not become a new endpoint for the whole arc.
   const slicer = prepareNativeArc(commands)
   let lift = 0
+  // Barlow's 3, 5 and 7 have wide flat tops. At a shallow slur tip the
+  // tapered ribbon can merge with that horizontal stroke. Test the actual
+  // inner curve an eighth of an em into the digit, lifting only the deficit.
+  if (!tie) for (const glyph of endpoints) {
+    const pitch = glyph.pitches.at(-1)
+    if (!pitch || pitch.octave > 0 || glyph.sustain || glyph.markLayout?.length || !/^[357]$/.test(pitch.degree)) continue
+    const inset = Math.min(nativeStyle.music / 8, localSpan / 2)
+    const slice = slicer.slice(glyph === relation.first ? left + inset : right - inset)
+    if (slice) lift = Math.max(lift, slice.bottom + nativeTiePortTop(glyph) + nativeStyle.music * .05)
+  }
   for (const glyph of covered) {
     if (glyph === relation.first || glyph === relation.last) continue
     // The port belongs to the highest central musical primitive. Lower beams,
