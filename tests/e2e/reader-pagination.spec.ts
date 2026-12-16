@@ -34,7 +34,7 @@ test('compact reading defaults off, preserves its choice and reselects both nota
   await expect(paper).toHaveAttribute('data-compact-layout', 'false')
   await openScoreSettings(page)
   await expect(page.getByRole('button', { name: '阅读设置', exact: true }).locator('.nav-action-label')).toBeVisible()
-  const toggle = page.getByRole('switch', { name: '紧凑', exact: true })
+  const toggle = page.getByRole('switch', { name: '小字号', exact: true })
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')

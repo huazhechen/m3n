@@ -61,15 +61,24 @@ it.each(['numbered', 'staff'] as const)('reduces rhythmic pressure only with eno
   expect(cramped(16, scoreVisualDensity(anchors(15, 17), 640))).toBeGreaterThan(4)
 })
 
-it('does not charge accidental projection alone when rhythmic gaps are comfortable', () => {
+it('retains a clearance floor for repeated narrow pairs on rhythmically open rows', () => {
   const tight = Array(12).fill(6)
   const cost = (gap: number) => scoreVisualDensity(anchors(22), 640, tight, Array(16).fill(gap))
-  expect(cost(14)).toBe(0)
-  expect(cost(12)).toBe(0)
+  expect(cost(14)).toBeCloseTo(.22)
+  expect(cost(12)).toBeCloseTo(.22)
   expect(cost(11)).toBe(2.25)
   expect(cost(10)).toBe(4.5)
   expect(cost(9)).toBe(4.5)
-  expect(scoreVisualDensity(anchors(15), 640, tight, [11, 13])).toBe(scoreVisualDensity(anchors(15), 640))
+  expect(scoreVisualDensity(anchors(15), 640, tight, [11, 13])).toBeCloseTo(Math.hypot(scoreVisualDensity(anchors(15), 640), .22))
+})
+
+it('scales narrow pairs to the display width and ignores sparse losses', () => {
+  const cost = (gaps: number[]) => scoreVisualDensity(anchors(22), 640, gaps, [15])
+  expect(cost(Array(7).fill(0))).toBe(0)
+  expect(cost(Array(16).fill(8))).toBe(0)
+  expect(cost(Array(8).fill(5))).toBe(.22)
+  expect(cost(Array(8).fill(0))).toBe(.22)
+  expect(scoreVisualDensity(anchors(11), 320, Array(8).fill(2.5), [15])).toBe(.22)
 })
 
 it('preserves mild rhythmic losses and keeps the corrected cost monotone', () => {

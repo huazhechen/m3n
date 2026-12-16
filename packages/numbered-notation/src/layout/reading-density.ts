@@ -22,18 +22,19 @@ export function scoreVisualDensity(positions: readonly number[], pageWidth: numb
   if (!accidentalGaps?.length) return run
   const unit = scoreLayoutConfig.costWeights.horizontalCrowding
   const target = scoreLayoutConfig.spacing.horizontalComfort.minimum
-  // A short physical gap can simply be a short note. Only charge extra
-  // for projected ink when the duration-normalized row is also compressed.
+  // Rhythmic compression amplifies the penalty for projected ink.
   // Ramp from the comfort floor to full pressure over a sixth of the floor.
   let compression = 1
   if (rhythmicGaps) {
     if (!rhythmicGaps.length) return run
     const meanGap = rhythmicGaps.reduce((sum, gap) => sum + gap, 0) / rhythmicGaps.length
-    if (meanGap >= target) return run
-    compression = 1.5 * Math.min(1, (target - meanGap) / (target / 6))
+    compression = 1.5 * Math.max(0, Math.min(1, (target - meanGap) / (target / 6)))
   }
-  let loss = 0
+  let loss = 0, narrowPairs = 0
   for (const gap of accidentalGaps) {
+    // Count repeated narrow clearances even on rhythmically open rows.
+    // At reference width each pair ramps from zero at 8 px to one at 5 px.
+    narrowPairs += Math.max(0, Math.min(1, (8 - gap * referenceWidth / pageWidth) / 3))
     const deficit = Math.max(0, 1 - Math.max(0, gap) * referenceWidth / (pageWidth * target))
     loss += Math.min(2, (2 * deficit) ** 2)
   }
@@ -45,7 +46,9 @@ export function scoreVisualDensity(positions: readonly number[], pageWidth: numb
   const pairs = Math.max(window, accidentalGaps.length / 1.5)
   const scale = Math.max(.75, Math.min(1, window * 1.5 / accidentalGaps.length))
   const pressure = unit * loss / pairs * scale
-  return Math.hypot(run, pressure * isolated * compression)
+  // Both terms describe the same ink. Charge only the larger penalty.
+  const clearanceFloor = .22 * Math.max(0, narrowPairs - 7)
+  return Math.hypot(run, Math.max(clearanceFloor, pressure * isolated * compression))
 }
 
 /** Reading diagnostics use each notation's own preferred advances, not ink

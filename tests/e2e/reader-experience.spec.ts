@@ -50,7 +50,7 @@ test('staff reading preserves playback through settings changes and supports see
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await selectNotationMode(page, '五线谱')
   await ready(page)
-  await toggleReading(page, '紧凑')
+  await toggleReading(page, '小字号')
   await ready(page)
   await expect(page.locator('.score-paper')).toHaveAttribute('data-compact-layout', 'true')
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
