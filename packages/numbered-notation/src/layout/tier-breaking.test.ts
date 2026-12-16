@@ -257,3 +257,15 @@ it('combines both sides of a shared break before a more difficult turn', () => {
   expect(new Set(plans.map(plan => plan.join())).size).toBe(4)
   expect(planScoreTierCandidates(graph, .7, true, undefined, undefined, measures, 2)).toEqual([[2, 4]])
 })
+
+it('splices a secondary rhythmic prefix at a turn even when all direct paths split the suffix', () => {
+  const edge = (end: number, penalty = 0) => ({ end, density: 1, penalty })
+  const graph = [[edge(1, 4), edge(2, 3), edge(3)], [edge(3)], [edge(3)], [edge(4), edge(6, 1)], [edge(6)], []]
+  const measures = graph.map((_, i) => ({ source: {}, lastFragment: true, pageTurn: { before: Number(i > 3) } }))
+  const rhythm = (_: number, row: ScoreLineCandidate) => row.end === 1 ? 2 : row.end === 2 ? 4 : row.penalty ?? 0
+  const direct = planScoreTierCandidates(graph, .5, true, undefined, rhythm)
+  expect(direct).not.toContainEqual([1, 3, 6])
+  const plans = planScoreTierCandidates(graph, .5, true, undefined, rhythm, measures)
+  expect(plans).toContainEqual([1, 3, 6])
+  expect(plans).toContainEqual([2, 3, 6])
+})

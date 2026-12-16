@@ -53,12 +53,12 @@ describe('tight 6px and loose 18px note spacing', () => {
   const rows = (layout: ReturnType<typeof layoutNativeScore>) => layout.systems.map(system =>
     system.measures.map(measure => measure.columns.map(column => column.glyphs.map(glyph => [glyph.id, glyph.x]))))
 
-  it('prepares three spacing tiers before selecting a canonical layout', () => {
+  it('prepares both allocations for each of three spacing tiers before selecting a canonical layout', () => {
     const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16))
     const before = structuredClone(document), timings: Record<string, number> = {}
     const automatic = layoutNativeScore(document, { ...options, width: 540 }, timings)
     expect([6, 12, 18]).toContain(automatic.options.minimumNoteGap)
-    expect(timings.lineBreakTrials).toBe(3)
+    expect(timings.lineBreakTrials).toBe(3 * 2)
     expect(document).toEqual(before)
   })
 
@@ -106,7 +106,7 @@ it('engraves identical forced partitions independently of their proposing tier',
   for (const candidate of candidates.slice(1)) expect(normalizedSvg(renderNativePages(candidate))).toEqual(reference)
   const timings: Record<string, number> = {}
   const selected = layoutNativeScore(document, { width: 720, pageMargin: 0, paged: true }, timings)
-  expect(timings.lineBreakTrials).toBe(3)
+  expect(timings.lineBreakTrials).toBe(3 * 2)
   expect(timings.completedLayoutTrials).toBe(1)
   expect(selected.breakSpacing).toBe(18)
 })

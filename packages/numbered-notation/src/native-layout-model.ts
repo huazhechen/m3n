@@ -22,6 +22,8 @@ export type NativeRenderOptions = {
   /** Exact audit/control path: false retains only the original tier proposal. */
   neighboringRows?: boolean
   minimumNoteGap?: number; minimumNoteGapFloor?: number
+  /** Internal allocation selected for exact placement and replay. */
+  balanceAdvance?: boolean
   /** Hard clearance between visible lyric units, in logical score px. */
   minimumLyricGap?: number
   /** Restrict automatic partition proposals without changing final spacing. */

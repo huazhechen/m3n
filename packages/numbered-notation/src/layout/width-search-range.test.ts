@@ -155,6 +155,16 @@ describe('iterative paged reader', () => {
     expect(result.searchStats.strategy).toBe('iterative-reader')
   })
 
+  it.each([580, 720])('solves a screened single-page width %i beyond a losing neighbor', async target => {
+    const result = await selectBestWidth((width, policy) => {
+      const improved = width === target && !policy?.screen
+      return { ...candidate(width, improved ? 13 : 12), pageCount: 1,
+        totalCost: improved ? 3 : width === 700 ? 5 : 6 }
+    }, options)
+    expect(result.best).toMatchObject({ width: target, rows: 13, totalCost: 3 })
+    expect(result.candidates).toHaveLength(19)
+  })
+
   it('reuses geometry within a width and only publishes a fully solved candidate', async () => {
     const keys = new Map<number, object>()
     const finished = new Set<WidthMeasurement>()

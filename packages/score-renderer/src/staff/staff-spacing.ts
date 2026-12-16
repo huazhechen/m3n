@@ -7,6 +7,7 @@ const engine = style.engine
 const STAFF_SCALE = engine.scale
 
 export type StaffMeasureMetrics = {
+  balanceAdvance?: boolean
   minimumLyricGap?: number
   start: number; multiRestWidth: number; endInset: number
   leading?: boolean; closing?: boolean
@@ -87,6 +88,7 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right,
       weight: right.structural ? neutral : left.comfortWeight ?? weight })
   }
+  if (metrics.balanceAdvance) for (const column of columns) column.cells[0]!.balanceAdvance = true
   applyScorePairGap(columns, lyricPairGap(spacing, style.noteGapCandidates, metrics.minimumLyricGap) / STAFF_SCALE,
     lane => lane.startsWith('lyrics-'), (metrics.minimumLyricGap ?? 0) / (2 * STAFF_SCALE))
   // This chain belongs to immutable prepared metrics and one spacing tier.

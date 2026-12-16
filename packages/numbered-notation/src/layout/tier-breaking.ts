@@ -66,12 +66,18 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
   // shorter closing (or vice versa). Both sides must already break at
   // the junction, so mandatory cuts and indivisible bars remain intact.
   if (rises.size) {
-    const primary = new Map<number, number[]>()
-    for (const plan of plans) if (!primary.has(plan.length)) primary.set(plan.length, plan)
-    for (const [count, short] of primary) {
-      const long = primary.get(count + 2)
-      if (!long || count + 1 > maximumRows) continue
-      for (let i = 0; i < count - 1; i++) {
+    // The best prefix and suffix can come from different objectives.
+    // Index only the original DP paths, never recursively splice proposals.
+    const groups = new Map<number, number[][]>()
+    for (const plan of plans) {
+      const group = groups.get(plan.length) ?? []
+      group.push(plan)
+      groups.set(plan.length, group)
+    }
+    for (const [count, shorter] of groups) {
+      const longer = groups.get(count + 2)
+      if (!longer || count + 1 > maximumRows) continue
+      for (const short of shorter) for (const long of longer) for (let i = 0; i < count - 1; i++) {
         const cut = short[i]!
         if (long[i + 1] !== cut || !rises.has(cut)) continue
         for (const plan of [long.slice(0, i + 1).concat(short.slice(i)), short.slice(0, i).concat(long.slice(i + 1))]) {

@@ -51,7 +51,7 @@ it.each([1, 2, 4, 8])('compares complete paper and spacing costs at weight %s an
     {...options, lineBreakMinimumNoteGap: minimumNoteGap}))
   const timings: Record<string, number> = {}
   const automatic = layoutNativeScore(document, options, timings)
-  expect(timings.lineBreakTrials).toBe(3)
+  expect(timings.lineBreakTrials).toBe(3 * 2)
   expect(timings.projectionBuilds).toBe(1)
   expect(timings.projectionReuses).toBeGreaterThanOrEqual(1)
   expect(timings.relationPlanReuses).toBeGreaterThanOrEqual(1)
@@ -124,8 +124,8 @@ it('preserves the best of all three tiers on the one-page floor with joint spaci
   const timings: Record<string, number> = {}
   const automatic = layoutNativeScore(document, { ...options, width: 720 }, timings)
   expect(automatic.pages).toHaveLength(1)
-  expect(timings.lineBreakTrials).toBe(3)
-  expect(timings.layoutTrials).toBeLessThanOrEqual(3)
+  expect(timings.lineBreakTrials).toBe(3 * 2)
+  expect(timings.layoutTrials).toBeLessThanOrEqual(3 * 2)
   expect(timings.pageFloorTierPrunes ?? 0).toBe(0)
   for (const minimumNoteGap of [6, 12, 18]) {
     const fixed = layoutNativeScore(document, { ...options, width: 720, lineBreakMinimumNoteGap: minimumNoteGap })
@@ -172,12 +172,12 @@ it('measures visible numbered lyric rows and skips placeholder cells', () => {
   expect(layers('L: 春风%%')).toBeLessThan(1)
 })
 
-it('expands neighboring breaks even when only the last seed in each tier schedules them', () => {
+it('expands neighboring breaks once per stretch allocation at the same hard floor', () => {
   const visit = vi.spyOn(neighbors, 'visitScoreNeighbors')
   try {
     const spacingTiers = scoreReadingLayout(true).spacingTiers.numbered
     measureNativeLayout(parseM3NDocument(source), { ...options, width: 424, spacingTiers })
-    expect(visit).toHaveBeenCalledTimes(spacingTiers.length)
+    expect(visit).toHaveBeenCalledTimes(2)
     expect(visit.mock.calls.some(([, seeds]) => seeds.length > 1)).toBe(true)
   } finally { visit.mockRestore() }
 })

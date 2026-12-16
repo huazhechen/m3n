@@ -210,14 +210,14 @@ async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOption
       }
     }
   }
-  // A minimum-gap seed can understate the number of comfortable rows.
-  // Revisit both extremes without screening before accepting a page turn:
-  // the narrow end preserves type size, the wide end may save a page.
-  if (confirmed && best.pageCount > 1) {
-    await probe(minimum, 'full')
-    await probe(maximum, 'full')
-  }
+  // Screening orders the work only. A different row count can win beyond
+  // a losing neighbor. Only a proven lower bound can exclude a grid point.
   if (!confirmed) return
+  for (let width = minimum; width <= maximum; width += step) {
+    await probe(width, 'full')
+    // No later pass can reuse this width's row geometry.
+    keys.delete(width)
+  }
   const skippedWidths: number[] = []
   // Only fully solved widths count toward audit coverage.
   const solved = new Set(candidates.map(candidate => candidate.width))

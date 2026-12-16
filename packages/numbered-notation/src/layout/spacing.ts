@@ -3,6 +3,7 @@ import { solveElasticSprings } from './elastic-spacing.js'
 
 /** Geometry consumed by the project-owned horizontal solver. All units are px. */
 export type SpacingCell = {
+  balanceAdvance?: boolean
   lane: string
   /** Sparse ink lanes constrain only columns that actually carry ink. */
   sparse?: boolean
@@ -277,6 +278,14 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
           if (!a.sparse && !b.sparse) music = Math.max(music, (a.stretchRight ?? a.right) + a.after + (b.stretchLeft ?? b.left) + b.before)
         }
         credits[edge] = Math.max(0, positions[edge]! - positions[edge - 1]! - music)
+      }
+      // Blend normalized rhythmic pressure with centre-to-centre advance.
+      // Water filling still adds only surplus, with zero-weight edges rigid.
+      if (columns.some(column => column.cells.some(cell => cell.balanceAdvance))) {
+        for (let i = 1; i < positions.length; i++) if (weights[i]! > 0) {
+          weights[i] = (weights[i]! + 1) / 2
+          credits[i] = (credits[i]! + positions[i]! - positions[i - 1]!) / 2
+        }
       }
       const stretch = prepareScoreStretch(weights, credits)
       const plan = { runs: rhythmRuns(columns, positions, weights), positions: [...positions], minimumWidth, stretchWeight, occupied, shift, stretch }

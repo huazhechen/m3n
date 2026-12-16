@@ -87,7 +87,7 @@ function appendSignature(target: Signature, next: Signature) {
   target.width += next.width
 }
 /** Only immutable local descriptors belong to a task; candidate anchors are fresh. */
-export function createStaffPreparation(document?: StaffDocument, minimumLyricGap = 0): StaffPreparation {
+export function createStaffPreparation(document?: StaffDocument, minimumLyricGap = 0, balanceAdvance = false): StaffPreparation {
   if (!Number.isFinite(minimumLyricGap) || minimumLyricGap < 0) throw new Error('歌词最小间距必须为非负有限数值。')
   const attachmentGap = scoreAttachmentGap('staff')
   const incomingTies = new Set<string>()
@@ -113,6 +113,7 @@ export function createStaffPreparation(document?: StaffDocument, minimumLyricGap
       let prepared = variants.get(key)
       if (!prepared) {
         prepared = prepareMeasure(measure, first, hasBass, measureText, incomingTies, attachmentGap / STAFF_SCALE)
+        if (balanceAdvance) prepared.metrics.balanceAdvance = true
         if (minimumLyricGap > 0) prepared.metrics.minimumLyricGap = minimumLyricGap
         if ([...measure.melody, ...measure.bass].some(entry => branchStarts.has(entry.event.sourceStart)))
           prepared.metrics.tieLeading = Math.max(prepared.metrics.tieLeading ?? 0, staffArcEntrySpan())

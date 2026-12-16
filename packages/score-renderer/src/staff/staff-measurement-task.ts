@@ -21,8 +21,8 @@ export async function prepareStaffMeasurementTask(score: ScoreDocument, settings
   return createStaffMeasurementTask(score, settings)
 }
 
-function createStaffTaskGeometry(document: ReturnType<typeof projectStaffDocument>, measure: MeasureText, minimumLyricGap: number) {
-  const preparation = createStaffPreparation(document, minimumLyricGap)
+function createStaffTaskGeometry(document: ReturnType<typeof projectStaffDocument>, measure: MeasureText, minimumLyricGap: number, balanceAdvance: boolean) {
+  const preparation = createStaffPreparation(document, minimumLyricGap, balanceAdvance)
   const minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
   // Complete measures and split spans have stable identities within one task.
   const memberIdentities = new WeakMap<StaffMeasure, number>()
@@ -40,7 +40,7 @@ function createStaffTaskGeometry(document: ReturnType<typeof projectStaffDocumen
 }
 
 export type StaffMeasurementTask = ReturnType<typeof createStaffTaskGeometry> & {
-  forLyricGap(minimumLyricGap: number): StaffMeasurementTask
+  forLyricGap(minimumLyricGap: number, balanceAdvance?: boolean): StaffMeasurementTask
   assertCompatible(candidate: ScoreDocument, settings: ProjectionSettings): void
 }
 
@@ -51,18 +51,19 @@ export function createStaffMeasurementTask(score: ScoreDocument, settings: Proje
   const document = projectStaffDocument(score, settings.transpose, settings.includeBass, settings.semantics ?? prepareScoreSemantics(score))
   document.measures = document.measures.map(m => ({ ...m, tempo: m.tempo * tempoScale }))
   const measure = platform.textMeasurer(settings.systemCjk)
-  const variants = new Map<number, StaffMeasurementTask>()
-  const forLyricGap = (minimumLyricGap: number): StaffMeasurementTask => {
-    const cached = variants.get(minimumLyricGap)
+  const variants = new Map<string, StaffMeasurementTask>()
+  const forLyricGap = (minimumLyricGap: number, balanceAdvance = false): StaffMeasurementTask => {
+    const key = `${minimumLyricGap}:${balanceAdvance}`
+    const cached = variants.get(key)
     if (cached) return cached
     const task: StaffMeasurementTask = {
-      ...createStaffTaskGeometry(document, measure, minimumLyricGap), forLyricGap,
+      ...createStaffTaskGeometry(document, measure, minimumLyricGap, balanceAdvance), forLyricGap,
       assertCompatible(candidate, next) {
         if (candidate !== score || next.measurementPlatform !== settings.measurementPlatform || (next.transpose ?? 0) !== transpose || (next.includeBass ?? true) !== includeBass || (next.tempoScale ?? 1) !== tempoScale || Boolean(next.systemCjk) !== Boolean(settings.systemCjk) || (next.minimumLyricGap ?? 0) !== minimumLyricGap)
           throw new Error('五线谱测量任务不能跨乐谱或排版设置复用。')
       },
     }
-    variants.set(minimumLyricGap, task)
+    variants.set(key, task)
     return task
   }
   return forLyricGap(settings.minimumLyricGap ?? 0)
