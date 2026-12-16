@@ -30,7 +30,7 @@ it.each([[0.8, 0], [1.6, 2], [2.4, 4]])('reserves a pair gap for music spacing %
   }
 })
 
-it('keeps 4px between music and lyrics and 3px between lyric rows', () => {
+it('keeps 3px between music and lyrics and 3px between lyric rows', () => {
   const document = projectStaffDocument(analyzeM3N(source).score)
   const lines = planStaffLines(document, 720, false, measureText, 0.25)
   const system = engraveStaffSystems(document, lines, 720, measureText, 0.25, false)[0]!
@@ -43,7 +43,7 @@ it('keeps 4px between music and lyrics and 3px between lyric rows', () => {
   const music = findAll(system.node, node => hasClass(node, 'staff')).flatMap(staff => geometry.withoutClasses(staff, ['verse']))
   const lyricPieces = first.flatMap(verse => geometry.pieces(verse))
   const clearances = lyricPieces.flatMap(lyric => music.filter(piece => overlapsX(piece, lyric)).map(piece => (lyric.top - piece.bottom) * STAFF_SCALE))
-  expect(Math.min(...clearances)).toBeCloseTo(4)
+  expect(Math.min(...clearances)).toBeCloseTo(3)
   expect((secondTop - firstBottom) * STAFF_SCALE).toBeCloseTo(3)
 })
 

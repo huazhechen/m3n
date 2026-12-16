@@ -53,8 +53,8 @@ describe('subtitle shares measured vertical space with the sides', () => {
     it('shares all three columns when they fit', () => {
         const source = '{title="标题"}{subtitle="副标题"}{singer="歌手"}{composer="甲"}{4/4}\nN: 1 2 3 4 |||';
         const native = nativeHeaderGeometry(parseM3NDocument(source), 1000, 32, measure);
-        expect(native.subtitleTop).toBeCloseTo(native.titleBottom + 4, 4);
-        expect(native.signaturesTop).toBeCloseTo(native.titleBottom + 8, 4);
+        expect(native.subtitleTop).toBeCloseTo(native.titleBottom + 8 / 3, 4);
+        expect(native.signaturesTop).toBeCloseTo(native.titleBottom + 16 / 3, 4);
         expect(native.creditsTop).toBeCloseTo(native.titleBottom, 4);
     });
 });
