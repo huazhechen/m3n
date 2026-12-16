@@ -82,10 +82,10 @@ export function nativeAnnotationTopWitnesses(glyphs: readonly { glyph: NativeGly
 export function placeNativeAnnotations(system: NativeSystem, regions: NativeRegion[], measurer: TextMeasurer,
   width: number, margin: number, local: boolean, coreTops?: ReadonlyMap<string, number>) {
   const glyphs = system.measures.flatMap(measure => measure.columns.flatMap(column => column.glyphs))
-  for (const kind of local ? ['expression', 'text', 'section'] as const : ['chord'] as const) {
-    // Place later expressions next to the music first, then earlier ones
-    // outside them. A local continuation must not rise above the opening
-    // tempo/expression merely because it occurs later in source order.
+  for (const kind of local ? ['text', 'expression', 'section'] as const : ['chord'] as const) {
+    // Place text before expressions so expressions stack above same-position
+    // instructions, matching staff notation. Reverse expression order so a
+    // local continuation does not rise above the opening expression.
     for (const glyph of kind === 'expression' ? [...glyphs].reverse() : glyphs) {
       const frame = annotationFrame(glyph, kind, measurer, width, margin, local)
       if (!frame) continue
