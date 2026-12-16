@@ -47,6 +47,24 @@ describe('staff layout contract', () => {
     expect(header.height - new SvgGeometry(header.node, measure).ink(title).bottom).toBeCloseTo(0)
   })
 
+  it('uses the space beside a short title and clears an overlapping title', async () => {
+    const firstRow = async (title: string, tempo: string) => {
+      const score = analyzeM3N(`{title="${title}"}{4/4}${tempo}\nN: 1 2 3 4 |||`).score
+      const render = await prepareStaffScore(score, { width: 540, coreGap: 24 })
+      const info = render.layoutInfo()
+      const row = info.pages[0]!.systems[0]!
+      const offset = row.y - info.headerHeight - scoreLayoutConfig.staff.pageInset
+      return { staff: offset + info.lines[0]!.core.top, ink: offset + row.ink.top }
+    }
+    const plain = await firstRow('练习', '')
+    const short = await firstRow('练习', '{120qpm}')
+    const wide = await firstRow('练习'.repeat(7), '{120qpm}')
+    expect(short.staff).toBeCloseTo(plain.staff)
+    expect(short.staff).toBeCloseTo(16)
+    expect(wide.staff).toBeGreaterThan(short.staff)
+    expect(wide.ink).toBeCloseTo(12)
+  })
+
   it('packs tempo next to local music and raises it for high notes', () => {
     const gaps: number[] = []
     for (const melody of ['1 2 3 4', '1eee 2eee 3eee 4eee']) {
@@ -63,9 +81,9 @@ describe('staff layout contract', () => {
         .filter(piece => overlapsX(tempo, piece, 3))
       const gap = (Math.min(...music.map(piece => piece.top)) - tempo.bottom) * STAFF_SCALE
       gaps.push(gap)
-      expect(gap).toBeCloseTo(scoreLayoutConfig.staff.attachmentGap)
     }
-    expect(gaps[0]).toBeCloseTo(gaps[1]!)
+    expect(gaps[0]).toBeCloseTo(scoreLayoutConfig.staff.space)
+    expect(gaps[1]).toBeCloseTo(.5 * scoreLayoutConfig.staff.space)
   })
   it.each([false, true])('places a changed meter after joined repeats, with a system break=%s', broken => {
     const document = projectStaffDocument(analyzeM3N('{4/4}\nN: 1 2 3 4 :|| ||: {2/4} 1 2 |||').score)

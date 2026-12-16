@@ -1,16 +1,17 @@
 import { prepareScorePagination, type ScorePageBlock, scoreLayoutConfig, scoreHeaderGap, scoreLyricGapScale, type ScoreVerticalSpacing } from '@m3n/numbered-notation/layout'
+import type { Ink } from './layout-svg.js'
 import type { StaffSystem, StaffPage } from './system-layout.js'
 
 export const staffMusicCentre = scoreLayoutConfig.staff.music * 1.5
-export type StaffHeaderSize = number | { height: number; heightAtGap?: (gap: number) => number; atRowGap: (gap: number) => { height: number } }
+type HeaderGeometry = { height: number; ink: Ink[] }
+export type StaffHeaderSize = number | (HeaderGeometry & { geometryAtGap: (gap: number) => HeaderGeometry })
 const headerBlocks = new WeakMap<object, ScorePageBlock>()
 export function staffHeaderBlock(header: StaffHeaderSize): ScorePageBlock {
-  const cached = typeof header === 'number' ? undefined : headerBlocks.get(header)
-  const height = typeof header === 'number' ? header : header.height
-  if (cached && cached.height === height) return cached
-  const block = { height, ink: [{ left: -Infinity, right: Infinity, top: 0, bottom: height }],
-    ...(typeof header === 'number' ? {} : { atRowGap: (gap: number) => staffHeaderBlock(header.heightAtGap?.(gap) ?? header.atRowGap(gap).height) }) }
-  if (typeof header !== 'number') headerBlocks.set(header, block)
+  if (typeof header === 'number') return { height: header, ink: [{ left: -Infinity, right: Infinity, top: 0, bottom: header }] }
+  const cached = headerBlocks.get(header)
+  if (cached) return cached
+  const block = { height: header.height, ink: header.ink, atRowGap: header.geometryAtGap }
+  headerBlocks.set(header, block)
   return block
 }
 const rowBlocks = new WeakMap<StaffSystem, Map<string, ScorePageBlock>>()

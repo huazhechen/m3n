@@ -104,6 +104,8 @@ const staff = {
   get annotationLineHeight(): number { return this.annotation },
   get sectionLabel(): number { return 2 * this.space },
   get tempo(): number { return 2 * this.space },
+  get tempoStaffGap(): number { return this.space },
+  get tempoInkGap(): number { return .5 * this.space },
   get chord(): number { return 1.8 * this.space },
   get dynamic(): number { return 1.6 * this.space },
   get expression(): number { return 1.6 * this.space },

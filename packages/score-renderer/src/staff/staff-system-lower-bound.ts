@@ -115,7 +115,9 @@ export function staffSystemLowerBound(node: XmlNode, measureText: MeasureText, w
     const local = (attachment.attributes['data-m3n-staff'] === undefined ? music : staffMusic)
       .filter(other => overlapsX(moveInk(ink, dx, 0), other, gap / 2))
     if (!local.length) continue
-    const dy = below ? Math.max(...local.map(p => p.bottom)) + gap - ink.top : Math.min(...local.map(p => p.top)) - gap - ink.bottom
+    const upperLimit = hasClass(attachment, 'tempo') ? (core.top - style.tempoStaffGap) / scale : Infinity
+    const dy = below ? Math.max(...local.map(p => p.bottom)) + gap - ink.top
+      : Math.min(upperLimit, Math.min(...local.map(p => p.top)) - gap) - ink.bottom
     for (const piece of geometry.pieces(attachment)) {
       const moved = moveInk(piece, dx, dy), bound = positioned(moved)
       if (below) rawBottom = Math.max(rawBottom, moved.bottom * scale)

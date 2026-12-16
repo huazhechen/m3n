@@ -120,6 +120,8 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
         if (index) {
           const end = x + style.orderArrowWidth,
             middle = rowTop + style.orderArrowHeight
+          const radius = style.frameStroke / 2
+          bounds.push({ left: x - radius, right: end + radius, top: middle - style.orderArrowTip - radius, bottom: middle + style.orderArrowTip + radius })
           if (draw) children.push(
             element('path', {
               d: `M${x} ${middle} H${end} M${end - style.orderArrowTip} ${middle - style.orderArrowTip} L${end} ${middle} L${end - style.orderArrowTip} ${middle + style.orderArrowTip}`,
@@ -131,6 +133,7 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
           )
           x += style.orderArrowAdvance
         }
+        bounds.push({ left: x, right: x + w, top: rowTop, bottom: rowTop + h })
         if (draw) children.push(
           element('rect', {
             x: String(x + style.frameStroke / 2),
@@ -152,8 +155,9 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
       }
       y = rowTop + rowHeight
     }
-    return { height: bounds.length ? Math.max(labels.length ? y : 0, ...bounds.map(ink => ink.bottom)) : 0, node: element('g', { 'data-m3n-role': 'header' }, children) }
+    return { ink: bounds, height: bounds.length ? Math.max(labels.length ? y : 0, ...bounds.map(ink => ink.bottom)) : 0, node: element('g', { 'data-m3n-role': 'header' }, children) }
   }
   return { ...atRowGap(scoreVerticalSpacing('staff').minimum), atRowGap: (gap: number) => atRowGap(gap),
+    geometryAtGap: (gap: number) => atRowGap(gap, false),
     heightAtGap: (gap: number) => atRowGap(gap, false).height }
 }

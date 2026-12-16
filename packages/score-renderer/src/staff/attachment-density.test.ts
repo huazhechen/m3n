@@ -123,7 +123,7 @@ it('does not lift tempo above the temporary position of an inline section frame'
   }
   const near = place(10), far = place(-100)
   expect(far.tempo.bottom).toBeCloseTo(near.tempo.bottom)
-  expect((39.5 - far.tempo.bottom) * scoreLayoutConfig.staff.engine.scale).toBeCloseTo(scoreLayoutConfig.staff.attachmentGap)
+  expect((39.5 - far.tempo.bottom) * scoreLayoutConfig.staff.engine.scale).toBeCloseTo(scoreLayoutConfig.staff.space)
   expect((far.heading.top + far.heading.bottom) / 2).toBeCloseTo(60)
 })
 

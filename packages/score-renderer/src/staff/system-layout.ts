@@ -30,7 +30,8 @@ const decorationClass = new RegExp(`(?:^|\\s)(?:${decorations.join('|')})(?:\\s|
 const isDecoration = (node: XmlNode) => Boolean(node.attributes.class && decorationClass.test(node.attributes.class))
 /** Shared by exact placement and its one-sided proof geometry. */
 export function staffAttachmentGap(attachment: XmlNode, attachmentGap: number): number {
-  return (hasClass(attachment, 'harm') ? style.chordGap
+  return (hasClass(attachment, 'tempo') ? style.tempoInkGap
+    : hasClass(attachment, 'harm') ? style.chordGap
     : ['reh', 'dir'].some(kind => hasClass(attachment, kind)) ? style.annotationGap : attachmentGap) / STAFF_SCALE
 }
 /** The same painted frame is used by placement and its one-sided proof. */
@@ -360,6 +361,7 @@ export function arrangeStaffSystem(
     }
     return pieces
   }
+  const staffTop = Math.min(...byClass('staff-line').map(rule => geometry.ink(rule).top))
   for (const attachment of attachments) {
     let ink = geometry.ink(attachment)
     if (ink.right === ink.left && ink.bottom === ink.top) continue
@@ -400,6 +402,7 @@ export function arrangeStaffSystem(
     const clearance = localGap
     const closePlacement = nearby(placementObstacles, attachmentPieces, clearance / 2)
     if (hasClass(attachment, 'tempo')) {
+      dy = Math.min(dy, staffTop - style.tempoStaffGap / scale - ink.bottom)
       // Octave lines belong to the notes. Tempo is always outside a crossed
       // upper octave line, even if the inner gap could fit the text.
       for (const octave of upperOctaves)

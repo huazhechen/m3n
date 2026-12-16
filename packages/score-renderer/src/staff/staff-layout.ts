@@ -127,7 +127,12 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const innerWidth = candidateWidth - 2 * margin
     const gutter = projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter
     const musicWidth = innerWidth - gutter - scoreLayoutConfig.staff.rightGutter
-    const header = staffHeader(score, innerWidth, measure, settings.transpose)
+    const pageHeader = staffHeader(score, innerWidth, measure, settings.transpose)
+    // Trial rows are still relative to the music gutter. Output rows and the
+    // drawn header share page coordinates after publishGutter.
+    const inMusicCoordinates = ({ height, ink }: Pick<typeof pageHeader, 'height' | 'ink'>) =>
+      ({ height, ink: ink.map(piece => moveInk(piece, -gutter, 0)) })
+    const header = { ...inMusicCoordinates(pageHeader), geometryAtGap: (gap: number) => inMusicCoordinates(pageHeader.geometryAtGap(gap)) }
     const height = planningPaged ? a4SourcePageHeight(candidateWidth) - 2 * margin : Infinity
     let bestPageCount = Infinity
     let pilotOccupancy: (() => number) | undefined
@@ -307,7 +312,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       let expand: Proposal['expand']
       const available = height - 2 * scoreLayoutConfig.staff.pageInset - header.height - headerGap
       const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
-        available, gap: minimumGap, fullWidthHeaderGap: headerGap,
+        available, gap: minimumGap,
         fullEnding: search.fullEnding,
         sectionEnd: end => end === members.length || Boolean(members[end]?.section),
         instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
@@ -332,7 +337,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
         deferred = true
         const page = { instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
-          available, gap: minimumGap, fullWidthHeaderGap: headerGap, minimumCore, row: boundAt,
+          available, gap: minimumGap, minimumCore, row: boundAt,
           frontierRow: (start: number, end: number) => staffRowBlock(rowFor(start, end, graph.makeLines([end], false, start, false)[0]!), start, minimumGap) }
         expand = (maximum, offer) => visitScoreNeighbors(planningGraph.candidates, proposals, page, search, positionedProof,
           candidateWidth, fontSizeCost, maximum, (ends, cost) => offer(propose(ends, cost)), singlePageProof(members.length, page))
@@ -489,7 +494,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (!(error instanceof Error) || !error.message.includes('单个谱行')) throw error
       paginationError = new Error('单个五线谱谱行无法放入A4页面。')
     }
-    const selected: Layout = { systems, pages, paginationError, furniture: [], header, lines: trial.lines, spacing: trial.spacing, spacingTier: { noteGap: trial.spacing, lyricGap: trial.lyricGap }, quality: trial.quality, engraved: true }
+    const selected: Layout = { systems, pages, paginationError, furniture: [], header: pageHeader, lines: trial.lines, spacing: trial.spacing, spacingTier: { noteGap: trial.spacing, lyricGap: trial.lyricGap }, quality: trial.quality, engraved: true }
     layouts.set(candidateWidth, selected)
     pendingLayouts.delete(candidateWidth)
     return selected
@@ -514,6 +519,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     }
   }
   const outputPages = (result: Layout, paged: boolean, candidateWidth = width, coreGap = settings.coreGap) => {
+    publishGutter(result)
     const gap = coreGap ?? minimumGap
     if (!Number.isFinite(gap) || gap < 0) throw new Error('五线谱行距无效。')
     if (paged && coreGap === undefined) {
@@ -526,7 +532,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const saved = cache.get(paged)
     if (saved && saved.coreGap === coreGap) return
     const result = layout(width)
-    publishGutter(result)
     const pages = outputPages(result, paged, width, coreGap)
     // Publish local painted bounds for interaction; SVG font line boxes can
     // extend far beyond the actual music glyphs.
