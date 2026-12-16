@@ -9,7 +9,7 @@ const numberedMusic = 24
 // independent of the relative price of each loss.
 const costWeights = {
   font: 1, horizontalCrowding: 4,
-  uneven: 4, endingGapVariation: 2, expansion: 2, bottomWhitespace: 1,
+  uneven: 4, endingGapVariation: 2, expansion: 1, bottomWhitespace: 1,
   pageTurn: { repeat: 1 / 8, motion: 1 / 4 },
   extraPage: { comfortable: 4, compact: 8 },
 } as const

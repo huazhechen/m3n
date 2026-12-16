@@ -11,7 +11,7 @@ it.each(['numbered', 'staff'] as const)('gives sparse and dense full-width rows 
     { fullWidthRhythmicGaps: [3 * maximum, 3 * maximum], fullWidthRhythmicGap: maximum, rhythmicGaps: [comfort.reference] },
   ]
   const cost = scoreFullWidthSpacing(rows, comfort)
-  expect(cost.spacingExpandedCost).toBe(1)
+  expect(cost.spacingExpandedCost).toBe(.5)
   expect(cost.spacingCrampedCost).toBe(0)
   expect(cost.spacingUnevenCost).toBe(0)
   expect(cost.endingWhitespaceCost).toBe(0)
@@ -28,7 +28,7 @@ it('uses shared comfort independently of the staff minimum-gap tiers', () => {
     expect(scoreNumberedSpacing([gap], 18, 6, [gap], comfort).spacingCost).toBe(0)
   }
   expect(scoreNumberedSpacing([6], 18, 6, [6], comfort).spacingCrampedCost).toBe(16)
-  expect(scoreNumberedSpacing([30], 18, 6, [30], comfort).spacingExpandedCost).toBeCloseTo(2 * ((30 / 24 - 1) / 2) ** 2)
+  expect(scoreNumberedSpacing([30], 18, 6, [30], comfort).spacingExpandedCost).toBeCloseTo(((30 / 24 - 1) / 2) ** 2)
   expect(scoreNumberedSpacing([12]).spacingCrampedCost).toBeGreaterThan(0)
 })
 
@@ -40,7 +40,7 @@ it.each(['numbered', 'staff'] as const)('scores horizontal discomfort independen
   const horizontal = (gap: number) => scoreNumberedSpacing([gap], lower, tight, [gap])
   for (const fraction of [0, .25, .5, .75, 1, 1.5]) {
     expect(horizontal(lower - fraction * (lower - tight)).spacingCrampedCost).toBeCloseTo(4 * fraction ** 2)
-    expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo(fraction ** 2 / 2)
+    expect(horizontal(upper * (1 + fraction)).spacingExpandedCost).toBeCloseTo(fraction ** 2 / 4)
   }
 })
 
@@ -77,9 +77,9 @@ it.each(['numbered', 'staff'] as const)('scores each mode comfort band and prese
     expect(cost(10.5).spacingCrampedCost).toBe(1)
     expect(cost(9).spacingCrampedCost).toBe(4)
     expect(cost(comfort.tight).spacingCrampedCost).toBe(16)
-    expect(cost(maximum * 2).spacingExpandedCost).toBe(.5)
-    expect(cost(maximum * 3).spacingExpandedCost).toBe(2)
-    expect(cost(maximum * 5).spacingExpandedCost).toBe(8)
+    expect(cost(maximum * 2).spacingExpandedCost).toBe(.25)
+    expect(cost(maximum * 3).spacingExpandedCost).toBe(1)
+    expect(cost(maximum * 5).spacingExpandedCost).toBe(4)
     expect(cost(0).spacingCrampedCost).toBe(64)
   })
 })

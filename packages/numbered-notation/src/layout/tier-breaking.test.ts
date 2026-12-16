@@ -184,24 +184,24 @@ it('charges unabsorbed width to expansion in both row search and full scoring', 
   const search = prepareScoreRowSearch(3, comfort, (start, end) => start === 0 && end === 1
     ? { gaps: [], available: 96, density: .25 }
     : { gap: 16, gaps: [16], available: 96, density: .75 })
-  expect(search.intervalCost(0, graph[0]![0]!)).toBe(2)
-  expect(search.horizontal([1, 3]).spacingCost).toBe(1)
+  expect(search.intervalCost(0, graph[0]![0]!)).toBe(1)
+  expect(search.horizontal([1, 3]).spacingCost).toBe(.5)
   expect(search.horizontal([2, 3]).spacingCost).toBe(0)
   const spacing = scoreFullWidthSpacing([{ rhythmicGaps: [] }, { unitRhythmicGap: 16, rhythmicGaps: [16] }],
     comfort, () => 72)
-  expect(spacing).toMatchObject({ meanRhythmicGap: 16, meanRowRhythmicGap: 16, spacingExpandedCost: 1,
-    spacingCost: 1, spacingCrampedCost: 0, spacingUnevenCost: 0 })
+  expect(spacing).toMatchObject({ meanRhythmicGap: 16, meanRowRhythmicGap: 16, spacingExpandedCost: .5,
+    spacingCost: .5, spacingCrampedCost: 0, spacingUnevenCost: 0 })
   expect(scoreFullWidthSpacing([{ rhythmicGaps: [] }], comfort, () => 24).spacingCost).toBe(0)
 })
 
 it.each(['numbered', 'staff'] as const)('uses row RMS for the exact %s bound and ranking, keeping proposals additive', notation => {
   const comfort = scoreHorizontalComfort(notation)
-  // Row costs are 1.5 and 0 for crowding, 0 and 2 for expansion.
+  // Row costs are 1.5 and 0 for crowding, 0 and 1 for expansion.
   const rows = [[9, 12], [72]]
   const search = prepareScoreRowSearch(rows.length, comfort, start => ({ gaps: rows[start]!, density: .5 }))
   const full = scoreFullWidthSpacing(rows.map(rhythmicGaps => ({ rhythmicGaps })), comfort)
   expect(full.spacingCrampedCost).toBeCloseTo(1.5 / Math.SQRT2, 12)
-  expect(full.spacingExpandedCost).toBe(1)
+  expect(full.spacingExpandedCost).toBe(.5)
   expect(search.intervalCost(0, { end: 1, density: .5 })).toBe(1.5)
   expect(search.horizontal([1, 2]).spacingCost).toBe(full.spacingCost)
   expect(search.horizontal([]).spacingCost).toBe(0)

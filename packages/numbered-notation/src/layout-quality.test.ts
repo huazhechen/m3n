@@ -43,11 +43,11 @@ it('scores individual gaps before averaging and includes comfortable gaps in the
   // Their mean is comfortable, but neither interval is.
   expect(cost([8, 40]).meanRhythmicGap).toBe(24)
   expect(cost([8, 40]).spacingCrampedCost).toBeCloseTo(1.5)
-  expect(cost([8, 40]).spacingExpandedCost).toBeCloseTo(((40 / 24 - 1) / 2) ** 2)
+  expect(cost([8, 40]).spacingExpandedCost).toBeCloseTo(((40 / 24 - 1) / 2) ** 2 / 2)
   expect(cost([8, 16, 20, 24]).spacingCrampedCost).toBeCloseTo(.4375)
-  expect(cost([12, 16, 24, 48]).spacingExpandedCost).toBeCloseTo(1 / 8)
+  expect(cost([12, 16, 24, 48]).spacingExpandedCost).toBeCloseTo(1 / 16)
   const gaps = [8, 48, 16, 24]
-  expect(cost(gaps).spacingCost - cost(gaps).spacingUnevenCost).toBeCloseTo(.4375 + .125)
+  expect(cost(gaps).spacingCost - cost(gaps).spacingUnevenCost).toBeCloseTo(.4375 + .0625)
   expect(cost([...gaps, ...gaps]).spacingCost).toBeCloseTo(cost(gaps).spacingCost)
 })
 
@@ -119,7 +119,7 @@ it('compares row uniformity separately from individual interval comfort', async 
   expect(uneven.rowRhythmicGapStandardDeviation).toBeCloseTo(6)
   expect(uneven.spacingUnevenCost).toBeGreaterThan(0)
   expect(balanced.spacingCrampedCost).toBeCloseTo(.4375)
-  expect(balanced.spacingExpandedCost).toBeCloseTo(.125)
+  expect(balanced.spacingExpandedCost).toBeCloseTo(.0625)
   expect(uneven.spacingCrampedCost).toBe(balanced.spacingCrampedCost)
   expect(uneven.spacingExpandedCost).toBe(balanced.spacingExpandedCost)
   expect(cost(gaps, 16, 8, []).spacingUnevenCost).toBe(0)
