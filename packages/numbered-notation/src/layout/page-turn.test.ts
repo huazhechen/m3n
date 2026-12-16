@@ -47,7 +47,7 @@ it('refits the shared gap when moving a turn and respects the minimum clearance'
   const fit = prepareScorePagination([0, .5, 0, .5, .5, .5].map(block))
   const options = { margin: 0, gap: 12, vertical: scoreVerticalSpacing() }
   const result = fit({ ...options, pageHeight: 152 })
-  expect(result.positions.map(p => p.page)).toEqual([0, 0, 1, 1, 1, 1])
+  expect(result.positions.map(p => p.page)).toEqual([0, 0, 0, 0, 1, 1])
   expect(result.coreGaps[0]).toBeCloseTo(24, 5)
   expect(result.coreGaps[1]).toBe(result.coreGaps[0])
   const tight = fit({ ...options, pageHeight: 110 })
@@ -85,7 +85,7 @@ it('matches exhaustive three-page splits with unequal row heights and shared cle
     const tails = groups.map(rows => capacity - rows.reduce((sum, h) => sum + h, 0))
     const gap = Math.min(vertical.maximum, ...groups.map((rows, n) => tails[n]! / (rows.length - 1)))
     if (gap < vertical.minimum) continue
-    const whitespace = (tails.reduce((sum, h) => sum + h, 0) - gap * (heights.length - 3)) / capacity
+    const whitespace = (tails[0]! + tails[1]! - gap * (groups[0]!.length - 1 + groups[1]!.length - 1)) / capacity
     best = Math.min(best, costs[i]! + costs[j]! + whitespace)
   }
   expect(result.bottomWhitespaceCost + result.verticalCost! + result.pageTurnCost!).toBeCloseTo(best, 5)

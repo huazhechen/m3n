@@ -50,11 +50,12 @@ it('uses shared M-based vertical spacing independently of staff S', () => {
 })
 
 
-it('normalizes linear page tails to 0–1 per page and sums them without a coefficient', () => {
+it('normalizes non-final page tails to 0–1 and excludes the final page', () => {
   for (const ratio of [0, .1, .12, .5, 1]) {
     const bottom = 20 + 160 * (1 - ratio)
-    expect(scoreBottomWhitespace([bottom], 200, 20)).toBeCloseTo(ratio, 12)
-    expect(scoreBottomWhitespace([bottom, bottom], 200, 20)).toBeCloseTo(2 * ratio, 12)
+    expect(scoreBottomWhitespace([bottom], 200, 20)).toBe(0)
+    expect(scoreBottomWhitespace([bottom, bottom], 200, 20)).toBeCloseTo(ratio, 12)
+    expect(scoreBottomWhitespace([bottom, bottom, bottom], 200, 20)).toBeCloseTo(2 * ratio, 12)
   }
   expect(scoreBottomWhitespace([500], 200, 20)).toBe(0)
   expect(scoreBottomWhitespace([], 200, 20)).toBe(0)

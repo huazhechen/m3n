@@ -1,6 +1,6 @@
 import type { ScoreBlockPosition, ScorePageBlock } from './geometry.js'
 import type { ScoreVerticalSpacing } from './policy.js'
-import { scoreBottomWhitespace } from './quality.js'
+import { scoreNonFinalPageWhitespace } from './quality.js'
 
 type Placement = { positions: ScoreBlockPosition[]; heights: number[]; bottomWhitespaceCost: number }
 type Span = { first: number; end: number; limit: number; turn: number }
@@ -66,9 +66,8 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
     for (const gap of gaps) {
       for (const suffix of byGap.get(gap) ?? []) {
         const prefix = prefixes.get(suffix.first)!
-        const cost = scoreBottomWhitespace([bottom(0, prefix.end, gap)], height, margin)
+        const cost = scoreNonFinalPageWhitespace(bottom(0, prefix.end, gap), height, margin)
           + visualCost(0, prefix.end, gap) / Math.max(1, links)
-          + scoreBottomWhitespace([bottom(suffix.first, count, gap)], height, margin)
           + suffix.turn + visualCost(suffix.first, count, gap) / Math.max(1, links)
         if (cost < (winner?.cost ?? Infinity)) winner = { cost, starts: [0, suffix.first], gap }
       }
@@ -86,7 +85,7 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
           const prev = paths.get(span.first * 2 + limited)
           if (!prev) continue
           const key = span.end * 2 + (limited || Number(span.limit === gap))
-          tail ??= scoreBottomWhitespace([bottom(span.first, span.end, gap)], height, margin)
+          tail ??= span.end === count ? 0 : scoreNonFinalPageWhitespace(bottom(span.first, span.end, gap), height, margin)
           const cost = prev.cost + tail + span.turn + visualCost(span.first, span.end, gap) / Math.max(1, links)
           if (cost < (next.get(key)?.cost ?? Infinity))
             next.set(key, { cost, starts: [...prev.starts, span.first] })

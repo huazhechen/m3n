@@ -423,17 +423,19 @@ it('falls back to the original fitting grid when an additional probe is unavaila
 })
 
 
-describe('linear bottom whitespace cost', () => {
-  it.each([false, true])('sums each page and excludes fixed margins, elastic=%s', elastic => {
+describe('non-final page whitespace cost', () => {
+  it.each([false, true])('charges unused space only before the final page and excludes fixed margins, elastic=%s', elastic => {
     const block = (height: number): ScorePageBlock => ({ height, core: { top: 0, bottom: height },
       ink: [{ left: 0, right: 10, top: 0, bottom: height }] })
     const options = { pageHeight: 200, margin: 20, gap: 10, elastic,
       ...(elastic ? { vertical: { minimum: 10, comfortable: 10, maximum: 10 } } : {}) }
     expect(paginateScoreBlocks([block(160)], options).bottomWhitespaceCost).toBe(0)
-    expect(paginateScoreBlocks([block(0)], options).bottomWhitespaceCost).toBe(1)
+    expect(paginateScoreBlocks([block(0)], options).bottomWhitespaceCost).toBe(0)
     const twoPages = paginateScoreBlocks([block(80), block(80)], options)
     expect(twoPages.heights).toHaveLength(2)
-    expect(twoPages.bottomWhitespaceCost).toBe(1)
+    expect(twoPages.bottomWhitespaceCost).toBeCloseTo(1 / 2)
+    const threePages = paginateScoreBlocks([block(80), block(80), block(80)], options)
+    expect(threePages.bottomWhitespaceCost).toBeCloseTo(1)
     const continuous = paginateScoreBlocks([block(80)], { ...options, pageHeight: Infinity })
     expect(continuous.bottomWhitespaceCost).toBe(0)
   })
@@ -446,7 +448,7 @@ describe('linear bottom whitespace cost', () => {
     const result = paginateScoreBlocks(blocks, { pageHeight: 300, margin: 0, gap: 10, elastic: true,
       vertical: { minimum: 10, comfortable: 10, maximum: 10 } })
     expect(result.positions[1]!.top).toBeLessThan(100)
-    expect(result.bottomWhitespaceCost).toBeCloseTo(2 / 3)
+    expect(result.bottomWhitespaceCost).toBe(0)
   })
 })
 
