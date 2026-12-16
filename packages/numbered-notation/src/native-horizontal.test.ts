@@ -241,7 +241,7 @@ it('leaves a row without internal springs compact and without rhythm samples', (
   const compact = projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])
   placeNativeHorizontal(projection.measures, options, 0, spacing.minimumWidth + 200)
   expect(projection.measures.map(m => [m.barX, ...m.columns.map(c => c.x)])).toEqual(compact)
-  expect(nativeRhythmicSpacing(projection.measures, options, spacing.minimumWidth + 200)).toEqual({ gap: undefined, gaps: [], visualDensityCost: 0 })
+  expect(nativeRhythmicSpacing(projection.measures, options, spacing.minimumWidth + 200)).toEqual({ comfortWidth: spacing.minimumWidth, gap: undefined, gaps: [], visualDensityCost: 0 })
 })
 
 

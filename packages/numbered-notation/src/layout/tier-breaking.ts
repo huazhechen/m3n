@@ -1,6 +1,7 @@
+import { comfortWidthDeviation, scoreWidthVariation } from './comfort-width.js'
 import { scoreWidthCandidatePageCeiling } from './spacing-trials.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
-import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowVariation, scoreRowDiscomfort, type ScoreSpacingComfort } from './quality.js'
+import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowDiscomfort, type ScoreSpacingComfort } from './quality.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 
 function tierCost(row: ScoreLineCandidate, densityTarget: number) {
@@ -230,22 +231,22 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
 /** The widest candidate is also the relaxed occupancy fallback. */
 export const scoreTierDensityTarget = (spacing: number, tiers: readonly number[]): number => spacing === tiers.at(-1) ? .5 : 2/3
 
-export type ScoreRowMetrics = { visualDensityCost?: number; available?: number; gap?: number; gaps: readonly number[]; density: number }
+export type ScoreRowMetrics = { comfortWidth?: number; visualDensityCost?: number; available?: number; gap?: number; gaps: readonly number[]; density: number }
 
 /** Cache exact full-width rows within one geometry graph. This avoids building
  * entire placed scores just to get the horizontal bound for every row count. */
 export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpacingComfort>,
   measure: (start: number, end: number) => ScoreRowMetrics) {
-  type Row = { gap?: number; cramped: number; expanded: number; overflow: number }
+  type Row = { deviation: number; gap?: number; cramped: number; expanded: number; overflow: number }
   // Rows are short ranges even on very long scores. Index by length so
   // storage tracks reachable intervals instead of the full square.
   const rows: Row[][] = Array.from({ length: size }, () => [])
   const rowAt = (start: number, end: number) => {
     let row = rows[start]![end - start]
     if (!row) {
-      const { gap, gaps, density, available = 0, visualDensityCost } = measure(start, end)
+      const { comfortWidth, gap, gaps, density, available = 0, visualDensityCost } = measure(start, end)
       const cost = scoreRowDiscomfort({ gaps, visualDensityCost, unallocatedWidth: available * (1 - density) }, comfort)
-      row = { gap, ...cost, overflow: scoreRowOverflow(density) }
+      row = { gap, deviation: comfortWidthDeviation(comfortWidth, available), ...cost, overflow: scoreRowOverflow(density) }
       rows[start]![end - start] = row
     }
     return row
@@ -309,18 +310,18 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
       return row.cramped + row.expanded + deviation ** 2 + row.overflow
     },
     horizontal(ends: readonly number[]) {
-      const gaps: number[] = []
+      const deviations: number[] = []
       let start = 0, crampedSquares = 0, expanded = 0, overflow = 0
       for (const end of ends) {
         const row = rowAt(start, end)
-        if (row.gap !== undefined) gaps.push(row.gap)
+        deviations.push(row.deviation)
         crampedSquares += row.cramped ** 2
         expanded += row.expanded
         overflow += row.overflow
         start = end
       }
       const count = Math.max(1, ends.length)
-      const { spacingUnevenCost } = scoreRowVariation(gaps)
+      const spacingUnevenCost = scoreWidthVariation(deviations)
       return { spacingCost: spacingUnevenCost + scoreRowCrowding(crampedSquares, count) + expanded / count, overflowCost: overflow }
     },
   }

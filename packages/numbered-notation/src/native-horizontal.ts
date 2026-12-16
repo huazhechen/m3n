@@ -1,7 +1,8 @@
 import { scoreVisualDensity } from './layout/reading-density.js'
 import { lyricPairGap } from './lyric-spacing.js'
 import { measureScoreRhythmicIntervals } from './layout/rhythmic-spacing.js'
-import { scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
+import { measureComfortWidth } from './layout/comfort-width.js'
+import { scoreHorizontalComfort, scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
 import { nativeStyle, nativeVoicePrefixWidth } from './native-style.js'
 import { prepareScoreStretch, inheritScoreStretchWidth } from './layout/stretch-spacing.js'
 import { inheritedScoreEndingWidth } from './layout/last-line-width.js'
@@ -544,7 +545,7 @@ export function nativeUnitRhythmicGap(measures: NativeMeasure[], options: Horizo
   return nativeRhythmicSpacing(measures, options, width).gap
 }
 
-export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number) {
+export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number, knownComfortWidth?: number) {
   const items = itemsFor(measures, options, measures, true)
   const { positions, pressurePositions } = rowPositions(items, options, width)
   const analysis = rhythmicGapIntervals(items)
@@ -557,7 +558,12 @@ export function nativeRhythmicSpacing(measures: NativeMeasure[], options: Horizo
     if (previous?.column && previous.measure === item.measure && (previous.projectingInk || item.projectingInk))
       accidentalGaps.push(positions[i]! - positions[i - 1]! - previous.right - item.left)
   }
-  return { gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps, measured.gaps) }
+  const comfortWidth = knownComfortWidth ?? measureComfortWidth(nativeHorizontalSpacing(measures, options).minimumWidth,
+    width, measured.gap, scoreHorizontalComfort().reference, target => {
+      const trial = rowPositions(items, options, target)
+      return measureScoreRhythmicIntervals(trial.pressurePositions ?? trial.positions, analysis.intervals).gap
+    })
+  return { comfortWidth, gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps, measured.gaps) }
 }
 
 type RhythmicGapIntervals={weight:number;intervals:{start:number;end:number;left:number;right:number;weight:number}[]}

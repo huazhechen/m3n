@@ -1,3 +1,4 @@
+import { comfortWidthDeviation, scoreWidthVariation } from './comfort-width.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreWidthPolicyState, type ScoreFontCostRange } from './width-candidate-policy.js'
 import { scoreNumbersEqual } from './row-geometry-cache.js'
@@ -44,7 +45,7 @@ export function scoreRowVariation(rowGaps: readonly number[]) {
     deviationSum+=deviation
   }
   const spacingMeanUnevenCost = deviationSum / Math.max(1, rowGaps.length)
-  return { meanRowGap, spacingMeanUnevenCost, spacingUnevenCost: scoreLayoutConfig.costWeights.uneven * spacingMeanUnevenCost }
+  return { meanRowGap, spacingMeanUnevenCost, spacingUnevenCost: scoreLayoutConfig.costWeights.endingGapVariation * spacingMeanUnevenCost }
 }
 
 export const scoreRowOverflow = (density: number) => 100 * Math.max(0, density - 1) ** 2
@@ -118,10 +119,12 @@ export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: 
 /** Both adapters rank widths and tiers with full-width rows. The shared row
  * weighting matches ending decisions; shortened drawing frames cannot change rank. */
 export function scoreFullWidthSpacing(rows: readonly {
+  comfortWidth?: number; availableWidth?: number
   fullWidthVisualDensityCost?: number; visualDensityCost?: number
   fullWidthRhythmicGaps?: readonly number[]; fullWidthRhythmicGap?: number
   rhythmicGaps?: readonly number[]; unitRhythmicGap?: number
 }[], comfort: ScoreSpacingComfort, unallocatedWidth?: (index: number) => number) {
+  const deviations = rows.map(row => comfortWidthDeviation(row.comfortWidth, row.availableWidth ?? 0))
   return scoreSpacingRows(rows.map((row, index) => ({
     unallocatedWidth: unallocatedWidth?.(index),
     visualDensityCost: row.fullWidthVisualDensityCost ?? row.visualDensityCost,
@@ -129,7 +132,7 @@ export function scoreFullWidthSpacing(rows: readonly {
     gap: row.fullWidthRhythmicGap ?? row.unitRhythmicGap,
     // These are full-frame trials, so alignment whitespace is always zero.
     width: 1, available: 1,
-  })), comfort)
+  })), comfort, scoreWidthVariation(deviations))
 }
 
 /** Physical compression and sustained visual density can describe the
@@ -163,7 +166,7 @@ export function scoreRowCrowding(sumOfSquares: number, rowCount: number) {
  * opportunities, so repeating a score leaves its quality unchanged.
  * Widths and intervals are those actually selected for drawing, not full-width
  * trials. Whitespace uses the same unit scale as spacing comfort. */
-export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: ScoreSpacingComfort) {
+export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: ScoreSpacingComfort, widthVariationCost?: number) {
   const band = comfort.minimum === undefined || comfort.maximum === undefined ? undefined
     : { minimum: comfort.minimum, maximum: comfort.maximum }
   const intervals = rows.flatMap(row => row.gaps)
@@ -181,8 +184,11 @@ export function scoreSpacingRows(rows: readonly ScoreSpacingRow[], comfort: Scor
   // Only ending opportunities can choose to leave whitespace. Ordinary full
   // rows must not dilute the cost of the one tail in a long score.
   const endingWhitespaceCost = whitespace / Math.max(1, rows.filter(row => row.ending).length)
-  return { ...base, spacingCrampedCost, spacingExpandedCost, endingWhitespaceCost,
-    spacingCost: base.spacingUnevenCost + spacingCrampedCost + spacingExpandedCost + endingWhitespaceCost }
+  // Width selection supplies the full-frame variation. Tail justification
+  // compares actual gaps so an extreme stretch on one short row still counts.
+  const spacingUnevenCost = widthVariationCost ?? base.spacingUnevenCost
+  return { ...base, spacingUnevenCost, spacingCrampedCost, spacingExpandedCost, endingWhitespaceCost,
+    spacingCost: spacingUnevenCost + spacingCrampedCost + spacingExpandedCost + endingWhitespaceCost }
 }
 
 

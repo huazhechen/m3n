@@ -120,6 +120,7 @@ export class PreparedNumberedNotationScore {
     return { displayedEvents: events.size, hasBass: this.layout.projection.hasBass, spacing: this.layout.breakSpacing ?? this.layout.options.minimumNoteGap,
       measureRows: this.layout.systems.map(system => system.measures.map(measure => measure.id)),
       lines: blocks.map((block, index) => ({ core: block.core ? { ...block.core } : undefined,
+        comfortWidth: this.layout.systems[index]?.comfortWidth, availableWidth: this.layout.systems[index]?.availableWidth,
         unitRhythmicGap: this.layout.systems[index]?.unitRhythmicGap,
         visualDensityCost: this.layout.systems[index]?.visualDensityCost,
         fullWidthVisualDensityCost: this.layout.systems[index]?.fullWidthVisualDensityCost,

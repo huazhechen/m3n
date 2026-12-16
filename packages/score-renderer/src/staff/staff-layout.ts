@@ -200,7 +200,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       const search = searches.get(graphKey) ?? prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
         const line = graph.makeLines([end], false, start)[0]!
-        return { gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
+        return { comfortWidth: line.comfortWidth === undefined ? undefined : line.comfortWidth * STAFF_SCALE, gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
       })
       searches.set(graphKey, search)
       const envelope = planningPaged && members.length ? lowerEnvelopeFor(members[0]!) : undefined
@@ -626,6 +626,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           inkHeight: result.systems[index]!.ink.bottom - result.systems[index]!.ink.top,
           minimum: line.minimum * STAFF_SCALE,
           target: line.target * STAFF_SCALE,
+          comfortWidth: line.comfortWidth === undefined ? undefined : line.comfortWidth * STAFF_SCALE,
+          availableWidth: line.availableWidth === undefined ? undefined : line.availableWidth * STAFF_SCALE,
           unitRhythmicGap: line.unitRhythmicGap,
           visualDensityCost: line.visualDensityCost,
           fullWidthVisualDensityCost: line.fullWidthVisualDensityCost,

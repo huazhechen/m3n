@@ -550,17 +550,17 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
     return Object.assign(proposals[0]!, { pilotOccupancy: proof && (() => proof.pilotOccupancy(plans)), neighbors: proposals.slice(1) })
   }
-  const rhythmicGapFor=(measures:NativeMeasure[], width=available-arcLeading(measures))=>{
+  const rhythmicGapFor=(measures:NativeMeasure[], width=available-arcLeading(measures), comfortWidth?: number)=>{
     const key=measures.every(m=>!m.continuation && m.lastFragment) ? `${horizontalKey}:${width}:${measures.map(m=>m.id).join(':')}` : undefined
     if(key!==undefined) {
       if(widthCache.unitGaps.has(key))return widthCache.unitGaps.get(key)!
-      const gap=nativeRhythmicSpacing(measures,options,width);widthCache.unitGaps.set(key,gap);return gap
+      const gap=nativeRhythmicSpacing(measures,options,width,comfortWidth);widthCache.unitGaps.set(key,gap);return gap
     }
-    return nativeRhythmicSpacing(measures,options,width)
+    return nativeRhythmicSpacing(measures,options,width,comfortWidth)
   }
   const systems: NativeSystem[] = lines.map(({ measures, density }, index) => {
     const spacing = rhythmicGapFor(measures)
-    return { horizontalDensity: density, fullWidthRhythmicGap: spacing?.gap, fullWidthRhythmicGaps: spacing?.gaps,
+    return { comfortWidth: spacing.comfortWidth, horizontalDensity: density, fullWidthRhythmicGap: spacing?.gap, fullWidthRhythmicGaps: spacing?.gaps,
       visualDensityCost: spacing?.visualDensityCost, fullWidthVisualDensityCost: spacing?.visualDensityCost,
       unitRhythmicGap: spacing?.gap, rhythmicGaps: spacing?.gaps,
       index, measures, lanes: [],
@@ -594,7 +594,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if (system.sectionEnding && (options.naturalSpacing || (previous && !startsSection(system, previous)))) {
       const spacing = spacingFor(system.measures)
       if (spacing.minimumWidth < width) {
-        const measure = (target: number) => ({ ...rhythmicGapFor(system.measures, target), width: target, available: width })
+        const measure = (target: number) => ({ ...rhythmicGapFor(system.measures, target, system.comfortWidth), width: target, available: width })
         const selected = options.naturalSpacing
           ? fitNaturalScoreRow(spacing.minimumWidth, rowFor(system), measure, scoreHorizontalComfort())
           : selectScoreEndingWidth(spacing.minimumWidth,
@@ -837,7 +837,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const spacing = rhythmicGapFor(measures)
       const width = Math.max(1, available - arcLeading(measures))
       const density = nativeHorizontalSpacing(measures, options).minimumWidth / width
-      return { gap: spacing?.gap, visualDensityCost: spacing?.visualDensityCost, gaps: spacing?.gaps ?? [], density, available: width }
+      return { comfortWidth: spacing.comfortWidth, gap: spacing?.gap, visualDensityCost: spacing?.visualDensityCost, gaps: spacing?.gaps ?? [], density, available: width }
     },
     get pageFloor(){return minimumPages()},
     pageProofFor,

@@ -241,7 +241,7 @@ it('finds balanced breaks when every legal rhythm gap is comfortable', () => {
     [{ end: 3, density: .6 }], [{ end: 3, density: .7 }]]
   const search = prepareScoreRowSearch(3, scoreHorizontalComfort(), (start, end) => {
     const gap = start === 1 || end === 1 ? 18 : start === 0 ? 12 : 24
-    return { gap, gaps: [gap], density: .7 }
+    return { gap, gaps: [gap], density: .7, available: 100, comfortWidth: 100 + (18 - gap) }
   })
   const plans = planScoreTierCandidates(graph, 2 / 3, true, undefined, search.intervalCost,
     undefined, 2, search.balanceCost)

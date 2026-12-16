@@ -14,6 +14,7 @@ export { minimumScorePlanBound, scoreTierPageCeiling, selectScoreSpacingTrial, s
 
 export { scoreLayoutConfig } from '../score-layout-config.js'
 export * from './policy.js'
+export { measureComfortWidth } from './comfort-width.js'
 export { fitNaturalScoreRow, chooseScoreEndingWidth, fitScoreEndingWidth, selectScoreEndingWidth, inheritedScoreEndingWidth } from './last-line-width.js'
 export { scoreNumberedFontCost, scoreBottomWhitespace, scoreSpacingRows, scoreFullWidthSpacing, type ScoreSpacingRow, type ScoreSpacingComfort, scoreLineQuality, scoreNumberedSpacing as scorePhysicalSpacing, scoreNumberedCost as scoreLayoutCosts } from './quality.js'
 export { applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, solveScoreSpacing, fitSpacingSprings, type SpacingColumn } from './spacing.js'
