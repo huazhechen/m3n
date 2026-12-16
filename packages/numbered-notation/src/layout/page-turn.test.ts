@@ -4,7 +4,7 @@ import { layoutNativeScore, repaginateNativeLayout } from '../native-layout.js'
 import { nativeLayoutQuality } from '../native-quality.js'
 import { scorePageTurns } from '../page-turn.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
-import { scoreFixedVerticalSpacing, scoreVerticalCost, scoreVerticalSpacing } from './policy.js'
+import { scoreFixedVerticalSpacing, scoreVerticalSpacing } from './policy.js'
 
 const run = '((1 2 3 4))'
 function turns(notes: string, tempo = 120) {
@@ -86,7 +86,7 @@ it('matches exhaustive three-page splits with unequal row heights and shared cle
     const gap = Math.min(vertical.maximum, ...groups.map((rows, n) => tails[n]! / (rows.length - 1)))
     if (gap < vertical.minimum) continue
     const whitespace = (tails.reduce((sum, h) => sum + h, 0) - gap * (heights.length - 3)) / capacity
-    best = Math.min(best, costs[i]! + costs[j]! + whitespace + scoreVerticalCost(gap, vertical))
+    best = Math.min(best, costs[i]! + costs[j]! + whitespace)
   }
   expect(result.bottomWhitespaceCost + result.verticalCost! + result.pageTurnCost!).toBeCloseTo(best, 5)
 })

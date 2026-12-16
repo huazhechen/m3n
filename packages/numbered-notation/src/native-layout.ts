@@ -197,7 +197,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       if (!rowCache) { rowCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), unifiedSpacing: supplied.minimumNoteGap === undefined }; equivalentRows.set(geometryGap, rowCache) }
       const saved = partitions.get(key)
       if (trial.singlePage && saved && saved.pages.length > 1) return undefined
-      candidate = saved ?? trial.complete(rowCache, ceiling, maximumCost - trial.tierTotalCost)
+      candidate = saved ?? trial.complete(rowCache, ceiling)
       if (!saved) {
         partitions.set(key, candidate)
         if (timings) timings.completedLayoutTrials = (timings.completedLayoutTrials ?? 0) + 1
@@ -539,7 +539,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       return { singlePage, get partition() { return rows() }, get pageFloor() { return resolve().pageFloor },
         fixedPageFloor,
         score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost,
-        systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number, verticalBudget?: number) => resolve().complete(cache, ceiling, verticalBudget,
+        systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number) => resolve().complete(cache, ceiling,
           proof && ((i, block) => proof!.resolve(ends, i, block))) }
     }
     const proposals = plans.map(ends => propose(ends))
@@ -686,7 +686,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return block
   }
   const finishLayout = (blocks:ScorePageBlock[], measuredSystems:NativeSystem[], pageCeiling?:number,
-    sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[], verticalBudget?: number):NativeLayout => {
+    sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[]):NativeLayout => {
     const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
       measures: system.measures.map(measure => ({ ...measure })) })) : measuredSystems
     const layout: NativeLayout = { document, headerDocument, projection, systems:resultSystems, pages: [], relations, options, measurer, headerHeight, margin,
@@ -695,7 +695,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const gap = options.coreGap ?? vertical!.minimum
     const pageFitStarted = timings ? performance.now() : 0
     const pagination = layout.pagination({ pageHeight: options.paged ? Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) : Infinity,
-      margin, gap, vertical, pageCeiling, verticalBudget, headerGap: nativeHeaderGap(), headerGapRatio: 2 / 3, maxGap: options.coreGap ?? (options.paged ? vertical!.maximum : gap) })
+      margin, gap, vertical, pageCeiling, headerGap: nativeHeaderGap(), headerGapRatio: 2 / 3, maxGap: options.coreGap ?? (options.paged ? vertical!.maximum : gap) })
     // Internal numeric trials need only page membership. The public entry point
     // fits the winner's vertical spacing and publishes coordinates exactly once.
     layout.verticalCost = pagination.verticalCost ?? 0
@@ -845,7 +845,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     get score() { return 1 / (1 + rank().totalCost) },
     get tierTotalCost() { return rank().totalCost },
     get tierCost() { return rank().spacingCost + rank().overflowCost },
-    systemCount: systems.length, complete: (rowCache, pageLimit, verticalBudget, recordRow) => {
+    systemCount: systems.length, complete: (rowCache, pageLimit, recordRow) => {
   // Preparation and completion can be interleaved across spacing trials.
   // The deferred path must not charge another trial's work to this one.
   stageStarted = timings ? performance.now() : 0
@@ -859,7 +859,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const known = keys.map(key => independent.get(key))
     if (recordRow) known.forEach((block, i) => { if (block) recordRow(i, block) })
     if (known.every((block): block is ScorePageBlock => block !== undefined)) {
-      return finishLayout([...rowCache.headers, ...known], systems, pageLimit, undefined, verticalBudget)
+      return finishLayout([...rowCache.headers, ...known], systems, pageLimit)
     }
   }
   if (borrowedGlyphs) {
@@ -1079,7 +1079,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     // Every source is resolved before a successful layout is published.
     return pageLimit !== undefined ? make : make()
   })]
-  return finishLayout(blocks,systems,pageLimit,sources,verticalBudget)
+  return finishLayout(blocks,systems,pageLimit,sources)
   } }
 }
 

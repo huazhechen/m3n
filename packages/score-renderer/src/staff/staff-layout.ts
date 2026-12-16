@@ -448,7 +448,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           }
         })]
         try {
-          const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling, maximumCost - totalCost)
+          const result = paginateStaffBlocks(blocks, height, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical, ceiling)
           return { ends, pages: result.heights.length, verticalCost: result.verticalCost ?? 0, value: ends, placement: result }
         }
         catch (error) {

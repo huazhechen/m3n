@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sortedScoreInkSeparation, cacheScoreInkSeparation, scoreInkChannel } from './ink-separation.js'
+import { sortedScoreInkSeparation, cacheScoreInkSeparation, scoreInkChannel, scoreVisualInkGapCost } from './ink-separation.js'
 import { scorePageCollision } from './page-collision.js'
 import type { NativeInk } from '../native-ink.js'
 
@@ -21,6 +21,13 @@ const compare = (upper: NativeInk[], lower: NativeInk[]) => {
 }
 
 describe('horizontal ink sweep for vertical pagination', () => {
+  it('scores exact visual clearance at the shared comfort and minimum anchors',()=>{
+    const upper=[{left:0,right:100,top:0,bottom:10}]
+    const lower=[{left:0,right:100,top:0,bottom:10}]
+    expect(scoreVisualInkGapCost(upper,lower,22)).toBeCloseTo(1)
+    expect(scoreVisualInkGapCost(upper,lower,28)).toBeCloseTo(.25)
+    expect(scoreVisualInkGapCost(upper,lower,34)).toBe(0)
+  })
   it('matches touching boundaries, nested spans, expired leaders and zero-width marks', () => {
     const upper = [
       { left: 0, right: 10, top: 0, bottom: 100 },

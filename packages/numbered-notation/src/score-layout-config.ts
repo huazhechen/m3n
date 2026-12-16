@@ -8,7 +8,7 @@ const numberedMusic = 24
 // A 540→720 width change costs one font unit. Keep physical thresholds
 // independent of the relative price of each loss.
 const costWeights = {
-  font: 1, horizontalCrowding: 4, verticalCrowding: 4,
+  font: 1, horizontalCrowding: 4,
   uneven: 2, expansion: 2, bottomWhitespace: 1,
   pageTurn: { repeat: 1 / 8, motion: 1 / 4 },
   extraPage: { comfortable: 4, compact: 8 },
@@ -17,7 +17,7 @@ const costWeights = {
 const spacing = {
   visualDensity: { window: 8, referenceWidth: 640, targetAdvance: 17, unitWindows: 16 },
   horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
-  vertical: { minimum: numberedMusic / 2, comfortable: numberedMusic, maximum: numberedMusic * 1.5, crowdingSpanRatio: 2 },
+  vertical: { minimum: numberedMusic / 2, comfortable: numberedMusic, maximum: numberedMusic * 1.5 },
 }
 const lyrics = { fontSize: 14, pairGaps: [0, numberedMusic / 12, numberedMusic / 6] } as const
 
@@ -43,7 +43,7 @@ const typography = { title: numberedMusic * 4 / 3, subtitle: numberedMusic * 2 /
   voltaLabel: numberedMusic * .6, repeatCount: numberedMusic * .6 }
 
 // 共用净空不随档位或行距变化；内部净空独立于线宽。
-const page = { expansionCostUnitRatio: 3, verticalCrowdingSpanRatio: 2, endingWhitespaceCost: 1, symbolInnerGap: numberedMusic / 24, collisionGapRatio: 0.5, attachmentGapDivisor: 12, musicLyricGapDivisor: 8, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
+const page = { expansionCostUnitRatio: 3, endingWhitespaceCost: 1, symbolInnerGap: numberedMusic / 24, collisionGapRatio: 0.5, attachmentGapDivisor: 12, musicLyricGapDivisor: 8, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
 
 const numbered = {
   ...typography,

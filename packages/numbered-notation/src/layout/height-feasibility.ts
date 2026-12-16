@@ -1,4 +1,4 @@
-import { scoreVerticalComfort, scoreVerticalGapForBudget, scoreVerticalCost, type ScoreVerticalSpacing } from './policy.js'
+import type { ScoreVerticalSpacing } from './policy.js'
 import { scorePageCost } from './quality.js'
 import { scorePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScorePageGeometry } from './page-geometry.js'
@@ -118,33 +118,22 @@ export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() 
 }): boolean {
   const vertical = options.vertical
   if (!vertical || vertical.maximum <= vertical.minimum) return true
-  const comfortable = scoreVerticalComfort(vertical)
   const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(options.maximumCost), Math.abs(options.horizontalCost))
   for (let pages = options.minimumPages; pages <= options.maximumPages; pages++) {
     const budget = options.maximumCost - options.horizontalCost - scorePageCost(pages) + tolerance
     if (budget < 0) continue
-    if (comfortable <= vertical.minimum || pages >= options.musicRows || budget >= scoreVerticalCost(vertical.minimum, vertical)) return true
-    // Every term in the mean is at least the cost at maximum coverage.
-    // Invert that relaxed curve to bound every physical row gap from below.
-    const layers = options.maxLyricLayers ?? 0
-    const reduction = (comfortable - vertical.minimum) * layers / (1 + layers)
-    const needed = scoreVerticalGapForBudget(budget, vertical) - reduction
-    const gap = Math.max(vertical.minimum, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
-    if (gap <= vertical.minimum || scoreCorePageLowerBound(sources, { ...options, gap, pageCeiling: pages }) <= pages) return true
+    // Visual clearance depends on resolved ink contours, so geometry-only
+    // bounds cannot safely price it. Prove page feasibility at the hard floor.
+    if (scoreCorePageLowerBound(sources, { ...options, gap: vertical.minimum, pageCeiling: pages }) <= pages) return true
   }
   return false
 }
 
-/** A sole allowed page count needs only its required-gap cost proof. Testing
- * the minimum gap first would prepare more of a losing plan's lazy rows.
- * With a loose cost budget, retain the ordinary minimum-gap page preflight. */
+/** Geometry proves page feasibility at the hard spacing floor. Final visual
+ * clearance scoring runs after the paginator resolves the row ink. */
 export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[],
   options: Parameters<typeof scoreCorePageCostCanWin>[1]): boolean {
-  const budget = options.maximumCost - options.horizontalCost - scorePageCost(options.minimumPages)
-  const penalizesCrowding = options.vertical && scoreVerticalComfort(options.vertical) > options.vertical.minimum
-  const direct = !options.maxLyricLayers && penalizesCrowding && options.minimumPages === options.maximumPages && budget >= 0
-    && budget < scoreVerticalCost(options.vertical!.minimum, options.vertical!) - 1e-10
-  const pages = direct ? options.minimumPages : scoreCorePageLowerBound(sources, { ...options, pageCeiling: options.maximumPages })
+  const pages = scoreCorePageLowerBound(sources, { ...options, gap: options.vertical?.minimum ?? options.gap, pageCeiling: options.maximumPages })
   return pages <= options.maximumPages && scoreCorePageCostCanWin(sources, { ...options, minimumPages: pages })
 }
 
@@ -154,13 +143,13 @@ export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() 
 export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageLowerBound>[0],
   options: Parameters<typeof scoreCorePageLowerBound>[1], rows: number,
   turnAt: (index: number) => number | undefined, horizontal: number, maximum: number, maxLyricLayers?: number) {
+  void maxLyricLayers
   const budget = maximum - horizontal - scorePageCost(2)
     + 512 * Number.EPSILON * Math.max(1, Math.abs(maximum), Math.abs(horizontal))
   if (budget < 0) return false
   const header = sources.length - rows
   if (header > 1) return true
-  const vertical = options.vertical
-  const one = { ...options, pageCeiling: 1 }
+  const one = { ...options, gap: options.vertical?.minimum ?? options.gap, pageCeiling: 1 }
   // A balanced cut is more likely to fit both pages. Still visit every
   // legal cut, including a possible header-only first page.
   for (let offset = 0; offset < rows; offset++) {
@@ -168,14 +157,8 @@ export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageL
     if (!header && !i) continue
     const remaining = budget - (turnAt(i) ?? 0)
     if (remaining < 0) continue
-    // The cut and compression must be affordable together. Lyric coverage
-    // can lower both the cost and local gap. Relax by the largest possible
-    // coverage, as for the whole-plan compression bound.
-    if (vertical && maxLyricLayers !== undefined && rows > 2) {
-      const reduction = (scoreVerticalComfort(vertical) - vertical.minimum) * maxLyricLayers / (1 + maxLyricLayers)
-      const needed = scoreVerticalGapForBudget(remaining, vertical) - reduction
-      one.gap = Math.max(options.gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
-    }
+    // Ink contours are resolved in the exact paginator and cannot be priced
+    // by this geometry-only cut bound.
     const cut = header + i
     if (scoreCorePageLowerBound(sources.slice(0, cut), one) <= 1 &&
       scoreCorePageLowerBound(sources.slice(cut), one) <= 1) return true

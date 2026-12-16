@@ -74,12 +74,12 @@ it('updates cached adjacent distances when a row acquires positioned ink', () =>
   expect(proof.fits(ends)).toBe(false)
 })
 
-it('reserves affordable core spacing only for instrumental rows', () => {
+it('uses the shared hard row floor for instrumental and lyric rows', () => {
   const page = { available: 35, gap: 12, row: () => ({
     height: 10, core: { top: 0, bottom: 10 }, ink: [{ left: 0, right: 1, top: 0, bottom: 10 }],
   }) }
   const instrumental = singlePageProof(2, { ...page, instrumentalSpacing: { minimum: 12, comfortable: 24, maximum: 36 } })
-  expect(instrumental.fits([1, 2], 1, 1)).toBe(false)
+  expect(instrumental.fits([1, 2], 1, 1)).toBe(true)
   expect(instrumental.fits([1, 2], 1, 2)).toBe(true)
   expect(singlePageProof(2, page).fits([1, 2], 1, 1)).toBe(true)
 })
@@ -101,7 +101,7 @@ it('keeps exactly the affordable exhaustive neighbors on a tall graph', () => {
   expect(singlePageNeighbors(graph, plans, { ...page, budget })).toEqual(expected)
 })
 
-it('charges only resolved music links at their own lyric coverage', () => {
+it('leaves visual clearance pricing to resolved pagination', () => {
   const row = () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 1, top: 0, bottom: 10 }] })
   const proof = singlePageProof(3, { available: 66.1, gap: 12, row,
@@ -110,7 +110,7 @@ it('charges only resolved music links at their own lyric coverage', () => {
   proof.resolve(ends, 0, { ...row(), resolvedInk: true, lyricLayers: 1 })
   expect(proof.fits(ends, 1, 1)).toBe(true)
   proof.resolve(ends, 1, { ...row(), resolvedInk: true, lyricLayers: 0 })
-  expect(proof.fits(ends, 1, 1)).toBe(false)
+  expect(proof.fits(ends, 1, 1)).toBe(true)
   expect(proof.fits(ends, 1, Infinity)).toBe(true)
 })
 
@@ -161,6 +161,6 @@ it('keeps exact instrumental gap ties and never charges the same gap to lyric ro
   }) }
   const seeds = [[1, 4]]
   expect(singlePageNeighbors(graph, seeds, { ...page, instrumentalSpacing: spacing })).toEqual([[2, 4], [3, 4]])
-  expect(singlePageNeighbors(graph, seeds, { ...page, available: 37, instrumentalSpacing: spacing })).toEqual([])
+  expect(singlePageNeighbors(graph, seeds, { ...page, available: 37, instrumentalSpacing: spacing })).toEqual([[2, 4], [3, 4]])
   expect(singlePageNeighbors(graph, seeds, { ...page, available: 37, lyricSpacing: spacing })).toEqual([[2, 4], [3, 4]])
 })

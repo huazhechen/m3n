@@ -1,9 +1,9 @@
 import type { ScoreBlockPosition, ScorePageBlock } from './geometry.js'
-import { scoreVerticalCost, type ScoreVerticalSpacing } from './policy.js'
+import type { ScoreVerticalSpacing } from './policy.js'
 import { scoreBottomWhitespace } from './quality.js'
 
 type Placement = { positions: ScoreBlockPosition[]; heights: number[]; bottomWhitespaceCost: number }
-type Span = { first: number; end: number; limit: number; turn: number; links: number }
+type Span = { first: number; end: number; limit: number; turn: number }
 
 /** For a fixed row plan, keep the minimum page count and shared gap.
  * Each partition's largest feasible gap is the minimum of its page limits.
@@ -11,16 +11,14 @@ type Span = { first: number; end: number; limit: number; turn: number; links: nu
  * limiting page on the path. No page partitions need to be sampled. */
 export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum: Placement, maximumGap: number,
   vertical: ScoreVerticalSpacing, height: number, margin: number,
-  bottom: (first: number, end: number, gap: number) => number, accelerate = false) {
+  bottom: (first: number, end: number, gap: number) => number, accelerate = false,
+  visualCost: (first: number, end: number, gap: number) => number = () => 0) {
   const pages = minimum.heights.length, count = blocks.length
   const firstRow = blocks.findIndex(block => block.core)
   if (pages < 2 || firstRow < 0 || !blocks.some(block => block.pageTurnBefore !== undefined)) return
-  // Headers stay with the first row. For music rows the number of same-page
-  // links is invariant, so lyric-adjusted vertical loss is additive.
+  // Headers stay with the first row. Visual costs are evaluated per page span.
   if (blocks.slice(firstRow).some(block => !block.core)) return
   const links = count - firstRow - pages
-  const sums = [0]
-  for (const block of blocks) sums.push(sums.at(-1)! + (block.core ? 1 / (1 + (block.lyricLayers ?? 0)) ** 2 : 0))
   const latest = minimum.positions.flatMap((pos, i) => i && pos.page !== minimum.positions[i - 1]!.page ? [i] : [])
   const layers: Span[][] = []
   const gaps = new Set<number>()
@@ -42,8 +40,7 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
             gap => bottom(first, end, gap) - capacity, accelerate && end - first >= 4)
         }
         gaps.add(limit)
-        spans.push({ first, end, limit, turn: first ? blocks[first]!.pageTurnBefore ?? 0 : 0,
-          links: sums[end - 1]! - sums[first]! })
+        spans.push({ first, end, limit, turn: first ? blocks[first]!.pageTurnBefore ?? 0 : 0 })
         starts.add(first)
       }
     }
@@ -67,18 +64,18 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
       else byGap.set(gap, [suffix])
     }
     for (const gap of gaps) {
-      const unit = links > 0 ? scoreVerticalCost(gap, vertical) / links : 0
       for (const suffix of byGap.get(gap) ?? []) {
         const prefix = prefixes.get(suffix.first)!
-        const cost = scoreBottomWhitespace([bottom(0, prefix.end, gap)], height, margin) + unit * prefix.links
-          + scoreBottomWhitespace([bottom(suffix.first, count, gap)], height, margin) + suffix.turn + unit * suffix.links
+        const cost = scoreBottomWhitespace([bottom(0, prefix.end, gap)], height, margin)
+          + visualCost(0, prefix.end, gap) / Math.max(1, links)
+          + scoreBottomWhitespace([bottom(suffix.first, count, gap)], height, margin)
+          + suffix.turn + visualCost(suffix.first, count, gap) / Math.max(1, links)
         if (cost < (winner?.cost ?? Infinity)) winner = { cost, starts: [0, suffix.first], gap }
       }
     }
     return winner
   }
   for (const gap of gaps) {
-    const verticalUnit = links > 0 ? scoreVerticalCost(gap, vertical) / links : 0
     let paths = new Map<number, Path>([[0, { cost: 0, starts: [] }]])
     for (const layer of layers) {
       const next = new Map<number, Path>()
@@ -90,7 +87,7 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
           if (!prev) continue
           const key = span.end * 2 + (limited || Number(span.limit === gap))
           tail ??= scoreBottomWhitespace([bottom(span.first, span.end, gap)], height, margin)
-          const cost = prev.cost + tail + span.turn + verticalUnit * span.links
+          const cost = prev.cost + tail + span.turn + visualCost(span.first, span.end, gap) / Math.max(1, links)
           if (cost < (next.get(key)?.cost ?? Infinity))
             next.set(key, { cost, starts: [...prev.starts, span.first] })
         }

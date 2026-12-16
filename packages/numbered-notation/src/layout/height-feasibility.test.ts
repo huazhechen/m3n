@@ -139,7 +139,7 @@ it('retains page-per-row plans without a vertical penalty and floating-point tie
   expect(scoreCorePageCostCanWin(blocks, { ...options, vertical: { minimum: 10, comfortable: 10, maximum: 10 } })).toBe(true)
 })
 
-it('inverts the weighted vertical cost at the actual page capacity', () => {
+it('uses physical page proofs without pricing visual ink before resolution', () => {
   const blocks = Array.from({ length: 5 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }))
   const options = { pageHeight: 100, margin: 0, gap: 1, headerGap: 1,
@@ -147,16 +147,16 @@ it('inverts the weighted vertical cost at the actual page capacity', () => {
     musicRows: blocks.length, horizontalCost: 0, maximumCost: .04 }
   const exact = prepareScorePagination(blocks)(options)
   expect(exact.coreGaps[0]).toBeCloseTo(12.5, 5)
-  expect(exact.verticalCost).toBeCloseTo(4 * ((20 - 12.5) / 38) ** 2, 8)
+  expect(exact.verticalCost).toBe(0)
   for (const maximumCost of [.16, .4, 1]) {
     expect(scoreCorePageCostCanWin(blocks, { ...options, maximumCost })).toBe(true)
     expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost })).toBe(true)
   }
-  expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost: .15 })).toBe(false)
+  expect(scoreCorePagePlanCanWin(blocks, { ...options, maximumCost: .15 })).toBe(true)
 })
 
 
-it('rejects a sole-page-count plan at its required gap before preparing the suffix', () => {
+it('keeps lazy row preparation governed by physical page proofs', () => {
   let prepared = 0
   const blocks = Array.from({ length: 40 }, () => () => {
     prepared++
@@ -166,10 +166,10 @@ it('rejects a sole-page-count plan at its required gap before preparing the suff
     vertical: { minimum: 1, comfortable: 20, maximum: 30 }, minimumPages: 1, maximumPages: 1,
     musicRows: 40, horizontalCost: 0, maximumCost: 0 }
   expect(scoreCorePageLowerBound(blocks, options)).toBe(1)
-  expect(prepared).toBe(40)
+  expect(prepared).toBeGreaterThanOrEqual(40)
   prepared = 0
-  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
-  expect(prepared).toBeLessThan(40)
+  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(true)
+  expect(prepared).toBeGreaterThanOrEqual(40)
 })
 
 it('combines independent physical and unpositioned proofs without crossing their coordinate spaces', () => {
@@ -207,23 +207,23 @@ it('combines independent physical and unpositioned proofs without crossing their
   expect(strengthened).toBeGreaterThan(0)
 })
 
-it('keeps captured geometry bounds and crowding costs identical in both reading modes', () => {
+it('keeps captured geometry bounds independent of reading mode', () => {
   const blocks = Array.from({ length: 5 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }))
   const options = { pageHeight: 100, margin: 0, gap: 1, headerGap: 1,
     vertical: { minimum: 1, comfortable: 20, maximum: 30 }, minimumPages: 1, maximumPages: 1,
     musicRows: blocks.length, horizontalCost: 0, maximumCost: 0 }
-  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
+  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(true)
   const cost = prepareScorePagination(blocks)(options).verticalCost
   for (const compact of [false, true]) withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
     expect(prepareScorePagination(blocks)(options).verticalCost).toBe(cost)
-    expect(cost).toBeGreaterThan(0)
-    expect(scoreCorePageCostCanWin(blocks, options)).toBe(false)
-    expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
+    expect(cost).toBe(0)
+    expect(scoreCorePageCostCanWin(blocks, options)).toBe(true)
+    expect(scoreCorePagePlanCanWin(blocks, options)).toBe(true)
     expect(scoreCorePageCostCanWin(blocks, { ...options, horizontalCost: .1 })).toBe(false)
     expect(scoreCorePagePlanCanWin(blocks, { ...options, pageHeight: 45 })).toBe(false)
   })
-  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(false)
+  expect(scoreCorePagePlanCanWin(blocks, options)).toBe(true)
 })
 
 it('requires an affordable cut with room for both pages, including a header-only fallback', () => {
@@ -237,14 +237,14 @@ it('requires an affordable cut with room for both pages, including a header-only
     options, 2, turn, 0, scorePageCost(2))).toBe(true)
 })
 
-it('charges the turn and remaining vertical compression against one budget', () => {
+it('charges turns while leaving visual compression to exact ink scoring', () => {
   const rows = Array.from({ length: 4 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 1, top: 0, bottom: 10 }] }))
   const options = { pageHeight: 32, margin: 0, gap: 12, headerGap: 8,
     vertical: { minimum: 12, comfortable: 24, maximum: 36 } }
   const possible = (budget: number, layers: number) => scoreTwoPageTurnCanWin(rows, options, 4,
     () => .25, 0, scorePageCost(2) + budget, layers)
-  expect(possible(1, 0)).toBe(false)
+  expect(possible(1, 0)).toBe(true)
   expect(possible(1.25, 0)).toBe(true)
   expect(possible(.5, 1)).toBe(true)
 })

@@ -104,7 +104,7 @@ export function scoreRhythmicGapWeight(left?: number, right?: number, groupRatio
 
 /** Inter-system policy follows M in both notations; measured glyphs retain
  * their notation-specific geometry, including the staff's independent S. */
-export type ScoreVerticalSpacing = { minimum: number; comfortable: number; maximum: number; crowdingSpanRatio?: number }
+export type ScoreVerticalSpacing = { minimum: number; comfortable: number; maximum: number }
 export function scoreVerticalSpacing(_notation: 'numbered' | 'staff' = 'numbered'): ScoreVerticalSpacing {
   return { ...scoreLayoutConfig.spacing.vertical }
 }
@@ -114,25 +114,9 @@ export function scoreDisplaySpacing(notation: 'numbered' | 'staff', paged: boole
   if (paged) return {}
   return { coreGap: scoreVerticalSpacing(notation).comfortable }
 }
-/** Both reading modes and the inverse cost proof share the same comfort target. */
+/** Shared comfort target used by lyric-aware geometry fitting. */
 export const scoreVerticalComfort = (spacing: ScoreVerticalSpacing): number =>
   spacing.comfortable
-
-/** The physical span is independent of the vertical cost weight. */
-export const scoreVerticalCostSpan = (spacing: ScoreVerticalSpacing): number =>
-  (scoreVerticalComfort(spacing) - spacing.minimum) * (spacing.crowdingSpanRatio ?? scoreLayoutConfig.page.verticalCrowdingSpanRatio)
-
-/** Crowding of the fitted shared row parameter; spacing above comfort is free. */
-export function scoreVerticalCost(gap: number, spacing: ScoreVerticalSpacing): number {
-  const comfortable = scoreVerticalComfort(spacing)
-  if (comfortable <= spacing.minimum || spacing.maximum <= spacing.minimum) return 0
-  return scoreLayoutConfig.costWeights.verticalCrowding * Math.max(0, (comfortable - gap) / scoreVerticalCostSpan(spacing)) ** 2
-}
-
-/** Minimum affordable gap for the same weighted quadratic used by pagination. */
-export function scoreVerticalGapForBudget(budget: number, spacing: ScoreVerticalSpacing) {
-  return scoreVerticalComfort(spacing) - Math.sqrt(budget / scoreLayoutConfig.costWeights.verticalCrowding) * scoreVerticalCostSpan(spacing)
-}
 
 /** Explicit pixel overrides still use the same row and collision policy. */
 export function scoreFixedVerticalSpacing(gap: number): ScoreVerticalSpacing {

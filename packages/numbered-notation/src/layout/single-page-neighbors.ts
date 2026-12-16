@@ -1,7 +1,7 @@
 import { pageFrontierPlans } from './page-frontier.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
-import { scoreHeaderGap, scoreVerticalCost, scoreVerticalGapForBudget, type ScoreVerticalSpacing } from './policy.js'
+import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scorePageCollision, scorePageDistance } from './page-collision.js'
 import { scorePageGeometry } from './page-geometry.js'
@@ -89,31 +89,10 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     return key
   }
   function fits(ends: readonly number[], horizontal = 0, maximum = Infinity) {
-    // With no lyrics every music gap follows the same fitted parameter.
-    // Even giving the entire remaining budget to vertical compression
-    // requires at least this much spacing for both core and ink.
-    let gap = page.gap
-    if (page.instrumentalSpacing && ends.length > 1 && Number.isFinite(maximum)) {
-      const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(maximum), Math.abs(horizontal))
-      const needed = scoreVerticalGapForBudget(Math.max(0, maximum - horizontal + tolerance), page.instrumentalSpacing)
-      gap = Math.max(gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
-    }
-    // With lyrics, only count links whose exact coverage is known. The
-    // unresolved links contribute zero loss and need only minimum clearance.
+    void horizontal; void maximum
+    let gap = Math.max(page.gap, page.instrumentalSpacing?.minimum ?? page.gap)
     const spacing = page.lyricSpacing
-    if (spacing && ends.length > 1 && Number.isFinite(maximum)) {
-      let sum = 0
-      for (let i = 0; i < ends.length - 1; i++) {
-        const end = ends[i]!, start = ends[i - 1] ?? 0
-        const layers = sectionEnds?.[end] ? tails.get(tailKey(ends, i))?.layers : rows[start]![end - start]?.layers
-        if (layers !== undefined) sum += 1 / (1 + layers) ** 2
-      }
-      if (sum) {
-        const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(maximum), Math.abs(horizontal))
-        const needed = scoreVerticalGapForBudget(Math.max(0, maximum - horizontal + tolerance) / (sum / (ends.length - 1)), spacing)
-        gap = Math.max(gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
-      }
-    }
+    if (spacing) gap = Math.max(gap, spacing.minimum)
     const capacity = limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
     let previous: Row | undefined, baseline = 0
     for (let i = 0; i < ends.length; i++) {
@@ -189,8 +168,7 @@ function minimumGapsByCount(graph: Graph, page: SinglePageBounds, proof: ReturnT
       const cost = budget.cost(next[n * 3]!, next[n * 3 + 1]!, next[n * 3 + 2]!, count)
       if (cost > budget.maximum) gaps[count] = Infinity
       else if (page.instrumentalSpacing) {
-        const needed = scoreVerticalGapForBudget(budget.maximum - cost, page.instrumentalSpacing)
-        gaps[count] = Math.max(page.gap, needed - 512 * Number.EPSILON * Math.max(1, Math.abs(needed)))
+        gaps[count] = Math.max(page.gap, page.instrumentalSpacing.minimum)
       }
       const swap = previous; previous = next; next = swap
     }
@@ -294,20 +272,16 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
       expandedAfter[i] = expandedAfter[i + 1]! + row.expanded
       overflowAfter[i] = overflowAfter[i + 1]! + row.overflow
     }
-    // Every instrumental link increases by at least the smaller of the
-    // core and collision slopes. Even if all slack goes to these links,
-    // a tight page must pay at least the corresponding compression cost.
-    const slope = (plan.length - 1) * Math.min(1, scoreLayoutConfig.page.collisionGapRatio)
-    const emit = (height: number, sq: number, ex: number, ov: number) => {
-      const spacing = page.instrumentalSpacing
-      const vertical = budget && spacing && slope > 0 ? scoreVerticalCost(gap + (limit - height) / slope, spacing) : 0
-      if (budget && budget.cost(sq, ex, ov, plan.length) + vertical > budget.maximum +
+    // Visual vertical cost requires final resolved ink, so this candidate
+    // bound includes only the horizontal terms it can prove.
+    const emit = (_height: number, sq: number, ex: number, ov: number) => {
+      if (budget && budget.cost(sq, ex, ov, plan.length) > budget.maximum +
         256 * Number.EPSILON * plan.length * Math.max(1, budget.maximum)) return
       const key = encode(path)
       if (seen.has(key)) return
       seen.add(key)
       const cost = budget?.horizontal(path)
-      if (budget && cost && cost.spacingCost + cost.overflowCost + vertical > budget.maximum) return
+      if (budget && cost && cost.spacingCost + cost.overflowCost > budget.maximum) return
       if (page.offer) page.offer(path, cost)
       else neighbors.push(path.slice())
     }

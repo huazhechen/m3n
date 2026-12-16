@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest'
 import { A4_CONTENT_WIDTH_MM } from '@m3n/notation'
 import { scoreLayoutConfig } from './score-layout-config.js'
-import { scoreVerticalSpacing, scoreVerticalCost, scoreRhythmicGapWeight, scoreReadingLayout, scoreLyricGapScale, scoreDisplaySpacing } from './layout/policy.js'
-import { withScoreWidthCandidatePolicy } from './layout/width-candidate-policy.js'
+import { scoreVerticalSpacing, scoreRhythmicGapWeight, scoreReadingLayout, scoreLyricGapScale, scoreDisplaySpacing } from './layout/policy.js'
 
 it('keeps music and lyric floors paired while both reading modes use a single shared floor', () => {
   for (const compact of [false, true]) {
@@ -30,18 +29,12 @@ it('uses the same M-based vertical bounds and crowding span for both notations',
     expect(spacing.minimum).toBeCloseTo(.5 * scoreLayoutConfig.numbered.music)
     expect(spacing.comfortable).toBeCloseTo(spacing.minimum * 2)
     expect(spacing.maximum).toBeCloseTo(spacing.minimum * 3)
-    expect(scoreVerticalCost(spacing.minimum, spacing)).toBeCloseTo(1)
-    expect(scoreVerticalCost(spacing.comfortable, spacing)).toBe(0)
-    expect(scoreVerticalCost(spacing.maximum, spacing)).toBe(0)
   }
 })
 
-it('uses one M as the numbered crowding span while keeping continuous reading at one M', () => {
+it('keeps continuous reading at one M while vertical cost uses ink geometry', () => {
   const vertical = scoreVerticalSpacing('numbered')
-  for (const [gap, cost] of [[12, 1], [15, 9 / 16], [18, 1 / 4], [21, 1 / 16], [24, 0], [36, 0]]) {
-    expect(scoreVerticalCost(gap!, vertical)).toBe(cost)
-    withScoreWidthCandidatePolicy(scoreReadingLayout(true), () => expect(scoreVerticalCost(gap!, vertical)).toBe(cost))
-  }
+  expect(vertical).toEqual({ minimum: 12, comfortable: 24, maximum: 36 })
   expect(scoreDisplaySpacing('numbered', false)).toEqual({ coreGap: 24 })
   expect(scoreDisplaySpacing('staff', false)).toEqual({ coreGap: 24 })
   expect(scoreLyricGapScale(24)).toBe(.5)

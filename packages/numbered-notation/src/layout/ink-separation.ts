@@ -1,4 +1,5 @@
 import type { ScoreInk } from './geometry.js'
+import { scoreLayoutConfig } from '../score-layout-config.js'
 
 const fullSpanExtrema = new WeakMap<readonly ScoreInk[], { top: number; bottom: number; finite: boolean }>()
 
@@ -151,6 +152,44 @@ function contourSeparation(upper: readonly Run[], lower: readonly Run[]): number
     if (b.right <= a.right) j++
   }
   return distance
+}
+
+const visualPairs = new WeakMap<readonly ScoreInk[], WeakMap<readonly ScoreInk[], { parts: number[]; span: number; distance?: number; value?: number }>>()
+/** Mean squared visual clearance deficit over the exact overlap of 24px
+ * horizontal neighbourhoods. Ink itself is never expanded for collision. */
+export function scoreVisualInkGapCost(upperInk: readonly ScoreInk[], lowerInk: readonly ScoreInk[], baselineDistance: number): number {
+  if (!upperInk.length || !lowerInk.length) return 0
+  let pairs = visualPairs.get(upperInk)
+  if (!pairs) visualPairs.set(upperInk, pairs = new WeakMap())
+  let pair = pairs.get(lowerInk)
+  if (!pair) {
+    const extend = (pieces: readonly ScoreInk[]) => {
+      let left = Infinity, right = -Infinity
+      for (const item of pieces) { left = Math.min(left, item.left); right = Math.max(right, item.right) }
+      return pieces.map(item => ({ ...item, left: Math.max(left, item.left - 12), right: Math.min(right, item.right + 12) }))
+        .sort((a, b) => a.left - b.left)
+    }
+    const upper = contour(extend(upperInk), false), lower = contour(extend(lowerInk), true)
+    let i = 0, j = 0, span = 0
+    const parts: number[] = []
+    while (i < upper.length && j < lower.length) {
+      const a = upper[i]!, b = lower[j]!, width = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      if (width > 0) { parts.push(a.value - b.value, width); span += width }
+      if (a.right <= b.right) i++
+      if (b.right <= a.right) j++
+    }
+    pair = { parts, span }
+    pairs.set(lowerInk, pair)
+  }
+  if (pair.distance===baselineDistance) return pair.value!
+  let total=0
+  const { comfortable, minimum } = scoreLayoutConfig.spacing.vertical
+  for (let i = 0; i < pair.parts.length; i += 2) {
+    const deficit = Math.max(0, comfortable - Math.max(0, baselineDistance - pair.parts[i]!))
+    total += pair.parts[i + 1]! * deficit * deficit
+  }
+  pair.distance=baselineDistance
+  return pair.value = pair.span ? total / pair.span / (comfortable - minimum) ** 2 : 0
 }
 
 /** Remove only primitives whose selected edge is already bounded by the union

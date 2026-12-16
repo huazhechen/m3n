@@ -3,12 +3,13 @@ import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scoreBottomWhitespace } from './quality.js'
 import { scorePageGeometry } from './page-geometry.js'
 import { balanceScorePageTail } from './page-tail.js'
-import { interpolateScoreCoreGap, scoreVerticalSpacing, scoreHeaderGap, scoreVerticalCost, type ScoreVerticalSpacing } from './policy.js'
+import { interpolateScoreCoreGap, scoreVerticalSpacing, scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
+import { scoreVisualInkGapCost } from './ink-separation.js'
 import { scorePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScoreInk, ScorePageBlock, ScoreBlockPosition } from './geometry.js'
 export type { ScorePageBlock, ScoreBlockPosition } from './geometry.js'
-type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number; verticalBudget?: number }
+type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number }
 type NormalizedBlock={block:ScorePageBlock;axis:number;ink:ScoreInk[];top:number;lower:number;core:{top:number;bottom:number};boundaryInk:ScoreInk[];edgeInk:(ScoreInk & {gap:number})[];edgeGap:number;sortState:{sorted:boolean}}
 const normalizedBlocks=new WeakMap<ScorePageBlock,NormalizedBlock>()
 // All partitions of a width probe the same exact binary-search gaps.
@@ -25,6 +26,12 @@ function fittedBlock(block: ScorePageBlock, gap: number) {
   return value
 }
 const immutableCollisions=new WeakMap<ScorePageBlock,WeakMap<ScorePageBlock,ScoreCollision>>()
+const visualInk = new WeakMap<ScorePageBlock, ScoreInk[]>()
+function visualPieces(item: NormalizedBlock) {
+  let pieces = visualInk.get(item.block)
+  if (!pieces) { pieces = [...item.ink, ...item.boundaryInk, ...item.edgeInk]; visualInk.set(item.block, pieces) }
+  return pieces
+}
 /** Place measured blocks; elastic pages fit one core parameter after breaking. */
 export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: {
   pageHeight: number; margin: number; gap: number; elastic?: boolean; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing
@@ -123,7 +130,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     }
     return distance
   }
-  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling, verticalBudget }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
+  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
     // Each probe visits a source once and publishes only detached positions.
     // Reuse static placement records between gap probes within this call;
     // dynamic geometry and reentrant pagination retain independent records.
@@ -210,25 +217,21 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       if (pageCeiling !== undefined && pages > pageCeiling)
         throw Object.assign(new Error('谱行超过当前候选页数上限。'), {code:'M3N_PAGE_BOUND_REJECTED',pageCount:pages})
       let low = vertical.minimum, high = vertical.maximum
-      // The one-page link set cannot change. Even the largest remaining
-      // gap must pay for the same lyric-adjusted squared deficits.
-      let coverage = 0
-      if (pages === 1 && verticalBudget !== undefined && Number.isFinite(verticalBudget)) {
-        let links = 0
-        for (let i = 1; i < blocks.length; i++) if (blocks[i - 1]!.core && blocks[i]!.core) {
-          links++
-          coverage += 1 / (1 + (blocks[i - 1]!.lyricLayers ?? 0)) ** 2
-        }
-        coverage /= Math.max(1, links)
-      }
-      const checkBudget = (upper: number) => {
-        if (coverage && scoreVerticalCost(upper, vertical) * coverage > verticalBudget! + 1e-10)
-          throw Object.assign(new Error('谱行间距超出排版成本上限。'), { code: 'M3N_PAGE_BOUND_REJECTED', pageCount: 1 })
-      }
       if (arrange(high, pages, false)) low = high
       else low = fitScorePageGap(vertical, high, minimumResidual, residual,
         gap => arrange(gap, pages, false) ? Math.min(0, residual) : residual > 0 ? residual : Infinity,
-        Boolean(policy.immutableBlocks && sources.length >= 8), checkBudget)
+        Boolean(policy.immutableBlocks && sources.length >= 8))
+      const visualSpanCost = (first: number, end: number, n: number) => {
+        const current: Placed[] = []
+        let cost = 0
+        for (let i = first; i < end; i++) {
+          const item = atIndex(n, i), baseline = nextBaseline(item, current, n), previous = current.at(-1)
+          if (previous?.block.core && item.block.core && previous.block.resolvedInk && item.block.resolvedInk)
+            cost += scoreVisualInkGapCost(visualPieces(previous), visualPieces(item), baseline - previous.baseline)
+          current.push(atBaseline(item,baseline,previous))
+        }
+        return cost
+      }
       const plan = pages > 1 ? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,
         (first, end, n) => {
           const current: Placed[] = []
@@ -240,23 +243,24 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
             current.push(atBaseline(item, baseline, current[current.length - 1]))
           }
           return bottom
-        }, policy.immutableBlocks) : undefined
+        }, policy.immutableBlocks, visualSpanCost) : undefined
       if (plan) low = plan.gap
       const fitted = plan ? arrange(low, pages, true, plan.starts)! : low === vertical.minimum ? minimum : arrange(low)!
       const pageTurnCost = plan?.starts.slice(1).reduce((sum, i) => sum + (blocks[i]!.pageTurnBefore ?? 0), 0) ?? 0
-      // Below comfort, each local deficit is the shared deficit divided by
-      // (1 + layers). Average squared deficits over actual same-page links.
-      let links = 0, sum = 0, previousPage: number | undefined, layers = 0
-      const cost = scoreVerticalCost(low, vertical)
-      if (cost) for (const item of atGap(low)) {
-        if (!item.block.core) { previousPage = undefined; continue }
-        const page = fitted.positions[item.index]!.page
-        if (previousPage === page) { links++; sum += 1 / (1 + layers) ** 2 }
-        previousPage = page
-        layers = item.block.lyricLayers ?? 0
+      let visualCost = 0, visualLinks = 0, previous: Placed | undefined
+      const fittedItems = atGap(low)
+      for (const item of fittedItems) {
+        const pos = fitted.positions[item.index]!
+        const current = atBaseline(item, pos.top + item.axis, undefined)
+        if (previous && previous.block.core && item.block.core && previous.block.resolvedInk && item.block.resolvedInk
+          && pos.page === fitted.positions[previous.index]!.page) {
+          visualCost += scoreVisualInkGapCost(visualPieces(previous), visualPieces(current), current.baseline - previous.baseline)
+          visualLinks++
+        }
+        previous = item.block.core ? current : undefined
       }
       return {...fitted, pageTurnCost, coreGaps: Array<number>(pages).fill(low),
-        verticalCost: links ? cost * (sum / links) : 0}
+        verticalCost: visualLinks ? visualCost / visualLinks : 0}
     }
     // Determine membership once using the minimum; fitting never moves a block
     // to another page or changes a line's horizontal layout.
