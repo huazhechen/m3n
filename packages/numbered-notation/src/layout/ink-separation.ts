@@ -154,6 +154,21 @@ function contourSeparation(upper: readonly Run[], lower: readonly Run[]): number
   return distance
 }
 
+// One row often has many possible neighbours. Extend and sweep each
+// direction once, keeping the exact primitive endpoints for every pairing.
+const visualContours = new WeakMap<readonly ScoreInk[], { top?: Run[]; bottom?: Run[] }>()
+function visualContour(pieces: readonly ScoreInk[], top: boolean) {
+  let saved = visualContours.get(pieces)
+  if (!saved) visualContours.set(pieces, saved = {})
+  const key = top ? 'top' : 'bottom'
+  if (saved[key]) return saved[key]
+  let left = Infinity, right = -Infinity
+  for (const item of pieces) { left = Math.min(left, item.left); right = Math.max(right, item.right) }
+  const extended = pieces.map(item => ({ ...item, left: Math.max(left, item.left - 12), right: Math.min(right, item.right + 12) }))
+    .sort((a, b) => a.left - b.left)
+  return saved[key] = contour(extended, top)
+}
+
 const visualPairs = new WeakMap<readonly ScoreInk[], WeakMap<readonly ScoreInk[], { parts: number[]; span: number; distance?: number; value?: number }>>()
 /** Mean squared visual clearance deficit over the exact overlap of 24px
  * horizontal neighbourhoods. Ink itself is never expanded for collision. */
@@ -163,13 +178,7 @@ export function scoreVisualInkGapCost(upperInk: readonly ScoreInk[], lowerInk: r
   if (!pairs) visualPairs.set(upperInk, pairs = new WeakMap())
   let pair = pairs.get(lowerInk)
   if (!pair) {
-    const extend = (pieces: readonly ScoreInk[]) => {
-      let left = Infinity, right = -Infinity
-      for (const item of pieces) { left = Math.min(left, item.left); right = Math.max(right, item.right) }
-      return pieces.map(item => ({ ...item, left: Math.max(left, item.left - 12), right: Math.min(right, item.right + 12) }))
-        .sort((a, b) => a.left - b.left)
-    }
-    const upper = contour(extend(upperInk), false), lower = contour(extend(lowerInk), true)
+    const upper = visualContour(upperInk, false), lower = visualContour(lowerInk, true)
     let i = 0, j = 0, span = 0
     const parts: number[] = []
     while (i < upper.length && j < lower.length) {

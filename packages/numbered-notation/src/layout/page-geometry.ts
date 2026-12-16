@@ -33,3 +33,10 @@ export function scorePageGeometry(block: ScorePageBlock, immutable = false): Sco
   if (immutable) immutableGeometry.set(block, value)
   return value
 }
+
+const visualInk = new WeakMap<ScorePageBlock, ScoreInk[]>()
+export function visualPieces(item: Pick<ScorePageGeometry, 'ink' | 'boundaryInk' | 'edgeInk'> & { block: ScorePageBlock }) {
+  let pieces = visualInk.get(item.block)
+  if (!pieces) { pieces = [...item.ink, ...item.boundaryInk, ...item.edgeInk]; visualInk.set(item.block, pieces) }
+  return pieces
+}

@@ -1,3 +1,4 @@
+import { visualPageBound } from './visual-bound.js'
 import { pageFrontierPlans } from './page-frontier.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
@@ -46,7 +47,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       exact.sorted = true
     }
     const core = block.core ?? { top, bottom }
-    return { end, layers: block.resolvedInk ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom: exact ? exact.bottom + (block.baseline ?? 0) : bottom, core, space: geometry?.coordinateSpace,
+    return { end, block, layers: block.resolvedInk ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom: exact ? exact.bottom + (block.baseline ?? 0) : bottom, core, space: geometry?.coordinateSpace,
       above: geometry ? sorted(geometry.topInk) : resolved, below: geometry ? sorted(geometry.bottomInk) : resolved,
       distances: new WeakMap<object, ReturnType<typeof scorePageCollision>>() }
   }
@@ -88,8 +89,12 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     for (; first <= index; first++) key += ',' + ends[first]
     return key
   }
+  const vertical = page.instrumentalSpacing ?? page.lyricSpacing
+  const visual = vertical && visualPageBound(vertical, limit, page.headerRows ?? 0)
+  const blocks: ScorePageBlock[] = []
   function fits(ends: readonly number[], horizontal = 0, maximum = Infinity) {
-    void horizontal; void maximum
+    blocks.length = 0
+    let prefix = 0
     let gap = Math.max(page.gap, page.instrumentalSpacing?.minimum ?? page.gap)
     const spacing = page.lyricSpacing
     if (spacing) gap = Math.max(gap, spacing.minimum)
@@ -103,10 +108,18 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
         ? previous.layers === undefined ? page.gap : scoreLyricRowGap(gap, spacing, previous.layers)
         : gap
       baseline = previous ? baseline + distance(previous, row, local) : row.first
+      if (visual && i === blocks.length && row.resolved && row.block.core) {
+        blocks.push(row.block)
+        prefix = baseline
+      }
       if (baseline + row.bottom > capacity) return false
       previous = row
     }
-    return true
+    if (!visual || blocks.length < 2 || !Number.isFinite(maximum)) return true
+    // Keep the optimistic height of the unresolved suffix. Only charge
+    // resolved links, but divide their loss by the entire page's link count.
+    const suffix = baseline - prefix + previous!.bottom - (blocks.at(-1)!.baseline ?? 0)
+    return visual(blocks, (maximum - horizontal) * (ends.length - 1), suffix)
   }
   // Distances use row identity on both sides, so replacing an optimistic
   // bound with exact ink also invalidates both adjacent pair distances.

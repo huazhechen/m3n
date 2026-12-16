@@ -64,9 +64,11 @@ test('single note ear training allows replay, scores once and hides pitch until 
   await page.getByText('下一题').click()
   await first.click()
   await expect(page.getByText('答对 1 / 2')).toBeVisible()
-  await expect(page.locator('.ear-cue[data-role=wrong] b')).toContainText('主音')
-  await expect(page.locator('.ear-cue[data-role=correct] strong')).toHaveText('2')
-  await expect(page.locator('.ear-cue[data-role=tonic] strong')).toHaveText('1')
+  // As in the opening cadence, sample each frame so polling backoff
+  // cannot skip the short final tonic.
+  await page.waitForFunction(() => document.querySelector('.ear-cue[data-role=wrong] b')?.textContent?.includes('主音'), null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('.ear-cue[data-role=correct] strong')?.textContent === '2', null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('.ear-cue[data-role=tonic] strong')?.textContent === '1', null, { timeout: 5000 })
   await expect(page.locator('.ear-cue')).toHaveCount(0)
   await page.getByLabel('结束练习').click()
   await expect(page.getByText('开始练习')).toBeVisible()

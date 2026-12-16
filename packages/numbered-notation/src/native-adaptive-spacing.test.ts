@@ -1,4 +1,5 @@
 import { parseM3NDocument } from '@m3n/notation'
+import * as pagination from './layout/pagination.js'
 import { describe, expect, it, vi } from 'vitest'
 import * as spacingTrials from './layout/spacing-trials.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
@@ -160,4 +161,29 @@ it('keeps detached measurements and repagination identical to independent full e
     }
     expect(reused).toBeGreaterThan(0)
   } finally { ceiling.mockRestore() }
+})
+
+it('retries a rejected partition without placing its slurs twice', () => {
+  const document = parseM3NDocument('{4/4}\nN: {lg}1 2 3 4{/} | {lg}5 4 3 2{/} |||')
+  const options = { width: 540, pageMargin: 0, paged: true, neighboringRows: false,
+    spacingTiers: [{ noteGap: 6, lyricGap: 0 }, { noteGap: 12, lyricGap: 0 }] }
+  const expected = renderNativePages(layoutNativeScore(document, options))
+  const prepare = pagination.prepareScorePagination
+  let rejected = false
+  const spy = vi.spyOn(pagination, 'prepareScorePagination').mockImplementation((sources, policy) => {
+    const fit = prepare(sources, policy)
+    return settings => {
+      const result = fit(settings)
+      if (!rejected) {
+        rejected = true
+        throw Object.assign(new Error('Rejected after placement'), { code: 'M3N_PAGE_BOUND_REJECTED' })
+      }
+      return result
+    }
+  })
+  try {
+    const actual = renderNativePages(layoutNativeScore(document, options))
+    expect(rejected).toBe(true)
+    expect(actual).toEqual(expected)
+  } finally { spy.mockRestore() }
 })

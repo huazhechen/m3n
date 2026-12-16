@@ -18,6 +18,8 @@ test('editor provides highlighting, completions, diagnostic navigation, keyboard
   await expect(page.locator('.cm-content span').first()).toBeVisible()
   const diagnostic = page.locator('.diagnostic-link').filter({ hasText: '超出' }).first()
   await expect(diagnostic).toBeVisible()
+  // The initial preview can still open a modal and take keyboard focus.
+  await waitForEditor(page)
   await diagnostic.click()
   await expect(editor).toBeFocused()
   const split = page.getByRole('separator', { name: '调整源码与预览宽度' })
