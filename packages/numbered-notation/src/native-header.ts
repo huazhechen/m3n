@@ -1,3 +1,4 @@
+import { scoreHeaderCreditTop } from './layout/policy.js'
 import { SCORE_NUMBER_FONT, SCORE_TEXT_FONT, SCORE_TEXT_WEIGHT, SCORE_TITLE_FONT, SCORE_TITLE_WEIGHT } from './font-family.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 import { nativeMusicAxis } from './native-axis.js'
@@ -122,6 +123,8 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   const signatureSvg = signaturePieces.join('')
   const signatureInk = signaturePainted.length ? unionNativeInk(signaturePainted) : { left: 0, right: 0, top: 0, bottom: 0 }
   const signaturesHeight = signatureInk.bottom - signatureInk.top
+  const titleSvg = once('title-svg', () => titleRows.map(row => painter.text(row.text, width / 2, margin + row.baseline, nativeStyle.title, SCORE_TITLE_FONT, { 'text-anchor': 'middle', 'font-weight': SCORE_TITLE_WEIGHT, 'font-synthesis': 'none', 'data-m3n-role': 'title' })).join(''))
+  const titleInk = once('title-ink', () => pieces(titleSvg))
   const titleBottom = margin + titleHeight
   const sideTop = titleBottom + (titleHeight ? (4 * h) : 0)
   const subtitleTop = titleBottom + (titleHeight ? (2 * h) : 0)
@@ -142,7 +145,8 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
     }
     return offset
   }
-  const creditOffset = minimumOffset(forbidden(creditBounds, centerBounds, true), titleBottom - sideTop)
+  const creditTop = scoreHeaderCreditTop(titleBottom, titleInk, creditBounds, centeredGap)
+  const creditOffset = minimumOffset(forbidden(creditBounds, centerBounds, true), creditTop - sideTop)
   const signatureOffset = minimumOffset([...forbidden(signatureBounds, centerBounds, true),
     ...forbidden(signatureBounds, creditBounds.map(ink => ({ ...ink, top: ink.top + creditOffset, bottom: ink.bottom + creditOffset })))])
   const subtitleBottom = subtitleTop - sideTop + subtitleHeight
@@ -174,12 +178,11 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
     orderRows.push({ top, height, items }); orderBottom = top + height
   }
   const orderHeight = orderBottom - (sideTop + sidesHeight)
-  const titleSvg = once('title-svg', () => titleRows.map(row => painter.text(row.text, width / 2, margin + row.baseline, nativeStyle.title, SCORE_TITLE_FONT, { 'text-anchor': 'middle', 'font-weight': SCORE_TITLE_WEIGHT, 'font-synthesis': 'none', 'data-m3n-role': 'title' })).join(''))
   let svg = titleSvg + subtitleSvg
     + `<g transform="translate(0 ${n(creditsTop)})">${creditSvg}</g>`
     + `<g transform="translate(0 ${n(signaturesTop - signatureInk.top)})">${signatureSvg}</g>`
   const blocks = [{height:sideTop+sidesHeight-margin,svg:`<g transform="translate(0 ${n(-margin)})">${svg}</g>`,
-    ink: shifted([...once('title-ink', () => pieces(titleSvg)), ...subtitlePieces,
+    ink: shifted([...titleInk, ...subtitlePieces,
       ...shifted(creditPieces, creditsTop), ...shifted(signaturePainted, signaturesTop - signatureInk.top)], -margin) }]
   let orderIndex = 0
   for (const row of orderRows) {

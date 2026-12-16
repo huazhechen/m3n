@@ -1,3 +1,4 @@
+import type { ScoreInk } from './geometry.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
 /** One spacing tier is an indivisible set of music and lyric constraints. */
@@ -45,6 +46,18 @@ export const scoreAttachmentGap = (_notation: 'numbered' | 'staff' = 'numbered')
 
 /** Header block clearance is four H, with H = N / 6. */
 export const scoreHeaderGap = (rowGap: number): number => rowGap * 2 / 3
+
+/** Title ink is in page coordinates, credit rows are relative to their group.
+ * Keep the group aligned unless a row actually needs vertical clearance. */
+export function scoreHeaderCreditTop(titleBottom: number, title: readonly ScoreInk[], credits: readonly ScoreInk[], gap: number) {
+  let top = titleBottom
+  for (const row of credits) for (const line of title) {
+    if (row.left < line.right && line.left < row.right)
+      top = Math.max(top, line.bottom + gap - row.top)
+  }
+  return top
+}
+
 /** Inline section starts replace the ordinary core gap; no additive spacer. */
 export const scoreSectionCoreGap = (_notation: 'numbered' | 'staff' = 'numbered'): number =>
   scoreLayoutConfig.numbered.music * 1.5

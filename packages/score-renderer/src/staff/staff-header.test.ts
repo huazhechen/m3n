@@ -74,3 +74,17 @@ it('moves the whole credit block clear of wrapped central text', () => {
     if (row.left < box.right + 8) expect(row.top).toBeGreaterThanOrEqual(box.bottom + 4 - .001)
   expect(credits.at(-1)!.bottom).toBeCloseTo(height, 3)
 })
+
+it.each([12, 24, 36])('clears overlapping title ink without separating credit rows at gap %i', gap => {
+  const score = parseM3NDocument('{title="春风吹过山谷"}{lyricist="甲乙丙丁戊己"}{composer="乙"}\nN: 1 2 3 4 |')
+  const measure = textMeasurer()
+  const header = staffHeader(score, 288, measure)
+  const { node, height } = header.atRowGap(gap)
+  const geometry = new SvgGeometry(node, measure)
+  const title = geometry.ink(findAll(node, n => n.attributes['data-m3n-role'] === 'title')[0]!)
+  const [first, last] = findAll(node, n => n.attributes['text-anchor'] === 'end').map(n => geometry.ink(n))
+  expect(first!.left).toBeLessThan(title.right)
+  expect(first!.top - title.bottom).toBeCloseTo(gap / 3, 3)
+  expect(last!.top - first!.bottom).toBeCloseTo(gap / 6, 3)
+  expect(header.heightAtGap(gap)).toBe(height)
+})

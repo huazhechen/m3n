@@ -1,4 +1,4 @@
-import { scoreLayoutConfig, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
+import { scoreHeaderCreditTop, scoreLayoutConfig, scoreVerticalSpacing } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT, SCORE_TITLE_FONT, SCORE_TITLE_WEIGHT } from '@m3n/numbered-notation'
 import {
   numberedHeadingLines,
@@ -92,7 +92,7 @@ export function staffHeader(score: ScoreDocument, width: number, measure: Measur
       depth = ink.bottom + h
       return { line, ink }
     })
-    let creditY = titleBottom
+    let creditY = scoreHeaderCreditTop(titleBottom, bounds.slice(0, titleLines.length), rows.map(row => row.ink), 2 * h)
     const conflicts = rows.flatMap(({ ink }) => bounds.slice(titleLines.length).filter(box => overlapsX(ink, box, 2 * h))
       .map(box => ({ start: box.top - h - ink.bottom, end: box.bottom + h - ink.top })))
     for (const { start, end } of conflicts.sort((a, b) => a.start - b.start))

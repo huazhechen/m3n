@@ -74,3 +74,13 @@ it('keeps blank subtitle lines from creating invisible collision obstacles', () 
     expect(native.signaturesTop).toBeCloseTo(withoutSubtitle.signaturesTop, 4);
     expect(native.height).toBeCloseTo(withoutSubtitle.height, 4);
 });
+
+it.each([8, 16, 24])('leaves the subtitle gap below overlapping title ink at header gap %i', gap => {
+    const score = parseM3NDocument('{title="春风吹过山谷"}{lyricist="甲乙丙丁戊己"}{composer="乙"}\nN: 1 2 3 4 |');
+    const header = nativeHeaderGeometry(score, 320, 16, measure, gap);
+    const root = new DOMParser().parseFromString(`<svg>${header.svg}</svg>`, 'image/svg+xml');
+    const title = nativeSvgInk(root.querySelector('[data-m3n-role="title"]')!.outerHTML, measure);
+    expect(header.creditsTop).toBeCloseTo(Math.max(header.titleBottom, title.bottom + gap / 2), 3);
+    const wide = nativeHeaderGeometry(score, 800, 16, measure, gap);
+    expect(wide.creditsTop).toBeCloseTo(wide.titleBottom, 3);
+});
