@@ -712,3 +712,9 @@ it('measures visible staff lyric rows and skips placeholder cells', () => {
   expect(layers('L: 春风%%')).toBeGreaterThan(0)
   expect(layers('L: 春风%%')).toBeLessThan(1)
 })
+
+it('counts forced breaks inside a staff volta independently of its entrance', async () => {
+  const score = analyzeM3N('{2/4}\nN: ||: 1 2 |\n---V1\nN: 3 4 :||{br}\n---V2\nN: 5 6 |{br} 3 2 |{br} 1 1 |||').score
+  const prepared = await prepareStaffScore(score, { width: 640 })
+  expect(prepared.layoutInfo().quality.voltaSplitCost).toBe(.02)
+})

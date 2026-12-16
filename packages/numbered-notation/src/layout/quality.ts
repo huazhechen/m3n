@@ -116,6 +116,20 @@ export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pa
 export type ScoreSpacingRow = { visualDensityCost?: number; unallocatedWidth?: number; ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
 export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: number; maximum?: number }
 
+/** A volta spanning N rows crosses N - 1 boundaries, including page turns.
+ * Charge completed partitions only, keeping proposal lower bounds admissible. */
+export function scoreVoltaSplits<T>(rows: readonly { measures: readonly T[] }[],
+  measure: (item: T) => { part?: number; source: { ending?: string } }) {
+  let splits = 0
+  for (let i = 1; i < rows.length; i++) {
+    const left = rows[i - 1]!.measures.at(-1), right = rows[i]!.measures[0]
+    if (left === undefined || right === undefined) continue
+    const before = measure(left), after = measure(right)
+    if (before.source.ending && before.part === after.part && before.source.ending === after.source.ending) splits++
+  }
+  return splits * scoreLayoutConfig.costWeights.voltaSplit
+}
+
 /** Both adapters rank widths and tiers with full-width rows. The shared row
  * weighting matches ending decisions; shortened drawing frames cannot change rank. */
 export function scoreFullWidthSpacing(rows: readonly {

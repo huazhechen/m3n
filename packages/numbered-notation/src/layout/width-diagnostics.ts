@@ -15,7 +15,7 @@ export function describeScoreWidthSearch(result: WidthSearchResult, pageCostWeig
     costs: {
       font: candidate.fontSizeCost ?? 0, cramped: candidate.spacingCrampedCost ?? 0,
       expanded: candidate.spacingExpandedCost ?? 0, uneven: candidate.spacingUnevenCost ?? 0,
-      vertical: candidate.verticalCost ?? 0, turn: candidate.pageTurnCost ?? 0, bottomWhitespace: candidate.bottomWhitespaceCost ?? 0,
+      voltaSplit: candidate.voltaSplitCost ?? 0, vertical: candidate.verticalCost ?? 0, turn: candidate.pageTurnCost ?? 0, bottomWhitespace: candidate.bottomWhitespaceCost ?? 0,
       overflow: candidate.overflowCost ?? 0, pages: scorePageCost(candidate.pageCount, pageCostWeight),
     },
     layoutCost: candidate.totalCost,

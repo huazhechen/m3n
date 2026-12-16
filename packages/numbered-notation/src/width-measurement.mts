@@ -70,7 +70,7 @@ function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number,
     spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost,
     spacingExpandedCost: quality.spacingExpandedCost, endingWhitespaceCost: quality.endingWhitespaceCost, spacingCost: quality.spacingCost,
     lineStretchCost: quality.lineStretchCost, lineUniformityCost: quality.lineUniformityCost,
-    layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, pageTurnCost: quality.pageTurnCost, bottomWhitespaceCost: quality.bottomWhitespaceCost,
+    layoutCost: quality.layoutCost, fontSizeCost: quality.fontSizeCost, verticalCost: quality.verticalCost, voltaSplitCost: quality.voltaSplitCost, pageTurnCost: quality.pageTurnCost, bottomWhitespaceCost: quality.bottomWhitespaceCost,
     totalCost: quality.totalCost, lastLineSlack: quality.lastLineSlack,
     lineStretchPenalty: quality.lineStretchPenalty, meanLineDensity: quality.meanLineDensity,
   }

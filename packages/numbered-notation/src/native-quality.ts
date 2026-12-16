@@ -1,4 +1,4 @@
-import { scoreLineQuality, scoreNumberedCost, scoreFullWidthSpacing, scoreSpacingRows } from './layout/quality.js'
+import { scoreLineQuality, scoreNumberedCost, scoreFullWidthSpacing, scoreVoltaSplits, scoreSpacingRows } from './layout/quality.js'
 import type { NativeLayout } from './native-layout-model.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
 
@@ -17,11 +17,12 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
   // improve their horizontal rank by shortening a difficult tail.
   const spacing = scoreFullWidthSpacing(layout.systems, comfort, index =>
     Math.max(1, layout.systems[index]!.availableWidth ?? available) * (1 - densities[index]!))
+  const voltaSplitCost = scoreVoltaSplits(layout.systems, measure => measure)
   const rendered = scoreSpacingRows(layout.systems.map(system => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
     gaps: system.rhythmicGaps ?? [], visualDensityCost: system.visualDensityCost, width: system.targetWidth ?? available, available: system.availableWidth ?? available })),
     comfort)
   const verticalCost = layout.verticalCost ?? 0
   const pageTurnCost = layout.options.paged ? layout.pageTurnCost ?? 0 : 0
   const bottomWhitespaceCost = layout.options.paged ? layout.bottomWhitespaceCost ?? 0 : 0
-  return { ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: spacing.spacingCost + costs.overflowCost + costs.fontSizeCost + verticalCost + bottomWhitespaceCost + pageTurnCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
+  return { ...costs, ...spacing, voltaSplitCost, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: (spacing.spacingCost + voltaSplitCost) + costs.overflowCost + costs.fontSizeCost + verticalCost + bottomWhitespaceCost + pageTurnCost, pageCount: layout.pages.length, ...scoreLineQuality(densities, lastLineSlack) }
 }

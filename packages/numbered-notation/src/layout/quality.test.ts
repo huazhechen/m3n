@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHorizontalComfort, scoreReadingLayout, scoreVerticalSpacing } from './policy.js'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
-import { scoreBottomWhitespace, scoreNumberedSpacing, scoreFullWidthSpacing, scoreSpacingRows } from './quality.js'
+import { scoreBottomWhitespace, scoreNumberedSpacing, scoreFullWidthSpacing, scoreVoltaSplits, scoreSpacingRows } from './quality.js'
 
 it.each(['numbered', 'staff'] as const)('gives sparse and dense full-width rows the same comfort vote (%s)', notation => {
   const comfort = scoreHorizontalComfort(notation), maximum = comfort.maximum
@@ -97,4 +97,13 @@ it.each(['numbered', 'staff'] as const)('scales the variance of local shortfalls
   expect(cost([6, 12])).toBe(8)
   expect(cost([6, 9])).toBe(10)
   expect(cost([10.5, 10.5])).toBe(1)
+})
+
+it('charges each internal volta break once and separates parts and adjacent endings', () => {
+  const row = (part: number, ...endings: string[]) => ({
+    measures: endings.map(ending => ({ part, source: { ending } })),
+  })
+  const rows = [row(0, '', '1'), row(0, '1'), row(0, '1'), row(0, '2,3'), row(1, '2,3', ''), row(1, '')]
+  expect(scoreVoltaSplits(rows, m => m)).toBe(.02)
+  expect(scoreVoltaSplits([row(0, '1', '1'), row(0, '2')], m => m)).toBe(0)
 })

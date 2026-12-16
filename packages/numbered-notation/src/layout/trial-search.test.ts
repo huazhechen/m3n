@@ -3,7 +3,7 @@ import { solveScoreTrials } from './trial-search.js'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { WidthSearchPruned } from './width-search-error.js'
 
-const quality = { spacingCost: .25, overflowCost: 0, verticalCost: 0, bottomWhitespaceCost: 0, pageTurnCost: 0, totalCost: .25 }
+const quality = { spacingCost: .25, voltaSplitCost: 0, overflowCost: 0, verticalCost: 0, bottomWhitespaceCost: 0, pageTurnCost: 0, totalCost: .25 }
 const plans = [.2, .1, 2].map((tierCost, index) => ({
   tierCost, totalCost: tierCost, singlePage: index === 1, systemCount: 5, spacing: 6,
 }))
@@ -44,4 +44,12 @@ it('limits alternatives only during screening and revisits every competitive see
   expect(withScoreWidthCandidatePolicy({ screen: { kind: 'nearby', rows: 20, width: 540, perCount: 1 } }, run))
     .toEqual([0, 1, 3])
   expect(run()).toEqual([0, 1, 2, 3, 4, 5])
+})
+
+it('prefers an intact volta when the extra spacing cost is smaller than one split', () => {
+  const winner = solveScoreTrials(plans.slice(0, 2), 540, true, plan => plan.tierCost, (_, index) => {
+    const spacingCost = index ? .255 : .25, voltaSplitCost = index ? 0 : .01
+    return { pages: 1, quality: { ...quality, spacingCost, voltaSplitCost, totalCost: spacingCost + voltaSplitCost }, index }
+  })
+  expect(winner?.trial.index).toBe(1)
 })

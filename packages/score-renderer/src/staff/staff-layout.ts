@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -20,12 +20,13 @@ type FixedTrial = { lines: StaffLine[]; proxies: StaffSystem[]; quality: ReturnT
 function staffQuality(availableAt: (width: number) => number, candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0, pageTurnCost = 0) {
   const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
   const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => availableAt(candidateWidth) * (1 - densities[index]!))
+  const voltaSplitCost = scoreVoltaSplits(lines, member => member.measure)
   const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost,
     width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
     scoreHorizontalComfort('staff'))
   const costs = scoreLayoutCosts(candidateWidth, densities)
   return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
-    ...costs, ...spacing, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: costs.fontSizeCost + costs.overflowCost + spacing.spacingCost + verticalCost + bottomWhitespaceCost + pageTurnCost }
+    ...costs, ...spacing, voltaSplitCost, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: costs.fontSizeCost + costs.overflowCost + (spacing.spacingCost + voltaSplitCost) + verticalCost + bottomWhitespaceCost + pageTurnCost }
 }
 
 // A graph fixes the projected measures, lyric clearance and music width.

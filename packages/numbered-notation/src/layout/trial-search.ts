@@ -11,7 +11,7 @@ type Plan = {
 type Result = {
   pages: number
   quality: {
-    spacingCost: number; overflowCost: number; verticalCost: number
+    spacingCost: number; voltaSplitCost: number; overflowCost: number; verticalCost: number
     bottomWhitespaceCost: number; pageTurnCost: number; totalCost: number
   }
 }
@@ -43,7 +43,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   const completed: (T | undefined)[] = []
   const describe = ({ pages, quality: q }: T, index: number): ScoreSpacingTrial => ({
     pages, spacing: plans[index]!.spacing,
-    cost: q.spacingCost + q.overflowCost + q.verticalCost + q.bottomWhitespaceCost + q.pageTurnCost,
+    cost: q.spacingCost + q.voltaSplitCost + q.overflowCost + q.verticalCost + q.bottomWhitespaceCost + q.pageTurnCost,
   })
   let incumbent: ScoreSpacingTrial | undefined
   const maximum = () => scoreTierProofCost(widthCost,

@@ -76,3 +76,8 @@ it('transfers only cloneable winning decisions into an independent final score',
   expect(restored.renderPaged()).toEqual(reference.renderPaged())
   expect(() => PreparedNumberedNotationScore.fromPlan(document, { ...options, width: 624 }, plan)).toThrow('版宽不匹配')
 })
+
+it('counts forced breaks inside a numbered volta independently of its entrance', () => {
+  const score = parseM3NDocument('{2/4}\nN: ||: 1 2 |\n---V1\nN: 3 4 :||{br}\n---V2\nN: 5 6 |{br} 3 2 |{br} 1 1 |||')
+  expect(new PreparedNumberedNotationScore(score, { width: 640 }).quality.voltaSplitCost).toBe(.02)
+})

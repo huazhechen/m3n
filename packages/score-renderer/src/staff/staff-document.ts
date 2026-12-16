@@ -19,7 +19,7 @@ export type StaffEvent = {
 }
 export type StaffMeasure = {
   pageTurn?: { before: number; inside: number }
-  id: string; number: number; melody: StaffEvent[]; bass: StaffEvent[]
+  id: string; part?: number; number: number; melody: StaffEvent[]; bass: StaffEvent[]
   source: ScoreMeasure; key: string; previousKey: string
   beatOffset?: number
   meterCount: number; meterUnit: number; tempo: number; showTempo: boolean; showMeter: boolean
@@ -159,7 +159,7 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
       measures.push({
         pageTurn: turns[index],
         ...(pickup ? { beatOffset: capacity - duration } : {}),
-        id: `m3n-measure-${partIndex + 1}-${index + 1}`, number: source.interlude ? number : ++number,
+        part: partIndex, id: `m3n-measure-${partIndex + 1}-${index + 1}`, number: source.interlude ? number : ++number,
         melody: lane(source, 'melody'), bass: hasBass ? lane(part.bass[index], 'bass') : [], source,
         key: transposeKey(key), previousKey: transposeKey(entryKey), meterCount, meterUnit, tempo,
         showTempo: (!measures.length && (input.hasExplicitTempo || Boolean(input.order))) || tempo !== previousTempo,
