@@ -307,8 +307,8 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     // horizontal plans before allocating a closure and partition for each.
     neighborBudget(width: number, limit: number | (() => number) = Infinity) {
       const bound = scoreWidthPolicyState().widthBound
-      const currentCost = () => Math.min((typeof limit === 'function' ? limit() : limit) + 1,
-        bound && bound.quality > 0 ? 1 / bound.quality : Infinity)
+      const widthCost = bound && bound.quality > 0 ? 1 / bound.quality : Infinity
+      const currentCost = () => Math.min((typeof limit === 'function' ? limit() : limit) + 1, widthCost)
       if (typeof limit !== 'function' && !Number.isFinite(currentCost())) return
       const font = scoreNumberedFontCost(width)
       return {
@@ -318,11 +318,6 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
           return cost - 1 - font + 512 * Number.EPSILON * Math.max(1, cost, font)
         },
         cost: (squares: number, expanded: number, overflow: number, count: number) => scoreRowCrowding(squares, count) + expanded / count + overflow,
-        // Only add nonnegative terms. Omitting row variation and any
-        // undecided suffix gives a lower bound at every prefix.
-        affordable(squares: number, expanded: number, overflow: number, count: number) {
-          return this.cost(squares, expanded, overflow, count) <= this.maximum
-        },
         accepts(ends: number[], vertical = 0) {
           const { spacingCost, overflowCost } = this.horizontal(ends)
           return spacingCost + overflowCost + vertical <= this.maximum

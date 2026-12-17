@@ -46,8 +46,8 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     cost: q.spacingCost + q.voltaSplitCost + q.overflowCost + q.verticalCost + q.bottomWhitespaceCost + q.pageTurnCost,
   })
   let incumbent: ScoreLayoutTrial | undefined
-  const maximum = () => scorePlanProofCost(widthCost,
-    incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + font : Infinity, reorderedTrials)
+  let maximumCost = scorePlanProofCost(widthCost, Infinity, reorderedTrials)
+  const maximum = () => maximumCost
   const evaluate = (plan: P, index: number) => {
     let ceiling = scorePlanPageCeiling({
       paged, width, planCost: plan.planCost, totalCost: plan.totalCost,
@@ -58,7 +58,10 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     const result = complete(plan, index, ceiling, maximum(), Boolean(widthBound))
     if (!result) return
     const ranking = describe(result)
-    if (!incumbent || compareScoreLayoutTrials(ranking, incumbent) < 0) incumbent = ranking
+    if (!incumbent || compareScoreLayoutTrials(ranking, incumbent) < 0) {
+      incumbent = ranking
+      maximumCost = scorePlanProofCost(widthCost, ranking.cost + scorePageCost(ranking.pages) + font, reorderedTrials)
+    }
     return result
   }
   // Screen by horizontal cost before paying for positioning and pagination.

@@ -271,7 +271,7 @@ type MinimumGapEdge = { end: number; squares: number; expanded: number; overflow
 const minimumGapEdgeCache = new WeakMap<object, WeakMap<object, readonly (readonly MinimumGapEdge[])[]>>()
 
 function minimumGapsByCount(graph: Graph, page: SinglePageBounds, proof: ReturnType<typeof singlePageProof>,
-  eligible: number[][], maximum: number) {
+  eligible: number[][], maximum: number, costLimit: number) {
   const { budget } = page
   const { at, limit } = proof
   const gaps = new Float64Array(maximum + 1).fill(page.gap)
@@ -310,7 +310,7 @@ function minimumGapsByCount(graph: Graph, page: SinglePageBounds, proof: ReturnT
         }
       }
       const cost = budget.cost(next[n * 3]!, next[n * 3 + 1]!, next[n * 3 + 2]!, count)
-      if (cost > budget.maximum) gaps[count] = Infinity
+      if (cost > costLimit) gaps[count] = Infinity
       else if (page.instrumentalSpacing) {
         gaps[count] = Math.max(page.gap, page.instrumentalSpacing.minimum)
       }
@@ -359,7 +359,9 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     seen.add(encode(plan))
     maximum = Math.max(maximum, plan.length)
   }
-  const gaps = minimumGapsByCount(graph, page, proof, eligible, maximum)
+  // Only an accepted proposal can improve the incumbent during enumeration.
+  let costLimit = budget?.maximum ?? Infinity
+  const gaps = minimumGapsByCount(graph, page, proof, eligible, maximum, costLimit)
   const edges = graph.map((group, start) => {
     const byLength: ScoreLineCandidate[] = []
     const allowed: boolean[] = []
@@ -424,7 +426,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     const squaresAfter = new Float64Array(plan.length + 1), expandedAfter = squaresAfter.slice(), overflowAfter = squaresAfter.slice()
     const meansAfter = squaresAfter.slice(), variationsAfter = squaresAfter.slice()
     const roundoff = 512 * Number.EPSILON * plan.length
-    const costScale = Math.max(1, budget?.maximum ?? 0)
+    const costScale = Math.max(1, budget ? costLimit : 0)
     if (budget) for (let i = plan.length - 1; i >= 0; i--) {
       const row = budget.rowAt(plan[i - 1] ?? 0, plan[i]!)
       squaresAfter[i] = squaresAfter[i + 1]! + row.cramped ** 2
@@ -436,16 +438,18 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     }
     // Visual vertical cost requires final resolved ink, so this candidate
     // bound includes only the horizontal terms it can prove.
-    const emit = (_height: number, sq: number, ex: number, ov: number) => {
-      if (budget && budget.cost(sq, ex, ov, plan.length) > budget.maximum +
-        256 * Number.EPSILON * plan.length * Math.max(1, budget.maximum)) return
+    const emit = (sq: number, ex: number, ov: number) => {
+      if (budget && budget.cost(sq, ex, ov, plan.length) > costLimit +
+        256 * Number.EPSILON * plan.length * Math.max(1, costLimit)) return
       const key = encode(path)
       if (seen.has(key)) return
       seen.add(key)
       const cost = budget?.horizontal(path)
-      if (budget && cost && cost.spacingCost + cost.overflowCost > budget.maximum) return
-      if (page.offer) page.offer(path, cost)
-      else neighbors.push(path.slice())
+      if (cost && cost.spacingCost + cost.overflowCost > costLimit) return
+      if (page.offer) {
+        page.offer(path, cost)
+        costLimit = budget?.maximum ?? Infinity
+      } else neighbors.push(path.slice())
     }
     function visit(i: number, previous: Row | undefined, baseline: number, moves: number, legalFirst: boolean,
       squares = 0, expanded = 0, overflow = 0, mean = 0, variation = 0) {
@@ -468,7 +472,8 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         const sq = squares + (cost?.cramped ?? 0) ** 2
         const ex = expanded + (cost?.expanded ?? 0)
         const ov = overflow + (cost?.overflow ?? 0)
-        if (budget && !budget.affordable(sq, ex, ov, plan.length)) continue
+        const prefixCost = budget?.cost(sq, ex, ov, plan.length) ?? 0
+        if (budget && !(prefixCost <= costLimit)) continue
         const deviation = cost?.deviation ?? 0
         const nextMean = mean + (deviation - mean) / (i + 1)
         const nextVariation = variation + (deviation - mean) * (deviation - nextMean)
@@ -476,8 +481,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         // deviations. Divide by the final count for an admissible prefix
         // bound, with room for the final scorer's different addition order.
         const tolerance = roundoff * Math.max(costScale, Math.abs(nextVariation), nextMean ** 2 * (i + 1))
-        if (budget && budget.cost(sq, ex, ov, plan.length)
-          + scoreLayoutConfig.costWeights.uneven * Math.max(0, nextVariation) / plan.length > budget.maximum + tolerance) continue
+        if (prefixCost + scoreLayoutConfig.costWeights.uneven * Math.max(0, nextVariation) / plan.length > costLimit + tolerance) continue
         const step = legalFirst || Boolean(delta && canMove(i, plan[i]! + Math.sign(delta)))
         let finalRowCost: ReturnType<NonNullable<typeof budget>['rowAt']> | undefined
         if (used === 2) {
@@ -494,7 +498,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
           if (budget && budget.cost(sq + (finalRowCost?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
             ex + (finalRowCost?.expanded ?? 0) + expandedAfter[i + 2]!,
             ov + (finalRowCost?.overflow ?? 0) + overflowAfter[i + 2]!, plan.length)
-            + scoreLayoutConfig.costWeights.uneven * Math.max(0, combinedVariation) / plan.length > budget.maximum + combinedTolerance) continue
+            + scoreLayoutConfig.costWeights.uneven * Math.max(0, combinedVariation) / plan.length > costLimit + combinedTolerance) continue
         }
         const row = at(start, end)
         const y = previous ? baseline + distance(previous, row) : row.first
@@ -504,13 +508,13 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
           const height = y + distance(row, next) + rest
           if (height > limit) continue
           path[i] = end
-          emit(height, sq + (finalRowCost?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
+          emit(sq + (finalRowCost?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
             ex + (finalRowCost?.expanded ?? 0) + expandedAfter[i + 2]!, ov + (finalRowCost?.overflow ?? 0) + overflowAfter[i + 2]!)
         } else {
           if (used && y + remaining(row, i + 1, used) > limit) continue
           path[i] = end
           if (i + 1 < plan.length) visit(i + 1, row, y, used, step, sq, ex, ov, nextMean, nextVariation)
-          else if (used) emit(y + row.bottom, sq, ex, ov)
+          else if (used) emit(sq, ex, ov)
         }
         path[i] = plan[i]!
       }
