@@ -123,7 +123,11 @@ export function fitSpacingSprings(columns: readonly SpacingColumn[], positions: 
  * This is deliberately independent of source syntax, SVG and music objects.
  * fillEdges gives free bar-adjacent boundaries weight 1 in positive justification.
  */
-export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Infinity, justify = false, fillEdges: { left?: boolean; right?: boolean; natural?: boolean; minimumOnly?: boolean } = {}): SpacingSolution {
+export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Infinity, justify = false, fillEdges: {
+  left?: boolean; right?: boolean; natural?: boolean; minimumOnly?: boolean
+  /** Request the original pressure samples when the adjusted anchors are unused. */
+  pressureOnly?: boolean
+} = {}): SpacingSolution {
   if (!columns.length) return { positions: [], minimumWidth: 0, stretchWeight: 0 }
   if (width !== Infinity && (!Number.isFinite(width) || width <= 0)) throw new Error('音符排版宽度必须为正数。')
   const plans=fillEdges.minimumOnly && !fillEdges.natural && justify && width!==Infinity ? minimumPlans.get(columns) : undefined
@@ -134,7 +138,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
       const solved=solveScoreSpacing(prepared.groups,width,justify,fillEdges)
       return expandGroups(solved, prepared.members)
     }
-    return fillMinimumPlan(prepared, width)
+    return fillMinimumPlan(prepared, width, fillEdges.pressureOnly)
   }
   const laneSet = new Set<string>(), sparse = new Set<string>()
   for (const column of columns) for (const cell of column.cells) {
@@ -281,7 +285,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
       const stretch = prepareScoreStretch(weights, credits)
       const plan = { runs: rhythmRuns(columns, positions, weights), positions: [...positions], minimumWidth, stretchWeight, occupied, shift, stretch }
       plans?.set(planKey, plan)
-      return fillMinimumPlan(plan, width)
+      return fillMinimumPlan(plan, width, fillEdges.pressureOnly)
     }
     const measured = fitSpacingSprings(columns, positions, weights, free)
     naturalWidth = occupied + measured.naturalExtra
@@ -331,7 +335,7 @@ function rhythmRuns(columns: readonly SpacingColumn[], positions: number[], weig
   return runs
 }
 
-function fillMinimumPlan(plan: Exclude<MinimumPlan, { groups: SpacingColumn[] }>, width: number): SpacingSolution {
+function fillMinimumPlan(plan: Exclude<MinimumPlan, { groups: SpacingColumn[] }>, width: number, pressureOnly = false): SpacingSolution {
   const force = scoreStretchForce(plan.stretch, Math.max(0, width - plan.occupied))
   let addition = 0
   const positions = plan.positions.map((position, index) => {
@@ -341,7 +345,7 @@ function fillMinimumPlan(plan: Exclude<MinimumPlan, { groups: SpacingColumn[] }>
   // Preserve pressure samples for the row cost. Visual density and engraving
   // consume the adjusted anchors. Endpoints and every bar stay fixed.
   let pressurePositions: number[] | undefined
-  for (const run of plan.runs) {
+  if (!pressureOnly) for (const run of plan.runs) {
     const { start, end } = run
     const extra = positions[end]! - positions[start]! - run.minimum
     if (extra <= 0) continue

@@ -4,6 +4,7 @@ import { analyzeM3N } from '@m3n/notation'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import { projectStaffDocument } from './staff-document.js'
 import { createStaffMeasure, staffSpacingWeight, staffRhythmicSpacing, staffSpacingPositions, drawStaffMeasure, STAFF_SCALE } from './staff-engine.js'
+import { staffRhythmicClearance } from './staff-spacing.js'
 import { xml } from './layout-svg.js'
 import { staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
 const measure = () => ({ width: 0, left: 0, right: 0, ascent: 0, descent: 0 })
@@ -96,13 +97,16 @@ it('preserves 75:25 note-pair direction without an extra beam discount', () => {
 })
 
 it('reuses one immutable interval chain without retaining width-specific positions or gaps', () => {
-  for (const music of ['1# (2 3) 4 |', '([123:2]) 4^ |', '1^ 2^ :|', '1 2 3 4 ||'])
+  for (const music of ['1# (2 3) 4 |', '([123:2]) 4^ |', '1^ 2^ :|', '1 2 3 4 ||', '(3d 4d# 5d 6d) 3 4 |'])
     for (const first of [false, true]) for (const spacing of [.8, 1.2, 2.4]) {
       const shared = model(music, first, spacing)
       for (const extra of [0, 31.125, 199.25, 12.5, 0, 400]) {
         const fresh = model(music, first, spacing)
         expect(staffSpacingPositions(shared.prepared, spacing, extra)).toEqual(staffSpacingPositions(fresh.prepared, spacing, extra))
-        expect(staffRhythmicSpacing(shared.prepared, spacing, extra)).toEqual(staffRhythmicSpacing(fresh.prepared, spacing, extra))
+        const gap = staffRhythmicClearance(shared.prepared, spacing, extra)
+        const rhythm = staffRhythmicSpacing(shared.prepared, spacing, extra)
+        expect(gap).toBe(rhythm.gap)
+        expect(rhythm).toEqual(staffRhythmicSpacing(fresh.prepared, spacing, extra))
       }
     }
 })

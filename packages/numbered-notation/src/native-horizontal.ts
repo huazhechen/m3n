@@ -561,7 +561,7 @@ export function nativeRhythmicSpacing(measures: NativeMeasure[], options: Horizo
   const comfortWidth = knownComfortWidth ?? measureComfortWidth(nativeHorizontalSpacing(measures, options).minimumWidth,
     width, measured.gap, scoreHorizontalComfort().reference, target => {
       const trial = rowPositions(items, options, target)
-      return measureScoreRhythmicIntervals(trial.pressurePositions ?? trial.positions, analysis.intervals).gap
+      return measureScoreRhythmicIntervals(trial.pressurePositions ?? trial.positions, analysis.intervals, false).gap
     })
   return { comfortWidth, gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps, measured.gaps) }
 }

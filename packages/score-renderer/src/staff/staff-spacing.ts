@@ -92,10 +92,10 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
   variants.set(spacing, result)
   return result
 }
-function staffSpacingSolution(prepared: StaffSpacingPreparation, spacing: number, extra: number) {
+function staffSpacingSolution(prepared: StaffSpacingPreparation, spacing: number, extra: number, pressureOnly = false) {
   const base = staffColumnSpacing(prepared.metrics, spacing)
   const width = staffMinimumAtSpacing(prepared.metrics, spacing) - prepared.metrics.start + Math.max(0, extra)
-  const solution = solveScoreSpacing(base.columns, Math.max(Number.EPSILON, width), true, { minimumOnly: true })
+  const solution = solveScoreSpacing(base.columns, Math.max(Number.EPSILON, width), true, { minimumOnly: true, pressureOnly })
   return { base, positions: solution.positions, pressurePositions: solution.pressurePositions }
 }
 export function staffSpacingWeight(prepared: StaffSpacingPreparation) {
@@ -128,6 +128,10 @@ export function staffReadingSpacing(prepared: StaffSpacingPreparation, spacing: 
   const reading = scoreReadingWindows(positions.map((x, index) => ({ beat: prepared.onsets[index]!, x,
     preferredNext: prepared.metrics.columns[index]!.naturalAdvance })))
   return { positions, reading, compressionPenalty: 0 }
+}
+export function staffRhythmicClearance(prepared: StaffSpacingPreparation, spacing: number, extra: number): number {
+  const { base, positions } = staffSpacingSolution(prepared, spacing, extra, true)
+  return measureScoreRhythmicIntervals(positions, base.intervals, false).clearance * STAFF_SCALE
 }
 /** Only real adjacent elements vote; no synthesized exterior half-duration samples. */
 export function staffRhythmicSpacing(prepared: StaffSpacingPreparation, spacing: number, extra: number) {

@@ -2,7 +2,7 @@ import { measureComfortWidth, scoreHorizontalComfort, scoreVisualDensity } from 
 import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, fitNaturalScoreRow, scoreEndingProbeWidth, selectScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
 import type { StaffPreparation } from './staff-measure-model.js'
-import { staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, type StaffMeasureMetrics } from './staff-spacing.js'
+import { staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicClearance, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, type StaffMeasureMetrics } from './staff-spacing.js'
 import { splitStaffMeasure, type StaffDocument, type StaffMeasure } from './staff-document.js'
 import type { MeasureText } from './layout-svg.js'
 
@@ -21,6 +21,8 @@ export type StaffMeasureMinimum = ((measure: StaffMeasure, first: boolean, spaci
 // functions remain live and may return different widths on later calls.
 type MeasuredVariants = { labelWidth: number; values: Array<MeasuredStaffMeasure | undefined> }
 const measuredTasks = new WeakMap<StaffMeasureMinimum, WeakMap<StaffMeasure, Map<number, MeasuredVariants>>>()
+const clearanceProbes = new WeakMap<NonNullable<StaffMeasureMinimum['rhythmic']>,
+  (measure: StaffMeasure, first: boolean, spacing: number, extra: number) => number>()
 /** Fixed minima and private drawing models are prepared once in this task. */
 export function createStaffMeasureMinimum(hasBass: boolean, measureText: MeasureText, preparation: StaffPreparation = createStaffPreparation()): StaffMeasureMinimum {
   const metrics = new WeakMap<StaffMeasure, Array<StaffMeasureMetrics | undefined>>()
@@ -57,6 +59,8 @@ export function createStaffMeasureMinimum(hasBass: boolean, measureText: Measure
     return penalty
   }
   minimum.rhythmic = (measure, first, spacing, extra) => staffRhythmicSpacing(preparation.measure(measure, first, hasBass, measureText), spacing, extra)
+  clearanceProbes.set(minimum.rhythmic, (measure, first, spacing, extra) =>
+    staffRhythmicClearance(preparation.measure(measure, first, hasBass, measureText), spacing, extra))
   const weights = new WeakMap<StaffMeasure, number>()
   minimum.weight = measure => {
     let weight = weights.get(measure)
@@ -184,10 +188,14 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     })
     const gap = weight > 0 ? clearance / weight : undefined
     const comfortWidth = line.comfortWidth ?? measureComfortWidth(line.minimum, line.target, gap, reference, target => {
-      const trial = staffLineExtras({ ...line, target }, equal)
+      const trial = staffLineExtras(line, equal, target)
+      const measureClearance = clearanceProbes.get(minimum.rhythmic!)
       let total = 0
       line.measures.forEach((member, index) => {
-        total += minimum.rhythmic!(member.measure, index === 0, spacing, Math.max(0, trial[index]!)).gap
+        const extra = Math.max(0, trial[index]!)
+        total += measureClearance
+          ? measureClearance(member.measure, index === 0, spacing, extra)
+          : minimum.rhythmic!(member.measure, index === 0, spacing, extra).gap
       })
       return total / weight
     })
@@ -306,8 +314,8 @@ export function staffMeasureTarget(member: MeasuredStaffMeasure, index: number, 
 }
 
 /** The same allocation drives rhythmic scoring and final measure drawing. */
-export function staffLineExtras(line: StaffLine, equal: boolean): number[] {
-  if (equal) return line.measures.map(member => (line.target - line.measures[0]!.head) / line.measures.length - member.body)
+export function staffLineExtras(line: StaffLine, equal: boolean, target = line.target): number[] {
+  if (equal) return line.measures.map(member => (target - line.measures[0]!.head) / line.measures.length - member.body)
   const { groups, merged } = staffLinePlans(line)
-  return distributeScoreStretchGroups(groups, Math.max(0, line.target - line.minimum), merged)
+  return distributeScoreStretchGroups(groups, Math.max(0, target - line.minimum), merged)
 }
