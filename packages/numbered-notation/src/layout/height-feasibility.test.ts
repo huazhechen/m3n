@@ -219,6 +219,23 @@ it('reads current geometry when an immutable proof cache is bypassed', () => {
   expect(scoreCorePageLowerBound([block, block], options)).toBe(Infinity)
 })
 
+it('reads core coordinates strengthened by a lazy directional proof', () => {
+  const core = { top: 0, bottom: 10 }
+  const ink = [{ left: 0, right: 10, top: -20, bottom: 10 }]
+  const block = {
+    height: 30, core, ink,
+    get lowerBoundGeometry() {
+      core.top = -20
+      return { top: -20, bottom: 10, topInk: [], bottomInk: [] }
+    },
+  }
+  const rows = [block, block]
+  const options = { pageHeight: 50, margin: 0, gap: 5, headerGap: 5, immutableBlocks: true }
+  expect(scoreCorePageLowerBound(rows, options)).toBe(1)
+  expect(scoreCorePageLowerBound(rows, { ...options, directional: true })).toBe(2)
+  expect(scoreCorePageLowerBound(rows, options)).toBe(2)
+})
+
 it('resolves each immutable row at most once while checking two-page cuts', () => {
   const calls = new Array<number>(12).fill(0)
   const sources = calls.map((_, index) => () => {

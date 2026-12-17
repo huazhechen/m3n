@@ -30,7 +30,7 @@ function collision(upper: Ink, lower: Ink, immutable?: boolean) {
 }
 
 type CorePageGeometry = {
-  top: number; bottom: number; coreTop: number; coreBottom: number
+  top: number; bottom: number; axis: number
   music: boolean; scale: number; coordinateSpace?: 'unpositioned-core'
   topInk?: Ink; bottomInk?: Ink
 }
@@ -59,8 +59,7 @@ function corePageGeometry(block: ScorePageBlock, directional?: boolean, immutabl
     ? normalize(bound?.topInk ?? block.ink ?? [], axis, immutable) : undefined
   const bottomInk = topInk && (bound?.bottomInk === bound?.topInk
     ? topInk : normalize(bound?.bottomInk ?? block.ink ?? [], axis, immutable))
-  const geometry = { top, bottom, coreTop: block.core ? block.core.top - axis : top,
-    coreBottom: block.core ? block.core.bottom - axis : bottom, music: Boolean(block.core),
+  const geometry = { top, bottom, axis, music: Boolean(block.core),
     scale: block.coreGapScale ?? 1, coordinateSpace: bound?.coordinateSpace, topInk, bottomInk }
   if (immutable) {
     if (!variants) { variants = {}; blockGeometry.set(block, variants) }
@@ -92,7 +91,9 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
     const additional = extraBlock?.lowerBoundGeometry ? corePageGeometry(extraBlock, true, options.immutableBlocks) : undefined
     if(additional){top=Math.min(top,additional.top);bottom=Math.max(bottom,additional.bottom)}
     if(bottom-top>pageHeight-2*margin+1e-6)return Infinity
-    const coreTop=block.core ? geometry.coreTop : top
+    // Some lower-bound ink is computed lazily and strengthens the same
+    // core after a plain probe. Read its current coordinates in either mode.
+    const coreTop=block.core ? block.core.top - geometry.axis : top
     const first=margin-top
     const music=geometry.music
     const localGap=options.vertical ? gap : block.coreGapBefore ?? gap*(previous?.scale ?? 1)
@@ -108,7 +109,7 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
     if(previous && next+bottom>pageHeight-margin+1e-6){page++;baseline=first}else baseline=next
     if(options.pageCeiling!==undefined && page>options.pageCeiling)return page
     previous=geometry
-    previousBottom=block.core ? geometry.coreBottom : bottom
+    previousBottom=block.core ? block.core.bottom - geometry.axis : bottom
     previousAdditional=additional
   }
   return sources.length ? page : 0
