@@ -161,6 +161,27 @@ it('reuses width-independent row minima across widths without reusing placed geo
   expect(run(528, 16).lineMinimumBuilds).toBeGreaterThan(0)
 })
 
+it('reuses search-owned width preparation across interleaved passes', () => {
+  const document = parseM3NDocument('{4/4}\nN: {lg}' + '1 2 3 4 | 5 6 7 1e | '.repeat(4) + '{/} 1^^ |||')
+  const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
+  const narrowKey = {}, wideKey = {}
+  const run = (width: number, geometryKey: object) => withScoreWidthCandidatePolicy({ geometryKey }, () => {
+    const options = { width, paged: true, pageMargin: 0, layoutTask, textMeasurementCache }
+    const measured = measureNativeLayout(document, options)
+    const reference = measureNativeLayout(document, { width, paged: true, pageMargin: 0 })
+    expect(measured).toEqual(reference)
+    const preparation = layoutTask.preparationFor(document, options, textMeasurementCache)
+    return { preparation, cache: preparation.widthCache }
+  })
+  const narrow = run(528, narrowKey), wide = run(720, wideKey)
+  expect(wide.preparation).toBe(narrow.preparation)
+  expect(wide.cache).not.toBe(narrow.cache)
+  expect(run(528, narrowKey).cache).toBe(narrow.cache)
+  expect(run(720, wideKey).cache).toBe(wide.cache)
+  expect(run(528, {}).cache).not.toBe(narrow.cache)
+  expect(run(528, narrowKey).cache).toBe(narrow.cache)
+})
+
 it('keeps measured preparation independent across gap floors and equal-measure settings', () => {
   const document = parseM3NDocument('{4/4}\nN: {inst}' + '1 2 3 4 | 5 6 7 1e | '.repeat(4) + '{/} 1^^ |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()

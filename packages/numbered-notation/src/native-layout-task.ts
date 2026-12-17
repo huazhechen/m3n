@@ -9,6 +9,7 @@ import type { ScoreLineCandidate } from './layout/line-breaking.js'
 import type { ScorePageBlock } from './layout/pagination.js'
 import { nativeStyle } from './native-style.js'
 import type { keyedDisplayPerformance } from './display-performance.js'
+import { scoreWidthPolicyState } from './layout/width-candidate-policy.js'
 
 type NativeRelationPlan = Array<Omit<NativeRelation, 'first' | 'last'> & { first: number; last: number }>
 
@@ -40,6 +41,7 @@ export class NativeLayoutPreparation {
   readonly fixedCoreBounds = new Map<string, ScorePageBlock>()
   readonly measuredProjections = new Map<string, NativeProjection>()
   readonly rowMinimums = new Map<string, Map<string, number>>()
+  readonly widthCaches = new WeakMap<object, NativeWidthPreparation>()
   widthCache: NativeWidthPreparation
 
   constructor(width: number) {
@@ -48,8 +50,8 @@ export class NativeLayoutPreparation {
 }
 
 /** One selection/export task. Font revisions, measurer identity and display
- * variants invalidate all preparation. Only the current width is retained by
- * the task; deferred candidates explicitly retain their own width caches. */
+ * variants invalidate all preparation. Search-owned keys weakly retain width
+ * caches across passes; deferred candidates capture their own width cache. */
 export class NativeLayoutTask {
   private readonly scores = new WeakMap<ScoreDocument, Map<string, {
     cache: NumberedTextMeasurementCache; revision: number; measurer?: TextMeasurer
@@ -66,7 +68,15 @@ export class NativeLayoutTask {
       entry = { cache, revision: cache.revision, measurer: options.textMeasurer, preparation: new NativeLayoutPreparation(width), headers: new Map() }
       variants.set(key, entry)
     }
-    if (entry.preparation.widthCache.width !== width) entry.preparation.widthCache = new NativeWidthPreparation(width)
+    const geometryKey = scoreWidthPolicyState().geometryKey
+    if (geometryKey) {
+      let prepared = entry.preparation.widthCaches.get(geometryKey)
+      if (!prepared) {
+        prepared = new NativeWidthPreparation(width)
+        entry.preparation.widthCaches.set(geometryKey, prepared)
+      }
+      entry.preparation.widthCache = prepared
+    } else if (entry.preparation.widthCache.width !== width) entry.preparation.widthCache = new NativeWidthPreparation(width)
     const headerKey = JSON.stringify([width, options.pageMargin ?? nativeStyle.defaultPageMargin])
     let header = entry.headers.get(headerKey)
     if (!header) { header = new Map(); entry.headers.set(headerKey, header) }
