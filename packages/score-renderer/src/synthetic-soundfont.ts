@@ -1,83 +1,84 @@
-import { normalizeSampleLoudness } from './sample-loudness.js'
 import { BasicInstrument, BasicPreset, BasicSample, BasicSoundBank, GeneratorTypes, SampleTypes } from 'spessasynth_core'
 
-const SAMPLE_RATE = 28160
+const SAMPLE_RATE = 44100
+const REED_HARMONICS = [[1, 1], [2, 0.12], [3, 0.24], [4, 0.035], [5, 0.04]] as const
 const timecents = (seconds: number) => Math.round(1200 * Math.log2(seconds))
 let cachedBank: ArrayBuffer | undefined
 
-/** Project a two-operator FM cycle onto safe harmonics before resampling it. */
-function fmCycle(period: number, index: number, ratio: number, harmonics: number) {
-  const resolution = 512
-  const fm = Float64Array.from({ length: resolution }, (_, i) => {
-    const phase = 2 * Math.PI * i / resolution
-    return Math.sin(phase + index * Math.sin(ratio * phase))
-  })
-  const cycle = new Float32Array(period)
-  for (let harmonic = 1; harmonic <= harmonics; harmonic++) {
-    const amplitude = fm.reduce((sum, value, i) => sum + value * Math.sin(2 * Math.PI * harmonic * i / resolution), 0) * 2 / resolution
-    if (Math.abs(amplitude) < 0.00001) continue
-    for (let i = 0; i < period; i++) cycle[i] = cycle[i]! + amplitude * Math.sin(2 * Math.PI * harmonic * i / period)
+/** Generate the audition's plucked string and its quiet, decaying harmonic layer. */
+function stringSample(key: number) {
+  const frequency = 440 * 2 ** ((key - 69) / 12)
+  const period = Math.max(2, Math.round(SAMPLE_RATE / frequency - 0.5))
+  const loopStart = Math.ceil(1.25 * SAMPLE_RATE / period) * period
+  const loopEnd = loopStart + period * 2
+  const string = new Float32Array(loopStart)
+  let seed = 314159
+  for (let i = 0; i < period; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    string[i] = seed / 2147483648 - 1
   }
-  return cycle
+  for (let i = period; i < loopStart; i++) {
+    string[i] = 0.999 * (string[i - period]! + (string[i - period + 1] ?? 0)) * 0.5
+  }
+
+  // Match the audition's low-pass filter, including its low resonance.
+  const cutoff = Math.min(SAMPLE_RATE * 0.49, Math.max(1100, Math.min(3000, frequency * 5)) * 1.2)
+  const omega = 2 * Math.PI * cutoff / SAMPLE_RATE
+  const cosine = Math.cos(omega)
+  const alpha = Math.sin(omega) / (2 * 0.55)
+  const a0 = 1 + alpha
+  const b0 = (1 - cosine) / (2 * a0)
+  const b1 = (1 - cosine) / a0
+  const a1 = -2 * cosine / a0
+  const a2 = (1 - alpha) / a0
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0
+  const audio = new Float32Array(loopEnd)
+  for (let i = 0; i < loopStart; i++) {
+    const input = string[i]!
+    const filtered = b0 * input + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2
+    x2 = x1; x1 = input; y2 = y1; y1 = filtered
+    const phase = 2 * Math.PI * frequency * i / SAMPLE_RATE
+    let harmonics = 0
+    for (const [harmonic, level] of REED_HARMONICS) {
+      if (frequency * harmonic < SAMPLE_RATE * 0.45) harmonics += level * Math.sin(phase * harmonic)
+    }
+    const reed = 0.08 * (0.3 + 0.7 * Math.exp(-i / SAMPLE_RATE / 0.28)) * harmonics
+    audio[i] = 1.8 * filtered + reed
+  }
+  // The final two cycles provide a continuous sustain after the sampled attack.
+  audio.copyWithin(loopStart, loopStart - period, loopStart)
+  audio.copyWithin(loopStart + period, loopStart, loopStart + period)
+  return { audio, loopStart, loopEnd }
 }
 
-/** Procedural FM electric piano: soft body without metallic tines or downloaded samples. */
+/** Procedural version of the audition's "弦音 A", with no downloaded samples. */
 export function createSyntheticSoundFont() {
   if (cachedBank) return cachedBank.slice(0)
   const bank = new BasicSoundBank('sf2')
   const instrument = new BasicInstrument()
-  instrument.name = 'Soft FM electric piano'
+  instrument.name = 'Plucked string A'
   instrument.globalZone.setGenerator(GeneratorTypes.sampleModes, 1)
-  instrument.globalZone.setGenerator(GeneratorTypes.attackVolEnv, timecents(0.012))
-  instrument.globalZone.setGenerator(GeneratorTypes.decayVolEnv, timecents(2.5))
-  instrument.globalZone.setGenerator(GeneratorTypes.sustainVolEnv, 0)
-  instrument.globalZone.setGenerator(GeneratorTypes.releaseVolEnv, timecents(0.18))
+  instrument.globalZone.setGenerator(GeneratorTypes.attackVolEnv, timecents(0.009))
+  instrument.globalZone.setGenerator(GeneratorTypes.decayVolEnv, timecents(5.5))
+  instrument.globalZone.setGenerator(GeneratorTypes.sustainVolEnv, 220)
+  instrument.globalZone.setGenerator(GeneratorTypes.releaseVolEnv, timecents(0.22))
   instrument.globalZone.setGenerator(GeneratorTypes.initialAttenuation, 0)
-
-  // Octave-spaced A roots have exact integer periods at 28160 Hz. Each sample
-  // includes its changing attack, followed by two identical sustain-loop cycles.
-  for (let register = 0; register < 8; register++) {
-    const root = 33 + register * 12
-    const period = 512 / 2 ** register
-    const min = register === 0 ? 0 : root - 6
-    const max = register === 7 ? 127 : root + 5
-    const topFrequency = 440 * 2 ** ((max - 69) / 12)
-    const harmonics = Math.min(31, Math.floor(19845 / topFrequency), period / 2 - 1)
-    const sustain = fmCycle(period, 0.08, 1, harmonics)
-    // Low, integer harmonics add presence on small speakers without a metallic
-    // tine. Roll off upper partials gradually as the register gets higher.
-    const presence = new Float32Array(period)
-    for (const [harmonic, level] of [[2, 0.28], [3, 0.16], [4, 0.07], [5, 0.03]] as const) {
-      if (harmonic > harmonics) continue
-      const amplitude = level * Math.exp(-((harmonic * topFrequency / 2800) ** 2))
-      for (let i = 0; i < period; i++) presence[i] = presence[i]! + amplitude * Math.sin(2 * Math.PI * harmonic * i / period)
-    }
-    const loopStart = Math.ceil(0.75 * SAMPLE_RATE / period) * period
-    const loopEnd = loopStart + 2 * period
-    const attackSeconds = loopStart / SAMPLE_RATE
-    const attack = fmCycle(period, 1.0, 1, harmonics)
-    const audio = Float32Array.from({ length: loopEnd }, (_, i) => {
-      const t = i / SAMPLE_RATE
-      const phase = i % period
-      // Finish the timbre transition before the loop, so there is no seam.
-      const gate = Math.max(0, Math.min(1, (attackSeconds - 0.12 - t) / 0.12))
-      const brightness = Math.exp(-t / 0.32) * gate
-      return sustain[phase]! + presence[phase]! + brightness * (attack[phase]! - sustain[phase]!)
-    })
-    normalizeSampleLoudness(audio, SAMPLE_RATE)
-    const sample = new BasicSample(`FM EP ${root}`, SAMPLE_RATE, root, 0, SampleTypes.monoSample, loopStart, loopEnd)
-    sample.setAudioData(audio, SAMPLE_RATE)
-    bank.addSamples(sample)
-    const zone = instrument.createZone(sample)
-    zone.keyRange = { min, max }
-    zone.velRange = { min: 0, max: 127 }
-  }
+  // A single middle-register waveform keeps its harmonic character consistent
+  // when the SoundFont player transposes it across the keyboard.
+  const root = 60
+  const { audio, loopStart, loopEnd } = stringSample(root)
+  const sample = new BasicSample('String A', SAMPLE_RATE, root, 0, SampleTypes.monoSample, loopStart, loopEnd)
+  sample.setAudioData(audio, SAMPLE_RATE)
+  bank.addSamples(sample)
+  const zone = instrument.createZone(sample)
+  zone.keyRange = { min: 0, max: 127 }
+  zone.velRange = { min: 0, max: 127 }
   bank.addInstruments(instrument)
   const preset = new BasicPreset(bank)
-  preset.name = 'Soft FM electric piano'
+  preset.name = 'Plucked string A'
   preset.createZone(instrument)
   bank.addPresets(preset)
-  bank.soundBankInfo.name = 'M3N Soft FM Electric Piano'
+  bank.soundBankInfo.name = 'M3N Plucked String A'
   bank.flush()
   cachedBank = bank.writeSF2()
   // AudioWorklet transfers can detach buffers, so keep the cached copy private.

@@ -31,7 +31,7 @@ test.each(PLAYBACK_TONES)('$label has an audible note body and sustain at full p
       // Check unboosted samples; plucked instruments retain natural decay.
       // Do not force their second-second level to match a wind/bow sustain.
       expect(Math.sqrt(body / bodyCount), `${tone} ${key} body RMS`).toBeGreaterThan(0.025)
-      expect(Math.sqrt(sustain / sustainCount), `${tone} ${key} sustain RMS`).toBeGreaterThan(tone === 'guitar' || tone === 'piano' ? 0.0016 : 0.026)
+      expect(Math.sqrt(sustain / sustainCount), `${tone} ${key} sustain RMS`).toBeGreaterThan(tone === 'guitar' || tone === 'piano' || tone === 'synth' ? 0.0016 : 0.026)
     }
   } finally { synth.destroySynthProcessor() }
 })
