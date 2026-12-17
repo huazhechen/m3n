@@ -19,17 +19,25 @@ export function nativeCoreInkBox(pieces:NativeInk[]) {
  * Curves supply exact local interval bounds instead of their full-row peak. */
 export function weightedNativeCore(cells: readonly NativeInk[], profiles: readonly NativeCoreProfile[] = []): Extent | undefined {
   let width = 0, upper = 0, lower = 0
+  const peers: NativeCoreProfile[] = []
+  const edges: number[] = []
   for (const cell of cells) {
     if (cell.right <= cell.left) continue
-    const peers = profiles.filter(p => p.right > cell.left && p.left < cell.right)
+    peers.length = 0
+    for (const profile of profiles) if (profile.right > cell.left && profile.left < cell.right) peers.push(profile)
     if(!peers.length) {
       const span=cell.right-cell.left
       upper+=Math.min(0,cell.top)*span;lower+=Math.max(0,cell.bottom)*span;width+=span
       continue
     }
-    const edges = [...new Set([cell.left, cell.right, ...peers.flatMap(p => [Math.max(cell.left, p.left), Math.min(cell.right, p.right)])])].sort((a, b) => a - b)
+    edges.length = 0
+    // Set canonicalized negative zero before sorting the old edge list.
+    edges.push(cell.left + 0, cell.right + 0)
+    for (const peer of peers) edges.push(Math.max(cell.left, peer.left) + 0, Math.min(cell.right, peer.right) + 0)
+    edges.sort((a, b) => a - b)
     for (let i = 1; i < edges.length; i++) {
       const left = edges[i - 1]!, right = edges[i]!, span = right - left
+      if (right === left) continue
       let top = Math.min(0, cell.top), bottom = Math.max(0, cell.bottom)
       for (const peer of peers) {
         if (!(peer.right > left && peer.left < right)) continue
