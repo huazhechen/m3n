@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { planScoreTierCandidates, prepareScoreRowSearch } from './tier-breaking.js'
 import { singlePageNeighbors, singlePageProof } from './single-page-neighbors.js'
+import type { ScorePageBlock } from './geometry.js'
 
 it('keeps two-step neighbors even if the intermediate layout exceeds one page', () => {
   const graph = Array.from({ length: 6 }, (_, start) =>
@@ -109,6 +110,42 @@ it('updates cached adjacent distances when a row acquires positioned ink', () =>
   expect(proof.fits(ends)).toBe(false)
 })
 
+it('matches fresh proofs across repeated prefixes, shorter paths and resolved row updates', () => {
+  const plans = Array.from({ length: 128 }, (_, mask) =>
+    [...Array.from({ length: 7 }, (_, i) => i + 1).filter((_, i) => mask & (1 << i)), 8])
+  const row = (start: number, end: number): ScorePageBlock => {
+    const height = 8 + (start * 3 + end * 7) % 9
+    return { height, core: { top: 0, bottom: height },
+      ink: [{ left: 0, right: 20, top: -2, bottom: height }] }
+  }
+  const updates = [
+    { ends: [1, 3, 5, 8], index: 0 },
+    { ends: [1, 3, 5, 8], index: 1 },
+    { ends: [1, 3, 5, 8], index: 3 },
+    { ends: [2, 3, 5, 8], index: 0 },
+  ]
+  for (const available of [50, 90, 160]) {
+    const page = { gap: 4, available, row, sectionEnd: (end: number) => end === 3 || end === 8,
+      lyricSpacing: { minimum: 4, comfortable: 12, maximum: 20 } }
+    const proof = singlePageProof(8, page)
+    const apply = (target: typeof proof, update: typeof updates[number]) => {
+      const { ends, index } = update
+      const block = row(ends[index - 1] ?? 0, ends[index]!)
+      target.resolve(ends, index, { ...block, resolvedInk: true, lyricLayers: index % 2,
+        ink: [{ left: 0, right: 20, top: -7, bottom: block.height + 4 }] })
+    }
+    for (let stage = 0; stage <= updates.length; stage++) {
+      if (stage) apply(proof, updates[stage - 1]!)
+      for (const ends of [...plans, ...plans.toReversed()]) {
+        const fresh = singlePageProof(8, page)
+        for (const update of updates.slice(0, stage)) apply(fresh, update)
+        for (const maximum of [.1, 1, Infinity])
+          expect(proof.fits(ends, 0, maximum)).toBe(fresh.fits(ends, 0, maximum))
+      }
+    }
+  }
+})
+
 it('keeps minimum-gap distances separate across row identities and larger gaps', () => {
   const proof = singlePageProof(4, { available: 100, gap: 4,
     row: start => ({ height: 10, core: { top: -2 * start, bottom: 10 } }) })
@@ -141,6 +178,20 @@ it('resolves an ending by exact width only after its ordinary rows are reusable'
   expect(calls).toBe(1)
   expect(proof.resolvedBlocks(different)).toBeUndefined()
   expect(calls).toBe(2)
+})
+
+it('invalidates a repeated height rejection when an ending is reused by exact width', () => {
+  const row = (height: number): ScorePageBlock => ({ height, core: { top: 0, bottom: height },
+    ink: [{ left: 0, right: 10, top: 0, bottom: height }] })
+  const proof = singlePageProof(8, { available: 40, gap: 2,
+    row: (_, end) => row(end === 8 ? 30 : 10), sectionEnd: end => end === 8, endingWidth: () => 60 })
+  const original = [1, 5, 8], equivalent = [2, 5, 8]
+  proof.resolve(original, 2, { ...row(10), resolvedInk: true }, 60)
+  for (let i = 0; i < 2; i++) proof.resolve(equivalent, i, { ...row(10), resolvedInk: true })
+  expect(proof.fits(equivalent)).toBe(false)
+  expect(proof.fits(equivalent)).toBe(false)
+  expect(proof.resolvedBlocks(equivalent)).toHaveLength(3)
+  expect(proof.fits(equivalent)).toBe(true)
 })
 
 it('uses the shared hard row floor for instrumental and lyric rows', () => {

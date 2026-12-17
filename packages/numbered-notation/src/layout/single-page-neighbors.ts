@@ -135,15 +135,24 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   const vertical = page.instrumentalSpacing ?? page.lyricSpacing
   const visual = vertical && visualPageBound(vertical, limit, page.headerRows ?? 0)
   const blocks: ScorePageBlock[] = []
+  // Consecutive neighbors usually share their opening rows. Retain only the
+  // last visited prefix, including its original floating-point addition order.
+  // Any newly resolved geometry invalidates these baseline measurements.
+  const precedingEnds: number[] = [], precedingRows: Row[] = [], precedingBaselines: number[] = []
+  let precedingLength = 0, precedingOverflow = false
+  const spacing = page.lyricSpacing
+  const gap = Math.max(page.gap, page.instrumentalSpacing?.minimum ?? page.gap, spacing?.minimum ?? page.gap)
+  const capacity = limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
   function fits(ends: readonly number[], horizontal = 0, maximum = Infinity) {
-    blocks.length = 0
-    let prefix = 0
-    let gap = Math.max(page.gap, page.instrumentalSpacing?.minimum ?? page.gap)
-    const spacing = page.lyricSpacing
-    if (spacing) gap = Math.max(gap, spacing.minimum)
-    const capacity = limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
-    let previous: Row | undefined, baseline = 0
-    for (let i = 0; i < ends.length; i++) {
+    let common = 0
+    while (common < precedingLength && common < ends.length && precedingEnds[common] === ends[common]) common++
+    if (common > 0 && common === precedingLength && precedingOverflow) return false
+    precedingLength = common
+    precedingOverflow = false
+    blocks.length = Math.min(blocks.length, common)
+    let prefix = blocks.length ? precedingBaselines[blocks.length - 1]! : 0
+    let previous = precedingRows[common - 1], baseline = precedingBaselines[common - 1] ?? 0
+    for (let i = common; i < ends.length; i++) {
       const end = ends[i]!
       const tail = sectionEnds?.[end] ? tails.get(tailKey(ends, i)) : undefined
       const row: Row = tail ?? at(previous?.end ?? 0, end)
@@ -155,7 +164,14 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
         blocks.push(row.block)
         prefix = baseline
       }
-      if (baseline + row.bottom > capacity) return false
+      precedingEnds[i] = end
+      precedingRows[i] = row
+      precedingBaselines[i] = baseline
+      precedingLength = i + 1
+      if (baseline + row.bottom > capacity) {
+        precedingOverflow = true
+        return false
+      }
       previous = row
     }
     if (!visual || blocks.length < 2 || !Number.isFinite(maximum)) return true
@@ -171,7 +187,11 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     if (sectionEnds?.[end]) {
       const key = tailKey(ends, index)
       let row = tails.get(key)
-      if (!row) { row = prepare(end, block); tails.set(key, row) }
+      if (!row) {
+        row = prepare(end, block)
+        tails.set(key, row)
+        precedingLength = 0
+      }
       if (width !== undefined) {
         const interval = start * (size + 1) + end
         let widths = endingWidths.get(interval)
@@ -180,7 +200,10 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       }
       return
     }
-    if (!rows[start]![end - start]?.resolved) rows[start]![end - start] = prepare(end, block)
+    if (!rows[start]![end - start]?.resolved) {
+      rows[start]![end - start] = prepare(end, block)
+      precedingLength = 0
+    }
   }
   // Only a scheduling hint. Measure the fewest-row seed with the same
   // adjacent geometry as the proof; other seeds can have a different height.
@@ -211,7 +234,10 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
           let first = i
           while (first && !sectionEnds![ends[first - 1]!]) first--
           row = widths.get(page.endingWidth(ends, first, i))
-          if (row) tails.set(tailKey(ends, i), row)
+          if (row) {
+            tails.set(tailKey(ends, i), row)
+            precedingLength = 0
+          }
         }
       }
       if (!row?.resolved) return
