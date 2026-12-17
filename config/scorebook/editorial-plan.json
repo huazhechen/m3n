@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 144,
+  "sourceCount": 145,
   "sections": [
     {
       "id": "basics",
@@ -1192,6 +1192,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "周杰伦演唱版，普通反复共用结尾，尾段保留附点节奏"
+    },
+    {
+      "id": "ru_guo_ni_ye_ting_shuo",
+      "file": "ru_guo_ni_ye_ting_shuo_01.m3n",
+      "title": "如果你也听说",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "张惠妹演唱版，降B调、一拍弱起与三拍结尾互补、普通反复及D.S.返回第22小节，三房子区分收尾"
     }
   ],
   "edition": "第七十六版",
