@@ -100,7 +100,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
   // Cache actual ink overlap constraints while trying different core values.
   // Each pair is measured once; fitting then evaluates scalar maxima only.
   const collisions = new Map<number, Map<number, ScoreCollision>>()
-  const collisionDistance = (prior: Placed, item: typeof normalized[number]) => {
+  const collisionDistance = (prior: typeof normalized[number], item: typeof normalized[number]) => {
     if (policy.immutableBlocks) return scoreImmutablePageCollision(prior.sortState, item.sortState)
     // A dynamic header's index can refer to different geometry at every
     // gap. Only the identity of the fitted block is safe across probes.
@@ -139,6 +139,8 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       if (item && item.lower - item.top > pageHeight - margin * 2 + 1e-6) throw new Error('单个谱行高于页面，请增加版宽或使用连续布局。')
     const rowGap = (n: number, block: ScorePageBlock) => vertical && Number.isFinite(pageHeight)
       ? scoreLyricRowGap(n, vertical, block.lyricLayers) : n
+    type Constraint = { index: number; pair?: ScoreCollision }
+    let constraints: Constraint[][] | undefined
     const nextBaseline = (item: typeof normalized[number], placed: Placed[], coreGap: number) => {
       let baseline = margin - item.top
       const previous = placed.at(-1)
@@ -150,6 +152,21 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         const currentHeaderGap = headerGapRatio === undefined ? headerGap : coreGap * headerGapRatio
         const separation = item.block.core && previous.block.core ? musicGap : currentHeaderGap
         baseline = Math.max(baseline, previous.baseline + previous.core.bottom - item.core.top + separation)
+        const compiled = constraints?.[item.index]
+        if (compiled) {
+          const first = placed[0]!.index
+          for (const constraint of compiled) {
+            if (constraint.index < first) break
+            const prior = placed[constraint.index - first]!
+            const localGap = prior.block.core && item.block.core ? rowGap(coreGap, prior.block)
+              : headerGapRatio === undefined ? headerGap / .8 : coreGap
+            if (!constraint.pair && prior.baseline + (prior.lower - item.top + Math.max(localGap
+              * scoreLayoutConfig.page.collisionGapRatio, prior.edgeGap, item.edgeGap)) <= baseline) continue
+            const pair = constraint.pair ?? collisionDistance(prior, item)
+            baseline = Math.max(baseline, prior.baseline + scorePageDistance(pair, localGap, -Infinity))
+          }
+          return baseline + (item.block.gapBefore ?? 0)
+        }
         const clearanceLimit = vertical && Number.isFinite(pageHeight)
           ? Math.max(vertical.maximum, coreGap, headerGapRatio === undefined ? headerGap / .8 : coreGap) * scoreLayoutConfig.page.collisionGapRatio : Infinity
         for (let j = placed.length - 1; j >= 0; j--) {
@@ -215,6 +232,32 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           if (rows.every(row => row.core && row.resolvedInk) && !fits(rows, visualBudget * (rows.length - 1), 0))
             throw Object.assign(new Error('单页视觉净空成本超出预算。'), { code: 'M3N_PAGE_BOUND_REJECTED' })
         }
+      }
+      // Core constraints alone bound every baseline difference from below.
+      // An ink envelope that stays below that bound throughout the gap
+      // interval can never affect any page or any later feasibility probe.
+      // Retain dynamic headers and evaluate their exact geometry each time.
+      if (policy.immutableBlocks && sources.length >= 8 && blocks.every(block => !block.core || !block.atRowGap)) {
+        constraints = normalized.map((item, index) => {
+          const result: Constraint[] = []
+          let distance = 0, staticCore = Boolean(item.block.core)
+          for (let j = index - 1; j >= 0; j--) {
+            const prior = normalized[j]!, next = normalized[j + 1]!
+            staticCore &&= Boolean(prior.block.core)
+            if (staticCore) {
+              distance += prior.core.bottom - next.core.top + rowGap(vertical.minimum, prior.block)
+                + (j + 1 === index ? 0 : next.block.gapBefore ?? 0)
+              const upper = prior.lower - item.top + Math.max(rowGap(vertical.maximum, prior.block)
+                * scoreLayoutConfig.page.collisionGapRatio, prior.edgeGap, item.edgeGap)
+              const tolerance = 1e-6 + 1024 * Number.EPSILON * sources.length
+                * Math.max(1, Math.abs(distance), Math.abs(upper), Math.abs(pageHeight))
+              if (Number.isFinite(distance) && Number.isFinite(upper) && distance > upper + tolerance) continue
+            }
+            result.push({ index: j, pair: prior.block.atRowGap || item.block.atRowGap ? undefined
+              : collisionDistance(prior, item) })
+          }
+          return result
+        })
       }
       let low = vertical.minimum, high = vertical.maximum
       if (arrange(high, pages, false)) low = high

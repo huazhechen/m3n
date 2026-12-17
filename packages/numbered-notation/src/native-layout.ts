@@ -20,7 +20,7 @@ import { nativeRowCacheKeys, captureNativeRowHorizontal, restoreNativeRowHorizon
 import { nativeRowGeometry, nativeRowCoreLowerBound } from './native-row-geometry.js'
 import { scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreBarlineGap } from './layout/policy.js'
 import { SCORE_NUMBER_FONT } from './font-family.js'
-import { scoreNumberedFontCost, scorePageCost } from './layout/quality.js'
+import { scoreNumberedFontCost, scorePageCost, scoreVoltaSplits } from './layout/quality.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignMeasurer } from './font-design.js'
 import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
@@ -46,7 +46,7 @@ import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, ty
 import { nativeLanePieces } from './native-lanes.js'
 import { placedNativeControlInk } from './native-controls.js'
 import { nativeCoreInkBox } from './native-core.js'
-import { scoreTwoPageTurnCanWin, scoreCorePageCostCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
+import { scoreTwoPageTurnCanWin, scorePageFloorCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
 export type { NativeRenderOptions, NativeRelation, NativeLane, NativeSystem, NativePage, NativeLayout } from './native-layout-model.js'
@@ -230,7 +230,17 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       }
       throw error
     }
-    return { candidate, pages: candidate.pages.length, minimumLyricGap, quality: nativeLayoutQuality(candidate) }
+    const horizontal = trial.horizontalCost
+    const voltaSplitCost = scoreVoltaSplits(candidate.systems, measure => measure)
+    const verticalCost = candidate.verticalCost ?? 0
+    const bottomWhitespaceCost = candidate.options.paged ? candidate.bottomWhitespaceCost ?? 0 : 0
+    const pageTurnCost = candidate.options.paged ? candidate.pageTurnCost ?? 0 : 0
+    const quality = measurement ? {
+      ...horizontal, voltaSplitCost, verticalCost, bottomWhitespaceCost, pageTurnCost,
+      totalCost: (horizontal.spacingCost + voltaSplitCost) + horizontal.overflowCost
+        + scoreNumberedFontCost(candidate.options.width) + verticalCost + bottomWhitespaceCost + pageTurnCost,
+    } : nativeLayoutQuality(candidate)
+    return { candidate, pages: candidate.pages.length, minimumLyricGap, quality }
   }, timings, deferred ? (index, maximum, offer) => expand(trials[index]!, maximum, offer) : undefined)
   const selected = winner?.trial.candidate
   const selectedSpacing = winner?.ranking.spacing ?? 0
@@ -553,7 +563,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         }
       return { singlePage, get partition() { return rows() }, get pageFloor() { return resolve().pageFloor },
         fixedPageFloor,
-        score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost,
+        score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost, horizontalCost: horizontal,
         systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number, budget?: number) => {
           const blocks = measurement && proof?.resolvedBlocks(ends)
           const reused = blocks && original.reuseRows?.(blocks, cache, ceiling, budget)
@@ -752,9 +762,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
             const first = plannedFragments[ends[i - 1] ?? 0]!
             return first.continuation ? first.pageTurn?.inside : first.pageTurn?.before
           }, horizontalCost, maximumCost, maxLyricLayers)) return false
-          const possible = scoreCorePageCostCanWin(sources, {...context, directional, maxLyricLayers,
-            minimumPages: pages, maximumPages: pageCeiling ?? ends.length + 1, musicRows: ends.length,
-            horizontalCost, maximumCost})
+          const possible = scorePageFloorCanWin(pages, pageCeiling ?? ends.length + 1, horizontalCost, maximumCost)
           if (!possible && timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
           return possible
         }
@@ -890,6 +898,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     get score() { return 1 / (1 + rank().totalCost) },
     get tierTotalCost() { return rank().totalCost },
     get tierCost() { return rank().spacingCost + rank().overflowCost },
+    get horizontalCost() { return rank() },
     systemCount: systems.length, complete: (rowCache, pageLimit, budget, recordRow) => {
   // A rejected trial has already attached relations to its systems. Another
   // tier may retry the same partition. Share immutable measurements only.

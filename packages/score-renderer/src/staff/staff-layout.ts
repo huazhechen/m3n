@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, validateScoreSpacingTiers, type ScoreSpacingTier, solveScoreTrials, planScoreTierCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreTierDensityTarget, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scorePageFloorCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -414,11 +414,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
               pageCeiling: ceiling, immutableBlocks: true, directional: true,
             })
             if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-            if (!scoreCorePageCostCanWin(coarseSources, {
-              pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-              immutableBlocks: true, directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
-              horizontalCost: horizontal.totalCost, maximumCost, maxLyricLayers,
-            })) return { ends, pages: Infinity, verticalCost: Infinity }
+            if (!scorePageFloorCanWin(floor, ceiling, horizontal.totalCost, maximumCost))
+              return { ends, pages: Infinity, verticalCost: Infinity }
             let start = 0
             const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
               const first = start; start = end

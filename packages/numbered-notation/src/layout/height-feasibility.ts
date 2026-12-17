@@ -106,35 +106,30 @@ export function scoreUnpositionedCoreBound(core: { top: number; bottom: number }
     bottomInk: [rule, { left: 1, right: 2, top: music.bottom, bottom: music.bottom }] }
 }
 
-/** Test a nonnegative vertical-cost budget against an optimistic fixed plan.
- * The fitted N must reach the inverted quadratic to meet that budget. A page
- * proof at this smaller required N can only reject an actually losing plan.
- * A page per music row may have no adjacent pair, hence no vertical cost. */
-export function scoreCorePageCostCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
-  pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
-  additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
-  immutableBlocks?: boolean; directional?: boolean; minimumPages: number; maximumPages: number; musicRows: number
+/** Page floors already proved at the minimum gap need only a cost check.
+ * More pages cannot decrease the paper cost, and all omitted losses are nonnegative. */
+export function scorePageFloorCanWin(minimumPages: number, maximumPages: number, horizontalCost: number, maximumCost: number) {
+  if (minimumPages > maximumPages) return false
+  const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(maximumCost), Math.abs(horizontalCost))
+  return maximumCost - horizontalCost - scorePageCost(minimumPages) + tolerance >= 0
+}
+
+type ScoreCorePageBudget = Parameters<typeof scoreCorePageLowerBound>[1] & {
+  minimumPages: number; maximumPages: number; musicRows: number
   horizontalCost: number; maximumCost: number; maxLyricLayers?: number
-}): boolean {
+}
+
+export function scoreCorePageCostCanWin(sources: Parameters<typeof scoreCorePageLowerBound>[0], options: ScoreCorePageBudget): boolean {
   const vertical = options.vertical
   if (!vertical || vertical.maximum <= vertical.minimum) return true
-  const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(options.maximumCost), Math.abs(options.horizontalCost))
-  for (let pages = options.minimumPages; pages <= options.maximumPages; pages++) {
-    const budget = options.maximumCost - options.horizontalCost - scorePageCost(pages) + tolerance
-    if (budget < 0) continue
-    // Visual clearance depends on resolved ink contours, so geometry-only
-    // bounds cannot safely price it. Prove page feasibility at the hard floor.
-    if (scoreCorePageLowerBound(sources, { ...options, gap: vertical.minimum, pageCeiling: pages }) <= pages) return true
-  }
-  return false
+  return scoreCorePagePlanCanWin(sources, options)
 }
 
 /** Geometry proves page feasibility at the hard spacing floor. Final visual
  * clearance scoring runs after the paginator resolves the row ink. */
-export function scoreCorePagePlanCanWin(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[],
-  options: Parameters<typeof scoreCorePageCostCanWin>[1]): boolean {
+export function scoreCorePagePlanCanWin(sources: Parameters<typeof scoreCorePageLowerBound>[0], options: ScoreCorePageBudget): boolean {
   const pages = scoreCorePageLowerBound(sources, { ...options, gap: options.vertical?.minimum ?? options.gap, pageCeiling: options.maximumPages })
-  return pages <= options.maximumPages && scoreCorePageCostCanWin(sources, { ...options, minimumPages: pages })
+  return scorePageFloorCanWin(Math.max(pages, options.minimumPages), options.maximumPages, options.horizontalCost, options.maximumCost)
 }
 
 /** A two-page plan must have a cut whose two spans fit independently.

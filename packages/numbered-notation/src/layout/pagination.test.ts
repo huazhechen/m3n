@@ -7,6 +7,42 @@ import { paginateScoreBlocks, prepareScorePagination, fitSharedScorePage } from 
 import { scoreVerticalSpacing } from './policy.js';
 import type { ScoreInk, ScorePageBlock } from './geometry.js';
 const options = { pageHeight: 400, margin: 20, gap: 10 };
+it('applies section clearance after each retained collision constraint', () => {
+    const blocks: ScorePageBlock[] = Array.from({ length: 8 }, (_, i) => ({
+        height: i ? 10 : 30, core: { top: 0, bottom: 0 }, gapBefore: i === 1 ? 40 : 0,
+        ink: [{ left: 0, right: 100, top: 0, bottom: i ? 10 : 30 }],
+    }));
+    const vertical = scoreVerticalSpacing();
+    const settings = { pageHeight: 1000, margin: 16, gap: vertical.minimum, vertical };
+    expect(prepareScorePagination(blocks, { immutableBlocks: true })(settings))
+        .toEqual(prepareScorePagination(blocks)(settings));
+});
+it('keeps compiled collision constraints identical to the complete sweep', () => {
+    let seed = 73519;
+    const random = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647; };
+    for (let sample = 0; sample < 60; sample++) {
+        const blocks: ScorePageBlock[] = [{ height: 20, atRowGap: gap => ({ height: 20 + gap / 3,
+            ink: [{ left: 0, right: 100, top: 0, bottom: 20 + gap / 3 }] }) }];
+        for (let i = 0; i < 8 + sample % 16; i++) {
+            const top = -4 - random() * 12, bottom = 4 + random() * 12;
+            const left = random() * 70;
+            const ink = [{ left: 0, right: 100, top, bottom },
+                { left, right: left + 10, top: top - random() * 65, bottom: bottom + random() * 65 }];
+            blocks.push({ height: Math.max(...ink.map(piece => piece.bottom)) - Math.min(...ink.map(piece => piece.top)),
+                core: { top, bottom }, ink, resolvedInk: true, lyricLayers: i % 3,
+                pageTurnBefore: i % 5 ? undefined : .1, gapBefore: i % 4 ? 0 : 7,
+                boundaryInk: i % 3 ? undefined : [{ left: 0, right: 30, top, bottom }],
+                edgeInk: i % 4 ? undefined : [{ left: 50, right: 70, top, bottom, gap: 25 }] });
+        }
+        const sources = blocks.map((block, i) => i % 3 ? () => block : block);
+        const vertical = scoreVerticalSpacing();
+        const settings = { pageHeight: 320 + sample % 3 * 120, margin: 16, gap: vertical.minimum, vertical,
+            headerGap: 8, headerGapRatio: sample % 2 ? undefined : 2 / 3 };
+        const complete = prepareScorePagination(sources)(settings);
+        const compiled = prepareScorePagination(sources, { immutableBlocks: true })(settings);
+        expect(compiled).toEqual(complete);
+    }
+});
 describe('native measured-block pagination', () => {
     it('keeps the header and all pages at natural gaps, leaving unused space below', () => {
         const result = paginateScoreBlocks([{ height: 60 }, { height: 100 }, { height: 100 }, { height: 200 }], options);
