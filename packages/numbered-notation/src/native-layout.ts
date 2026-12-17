@@ -39,7 +39,7 @@ import { prepareScorePagination, type ScorePageBlock } from './layout/pagination
 import { nativeHeaderGeometry } from './native-header.js'
 import { type ScoreLineCandidate } from './layout/line-breaking.js'
 export { wrapNativeText } from './native-header.js'
-import { cacheNativeHorizontal, type NativeHorizontalTemplates, measureNativeHorizontal, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeInheritedLineWidth, placeNativeHorizontal } from './native-horizontal.js'
+import { cacheNativeHorizontal, type NativeHorizontalTemplates, measureNativeHorizontal, nativeHorizontalSpacing, nativeRhythmicSpacing, nativeUnitRhythmicGap, nativeInheritedLineWidth, placeNativeHorizontal } from './native-horizontal.js'
 import { CanvasTextMeasurer, DefaultTextMeasurer, NumberedTextMeasurementCache } from './native-measure.js'
 import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, type NativeGlyph, type NativeColumn, type NativeMeasure, type NativeProjection } from './native-model.js'
 import { nativeLanePieces } from './native-lanes.js'
@@ -624,7 +624,7 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
       ? fitNaturalScoreRow(spacing.minimumWidth, full, measure, scoreHorizontalComfort())
       : selectScoreEndingWidth(spacing.minimumWidth,
         nativeInheritedLineWidth(spacing, full.width, spacingFor(previous!.measures), previous!.width),
-        full, preceding, measure, scoreHorizontalComfort())
+        full, preceding, measure, scoreHorizontalComfort(), target => nativeUnitRhythmicGap(measures, options, target))
   }
   let preceding: ScoreSpacingRow[] = []
   for (const system of systems) {
@@ -903,7 +903,7 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
           if (!measured) {
             measured = true
             const midpoint = scoreEndingProbeWidth(minimum, width)
-            if (midpoint !== undefined) probe = rhythmicGapFor(measures, midpoint, spacing.comfortWidth).gap
+            if (midpoint !== undefined) probe = nativeUnitRhythmicGap(measures, options, midpoint)
           }
           return probe
         },

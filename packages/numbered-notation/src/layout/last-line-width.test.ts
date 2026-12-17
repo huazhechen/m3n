@@ -10,8 +10,14 @@ it('selects the same ending as complete inversion, including rigid tails and nea
         gaps: slope ? [width * slope] : [] })
       const full = measure(100)
       const short = fitScoreEndingWidth(10, 80, full, preceding, measure, comfort)
-      expect(selectScoreEndingWidth(10, 80, full, preceding, measure, comfort))
-        .toEqual(chooseScoreEndingWidth(short, full, preceding, comfort))
+      const expected = chooseScoreEndingWidth(short, full, preceding, comfort)
+      expect(selectScoreEndingWidth(10, 80, full, preceding, measure, comfort)).toEqual(expected)
+      const finalMeasure = (width: number) => {
+        expect(width).toBe(short.width)
+        return measure(width)
+      }
+      expect(selectScoreEndingWidth(10, 80, full, preceding, finalMeasure, comfort, width => measure(width).gap))
+        .toEqual(expected)
     }
   }
 })

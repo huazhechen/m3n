@@ -170,8 +170,21 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
   // A row's full-width metrics depend on its members, not on the other
   // breaks in the candidate plan. Ending shortening still uses each plan's
   // own preceding rows and never mutates these cached full-width metrics.
-  type Rhythm = Pick<ScoreSpacingRow, 'gaps' | 'gap' | 'visualDensityCost'> & { comfortWidth: number }
+  type Rhythm = Pick<ScoreSpacingRow, 'gaps' | 'gap' | 'visualDensityCost'> & { comfortWidth: number; weight: number }
   const reference = scoreHorizontalComfort('staff').reference
+  const measureClearance = minimum.rhythmic && clearanceProbes.get(minimum.rhythmic)
+  const clearanceAt = (line: StaffLine, target: number, weight: number) => {
+    if (weight <= 0) return undefined
+    const extras = staffLineExtras(line, equal, target)
+    let total = 0
+    line.measures.forEach((member, index) => {
+      const extra = Math.max(0, extras[index]!)
+      total += measureClearance
+        ? measureClearance(member.measure, index === 0, spacing, extra)
+        : minimum.rhythmic!(member.measure, index === 0, spacing, extra).gap
+    })
+    return total / weight
+  }
   const measureRhythm = (line: StaffLine): Rhythm => {
     const gaps: number[] = [], anchors: number[] = [], accidentalGaps: number[] = []
     const extras = staffLineExtras(line, equal)
@@ -187,25 +200,16 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
       origin += staffMeasureTarget(member, index, extras[index]!)
     })
     const gap = weight > 0 ? clearance / weight : undefined
-    const comfortWidth = line.comfortWidth ?? measureComfortWidth(line.minimum, line.target, gap, reference, target => {
-      const trial = staffLineExtras(line, equal, target)
-      const measureClearance = clearanceProbes.get(minimum.rhythmic!)
-      let total = 0
-      line.measures.forEach((member, index) => {
-        const extra = Math.max(0, trial[index]!)
-        total += measureClearance
-          ? measureClearance(member.measure, index === 0, spacing, extra)
-          : minimum.rhythmic!(member.measure, index === 0, spacing, extra).gap
-      })
-      return total / weight
-    })
-    return { comfortWidth, gap, gaps,
+    const comfortWidth = line.comfortWidth ?? measureComfortWidth(line.minimum, line.target, gap, reference,
+      target => clearanceAt(line, target, weight))
+    return { comfortWidth, gap, gaps, weight,
       visualDensityCost: scoreVisualDensity(anchors, options.pageWidth ?? width, accidentalGaps, gaps) }
   }
   const rowMetrics = new Map<number, { members: MeasuredStaffMeasure[]; minimumWidth: number; weight: number; rhythm?: Rhythm }>()
   const endingMetrics = new Map<string, Rhythm>()
   const makeLines = (ends: number[], shorten = true, begin = 0, rhythmic = true) => {
     const lines: StaffLine[] = []
+    const rhythmWeights: number[] = []
     let start = begin
     for (const end of ends) {
       const key = start * (measured.length + 1) + end
@@ -221,6 +225,7 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
         target: Math.max(available, minimumWidth), weight }
       if (rhythmic && minimum.rhythmic) {
         const rhythm = metrics.rhythm ??= measureRhythm(line)
+        if (shorten) rhythmWeights.push(rhythm.weight)
         line.availableWidth = line.target
         line.comfortWidth = rhythm.comfortWidth
         line.unitRhythmicGap = line.fullWidthRhythmicGap = rhythm.gap
@@ -252,9 +257,10 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
               }
               return { ...metrics, width: target, available }
             }
+            const gapAt = measureClearance && ((target: number) => clearanceAt(line, target, rhythmWeights[i]!))
             const selected = options.naturalSpacing
               ? fitNaturalScoreRow(line.minimum, profile(line), measure, scoreHorizontalComfort('staff'))
-              : selectScoreEndingWidth(line.minimum, inheritedTarget(previous!, line), profile(line), preceding, measure, scoreHorizontalComfort('staff'))
+              : selectScoreEndingWidth(line.minimum, inheritedTarget(previous!, line), profile(line), preceding, measure, scoreHorizontalComfort('staff'), gapAt)
             line.target = selected.width
             line.unitRhythmicGap = selected.gap; line.rhythmicGaps = selected.gaps
             line.visualDensityCost = selected.visualDensityCost

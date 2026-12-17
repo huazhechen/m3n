@@ -542,7 +542,9 @@ export type NativeHorizontalSpacing = {
 /** Full-width, music-only clearance per rhythmic unit. Does not mutate placement
  * or subtract the reserved minimum; short endings are scored full. */
 export function nativeUnitRhythmicGap(measures: NativeMeasure[], options: HorizontalOptions, width: number): number | undefined {
-  return nativeRhythmicSpacing(measures, options, width).gap
+  const items = itemsFor(measures, options, measures, true)
+  const { positions, pressurePositions } = rowPositions(items, options, width)
+  return measureScoreRhythmicIntervals(pressurePositions ?? positions, rhythmicGapIntervals(items).intervals, false).gap
 }
 
 export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number, knownComfortWidth?: number) {

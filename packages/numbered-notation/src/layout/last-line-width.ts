@@ -56,8 +56,9 @@ export function fitScoreEndingWidth(minimum: number, inherited: number, full: Sc
  * every narrower endpoint pays it too. If the full row already wins
  * against that loss alone, the remaining probes cannot change the choice. */
 export function selectScoreEndingWidth(minimum: number, inherited: number, full: ScoreSpacingRow,
-  preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort) {
-  const short = fitEnding(minimum, inherited, full, preceding, measure, comfort, true)
+  preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort,
+  measureGap?: (width: number) => number | undefined) {
+  const short = fitEnding(minimum, inherited, full, preceding, measure, comfort, true, measureGap)
   return chooseScoreEndingWidth(short, full, preceding, comfort)
 }
 
@@ -67,23 +68,25 @@ export function scoreEndingProbeWidth(minimum: number, full: number, available =
 }
 
 function fitEnding(minimum: number, inherited: number, full: ScoreSpacingRow,
-  preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort, compare: boolean) {
+  preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort, compare: boolean,
+  measureGap?: (width: number) => number | undefined) {
   if (minimum >= full.width) return full
   const gaps = preceding.flatMap(row => row.gap === undefined ? [] : [row.gap])
   if (!gaps.length || full.gap === undefined) return measure(inheritedScoreEndingWidth(minimum, inherited, full.width))
   const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length
   const reference = Math.max(comfort.minimum ?? comfort.reference, Math.min(comfort.maximum ?? comfort.reference * 1.5, mean))
   if (full.gap <= reference) return full
-  const first = measure(minimum)
-  if (first.gap === undefined || first.gap >= reference) return first
+  const first = measureGap ? undefined : measure(minimum)
+  const firstGap = measureGap ? measureGap(minimum) : first!.gap
+  if (firstGap === undefined || firstGap >= reference) return first ?? measure(minimum)
   let low = minimum, high = full.width
   // Re-evaluate exact spacing at every step, to the same floating-point
   // precision used by the geometry solvers. This does not prune any plan.
   for (let iteration = 0; iteration < 48; iteration++) {
     const width = (low + high) / 2
     if (width === low || width === high) break
-    const trial = measure(width)
-    if (trial.gap! < reference) low = width
+    const gap = measureGap ? measureGap(width) : measure(width).gap
+    if (gap! < reference) low = width
     else {
       high = width
       if (compare && full.gaps.length && scoreEndingWhitespace(high, full.available) > 0) {
