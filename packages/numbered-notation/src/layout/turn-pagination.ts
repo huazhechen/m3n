@@ -107,6 +107,7 @@ export function fitScorePageGap(vertical: ScoreVerticalSpacing, upper: number, l
   let feasible = low, infeasible = upper
   if (accelerate) {
     const resolution = (high - low) / 2 ** 26
+    let lastGap: number | undefined, previousGap: number | undefined, lastValue = 0, previousValue = 0
     for (let probe = 0; probe < 4 && infeasible - feasible > resolution * 2; probe++) {
       const estimate = feasible + (infeasible - feasible) * -left / (right - left)
       if (!Number.isFinite(estimate)) break
@@ -114,8 +115,39 @@ export function fitScorePageGap(vertical: ScoreVerticalSpacing, upper: number, l
       let value: number
       try { value = residual(gap) }
       catch { break } // Extra probes must never prevent the original fit.
+      previousGap = lastGap; previousValue = lastValue; lastGap = gap; lastValue = value
       if (value <= 0) { feasible = gap; left = value }
       else { infeasible = gap; right = value; checkBudget?.(gap) }
+    }
+    // Only pay for another probe when a binary-grid midpoint still falls
+    // inside the unknown bracket.
+    let knownLow = low, knownHigh = high, unresolved = false
+    for (let iteration = 0; iteration < 24; iteration++) {
+      const middle = (knownLow + knownHigh) / 2
+      if (middle <= feasible) knownLow = middle
+      else if (middle >= infeasible) knownHigh = middle
+      else { unresolved = true; break }
+    }
+    if (unresolved && lastGap !== undefined && previousGap !== undefined) {
+      const estimate = lastGap - lastValue * (lastGap - previousGap) / (lastValue - previousValue)
+      const gridStep = (high - low) / 2 ** 24
+      if (Number.isFinite(estimate) && estimate > feasible && estimate < infeasible) {
+        let value: number | undefined
+        try { value = residual(estimate) } catch { /* Continue with the original grid. */ }
+        if (value !== undefined) {
+          if (value <= 0) feasible = estimate
+          else { infeasible = estimate; checkBudget?.(estimate) }
+          const across = estimate + (value <= 0 ? gridStep : -gridStep)
+          if (across > feasible && across < infeasible) {
+            let acrossValue: number | undefined
+            try { acrossValue = residual(across) } catch { /* Continue with the original grid. */ }
+            if (acrossValue !== undefined) {
+              if (acrossValue <= 0) feasible = across
+              else { infeasible = across; checkBudget?.(across) }
+            }
+          }
+        }
+      }
     }
   }
   for (let iteration = 0; iteration < 24; iteration++) {

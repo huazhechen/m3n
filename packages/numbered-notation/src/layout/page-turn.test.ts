@@ -5,6 +5,7 @@ import { nativeLayoutQuality } from '../native-quality.js'
 import { scorePageTurns } from '../page-turn.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
 import { scoreFixedVerticalSpacing, scoreVerticalSpacing } from './policy.js'
+import { fitScorePageGap } from './turn-pagination.js'
 
 const run = '((1 2 3 4))'
 function turns(notes: string, tempo = 120) {
@@ -89,4 +90,51 @@ it('matches exhaustive three-page splits with unequal row heights and shared cle
     best = Math.min(best, costs[i]! + costs[j]! + whitespace)
   }
   expect(result.bottomWhitespaceCost + result.verticalCost! + result.pageTurnCost!).toBeCloseTo(best, 5)
+})
+
+it('replays the same binary gap grid after additional interpolation probes', () => {
+  const vertical = { minimum: 3, comfortable: 17, maximum: 31 }
+  let seed = 1703
+  const random = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647 }
+  for (let i = 0; i < 1000; i++) {
+    const root = vertical.minimum + random() * (vertical.maximum - vertical.minimum)
+    const kink = vertical.minimum + random() * (vertical.maximum - vertical.minimum)
+    const slope = .05 + random() * 5
+    const residual = (gap: number) => slope * (gap - root)
+      + Math.max(0, gap - kink) ** 2 - Math.max(0, root - kink) ** 2
+    const upper = Math.min(vertical.maximum, root + random() * (vertical.maximum - root))
+    if (residual(upper) <= 0) continue
+    const args = [vertical, upper, residual(vertical.minimum), residual(upper), residual] as const
+    expect(fitScorePageGap(...args, true)).toBe(fitScorePageGap(...args, false))
+  }
+})
+
+it('falls back to the binary grid when a supplementary probe throws', () => {
+  const vertical = { minimum: 0, comfortable: 12, maximum: 24 }
+  const residual = (gap: number) => gap * gap - 200
+  const originalProbes = new Set<number>()
+  const expected = fitScorePageGap(vertical, 24, residual(0), residual(24), gap => {
+    originalProbes.add(gap)
+    return residual(gap)
+  }, false)
+  let failed = 0
+  const actual = fitScorePageGap(vertical, 24, residual(0), residual(24), gap => {
+    if (!originalProbes.has(gap)) { failed++; throw new Error('Extra probe unavailable') }
+    return residual(gap)
+  }, true)
+  expect(failed).toBe(1)
+  expect(actual).toBe(expected)
+})
+
+it('preserves the grid when the later secant probe fails', () => {
+  const vertical = { minimum: 0, comfortable: 12, maximum: 24 }
+  const residual = (gap: number) => gap * gap - 200
+  let probes = 0
+  const actual = fitScorePageGap(vertical, 24, residual(0), residual(24), gap => {
+    probes++
+    if (probes === 5) throw new Error('Secant probe unavailable')
+    return residual(gap)
+  }, true)
+  expect(probes).toBeGreaterThan(5)
+  expect(actual).toBe(fitScorePageGap(vertical, 24, residual(0), residual(24), residual, false))
 })
