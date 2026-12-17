@@ -4,6 +4,7 @@ import { prepareScorePagination } from './pagination.js'
 import { scoreHeaderGap, scoreVerticalSpacing } from './policy.js'
 import { scorePageCost } from './quality.js'
 import { singlePageProof } from './single-page-neighbors.js'
+import { twoPageVisualCanWin } from './visual-bound.js'
 
 const vertical = scoreVerticalSpacing()
 const gap = vertical.minimum
@@ -68,6 +69,15 @@ it('rejects a losing two-page trial while preserving the visual-only budget', ()
   expect(exact.heights).toHaveLength(2)
   expect(fit({ ...settings, visualBudget: 0 })).toEqual(exact)
   expect(() => fit({ ...settings, paginationBudget: scorePageCost(2) + .1 })).toThrow(/两页视觉净空/)
+})
+
+it('charges the shorter page at the gap imposed by the taller page', () => {
+  const rows = Array.from({ length: 5 }, row)
+  const pageHeight = 55
+  const exact = prepareScorePagination(rows, { immutableBlocks: true })({ ...options, pageHeight })
+  expect(exact.heights).toHaveLength(2)
+  expect(twoPageVisualCanWin(rows, 0, 3, vertical, pageHeight, .75)).toBe(false)
+  expect(twoPageVisualCanWin(rows, 0, 3, vertical, pageHeight, exact.verticalCost!)).toBe(true)
 })
 
 it('preserves exact two-page winners with different cut positions and shifting headers', () => {
