@@ -361,12 +361,19 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
   }
   const gaps = minimumGapsByCount(graph, page, proof, eligible, maximum)
   const edges = graph.map((group, start) => {
+    const byLength: ScoreLineCandidate[] = []
     const allowed: boolean[] = []
-    for (const edge of group) if (edge.density <= 1) allowed[edge.end - start] = true
-    return allowed
+    let ordered = true, previous = start
+    for (const edge of group) {
+      const length = edge.end - start
+      byLength[length] = edge
+      if (edge.density <= 1) allowed[length] = true
+      ordered &&= edge.end > previous
+      previous = edge.end
+    }
+    return { byLength, allowed, ordered }
   })
-  const edgesByEnd = graph.map(group => new Map(group.map(edge => [edge.end, edge])))
-  const legal = (start: number, end: number) => edges[start]?.[end - start] === true
+  const legal = (start: number, end: number) => edges[start]?.allowed[end - start] === true
   // Intermediate moves need not fit the page. Only reject a prefix if
   // even its shortest legal completion would exceed the available height.
   for (const plan of eligible) {
@@ -400,7 +407,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
       let least = Infinity
       const allowance = 2 - moves
       for (let offset = -allowance; offset <= allowance; offset++) {
-        const edge = edgesByEnd[row.end]?.get(plan[i]! + offset)
+        const edge = edges[row.end]?.byLength[plan[i]! + offset - row.end]
         if (!edge) continue
         const delta = Math.abs(edge.end - plan[i]!)
         if (delta + moves > 2 || (i + 1 === plan.length && delta)) continue
@@ -443,8 +450,18 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     function visit(i: number, previous: Row | undefined, baseline: number, moves: number, legalFirst: boolean,
       squares = 0, expanded = 0, overflow = 0, mean = 0, variation = 0) {
       const start = previous?.end ?? 0
-      for (const edge of graph[start] ?? []) {
-        const end = edge.end, delta = end - plan[i]!, used = moves + Math.abs(delta)
+      const group = edges[start]
+      if (!group) return
+      const target = plan[i]!, allowance = 2 - moves
+      // Both notation adapters build edges in ascending endpoint order.
+      // Keep the supplied order if a caller provides a different graph.
+      const candidates = group.ordered ? group.byLength : graph[start]!
+      const first = group.ordered ? Math.max(1, target - start - allowance) : 0
+      const last = group.ordered ? Math.min(candidates.length, target - start + allowance + 1) : candidates.length
+      for (let index = first; index < last; index++) {
+        const edge = candidates[index]
+        if (!edge) continue
+        const end = edge.end, delta = end - target, used = moves + Math.abs(delta)
         if (used > 2 || (i + 1 === plan.length && end !== graph.length)) continue
         if ((start !== (plan[i - 1] ?? 0) || delta) && edge.density > 1) continue
         const cost = budget?.rowAt(start, end)
@@ -462,21 +479,21 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         if (budget && budget.cost(sq, ex, ov, plan.length)
           + scoreLayoutConfig.costWeights.uneven * Math.max(0, nextVariation) / plan.length > budget.maximum + tolerance) continue
         const step = legalFirst || Boolean(delta && canMove(i, plan[i]! + Math.sign(delta)))
-        let last: ReturnType<NonNullable<typeof budget>['rowAt']> | undefined
+        let finalRowCost: ReturnType<NonNullable<typeof budget>['rowAt']> | undefined
         if (used === 2) {
           if (!step || !legal(end, plan[i + 1]!)) continue
-          last = budget?.rowAt(end, plan[i + 1]!)
+          finalRowCost = budget?.rowAt(end, plan[i + 1]!)
           const prefixCount = i + 2, suffixCount = plan.length - prefixCount
-          const lastDeviation = last?.deviation ?? 0
+          const lastDeviation = finalRowCost?.deviation ?? 0
           const prefixMean = nextMean + (lastDeviation - nextMean) / prefixCount
           const prefixVariation = nextVariation + (lastDeviation - nextMean) * (lastDeviation - prefixMean)
           const combinedVariation = prefixVariation + variationsAfter[prefixCount]!
             + (prefixMean - meansAfter[prefixCount]!) ** 2 * prefixCount * suffixCount / plan.length
           const combinedTolerance = tolerance + roundoff * Math.max(costScale, Math.abs(combinedVariation),
             prefixMean ** 2 * prefixCount, meansAfter[prefixCount]! ** 2 * suffixCount)
-          if (budget && budget.cost(sq + (last?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
-            ex + (last?.expanded ?? 0) + expandedAfter[i + 2]!,
-            ov + (last?.overflow ?? 0) + overflowAfter[i + 2]!, plan.length)
+          if (budget && budget.cost(sq + (finalRowCost?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
+            ex + (finalRowCost?.expanded ?? 0) + expandedAfter[i + 2]!,
+            ov + (finalRowCost?.overflow ?? 0) + overflowAfter[i + 2]!, plan.length)
             + scoreLayoutConfig.costWeights.uneven * Math.max(0, combinedVariation) / plan.length > budget.maximum + combinedTolerance) continue
         }
         const row = at(start, end)
@@ -487,8 +504,8 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
           const height = y + distance(row, next) + rest
           if (height > limit) continue
           path[i] = end
-          emit(height, sq + (last?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
-            ex + (last?.expanded ?? 0) + expandedAfter[i + 2]!, ov + (last?.overflow ?? 0) + overflowAfter[i + 2]!)
+          emit(height, sq + (finalRowCost?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
+            ex + (finalRowCost?.expanded ?? 0) + expandedAfter[i + 2]!, ov + (finalRowCost?.overflow ?? 0) + overflowAfter[i + 2]!)
         } else {
           if (used && y + remaining(row, i + 1, used) > limit) continue
           path[i] = end

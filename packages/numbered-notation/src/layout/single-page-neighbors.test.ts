@@ -18,6 +18,15 @@ it('keeps two-step neighbors even if the intermediate layout exceeds one page', 
   expect(plans).toEqual([[1, 6]])
 })
 
+it('offers moves in the graph’s supplied endpoint order', () => {
+  const graph = Array.from({ length: 8 }, (_, start) => Array.from({ length: 8 - start },
+    (_, i) => ({ end: start + i + 1, density: .8 })))
+  const page = { gap: 4, available: 40, row: () => ({ height: 10, core: { top: 0, bottom: 10 } }) }
+  expect(singlePageNeighbors(graph, [[4, 8]], page)).toEqual([[2, 8], [3, 8], [5, 8], [6, 8]])
+  expect(singlePageNeighbors(graph.map(group => group.toReversed()), [[4, 8]], page))
+    .toEqual([[6, 8], [5, 8], [3, 8], [2, 8]])
+})
+
 it('matches exhaustive legal moves across sparse graphs, mandatory cuts and overflow edges', () => {
   let seed = 157
   const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
