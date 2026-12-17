@@ -133,7 +133,7 @@ function scoreVisualPageLowerBound(vertical: ScoreVerticalSpacing, headers: numb
 }
 
 /** Prove rejection across every cut, including the greedy header-only page.
- * Omit header height, the turn charge and bottom whitespace from the bound. */
+ * Omit header height and bottom whitespace from the bound. */
 export function twoPageVisualCanWin(blocks: ScorePageBlock[], first: number, latest: number, vertical: ScoreVerticalSpacing, capacity: number, budget: number) {
   const prefix = scoreVisualPageLowerBound(vertical, 0), suffix = scoreVisualPageLowerBound(vertical, 0)
   // Each span places its first core after at least the ink protrusion on
@@ -143,8 +143,9 @@ export function twoPageVisualCanWin(blocks: ScorePageBlock[], first: number, lat
     return span.upperGap(blocks, start, end, capacity + geometry.top - geometry.coreTop, -Infinity)
   }
   const links = blocks.length - first - 2
-  const limit = budget * links
   for (let cut = latest; cut > first; cut--) {
+    const limit = (budget - (blocks[cut]!.pageTurnBefore ?? 0)) * links
+    if (limit < -1e-7) continue
     const right = upperGap(suffix, cut, blocks.length)
     if (right === undefined) continue
     const left = upperGap(prefix, first, cut)

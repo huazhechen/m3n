@@ -80,6 +80,19 @@ it('charges the shorter page at the gap imposed by the taller page', () => {
   expect(twoPageVisualCanWin(rows, 0, 3, vertical, pageHeight, exact.verticalCost!)).toBe(true)
 })
 
+it("combines each cut's turn cost with its visual cost before rejecting a two-page trial", () => {
+  const rows = Array.from({ length: 5 }, () => ({ ...row(), pageTurnBefore: .5 }))
+  const pageHeight = 55
+  const fit = prepareScorePagination(rows, { immutableBlocks: true })
+  const exact = fit({ ...options, pageHeight })
+  expect(exact.heights).toHaveLength(2)
+  expect(exact.pageTurnCost).toBe(.5)
+  expect(twoPageVisualCanWin(rows, 0, 3, vertical, pageHeight, exact.verticalCost!)).toBe(false)
+  const budget = exact.verticalCost! + exact.pageTurnCost!
+  expect(twoPageVisualCanWin(rows, 0, 3, vertical, pageHeight, budget)).toBe(true)
+  expect(fit({ ...options, pageHeight, paginationBudget: scorePageCost(2) + budget + exact.bottomWhitespaceCost })).toEqual(exact)
+})
+
 it('preserves exact two-page winners with different cut positions and shifting headers', () => {
   let seed = 219
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
