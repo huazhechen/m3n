@@ -16,7 +16,7 @@ export class ScoreBreakPlanCache<T> {
   set(rows: readonly string[], value: T): void { this.plans.set(JSON.stringify(rows), value) }
 }
 
-/** One width's spacing trials. Adapters supply semantic/context identity and
+/** Row geometry within one width. Adapters supply semantic/context identity and
  * every coordinate-producing input; matching break endpoints alone is unsafe.
  * Values retain their original geometry, with no binning or affine warping.
  * Inputs expanded by a later solve can opt into exact comparison. */

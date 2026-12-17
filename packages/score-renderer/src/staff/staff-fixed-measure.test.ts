@@ -62,7 +62,7 @@ describe('fixed staff measure preparation', () => {
     '{4/4}\nN: [135:h]{arp}{ac(6# 7)} 2{tip} 3{prall} 4 |||\nB: 1d 2d 3d 4d |||',
     '{4/4}\nN: ([0 2# 3:2]) 4 5 6 |||\nL: 春夏秋冬 |',
     '{4/4}\nN: 1 2 {key=G} 3 4 |||',
-  ])('matches full model reconstruction across all spacing trials: %s', source => {
+  ])('matches full model reconstruction with explicit spacing values: %s', source => {
     const document = projectStaffDocument(analyzeM3N(source).score), measure = textMeasurer()
     const preparation = createStaffPreparation(), minimum = createStaffMeasureMinimum(document.hasBass, measure, preparation)
     for (const item of document.measures) for (const first of [true, false]) {

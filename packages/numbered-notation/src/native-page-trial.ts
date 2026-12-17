@@ -5,7 +5,7 @@ import type { ScorePageBlock } from './layout/pagination.js'
 import type { ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import type { NativeMeasure } from './native-model.js'
 
-/** Optional geometry cache for explicit measurement experiments. */
+/** Geometry shared by trials at one width. */
 export type NativePageTrialCache = {
   independent?: Map<string, ScorePageBlock>
   systems?: WeakMap<ScorePageBlock, NativeSystem>
@@ -16,12 +16,12 @@ export type NativePageTrialCache = {
   /** Cross-proposal matches require complete horizontal geometry and context. */
   equivalentRows?: ScoreRowGeometryCache<string>
   nextEquivalentRowId?: number
-  unifiedSpacing?: boolean
+  defaultNoteSpacing?: boolean
 }
 
-export type NativeGapTrial = {
+export type NativeLayoutTrial = {
   reuseRows?: (blocks: ScorePageBlock[], cache: NativePageTrialCache | undefined, pageLimit?: number, visualBudget?: number) => NativeLayout | undefined
-  pageProofFor?: (ends: number[], horizontalCost: number) => NativeGapTrial['fixedPageFloor']
+  pageProofFor?: (ends: number[], horizontalCost: number) => NativeLayoutTrial['fixedPageFloor']
   pilotOccupancy?: () => number
   headerRows?: number
   singlePageHeight?: number
@@ -29,8 +29,8 @@ export type NativeGapTrial = {
   measureRow?: (start: number, end: number) => ScoreRowMetrics
   endingWidth?: (ends: readonly number[], first: number, index: number) => number
   readonly singlePage?: boolean
-  expand?: (maximum: () => number, offer: (trial: NativeGapTrial) => void) => void
-  readonly neighbors?: readonly NativeGapTrial[]
+  expand?: (maximum: () => number, offer: (trial: NativeLayoutTrial) => void) => void
+  readonly neighbors?: readonly NativeLayoutTrial[]
   readonly partition: readonly (readonly NativeMeasure[])[]
   readonly pageFloor: number
   /** A supplied cost budget may certify a loss and return Infinity. */

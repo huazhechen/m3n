@@ -306,7 +306,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
 }
 
 /** Copy only placement state. Musical inputs and measured local geometry remain
- * read-only; every spacing trial owns its glyphs, controls, marks and columns. */
+ * read-only; every placement owns its glyphs, controls, marks and columns. */
 export function cloneNativeProjection(source: NativeProjection): NativeProjection {
   const controls = new Map<NativeControl, NativeControl>()
   const glyphs = new Map<NativeGlyph,NativeGlyph>(),copies:NativeGlyph[]=[]

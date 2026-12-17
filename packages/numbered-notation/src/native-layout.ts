@@ -8,7 +8,7 @@ import { planScoreRowCandidates, prepareScoreRowSearch } from './layout/row-plan
 import { scorePageGeometry } from './layout/page-geometry.js'
 import { visitScoreNeighbors, singlePageProof } from './layout/single-page-neighbors.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
-import { type NativeGapTrial, type NativePageTrialCache } from './native-page-trial.js'
+import { type NativeLayoutTrial, type NativePageTrialCache } from './native-page-trial.js'
 import { minimumScorePlanBound } from './layout/layout-trials.js'
 import { solveScoreTrials, minimumScoreTrialBound } from './layout/trial-search.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
@@ -96,7 +96,7 @@ export function materializeNativeMeasurement(document: ScoreDocument, supplied: 
   const options = { ...supplied, minimumLyricGap: measurement.selection.minimumLyricGap ?? supplied.minimumLyricGap, minimumNoteGap: measurement.selection.minimumNoteGap, lineDensityTarget: measurement.selection.lineDensityTarget, textMeasurementCache: cache }
   const preparation: NativeLayoutPreparation = supplied.layoutTask?.preparationFor(document, options, cache) ?? new NativeLayoutPreparation(supplied.width)
   try {
-    const layout = layoutNativeScoreAtGap(document, options, timings, preparation, measurement.selection.partition)
+    const layout = completeNativeLayoutTrial(document, options, timings, preparation, measurement.selection.partition)
     return layout
   } finally { releaseNativeLyricHeights(options.textMeasurer ?? preparation.runtimeMeasurer?.value) }
 }
@@ -132,7 +132,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   const canonical = new NativeCanonicalTrials(searches.get(geometryKey))
   searches.set(geometryKey, canonical.searches)
   const lineDensityTarget = supplied.lineDensityTarget ?? (supplied.minimumNoteGap === undefined ? 2 / 3 : undefined)
-  const trial = prepareNativeScoreAtGap(document,
+  const trial = prepareNativeLayoutTrial(document,
     { ...supplied, coreGap: supplied.paged ? undefined : supplied.coreGap, minimumLyricGap, minimumNoteGap, lineDensityTarget },
     timings, preparation, measurement, supplied.minimumNoteGap === undefined ? 'plan' : undefined, canonical)
   const trials = [trial, ...(trial.neighbors ?? [])].map(trial => ({
@@ -153,7 +153,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
       item => supplied.paged ? item.trial.fixedPageFloor() : 1), expand),
     dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
     complete: (): NativeLayout => {
-  let oversized: { index: number; error: Error; partition: NativeGapTrial['partition'] } | undefined
+  let oversized: { index: number; error: Error; partition: NativeLayoutTrial['partition'] } | undefined
   const winner = solveScoreTrials(trials, supplied.width, supplied.paged, item => item.planCost,
     ({ trial }, index, ceiling, maximumCost) => {
     if (ceiling !== undefined && (measurement || trial.singlePage)) {
@@ -186,7 +186,7 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     try {
       const key = [geometryKey, ...trial.partition.map(row => nativeRowIdentity(row))]
       let rowCache = equivalentRows.get(geometryKey)
-      if (!rowCache) { rowCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), unifiedSpacing: supplied.minimumNoteGap === undefined }; equivalentRows.set(geometryKey, rowCache) }
+      if (!rowCache) { rowCache = { blocks: new Map(), equivalentRows: new ScoreRowGeometryCache(), defaultNoteSpacing: supplied.minimumNoteGap === undefined }; equivalentRows.set(geometryKey, rowCache) }
       const saved = partitions.get(key)
       if (trial.singlePage && saved && saved.pages.length > 1) return undefined
       candidate = saved ?? trial.complete(rowCache, ceiling, maximumCost - trial.totalCost)
@@ -223,12 +223,12 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
   if (!selected) {
     if (!supplied.paged && oversized) {
       const canonical = supplied.minimumNoteGap === undefined
-      const fallback = layoutNativeScoreAtGap(document, { ...supplied,
+      const fallback = completeNativeLayoutTrial(document, { ...supplied,
         minimumNoteGap, minimumLyricGap }, timings, preparation,
         canonical ? oversized.partition : undefined)
       return fallback
     }
-    throw oversized?.error ?? new Error('简谱间距候选为空。')
+    throw oversized?.error ?? new Error('简谱排版候选为空。')
   }
   const repaginationStarted = timings ? performance.now() : 0
   if (!measurement) repaginateNativeLayout(selected, supplied.paged, supplied.coreGap)
@@ -256,15 +256,15 @@ export function prepareNativeMeasurement(document: ScoreDocument, supplied: Nati
   }
 }
 
-function layoutNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation,
+function completeNativeLayoutTrial(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation,
   partition?: NativePartition): NativeLayout {
-  const layout=prepareNativeScoreAtGap(document, supplied, timings, preparation, false, partition).complete()
+  const layout=prepareNativeLayoutTrial(document, supplied, timings, preparation, false, partition).complete()
   repaginateNativeLayout(layout,supplied.paged,supplied.coreGap)
   return layout
 }
 // Canonical measurements share the spacing floor of every row proposal. Share only
 // within one width, lyric geometry and identical ordered fragment sequence.
-class NativeCanonicalTrials extends ScoreBreakPlanCache<NativeGapTrial> {
+class NativeCanonicalTrials extends ScoreBreakPlanCache<NativeLayoutTrial> {
   constructor(readonly searches = new Map<string, {
     search: ReturnType<typeof prepareScoreRowSearch>
     proof?: ReturnType<typeof singlePageProof>
@@ -281,8 +281,8 @@ const measuredProjectionPlans = new WeakMap<NativeProjection, {
   independentRelations: boolean
 }>()
 
-function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation, measurement = false,
-  fixedPartition?: 'plan' | NativePartition, canonicalTrials?: NativeCanonicalTrials, widthCache = preparation.widthCache): NativeGapTrial {
+function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation, measurement = false,
+  fixedPartition?: 'plan' | NativePartition, canonicalTrials?: NativeCanonicalTrials, widthCache = preparation.widthCache): NativeLayoutTrial {
   let stageStarted = timings ? performance.now() : 0
   const record = (name: string) => {
     if (!timings) return
@@ -353,8 +353,8 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     projection = cloneNativeProjection(measured)
   }
   recordPart('scoreProjectionMs', projectionStarted)
-  // Relation identities, nesting and arc chains depend on musical inputs, not
-  // the spacing trial. Only remap endpoints to this trial's private glyphs.
+  // Reuse relation identities, nesting and arc chains from the musical model.
+  // Remap endpoints to this trial's private glyphs.
   const relationPreparationStarted = timings ? performance.now() : 0
   const projectionPlan = measuredProjection && measuredProjectionPlans.get(measuredProjection)
   let relations: NativeRelation[]
@@ -487,11 +487,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       let start = 0
       return ends.map(end => { const row = fragments.slice(start, end); start = end; return row })
     }
-    const canonicalFor = (partition: NativeGapTrial['partition'], retain = true) => {
+    const canonicalFor = (partition: NativeLayoutTrial['partition'], retain = true) => {
       const key = partition.map(row => nativeRowIdentity(row))
       let trial = canonicalTrials?.get(key)
       if (!trial) {
-        trial = prepareNativeScoreAtGap(headerDocument,
+        trial = prepareNativeLayoutTrial(headerDocument,
           { ...supplied, minimumNoteGap: nativeStyle.minimumNoteGap, lineDensityTarget: undefined }, timings, preparation, measurement, partition, undefined, widthCache)
         if (retain) canonicalTrials?.set(key, trial)
       }
@@ -524,7 +524,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       : planScoreRowCandidates(linePlan.candidates, options.lineDensityTarget, supplied.neighboringRows !== false, linePlan.ends, search.intervalCost,
         options.paged ? fragments : undefined, options.paged ? search.maximumRows(options.width,
           Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin, scoreVerticalSpacing().minimum, minimumCore) : undefined, search.balanceCost)
-    let expand: NativeGapTrial['expand']
+    let expand: NativeLayoutTrial['expand']
     let proof: ReturnType<typeof singlePageProof> | undefined
     if (options.paged && options.lineDensityTarget !== undefined && supplied.neighboringRows !== false) {
       const lyrics = maxLyricLayers > 0
@@ -550,9 +550,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       expand = (maximum, offer) => visitScoreNeighbors(linePlan.candidates, plans, page, search, proof!,
         options.width, scoreNumberedFontCost(options.width), maximum, (ends, cost) => offer(propose(ends, cost)))
     }
-    const propose = (ends: number[], cost?: ReturnType<typeof search.horizontal>): NativeGapTrial => {
+    const propose = (ends: number[], cost?: ReturnType<typeof search.horizontal>): NativeLayoutTrial => {
       let canonical = ends === linePlan.ends ? original : undefined
-      let partition: NativeGapTrial['partition'] | undefined
+      let partition: NativeLayoutTrial['partition'] | undefined
       const rows = () => partition ??= partitionFor(ends)
       // Thousands of single-page probes can fail after placement. Release
       // each probe's workspace immediately, retaining only shared row data.
@@ -562,7 +562,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const planCost = horizontal.spacingCost + horizontal.overflowCost
       const totalCost = planCost + scoreNumberedFontCost(options.width)
       const floor = singlePage ? undefined : canonical?.fixedPageFloor ?? original.pageProofFor!(ends, totalCost)
-      const fixedPageFloor: NativeGapTrial['fixedPageFloor'] = singlePage ? () => 1
+      const fixedPageFloor: NativeLayoutTrial['fixedPageFloor'] = singlePage ? () => 1
         : (ceiling, cost) => {
           const pages = floor!(ceiling, cost)
           if (ceiling === 1 && pages <= 1 && expand && proof && !proof.fits(ends, totalCost, cost)) return Infinity
@@ -655,7 +655,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     const {x,width} = placementFrame(system)
     // Canonical constraints make row identity and its actual frame sufficient
     // for horizontal reuse; explicit spacing overrides retain separate solving.
-    const placedKey=cache && (!cache.equivalentRows || cache.unifiedSpacing) ? `${nativeRowIdentity(system.measures)}:${x}:${width}` : undefined
+    const placedKey=cache && (!cache.equivalentRows || cache.defaultNoteSpacing) ? `${nativeRowIdentity(system.measures)}:${x}:${width}` : undefined
     if(cache && placedKey!==undefined) {
       const saved=cache.horizontal?.get(placedKey)
       if(saved){restoreNativeRowHorizontal(system,saved);return}
@@ -749,7 +749,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const intervals = new Map<number, ScorePageBlock>()
   let descriptions = 0
   for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
-  const pageProofFor = (ends: number[], horizontalCost: number, placed = false): NativeGapTrial['fixedPageFloor'] => {
+  const pageProofFor = (ends: number[], horizontalCost: number, placed = false): NativeLayoutTrial['fixedPageFloor'] => {
     const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
     return (pageCeiling, maximumCost) => {
       const cached = fixedPageFloors.get(pageCeiling)
@@ -837,7 +837,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     }
   }
   let attempted = false
-  let placedProof: NativeGapTrial['fixedPageFloor'] | undefined
+  let placedProof: NativeLayoutTrial['fixedPageFloor'] | undefined
   let tuplets: Map<string, NativeRelation[]> | undefined
   function tupletIndex() {
     if (tuplets) return tuplets
@@ -919,17 +919,17 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     systemCount: systems.length, complete: (rowCache, pageLimit, budget, recordRow) => {
   // A rejected trial has already attached relations to its systems. Another
   // proposal may retry the same partition. Share immutable measurements only.
-  if (attempted) return prepareNativeScoreAtGap(headerDocument, supplied, timings, preparation,
+  if (attempted) return prepareNativeLayoutTrial(headerDocument, supplied, timings, preparation,
     measurement, fixedRows, undefined, widthCache).complete(rowCache, pageLimit, budget, recordRow)
   attempted = true
-  // Preparation and completion can be interleaved across spacing trials.
+  // Preparation and completion can be interleaved across partitions.
   // The deferred path must not charge another trial's work to this one.
   stageStarted = timings ? performance.now() : 0
   // Numeric trials only need the placed blocks. A complete interval and
   // exact frame identify rows with no external relation dependency. Volta spans
   // follow the fixed fragment sequence and align only within their own row.
   // The final render always owns and positions a fresh projection.
-  const independent = measurement && rowCache?.unifiedSpacing ? rowCache.independent ??= new Map<string, ScorePageBlock>() : undefined
+  const independent = measurement && rowCache?.defaultNoteSpacing ? rowCache.independent ??= new Map<string, ScorePageBlock>() : undefined
   const keys = independent && systems.map(system => nativeRowIdentity(system.measures) + '@' + system.targetWidth)
   const localRows = keys && independentRelations
   const independentBlocks = keys?.map(key => independent!.get(key))

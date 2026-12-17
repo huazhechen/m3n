@@ -487,7 +487,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const trial = solveScoreTrials(completions, candidateWidth, planningPaged, plan => plan.totalCost,
       (plan, _, ceiling, maximumCost, bounded) => plan.complete(ceiling, maximumCost, bounded), undefined,
       deferred ? (index, maximum, offer) => completions[index]!.expand?.(maximum, offer) : undefined)?.trial
-    if (!trial) throw new Error('五线谱间距候选为空。')
+    if (!trial) throw new Error('五线谱排版候选为空。')
     const systems = trial.proxies
     let pages: StaffPage[] = [], paginationError: Error | undefined
     try { pages = trial.placement ? staffPagesFromPlacement(systems, trial.placement)

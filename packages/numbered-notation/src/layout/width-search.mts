@@ -76,7 +76,7 @@ type WidthGrid = ReturnType<typeof widthSearchGrid>
 export const widthMinimum = config.minimum, widthMaximum = config.maximum, widthStep = config.coarseStep
 export const widthGridStep = config.gridStep
 export const widthCandidates = Array.from({ length: (widthMaximum - widthMinimum) / widthStep + 1 }, (_, index) => widthMinimum + index * widthStep)
-export const widthSearchStrategy = `levels-1-${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-${widthGridStep}-v110-exact-adaptive-plans`
+export const widthSearchStrategy = `${widthCandidates.length}-quality-${widthMinimum}-${widthMaximum}-refine-${widthGridStep}-v110-exact-adaptive-plans`
 export const isSafeWidthMeasurement = (c: WidthCandidate): c is WidthMeasurement => !c.error && c.pageCount! > 0 && !c.outside!.length && !c.overlaps!.length
 export function scoreWidthQuality(candidate: Pick<WidthMeasurement, 'totalCost' | 'pageCount'>, pageCostWeight = 1) {
   return 1 / (1 + candidate.totalCost + scorePageCost(candidate.pageCount, pageCostWeight))
