@@ -65,7 +65,8 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       end, block, exact, axis, layers: exact ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk,
       first: Math.max(first, -core.top), bottom: exact ? exact.bottom + axis : bottom, core, space: geometry?.coordinateSpace,
       above, below, collisionTop, collisionBottom,
-      distances: undefined as WeakMap<object, number> | undefined }
+      distances: undefined as WeakMap<object, number> | undefined,
+      minimumDistances: undefined as number[] | undefined, minimumRows: undefined as object[] | undefined }
   }
   type Row = ReturnType<typeof prepare>
   // Count feasibility only needs the core. Leave expensive directional
@@ -84,6 +85,19 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     return row
   }
   function distance(upper: Row, lower: Row, gap = page.gap) {
+    if (gap !== page.gap) return measureDistance(upper, lower, gap)
+    // Most proofs use this gap repeatedly. Match row identity as well as
+    // the endpoint because resolved rows and shortened endings can share it.
+    const index = lower.end - upper.end
+    if (upper.minimumRows?.[index] === lower) return upper.minimumDistances![index]!
+    const value = measureDistance(upper, lower, gap)
+    upper.minimumRows ??= []
+    upper.minimumDistances ??= []
+    upper.minimumRows[index] = lower
+    upper.minimumDistances[index] = value
+    return value
+  }
+  function measureDistance(upper: Row, lower: Row, gap: number) {
     const core = upper.core.bottom - lower.core.top + gap
     if (upper.space !== lower.space || !upper.below.length || !lower.above.length) return core
     const envelope = upper.collisionBottom - lower.collisionTop + gap * scoreLayoutConfig.page.collisionGapRatio

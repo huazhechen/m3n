@@ -109,6 +109,22 @@ it('updates cached adjacent distances when a row acquires positioned ink', () =>
   expect(proof.fits(ends)).toBe(false)
 })
 
+it('keeps minimum-gap distances separate across row identities and larger gaps', () => {
+  const proof = singlePageProof(4, { available: 100, gap: 4,
+    row: start => ({ height: 10, core: { top: -2 * start, bottom: 10 } }) })
+  const upper = proof.at(0, 1), lower = proof.at(1, 3), alternative = proof.at(2, 3)
+  expect(proof.distance(upper, lower)).toBe(16)
+  expect(proof.distance(upper, lower, 8)).toBe(20)
+  expect(proof.distance(upper, lower)).toBe(16)
+  expect(proof.distance(upper, alternative)).toBe(18)
+  expect(proof.distance(upper, lower)).toBe(16)
+  proof.resolve([1, 3], 1, { height: 18, core: { top: -8, bottom: 10 }, resolvedInk: true })
+  const resolved = proof.at(1, 3)
+  expect(proof.distance(upper, resolved)).toBe(22)
+  expect(proof.distance(upper, resolved, 8)).toBe(26)
+  expect(proof.distance(upper, resolved)).toBe(22)
+})
+
 it('resolves an ending by exact width only after its ordinary rows are reusable', () => {
   const row = () => ({ height: 10, core: { top: 0, bottom: 10 }, resolvedInk: true,
     ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] })
