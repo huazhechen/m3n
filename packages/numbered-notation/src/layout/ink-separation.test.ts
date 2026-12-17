@@ -183,3 +183,23 @@ it('shares extended visual ink across both directions and multiple neighbors wit
     expect(rows).toEqual(originals)
   }
 })
+
+it('keeps the exact contour after dropping a dominated leader or incoming piece', () => {
+  const upper = [
+    { left: 0, right: 40, top: -1, bottom: 2 },
+    { left: 1, right: 20, top: -2, bottom: 4 },
+    { left: 2, right: 10, top: -3, bottom: 8 },
+    { left: 3, right: 30, top: -4, bottom: 12 },
+    { left: 4, right: 25, top: -3, bottom: 10 },
+    { left: 5, right: 35, top: -4, bottom: 12 },
+    { left: 6, right: 50, top: -5, bottom: 20 },
+    { left: 51, right: 60, top: -6, bottom: 22 },
+  ]
+  for (let left = 0; left <= 60; left++) {
+    const lower = [
+      { left, right: left + .5, top: -7, bottom: 9 },
+      { left: left + .75, right: left + 1, top: -8, bottom: 10 },
+    ]
+    compare(upper, lower)
+  }
+})

@@ -97,6 +97,13 @@ function contour(ink: readonly ScoreInk[], saved: CachedContours, top: boolean):
   const value = (piece: ScoreInk) => top ? piece.top : piece.bottom
   const higher = (a: ScoreInk, b: ScoreInk) => top ? value(a) < value(b) : value(a) > value(b)
   const push = (piece: ScoreInk) => {
+    // A stronger piece that lasts at least as long hides this edge for
+    // its entire lifetime. Replacing a dominated leader preserves heap order.
+    const leader = heap[0]
+    if (leader) {
+      if (leader.right >= piece.right && !higher(piece, leader)) return
+      if (leader.right <= piece.right && !higher(leader, piece)) { heap[0] = piece; return }
+    }
     let at = heap.length
     heap.push(piece)
     while (at) {
