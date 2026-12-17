@@ -64,7 +64,7 @@ function expansionLoss(gap: number, upper: number) {
  * Without a band, callers specify the unweighted unit anchor via tightGap.
  * Expansion is zero at the comfortable maximum and reaches its weight at its configured multiple.
  * Both quadratic curves continue beyond those anchors. */
-export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = scoreLayoutConfig.numbered.noteGapCandidates.at(-1)!, tightGap = referenceGap / 2, rowGaps: readonly number[] = gaps, comfort?: { minimum: number; maximum: number }, unallocatedWidth = 0) {
+export function scoreNumberedSpacing(gaps: readonly number[], referenceGap = scoreLayoutConfig.numbered.referenceNoteGap, tightGap = referenceGap / 2, rowGaps: readonly number[] = gaps, comfort?: { minimum: number; maximum: number }, unallocatedWidth = 0) {
   const upper = comfort?.maximum ?? referenceGap * 1.5
   if (!gaps.length) {
     const spacingExpandedCost = scoreLayoutConfig.costWeights.expansion * expansionLoss(unallocatedWidth, upper)
@@ -130,7 +130,7 @@ export function scoreVoltaSplits<T>(rows: readonly { measures: readonly T[] }[],
   return splits * scoreLayoutConfig.costWeights.voltaSplit
 }
 
-/** Both adapters rank widths and tiers with full-width rows. The shared row
+/** Both adapters rank widths and row plans with full-width rows. The shared row
  * weighting matches ending decisions; shortened drawing frames cannot change rank. */
 export function scoreFullWidthSpacing(rows: readonly {
   comfortWidth?: number; availableWidth?: number

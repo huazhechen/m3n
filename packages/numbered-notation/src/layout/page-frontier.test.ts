@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { pageFrontierPlans } from './page-frontier.js'
 import { scoreHorizontalComfort } from './policy.js'
 import { singlePageProof } from './single-page-neighbors.js'
-import { prepareScoreRowSearch } from './tier-breaking.js'
+import { prepareScoreRowSearch } from './row-planning.js'
 
 it('matches exhaustive height/crowding frontiers across mandatory breaks, overflow and budgets', () => {
   const size = 10, gap = 4

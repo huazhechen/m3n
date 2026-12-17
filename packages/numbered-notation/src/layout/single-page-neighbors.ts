@@ -9,7 +9,7 @@ import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance } fr
 import { scorePageGeometry } from './page-geometry.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
-import type { prepareScoreRowSearch } from './tier-breaking.js'
+import type { prepareScoreRowSearch } from './row-planning.js'
 
 type Graph = readonly (readonly ScoreLineCandidate[])[]
 

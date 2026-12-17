@@ -257,9 +257,8 @@ it('retains a width with sparse rows through soft occupancy costs', () => {
 })
 
 
-it('reuses fixed-plan page proofs across identical tiers while keeping widths and lyrics isolated', () => {
+it('keeps measured fixed plans isolated across widths and lyrics', () => {
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
-  let hits = 0
   for (const lyrics of ['', '\nL: ' + '春 夏 秋 冬 '.repeat(8)]) {
     const document = parseM3NDocument('{equal-measures=true}{4/4}\nN: ' +
       '{text="轻柔"}1d# 2ee 3 4 | {br}'.repeat(8) + lyrics)
@@ -269,7 +268,6 @@ it('reuses fixed-plan page proofs across identical tiers while keeping widths an
       const timings: Record<string, number> = {}
       const measured = PreparedNumberedNotationScore.measure(document, { ...options, layoutTask, textMeasurementCache }, timings)
       const reference = new PreparedNumberedNotationScore(document, options)
-      hits += timings.fixedPlanPageBoundCacheHits ?? 0
       expect(measured.quality).toEqual(reference.quality)
       expect(measured.pageCount).toBe(reference.pageCount)
       expect(measured.systemCount).toBe(reference.systemCount)
@@ -279,7 +277,6 @@ it('reuses fixed-plan page proofs across identical tiers while keeping widths an
     }
     expect(retained[0]!.renderPaged()).toEqual(retained[3]!.renderPaged())
   }
-  expect(hits).toBeGreaterThan(0)
 })
 
 it('reuses fixed row bounds across different plans without sharing width or lyric context', () => {
@@ -305,7 +302,7 @@ it('reuses fixed row bounds across different plans without sharing width or lyri
 })
 
 
-it('materializes measured partitions once without repeating tier selection, including split measures', () => {
+it('materializes measured partitions once without repeating row selection, including split measures', () => {
   const document = parseM3NDocument('{title="独立布局"}{4/4}\nN: {lg}' + '((1 2 3 4 5 6 7 1e)) 2^ | '.repeat(4) + '{/}1^^ |||')
   const task = new NativeLayoutTask(), cache = new NumberedTextMeasurementCache()
   const options = { width: 320, paged: true, pageMargin: 0, wrapWidthRatio: .3, layoutTask: task, textMeasurementCache: cache }

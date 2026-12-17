@@ -10,7 +10,7 @@ export { planScoreLinesWithRefinedPages, measureScoreGreedyPageCeiling, type Sco
 export { scorePageCollision, scorePageDistance } from './page-collision.js'
 export { sortedScoreInkSeparation as sortedInkSeparation } from './ink-separation.js'
 export type { ScoreInk } from './geometry.js'
-export { minimumScorePlanBound, scoreTierPageCeiling, selectScoreSpacingTrial, scoreTierProofCost, orderScoreSpacingTrials, compareScoreSpacingTrials, scoreSpacingTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, type ScoreSpacingTrial } from './spacing-trials.js'
+export { minimumScorePlanBound, scorePlanPageCeiling, selectScoreLayoutTrial, scorePlanProofCost, orderScoreLayoutTrials, compareScoreLayoutTrials, scoreLayoutTrialPageCeiling, scoreWidthCandidateCanWin, scoreWidthCandidatePageCeiling, type ScoreLayoutTrial } from './layout-trials.js'
 
 export { scoreLayoutConfig } from '../score-layout-config.js'
 export * from './policy.js'
@@ -25,7 +25,7 @@ export { balanceScorePageTail } from './page-tail.js'
 export { createWidthGeometryCache, exactScoreWidthPolicy, withScoreWidthCandidatePolicy, scoreWidthPolicyState, type ScoreWidthCandidatePolicy, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 
 export { singlePageNeighbors, singlePageProof, visitScoreNeighbors } from './single-page-neighbors.js'
-export { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch, scoreTierDensityTarget } from './tier-breaking.js'
+export { planScoreRows, planScoreRowCandidates, prepareScoreRowSearch } from './row-planning.js'
 export { ScoreBreakPlanCache, ScoreRowGeometryCache, scoreNumbersEqual } from './row-geometry-cache.js'
 
 export { measureScoreRhythmicIntervals, type ScoreRhythmicInterval } from './rhythmic-spacing.js'

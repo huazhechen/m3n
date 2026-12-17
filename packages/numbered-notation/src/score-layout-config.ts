@@ -3,7 +3,7 @@
  * Presentation scales the whole SVG. Font ink and final coordinates stay fractional.
  * Music-attached geometry is derived from the core font em at its use sites.
  */
-// 歌词横向两两间距随音乐三档选择；纵向净空共用M/8。
+// 歌词横向最小净空固定，纵向净空共用M/8。
 const numberedMusic = 24
 // A 540→720 width change costs one font unit. Keep physical thresholds
 // independent of the relative price of each loss.
@@ -19,7 +19,7 @@ const spacing = {
   horizontalComfort: { minimum: numberedMusic / 2, maximum: numberedMusic },
   vertical: { minimum: numberedMusic / 2, comfortable: numberedMusic, maximum: numberedMusic * 1.5 },
 }
-const lyrics = { fontSize: 14, pairGaps: [0, numberedMusic / 12, numberedMusic / 6] } as const
+const lyrics = { fontSize: 14, minimumGap: 0 } as const
 
 const fontFamilies = {
   latin: 'Barlow Semi Condensed', cjk: 'Noto Sans SC', music: 'Bravura',
@@ -42,7 +42,7 @@ const typography = { title: numberedMusic * 4 / 3, subtitle: numberedMusic * 2 /
   measureNumber: numberedMusic / 2, fingering: numberedMusic / 2, expression: numberedMusic * 2 / 3,
   voltaLabel: numberedMusic * .6, repeatCount: numberedMusic * .6 }
 
-// 共用净空不随档位或行距变化；内部净空独立于线宽。
+// 共用净空独立于行距；内部净空独立于线宽。
 const page = { expansionCostUnitRatio: 3, endingWhitespaceCost: 1, symbolInnerGap: numberedMusic / 24, collisionGapRatio: 0.5, attachmentGapDivisor: 12, musicLyricGapDivisor: 8, lyricGapDivisor: 8, annotationGapDivisor: 6, chordGapDivisor: 6 } as const
 
 const numbered = {
@@ -63,9 +63,9 @@ const numbered = {
   voltaHookRatio: 1.2,
   lyric: lyrics.fontSize,
 
-  // 三档最小净空；时值与组内比例由横向引擎换算。
+  // 最小净空和评分参考值；时值与组内比例由横向引擎换算。
   minimumNoteGap: numberedMusic / 4,
-  noteGapCandidates: [numberedMusic / 4, numberedMusic / 2, numberedMusic * 3 / 4] as readonly number[],
+  referenceNoteGap: numberedMusic * 3 / 4,
   // 标题换行行高随对应文字字号。
   titleLineHeight: typography.title,
   subtitleLineHeight: typography.subtitle,
@@ -155,7 +155,7 @@ const staff = {
   get rowClefInset(): number { return .8 * this.space },
   get rowStartClearance(): number { return 1.6 * this.space },
   minimumNoteGap: .8,
-  noteGapCandidates: [.8, 1.6, 2.4] as readonly number[],
+  referenceNoteGap: 2.4,
   get tupletFontSize(): number { return 1.6 * this.space },
   get tupletHookLength(): number { return .48 * this.space },
   get tupletStroke(): number { return .12 * this.space },

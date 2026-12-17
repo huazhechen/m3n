@@ -26,7 +26,7 @@ const entries = []
 const report = {
   complete: false, revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   fontHashes: [...fonts, cjk].map(({ file, sha256 }) => ({ file, sha256 })), scope: files,
-  definition: 'Final score row, slack > 1e-6; optimum paged width 540..720 step 5; all tiers; system CJK font geometry', entries,
+  definition: 'Final score row, slack > 1e-6; optimum paged width 540..720 step 5; single spacing floor; system CJK font geometry', entries,
 }
 if (before && JSON.stringify(before.fontHashes) !== JSON.stringify(report.fontHashes)) throw new Error('Comparison requires identical font bytes')
 const summarize = rows => ({ scores: rows.length, short: rows.filter(row => row.slack > 1e-6).length,

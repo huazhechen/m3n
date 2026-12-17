@@ -82,18 +82,18 @@ it('uses the same comfort rules at each notation scale and both endpoints', asyn
   expect(cost([16, 20], 16, 4).spacingCost).toBe(cost([16, 20], 16, 4).spacingUnevenCost)
 })
 
-it('derives the default comfort band from the configured loosest tier', async () => {
+it('derives the default comfort band from the configured reference gap', async () => {
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
   const { scoreLayoutConfig } = await import('./score-layout-config.js')
-  const saved = scoreLayoutConfig.numbered.noteGapCandidates
+  const saved = scoreLayoutConfig.numbered.referenceNoteGap
   try {
-    scoreLayoutConfig.numbered.noteGapCandidates = [8, 12, 20]
+    scoreLayoutConfig.numbered.referenceNoteGap = 20
     expect(cost([20, 30]).spacingCrampedCost).toBe(0)
     expect(cost([20, 30]).spacingExpandedCost).toBe(0)
     expect(cost([19.99]).spacingCrampedCost).toBeGreaterThan(0)
     expect(cost([30.01]).spacingExpandedCost).toBeGreaterThan(0)
   } finally {
-    scoreLayoutConfig.numbered.noteGapCandidates = saved
+    scoreLayoutConfig.numbered.referenceNoteGap = saved
   }
 })
 
@@ -137,7 +137,7 @@ it('balances crowding and row variance with shared weights at both notation scal
   }
 })
 
-it('continues the quadratic crowding curve below the tightest tier', async () => {
+it('continues the quadratic crowding curve below the minimum spacing floor', async () => {
   const { scoreNumberedSpacing: cost } = await import('./layout/quality.js')
   for (const minimum of [16, 18]) {
     const gaps = [0, minimum / 4, minimum / 2, minimum, minimum * 1.5]

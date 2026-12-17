@@ -3,14 +3,14 @@ import { scorePageCost } from './quality.js'
 import { scoreNumbersEqual } from './row-geometry-cache.js'
 
 /** Ranking is shared by both adapters: combined paper and physical spacing cost,
- * then the looser minimum spacing. Width-level font cost is constant here.
+ * preserving proposal order for equal cost. Width-level font cost is constant here.
  */
-export type ScoreSpacingTrial = { pages: number; cost: number; spacing: number }
+export type ScoreLayoutTrial = { pages: number; cost: number }
 
-export function compareScoreSpacingTrials(a: ScoreSpacingTrial, b: ScoreSpacingTrial): number {
+export function compareScoreLayoutTrials(a: ScoreLayoutTrial, b: ScoreLayoutTrial): number {
   const aCost = a.cost + scorePageCost(a.pages), bCost = b.cost + scorePageCost(b.pages)
   if (!scoreNumbersEqual(aCost, bCost)) return aCost < bCost ? -1 : 1
-  return b.spacing - a.spacing
+  return 0
 }
 
 
@@ -21,13 +21,13 @@ function orderedBounds<T>(trials: readonly T[], lowerCost: (trial: T, index: num
     .sort((a, b) => a.lower - b.lower || a.index - b.index)
 }
 
-export function orderScoreSpacingTrials<T>(trials: readonly T[], lowerCost: (trial: T, index: number) => number): { trial: T; index: number }[] {
+export function orderScoreLayoutTrials<T>(trials: readonly T[], lowerCost: (trial: T, index: number) => number): { trial: T; index: number }[] {
   return orderedBounds(trials, lowerCost)
 }
 
 /** Vertical cost is nonnegative. The first prefix whose paper plus horizontal
  * cost loses cannot become a winning complete trial by adding more rows. */
-export function scoreSpacingTrialPageCeiling(cost: number, spacing: number, incumbent: ScoreSpacingTrial | undefined, maximum: number, reorderedTrials = 1): number | undefined {
+export function scoreLayoutTrialPageCeiling(cost: number, incumbent: ScoreLayoutTrial | undefined, maximum: number, reorderedTrials = 1): number | undefined {
   if (!incumbent || !Number.isFinite(incumbent.pages) || !Number.isFinite(incumbent.cost)) return undefined
   // Near-equality is not transitive. A reordered incumbent may differ from
   // the original reduction by a chain of ties; leave more than that chain's
@@ -35,7 +35,7 @@ export function scoreSpacingTrialPageCeiling(cost: number, spacing: number, incu
   const margin = reorderedTrials > 1 ? 256 * Number.EPSILON * reorderedTrials
     * Math.max(1, Math.abs(cost), Math.abs(incumbent.cost), scorePageCost(incumbent.pages), scorePageCost(maximum)) : 0
   for (let pages = 1; pages <= maximum; pages++)
-    if (compareScoreSpacingTrials({ pages, cost: cost - margin, spacing }, incumbent) >= 0) return pages - 1
+    if (compareScoreLayoutTrials({ pages, cost: cost - margin }, incumbent) >= 0) return pages - 1
   return undefined
 }
 
@@ -50,7 +50,7 @@ export function scoreWidthCandidatePageCeiling(width: number, totalCost: number,
   if (!bound || !Number.isFinite(bound.quality) || bound.quality <= 0) return undefined
   const scale = Math.max(1, Math.abs(totalCost), 1 / bound.quality)
   if (!Number.isFinite(scale)) return undefined
-  // Leave room for the different addition order of tier and width costs.
+  // Leave room for the different addition order of plan and width costs.
   // This only weakens pruning; final width ranking remains unchanged.
   const lowerCost = totalCost - 256 * Number.EPSILON * scale
   for (let pages = 1; pages <= maximum; pages++)
@@ -58,38 +58,37 @@ export function scoreWidthCandidatePageCeiling(width: number, totalCost: number,
   return undefined
 }
 
-/** Combine independent exact bounds for a tier. Undefined leaves that bound open. */
-export function scoreTierPageCeiling(options: {
+/** Combine independent exact bounds for a plan. Undefined leaves that bound open. */
+export function scorePlanPageCeiling(options: {
   paged: boolean
   width: number
-  tierCost: number
+  planCost: number
   totalCost: number
-  spacing: number
   maximum: number
-  incumbent?: ScoreSpacingTrial
+  incumbent?: ScoreLayoutTrial
   widthBound?: ScoreWidthCandidateBound
   reorderedTrials: number
 }): number | undefined {
-  const { paged, width, tierCost, totalCost, spacing, maximum, incumbent, widthBound, reorderedTrials } = options
+  const { paged, width, planCost, totalCost, maximum, incumbent, widthBound, reorderedTrials } = options
   // A continuous canvas always has one page with no paper cost.
-  if (!paged) return scoreSpacingTrialPageCeiling(tierCost, spacing, incumbent, 1, reorderedTrials) === 0 ? 0 : undefined
-  const local = scoreSpacingTrialPageCeiling(tierCost, spacing, incumbent, maximum, reorderedTrials)
+  if (!paged) return scoreLayoutTrialPageCeiling(planCost, incumbent, 1, reorderedTrials) === 0 ? 0 : undefined
+  const local = scoreLayoutTrialPageCeiling(planCost, incumbent, maximum, reorderedTrials)
   const global = scoreWidthCandidatePageCeiling(width, totalCost, maximum, widthBound)
   return local === undefined ? global : global === undefined ? local : Math.min(local, global)
 }
 
-/** Preserve the original tier order when near-equal costs make ties order-sensitive. */
-export function selectScoreSpacingTrial<T>(trials: readonly (T | undefined)[], describe: (trial: T, index: number) => ScoreSpacingTrial) {
-  let selected: { trial: T; ranking: ScoreSpacingTrial } | undefined
+/** Preserve the original proposal order when near-equal costs make ties order-sensitive. */
+export function selectScoreLayoutTrial<T>(trials: readonly (T | undefined)[], describe: (trial: T, index: number) => ScoreLayoutTrial) {
+  let selected: { trial: T; ranking: ScoreLayoutTrial } | undefined
   for (const [index, trial] of trials.entries()) {
     if (trial === undefined) continue
     const ranking = describe(trial, index)
-    if (!selected || compareScoreSpacingTrials(ranking, selected.ranking) < 0) selected = { trial, ranking }
+    if (!selected || compareScoreLayoutTrials(ranking, selected.ranking) < 0) selected = { trial, ranking }
   }
   return selected
 }
 
-export function scoreTierProofCost(widthCost: number, incumbentCost: number, reorderedTrials: number): number {
+export function scorePlanProofCost(widthCost: number, incumbentCost: number, reorderedTrials: number): number {
   const limit = Math.min(widthCost, incumbentCost)
   return Number.isFinite(limit) ? limit + 256 * Number.EPSILON * reorderedTrials * Math.max(1, Math.abs(limit)) : limit
 }

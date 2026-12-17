@@ -1,5 +1,5 @@
+import { scoreLayoutConfig } from './score-layout-config.js'
 import { scoreVisualDensity } from './layout/reading-density.js'
-import { lyricPairGap } from './lyric-spacing.js'
 import { measureScoreRhythmicIntervals } from './layout/rhythmic-spacing.js'
 import { measureComfortWidth } from './layout/comfort-width.js'
 import { scoreHorizontalComfort, scoreRhythmicWeight, scoreRhythmicGapWeight, scoreBarlineGap } from './layout/policy.js'
@@ -164,7 +164,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
   const cache=surrounding===measures ? horizontalContexts.get(options) : undefined
   const cached=cache?.get(measures)
   if(cached)return cached
-  // The immutable constraint cells depend on music and the gap tier, not on
+  // The immutable constraint cells depend on music and the spacing floor, not on
   // page width. Rebind only the placement targets for this private projection.
   const templates=cache && measures.every(measure=>!measure.continuation && measure.lastFragment) ? horizontalTemplates.get(options) : undefined
   const templateKey=templates ? measures.map(measure=>measure.id).join(':') : undefined
@@ -332,7 +332,7 @@ function itemsFor(measures: NativeMeasure[], options: HorizontalOptions, surroun
         left: ink.left, right: ink.right, before: 0, after: 0, beforeStretch: 0, afterStretch: 0 })
     }
   }
-  applyScorePairGap(items, lyricPairGap(options.minimumNoteGap ?? nativeStyle.minimumNoteGap, nativeStyle.noteGapCandidates, options.minimumLyricGap),
+  applyScorePairGap(items, options.minimumLyricGap ?? scoreLayoutConfig.lyrics.minimumGap,
     lane => lane.includes(':lyric:'))
   // Multi-measure rest symbols form compact rigid blocks with adjacent bars.
   // All simultaneous lanes still contribute their physical clearance.
@@ -540,7 +540,7 @@ export type NativeHorizontalSpacing = {
 }
 
 /** Full-width, music-only clearance per rhythmic unit. Does not mutate placement
- * or subtract either tier's reserved minimum; short endings are scored full. */
+ * or subtract the reserved minimum; short endings are scored full. */
 export function nativeUnitRhythmicGap(measures: NativeMeasure[], options: HorizontalOptions, width: number): number | undefined {
   return nativeRhythmicSpacing(measures, options, width).gap
 }

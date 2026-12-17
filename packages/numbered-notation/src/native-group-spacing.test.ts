@@ -109,7 +109,7 @@ describe('balanced group boundary clearance', () => {
     decorated.forEach((gap, index) => expect(gap).toBeCloseTo(plain[index]!, 8))
   })
 
-  it('uses constant structural bar clearance independent of the rhythm tier', () => {
+  it('uses constant structural bar clearance independent of rhythmic spacing', () => {
     const { measures } = projectNativeScore(parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||'), { textMeasurer: new DefaultTextMeasurer() })
     measureNativeHorizontal(measures, options)
     const gaps = (width: number) => {
@@ -138,7 +138,7 @@ it.each([8, 16])('balances both sides of a syncopation at gap %s in both minima 
   }
 })
 
-it.each([8, 12, 16])('keeps instrumental outer gaps fixed while internal music stretches at tier %s', minimumNoteGap => {
+it.each([8, 12, 16])('keeps instrumental outer gaps fixed while internal music stretches at spacing %s', minimumNoteGap => {
   const document = parseM3NDocument('{4/4}\nN: 1 {inst}2 3{/} 4 |||')
   const projection = projectNativeScore(document, { textMeasurer: new DefaultTextMeasurer() })
   relationsFor(document, projection)

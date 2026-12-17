@@ -1,6 +1,6 @@
 import type { ScoreLineCandidate } from './line-breaking.js'
 import type { singlePageProof } from './single-page-neighbors.js'
-import type { prepareScoreRowSearch } from './tier-breaking.js'
+import type { prepareScoreRowSearch } from './row-planning.js'
 
 type Geometry = ReturnType<typeof singlePageProof>
 type Row = ReturnType<Geometry['at']>

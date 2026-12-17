@@ -1,14 +1,8 @@
 import type { ScoreInk } from './geometry.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 
-/** One spacing tier is an indivisible set of music and lyric constraints. */
-export type ScoreSpacingTier = Readonly<{ noteGap: number; lyricGap: number }>
-
-/** One hard floor for reading. Actual rhythm spacing varies continuously by row. */
-export function scoreSpacingTiers(notation: 'numbered' | 'staff'): readonly ScoreSpacingTier[] {
-  const gaps = scoreLayoutConfig[notation].noteGapCandidates, lyrics = scoreLayoutConfig.lyrics.pairGaps
-  return [{ noteGap: gaps[0]!, lyricGap: lyrics[0]! }]
-}
+/** Hard music and lyric clearance in notation-specific logical units. */
+export type ScoreMinimumSpacing = Readonly<{ noteGap: number; lyricGap: number }>
 
 /** Continuous reading selects one logical width, with a shared display cap.
  * The comfortable mode magnifies the same notation by 640/600 at equal space. */
@@ -23,21 +17,14 @@ export function scoreReadingLayout(compact: boolean) {
     fontCostRange: { minimum: pageWidth.minimum, maximum: pageWidth.maximum },
     pageCostWeight: scoreLayoutConfig.costWeights.extraPage[compact ? 'compact' : 'comfortable'],
     widthRange: { minimum: pageWidth.minimum, maximum: compact ? pageWidth.maximum : pageWidth.middle, step: pageWidth.readingStep },
-    spacingTiers: { numbered: scoreSpacingTiers('numbered'), staff: scoreSpacingTiers('staff') },
   }
 }
 
 /** Both notations use the same M-based comfort band in scoring and endings. */
 export function scoreHorizontalComfort(notation: 'numbered' | 'staff' = 'numbered') {
   const config = scoreLayoutConfig[notation], scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
-  const tight = config.noteGapCandidates[0]! * scale, reference = config.noteGapCandidates.at(-1)! * scale
+  const tight = config.minimumNoteGap * scale, reference = config.referenceNoteGap * scale
   return { reference, tight, ...scoreLayoutConfig.spacing.horizontalComfort }
-}
-
-/** Validate compound rules once, shared by both notation adapters. */
-export function validateScoreSpacingTiers(tiers: readonly ScoreSpacingTier[] | undefined, musicGaps: readonly number[]) {
-  if (tiers && (!tiers.length || tiers.some(tier => !musicGaps.includes(tier.noteGap) || !Number.isFinite(tier.lyricGap) || tier.lyricGap < 0)))
-    throw new Error('排版间距档位无效。')
 }
 
 /** Local clearance follows music size, independent of page stretching. */
@@ -83,7 +70,7 @@ export function scoreAttachmentHeight(name: string): number | undefined {
   return ratio === undefined ? undefined : scoreLayoutConfig.numbered.music * ratio
 }
 
-/** Structural bar clearance is independent of the selected rhythm tier. */
+/** Structural bar clearance is independent of rhythmic spacing. */
 export const scoreBarlineGap = (notation: 'numbered' | 'staff' = 'numbered'): number => notation === 'staff'
   ? scoreLayoutConfig.staff.space * 1.6 : scoreLayoutConfig.numbered.music / 2
 

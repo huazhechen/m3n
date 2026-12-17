@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
-import { planScoreTierCandidates, prepareScoreRowSearch } from './tier-breaking.js'
+import { planScoreRowCandidates, prepareScoreRowSearch } from './row-planning.js'
 import { singlePageNeighbors, singlePageProof } from './single-page-neighbors.js'
 import type { ScorePageBlock } from './geometry.js'
 
@@ -25,7 +25,7 @@ it('matches exhaustive legal moves across sparse graphs, mandatory cuts and over
     const graph = Array.from({ length: 10 }, (_, start) =>
       Array.from({ length: Math.min(5, 10 - start) }, (_, i) => ({ end: start + i + 1, density: random() * 1.15 }))
         .filter(edge => (edge.end === start + 1 || random() > .25) && (sample % 2 || start >= 6 || edge.end <= 6)))
-    const seeds = planScoreTierCandidates(graph, .5)
+    const seeds = planScoreRowCandidates(graph, .5)
     const seen = new Set(seeds.map(plan => plan.join()))
     let layer = seeds
     const expected: string[] = []
@@ -56,7 +56,7 @@ it('matches exhaustive page-feasible neighbors when an unchanged prefix already 
     const graph = Array.from({ length: 12 }, (_, start) =>
       Array.from({ length: Math.min(5, 12 - start) }, (_, i) => ({ end: start + i + 1, density: .6 }))
         .filter(edge => edge.end === start + 1 || random() > .2))
-    const plans = planScoreTierCandidates(graph, .5)
+    const plans = planScoreRowCandidates(graph, .5)
     const row = (start: number, end: number) => {
       const height = 8 + ((start * 7 + end * 11 + sample * 3) % 9)
       return { height, core: { top: 0, bottom: height }, ink: [{ left: 0, right: 10, top: 0, bottom: height }] }
@@ -240,7 +240,7 @@ it('uses the shared hard row floor for instrumental and lyric rows', () => {
 it('keeps exactly the affordable exhaustive neighbors on a tall graph', () => {
   const graph = Array.from({ length: 32 }, (_, start) =>
     Array.from({ length: Math.min(4, 32 - start) }, (_, i) => ({ end: start + i + 1, density: .2 * (i + 1) })))
-  const plans = planScoreTierCandidates(graph, .5)
+  const plans = planScoreRowCandidates(graph, .5)
   const page = { gap: 2, available: 14 * 12 - 2 - 5e-7, row: () => ({
     height: 10, core: { top: 0, bottom: 10 }, ink: [{ left: 0, right: 10, top: 0, bottom: 10 }],
   }) }
@@ -270,7 +270,7 @@ it('leaves visual clearance pricing to resolved pagination', () => {
 it('preserves every affordable neighbor when prefix width variation rejects branches', () => {
   const graph = Array.from({ length: 16 }, (_, start) =>
     Array.from({ length: Math.min(5, 16 - start) }, (_, i) => ({ end: start + i + 1, density: .15 * (i + 1) })))
-  const plans = planScoreTierCandidates(graph, .5)
+  const plans = planScoreRowCandidates(graph, .5)
   const page = { gap: 2, available: 1000, row: () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] }) }
   const all = singlePageNeighbors(graph, plans, page)
@@ -294,8 +294,8 @@ it('keeps every affordable row count including exact page-edge fits', () => {
   const limit = withScoreWidthCandidatePolicy({ widthBound: { width: 540, quality: .8 } }, () =>
     search.maximumRows(540, 46 - 5e-7, 2, 10))
   expect(limit).toBe(4)
-  const all = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost)
-  const limited = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost, undefined, limit)
+  const all = planScoreRowCandidates(graph, .5, true, undefined, search.intervalCost)
+  const limited = planScoreRowCandidates(graph, .5, true, undefined, search.intervalCost, undefined, limit)
   expect(limited).toEqual(all.filter(plan => plan.length <= limit))
 })
 

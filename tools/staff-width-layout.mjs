@@ -15,7 +15,7 @@ export async function search(source, { auditLayout = false, prune = !auditLayout
   const started = performance.now()
   const score = readScore(source)
   const reading = readingAuditPolicy(readerMode)
-  const settings = { systemCjk: false, neighboringRows, ...(reading ? { spacingTiers: reading.spacingTiers.staff } : {}) }
+  const settings = { systemCjk: false, neighboringRows }
   const task = await prepareStaffMeasurementTask(score, settings)
   const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)

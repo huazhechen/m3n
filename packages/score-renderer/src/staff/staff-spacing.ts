@@ -1,5 +1,4 @@
 import { scoreLayoutConfig, applyScorePairGap, cacheScoreMinimumSpacing, scoreSpacingStretch, prepareScoreStretch, scoreStretchForce, type ScoreStretch, scoreBarlineGap, solveScoreSpacing, scoreReadingWindows, measureScoreRhythmicIntervals, type ScoreRhythmicInterval, type SpacingColumn } from '@m3n/numbered-notation/layout'
-import { lyricPairGap } from '@m3n/numbered-notation'
 import { ledgerGeometry, staffGlyphMetrics, staffMusicSize } from './staff-music-font.js'
 
 const style = scoreLayoutConfig.staff
@@ -83,9 +82,9 @@ function staffColumnSpacing(metrics: StaffMeasureMetrics, spacing: number) {
     before.afterStretch = stretch; after.beforeStretch = stretch
     if (weight > 0) intervals.push({ start: i - 1, end: i, left: right.left, right: left.right, weight: units })
   }
-  applyScorePairGap(columns, lyricPairGap(spacing, style.noteGapCandidates, metrics.minimumLyricGap) / STAFF_SCALE,
+  applyScorePairGap(columns, (metrics.minimumLyricGap ?? scoreLayoutConfig.lyrics.minimumGap) / STAFF_SCALE,
     lane => lane.startsWith('lyrics-'), (metrics.minimumLyricGap ?? 0) / (2 * STAFF_SCALE))
-  // This chain belongs to immutable prepared metrics and one spacing tier.
+  // This chain belongs to immutable prepared metrics and one spacing floor.
   // Reuse the shared exact hard-spacing preparation across candidate widths.
   cacheScoreMinimumSpacing(columns)
   const solution = solveScoreSpacing(columns)

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { planScoreTier, planScoreTierCandidates, prepareScoreRowSearch } from './tier-breaking.js'
+import { planScoreRows, planScoreRowCandidates, prepareScoreRowSearch } from './row-planning.js'
 import { scoreFullWidthSpacing, scoreNumberedCost } from './quality.js'
 import { minimumScoreWidthForRows } from './width-search.mjs'
 import { prepareScorePagination } from './pagination.js'
@@ -19,10 +19,10 @@ it('reuses a full ending only when the shorter trial must incur alignment loss',
   expect(closeToFull.fullEnding(ends, 0, 1)).toBe(false)
 })
 
-it('retains sparse rows in every tier without exemptions', () => {
+it('retains sparse rows in every spacing graph without exemptions', () => {
   const graph = [[{end: 1, density: .6}], [{end: 2, density: .1}]]
-  expect(planScoreTier(graph, 2/3)).toEqual([1, 2])
-  expect(planScoreTier(graph, .5)).toEqual([1, 2])
+  expect(planScoreRows(graph, 2/3)).toEqual([1, 2])
+  expect(planScoreRows(graph, .5)).toEqual([1, 2])
 })
 
 it('finds the smallest whole-pixel width for an exact row count without overflow', () => {
@@ -34,7 +34,7 @@ it('finds the smallest whole-pixel width for an exact row count without overflow
 })
 it('prefers balanced pairs over a dense row followed by one sparse terminal bar', () => {
   const graph = [[{end:2,density:.565},{end:3,density:.846}],[],[{end:4,density:.549}],[{end:4,density:.242}]]
-  expect(planScoreTier(graph, 2/3)).toEqual([2,4])
+  expect(planScoreRows(graph, 2/3)).toEqual([2,4])
 })
 it('matches exhaustive legal break plans with every row scored', () => {
   let seed = 67
@@ -49,7 +49,7 @@ it('matches exhaustive legal break plans with every row scored', () => {
         visit(row.end, cost + (Math.max(0, 1-row.density)**2 + Math.max(0, 1-row.density/(2/3))**2) + 100*Math.max(0,row.density-1)**2)
     }
     visit(0, 0)
-    const ends = planScoreTier(graph, 2/3)
+    const ends = planScoreRows(graph, 2/3)
     if (!Number.isFinite(best)) {expect(ends).toBeUndefined(); continue}
     let start = 0, cost = 0
     for (const end of ends!) {const row = graph[start]!.find(row => row.end === end)!;
@@ -57,7 +57,7 @@ it('matches exhaustive legal break plans with every row scored', () => {
     expect(cost).toBeCloseTo(best, 10)
   }
 })
-it('covers all feasible row counts and matches exhaustive tier costs at each count', () => {
+it('covers all feasible row counts and matches exhaustive path costs at each count', () => {
   let seed = 421
   const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
   for (let trial = 0; trial < 60; trial++) {
@@ -72,12 +72,12 @@ it('covers all feasible row counts and matches exhaustive tier costs at each cou
       for (const row of graph[start]!) visit(row.end, count + 1, cost + objective(row.density))
     }
     visit(0, 0, 0)
-    const original = planScoreTier(graph, 2 / 3)!, plans = planScoreTierCandidates(graph, 2 / 3)
+    const original = planScoreRows(graph, 2 / 3)!, plans = planScoreRowCandidates(graph, 2 / 3)
     expect(plans[0]).toEqual(original)
     const limit = 1 + trial % graph.length
-    expect(planScoreTierCandidates(graph, 2 / 3, true, original, undefined, undefined, limit))
+    expect(planScoreRowCandidates(graph, 2 / 3, true, original, undefined, undefined, limit))
       .toEqual(plans.filter((plan, index) => index === 0 || plan.length <= limit))
-    expect(planScoreTierCandidates(graph, 2 / 3, false)).toEqual([original])
+    expect(planScoreRowCandidates(graph, 2 / 3, false)).toEqual([original])
     expect(plans.map(plan => plan.length).sort()).toEqual([...byCount.keys()].sort())
     for (const plan of plans) {
       let start = 0, cost = 0
@@ -86,9 +86,9 @@ it('covers all feasible row counts and matches exhaustive tier costs at each cou
       if (trial % 2) expect(plan).toContain(3)
     }
   }
-  expect(planScoreTierCandidates([[]], .5)).toEqual([])
-  expect(planScoreTierCandidates([], .5)).toEqual([[]])
-  expect(planScoreTierCandidates([[{ end: 1, density: .4 }]], .5)).toEqual([[1]])
+  expect(planScoreRowCandidates([[]], .5)).toEqual([])
+  expect(planScoreRowCandidates([], .5)).toEqual([[]])
+  expect(planScoreRowCandidates([[{ end: 1, density: .4 }]], .5)).toEqual([[1]])
 })
 it.each(['numbered', 'staff'] as const)('maximizes one score-wide gap and repaginates in %s', notation => {
   const vertical = scoreVerticalSpacing(notation), em = vertical.minimum / .8
@@ -116,7 +116,7 @@ it('checks remote ink without mutating measured row geometry', () => {
 it('keeps unreachable counts out while including distant forced suffixes', () => {
   const graph = Array.from({ length: 8 }, (_, i) => [{ end: i + 1, density: .5 }])
   graph[0]!.push({ end: 7, density: 1 })
-  expect(planScoreTierCandidates(graph, .5)).toEqual([[7, 8], [1, 2, 3, 4, 5, 6, 7, 8]])
+  expect(planScoreRowCandidates(graph, .5)).toEqual([[7, 8], [1, 2, 3, 4, 5, 6, 7, 8]])
 })
 
 it('adds a physical optimum for the same count and caches exact full-width scores', () => {
@@ -132,7 +132,7 @@ it('adds a physical optimum for the same count and caches exact full-width score
     calls++
     return measure(start, end)
   })
-  const plans = planScoreTierCandidates(graph, .5, true, undefined, search.intervalCost)
+  const plans = planScoreRowCandidates(graph, .5, true, undefined, search.intervalCost)
   expect(plans).toEqual([[2, 3], [1, 3]])
   for (const plan of plans) {
     const rows = plan.map((end, i) => measure(plan[i - 1] ?? 0, end))
@@ -154,14 +154,14 @@ it('retains original proposals before adding distinct alternatives for increasin
     start === 0 ? pairs[edge.end - 1]![0]! : pairs[start - 1]![1]!
   const original = [4, 5]
   let evaluations = 0
-  expect(planScoreTierCandidates(graph, .5, true, original, (start, edge) => {
+  expect(planScoreRowCandidates(graph, .5, true, original, (start, edge) => {
     evaluations++
     return cost(start, edge)
   }))
     .toEqual([original, [1, 5], [2, 5], [3, 5]])
   expect(evaluations).toBe(graph.flat().length)
-  expect(planScoreTierCandidates(graph, .5, false, original, cost)).toEqual([original])
-  expect(planScoreTierCandidates(graph, .5, true, original, () => 0)).toEqual([original])
+  expect(planScoreRowCandidates(graph, .5, false, original, cost)).toEqual([original])
+  expect(planScoreRowCandidates(graph, .5, true, original, () => 0)).toEqual([original])
 })
 
 it.each([1, 2, 4])('includes the minimum power-%i discomfort plan at every reachable count', power => {
@@ -178,7 +178,7 @@ it.each([1, 2, 4])('includes the minimum power-%i discomfort plan at every reach
     }
     visit(0, 0, 0)
     const cost = (start: number, end: number) => graph[start]!.find(edge => edge.end === end)!.cost
-    const plans = planScoreTierCandidates(graph, 2 / 3, true, undefined, (start, edge) => cost(start, edge.end))
+    const plans = planScoreRowCandidates(graph, 2 / 3, true, undefined, (start, edge) => cost(start, edge.end))
     expect(new Set(plans.map(ends => ends.join(','))).size).toBe(plans.length)
     expect(new Set(plans.map(ends => ends.length))).toEqual(new Set(best.keys()))
     for (const [count, expected] of best) {
@@ -230,22 +230,22 @@ it('adds independent repeat junction proposals without displacing natural or man
     lastFragment: true,
   }))
   const cost = (_start: number, row: ScoreLineCandidate) => 1 - row.density
-  const natural = planScoreTierCandidates(graph, .5, true, undefined, cost)
-  const expanded = planScoreTierCandidates(graph, .5, true, undefined, cost, measures)
+  const natural = planScoreRowCandidates(graph, .5, true, undefined, cost)
+  const expanded = planScoreRowCandidates(graph, .5, true, undefined, cost, measures)
   expect(expanded.slice(0, natural.length)).toEqual(natural)
   expect(expanded.length).toBeGreaterThan(natural.length)
   expect(new Set(expanded.map(plan => plan.join(','))).size).toBe(expanded.length)
   expect(expanded.every(plan => plan.includes(6))).toBe(true)
   for (const cut of [2, 4]) {
     const forced = graph.map((rows, start) => rows.filter(row => start >= cut || row.end <= cut))
-    for (const plan of planScoreTierCandidates(forced, .5, true, undefined, cost))
+    for (const plan of planScoreRowCandidates(forced, .5, true, undefined, cost))
       expect(expanded).toContainEqual(plan)
   }
-  expect(planScoreTierCandidates(graph, .5, false, undefined, cost, measures)).toEqual([natural[0]])
+  expect(planScoreRowCandidates(graph, .5, false, undefined, cost, measures)).toEqual([natural[0]])
   // Neither an internal fragment nor a repeat already forced onto a new
   // line creates additional plans.
   const fragments = measures.map((m, i) => ({ ...m, lastFragment: i !== 1, continuation: i === 4 }))
-  expect(planScoreTierCandidates(graph, .5, true, undefined, cost, fragments)).toEqual(natural)
+  expect(planScoreRowCandidates(graph, .5, true, undefined, cost, fragments)).toEqual(natural)
 })
 
 it('finds balanced breaks when every legal rhythm gap is comfortable', () => {
@@ -255,7 +255,7 @@ it('finds balanced breaks when every legal rhythm gap is comfortable', () => {
     const gap = start === 1 || end === 1 ? 18 : start === 0 ? 12 : 24
     return { gap, gaps: [gap], density: .7, available: 100, comfortWidth: 100 + (18 - gap) }
   })
-  const plans = planScoreTierCandidates(graph, 2 / 3, true, undefined, search.intervalCost,
+  const plans = planScoreRowCandidates(graph, 2 / 3, true, undefined, search.intervalCost,
     undefined, 2, search.balanceCost)
   expect(plans).toEqual([[2, 3], [1, 3]])
   expect(search.horizontal([1, 3]).spacingCost).toBeLessThan(search.horizontal([2, 3]).spacingCost)
@@ -264,10 +264,10 @@ it('finds balanced breaks when every legal rhythm gap is comfortable', () => {
 it('combines both sides of a shared break before a more difficult turn', () => {
   const graph = [[1, 2], [2], [3, 4], [4]].map(ends => ends.map(end => ({ end, density: .8 })))
   const measures = graph.map((_, i) => ({ source: {}, lastFragment: true, pageTurn: { before: i === 3 ? .25 : 0 } }))
-  const plans = planScoreTierCandidates(graph, .7, true, undefined, undefined, measures)
+  const plans = planScoreRowCandidates(graph, .7, true, undefined, undefined, measures)
   expect(plans).toEqual(expect.arrayContaining([[2, 4], [1, 2, 4], [2, 3, 4], [1, 2, 3, 4]]))
   expect(new Set(plans.map(plan => plan.join())).size).toBe(4)
-  expect(planScoreTierCandidates(graph, .7, true, undefined, undefined, measures, 2)).toEqual([[2, 4]])
+  expect(planScoreRowCandidates(graph, .7, true, undefined, undefined, measures, 2)).toEqual([[2, 4]])
 })
 
 it('splices a secondary rhythmic prefix at a turn even when all direct paths split the suffix', () => {
@@ -275,9 +275,9 @@ it('splices a secondary rhythmic prefix at a turn even when all direct paths spl
   const graph = [[edge(1, 4), edge(2, 3), edge(3)], [edge(3)], [edge(3)], [edge(4), edge(6, 1)], [edge(6)], []]
   const measures = graph.map((_, i) => ({ source: {}, lastFragment: true, pageTurn: { before: Number(i > 3) } }))
   const rhythm = (_: number, row: ScoreLineCandidate) => row.end === 1 ? 2 : row.end === 2 ? 4 : row.penalty ?? 0
-  const direct = planScoreTierCandidates(graph, .5, true, undefined, rhythm)
+  const direct = planScoreRowCandidates(graph, .5, true, undefined, rhythm)
   expect(direct).not.toContainEqual([1, 3, 6])
-  const plans = planScoreTierCandidates(graph, .5, true, undefined, rhythm, measures)
+  const plans = planScoreRowCandidates(graph, .5, true, undefined, rhythm, measures)
   expect(plans).toContainEqual([1, 3, 6])
   expect(plans).toContainEqual([2, 3, 6])
 })

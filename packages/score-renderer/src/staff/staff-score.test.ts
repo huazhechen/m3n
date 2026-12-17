@@ -3,7 +3,7 @@ import { scorePageCost } from '@m3n/numbered-notation/layout-quality'
 // @vitest-environment jsdom
 import { analyzeM3N } from '@m3n/notation'
 import * as pageBounds from '@m3n/numbered-notation/layout'
-import { planScoreTier, scoreLayoutConfig, scoreReadingLayout, scoreFullWidthSpacing, scoreHorizontalComfort, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
+import { planScoreRows, scoreLayoutConfig, scoreFullWidthSpacing, scoreHorizontalComfort, withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { describe, expect, it, vi } from 'vitest'
 import { textMeasurer, xml } from './layout-svg.js'
 import { createStaffMeasureMinimum, planStaffLines, prepareStaffLineGraph } from './line-layout.js'
@@ -19,30 +19,18 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 // text resolution here. The browser layout audit covers real browser text placement.
 vi.mock('./svg-text.js', () => ({ resolveStaffText: () => {} }))
 
-const explicitTiers = [{ noteGap: .8, lyricGap: 2 }, { noteGap: 2.4, lyricGap: 4 }]
 
-it.each([false, true])('compares row-count plans and preserves both compound lyric rules, compact=%s', async compact => {
-    const reading = scoreReadingLayout(compact)
-    const source = '{4/4}\nN: ' + Array(8).fill('1 2 3 4').join(' | ') + ' |||\nL: ' + '春 天 花 开 '.repeat(8)
-    const score = analyzeM3N(source).score
-    const options = { width: 540, spacingTiers: explicitTiers }
-    const expanded = await prepareStaffLayout(score, options)
-    const original = await prepareStaffLayout(score, { ...options, neighboringRows: false })
-    const byTier = await Promise.all(options.spacingTiers.map(tier =>
-      prepareStaffLayout(score, { ...options, spacingTiers: [tier] })))
-    withScoreWidthCandidatePolicy(reading, () => {
-      const a = expanded.layoutInfo(), b = original.layoutInfo()
-      const cost = (info: typeof a) => info.quality.totalCost + scorePageCost(info.pageCount)
-      expect(cost(a)).toBeLessThanOrEqual(cost(b) + 1e-12)
-      const candidates = byTier.map((layout, index) => {
-        const info = layout.layoutInfo()
-        expect(info.spacingTier).toEqual(options.spacingTiers[index])
-        return info
-      })
-      expect(cost(a)).toBeCloseTo(Math.min(...candidates.map(cost)), 12)
-      expect(candidates.map(info => info.spacingTier)).toContainEqual(a.spacingTier)
-    })
-  })
+it.each([2, 4])('compares row-count plans with a single lyric floor %s', async minimumLyricGap => {
+  const score = analyzeM3N('{4/4}\nN: ' + Array(8).fill('1 2 3 4').join(' | ') + ' |||\nL: ' + '春 天 花 开 '.repeat(8)).score
+  const options = { width: 540, minimumLyricGap }
+  const expanded = await prepareStaffLayout(score, options)
+  const original = await prepareStaffLayout(score, { ...options, neighboringRows: false })
+  const a = expanded.layoutInfo(), b = original.layoutInfo()
+  const cost = (info: typeof a) => info.quality.totalCost + scorePageCost(info.pageCount)
+  expect(cost(a)).toBeLessThanOrEqual(cost(b) + 1e-12)
+  expect(a.minimumSpacing).toEqual({ noteGap: .8, lyricGap: minimumLyricGap })
+})
+
 it('retains each written source identity when a displayed note covers tied continuations', async () => {
   for (const order of ['', '{order=A,A@D5}\n===A\n']) {
     const score = analyzeM3N(`{4/4}\n${order}N: 1~1~ 1^{tr} |||`).score
@@ -68,13 +56,12 @@ it.each([
   '{equal-measures=true}{key=F#}{4/4}\nN: {lg}1# (2 3) 4 5 | 6 7 1e 2e |{br} 3e 4e 5e 6e | 7e 1ee 2ee 3ee{/} |||\nL1: A-long-word in the wind over the hill\nL2: 春夏秋冬山川天地风云日月星河',
   '{4/4}\nN: {lg}' + '((1 2 3 4)) ((5 6 7 1e)) ((2e 3e 4e 5e)) ((6e 7e 1ee 2ee)) | '.repeat(3)
     + '1^^{/} |||\nL: ' + 'springtime '.repeat(48),
-])('preserves full staff engraving when cross-tier row reuse is disabled (%#)', async source => {
+])('preserves full staff engraving when row reuse is disabled (%#)', async source => {
   const score = analyzeM3N(source).score
   const hit = vi.spyOn(pageBounds.ScoreRowGeometryCache.prototype, 'get')
   const plan = vi.spyOn(pageBounds.ScoreBreakPlanCache.prototype, 'get')
   const cached = await prepareStaffScore(score, { width: 528 })
   const actual = cached.measurementInfo()
-  const hits = [...hit.mock.results, ...plan.mock.results].filter(result => result.value !== undefined).length
   hit.mockImplementation(() => undefined)
   plan.mockImplementation(() => undefined)
   const set = vi.spyOn(pageBounds.ScoreRowGeometryCache.prototype, 'set').mockImplementation(() => {})
@@ -84,7 +71,6 @@ it.each([
     const normalize = (render: typeof fresh) => render(true).map(svg => svg.outerHTML.replace(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi,
       value => Number(value).toPrecision(12)))
     expect(normalize(cached)).toEqual(normalize(fresh))
-    if (!source.includes('{lg}')) expect(hits).toBeGreaterThan(0)
   } finally { hit.mockRestore(); set.mockRestore(); plan.mockRestore() }
 })
 
@@ -231,28 +217,22 @@ describe('staff page packing', () => {
     }
   })
 
-  it('compares all minimum tiers using the same physical spacing objective', async () => {
+  it('compares row plans using the same physical spacing objective', async () => {
     const score = analyzeM3N("{4/4}\nN: " + '1 2 3 4 | '.repeat(8) + '1^^ |||').score
     const info = (await prepareStaffScore(score, { width: 768 })).layoutInfo()
     expect(info.pageCount).toBe(1)
     const document = projectStaffDocument(score)
     const width = 768 - scoreLayoutConfig.staff.singleGutter - scoreLayoutConfig.staff.rightGutter
-    // Tiers propose breaks, but every proposal is positioned on the same tight geometry.
-    const canonical = prepareStaffLineGraph(document, width, false, textMeasurer(),
-      scoreLayoutConfig.staff.noteGapCandidates[0]!, undefined, undefined, { pageWidth: 768 })
-    for (const spacing of scoreLayoutConfig.staff.noteGapCandidates) {
-      const graph = prepareStaffLineGraph(document, width, false, textMeasurer(), spacing)
-      const ends = planScoreTier(graph.candidates, spacing === scoreLayoutConfig.staff.noteGapCandidates.at(-1) ? .5 : 2/3)
-      if (!ends) continue
-      const lines = canonical.makeLines(ends)
-      const quality = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'))
-      expect(info.quality.spacingCost).toBeLessThanOrEqual(quality.spacingCost + 1e-9)
-    }
+    const graph = prepareStaffLineGraph(document, width, false, textMeasurer(),
+      scoreLayoutConfig.staff.minimumNoteGap, undefined, undefined, { pageWidth: 768 })
+    const ends = planScoreRows(graph.candidates, 2 / 3)!
+    const quality = scoreFullWidthSpacing(graph.makeLines(ends), scoreHorizontalComfort('staff'))
+    expect(info.quality.spacingCost).toBeLessThanOrEqual(quality.spacingCost + 1e-9)
   })
 
-  it('uses the loose tier when every candidate has the same physical spacing quality', async () => {
+  it('uses the single spacing floor for equal-cost row plans', async () => {
     const score = analyzeM3N('{4/4}\nN: 1^^ |||').score
-    // No real interval: all tiers have exactly zero spacing cost.
+    // A row without rhythmic intervals uses its remaining width for expansion cost.
     for (const part of score.parts.values()) part.melody[0]!.right = 'invis'
     const render = await prepareStaffScore(score, { width: 640 })
     const info = render.layoutInfo()
@@ -260,7 +240,7 @@ describe('staff page packing', () => {
     expect(info.lines).toHaveLength(1)
     expect(info.quality.lineDensityVariation).toBe(0)
     expect(info.quality.lastLineSlack).toBe(0)
-    expect(info.spacing).toBe(scoreLayoutConfig.staff.noteGapCandidates.at(-1))
+    expect(info.spacing).toBe(scoreLayoutConfig.staff.minimumNoteGap)
     expect(render.pageCount(false)).toBe(1)
     expect(render.pageCount(true)).toBe(1)
   })
@@ -308,7 +288,7 @@ describe('staff page packing', () => {
       const layout = prepared.layoutInfo(width)
       expect(layout.pages).toHaveLength(count)
       if (width === 550) expect(prepared.measurementInfo()).toEqual({
-        quality: layout.quality, rows: layout.lines.length, pageCount: count, spacingTier: layout.spacingTier,
+        quality: layout.quality, rows: layout.lines.length, pageCount: count, minimumSpacing: layout.minimumSpacing,
       })
       expect(prepared.pageCount(true, width)).toBe(count)
 
@@ -400,31 +380,23 @@ it.each([1, 2, 4, 8])('preserves exact multi-page staff geometry under paper wei
 })
 
 
-it.each([[false, false], [true, false], [false, true], [true, true]])('compares compound tiers against exact staff layouts, paged=%s compact=%s', async (paged, compact) => {
+it.each([[false, false], [true, false], [false, true], [true, true]])('preserves a single staff lyric floor with exact bounds, paged=%s compact=%s', async (paged, compact) => {
   const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(28) + '\nL: ' + '春 天 花 开 '.repeat(28)).score
-  const policy = pageBounds.scoreReadingLayout(compact), spacingTiers = explicitTiers
+  const policy = pageBounds.scoreReadingLayout(compact)
   const run = <T,>(measure: () => T) => withScoreWidthCandidatePolicy(policy, measure)
-  const settings = { width: 600, paged }
-  const candidates = await Promise.all(spacingTiers.map(tier => prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap: tier.noteGap, minimumLyricGap: tier.lyricGap })))
-  const expected = run(() => pageBounds.selectScoreSpacingTrial(candidates, (render, index) => {
-    const info = render.measurementInfo()
-    return { pages: paged ? info.pageCount : 1, cost: info.quality.totalCost, spacing: spacingTiers[index]!.noteGap }
-  })!.trial)
-  const actual = await prepareStaffScore(score, { ...settings, spacingTiers })
-  expect(run(() => actual.measurementInfo())).toEqual(run(() => expected.measurementInfo()))
-  expect(run(() => actual(paged).map(svg => svg.outerHTML))).toEqual(run(() => expected(paged).map(svg => svg.outerHTML)))
-  if (paged) {
-    const bounded = await prepareStaffScore(score, { ...settings, spacingTiers })
-    const info = run(() => expected.measurementInfo())
-    const quality = 1 / (1 + info.quality.totalCost + scorePageCost(info.pageCount, policy.pageCostWeight))
-    const lower = run(() => bounded.prepareMeasurement().lowerBound)
-    expect(lower).toBeLessThanOrEqual(1 / quality - 1 + 1e-8)
-    expect(withScoreWidthCandidatePolicy({ ...policy, widthBound: { width: 610, quality } }, () => bounded.measurementInfo())).toEqual(info)
-  }
+  const settings = { width: 600, paged, minimumLyricGap: 4 }
+  const actual = await prepareStaffScore(score, settings)
+  const expected = run(() => actual.measurementInfo())
+  expect(expected.minimumSpacing).toEqual({ noteGap: .8, lyricGap: 4 })
+  const bounded = await prepareStaffScore(score, settings)
+  const quality = 1 / (1 + expected.quality.totalCost + (paged ? scorePageCost(expected.pageCount, policy.pageCostWeight) : 0))
+  expect(run(() => bounded.prepareMeasurement().lowerBound)).toBeLessThanOrEqual(1 / quality - 1 + 1e-8)
+  expect(withScoreWidthCandidatePolicy({ ...policy, widthBound: { width: 610, quality } }, () => bounded.measurementInfo())).toEqual(expected)
+  expect(run(() => bounded(paged).map(svg => svg.outerHTML))).toEqual(run(() => actual(paged).map(svg => svg.outerHTML)))
 })
 
 it('avoids isolated rest rows and respects forced breaks with no rhythmic interval', async () => {
-  const options = { width: 540, spacingTiers: scoreReadingLayout(false).spacingTiers.staff }
+  const options = { width: 540 }
   const score = analyzeM3N('{4/4}\nN: {rest=2} | ' + '2 3 4 5 | '.repeat(10) + '{rest=2} |||').score
   const info = (await prepareStaffLayout(score, options)).layoutInfo()
   expect(info.lines.length).toBeGreaterThan(1)

@@ -7,7 +7,7 @@ export function describeScoreWidthSearch(result: WidthSearchResult, pageCostWeig
   const ranked = result.candidates.filter(isSafeWidthMeasurement)
     .sort((a, b) => compareWidthMeasurements(a, b, pageCostWeight))
   const describe = (candidate: WidthMeasurement) => ({
-    width: candidate.width, pages: candidate.pageCount, rows: candidate.rows, spacingTier: candidate.spacingTier,
+    width: candidate.width, pages: candidate.pageCount, rows: candidate.rows, minimumSpacing: candidate.minimumSpacing,
     rhythmicSpacing: {
       meanIntervalGap: candidate.meanRhythmicGap, meanRowGap: candidate.meanRowRhythmicGap,
       rowGapStandardDeviation: candidate.rowRhythmicGapStandardDeviation, relativeRowVariance: candidate.spacingMeanUnevenCost,

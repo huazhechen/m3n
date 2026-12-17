@@ -1,4 +1,4 @@
-import type { ScoreRowMetrics } from './layout/tier-breaking.js'
+import type { ScoreRowMetrics } from './layout/row-planning.js'
 import type { NativeLayout, NativeSystem } from './native-layout-model.js'
 import type { NativeRowHorizontal, NativeRowSnapshot } from './native-row-cache.js'
 import type { ScorePageBlock } from './layout/pagination.js'
@@ -13,7 +13,7 @@ export type NativePageTrialCache = {
   rows?: Map<string, NativeRowSnapshot>
   blocks: Map<string, ScorePageBlock>
   headers?: ScorePageBlock[]
-  /** Cross-tier matches require complete horizontal geometry and context. */
+  /** Cross-proposal matches require complete horizontal geometry and context. */
   equivalentRows?: ScoreRowGeometryCache<string>
   nextEquivalentRowId?: number
   unifiedSpacing?: boolean
@@ -36,8 +36,8 @@ export type NativeGapTrial = {
   /** A supplied cost budget may certify a loss and return Infinity. */
   fixedPageFloor: (pageCeiling?: number, maximumCost?: number) => number
   score: number
-  tierTotalCost: number
-  tierCost: number
+  totalCost: number
+  planCost: number
   readonly horizontalCost: { spacingCost: number; overflowCost: number }
   systemCount: number
   complete(cache?: NativePageTrialCache, pageLimit?: number, visualBudget?: number, recordRow?: (index: number, block: ScorePageBlock, width: number) => void): NativeLayout

@@ -8,7 +8,7 @@ import { DefaultTextMeasurer } from './native-measure.js'
 const previous: NativeHorizontalSpacing = { minimumWidth: 400, stretchWeight: 10 }
 const quarters = '1 2 3 4 | '
 // Keep this partition family fixed to isolate ending geometry. Adjacent-row
-// selection and its materialized output are covered by tier/lyric regressions.
+// selection and its materialized output are covered by spacing/lyric regressions.
 const options = { width: 800, paged: false, neighboringRows: false, textMeasurer: new DefaultTextMeasurer() }
 
 describe('short final rows', () => {

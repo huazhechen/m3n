@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { scoreVisualDensity } from './reading-density.js'
 import { scoreFullWidthSpacing, scoreSpacingRows } from './quality.js'
 import { scoreHorizontalComfort } from './policy.js'
-import { prepareScoreRowSearch } from './tier-breaking.js'
+import { prepareScoreRowSearch } from './row-planning.js'
 
 const anchors = (step: number, count = 33) => Array.from({ length: count }, (_, index) => index * step)
 

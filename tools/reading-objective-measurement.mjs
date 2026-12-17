@@ -4,13 +4,13 @@ import { measureStaffWidth } from '@m3n/score-renderer/staff-measurement'
 import { withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 
 /** Both objective audits use the production adapters and the same exact,
- * independently completed tier geometry. Tasks remain scoped to one score. */
+ * independently completed row geometry. Tasks remain scoped to one score. */
 export async function createReadingObjectiveMeasurer(score, notation, reading, { neighboringRows = true } = {}) {
-  const settings = { systemCjk: false, neighboringRows, spacingTiers: reading.spacingTiers[notation] }
+  const settings = { systemCjk: false, neighboringRows }
   const task = notation === 'staff' ? await prepareStaffMeasurementTask(score, settings) : undefined
   const numbered = { layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
-  return async (width, tier) => {
-    const options = { ...settings, spacingTiers: [tier] }
+  return async width => {
+    const options = settings
     if (notation === 'staff') {
       let prepared
       const candidate = await measureStaffWidth(score, width, options, undefined, { task, candidatePolicy: reading, onPrepared: value => { prepared = value } })
@@ -20,7 +20,7 @@ export async function createReadingObjectiveMeasurer(score, notation, reading, {
     return withScoreWidthCandidatePolicy(reading, () => {
       const prepared = new PreparedNumberedNotationScore(score, { ...numbered, ...options, width, pageMargin: 0 })
       const info = prepared.layoutInfo()
-      return { candidate: { ...prepared.quality, width, pageCount: prepared.pageCount, rows: prepared.systemCount, spacingTier: tier, outside: [], overlaps: [] },
+      return { candidate: { ...prepared.quality, width, pageCount: prepared.pageCount, rows: prepared.systemCount, minimumSpacing: prepared.minimumSpacing, outside: [], overlaps: [] },
         lines: info.lines, measureRows: info.measureRows }
     })
   }

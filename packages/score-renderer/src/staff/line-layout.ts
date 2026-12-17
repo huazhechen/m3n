@@ -96,7 +96,7 @@ function describeStaffMeasure(measure: StaffMeasure, measureText: MeasureText): 
     beats: Math.max(...[measure.melody, measure.bass].map(lane => lane.reduce((n, e) => n + e.beats, 0))),
   }
 }
-/** Candidate-only graphs supply densities and measure identities to tier
+/** Candidate-only graphs supply densities and measure identities to row
  * selection. Row-only consumers keep exact drawing/rhythm metrics without
  * rebuilding the already selected plan's unused candidate table. */
 export function prepareStaffLineGraph(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,

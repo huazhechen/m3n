@@ -1,4 +1,3 @@
-import type { ScoreSpacingTier } from './layout/policy.js'
 import type { ScoreDocument, ScoreSemantics } from '@m3n/notation'
 import type { NativeLayoutTask } from './native-layout.js'
 import type { NativeGlyph, NativeMeasure, NativeProjection } from './native-model.js'
@@ -19,15 +18,11 @@ export type NativeRenderOptions = {
   pageMargin?: number; coreGap?: number
   /** Internal soft occupancy target; explicit spacing overrides omit it. */
   lineDensityTarget?: number
-  /** Exact audit/control path: false retains only the original tier proposal. */
+  /** Exact audit/control path: false retains only the original row proposal. */
   neighboringRows?: boolean
   minimumNoteGap?: number; minimumNoteGapFloor?: number
   /** Hard clearance between visible lyric units, in logical score px. */
   minimumLyricGap?: number
-  /** Restrict automatic partition proposals without changing final spacing. */
-  lineBreakMinimumNoteGap?: number
-  /** Complete music/lyric rules compared by the shared pagination score. */
-  spacingTiers?: readonly ScoreSpacingTier[]
   equalMeasures?: boolean; wrapWidthRatio?: number
 }
 export type NativeRelation = { kind: 'tie' | 'slur' | 'cresc' | 'decres' | 'inst' | 'tuplet'; first: NativeGlyph; last: NativeGlyph; label?: string; level: number; openStart?: boolean; openEnd?: boolean }
@@ -35,8 +30,6 @@ export type NativeLane = { id: string; y: number; top: number; bottom: number; b
 export type NativeSystem = { comfortWidth?: number; visualDensityCost?: number; fullWidthVisualDensityCost?: number; fullWidthRhythmicGap?: number; fullWidthRhythmicGaps?: readonly number[]; sectionEnding?: boolean; targetWidth?: number; availableWidth?: number; horizontalDensity?: number; unitRhythmicGap?: number; rhythmicGaps?: readonly number[]; index: number; measures: NativeMeasure[]; lanes: NativeLane[]; top: number; bottom: number; page: number; volta: boolean; relations: NativeRelation[]; arcContinuationLeft?: number; decorationLayout?: { lane: string; svg: string; hidden?: boolean; measureNumber?: boolean; ink?: NativeInk[] }[]; relationLayout?: Map<NativeRelation, NativeRelationLayout>; voltas?: { left: number; right: number; ending: string; top: number; svg: string }[] }
 export type NativePage = { coreGap?: number; header?: string; index: number; width: number; height: number; systems: NativeSystem[] }
 export type NativeLayout = {
-  /** Provenance of the chosen partition; final engraving is tier-independent. */
-  breakSpacing?: number
   document: ScoreDocument; headerDocument: ScoreDocument; projection: NativeProjection; systems: NativeSystem[]; pages: NativePage[]; relations: NativeRelation[]
   options: NativeRenderOptions; measurer: TextMeasurer; headerHeight: number; margin: number
   verticalCost?: number

@@ -19,9 +19,9 @@ it.each(['numbered', 'staff'] as const)('gives sparse and dense full-width rows 
   expect(scoreFullWidthSpacing([...rows, ...rows], comfort)).toEqual(cost)
 })
 
-it('uses shared comfort independently of the staff minimum-gap tiers', () => {
+it('uses shared comfort independently of the staff spacing floor and reference', () => {
   const staff = scoreLayoutConfig.staff
-  expect(staff.noteGapCandidates.map(gap => gap * staff.space)).toEqual([6, 12, 18])
+  expect([staff.minimumNoteGap * staff.space, staff.referenceNoteGap * staff.space]).toEqual([6, 18])
   const comfort = scoreHorizontalComfort('staff')
   expect(comfort).toEqual({ reference: 18, tight: 6, minimum: 12, maximum: 24 })
   for (const gap of [12, 18, 24]) {
@@ -35,8 +35,8 @@ it('uses shared comfort independently of the staff minimum-gap tiers', () => {
 it.each(['numbered', 'staff'] as const)('scores horizontal discomfort independently of vertical ink scoring for %s', notation => {
   const config = scoreLayoutConfig[notation]
   const scale = notation === 'staff' ? scoreLayoutConfig.staff.space : 1
-  const tight = config.noteGapCandidates[0]! * scale
-  const lower = config.noteGapCandidates.at(-1)! * scale, upper = lower * 1.5
+  const tight = config.minimumNoteGap * scale
+  const lower = config.referenceNoteGap * scale, upper = lower * 1.5
   const horizontal = (gap: number) => scoreNumberedSpacing([gap], lower, tight, [gap])
   for (const fraction of [0, .25, .5, .75, 1, 1.5]) {
     expect(horizontal(lower - fraction * (lower - tight)).spacingCrampedCost).toBeCloseTo(4 * fraction ** 2)

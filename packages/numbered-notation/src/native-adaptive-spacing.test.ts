@@ -1,7 +1,6 @@
 import { parseM3NDocument } from '@m3n/notation'
-import * as pagination from './layout/pagination.js'
 import { describe, expect, it, vi } from 'vitest'
-import * as spacingTrials from './layout/spacing-trials.js'
+import * as spacingTrials from './layout/layout-trials.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreVerticalSpacing } from './layout/policy.js'
 import { layoutNativeScore, measureNativeLayout, repaginateNativeLayout } from './native-layout.js'
@@ -42,45 +41,31 @@ const rowReuseSources = [
     + '\n---V1\nN: ' + '1 2 3 4 | '.repeat(5) + '5 6 7 1e :||\n---V2\nN: 2e 3e 4e 5e |||',
 ]
 
-it.each(rowReuseSources)('preserves full numbered engraving when cross-tier row reuse is disabled (%#)', source => {
+it.each(rowReuseSources)('preserves full numbered engraving when row reuse is disabled (%#)', source => {
   const document = parseM3NDocument(source), options = { width: 528, pageMargin: 0, paged: true }
-  const timings: Record<string, number> = {}
-  const cached = layoutNativeScore(document, options, timings)
+  const cached = layoutNativeScore(document, options)
   const get = vi.spyOn(ScoreRowGeometryCache.prototype, 'get').mockReturnValue(undefined)
   const set = vi.spyOn(ScoreRowGeometryCache.prototype, 'set').mockImplementation(() => {})
   const plan = vi.spyOn(ScoreBreakPlanCache.prototype, 'get').mockReturnValue(undefined)
   try {
     const fresh = layoutNativeScore(document, options)
     expect(cached.options.minimumNoteGap).toBe(fresh.options.minimumNoteGap)
-    expect(cached.breakSpacing).toBe(fresh.breakSpacing)
     expect(normalizedSvg(renderNativePages(cached))).toEqual(normalizedSvg(renderNativePages(fresh)))
   } finally { get.mockRestore(); set.mockRestore(); plan.mockRestore() }
-  if (!source.includes('{lg}') && !source.includes('{cresc}') && !source.includes('{inst}')) {
-    expect((timings.numericRowCacheHits ?? 0) + (timings.equivalentPlanHits ?? 0)).toBeGreaterThan(0)
-  }
+
 })
 
-it('reuses an unchanged row even when the remaining tier partitions differ', () => {
-  const document = parseM3NDocument('{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12))
-  const options = { width: 528, pageMargin: 0, paged: true }, timings: Record<string, number> = {}
-  const counts = [6, 12, 18].map(minimumNoteGap => layoutNativeScore(document,
-    { ...options, minimumNoteGap, lineDensityTarget: minimumNoteGap === 18 ? .5 : 2/3 }).systems.length)
-  expect(new Set(counts).size).toBeGreaterThan(1)
-  layoutNativeScore(document, options, timings)
-  expect((timings.numericRowCacheHits ?? 0) + (timings.equivalentPlanHits ?? 0)).toBeGreaterThan(0)
-})
-
-describe('tight 6px and loose 18px note spacing', () => {
+describe('continuous note spacing', () => {
   const options = { width: 320, pageMargin: 0, paged: true }
   const rows = (layout: ReturnType<typeof layoutNativeScore>) => layout.systems.map(system =>
     system.measures.map(measure => measure.columns.map(column => column.glyphs.map(glyph => [glyph.id, glyph.x]))))
 
-  it('prepares three spacing tiers before selecting a canonical layout', () => {
+  it('prepares one spacing graph before selecting a row layout', () => {
     const document = parseM3NDocument("{4/4}\nN: " + '1 2 3 4 | '.repeat(16) + '\nL: ' + '春 天 花 开 '.repeat(16))
     const before = structuredClone(document), timings: Record<string, number> = {}
     const automatic = layoutNativeScore(document, { ...options, width: 540 }, timings)
     expect([6, 12, 18]).toContain(automatic.options.minimumNoteGap)
-    expect(timings.lineBreakTrials).toBe(3)
+    expect(timings.lineBreakTrials).toBe(1)
     expect(document).toEqual(before)
   })
 
@@ -111,7 +96,7 @@ it.each([{width:480}, {width:640}, {width:720}])('isolates projection state betw
   const settings = {width,pageMargin:0,paged:true}, timings: Record<string,number> = {}
   const automatic = layoutNativeScore(document,settings,timings)
   const reference = layoutNativeScore(document, {
-    ...settings, coreGap:scoreVerticalSpacing().minimum, lineBreakMinimumNoteGap:automatic.breakSpacing,
+    ...settings, coreGap:scoreVerticalSpacing().minimum,
   })
   repaginateNativeLayout(reference,true)
   expect(renderNativePages(automatic)).toEqual(renderNativePages(reference))
@@ -122,40 +107,34 @@ it.each([{width:480}, {width:640}, {width:720}])('isolates projection state betw
   expect(timings.relationPlanReuses).toBeGreaterThanOrEqual(1)
 })
 
-it('engraves identical forced partitions independently of their proposing tier', () => {
+it('engraves forced partitions from one spacing graph', () => {
   const document = parseM3NDocument('{4/4}\nN: {inst}1 2 3 4{/} |{br} {lg}5 6 7 1e |{br} 2e 3e 4e 5e{/} |||\nL: 春夏秋冬山川天地春夏秋冬\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ |')
-  const candidates = [6, 12, 18].map(lineBreakMinimumNoteGap => layoutNativeScore(document,
-    { width: 720, pageMargin: 0, paged: true, lineBreakMinimumNoteGap }))
-  const reference = normalizedSvg(renderNativePages(candidates[0]!))
-  for (const candidate of candidates.slice(1)) expect(normalizedSvg(renderNativePages(candidate))).toEqual(reference)
   const timings: Record<string, number> = {}
   const selected = layoutNativeScore(document, { width: 720, pageMargin: 0, paged: true }, timings)
-  expect(timings.lineBreakTrials).toBe(3)
-  expect(timings.completedLayoutTrials).toBe(1)
-  expect(selected.breakSpacing).toBe(18)
+  expect(timings.lineBreakTrials).toBe(1)
+  expect(selected.options.minimumNoteGap).toBe(6)
+  expect(selected.systems).toHaveLength(3)
 })
-
 
 it.each([
   '{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12) + '\nL: ' + '春夏秋冬山川天地'.repeat(12),
   '{4/4}\nN: {lg}1 2 3 4 |{br} {cresc}5 6 7 1e |{br} 2e 3e 4e 5e{/}{/} |||\nB: 1d^ 5d^ | 5d^ 1^ | 1d^ 5d^ |',
-])('preserves complete numbered SVG with the original tier completion order (%#)', source => {
+])('preserves complete numbered SVG with the original row completion order (%#)', source => {
   const document = parseM3NDocument(source), options = { width: 528, pageMargin: 0, paged: true }
   const prioritized = layoutNativeScore(document, options)
-  const order = vi.spyOn(spacingTrials, 'orderScoreSpacingTrials')
+  const order = vi.spyOn(spacingTrials, 'orderScoreLayoutTrials')
     .mockImplementation(trials => trials.map((trial, index) => ({ trial, index })))
   try {
     const original = layoutNativeScore(document, options)
-    expect(prioritized.breakSpacing).toBe(original.breakSpacing)
     expect(normalizedSvg(renderNativePages(prioritized))).toEqual(normalizedSvg(renderNativePages(original)))
   } finally { order.mockRestore() }
 })
 
 it('keeps detached measurements and repagination identical to independent full engraving', () => {
   let reused = 0
-  // Complete every tier so common rows are exercised even when a cheaper
+  // Complete every row proposal so common rows are exercised even when a cheaper
   // page proof would normally reject a whole partition before engraving.
-  const ceiling = vi.spyOn(spacingTrials, 'scoreTierPageCeiling').mockReturnValue(undefined)
+  const ceiling = vi.spyOn(spacingTrials, 'scorePlanPageCeiling').mockReturnValue(undefined)
   try {
     const sources = [...rowReuseSources,
       '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12)]
@@ -182,29 +161,4 @@ it('keeps detached measurements and repagination identical to independent full e
     }
     expect(reused).toBeGreaterThan(0)
   } finally { ceiling.mockRestore() }
-})
-
-it('retries a rejected partition without placing its slurs twice', () => {
-  const document = parseM3NDocument('{4/4}\nN: {lg}1 2 3 4{/} | {lg}5 4 3 2{/} |||')
-  const options = { width: 540, pageMargin: 0, paged: true, neighboringRows: false,
-    spacingTiers: [{ noteGap: 6, lyricGap: 0 }, { noteGap: 12, lyricGap: 0 }] }
-  const expected = renderNativePages(layoutNativeScore(document, options))
-  const prepare = pagination.prepareScorePagination
-  let rejected = false
-  const spy = vi.spyOn(pagination, 'prepareScorePagination').mockImplementation((sources, policy) => {
-    const fit = prepare(sources, policy)
-    return settings => {
-      const result = fit(settings)
-      if (!rejected) {
-        rejected = true
-        throw Object.assign(new Error('Rejected after placement'), { code: 'M3N_PAGE_BOUND_REJECTED' })
-      }
-      return result
-    }
-  })
-  try {
-    const actual = renderNativePages(layoutNativeScore(document, options))
-    expect(rejected).toBe(true)
-    expect(actual).toEqual(expected)
-  } finally { spy.mockRestore() }
 })

@@ -31,7 +31,7 @@ it('uses one shared force across lyric-heavy and music-only measures, in scoring
   expect(line.measures[0]!.body + equal[0]!).toBeCloseTo(line.measures[1]!.body + equal[1]!)
 })
 
-it.each([false, true])('keeps candidate-only tier graphs exact with equal measures %s', equal => {
+it.each([false, true])('keeps candidate-only spacing graphs exact with equal measures %s', equal => {
   const doc = projectStaffDocument(analyzeM3N('{4/4}\n===练习段落{br}\nN: 1# 2 3 4 | ([5 6 7:2]) 1e 2e 3e | {br}4e 5e 6e 7e |||\nB: 1d 2d 3d 4d | 5d 6d 7d 1 | 2 3 4 5 |||\nL: 春 天 花 开 山 川 天 地').score)
   for (const width of [180, 528, 720]) for (const spacing of [.8, 1.6, 2.4]) {
     const minimum = createStaffMeasureMinimum(doc.hasBass, measureText)
@@ -43,7 +43,7 @@ it.each([false, true])('keeps candidate-only tier graphs exact with equal measur
     expect(candidates.candidates).toEqual(full.candidates)
     expect(candidates.measured.map(({ stretch: _, ...member }) => member))
       .toEqual(full.measured.map(({ stretch: _, ...member }) => member))
-    // The fragments returned by tier selection still produce precisely the
+    // The fragments returned by row planning still produce precisely the
     // full drawing descriptors when passed to the engraving graph.
     const canonical = prepareStaffLineGraph(doc, width, equal, measureText, .8, minimum, candidates.measured.map(m => m.measure))
     const expected = prepareStaffLineGraph(doc, width, equal, measureText, .8, minimum, full.measured.map(m => m.measure))

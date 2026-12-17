@@ -5,7 +5,7 @@ import type { WidthMeasurement, WidthSearchResult } from './width-search.mjs'
 it('reports paper-aware ranking, component differences and narrower exact ties', () => {
   const candidate = (width: number, pages: number, font: number): WidthMeasurement => ({
     width, pageCount: pages, rows: 5, totalCost: font, fontSizeCost: font,
-    spacingTier: { noteGap: 8, lyricGap: 2 }, outside: [], overlaps: [],
+    minimumSpacing: { noteGap: 8, lyricGap: 2 }, outside: [], overlaps: [],
   })
   const result: WidthSearchResult = { candidates: [candidate(620, 1, 1.5), candidate(600, 1, 1.5), candidate(540, 2, 0)],
     searchStats: { strategy: 'synthetic', requests: 3, verifiedWidths: 0, skippedWidths: [] } }
@@ -15,7 +15,7 @@ it('reports paper-aware ranking, component differences and narrower exact ties',
   expect(report.measuredAlternative?.width).toBe(620)
   expect(report.costGap).toBe(0)
   expect(report.alternativeIsExact).toBe(true)
-  expect(report.winner?.spacingTier).toEqual({ noteGap: 8, lyricGap: 2 })
+  expect(report.winner?.minimumSpacing).toEqual({ noteGap: 8, lyricGap: 2 })
   expect(report.costDelta?.font).toBe(0)
 })
 

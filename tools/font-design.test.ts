@@ -236,7 +236,7 @@ it('keeps deferred annotation and tuplet proofs conservative with system Chinese
 })
 
 
-it('matches complete three-tier engraving when deferred row proofs are enabled', () => {
+it('matches complete row engraving when deferred row proofs are enabled', () => {
   const document = parseM3NDocument("{4/4}\nN: " + '{text="Test"}{lg}1~ 1~ 1^{tr}{/} | {cresc}1 2 3 4{/} | '.repeat(24))
   const timings: Record<string, number> = {}
   for (const width of [606, 720]) {
@@ -281,7 +281,6 @@ it('retains exact numbered winners when fixed-plan vertical-cost proofs are bypa
   const timings: Record<string, number> = {}
   expect(() => withScoreWidthCandidatePolicy({widthBound: {width: 534, quality: 1 / (1 + maximumCost)}},
     () => PreparedNumberedNotationScore.measure(document, options, timings))).toThrow('cannot improve')
-  // The smaller hard row gap can leave the lower bound inconclusive. Its
-  // cached proof must still be consulted before exact geometry rejects it.
-  expect(timings.fixedPlanPageBoundCacheHits).toBeGreaterThan(0)
+  // The page proof is consulted before exact geometry rejects the width.
+  expect(timings.fixedPlanPageBoundMs).toBeGreaterThan(0)
 })

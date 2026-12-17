@@ -79,11 +79,7 @@ async function selectScoreLayout<Prepared>(adapter: {
 function displaySpacing(settings: Pick<ScoreRenderInput, 'notationMode' | 'paged' | 'coreGap' | 'compactLayout'>) {
   const notation = settings.notationMode === 'staff' ? 'staff' : 'numbered'
   const defaults = scoreDisplaySpacing(notation, settings.paged)
-  const reading = settings.compactLayout === undefined ? undefined : scoreReadingLayout(settings.compactLayout)
-  return { coreGap: settings.coreGap ?? defaults.coreGap,
-    ...(reading ? {
-      spacingTiers: reading.spacingTiers[notation],
-    } : {}) }
+  return { coreGap: settings.coreGap ?? defaults.coreGap }
 }
 
 /** Mode scoring applies equally to automatic search and fixed-width output. */

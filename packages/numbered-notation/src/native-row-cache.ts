@@ -59,7 +59,7 @@ export function restoreNativeRowRelations(system: NativeSystem, snapshot: Native
 
 
 /** Cache identity includes exact coordinates and every cross-row dependency.
- * The cache belongs to this width's tier trials, independently of pagination. */
+ * The cache belongs to this width's row trials, independently of pagination. */
 export function nativeRowCacheKeys(systems: NativeSystem[], relations: NativeRelation[],
   systemOf: ReadonlyMap<NativeGlyph, number>, rowCache?: NativePageTrialCache): string[] | undefined {
   if (!rowCache) return undefined

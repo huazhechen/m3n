@@ -3,11 +3,10 @@ import { A4_CONTENT_WIDTH_MM } from '@m3n/notation'
 import { scoreLayoutConfig } from './score-layout-config.js'
 import { scoreVerticalSpacing, scoreRhythmicGapWeight, scoreReadingLayout, scoreLyricGapScale, scoreDisplaySpacing } from './layout/policy.js'
 
-it('keeps music and lyric floors paired while both reading modes use a single shared floor', () => {
-  for (const compact of [false, true]) {
-    expect(scoreReadingLayout(compact).spacingTiers.numbered).toEqual([{ noteGap: 6, lyricGap: 0 }])
-    expect(scoreReadingLayout(compact).spacingTiers.staff).toEqual([{ noteGap: .8, lyricGap: 0 }])
-  }
+it('keeps mode scoring and width ranges independent of the shared spacing floor', () => {
+  expect(scoreLayoutConfig.numbered.minimumNoteGap).toBe(6)
+  expect(scoreLayoutConfig.staff.minimumNoteGap).toBe(.8)
+  expect(scoreLayoutConfig.lyrics.minimumGap).toBe(0)
   const { widthRange: comfortableRange, pageCostWeight: comfortableWeight, ...comfortable } = scoreReadingLayout(false)
   const { widthRange: compactRange, pageCostWeight: compactWeight, ...compact } = scoreReadingLayout(true)
   expect(comfortable).toEqual(compact)

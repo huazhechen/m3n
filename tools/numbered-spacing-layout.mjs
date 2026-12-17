@@ -21,8 +21,7 @@ export async function search(source, auditLayout = false, prune = !auditLayout, 
   await prepareScoreFonts()
   const reading = readingAuditPolicy(readerMode)
   const settings = { systemCjk: false, neighboringRows, layoutTask: new NumberedLayoutTask(),
-    textMeasurementCache: reading ? new NumberedTextMeasurementCache() : textMeasurementCache,
-    ...(reading ? { spacingTiers: reading.spacingTiers.numbered } : {}) }
+    textMeasurementCache: reading ? new NumberedTextMeasurementCache() : textMeasurementCache }
   const searchStarted = performance.now()
   const detailedTimings = auditLayout || Boolean(globalThis.__m3nDetailedLayoutTimings)
   const timings = {}
@@ -45,11 +44,11 @@ export async function search(source, auditLayout = false, prune = !auditLayout, 
     } })
   const searchMs = performance.now() - searchStarted
   const best = (auditLayout ? measureNumberedWidth(score, result.best.width, { settings, auditLayout: true, candidatePolicy: reading }).candidate : result.best)
-  return { diagnostics: describeScoreWidthSearch(result, reading?.pageCostWeight), spacingTier: best.spacingTier, bottomWhitespaceCost: best.bottomWhitespaceCost, voltaSplitCost: best.voltaSplitCost, timings, searchStats: result.searchStats, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
+  return { diagnostics: describeScoreWidthSearch(result, reading?.pageCostWeight), minimumSpacing: best.minimumSpacing, bottomWhitespaceCost: best.bottomWhitespaceCost, voltaSplitCost: best.voltaSplitCost, timings, searchStats: result.searchStats, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,
     textMeasureCacheHits: detailedTimings ? timings.textMeasureCacheHits ?? 0 : undefined,
     searchMs, totalMs: performance.now() - started, width: best.width, pages: best.pageCount, rows: best.rows,
     meanRhythmicGap: best.meanRhythmicGap, spacingUnevenCost: best.spacingUnevenCost, spacingMeanUnevenCost: best.spacingMeanUnevenCost, spacingCrampedCost: best.spacingCrampedCost, spacingExpandedCost: best.spacingExpandedCost, spacingCost: best.spacingCost,
     layoutCost: best.layoutCost, lineStretchCost: best.lineStretchCost, lineUniformityCost: best.lineUniformityCost, fontSizeCost: best.fontSizeCost, verticalCost: best.verticalCost, totalCost: best.totalCost,
     outside: best.outside, overlaps: best.overlaps,
-    candidates: result.candidates.map(({ width, pageCount, rows, spacingTier, bottomWhitespaceCost, voltaSplitCost, overflowCost, spacingCost, meanRhythmicGap, spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost, layoutCost, lineStretchCost, lineUniformityCost, fontSizeCost, verticalCost, totalCost, error }) => ({ width, pages: pageCount, rows, spacingTier, bottomWhitespaceCost, voltaSplitCost, overflowCost, spacingCost, meanRhythmicGap, spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost, layoutCost, lineStretchCost, lineUniformityCost, fontSizeCost, verticalCost, totalCost, error })) }
+    candidates: result.candidates.map(({ width, pageCount, rows, minimumSpacing, bottomWhitespaceCost, voltaSplitCost, overflowCost, spacingCost, meanRhythmicGap, spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost, layoutCost, lineStretchCost, lineUniformityCost, fontSizeCost, verticalCost, totalCost, error }) => ({ width, pages: pageCount, rows, minimumSpacing, bottomWhitespaceCost, voltaSplitCost, overflowCost, spacingCost, meanRhythmicGap, spacingUnevenCost, spacingMeanUnevenCost, spacingCrampedCost, spacingExpandedCost, layoutCost, lineStretchCost, lineUniformityCost, fontSizeCost, verticalCost, totalCost, error })) }
 }

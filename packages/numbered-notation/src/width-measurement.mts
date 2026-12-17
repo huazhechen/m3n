@@ -64,7 +64,7 @@ function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number,
   onPrepared?.(prepared)
   const quality = prepared.quality
   const metadata = {
-    width, spacingTier: prepared.spacingTier, overflowCost: quality.overflowCost, minimumRowGap: prepared.minimumCoreGap, lineDensityVariation: quality.lineDensityVariation,
+    width, minimumSpacing: prepared.minimumSpacing, overflowCost: quality.overflowCost, minimumRowGap: prepared.minimumCoreGap, lineDensityVariation: quality.lineDensityVariation,
     meanRhythmicGap: quality.meanRhythmicGap, meanRowRhythmicGap: quality.meanRowRhythmicGap,
     rowRhythmicGapStandardDeviation: quality.rowRhythmicGapStandardDeviation, spacingUnevenCost: quality.spacingUnevenCost,
     spacingMeanUnevenCost: quality.spacingMeanUnevenCost, spacingCrampedCost: quality.spacingCrampedCost,

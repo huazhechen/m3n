@@ -1,12 +1,12 @@
 import { scoreNumberedFontCost, scorePageCost } from './quality.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
-import { compareScoreSpacingTrials, orderScoreSpacingTrials, scoreTierPageCeiling, scoreTierProofCost,
-  scoreWidthCandidateCanWin, selectScoreSpacingTrial, type ScoreSpacingTrial } from './spacing-trials.js'
+import { compareScoreLayoutTrials, orderScoreLayoutTrials, scorePlanPageCeiling, scorePlanProofCost,
+  scoreWidthCandidateCanWin, selectScoreLayoutTrial, type ScoreLayoutTrial } from './layout-trials.js'
 
 type Plan = {
-  spacing: number; systemCount: number; singlePage?: boolean
-  tierCost: number; totalCost: number
+  systemCount: number; singlePage?: boolean
+  planCost: number; totalCost: number
 }
 type Result = {
   pages: number
@@ -33,7 +33,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   // This affects scheduling only, never the cost or tie order.
   const shortest = paged && !widthBound && expand
     ? plans.reduce((n, plan) => Math.min(n, plan.systemCount), Infinity) : 0
-  const ordered = orderScoreSpacingTrials(plans, shortest > 8
+  const ordered = orderScoreLayoutTrials(plans, shortest > 8
     ? plan => priority(plan) + (plan.systemCount - shortest) : priority)
   // Each seed can move at most two of its boundaries by one unit.
   // Reserve roundoff room for the entire tree, including unvisited leaves.
@@ -41,24 +41,24 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     ? plans.reduce((count, plan) => count + (1 + 2 * plan.systemCount) ** 2, 0)
     : ordered.some((item, index) => item.index !== index) ? plans.length : 1
   const completed: (T | undefined)[] = []
-  const describe = ({ pages, quality: q }: T, index: number): ScoreSpacingTrial => ({
-    pages, spacing: plans[index]!.spacing,
+  const describe = ({ pages, quality: q }: T): ScoreLayoutTrial => ({
+    pages,
     cost: q.spacingCost + q.voltaSplitCost + q.overflowCost + q.verticalCost + q.bottomWhitespaceCost + q.pageTurnCost,
   })
-  let incumbent: ScoreSpacingTrial | undefined
-  const maximum = () => scoreTierProofCost(widthCost,
+  let incumbent: ScoreLayoutTrial | undefined
+  const maximum = () => scorePlanProofCost(widthCost,
     incumbent ? incumbent.cost + scorePageCost(incumbent.pages) + font : Infinity, reorderedTrials)
   const evaluate = (plan: P, index: number) => {
-    let ceiling = scoreTierPageCeiling({
-      paged, width, tierCost: plan.tierCost, totalCost: plan.totalCost, spacing: plan.spacing,
+    let ceiling = scorePlanPageCeiling({
+      paged, width, planCost: plan.planCost, totalCost: plan.totalCost,
       maximum: plan.systemCount + 1, widthBound, reorderedTrials, incumbent,
     })
     if (ceiling === 0) return
     if (plan.singlePage) ceiling = 1
     const result = complete(plan, index, ceiling, maximum(), Boolean(widthBound))
     if (!result) return
-    const ranking = describe(result, index)
-    if (!incumbent || compareScoreSpacingTrials(ranking, incumbent) < 0) incumbent = ranking
+    const ranking = describe(result)
+    if (!incumbent || compareScoreLayoutTrials(ranking, incumbent) < 0) incumbent = ranking
     return result
   }
   // Screen by horizontal cost before paying for positioning and pagination.
@@ -67,7 +67,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     const leading = new Map<number, P>()
     for (const plan of plans) {
       const prior = leading.get(plan.systemCount)
-      if (!prior || plan.tierCost < prior.tierCost) leading.set(plan.systemCount, plan)
+      if (!prior || plan.planCost < prior.planCost) leading.set(plan.systemCount, plan)
     }
     // The first width has no cost ceiling. Establish one with a short
     // list balanced between horizontal loss and additional rows. These
@@ -76,7 +76,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
       : screen.longScore || shortest >= 10 ? 3 : Infinity
     if (leading.size > limit) {
       const ranked = [...leading.values()].sort((a, b) =>
-        a.tierCost - b.tierCost + .05 * (a.systemCount - b.systemCount))
+        a.planCost - b.planCost + .05 * (a.systemCount - b.systemCount))
       for (const plan of ranked.slice(limit)) leading.delete(plan.systemCount)
     }
     for (const { trial, index } of ordered)
@@ -99,7 +99,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     for (const { trial, index } of ordered) completed[index] = evaluate(trial, index)
   }
   // Stream single-page alternatives only after the seeds have taught the
-  // proof their positioned rows. Restore each tier's original tie order.
+  // proof their positioned rows. Restore each seed's original tie order.
   const expandedResults: T[][] = plans.map(() => [])
   const protect = screen?.kind === 'representatives' && screen.protectSinglePage
     && plans.some(plan => plan.systemCount < 14)
@@ -114,12 +114,12 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   // Scheduling can try promising seeds first to tighten the bound. Restore
   // proposal order before the final reduction so floating-point ties remain
   // identical to the complete traversal.
-  const results: (T | undefined)[] = [], indices: number[] = []
+  const results: (T | undefined)[] = []
   for (let i = 0; i < plans.length; i++) {
-    results.push(completed[i]); indices.push(i)
-    for (const result of expandedResults[i]!) { results.push(result); indices.push(i) }
+    results.push(completed[i])
+    for (const result of expandedResults[i]!) results.push(result)
   }
-  const winner = selectScoreSpacingTrial(results, (result, index) => describe(result, indices[index]!))
+  const winner = selectScoreLayoutTrial(results, describe)
   if (widthBound && (!winner || !scoreWidthCandidateCanWin(width, winner.trial.quality.totalCost, winner.trial.pages, widthBound)))
     throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent', timings)
   return winner

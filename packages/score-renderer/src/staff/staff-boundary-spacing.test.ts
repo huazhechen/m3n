@@ -16,23 +16,23 @@ it.each([
   ['1 2 3 ((4 5 6 7)) |', .25], ['1 2 3 (4 5) |', .5],
   ['1 2 3 4 |', 1], ['1^ 2^ |', Math.SQRT2], ['1^^ |', 2],
 ] as const)('keeps the right bar gap fixed and stretches the final duration: %s', (music, weight) => {
-  for (const tier of scoreLayoutConfig.staff.noteGapCandidates) {
-    const m = model(music, false, tier)
-    const xs = staffSpacingPositions(m.prepared, tier, 0)
-    const stretched = staffSpacingPositions(m.prepared, tier, 80)
+  for (const spacing of [.8, 1.2, 2.4]) {
+    const m = model(music, false, spacing)
+    const xs = staffSpacingPositions(m.prepared, spacing, 0)
+    const stretched = staffSpacingPositions(m.prepared, spacing, 80)
     const space = scoreLayoutConfig.staff.space
     const first = xs[0]! - m.metrics.columns[0]!.left
     const last = m.minimum - m.start - m.endInset - xs.at(-1)! - m.metrics.columns.at(-1)!.after
     const final = m.minimum + 80 - m.start - m.endInset - stretched.at(-1)! - m.metrics.columns.at(-1)!.after
     expect(first * STAFF_SCALE).toBeCloseTo(12, 8)
     expect(stretched[0]).toBeCloseTo(xs[0]!, 8)
-    expect(last * STAFF_SCALE).toBeCloseTo(Math.max(6, space * tier * weight), 8)
-    const data = staffRhythmicSpacing(m.prepared, tier, 0)
+    expect(last * STAFF_SCALE).toBeCloseTo(Math.max(6, space * spacing * weight), 8)
+    const data = staffRhythmicSpacing(m.prepared, spacing, 0)
     expect(data.gaps).toHaveLength(xs.length)
     const tail = m.metrics.columns.at(-1)!
     const comfortLast = last + tail.after - (tail.comfortAfter ?? tail.after)
     expect(data.gaps.at(-1)).toBeCloseTo(comfortLast * STAFF_SCALE / (weight < 1 ? Math.sqrt(weight) : weight), 8)
-    const expanded = staffRhythmicSpacing(m.prepared, tier, 80)
+    const expanded = staffRhythmicSpacing(m.prepared, spacing, 80)
     expect(expanded.gap - data.gap).toBeCloseTo(80 * STAFF_SCALE, 8)
     expect(final).toBeGreaterThan(last)
     expect(expanded.gaps.at(-1)).toBeCloseTo((final + tail.after - (tail.comfortAfter ?? tail.after)) * STAFF_SCALE / tail.comfortWeight!, 8)
@@ -97,12 +97,12 @@ it('preserves 75:25 note-pair direction without an extra beam discount', () => {
 
 it('reuses one immutable interval chain without retaining width-specific positions or gaps', () => {
   for (const music of ['1# (2 3) 4 |', '([123:2]) 4^ |', '1^ 2^ :|', '1 2 3 4 ||'])
-    for (const first of [false, true]) for (const tier of scoreLayoutConfig.staff.noteGapCandidates) {
-      const shared = model(music, first, tier)
+    for (const first of [false, true]) for (const spacing of [.8, 1.2, 2.4]) {
+      const shared = model(music, first, spacing)
       for (const extra of [0, 31.125, 199.25, 12.5, 0, 400]) {
-        const fresh = model(music, first, tier)
-        expect(staffSpacingPositions(shared.prepared, tier, extra)).toEqual(staffSpacingPositions(fresh.prepared, tier, extra))
-        expect(staffRhythmicSpacing(shared.prepared, tier, extra)).toEqual(staffRhythmicSpacing(fresh.prepared, tier, extra))
+        const fresh = model(music, first, spacing)
+        expect(staffSpacingPositions(shared.prepared, spacing, extra)).toEqual(staffSpacingPositions(fresh.prepared, spacing, extra))
+        expect(staffRhythmicSpacing(shared.prepared, spacing, extra)).toEqual(staffRhythmicSpacing(fresh.prepared, spacing, extra))
       }
     }
 })
@@ -167,8 +167,8 @@ it.each([
 ])('excludes ledger protrusions from comfort while preserving safe geometry: %s', source => {
   const doc = projectStaffDocument(analyzeM3N(source).score)
   const hasBass = source.includes('B:')
-  for (const tier of scoreLayoutConfig.staff.noteGapCandidates) {
-    const current = createStaffMeasure(doc.measures[0]!, true, hasBass, measure, tier, 120)
+  for (const spacing of [.8, 1.2, 2.4]) {
+    const current = createStaffMeasure(doc.measures[0]!, true, hasBass, measure, spacing, 120)
     const columns = current.metrics.columns
     expect(columns.some(c => c.comfortLeft! < c.left || c.comfortAfter! < c.after)).toBe(true)
     const notes = current.prepared.entries.flatMap(lane => lane.flatMap(entry => entry.notes))
@@ -181,7 +181,7 @@ it.each([
       expect(columns.some(c => c.comfortLeft! >= note.left && c.comfortAfter! >= note.after)).toBe(true)
     }
     for (const extra of [0, 31.125, 160]) {
-      const { anchors, gaps } = staffRhythmicSpacing(current.prepared, tier, extra)
+      const { anchors, gaps } = staffRhythmicSpacing(current.prepared, spacing, extra)
       for (let i = 0; i < gaps.length; i++) {
         const left = columns[i]!, right = columns[i + 1]
         const end = anchors[i + 1] ?? current.minimum + extra - current.endInset

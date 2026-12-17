@@ -34,7 +34,7 @@ describe('one staff measurement task', () => {
     for (const music of [source, '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |||',
       '{4/4}\nN: {cresc}1 2 3 4{/} | ([5 6 7:2]) 1e 2e 3e |||']) {
       const score = analyzeM3N(music).score, task = await prepareStaffMeasurementTask(score)
-      const spacing = scoreLayoutConfig.staff.noteGapCandidates[0]!
+      const spacing = scoreLayoutConfig.staff.minimumNoteGap
       const lines = planStaffLines(task.document, 600, false, task.measure, spacing, task.minimum)
       const draw = (defer: boolean) => engraveStaffSystems(task.document, lines, 600, task.measure, spacing,
         false, 1, task.preparation, undefined, undefined, true, defer)
@@ -144,12 +144,12 @@ it('keeps measurement scopes independent of final staff geometry',async()=>{
 
 
 it.each([source, '{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12) + '\nL: ' + '春夏秋冬山川天地'.repeat(12)])(
-  'preserves exact staff measurement and pagination with the original tier completion order (%#)', async source => {
+  'preserves exact staff measurement and pagination with the original row completion order (%#)', async source => {
     const score = analyzeM3N(source).score, settings = { width: 528 }
     const prioritized = await prepareStaffScore(score, settings)
     prioritized.prepareMeasurement()
     const measurement = prioritized.measurementInfo(), info = prioritized.layoutInfo()
-    const order = vi.spyOn(spacingTrials, 'orderScoreSpacingTrials')
+    const order = vi.spyOn(spacingTrials, 'orderScoreLayoutTrials')
       .mockImplementation(trials => trials.map((trial, index) => ({ trial, index })))
     try {
       const original = await prepareStaffScore(score, settings)

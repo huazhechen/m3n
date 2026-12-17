@@ -14,7 +14,7 @@ export type NativeCoreStencil = {
 }
 
 type ProofColumn = NativeCoreStencil['columns'][number] & {glyphs: readonly NativeGlyph[]; ink: readonly NativeInk[]; lowest?: NativeInk}
-// Stencils belong to one immutable projection and gap tier. Retain local ink
+// Stencils belong to one immutable projection and spacing floor. Retain local ink
 // and musical metadata only; every query still supplies its own coordinates.
 const proofColumns = new WeakMap<NativeCoreStencil, ProofColumn[]>()
 

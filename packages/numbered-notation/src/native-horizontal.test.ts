@@ -93,14 +93,14 @@ describe('native spacing and measured note envelopes', () => {
         expect(opening.minimumEnd! - opening.minimumStart!).toBeCloseTo(152.22542352499693, 5);
         expect(result.systems.map(system => system.measures.length)).toEqual([6, 5]);
     });
-    it.each([[6, 0], [12, 2], [18, 4]])('uses lyric pair gaps instead of accumulating music clearance at tier %s', (minimumNoteGap, pairGap) => {
+    it.each([[6, 0], [12, 2], [18, 4]])('uses lyric pair gaps instead of accumulating music clearance at minimum gap %s', (minimumNoteGap, pairGap) => {
         const textMeasurer: TextMeasurer = { measureText(text, style) {
                 return { w: text === '0' ? 11.154 : [...text].length * 20, h: style.fontSize, baseline: style.fontSize * 0.8 };
             } };
         const measure = (count: number) => {
             const document = parseM3NDocument(`{4/4}\nN: ${Array(count).fill('1').join(' ')} |||\nL: ${Array(count).fill('(春风)').join(' ')}`);
             const projection = projectNativeScore(document, { textMeasurer });
-            measureNativeHorizontal(projection.measures, { minimumNoteGap });
+            measureNativeHorizontal(projection.measures, { minimumNoteGap, minimumLyricGap: pairGap });
             return projection.measures[0]!;
         };
         const two = measure(2), three = measure(3);
@@ -169,7 +169,7 @@ describe('native spacing and measured note envelopes', () => {
     });
 });
 
-it('measures physical clearance independently of tiers with a constant bar gap, without changing placement', () => {
+it('measures physical clearance independently of spacing floors with a constant bar gap, without changing placement', () => {
   const source = '{4/4}\nN: 1 2 3 4 |||'
   const tight = layout(source, 600, { minimumNoteGap: 8 })
   const loose = layout(source, 600, { minimumNoteGap: 16 })

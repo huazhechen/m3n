@@ -13,14 +13,11 @@ import { renderNativePages } from './native-svg.js'
 const source = "{4/4}\nN: " + '1 2 3 4 | '.repeat(24) + '\nL: ' + '春 天 花 开 '.repeat(24)
 const options = { width: 564, paged: true, pageMargin: 0 }
 
-it('compares every continuous tier without paper cost at the comfortable core gap', () => {
+it('uses one continuous spacing floor without paper cost at the comfortable core gap', () => {
   const document = parseM3NDocument(source)
   const continuousOptions = { ...options, paged: false, ...scoreDisplaySpacing('numbered', false) }
   const continuous = layoutNativeScore(document, continuousOptions)
-  for (const lineBreakMinimumNoteGap of [6, 12, 18]) {
-    const candidate = layoutNativeScore(document, { ...continuousOptions, lineBreakMinimumNoteGap })
-    expect(nativeLayoutQuality(continuous).totalCost).toBeLessThanOrEqual(nativeLayoutQuality(candidate).totalCost + 1e-12)
-  }
+  expect(continuous.options.minimumNoteGap).toBe(6)
   expect(continuous.pages).toHaveLength(1)
   expect(continuous.pages[0]!.coreGap).toBe(24)
   expect(scoreDisplaySpacing('numbered', true)).toEqual({})
@@ -45,28 +42,21 @@ it('completes interleaved exact width plans with independent geometry and safe l
   } finally { for (const { plan } of plans) plan.dispose() }
 })
 
-it.each([1, 2, 4, 8])('compares complete paper and spacing costs at weight %s and preserves the selected geometry', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
+it.each([1, 2, 4, 8])('uses one spacing graph and preserves independent geometry at weight %s', pageCostWeight => withScoreWidthCandidatePolicy({ pageCostWeight }, () => {
   const document = parseM3NDocument(source), before = structuredClone(document)
-  const fixed = [6, 12, 18].map(minimumNoteGap => layoutNativeScore(document,
-    {...options, lineBreakMinimumNoteGap: minimumNoteGap}))
   const timings: Record<string, number> = {}
   const automatic = layoutNativeScore(document, options, timings)
-  expect(timings.lineBreakTrials).toBe(3)
+  expect(timings.lineBreakTrials).toBe(1)
   expect(timings.projectionBuilds).toBe(1)
-  expect(timings.projectionReuses).toBeGreaterThanOrEqual(1)
-  expect(timings.relationPlanReuses).toBeGreaterThanOrEqual(1)
-  for (const candidate of fixed) {
-    expect(nativeLayoutQuality(automatic).totalCost + scorePageCost(automatic.pages.length))
-      .toBeLessThanOrEqual(nativeLayoutQuality(candidate).totalCost + scorePageCost(candidate.pages.length))
-  }
-  const selected = fixed.find(candidate => candidate.breakSpacing === automatic.breakSpacing)!
-  expect(renderNativePages(automatic)).toEqual(renderNativePages(selected))
+  expect(automatic.options.minimumNoteGap).toBe(6)
+  expect(automatic.options.minimumLyricGap).toBe(0)
+  expect(renderNativePages(automatic)).toEqual(renderNativePages(layoutNativeScore(document, options)))
   expect(document).toEqual(before)
 }))
 
-it('optimizes each canvas independently within an explicit tier', () => {
+it('optimizes each canvas independently with one spacing floor', () => {
   const document = parseM3NDocument(source)
-  const explicit = { ...options, lineBreakMinimumNoteGap: 12 }
+  const explicit = { ...options }
   const paged = layoutNativeScore(document, explicit)
   const continuous = layoutNativeScore(document, { ...explicit, paged: false })
   const horizontal = (layout: typeof paged) => {
@@ -80,7 +70,7 @@ it('optimizes each canvas independently within an explicit tier', () => {
 
 it('keeps a fixed partition’s horizontal geometry identical in paged and continuous display', () => {
   const document = parseM3NDocument(source)
-  const explicit = { ...options, lineBreakMinimumNoteGap: 12, neighboringRows: false }
+  const explicit = { ...options, neighboringRows: false }
   const paged = layoutNativeScore(document, explicit)
   const continuous = layoutNativeScore(document, { ...explicit, paged: false })
   expect(continuous.options.minimumNoteGap).toBe(paged.options.minimumNoteGap)
@@ -103,35 +93,18 @@ it('accepts a second page only in comfortable mode at the page-cost boundary', (
   for (const compact of [false, true]) {
     const policy = scoreReadingLayout(compact)
     const layout = withScoreWidthCandidatePolicy(policy, () => layoutNativeScore(document,
-      { ...options, width: 398, spacingTiers: policy.spacingTiers.numbered }))
+      { ...options, width: 398 }))
     expect(layout.pages).toHaveLength(compact ? 1 : 2)
   }
 })
 
-it.each([false, true])('keeps the tight tier when the loose spacing benefit cannot offset an extra page, compact=%s', compact => withScoreWidthCandidatePolicy(scoreReadingLayout(compact), () => {
-  const document = parseM3NDocument(pageBoundarySource)
-  const settings = { ...options, width: 448 }
-  const tight = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 6 })
-  const loose = layoutNativeScore(document, { ...settings, lineBreakMinimumNoteGap: 18 })
-  expect(tight.pages.length).toBeLessThan(loose.pages.length)
-  const automatic = layoutNativeScore(document, settings)
-  expect(automatic.breakSpacing).toBe(6)
-  expect(renderNativePages(automatic)).toEqual(renderNativePages(tight))
-}))
-
-it('preserves the best of all three tiers on the one-page floor with joint spacing costs', () => {
+it('searches row alternatives from a single graph on the one-page floor', () => {
   const document = parseM3NDocument('{4/4}\nN: ' + Array(6).fill('1 2 3 4 |').join(' '))
   const timings: Record<string, number> = {}
   const automatic = layoutNativeScore(document, { ...options, width: 720 }, timings)
   expect(automatic.pages).toHaveLength(1)
-  expect(timings.lineBreakTrials).toBe(3)
-  expect(timings.layoutTrials).toBeLessThanOrEqual(3)
-  expect(timings.pageFloorTierPrunes ?? 0).toBe(0)
-  for (const minimumNoteGap of [6, 12, 18]) {
-    const fixed = layoutNativeScore(document, { ...options, width: 720, lineBreakMinimumNoteGap: minimumNoteGap })
-    expect(nativeLayoutQuality(automatic).totalCost).toBeLessThanOrEqual(nativeLayoutQuality(fixed).totalCost + 1e-12)
-    if (minimumNoteGap === automatic.breakSpacing) expect(renderNativePages(automatic)).toEqual(renderNativePages(fixed))
-  }
+  expect(timings.lineBreakTrials).toBe(1)
+  expect(automatic.options.minimumNoteGap).toBe(6)
 })
 
 it('returns complete exact geometry or rejects the entire width under a combined-score bound', () => {
@@ -172,12 +145,11 @@ it('measures visible numbered lyric rows and skips placeholder cells', () => {
   expect(layers('L: 春风%%')).toBeLessThan(1)
 })
 
-it('expands neighboring breaks even when only the last seed in each tier schedules them', () => {
+it('expands neighboring breaks even when only the last row seed schedules them', () => {
   const visit = vi.spyOn(neighbors, 'visitScoreNeighbors')
   try {
-    const spacingTiers = scoreReadingLayout(true).spacingTiers.numbered
-    measureNativeLayout(parseM3NDocument(source), { ...options, width: 424, spacingTiers })
-    expect(visit).toHaveBeenCalledTimes(spacingTiers.length)
+    measureNativeLayout(parseM3NDocument(source), { ...options, width: 424 })
+    expect(visit).toHaveBeenCalledTimes(1)
     expect(visit.mock.calls.some(([, seeds]) => seeds.length > 1)).toBe(true)
   } finally { visit.mockRestore() }
 })

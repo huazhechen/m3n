@@ -13,7 +13,7 @@ export function nativeLayoutQuality(layout: Pick<NativeLayout, 'options' | 'marg
     : lastMeasure ? Math.max(0, Math.min(1, (rightEdge - lastMeasure.end) / available)) : 0
   const costs = scoreNumberedCost(width, densities)
   const comfort = scoreHorizontalComfort()
-  // Width/tier candidates all pay for a full-width ending. Rendering cannot
+  // Width candidates all pay for a full-width ending. Rendering cannot
   // improve their horizontal rank by shortening a difficult tail.
   const spacing = scoreFullWidthSpacing(layout.systems, comfort, index =>
     Math.max(1, layout.systems[index]!.availableWidth ?? available) * (1 - densities[index]!))

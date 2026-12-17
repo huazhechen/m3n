@@ -1,4 +1,4 @@
-import { scoreVerticalSpacing, type ScoreSpacingTier } from './layout/policy.js'
+import { scoreVerticalSpacing, type ScoreMinimumSpacing } from './layout/policy.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { nativeSvgNumber } from './native-svg-number.js'
@@ -105,10 +105,10 @@ export class PreparedNumberedNotationScore {
     this.minimumCoreGap = scoreVerticalSpacing().minimum
   }
   /** Scalar winning rule; numeric width searches must not materialize SVG geometry. */
-  get spacingTier(): ScoreSpacingTier {
+  get minimumSpacing(): ScoreMinimumSpacing {
     const selected = (this.measurement ?? this.selectedPlan)?.selection
     return {
-      noteGap: selected?.breakSpacing ?? this.placedLayout?.breakSpacing ?? selected?.minimumNoteGap
+      noteGap: selected?.minimumNoteGap
         ?? this.options.minimumNoteGap ?? scoreLayoutConfig.numbered.minimumNoteGap,
       lyricGap: selected?.minimumLyricGap ?? this.placedLayout?.options.minimumLyricGap ?? this.options.minimumLyricGap ?? 0,
     }
@@ -117,7 +117,7 @@ export class PreparedNumberedNotationScore {
   layoutInfo() {
     const blocks = this.layout.verticalBlocks.slice(this.layout.headerBlocks.length)
     const events = new Set(this.layout.projection.glyphs.map(glyph => glyph.id.replace(/-(?:sustain|rest)\d+$/, '')))
-    return { displayedEvents: events.size, hasBass: this.layout.projection.hasBass, spacing: this.layout.breakSpacing ?? this.layout.options.minimumNoteGap,
+    return { displayedEvents: events.size, hasBass: this.layout.projection.hasBass, spacing: this.layout.options.minimumNoteGap,
       measureRows: this.layout.systems.map(system => system.measures.map(measure => measure.id)),
       lines: blocks.map((block, index) => ({ core: block.core ? { ...block.core } : undefined,
         comfortWidth: this.layout.systems[index]?.comfortWidth, availableWidth: this.layout.systems[index]?.availableWidth,

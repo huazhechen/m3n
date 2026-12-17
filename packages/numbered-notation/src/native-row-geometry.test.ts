@@ -129,7 +129,7 @@ it.each([false, true])('bounds the actual fixed width without mutating source ge
   }
 })
 
-it('keeps tuplet core witnesses conservative across widths and gap tiers', async () => {
+it('keeps tuplet core witnesses conservative across widths and spacing floors', async () => {
   const { nativeRowCoreLowerBound } = await import('./native-row-geometry.js')
   let strengthened = 0
   const sources = [
@@ -137,7 +137,7 @@ it('keeps tuplet core witnesses conservative across widths and gap tiers', async
     '{4/4}\nN: {lg}([1ee23:2]) 4 5 6{/} | ([765:2]) 4 3 2 |||',
     '{4/4}\nN: {text="轻柔"}{lg}1# 2 3 4{/} | ([123:2]) 4 5 6 |||',
   ]
-  // Each fixture meets each width and tier, and each width meets each tier.
+  // Each fixture meets each width and spacing floor, and each width meets each floor.
   // Run each pair with and without equal measures.
   const widths = [528, 624, 720], gaps = [8, 12, 16]
   for (const [index, source] of sources.entries()) for (const [column, width] of widths.entries()) for (const equalMeasures of [false, true]) {

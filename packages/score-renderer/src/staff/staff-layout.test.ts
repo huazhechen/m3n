@@ -20,7 +20,7 @@ async function prepare(source: string, width = 720) {
   return prepareStaffScore(analysis.score, { width })
 }
 describe('staff layout contract', () => {
-  it('compares every continuous tier without paper cost at the comfortable core gap', async () => {
+  it('uses one continuous spacing floor without paper cost at the comfortable core gap', async () => {
     const score = analyzeM3N('{4/4}\nN: ' + '1 2 3 4 | '.repeat(6) + '1 2 3 4 |||').score
     const settings = { width: 640, paged: false, ...scoreDisplaySpacing('staff', false) }
     const continuous = await prepareStaffScore(score, settings)
@@ -30,10 +30,7 @@ describe('staff layout contract', () => {
     expect(spacing.spacingCost).toBeCloseTo(quality.spacingCost, 12)
     lines[0]!.fullWidthRhythmicGaps.length = 0
     expect(continuous.layoutInfo().lines[0]!.fullWidthRhythmicGaps.length).toBeGreaterThan(0)
-    for (const lineBreakMinimumNoteGap of [.8, 1.6, 2.4]) {
-      const candidate = await prepareStaffScore(score, { ...settings, lineBreakMinimumNoteGap })
-      expect(continuous.layoutInfo().quality.totalCost).toBeLessThanOrEqual(candidate.layoutInfo().quality.totalCost + 1e-12)
-    }
+    expect(continuous.layoutInfo().minimumSpacing).toEqual({ noteGap: .8, lyricGap: 0 })
     const pages = continuous(false)
     expect(pages).toHaveLength(1)
     expect(pages[0]!.getAttribute('data-m3n-core-gap')).toBe('24')
@@ -498,7 +495,7 @@ describe('staff layout contract', () => {
   })
   it('keeps continuous engraving available when the header and first system exceed A4', async () => {
     const render = await prepare(`{title="${'长标题'.repeat(200)}"}{4/4}\nN: 1 2 3 4 |||`, 320)
-    expect(scoreLayoutConfig.staff.noteGapCandidates).toContain(render.layoutInfo().spacing)
+    expect([.8, 1.2, 2.4]).toContain(render.layoutInfo().spacing)
     expect(render.pageCount(false)).toBe(1)
     expect(() => render.pageCount(true)).toThrow('单个五线谱谱行')
     expect(() => render(true)).toThrow('单个五线谱谱行')

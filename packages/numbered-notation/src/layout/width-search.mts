@@ -1,16 +1,16 @@
-import type { ScoreSpacingTier } from './policy.js'
+import type { ScoreMinimumSpacing } from './policy.js'
 import type { ScoreWidthCandidatePolicy, ScoreFontCostRange } from './width-candidate-policy.js'
 import { exactScoreWidthPolicy } from './width-candidate-policy.js'
 export { exactScoreWidthPolicy }
 import { scoreNumberedFontCost, scorePageCost } from './quality.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
-import { planScoreTierForCount } from './tier-breaking.js'
+import { planScoreRowsForCount } from './row-planning.js'
 
 import { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
 export { WidthSearchPruned, type WidthTimings } from './width-search-error.js'
 export type WidthMeasurement = {
-  spacingTier?: ScoreSpacingTier; overflowCost?: number
+  minimumSpacing?: ScoreMinimumSpacing; overflowCost?: number
   width: number; error?: undefined; pageCount: number; rows: number; outside: unknown[]; overlaps: unknown[]
   minimumRowGap?: number; naturalHeight?: number; totalCost: number
   lineDensityVariation?: number; meanLineDensity?: number; lineStretchPenalty?: number; lastLineSlack?: number
@@ -42,7 +42,7 @@ export function minimumScoreWidthForRows(range: ScoreWidthRange, rowCount: numbe
   candidatesAt: (width: number) => readonly (readonly ScoreLineCandidate[])[]) {
   for (let width = range.minimum; width <= range.maximum; width += range.step) {
     const candidates = candidatesAt(width).map(rows => rows.filter(row => row.density <= 1))
-    const ends = planScoreTierForCount(candidates, densityTarget, rowCount)
+    const ends = planScoreRowsForCount(candidates, densityTarget, rowCount)
     if (ends) return { width, ends }
   }
 }
@@ -304,7 +304,7 @@ async function searchWidths(measure: MeasureWidth, { iterative, verify, signal, 
     verifiedWidths, skippedWidths, ...(widthRange ? { widthRange } : {}) } }
 }
 
-/** Use the first tier's minimum-gap load to prioritize a width. Page area
+/** Use the minimum-gap load to prioritize a width. Page area
  * scales quadratically with width. Leave extra space on tall single-page plans for
  * attachments and comfortable gaps. This estimate never excludes a width. */
 function firstProbe(grid: WidthGrid, plan: PreparedWidthCandidate) {

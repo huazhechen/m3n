@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { comfortWidthDeviation, measureComfortWidth, scoreWidthVariation } from './comfort-width.js'
 import { scoreHorizontalComfort } from './policy.js'
 import { scoreFullWidthSpacing, scoreSpacingRows } from './quality.js'
-import { prepareScoreRowSearch } from './tier-breaking.js'
+import { prepareScoreRowSearch } from './row-planning.js'
 
 it('finds the reference on a measured curve on either side of the current frame', () => {
   const measure = (width: number) => 6 + Math.max(0, width - 100) ** 2 / 1200

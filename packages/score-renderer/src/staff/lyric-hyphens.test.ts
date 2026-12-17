@@ -43,8 +43,8 @@ it('reserves a whole dash and clearances when lyrics determine the minimum width
     const center = (j: number) => (notes[j]!.headLeft + notes[j]!.headRight) / 2
     const gap = center(i + 1) - center(i) - (measure(model.entries[0]![i]!.item.lyrics[0]!.text, lyricSpacing.fontSize / STAFF_SCALE).width
       + measure(model.entries[0]![i + 1]!.item.lyrics[0]!.text, lyricSpacing.fontSize / STAFF_SCALE).width) / 2
-    expect(gap * STAFF_SCALE).toBeCloseTo(lyricHyphenAdvance(lyricSpacing.fontSize) + lyricSpacing.pairGaps[0])
+    expect(gap * STAFF_SCALE).toBeCloseTo(lyricHyphenAdvance(lyricSpacing.fontSize) + lyricSpacing.minimumGap)
     const dash = lyricHyphenMetrics(lyricSpacing.fontSize)
-    expect((gap * STAFF_SCALE - dash.width - dash.stroke) / 2).toBeGreaterThanOrEqual(lyricSpacing.pairGaps[0])
+    expect((gap * STAFF_SCALE - dash.width - dash.stroke) / 2).toBeGreaterThanOrEqual(lyricSpacing.minimumGap)
   }
 })

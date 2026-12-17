@@ -1,23 +1,23 @@
 import { comfortWidthDeviation, scoreWidthVariation } from './comfort-width.js'
-import { scoreWidthCandidatePageCeiling } from './spacing-trials.js'
+import { scoreWidthCandidatePageCeiling } from './layout-trials.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowDiscomfort, scoreRowVariation, scoreEndingWhitespace, type ScoreSpacingComfort } from './quality.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 
-function tierCost(row: ScoreLineCandidate, densityTarget: number) {
+function planCost(row: ScoreLineCandidate, densityTarget: number) {
   const slack = Math.max(0, 1 - row.density), deficit = Math.max(0, 1 - row.density / densityTarget)
   return slack * slack + deficit * deficit + (row.penalty ?? 0) + scoreRowOverflow(row.density)
 }
 
-/** Exact shortest path for one horizontal tier. Every row uses the same cost;
+/** Exact shortest path for one spacing graph. Every row uses the same cost;
  * no musical geometry is approximated. */
-export function planScoreTier(candidates: readonly (readonly ScoreLineCandidate[])[],
+export function planScoreRows(candidates: readonly (readonly ScoreLineCandidate[])[],
   densityTarget: number): number[] | undefined {
   const cost = Array<number>(candidates.length + 1).fill(Infinity)
   const next = Array<number>(candidates.length).fill(-1)
   cost[candidates.length] = 0
   for (let start = candidates.length - 1; start >= 0; start--) for (const row of candidates[start]!) {
-    const value = tierCost(row, densityTarget) + cost[row.end]!
+    const value = planCost(row, densityTarget) + cost[row.end]!
     if (value < cost[start]! - 1e-12 || Number.isFinite(value) && Math.abs(value - cost[start]!) <= 1e-12 && row.end > next[start]!) {
       cost[start] = value; next[start] = row.end
     }
@@ -33,11 +33,11 @@ type EdgeCost = (start: number, row: ScoreLineCandidate) => number
 
 /** Keep the original and its two neighbors first for deterministic ties.
  * Missing edges (hard breaks, fragments, indivisible bars) stay missing. */
-export function planScoreTierCandidates(candidates: Graph, densityTarget: number, neighboringRows = true,
+export function planScoreRowCandidates(candidates: Graph, densityTarget: number, neighboringRows = true,
   originalPlan?: number[], intervalCost?: EdgeCost,
   pagedMeasures?: readonly { source: { left?: string; right?: string }; continuation?: boolean; lastFragment: boolean; pageTurn?: { before: number } }[], maximumRows = candidates.length,
   balanceCost?: EdgeCost): number[][] {
-  const original = originalPlan ?? planScoreTier(candidates, densityTarget)
+  const original = originalPlan ?? planScoreRows(candidates, densityTarget)
   if (!original) return []
   if (!neighboringRows || !original.length) return [original]
   const screen = scoreWidthPolicyState().screen
@@ -45,7 +45,7 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
     const nearby = screen.kind === 'nearby' ? screen.rows + 2 : 0
     maximumRows = Math.min(maximumRows, Math.max(original.length + 4, nearby))
   }
-  const plans = tierPlans(candidates, densityTarget, original, maximumRows, intervalCost, balanceCost)
+  const plans = rowPlans(candidates, densityTarget, original, maximumRows, intervalCost, balanceCost)
   if (!pagedMeasures) return plans
 
   // A page turn can only land on a row boundary. Offer each repeat junction
@@ -90,9 +90,9 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
   }
   for (const cut of cuts) {
     const graph = candidates.map((rows, start) => start >= cut ? rows : rows.filter(row => row.end <= cut))
-    const best = planScoreTier(graph, densityTarget)
+    const best = planScoreRows(graph, densityTarget)
     if (!best) continue
-    for (const plan of tierPlans(graph, densityTarget, best, maximumRows, intervalCost, balanceCost)) {
+    for (const plan of rowPlans(graph, densityTarget, best, maximumRows, intervalCost, balanceCost)) {
       const key = plan.join(',')
       if (!seen.has(key)) {
         seen.add(key)
@@ -103,7 +103,7 @@ export function planScoreTierCandidates(candidates: Graph, densityTarget: number
   return plans
 }
 
-function tierPlans(candidates: Graph, densityTarget: number, original: number[], maximumRows: number, intervalCost?: EdgeCost, balanceCost?: EdgeCost) {
+function rowPlans(candidates: Graph, densityTarget: number, original: number[], maximumRows: number, intervalCost?: EdgeCost, balanceCost?: EdgeCost) {
   const plans = [original]
   const [byCount, ...others] = planScoreCounts(candidates, densityTarget, undefined, intervalCost, maximumRows, balanceCost)
   for (const count of [original.length - 1, original.length + 1]) {
@@ -130,7 +130,7 @@ function tierPlans(candidates: Graph, densityTarget: number, original: number[],
   return plans
 }
 
-export function planScoreTierForCount(candidates: Graph, densityTarget: number, count: number) {
+export function planScoreRowsForCount(candidates: Graph, densityTarget: number, count: number) {
   return planScoreCounts(candidates, densityTarget, count)[0].get(count)
 }
 
@@ -156,7 +156,7 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
       firstIncoming[row.end] = Math.min(firstIncoming[row.end]!, start)
       ends[index] = row.end
       const at = index++ * stride
-      costs[at] = tierCost(row, densityTarget)
+      costs[at] = planCost(row, densityTarget)
       if (intervalCost) {
         const value = intervalCost(start, row)
         costs[at + 1] = value
@@ -229,7 +229,6 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
 }
 
 /** The widest candidate is also the relaxed occupancy fallback. */
-export const scoreTierDensityTarget = (spacing: number, tiers: readonly number[]): number => spacing === tiers.at(-1) ? .5 : 2/3
 
 export type ScoreRowMetrics = { comfortWidth?: number; visualDensityCost?: number; available?: number; gap?: number; gaps: readonly number[]; density: number; endingProbe?: () => number | undefined }
 

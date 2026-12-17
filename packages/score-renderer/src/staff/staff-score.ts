@@ -1,7 +1,7 @@
 import type { ScoreDocument } from '@m3n/notation'
 import { DEFAULT_PREFERRED_WIDTH } from '@m3n/notation'
 import { scoreSvgFontFamilies } from '@m3n/numbered-notation'
-import { minimumScoreWidthForRows, scoreLayoutConfig, scoreTierDensityTarget, widthMaximum } from '@m3n/numbered-notation/layout'
+import { minimumScoreWidthForRows, scoreLayoutConfig, widthMaximum } from '@m3n/numbered-notation/layout'
 import { needsStaffExpansion } from './display-score.js'
 import { resolveStaffText } from './svg-text.js'
 import { createStaffLayout, prepareStaffLayout, type StaffSettings } from './staff-layout.js'
@@ -23,13 +23,13 @@ export async function prepareStaffScoreForRows(score: ScoreDocument, rows: numbe
   const staff = scoreLayoutConfig.staff
   const gutter = task.document.hasBass ? staff.bassGutter : staff.singleGutter
   const inset = 2 * (settings.pageMargin ?? 0) + gutter + staff.rightGutter
-  const spacing = staff.noteGapCandidates[0]!
+  const spacing = staff.minimumNoteGap
   const plan = minimumScoreWidthForRows({ minimum: staff.minimumWidth, maximum: 2 * widthMaximum, step: 1 }, rows,
-    scoreTierDensityTarget(spacing, staff.noteGapCandidates), width => prepareStaffLineGraph(task.document,
+    2 / 3, width => prepareStaffLineGraph(task.document,
       width - inset, Boolean(score.equalMeasures), task.measure, spacing, task.minimum, task.document.measures, { candidatesOnly: true }).candidates)
   if (!plan) throw new Error('无法将乐谱排入指定行数。')
   return prepareStaffScore(score, { ...settings, width: plan.width, paged: false,
-    lineBreakMinimumNoteGap: spacing, fixedLineEnds: plan.ends }, undefined, task)
+    minimumNoteGap: spacing, fixedLineEnds: plan.ends }, undefined, task)
 }
 
 /** Use after font preparation when the browser requires synchronous printing. */
