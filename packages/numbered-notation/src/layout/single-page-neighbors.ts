@@ -65,7 +65,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       end, block, exact, axis, layers: exact ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk,
       first: Math.max(first, -core.top), bottom: exact ? exact.bottom + axis : bottom, core, space: geometry?.coordinateSpace,
       above, below, collisionTop, collisionBottom,
-      distances: new WeakMap<object, number>() }
+      distances: undefined as WeakMap<object, number> | undefined }
   }
   type Row = ReturnType<typeof prepare>
   // Count feasibility only needs the core. Leave expensive directional
@@ -89,7 +89,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     const envelope = upper.collisionBottom - lower.collisionTop + gap * scoreLayoutConfig.page.collisionGapRatio
     const tolerance = 128 * Number.EPSILON * Math.max(1, Math.abs(core), Math.abs(envelope))
     if (envelope < core - tolerance) return core
-    let collision = upper.distances.get(lower)
+    let collision = upper.distances?.get(lower)
     if (collision === undefined) {
       if (upper.exact && lower.exact) {
         collision = scoreImmutablePageCollision(upper.exact, lower.exact).collision
@@ -100,6 +100,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       // normalized collision back to those axes with room for roundoff.
       if ((upperAxis || lowerAxis) && Number.isFinite(collision)) collision += upperAxis - lowerAxis
         - 64 * Number.EPSILON * Math.max(1, Math.abs(upperAxis), Math.abs(lowerAxis), Math.abs(collision))
+      upper.distances ??= new WeakMap()
       upper.distances.set(lower, collision)
     }
     return Math.max(core, collision + gap * scoreLayoutConfig.page.collisionGapRatio)
@@ -327,9 +328,10 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     tail[plan.length - 1] = original.at(-1)!.bottom
     for (let i = plan.length - 2; i >= 0; i--)
       tail[i] = distance(original[i]!, original[i + 1]!) + tail[i + 1]!
-    // Limit suffix relaxation to the remaining move count. A legal
-    // final partition may still pass through an infeasible intermediate.
-    const suffix = plan.map(() => [new Map<Row, number>(), new Map<Row, number>()])
+    // A legal final partition may pass through an infeasible intermediate.
+    // The caller enters with one move spent; two moves use the fixed suffix
+    // below, so only one memoized layer is needed, allocated on demand.
+    const suffix: Map<Row, number>[] = []
     function remaining(row: Row, i: number, moves: number): number {
       if (i === plan.length) return row.bottom
       if (moves === 2) {
@@ -337,7 +339,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         if (i + 1 === plan.length) return distance(row, next) + next.bottom
         return distance(row, next) + distance(next, original[i + 1]!) + tail[i + 1]!
       }
-      const cached = suffix[i]![moves]!.get(row)
+      const cached = suffix[i]?.get(row)
       if (cached !== undefined) return cached
       let least = Infinity
       const allowance = 2 - moves
@@ -350,7 +352,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         const next = at(row.end, edge.end)
         least = Math.min(least, distance(row, next) + remaining(next, i + 1, moves + delta))
       }
-      suffix[i]![moves]!.set(row, least)
+      (suffix[i] ??= new Map()).set(row, least)
       return least
     }
     // Once the last move is used the suffix is fixed. Combine its sums
