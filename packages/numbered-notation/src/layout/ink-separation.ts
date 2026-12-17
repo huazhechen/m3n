@@ -9,12 +9,6 @@ const fullSpanExtrema = new WeakMap<readonly ScoreInk[], { top: number; bottom: 
 export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: readonly ScoreInk[]): number {
   if (!upper.length || !lower.length) return -Infinity
   const a = contours.get(upper), b = contours.get(lower)
-  if (a && b) {
-    a.bottomUses++; b.topUses++
-    // A second neighbour can still be the final use. Compile a direction's
-    // exact contour only after repeated reuse amortizes that preparation.
-    if (a.bottomUses > 2 && b.topUses > 2) return contourSeparation(contour(upper, false), contour(lower, true))
-  }
   // A header or a single fixed rule needs no active heap at all. Keep the
   // same strict overlap test, including infinite spans and zero-width ink.
   if (upper.length === 1 || lower.length === 1) {
@@ -43,6 +37,9 @@ export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: read
     }
     return distance
   }
+  // The search compares a measured row with multiple neighbors. Compile
+  // each immutable edge on first use and share it across those comparisons.
+  if (a && b) return contourSeparation(contour(upper, a, false), contour(lower, b, true))
   // At each start only the opposite set can constrain the distance.
   // Each live piece ending no later than a stronger piece is dominated
   // for every future start. Most music columns retain just one or two.
@@ -77,7 +74,6 @@ export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: read
       }
     }
     if (needed) own.push(ink)
-    if (a && b && own.length > 16) return contourSeparation(contour(upper, false), contour(lower, true))
   }
   return distance
 }
@@ -85,18 +81,16 @@ export function sortedScoreInkSeparation(upper: readonly ScoreInk[], lower: read
 // Only internally normalized geometry opts in. Public callers may pass mutable
 // arrays, and still receive a fresh sweep on every call.
 type Run = { left: number; right: number; value: number }
-type CachedContours = { top?: Run[]; bottom?: Run[]; topUses: number; bottomUses: number }
+type CachedContours = { top?: Run[]; bottom?: Run[] }
 const contours = new WeakMap<readonly ScoreInk[], CachedContours>()
 export function cacheScoreInkSeparation(ink: readonly ScoreInk[]): void {
-  if (!contours.has(ink)) contours.set(ink, {topUses:0,bottomUses:0})
+  if (!contours.has(ink)) contours.set(ink, {})
 }
 export function hasCachedScoreInkSeparation(ink: readonly ScoreInk[]): boolean { return contours.has(ink) }
 
 /** Exact extremal contour, with changes only at real primitive edges. A row
  * reused against several neighbours no longer rebuilds the same active heap. */
-function contour(ink: readonly ScoreInk[], top: boolean): Run[] {
-  let saved = contours.get(ink)
-  if (!saved) { saved = {topUses:0,bottomUses:0}; contours.set(ink, saved) }
+function contour(ink: readonly ScoreInk[], saved: CachedContours, top: boolean): Run[] {
   const key = top ? 'top' : 'bottom'
   if (saved[key]) return saved[key]
   const result: Run[] = [], heap: ScoreInk[] = []
@@ -166,7 +160,7 @@ function visualContour(pieces: readonly ScoreInk[], top: boolean) {
   for (const item of pieces) { left = Math.min(left, item.left); right = Math.max(right, item.right) }
   const extended = pieces.map(item => ({ ...item, left: Math.max(left, item.left - 12), right: Math.min(right, item.right + 12) }))
     .sort((a, b) => a.left - b.left)
-  return saved[key] = contour(extended, top)
+  return contour(extended, saved, top)
 }
 
 const visualPairs = new WeakMap<readonly ScoreInk[], WeakMap<readonly ScoreInk[], { parts: number[]; span: number; distance?: number; value?: number }>>()
