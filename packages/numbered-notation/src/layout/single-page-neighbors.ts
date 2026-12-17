@@ -1,4 +1,3 @@
-import { cacheScoreInkSeparation } from './ink-separation.js'
 import { visualPageBound } from './visual-bound.js'
 import { pageFrontierPlans } from './page-frontier.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
@@ -6,8 +5,8 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance } from './page-collision.js'
-import { scorePageGeometry } from './page-geometry.js'
-import type { ScoreInk, ScorePageBlock } from './geometry.js'
+import { scorePageGeometry, sortedScorePageInk } from './page-geometry.js'
+import type { ScorePageBlock } from './geometry.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 import type { prepareScoreRowSearch } from './row-planning.js'
 
@@ -28,12 +27,6 @@ type SinglePageBounds = {
   budget?: ReturnType<ReturnType<typeof prepareScoreRowSearch>['neighborBudget']>
   offer?: (ends: number[], cost?: { spacingCost: number; overflowCost: number }) => void
   fullWidthHeaderGap?: number
-}
-
-function sortedWitnesses(ink: readonly ScoreInk[]) {
-  const sorted = [...ink].sort((a, b) => a.left - b.left)
-  cacheScoreInkSeparation(sorted)
-  return sorted
 }
 
 /** A one-page proof uses only adjacent rows and the minimum gap. Cache each
@@ -57,8 +50,8 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     }
     const core = block.core ?? { top, bottom }
     const axis = block.baseline ?? 0
-    const above = geometry ? sortedWitnesses(geometry.topInk) : resolved
-    const below = geometry ? sortedWitnesses(geometry.bottomInk) : resolved
+    const above = geometry ? sortedScorePageInk(geometry.topInk, 0, true) : resolved
+    const below = geometry ? sortedScorePageInk(geometry.bottomInk, 0, true) : resolved
     let collisionTop = Infinity, collisionBottom = -Infinity
     for (const ink of above) collisionTop = Math.min(collisionTop, ink.top)
     for (const ink of below) collisionBottom = Math.max(collisionBottom, ink.bottom)

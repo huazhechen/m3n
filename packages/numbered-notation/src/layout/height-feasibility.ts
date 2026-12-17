@@ -2,21 +2,13 @@ import type { ScoreVerticalSpacing } from './policy.js'
 import { scorePageCost } from './quality.js'
 import { scorePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScorePageGeometry } from './page-geometry.js'
+import { sortedScorePageInk } from './page-geometry.js'
 import type { ScorePageBlock } from './geometry.js'
 
 // Only adapters holding immutable proof geometry opt in. Keep horizontal
 // sorting and pair separation independent of the vertical gap being tested.
 type Ink = ScorePageGeometry['ink']
-const sortedInk = new WeakMap<readonly Ink[number][], { axis: number; pieces: Ink }>()
 const pairs = new WeakMap<Ink, WeakMap<Ink, ScoreCollision>>()
-function normalize(ink: readonly Ink[number][], axis: number, immutable?: boolean) {
-  const cached = immutable && sortedInk.get(ink)
-  if (cached && cached.axis === axis) return cached.pieces
-  const pieces = ink.map(piece => axis === 0 ? piece : ({ ...piece, top: piece.top - axis, bottom: piece.bottom - axis }))
-    .sort((a,b) => a.left - b.left)
-  if (immutable) sortedInk.set(ink, { axis, pieces })
-  return pieces
-}
 function collision(upper: Ink, lower: Ink, immutable?: boolean) {
   if (!immutable) return scorePageCollision({ ink: upper }, { ink: lower })
   let row = pairs.get(upper)
@@ -56,9 +48,9 @@ function corePageGeometry(block: ScorePageBlock, directional?: boolean, immutabl
     }
   }
   const topInk = directional && (bound || block.resolvedInk)
-    ? normalize(bound?.topInk ?? block.ink ?? [], axis, immutable) : undefined
+    ? sortedScorePageInk(bound?.topInk ?? block.ink ?? [], axis, immutable) : undefined
   const bottomInk = topInk && (bound?.bottomInk === bound?.topInk
-    ? topInk : normalize(bound?.bottomInk ?? block.ink ?? [], axis, immutable))
+    ? topInk : sortedScorePageInk(bound?.bottomInk ?? block.ink ?? [], axis, immutable))
   const geometry = { top, bottom, axis, music: Boolean(block.core),
     scale: block.coreGapScale ?? 1, coordinateSpace: bound?.coordinateSpace, topInk, bottomInk }
   if (immutable) {

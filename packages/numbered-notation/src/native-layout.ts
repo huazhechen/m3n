@@ -888,8 +888,15 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
       const leading = arcLeading(members)
       const floor = members.some(m => m.columns.some(c => c.glyphs.some(g => g.lyrics.size)))
         ? fixedCoreLowerBound(start, end) : undefined
-      return nativeRowCoreLowerBound(members, measurer, { ...options, width: available - leading,
-        x: margin + leading, pageWidth: floor ? undefined : options.width, tupletsByFirst: floor ? undefined : tupletIndex(), margin }, templates, true, floor)
+      const x = margin + leading, width = available - leading
+      const key = `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${!floor}:${nativeRowIdentity(members)}`
+      let block = widthCache.fixedRowBounds.get(key)
+      if (!block) {
+        block = nativeRowCoreLowerBound(members, measurer, { ...options, width,
+          x, pageWidth: floor ? undefined : options.width, tupletsByFirst: floor ? undefined : tupletIndex(), margin }, templates, true, floor)
+        widthCache.fixedRowBounds.set(key, block)
+      }
+      return block
     },
     measureRow(start, end) {
       const measures = plannedFragments.slice(start, end)

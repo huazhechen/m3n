@@ -2,6 +2,21 @@ import { cacheScoreInkSeparation } from './ink-separation.js'
 import type { ScoreInk } from './geometry.js'
 import type { ScorePageBlock } from './geometry.js'
 
+const sortedInk = new WeakMap<readonly ScoreInk[], { axis: number; pieces: ScoreInk[] }>()
+
+/** Immutable proof channels share their sorted primitives and exact contours. */
+export function sortedScorePageInk(ink: readonly ScoreInk[], axis = 0, immutable = false) {
+  const cached = immutable && sortedInk.get(ink)
+  if (cached && cached.axis === axis) return cached.pieces
+  const pieces = ink.map(piece => axis === 0 ? piece : ({ ...piece, top: piece.top - axis, bottom: piece.bottom - axis }))
+    .sort((a, b) => a.left - b.left)
+  if (immutable) {
+    sortedInk.set(ink, { axis, pieces })
+    cacheScoreInkSeparation(pieces)
+  }
+  return pieces
+}
+
 export type ScorePageGeometry = {
   top: number; bottom: number; coreTop: number; coreBottom: number; music: boolean
   scale: number; gap?: number; edgeGap: number; before: number; resolved: boolean; sorted: boolean
