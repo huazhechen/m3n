@@ -25,7 +25,7 @@ export type NativeGapTrial = {
   pilotOccupancy?: () => number
   headerRows?: number
   singlePageHeight?: number
-  rowLowerBound?: (start: number, end: number) => ScorePageBlock
+  rowLowerBound?: (start: number, end: number, fullWidth?: boolean) => ScorePageBlock
   measureRow?: (start: number, end: number) => ScoreRowMetrics
   endingWidth?: (ends: readonly number[], first: number, index: number) => number
   readonly singlePage?: boolean

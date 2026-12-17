@@ -560,6 +560,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
         lyricSpacing: lyrics ? scoreVerticalSpacing() : undefined,
         fullEnding: options.naturalSpacing ? undefined : search.fullEnding,
+        fullEndingRow: (start: number, end: number) => original.rowLowerBound!(start, end, true),
         endingWidth: options.naturalSpacing ? undefined : original.endingWidth,
         sectionEnd: (end: number) => end === fragments.length || startsNativeSection(fragments[end]!, fragments[end - 1]),
         gap: scoreVerticalSpacing().minimum,
@@ -905,9 +906,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
           return height + bottom - top + nativeHeaderGap()
         }, 0)
     },
-    rowLowerBound(start, end) {
+    rowLowerBound(start, end, fullWidth = false) {
       const members = plannedFragments.slice(start, end)
-      if (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1)))
+      if (!fullWidth && (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1))))
         return fixedCoreLowerBound(start, end)
       const leading = arcLeading(members)
       const floor = members.some(m => m.columns.some(c => c.glyphs.some(g => g.lyrics.size)))

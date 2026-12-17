@@ -20,6 +20,8 @@ type SinglePageBounds = {
   instrumentalSpacing?: ScoreVerticalSpacing
   lyricSpacing?: ScoreVerticalSpacing
   fullEnding?: ReturnType<typeof prepareScoreRowSearch>['fullEnding']
+  /** A certified full-frame ending can use its adapter's fixed-width bound. */
+  fullEndingRow?: (start: number, end: number) => ScorePageBlock
   endingWidth?: (ends: readonly number[], first: number, index: number) => number
   sectionEnd?: (end: number) => boolean
   minimumCore?: number
@@ -122,6 +124,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   // Ending width depends on the complete sequence since the last section
   // boundary. Require the full prefix unless the ending is proven full width.
   const tails = new Map<string, Row>()
+  const fullTails = new Map<number, Row>()
   const endingWidths = new Map<number, Map<number, Row>>()
   const sectionEnds = page.sectionEnd && Array.from({ length: size + 1 }, (_, i) => i > 0 && page.sectionEnd!(i))
   function tailKey(ends: readonly number[], index: number) {
@@ -154,7 +157,20 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     let previous = precedingRows[common - 1], baseline = precedingBaselines[common - 1] ?? 0
     for (let i = common; i < ends.length; i++) {
       const end = ends[i]!
-      const tail = sectionEnds?.[end] ? tails.get(tailKey(ends, i)) : undefined
+      let tail: Row | undefined
+      if (sectionEnds?.[end]) {
+        const key = tailKey(ends, i)
+        tail = tails.get(key)
+        if (!tail && page.fullEndingRow && key.startsWith('full:')) {
+          const start = previous?.end ?? 0, interval = start * (size + 1) + end
+          tail = fullTails.get(interval)
+          if (!tail) {
+            try { tail = prepare(end, page.fullEndingRow(start, end)) }
+            catch { tail = at(start, end) } // Retain the ordinary bound if optional geometry is unavailable.
+            fullTails.set(interval, tail)
+          }
+        }
+      }
       const row: Row = tail ?? at(previous?.end ?? 0, end)
       const local = spacing && previous
         ? previous.layers === undefined ? page.gap : scoreLyricRowGap(gap, spacing, previous.layers)

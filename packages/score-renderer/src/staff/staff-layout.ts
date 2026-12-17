@@ -322,6 +322,14 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
         available, gap: minimumGap,
         fullEnding: settings.naturalSpacing ? undefined : search.fullEnding,
+        fullEndingRow(start, end) {
+          const line = graph.makeLines([end], false, start, false)[0]!
+          if (!projected.hasBass && denseLyrics) {
+            const bound = lyricBound(line, start, end)
+            if (bound) return bound
+          }
+          return prepareRow(start, end, line).lowerBound
+        },
         sectionEnd: end => end === members.length || Boolean(members[end]?.section),
         instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
         lyricSpacing: !projected.hasBass && maxLyricLayers ? vertical : undefined,

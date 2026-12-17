@@ -98,6 +98,39 @@ it('uses measured ending ink only with the same preceding breaks in that section
   expect(proof.fits([1, 3, 5, 6, 8])).toBe(true)
 })
 
+it('uses fixed-width ending bounds only for certified full-frame prefixes', () => {
+  const search = prepareScoreRowSearch(8, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    (start, end) => {
+      const gap = end === 8 ? 16 : start === 3 || end === 3 ? 3 : 20
+      return { gap, gaps: [gap], density: .8 }
+    })
+  const row = (height: number): ScorePageBlock => ({ height, core: { top: 0, bottom: height },
+    ink: [{ left: 0, right: 10, top: 0, bottom: height }] })
+  let calls = 0
+  const proof = singlePageProof(8, { gap: 2, available: 40, row: () => row(10),
+    sectionEnd: end => end === 8, fullEnding: search.fullEnding,
+    fullEndingRow() { calls++; return row(20) } })
+  expect(proof.fits([1, 5, 8])).toBe(false)
+  expect(proof.fits([2, 5, 8])).toBe(false)
+  expect(calls).toBe(1)
+  expect(proof.fits([3, 5, 8])).toBe(true)
+  expect(calls).toBe(1)
+  for (let i = 0; i < 2; i++) proof.resolve([1, 5, 8], i, { ...row(10), resolvedInk: true })
+  expect(proof.resolvedBlocks([1, 5, 8])).toBeUndefined()
+  proof.resolve([1, 5, 8], 2, { ...row(25), resolvedInk: true })
+  expect(proof.resolvedBlocks([1, 5, 8])?.at(-1)?.height).toBe(25)
+  expect(proof.fits([1, 5, 8])).toBe(false)
+  expect(calls).toBe(1)
+})
+
+it('falls back when optional full-frame ending geometry is unavailable', () => {
+  const proof = singlePageProof(3, { gap: 2, available: 34, sectionEnd: end => end === 3,
+    fullEnding: () => true, fullEndingRow: () => { throw new Error('Unavailable geometry') },
+    row: () => ({ height: 10, core: { top: 0, bottom: 10 } }) })
+  expect(proof.fits([1, 2, 3])).toBe(true)
+  expect(proof.fits([1, 3])).toBe(true)
+})
+
 it('updates cached adjacent distances when a row acquires positioned ink', () => {
   const row = () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] })
