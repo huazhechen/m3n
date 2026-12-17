@@ -285,29 +285,47 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       else low = fitScorePageGap(vertical, high, minimumResidual, residual,
         gap => arrange(gap, pages, false) ? Math.min(0, residual) : residual > 0 ? residual : Infinity,
         Boolean(policy.immutableBlocks && sources.length >= 8))
+      // All non-final spans starting at the header share the same placement
+      // prefix at a given gap. Retain just the resulting baselines and bottoms
+      // while testing different turns. Static placement records are shared
+      // scratch space, so the cache must own detached records.
+      const prefixByGap = new Map<number, { rows: Placed[]; bottoms: number[] }>()
+      const capacity = pageHeight - margin + 1e-6
+      const spanBottom = (first: number, end: number, n: number) => {
+        let prefix = first === 0 && policy.immutableBlocks ? prefixByGap.get(n) : undefined
+        if (!prefix && first === 0 && policy.immutableBlocks) {
+          prefix = { rows: [], bottoms: [] }
+          prefixByGap.set(n, prefix)
+        }
+        const current = prefix?.rows ?? []
+        const bottoms = prefix?.bottoms
+        let bottom = bottoms?.[end - 1] ?? bottoms?.[current.length - 1] ?? margin
+        if (bottom > capacity) return bottom
+        for (let i = first + current.length; i < end; i++) {
+          const item = atIndex(n, i), baseline = nextBaseline(item, current, n)
+          bottom = Math.max(bottom, baseline + item.lower)
+          if (bottom > capacity) return bottom
+          const placed = atBaseline(item, baseline, current[current.length - 1])
+          current.push(prefix ? { ...placed } : placed)
+          bottoms?.push(bottom)
+        }
+        return bottom
+      }
       const visualSpanCost = (first: number, end: number, n: number) => {
         const current: Placed[] = []
+        const prefix = first === 0 ? prefixByGap.get(n) : undefined
         let cost = 0
         for (let i = first; i < end; i++) {
-          const item = atIndex(n, i), baseline = nextBaseline(item, current, n), previous = current.at(-1)
+          const saved = prefix?.rows[i]
+          const item = saved ?? atIndex(n, i), baseline = saved?.baseline ?? nextBaseline(item, current, n), previous = current[current.length - 1]
           if (previous?.block.core && item.block.core && previous.block.resolvedInk && item.block.resolvedInk)
             cost += scoreVisualInkGapCost(visualPieces(previous), visualPieces(item), baseline - previous.baseline)
-          current.push(atBaseline(item,baseline,previous))
+          current.push(saved ?? atBaseline(item, baseline, previous))
         }
         return cost
       }
       const plan = pages > 1 ? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,
-        (first, end, n) => {
-          const current: Placed[] = []
-          let bottom = margin
-          for (let i = first; i < end; i++) {
-            const item = atIndex(n, i), baseline = nextBaseline(item, current, n)
-            bottom = Math.max(bottom, baseline + item.lower)
-            if (bottom > pageHeight - margin + 1e-6) return bottom
-            current.push(atBaseline(item, baseline, current[current.length - 1]))
-          }
-          return bottom
-        }, policy.immutableBlocks, visualSpanCost) : undefined
+        spanBottom, policy.immutableBlocks, visualSpanCost) : undefined
       if (plan) low = plan.gap
       const fitted = plan ? arrange(low, pages, true, plan.starts)! : low === vertical.minimum ? minimum : arrange(low)!
       const pageTurnCost = plan?.starts.slice(1).reduce((sum, i) => sum + (blocks[i]!.pageTurnBefore ?? 0), 0) ?? 0

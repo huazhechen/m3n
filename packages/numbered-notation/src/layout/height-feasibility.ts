@@ -78,10 +78,17 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
   /** Independent proofs aligned to the same row origins after baseline normalization; never cross their ink channels. */
   additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
 }): number {
+  return scoreCorePageLowerBoundRange(sources, options, 0, sources.length)
+}
+
+function scoreCorePageLowerBoundRange(
+  sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: Parameters<typeof scoreCorePageLowerBound>[1],
+  start: number, end: number,
+): number {
   const {pageHeight,margin,gap,headerGap}=options
   let page=1,baseline=0,previousBottom=0,previous: CorePageGeometry | undefined
   let previousAdditional: CorePageGeometry | undefined
-  for(let index=0;index<sources.length;index++) {
+  for(let index=start;index<end;index++) {
     const source=sources[index]!
     const block=typeof source==='function' ? source() : source
     const geometry = corePageGeometry(block, options.directional, options.immutableBlocks)
@@ -112,7 +119,7 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
     previousBottom=block.core ? block.core.bottom - geometry.axis : bottom
     previousAdditional=additional
   }
-  return sources.length ? page : 0
+  return end > start ? page : 0
 }
 
 /** A full-width core rule meets any contained musical primitive, even before
@@ -171,6 +178,7 @@ export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageL
     let block: ScorePageBlock | undefined
     return () => block ??= source()
   }) : sources
+  let fittingPrefix = 0, failingPrefix = sources.length + 1
   // A balanced cut is more likely to fit both pages. Still visit every
   // legal cut, including a possible header-only first page.
   for (let offset = 0; offset < rows; offset++) {
@@ -181,7 +189,17 @@ export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageL
     // Ink contours are resolved in the exact paginator and cannot be priced
     // by this geometry-only cut bound.
     const cut = header + i
-    if (scoreCorePageLowerBound(stable.slice(0, cut), one) <= 1 &&
+    if (options.immutableBlocks && !options.additionalBounds) {
+      if (cut >= failingPrefix) continue
+      if (cut > fittingPrefix) {
+        if (scoreCorePageLowerBoundRange(stable, one, 0, cut) > 1) {
+          failingPrefix = cut
+          continue
+        }
+        fittingPrefix = cut
+      }
+      if (scoreCorePageLowerBoundRange(stable, one, cut, stable.length) <= 1) return true
+    } else if (scoreCorePageLowerBound(stable.slice(0, cut), one) <= 1 &&
       scoreCorePageLowerBound(stable.slice(cut), one) <= 1) return true
   }
   return false

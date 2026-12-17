@@ -248,6 +248,16 @@ it('resolves each immutable row at most once while checking two-page cuts', () =
   expect(Math.max(...calls)).toBe(1)
 })
 
+it('checks shorter prefixes after a two-page cut overflows', () => {
+  const sources = [20, 20, 20, 5, 5, 5, 5, 5].map(height => ({
+    height, core: { top: 0, bottom: height }, ink: [{ left: 0, right: 100, top: 0, bottom: height }],
+  }))
+  const options = { pageHeight: 50, margin: 0, gap: 0, headerGap: 0, immutableBlocks: true }
+  const maximum = scorePageCost(2)
+  expect(scoreTwoPageTurnCanWin(sources, options, sources.length, cut => cut >= 3 ? 0 : 1, 0, maximum)).toBe(false)
+  expect(scoreTwoPageTurnCanWin(sources, options, sources.length, cut => cut >= 2 ? 0 : 1, 0, maximum)).toBe(true)
+})
+
 it('keeps captured geometry bounds independent of reading mode', () => {
   const blocks = Array.from({ length: 5 }, () => ({ height: 10, core: { top: 0, bottom: 10 },
     ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }))

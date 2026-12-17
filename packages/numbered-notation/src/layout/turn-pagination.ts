@@ -65,10 +65,13 @@ export function chooseScorePageTurns(blocks: readonly ScorePageBlock[], minimum:
     }
     for (const gap of gaps) {
       for (const suffix of byGap.get(gap) ?? []) {
+        if (suffix.turn >= (winner?.cost ?? Infinity)) continue
         const prefix = prefixes.get(suffix.first)!
-        const cost = scoreNonFinalPageWhitespace(bottom(0, prefix.end, gap), height, margin)
-          + visualCost(0, prefix.end, gap) / Math.max(1, links)
-          + suffix.turn + visualCost(suffix.first, count, gap) / Math.max(1, links)
+        const whitespace = scoreNonFinalPageWhitespace(bottom(0, prefix.end, gap), height, margin)
+        if (whitespace + suffix.turn >= (winner?.cost ?? Infinity)) continue
+        const prefixCost = whitespace + visualCost(0, prefix.end, gap) / Math.max(1, links) + suffix.turn
+        if (prefixCost >= (winner?.cost ?? Infinity)) continue
+        const cost = prefixCost + visualCost(suffix.first, count, gap) / Math.max(1, links)
         if (cost < (winner?.cost ?? Infinity)) winner = { cost, starts: [0, suffix.first], gap }
       }
     }
