@@ -29,6 +29,46 @@ function collision(upper: Ink, lower: Ink, immutable?: boolean) {
   return pair
 }
 
+type CorePageGeometry = {
+  top: number; bottom: number; coreTop: number; coreBottom: number
+  music: boolean; scale: number; coordinateSpace?: 'unpositioned-core'
+  topInk?: Ink; bottomInk?: Ink
+}
+const blockGeometry = new WeakMap<ScorePageBlock, { simple?: CorePageGeometry; directional?: CorePageGeometry }>()
+// A row appears in many overlapping spans and at several gaps. Its immutable
+// geometry is independent of those probes and of the other proof channel.
+function corePageGeometry(block: ScorePageBlock, directional?: boolean, immutable?: boolean): CorePageGeometry {
+  const key = directional ? 'directional' : 'simple'
+  let variants = immutable ? blockGeometry.get(block) : undefined
+  if (variants?.[key]) return variants[key]
+  const axis = block.baseline ?? 0
+  const bound = directional ? block.lowerBoundGeometry : undefined
+  let top = bound ? bound.top - axis : 0
+  let bottom = bound ? bound.bottom - axis : 0
+  if (!bound) {
+    for (const piece of block.ink ?? []) {
+      top = Math.min(top, piece.top - axis)
+      bottom = Math.max(bottom, piece.bottom - axis)
+    }
+    for (const piece of block.boundaryInk ?? []) {
+      top = Math.min(top, piece.top - axis)
+      bottom = Math.max(bottom, piece.bottom - axis)
+    }
+  }
+  const topInk = directional && (bound || block.resolvedInk)
+    ? normalize(bound?.topInk ?? block.ink ?? [], axis, immutable) : undefined
+  const bottomInk = topInk && (bound?.bottomInk === bound?.topInk
+    ? topInk : normalize(bound?.bottomInk ?? block.ink ?? [], axis, immutable))
+  const geometry = { top, bottom, coreTop: block.core ? block.core.top - axis : top,
+    coreBottom: block.core ? block.core.bottom - axis : bottom, music: Boolean(block.core),
+    scale: block.coreGapScale ?? 1, coordinateSpace: bound?.coordinateSpace, topInk, bottomInk }
+  if (immutable) {
+    if (!variants) { variants = {}; blockGeometry.set(block, variants) }
+    variants[key] = geometry
+  }
+  return geometry
+}
+
 /** Optimistic pagination of a fixed plan. Optional one-sided ink constraints
  * strengthen the ordinary core/edge floor without requiring exact placement.
  * Every actual page is feasible here; longest fitting prefixes cannot need
@@ -40,56 +80,36 @@ export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() 
   additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
 }): number {
   const {pageHeight,margin,gap,headerGap}=options
-  type Prior = { coordinateSpace?: 'unpositioned-core'; bottom: number; music: boolean; scale: number; bottomInk?: ScorePageGeometry['ink']; additional?: { coordinateSpace?: 'unpositioned-core'; bottomInk: ScorePageGeometry['ink'] } }
-  let page=1,baseline=0,previous:Prior|undefined
+  let page=1,baseline=0,previousBottom=0,previous: CorePageGeometry | undefined
+  let previousAdditional: CorePageGeometry | undefined
   for(let index=0;index<sources.length;index++) {
     const source=sources[index]!
     const block=typeof source==='function' ? source() : source
-    const axis=block.baseline ?? 0
-    const directional=options.directional ? block.lowerBoundGeometry : undefined
-    let top = directional ? directional.top - axis : 0
-    let bottom = directional ? directional.bottom - axis : 0
-    if (!directional) {
-      for (const piece of block.ink ?? []) {
-        top = Math.min(top, piece.top - axis)
-        bottom = Math.max(bottom, piece.bottom - axis)
-      }
-      for (const piece of block.boundaryInk ?? []) {
-        top = Math.min(top, piece.top - axis)
-        bottom = Math.max(bottom, piece.bottom - axis)
-      }
-    }
+    const geometry = corePageGeometry(block, options.directional, options.immutableBlocks)
+    let { top, bottom } = geometry
     const extraSource=options.directional ? options.additionalBounds?.[index] : undefined
     const extraBlock=typeof extraSource==='function' ? extraSource() : extraSource
-    const extra=extraBlock?.lowerBoundGeometry, extraAxis=extraBlock?.baseline ?? 0
-    if(extra){top=Math.min(top,extra.top-extraAxis);bottom=Math.max(bottom,extra.bottom-extraAxis)}
+    const additional = extraBlock?.lowerBoundGeometry ? corePageGeometry(extraBlock, true, options.immutableBlocks) : undefined
+    if(additional){top=Math.min(top,additional.top);bottom=Math.max(bottom,additional.bottom)}
     if(bottom-top>pageHeight-2*margin+1e-6)return Infinity
-    const coreTop=block.core ? block.core.top-axis : top,coreBottom=block.core ? block.core.bottom-axis : bottom
+    const coreTop=block.core ? geometry.coreTop : top
     const first=margin-top
-    const music=Boolean(block.core)
+    const music=geometry.music
     const localGap=options.vertical ? gap : block.coreGapBefore ?? gap*(previous?.scale ?? 1)
-    let next=previous ? Math.max(first,baseline+previous.bottom-coreTop+(previous.music && music ? localGap : headerGap))+(block.gapBefore ?? 0) : first
-    let bottomInk: ScorePageGeometry['ink']|undefined
-    if(options.directional && (directional || block.resolvedInk)) {
-      const topInk=normalize(directional?.topInk ?? block.ink ?? [], axis, options.immutableBlocks)
-      bottomInk=directional?.bottomInk===directional?.topInk ? topInk : normalize(directional?.bottomInk ?? block.ink ?? [], axis, options.immutableBlocks)
-      if(previous?.bottomInk && previous.coordinateSpace === directional?.coordinateSpace) {
-        const pair=collision(previous.bottomInk, topInk, options.immutableBlocks)
-        next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
-      }
+    let next=previous ? Math.max(first,baseline+previousBottom-coreTop+(previous.music && music ? localGap : headerGap))+(block.gapBefore ?? 0) : first
+    if(previous?.bottomInk && geometry.topInk && previous.coordinateSpace === geometry.coordinateSpace) {
+      const pair=collision(previous.bottomInk, geometry.topInk, options.immutableBlocks)
+      next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
     }
-    let additional: Prior['additional']
-    if(extra) {
-      const topInk=normalize(extra.topInk, extraAxis, options.immutableBlocks)
-      additional={coordinateSpace:extra.coordinateSpace,bottomInk:extra.bottomInk===extra.topInk ? topInk : normalize(extra.bottomInk, extraAxis, options.immutableBlocks)}
-      if(previous?.additional && previous.additional.coordinateSpace===extra.coordinateSpace) {
-        const pair=collision(previous.additional.bottomInk, topInk, options.immutableBlocks)
-        next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
-      }
+    if(previousAdditional && additional && previousAdditional.coordinateSpace === additional.coordinateSpace) {
+      const pair=collision(previousAdditional.bottomInk!, additional.topInk!, options.immutableBlocks)
+      next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
     }
     if(previous && next+bottom>pageHeight-margin+1e-6){page++;baseline=first}else baseline=next
     if(options.pageCeiling!==undefined && page>options.pageCeiling)return page
-    previous={bottom:coreBottom,music,scale:block.coreGapScale ?? 1,bottomInk,coordinateSpace:directional?.coordinateSpace,additional}
+    previous=geometry
+    previousBottom=block.core ? geometry.coreBottom : bottom
+    previousAdditional=additional
   }
   return sources.length ? page : 0
 }
@@ -145,6 +165,11 @@ export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageL
   const header = sources.length - rows
   if (header > 1) return true
   const one = { ...options, gap: options.vertical?.minimum ?? options.gap, pageCeiling: 1 }
+  const stable = options.immutableBlocks ? sources.map(source => {
+    if (typeof source !== 'function') return source
+    let block: ScorePageBlock | undefined
+    return () => block ??= source()
+  }) : sources
   // A balanced cut is more likely to fit both pages. Still visit every
   // legal cut, including a possible header-only first page.
   for (let offset = 0; offset < rows; offset++) {
@@ -155,8 +180,8 @@ export function scoreTwoPageTurnCanWin(sources: Parameters<typeof scoreCorePageL
     // Ink contours are resolved in the exact paginator and cannot be priced
     // by this geometry-only cut bound.
     const cut = header + i
-    if (scoreCorePageLowerBound(sources.slice(0, cut), one) <= 1 &&
-      scoreCorePageLowerBound(sources.slice(cut), one) <= 1) return true
+    if (scoreCorePageLowerBound(stable.slice(0, cut), one) <= 1 &&
+      scoreCorePageLowerBound(stable.slice(cut), one) <= 1) return true
   }
   return false
 }

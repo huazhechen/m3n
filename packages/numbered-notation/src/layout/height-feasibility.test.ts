@@ -195,6 +195,9 @@ it('combines independent physical and unpositioned proofs without crossing their
     for (const pageHeight of [170, 240, 400]) {
       const options = { pageHeight, margin: 10, gap: 15, headerGap: 10, directional: true }
       const combined = scoreCorePageLowerBound(primary, { ...options, additionalBounds: additional })
+      expect(scoreCorePageLowerBound(primary, { ...options, additionalBounds: additional, immutableBlocks: true })).toBe(combined)
+      expect(scoreCorePageLowerBound(primary, { ...options, directional: false, immutableBlocks: true }))
+        .toBe(scoreCorePageLowerBound(primary, { ...options, directional: false }))
       const physical = scoreCorePageLowerBound(primary, options)
       const semantic = scoreCorePageLowerBound(additional, options)
       const exact = prepareScorePagination(actual)(options).heights.length
@@ -205,6 +208,27 @@ it('combines independent physical and unpositioned proofs without crossing their
     }
   }
   expect(strengthened).toBeGreaterThan(0)
+})
+
+it('reads current geometry when an immutable proof cache is bypassed', () => {
+  const ink = { left: 0, right: 100, top: 0, bottom: 20 }
+  const block = { height: 20, core: { top: 0, bottom: 20 }, ink: [ink], resolvedInk: true }
+  const options = { pageHeight: 100, margin: 0, gap: 12, headerGap: 8, directional: true }
+  expect(scoreCorePageLowerBound([block, block], { ...options, immutableBlocks: true })).toBe(1)
+  ink.bottom = 120
+  expect(scoreCorePageLowerBound([block, block], options)).toBe(Infinity)
+})
+
+it('resolves each immutable row at most once while checking two-page cuts', () => {
+  const calls = new Array<number>(12).fill(0)
+  const sources = calls.map((_, index) => () => {
+    calls[index]++
+    return { height: 10, core: { top: 0, bottom: 10 }, ink: [{ left: 0, right: 100, top: 0, bottom: 10 }] }
+  })
+  const options = { pageHeight: 70, margin: 0, gap: 12, headerGap: 8, immutableBlocks: true }
+  expect(scoreTwoPageTurnCanWin(sources, options, sources.length, () => 0, 0, 10)).toBe(false)
+  expect(calls.filter(Boolean).length).toBeGreaterThan(1)
+  expect(Math.max(...calls)).toBe(1)
 })
 
 it('keeps captured geometry bounds independent of reading mode', () => {
