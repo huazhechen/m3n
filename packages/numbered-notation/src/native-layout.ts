@@ -411,12 +411,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   if(!header){header=nativeHeaderGeometry(headerDocument, options.width, margin, measurer, nativeHeaderGap(), options, headerPreparation, preparation.commonHeader);headerPreparation.set(headerKey,header)}
   recordPart('headerGeometryMs', headerStarted)
   const headerHeight = header.height
-  const headerAtGap = (gap: number) => nativeHeaderGeometry(headerDocument, options.width, margin, measurer,
-    nativeHeaderGap(gap), options, headerPreparation, preparation.commonHeader, measurement)
+  const headerAtGap = (gap: number, numeric = false) => nativeHeaderGeometry(headerDocument, options.width, margin, measurer,
+    nativeHeaderGap(gap), options, headerPreparation, preparation.commonHeader, numeric)
   let resolvedHeaderGap: number | undefined
   let resolvedHeader: ReturnType<typeof nativeHeaderGeometry>
   const resolvedHeaderAt = (gap: number) => {
-    if (resolvedHeaderGap !== gap) { resolvedHeader = headerAtGap(gap); resolvedHeaderGap = gap }
+    if (resolvedHeaderGap !== gap) { resolvedHeader = headerAtGap(gap, measurement); resolvedHeaderGap = gap }
     return resolvedHeader
   }
   record('projectionMs')
@@ -749,15 +749,16 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   const finishLayout = (blocks:ScorePageBlock[], measuredSystems:NativeSystem[], pageCeiling?:number,
     sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[], visualBudget?: number):NativeLayout => {
-    const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
-      measures: system.measures.map(measure => ({ ...measure })) })) : measuredSystems
-    const layout: NativeLayout = { document, headerDocument, projection, systems:resultSystems, pages: [], relations, options, measurer, headerHeight, margin,
-      pagination: prepareScorePagination(sources ?? blocks, { immutableBlocks: true }), verticalBlocks: blocks, headerAtGap, headerBlocks: header.blocks }
+    const paginate = prepareScorePagination(sources ?? blocks, { immutableBlocks: true })
     const vertical = options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap)
     const gap = options.coreGap ?? vertical!.minimum
     const pageFitStarted = timings ? performance.now() : 0
-    const pagination = layout.pagination({ pageHeight: options.paged ? Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) : Infinity,
+    const pagination = paginate({ pageHeight: options.paged ? Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) : Infinity,
       margin, gap, vertical, pageCeiling, visualBudget, headerGap: nativeHeaderGap(), headerGapRatio: 2 / 3, maxGap: options.coreGap ?? (options.paged ? vertical!.maximum : gap) })
+    const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
+      measures: system.measures.map(measure => ({ ...measure })) })) : measuredSystems
+    const layout: NativeLayout = { document, headerDocument, projection, systems:resultSystems, pages: [], relations, options, measurer, headerHeight, margin,
+      pagination: paginate, verticalBlocks: blocks, headerAtGap, headerBlocks: header.blocks }
     // Internal numeric trials need only page membership. The public entry point
     // fits the winner's vertical spacing and publishes coordinates exactly once.
     layout.verticalCost = pagination.verticalCost ?? 0

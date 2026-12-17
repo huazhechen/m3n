@@ -5,7 +5,7 @@ import { nativeMusicAxis } from './native-axis.js'
 import { numberedHeaderContent } from './header-content.js'
 import { nativeHeaderGap, nativeStyle } from './native-style.js'
 import { NativeSymbols, attrs, n } from './native-symbols.js'
-import { nativeSvgInk, nativeSvgPieces, translateNativeInk, unionNativeInk } from './native-ink.js'
+import { nativeSvgInk, nativeSvgPieces, prepareNativeSvgTextInk, translateNativeInk, unionNativeInk } from './native-ink.js'
 import { measureNativeControl, measureNativeTempo } from './native-controls.js'
 import { nativeDisplayPitch } from './native-model.js'
 import { numberedPitchRange } from './pitch-range.js'
@@ -73,7 +73,7 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
     creditBounds.push({ left: ink.left, right: ink.right, top: y + ink.top, bottom: y + ink.bottom })
     creditBottom = y + ink.bottom
     creditPieces.push(...shifted(painted, y))
-    return `<g transform="translate(0 ${n(y)})">${raw}</g>`
+    return numeric ? '' : `<g transform="translate(0 ${n(y)})">${raw}</g>`
   }).join('')
   const creditsHeight = creditBottom
   const signatures = common('signatures', () => {
@@ -118,7 +118,7 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
     })
     const { rangeSvg, rangeInk, rangeX, wrap, signatureBottom, painted } = preparedRange
     const rangeY = wrap ? signatureBottom + h - rangeInk.top : 0
-    signaturePieces.push(`<g data-m3n-role="pitch-range" transform="translate(${n(rangeX)} ${n(rangeY)})">${rangeSvg}</g>`)
+    if (!numeric) signaturePieces.push(`<g data-m3n-role="pitch-range" transform="translate(${n(rangeX)} ${n(rangeY)})">${rangeSvg}</g>`)
     signaturePainted.push(...painted.map(box => translateNativeInk(box, Number(n(rangeX)), Number(n(rangeY)))))
   }
   const signatureSvg = signaturePieces.join('')
@@ -129,8 +129,16 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   const titleBottom = margin + titleHeight
   const sideTop = titleBottom + (titleHeight ? (4 * h) : 0)
   const subtitleTop = titleBottom + (titleHeight ? (2 * h) : 0)
-  const subtitleSvg = subtitleRows.map(row => painter.text(row.text, width / 2, subtitleTop + row.baseline, nativeStyle.subtitle, SCORE_TEXT_FONT, { 'text-anchor': 'middle', 'data-m3n-role': 'subtitle' })).join('')
-  const subtitlePieces = pieces(subtitleSvg)
+  const subtitleSvg = numeric ? '' : subtitleRows.map(row => painter.text(row.text, width / 2, subtitleTop + row.baseline,
+    nativeStyle.subtitle, SCORE_TEXT_FONT, { 'text-anchor': 'middle', 'data-m3n-role': 'subtitle' })).join('')
+  const subtitlePieces = numeric ? subtitleRows.map(row => {
+    const { left, right, baseline, height } = once(`subtitle-ink:${row.text}`, () => prepareNativeSvgTextInk(
+      painter.text(row.text, width / 2, 0, nativeStyle.subtitle, SCORE_TEXT_FONT, { 'text-anchor': 'middle' }), measurer))
+    // Round the new text origin before applying the font's vertical offsets.
+    const origin = n(subtitleTop + row.baseline)
+    const top = (origin === 0 ? 0 : origin) - baseline
+    return { left, right, top, bottom: top + height }
+  }) : pieces(subtitleSvg)
   const centerBounds = subtitlePieces.filter(ink => ink.right > ink.left && ink.bottom > ink.top).map(ink => ({ ...ink, top: ink.top - sideTop, bottom: ink.bottom - sideTop }))
   const signatureBounds = signaturePainted.map(ink => ({
     ...ink, top: ink.top - signatureInk.top, bottom: ink.bottom - signatureInk.top,
@@ -179,10 +187,10 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
     orderRows.push({ top, height, items }); orderBottom = top + height
   }
   const orderHeight = orderBottom - (sideTop + sidesHeight)
-  let svg = titleSvg + subtitleSvg
+  let svg = numeric ? '' : titleSvg + subtitleSvg
     + `<g transform="translate(0 ${n(creditsTop)})">${creditSvg}</g>`
     + `<g transform="translate(0 ${n(signaturesTop - signatureInk.top)})">${signatureSvg}</g>`
-  const blocks = [{height:sideTop+sidesHeight-margin,svg:`<g transform="translate(0 ${n(-margin)})">${svg}</g>`,
+  const blocks = [{height:sideTop+sidesHeight-margin,svg:numeric ? '' : `<g transform="translate(0 ${n(-margin)})">${svg}</g>`,
     ink: shifted([...titleInk, ...subtitlePieces,
       ...shifted(creditPieces, creditsTop), ...shifted(signaturePainted, signaturesTop - signatureInk.top)], -margin) }]
   let orderIndex = 0

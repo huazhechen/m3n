@@ -86,6 +86,30 @@ function fragmentNodes(svg: string) {
  * primitives fail visibly rather than silently reserving a nominal font height.
  * Stroke expansion is conservative at corners (native paths use round joins).
  */
+function nativeTextBounds(node: TNode, measurer: TextMeasurer) {
+  const a = node.attributes
+  const text = decode(node.children.filter(child => typeof child === 'string').join(''))
+  const family = a['font-family'] ?? SCORE_TEXT_FONT
+  const metrics = measurer.measureText(text, {
+    fontSize: Number(a['font-size'] ?? nativeStyle.text), fontFamily: family,
+    fontWeight: Number(a['font-weight'] ?? (family === SCORE_TEXT_FONT ? SCORE_TEXT_WEIGHT : scoreLayoutConfig.fonts.regularWeight)),
+    fontStyle: a['font-style'] === 'italic' ? 'italic' : 'normal',
+  })
+  const advance = metrics.advance ?? metrics.w
+  const anchor = a['text-anchor'] === 'middle' ? advance / 2 : a['text-anchor'] === 'end' ? advance : 0
+  const x = Number(a.x ?? 0) - anchor
+  return { left: x + (metrics.inkLeft ?? 0), right: x + (metrics.inkRight ?? metrics.w),
+    baseline: metrics.baseline, height: metrics.inkBottom ?? metrics.h }
+}
+
+/** For a single plain text primitive whose baseline varies across probes. */
+export function prepareNativeSvgTextInk(svg: string, measurer: TextMeasurer) {
+  const node = fragmentNodes(svg)[0]
+  if (!node || typeof node === 'string' || node.tagName !== 'text' || node.attributes.transform || node.attributes.stroke)
+    throw new Error('Expected an untransformed text primitive without a stroke')
+  return nativeTextBounds(node, measurer)
+}
+
 export function nativeSvgPieces(svg: string, measurer: TextMeasurer): NativeInk[] {
   const visit = (node: TNode | string): NativeInk[] => {
     if (typeof node === 'string') return []
@@ -94,11 +118,9 @@ export function nativeSvgPieces(svg: string, measurer: TextMeasurer): NativeInk[
     if (node.tagName === 'g') {
       children = node.children.flatMap(visit)
     } else if (node.tagName === 'text') {
-      const text = decode(node.children.filter(c => typeof c === 'string').join(''))
-      const family = a['font-family'] ?? SCORE_TEXT_FONT
-      const m = measurer.measureText(text, { fontSize: num('font-size', nativeStyle.text), fontFamily: family, fontWeight: num('font-weight', family === SCORE_TEXT_FONT ? SCORE_TEXT_WEIGHT : scoreLayoutConfig.fonts.regularWeight), fontStyle: a['font-style'] === 'italic' ? 'italic' : 'normal' })
-      const advance = m.advance ?? m.w, anchor = a['text-anchor'] === 'middle' ? advance / 2 : a['text-anchor'] === 'end' ? advance : 0
-      b = { left: num('x') - anchor + (m.inkLeft ?? 0), right: num('x') - anchor + (m.inkRight ?? m.w), top: num('y') - m.baseline, bottom: num('y') - m.baseline + (m.inkBottom ?? m.h) }
+      const { left, right, baseline, height } = nativeTextBounds(node, measurer)
+      const top = num('y') - baseline
+      b = { left, right, top, bottom: top + height }
     } else if (node.tagName === 'path') b = nativePathInk(a.d!)
     else if (node.tagName === 'rect') b = { left: num('x'), right: num('x') + num('width'), top: num('y'), bottom: num('y') + num('height') }
     else if (node.tagName === 'circle' || node.tagName === 'ellipse') {
