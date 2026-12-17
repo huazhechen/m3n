@@ -149,6 +149,25 @@ it('leaves visual clearance pricing to resolved pagination', () => {
   expect(proof.fits(ends, 1, Infinity)).toBe(true)
 })
 
+it('preserves every affordable neighbor when prefix width variation rejects branches', () => {
+  const graph = Array.from({ length: 16 }, (_, start) =>
+    Array.from({ length: Math.min(5, 16 - start) }, (_, i) => ({ end: start + i + 1, density: .15 * (i + 1) })))
+  const plans = planScoreTierCandidates(graph, .5)
+  const page = { gap: 2, available: 1000, row: () => ({ height: 10, core: { top: 0, bottom: 10 },
+    ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] }) }
+  const all = singlePageNeighbors(graph, plans, page)
+  for (let sample = 0; sample < 30; sample++) {
+    const search = prepareScoreRowSearch(graph.length, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+      (start, end) => ({ gap: 30 / (end - start), gaps: [30 / (end - start)], density: .15 * (end - start),
+        available: 100, comfortWidth: 20 + (start * 17 + end * 31 + sample * 13) % 180 }))
+    const maximum = .15 + sample / 30
+    const budget = withScoreWidthCandidatePolicy({ widthBound: { width: 540, quality: 1 / (1 + maximum) } },
+      () => search.neighborBudget(540))!
+    const expected = all.filter(plan => budget.accepts(plan))
+    expect(singlePageNeighbors(graph, plans, { ...page, budget })).toEqual(expected)
+  }
+})
+
 it('keeps every affordable row count including exact page-edge fits', () => {
   const graph = Array.from({ length: 12 }, (_, start) =>
     Array.from({ length: Math.min(4, 12 - start) }, (_, i) => ({ end: start + i + 1, density: .2 * (i + 1) })))
