@@ -38,7 +38,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 744, height: 1133 }, deviceScaleFactor: 2 })
   await page.setContent('<!doctype html><body><main></main></body>')
   await page.addScriptTag({ path: join(directory, 'bundle/bundle.js') })
-  const deadline = 600
+  const deadline = 450
   let missed = 0
   for (const paged of [true, false]) for (const notationMode of ['movable', 'staff', 'fixed']) for (const compactLayout of [false, true]) {
     const times = []
