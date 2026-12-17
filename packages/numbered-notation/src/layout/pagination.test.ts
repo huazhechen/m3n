@@ -43,6 +43,20 @@ it('keeps compiled collision constraints identical to the complete sweep', () =>
         expect(compiled).toEqual(complete);
     }
 });
+it('preserves minimum-gap dominance through unequal lyric stretching', () => {
+    const blocks: ScorePageBlock[] = Array.from({ length: 12 }, (_, i) => ({
+        height: 37, core: { top: 0, bottom: 10 }, lyricLayers: i % 3 === 0 ? 8 : i % 3,
+        ink: [{ left: 0, right: 100, top: -9, bottom: 28 }], resolvedInk: true,
+        gapBefore: i % 4 === 0 ? 3 : 0,
+    }));
+    const vertical = scoreVerticalSpacing();
+    const complete = prepareScorePagination(blocks);
+    const compiled = prepareScorePagination(blocks, { immutableBlocks: true });
+    for (const pageHeight of [190, 340, 420, 560, 1000]) {
+        const settings = { pageHeight, margin: 10, gap: vertical.minimum, vertical };
+        expect(compiled(settings)).toEqual(complete(settings));
+    }
+});
 describe('native measured-block pagination', () => {
     it('keeps the header and all pages at natural gaps, leaving unused space below', () => {
         const result = paginateScoreBlocks([{ height: 60 }, { height: 100 }, { height: 100 }, { height: 200 }], options);

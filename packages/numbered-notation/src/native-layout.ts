@@ -304,6 +304,8 @@ const measuredProjectionPlans = new WeakMap<NativeProjection, {
   relations: NativeRelation[]
   incomingArcs: Map<NativeGlyph, NativeRelation[]>
   measures: Map<string, NativeMeasure>
+  maximumLyricLayers: number
+  independentRelations: boolean
 }>()
 
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation, measurement = false,
@@ -440,8 +442,24 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     if(incoming)incoming.push(relation);else incomingArcs.set(relation.last,[relation])
   }
   const originalMeasures = projectionPlan?.measures ?? new Map(projection.measures.map(measure => [measure.id, measure]))
+  const maxLyricLayers = projectionPlan?.maximumLyricLayers
+    ?? projection.glyphs.reduce((max, glyph) => Math.max(max, glyph.lyrics.size), 0)
+  const independentRelations = projectionPlan?.independentRelations
+    ?? relations.every(relation => relation.kind === 'slur' || relation.kind === 'tie' || relation.kind === 'inst')
   if (measuredProjection && !projectionPlan)
-    measuredProjectionPlans.set(measuredProjection, { relations, incomingArcs, measures: originalMeasures })
+    measuredProjectionPlans.set(measuredProjection, { relations, incomingArcs, measures: originalMeasures,
+      maximumLyricLayers: maxLyricLayers, independentRelations })
+  const spacingFor = (measures: NativeMeasure[]) => {
+    const key = measures.every(measure => !measure.continuation && measure.lastFragment)
+      ? `${horizontalKey}:${measures.map(measure => measure.id).join(':')}` : undefined
+    if (key === undefined) return nativeHorizontalSpacing(measures, options)
+    let spacing = preparation.spacings.get(key)
+    if (!spacing) {
+      spacing = nativeHorizontalSpacing(measures, options)
+      preparation.spacings.set(key, spacing)
+    }
+    return spacing
+  }
   const arcLeadingCache=preparation.arcLeading
   const arcLeading = (measures: NativeMeasure[]) => {
     const key=measures.length && measures.every(measure=>!measure.continuation && measure.lastFragment)
@@ -480,7 +498,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
           minimumStart: first.minimumStart!, minimumEnd: last.minimumEnd!, minimum: last.minimumEnd! - first.minimumStart! }
       })
       const start = end; end += measures.length; ends.push(end)
-      const density = nativeHorizontalSpacing(measures, options).minimumWidth / Math.max(1, available - arcLeading(measures))
+      const density = spacingFor(measures).minimumWidth / Math.max(1, available - arcLeading(measures))
       candidates[start] = [{ end, density }]
       return { measures, density }
     })
@@ -536,7 +554,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     let expand: NativeGapTrial['expand']
     let proof: ReturnType<typeof singlePageProof> | undefined
     if (options.paged && options.lineDensityTarget !== undefined && supplied.neighboringRows !== false) {
-      const lyrics = projection.glyphs.some(glyph => glyph.lyrics.size)
+      const lyrics = maxLyricLayers > 0
       const page = {
         available: original.singlePageHeight!, headerRows: original.headerRows, minimumCore,
         instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
@@ -621,15 +639,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return startsNativeSection(current.measures[0]!, previous.measures.at(-1))
   }
   const systemOf = new Map<NativeGlyph, number>()
-  const spacingFor=(measures:NativeMeasure[])=>{
-    const key=measures.every(m=>!m.continuation && m.lastFragment) ? `${horizontalKey}:${measures.map(m=>m.id).join(':')}` : undefined
-    if(key!==undefined) {
-      let spacing=preparation.spacings.get(key)
-      if(!spacing){spacing=nativeHorizontalSpacing(measures,options);preparation.spacings.set(key,spacing)}
-      return spacing
-    }
-    return nativeHorizontalSpacing(measures,options)
-  }
   const rowFor = (system: NativeSystem): ScoreSpacingRow => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
     gaps: system.rhythmicGaps ?? [], visualDensityCost: system.visualDensityCost, width: system.targetWidth!, available: system.availableWidth! })
   const selectEnding = (measures: NativeMeasure[], full: ScoreSpacingRow, comfortWidth: number | undefined,
@@ -760,7 +769,6 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   // All proposals share canonical fragment geometry. Keep each proof and
   // its optional stopping ceiling local to one partition.
-  const maxLyricLayers = projection.glyphs.reduce((max, glyph) => Math.max(max, glyph.lyrics.size), 0)
   // Full-width proof rows belong to this canonical fragment sequence.
   // Check the numeric interval before slicing measures or deriving arc insets.
   const intervals = new Map<number, ScorePageBlock>()
@@ -911,7 +919,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const measures = plannedFragments.slice(start, end)
       const spacing = rhythmicGapFor(measures)
       const width = Math.max(1, available - arcLeading(measures))
-      const minimum = nativeHorizontalSpacing(measures, options).minimumWidth
+      const minimum = spacingFor(measures).minimumWidth
       let probe: number | undefined
       let measured = false
       return { comfortWidth: spacing.comfortWidth, gap: spacing.gap, visualDensityCost: spacing.visualDensityCost,
@@ -948,7 +956,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // The final render always owns and positions a fresh projection.
   const independent = measurement && rowCache?.unifiedSpacing ? rowCache.independent ??= new Map<string, ScorePageBlock>() : undefined
   const keys = independent && systems.map(system => nativeRowIdentity(system.measures) + '@' + system.targetWidth)
-  const localRows = keys && relations.every(r => r.kind === 'slur' || r.kind === 'tie' || r.kind === 'inst')
+  const localRows = keys && independentRelations
   const independentBlocks = keys?.map(key => independent!.get(key))
   if (independentBlocks && rowCache?.headers) {
     const known = independentBlocks

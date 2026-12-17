@@ -234,8 +234,10 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         }
       }
       // Core constraints alone bound every baseline difference from below.
-      // An ink envelope that stays below that bound throughout the gap
-      // interval can never affect any page or any later feasibility probe.
+      // Between music rows the core distance includes the same local gap
+      // used by that pair's ink clearance, at twice the collision gap rate.
+      // Every intervening core gap is also nondecreasing, so an envelope
+      // dominated at minimum spacing stays dominated throughout the fit.
       // Retain dynamic headers and evaluate their exact geometry each time.
       if (policy.immutableBlocks && sources.length >= 8 && blocks.every(block => !block.core || !block.atRowGap)) {
         constraints = normalized.map((item, index) => {
@@ -247,7 +249,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
             if (staticCore) {
               distance += prior.core.bottom - next.core.top + rowGap(vertical.minimum, prior.block)
                 + (j + 1 === index ? 0 : next.block.gapBefore ?? 0)
-              const upper = prior.lower - item.top + Math.max(rowGap(vertical.maximum, prior.block)
+              const upper = prior.lower - item.top + Math.max(vertical.minimum
                 * scoreLayoutConfig.page.collisionGapRatio, prior.edgeGap, item.edgeGap)
               const tolerance = 1e-6 + 1024 * Number.EPSILON * sources.length
                 * Math.max(1, Math.abs(distance), Math.abs(upper), Math.abs(pageHeight))
