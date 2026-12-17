@@ -41,6 +41,7 @@ export function pageFrontierPlans(graph: readonly (readonly ScoreLineCandidate[]
       const extent = last ? last.bottom - last.core.top : lower.extent(start, end) + gap
       least[start] = Math.min(least[start]!, 1 + least[end]!)
       for (let k = least[end]! + 1; k <= maxRows; k++) {
+        if (!Number.isFinite(next[k - 1]!) || !Number.isFinite(heights[end]![k - 1]!)) continue
         costs[k] = Math.min(costs[k]!, next[k - 1]! + loss - allowance)
         height[k] = Math.min(height[k]!, heights[end]![k - 1]! + extent)
       }
