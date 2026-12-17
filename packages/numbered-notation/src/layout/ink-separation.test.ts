@@ -148,3 +148,38 @@ it('preserves exact collision constraints when real rules dominate interior ink'
   const interior = Array.from({ length: 40 }, (_, index) => ({ left: index, right: index + 1, top: 2, bottom: 8 }))
   expect(scoreInkChannel([...fullRule, ...interior], fullRule, 'bottom')).toEqual(fullRule)
 })
+
+
+it('shares extended visual ink across both directions and multiple neighbors with exact piecewise costs', () => {
+  const expected = (upper: NativeInk[], lower: NativeInk[], distance: number) => {
+    const extend = (pieces: NativeInk[]) => {
+      const left = Math.min(...pieces.map(piece => piece.left)), right = Math.max(...pieces.map(piece => piece.right))
+      return pieces.map(piece => ({ ...piece, left: Math.max(left, piece.left - 12), right: Math.min(right, piece.right + 12) }))
+    }
+    const above = extend(upper), below = extend(lower)
+    const edges = [...new Set([...above, ...below].flatMap(piece => [piece.left, piece.right]))].sort((a, b) => a - b)
+    let span = 0, loss = 0
+    for (let i = 1; i < edges.length; i++) {
+      const left = edges[i - 1]!, right = edges[i]!, midpoint = (left + right) / 2
+      const first = above.filter(piece => piece.left < midpoint && piece.right > midpoint)
+      const second = below.filter(piece => piece.left < midpoint && piece.right > midpoint)
+      if (!first.length || !second.length) continue
+      const gap = Math.max(0, distance - Math.max(...first.map(piece => piece.bottom)) + Math.min(...second.map(piece => piece.top)))
+      span += right - left
+      loss += (right - left) * Math.max(0, 24 - gap) ** 2
+    }
+    return span ? loss / span / 144 : 0
+  }
+  let seed = 871
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  for (let sample = 0; sample < 50; sample++) {
+    const rows = Array.from({ length: 3 }, () => Array.from({ length: 8 }, () => {
+      const left = Math.floor(random() * 120), top = Math.floor(random() * 40) - 20
+      return { left, right: left + 1 + Math.floor(random() * 30), top, bottom: top + 1 + Math.floor(random() * 30) }
+    }))
+    const originals = structuredClone(rows)
+    for (const upper of rows) for (const lower of rows) for (const distance of [12, 24, 36, 60])
+      expect(scoreVisualInkGapCost(upper, lower, distance)).toBeCloseTo(expected(upper, lower, distance), 12)
+    expect(rows).toEqual(originals)
+  }
+})

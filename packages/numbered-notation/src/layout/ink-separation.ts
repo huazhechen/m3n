@@ -150,17 +150,23 @@ function contourSeparation(upper: readonly Run[], lower: readonly Run[]): number
 
 // One row often has many possible neighbours. Extend and sweep each
 // direction once, keeping the exact primitive endpoints for every pairing.
-const visualContours = new WeakMap<readonly ScoreInk[], { top?: Run[]; bottom?: Run[] }>()
+const visualContours = new WeakMap<readonly ScoreInk[], CachedContours & { expanded?: ScoreInk[] }>()
 function visualContour(pieces: readonly ScoreInk[], top: boolean) {
   let saved = visualContours.get(pieces)
   if (!saved) visualContours.set(pieces, saved = {})
   const key = top ? 'top' : 'bottom'
   if (saved[key]) return saved[key]
-  let left = Infinity, right = -Infinity
-  for (const item of pieces) { left = Math.min(left, item.left); right = Math.max(right, item.right) }
-  const extended = pieces.map(item => ({ ...item, left: Math.max(left, item.left - 12), right: Math.min(right, item.right + 12) }))
-    .sort((a, b) => a.left - b.left)
-  return contour(extended, saved, top)
+  let extended = saved.expanded
+  if (!extended) {
+    let left = Infinity, right = -Infinity
+    for (const item of pieces) { left = Math.min(left, item.left); right = Math.max(right, item.right) }
+    extended = pieces.map(item => ({ ...item, left: Math.max(left, item.left - 12), right: Math.min(right, item.right + 12) }))
+      .sort((a, b) => a.left - b.left)
+    saved.expanded = extended
+  }
+  const result = contour(extended, saved, top)
+  if (saved.top && saved.bottom) saved.expanded = undefined
+  return result
 }
 
 const visualPairs = new WeakMap<readonly ScoreInk[], WeakMap<readonly ScoreInk[], { parts: number[]; span: number; distance?: number; value?: number }>>()
