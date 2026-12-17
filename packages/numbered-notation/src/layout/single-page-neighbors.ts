@@ -527,7 +527,7 @@ export function visitScoreNeighbors(graph: Graph, plans: number[][], page: Singl
   width: number, font: number, maximum: () => number,
   offer: (ends: number[], cost: ReturnType<typeof search.horizontal>) => void,
   coarse = proof) {
-  const budget = search.neighborBudget(width, maximum())
+  const budget = search.neighborBudget(width, maximum)
   singlePageNeighbors(graph, plans, { ...page, budget,
     offer(path, cost = search.horizontal(path)) {
       const total = cost.spacingCost + cost.overflowCost + font

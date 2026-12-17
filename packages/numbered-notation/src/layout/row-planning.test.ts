@@ -144,6 +144,18 @@ it('adds a physical optimum for the same count and caches exact full-width score
   expect(calls).toBe(4)
 })
 
+it('tightens the shared neighbor budget when a better incumbent arrives', () => {
+  let limit = 10
+  const search = prepareScoreRowSearch(2, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    () => ({ gap: 18, gaps: [18], density: .5 }))
+  const budget = search.neighborBudget(540, () => limit)!
+  expect(budget.accepts([1, 2])).toBe(true)
+  const initial = budget.maximum
+  limit = -0.1
+  expect(budget.maximum).toBeLessThan(initial)
+  expect(budget.accepts([1, 2])).toBe(false)
+})
+
 it('retains original proposals before adding distinct alternatives for increasingly severe rows', () => {
   // Every path uses two rows. The density winner is supplied by the adapter.
   // Discomfort pairs (0, 8), (3, 6), (5, 5) minimize powers 1, 2 and 4.
@@ -268,6 +280,32 @@ it('combines both sides of a shared break before a more difficult turn', () => {
   expect(plans).toEqual(expect.arrayContaining([[2, 4], [1, 2, 4], [2, 3, 4], [1, 2, 3, 4]]))
   expect(new Set(plans.map(plan => plan.join())).size).toBe(4)
   expect(planScoreRowCandidates(graph, .7, true, undefined, undefined, measures, 2)).toEqual([[2, 4]])
+})
+
+it('keeps splice order and deduplication across multi-digit break endpoints', () => {
+  const graph = Array.from({ length: 14 }, (_, start) =>
+    Array.from({ length: Math.min(4, 14 - start) }, (_, index) => ({
+      end: start + index + 1, density: (index + 1) / 4,
+    })))
+  const measures = graph.map((_, index) => ({ source: {}, lastFragment: true,
+    pageTurn: { before: index % 3 === 2 ? .25 : 0 } }))
+  const cost = (start: number, row: ScoreLineCandidate) => (start * 3 + row.end * 7) % 11 / 11
+  const seeds = planScoreRowCandidates(graph, .7, true, undefined, cost)
+  const expected = [...seeds]
+  const seen = new Set(seeds.map(plan => plan.join(',')))
+  const groups = new Map<number, number[][]>()
+  for (const plan of seeds) groups.set(plan.length, [...(groups.get(plan.length) ?? []), plan])
+  for (const [count, shorter] of groups) for (const short of shorter)
+    for (const long of groups.get(count + 2) ?? []) for (let index = 0; index < count - 1; index++) {
+      const cut = short[index]!
+      if (long[index + 1] !== cut || !cut || measures[cut]!.pageTurn.before >= (measures[cut + 1]?.pageTurn.before ?? 0)) continue
+      for (const plan of [long.slice(0, index + 1).concat(short.slice(index)), short.slice(0, index).concat(long.slice(index + 1))]) {
+        const key = plan.join(',')
+        if (!seen.has(key)) { seen.add(key); expected.push(plan) }
+      }
+    }
+  expect(expected.length).toBeGreaterThan(seeds.length)
+  expect(planScoreRowCandidates(graph, .7, true, undefined, cost, measures)).toEqual(expected)
 })
 
 it('splices a secondary rhythmic prefix at a turn even when all direct paths split the suffix', () => {

@@ -75,16 +75,23 @@ export function planScoreRowCandidates(candidates: Graph, densityTarget: number,
       group.push(plan)
       groups.set(plan.length, group)
     }
+    const encoded = new Map(plans.map(plan => {
+      const key = plan.join(',')
+      const offsets = [0]
+      for (const end of plan) offsets.push(offsets.at(-1)! + String(end).length + 1)
+      return [plan, { key, offsets }] as const
+    }))
     for (const [count, shorter] of groups) {
       const longer = groups.get(count + 2)
       if (!longer || count + 1 > maximumRows) continue
       for (const short of shorter) for (const long of longer) for (let i = 0; i < count - 1; i++) {
         const cut = short[i]!
         if (long[i + 1] !== cut || !rises.has(cut)) continue
-        for (const plan of [long.slice(0, i + 1).concat(short.slice(i)), short.slice(0, i).concat(long.slice(i + 1))]) {
-          const key = plan.join(',')
-          if (!seen.has(key)) { seen.add(key); plans.push(plan) }
-        }
+        const a = encoded.get(short)!, b = encoded.get(long)!
+        const first = b.key.slice(0, b.offsets[i + 1]) + a.key.slice(a.offsets[i])
+        const second = a.key.slice(0, a.offsets[i]) + b.key.slice(b.offsets[i + 1])
+        if (!seen.has(first)) { seen.add(first); plans.push(long.slice(0, i + 1).concat(short.slice(i))) }
+        if (!seen.has(second)) { seen.add(second); plans.push(short.slice(0, i).concat(long.slice(i + 1))) }
       }
     }
   }
@@ -298,23 +305,27 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     },
     // All paper and vertical costs are nonnegative. Reject unaffordable
     // horizontal plans before allocating a closure and partition for each.
-    neighborBudget(width: number, limit = Infinity) {
+    neighborBudget(width: number, limit: number | (() => number) = Infinity) {
       const bound = scoreWidthPolicyState().widthBound
-      const cost = Math.min(limit + 1, bound && bound.quality > 0 ? 1 / bound.quality : Infinity)
-      if (!Number.isFinite(cost)) return
+      const currentCost = () => Math.min((typeof limit === 'function' ? limit() : limit) + 1,
+        bound && bound.quality > 0 ? 1 / bound.quality : Infinity)
+      if (typeof limit !== 'function' && !Number.isFinite(currentCost())) return
       const font = scoreNumberedFontCost(width)
-      const maximum = cost - 1 - font + 512 * Number.EPSILON * Math.max(1, cost, font)
       return {
-        rowAt, maximum, horizontal: this.horizontal,
+        rowAt, horizontal: this.horizontal,
+        get maximum() {
+          const cost = currentCost()
+          return cost - 1 - font + 512 * Number.EPSILON * Math.max(1, cost, font)
+        },
         cost: (squares: number, expanded: number, overflow: number, count: number) => scoreRowCrowding(squares, count) + expanded / count + overflow,
         // Only add nonnegative terms. Omitting row variation and any
         // undecided suffix gives a lower bound at every prefix.
         affordable(squares: number, expanded: number, overflow: number, count: number) {
-          return this.cost(squares, expanded, overflow, count) <= maximum
+          return this.cost(squares, expanded, overflow, count) <= this.maximum
         },
-        accepts: (ends: number[], vertical = 0) => {
+        accepts(ends: number[], vertical = 0) {
           const { spacingCost, overflowCost } = this.horizontal(ends)
-          return spacingCost + overflowCost + vertical <= maximum
+          return spacingCost + overflowCost + vertical <= this.maximum
         },
       }
     },
