@@ -57,6 +57,7 @@ const staffWidthGeometry = createWidthGeometryCache(() => ({
 }))
 
 const ns = 'http://www.w3.org/2000/svg'
+export type StaffLayoutPlan = { width: number; ends: readonly number[] }
 export type StaffSettings = {
   measurementPlatform?: StaffMeasurementPlatform
   naturalSpacing?: boolean
@@ -70,6 +71,8 @@ export type StaffSettings = {
   minimumNoteGap?: number
   /** An exact row plan measured with complete measures at this width. */
   fixedLineEnds?: readonly number[]
+  /** Replay a selected partition on the width's original fragment graph. */
+  layoutPlan?: StaffLayoutPlan
   /** Hard clearance between visible lyric units, in logical score px. */
   minimumLyricGap?: number
   /** Detached exports have no pointer/reading hit targets. */
@@ -107,7 +110,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     - scoreLayoutConfig.staff.rightGutter - scoreLayoutConfig.staff.contentEdgeInset
   type Layout = {
     systems: StaffSystem[]; pages: StaffPage[]; gutterPublished?: boolean; engraved?: boolean; fittedPages?: StaffPage[]; furniture: XmlNode[]
-    header: ReturnType<typeof staffHeader>; lines: StaffLine[]; spacing: number; minimumSpacing: ScoreMinimumSpacing; paginationError?: Error
+    header: ReturnType<typeof staffHeader>; lines: StaffLine[]; ends: readonly number[]; spacing: number; minimumSpacing: ScoreMinimumSpacing; paginationError?: Error
     quality: ReturnType<typeof staffQuality>
   }
   const layouts = new Map<number, Layout>()
@@ -187,10 +190,13 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       coarseBlocks.set(line, block)
       return block
     }
-    const fixed = settings.fixedLineEnds
-    const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum, fixed ? projected.measures : undefined, { candidatesOnly: true })
+    const replay = settings.layoutPlan
+    if (replay && replay.width !== candidateWidth) throw new Error('排版计划的版宽不匹配。')
+    const fixed = replay?.ends ?? settings.fixedLineEnds
+    const planningGraph = prepareStaffLineGraph(projected, musicWidth, Boolean(score.equalMeasures), measure, spacing, measurements.minimum,
+      settings.fixedLineEnds && !replay ? projected.measures : undefined, { candidatesOnly: true })
     if (fixed && (fixed.at(-1) !== planningGraph.measured.length || !fixed.every((end, index) =>
-      planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && row.density <= 1)))) throw new Error('指定的断行无法覆盖完整内容。')
+      planningGraph.candidates[fixed[index - 1] ?? 0]?.some(row => row.end === end && (replay || row.density <= 1))))) throw new Error('指定的断行无法覆盖完整内容。')
     const members = planningGraph.measured.map(member => member.measure)
     const graphKey = `${settings.naturalSpacing ? 1 : 0}:${minimumNoteGap}:${lyricGap}:` + members.map(member => measurements.memberIdentityFor(member)).join(':')
     let graph = canonicalGraphs.get(graphKey)
@@ -500,7 +506,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (!(error instanceof Error) || !error.message.includes('单个谱行')) throw error
       paginationError = new Error('单个五线谱谱行无法放入A4页面。')
     }
-    const selected: Layout = { systems, pages, paginationError, furniture: [], header: pageHeader, lines: trial.lines, spacing, minimumSpacing: { noteGap: spacing, lyricGap }, quality: staffQuality(availableAt(candidateWidth), trial), engraved: true }
+    const selected: Layout = { systems, pages, paginationError, furniture: [], header: pageHeader, lines: trial.lines, ends: trial.ends,
+      spacing, minimumSpacing: { noteGap: spacing, lyricGap }, quality: staffQuality(availableAt(candidateWidth), trial), engraved: true }
     layouts.set(candidateWidth, selected)
     pendingLayouts.delete(candidateWidth)
     return selected
@@ -590,6 +597,9 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     return [...cache.get(paged)!.markup]
   }
   return Object.assign(render, {
+    detachPlan(): StaffLayoutPlan {
+      return { width, ends: [...layout(width).ends] }
+    },
     /** Continuous geometry without generating or mounting an SVG candidate. */
     continuousHeight(coreGap = settings.coreGap) {
       return outputPages(layout(width), false, width, coreGap)[0]!.height + 2 * margin

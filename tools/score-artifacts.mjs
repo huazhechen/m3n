@@ -24,6 +24,7 @@ export function rendererInputs() {
   inputs.push('tools/fonts/NotoSansCJKsc-Regular.otf', 'tools/scorebook-layout.mjs', 'tools/prepare-score-fonts.py', 'tools/prepare-staff-glyphs.py')
   for (const file of readdirSync(assetPath).filter(file => /^(Barlow|Bravura)/.test(file))) inputs.push(`packages/numbered-notation/src/font-assets/${file}`)
   inputs.push('config/scorebook/editorial-plan.json', 'src/lib/render-score.ts', 'src/lib/score-fonts.ts')
+  inputs.push('src/lib/select-score-layout.ts', 'src/lib/reader-layout-key.ts', 'tools/prepare-reader-layouts.mjs')
   return [...new Set(inputs)].sort()
 }
 
@@ -63,8 +64,15 @@ export function assertFullyStaged(files, cwd = root) {
 
 function stageArtifacts() {
   execFileSync('git', ['add', '--', 'config/score-artifacts.json', fontManifestFile,
+    'config/reader-layouts.json',
     'packages/score-renderer/src/staff/staff-glyphs.json', 'packages/numbered-notation/src/font-assets',
     'packages/numbered-notation/src/display-font-data.ts'], { cwd: root, stdio: 'inherit' })
+}
+
+function readerLayouts(check) {
+  const args = ['--import', 'tsx', 'tools/prepare-reader-layouts.mjs']
+  if (check) args.push('--check')
+  execFileSync(process.execPath, args, { cwd: root, stdio: 'inherit' })
 }
 
 export async function prepareScoreArtifacts({ check = false, staged = false, force = false } = {}) {
@@ -74,6 +82,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   if (check) {
     assert(!stale.length && !deleted.length, `乐谱生成结果过期，请运行 npm run prepare:scores：\n${[...stale, ...deleted].join('\n')}`)
     await validateScoreFonts()
+    readerLayouts(true)
     console.log('Shared fonts match every score.')
     return
   }
@@ -83,6 +92,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
       // Regenerate the record too, even when only an auxiliary asset is stale.
       return prepareScoreArtifacts({ staged, force: true })
     }
+    readerLayouts(false)
     if (staged) stageArtifacts()
     console.log('Score artifacts are current.'); return
   }
@@ -105,6 +115,7 @@ export async function prepareScoreArtifacts({ check = false, staged = false, for
   const output = JSON.stringify({ version: 1, staffGeneration: 'deferred', rendererSha256: preparedFingerprint, fontManifestSha256: hash(read(fontManifestFile)), entries }, null, 2) + '\n'
   writeFileSync(recordPath + '.tmp', output); renameSync(recordPath + '.tmp', recordPath)
   assert.equal(preparedFingerprint, rendererFingerprint(), 'Renderer changed while preparing score artifacts; rerun the command.')
+  readerLayouts(false)
   if (staged) stageArtifacts()
 }
 

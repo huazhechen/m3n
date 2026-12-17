@@ -445,6 +445,8 @@ describe('staff layout contract', () => {
     expect(lines.length).toBeGreaterThan(1)
     expect(lines.flatMap(line => line.measures).every(id => id.includes('-fragment'))).toBe(true)
     expect(lines.every(line => line.minimum <= 316)).toBe(true)
+    const replayed = await prepareStaffScore(score, { width: 320, layoutPlan: JSON.parse(JSON.stringify(render.detachPlan())) })
+    expect(replayed(true).map(page => page.outerHTML)).toEqual(render(true).map(page => page.outerHTML))
     expect(score).toEqual(before)
   })
   it('retains IDs, pitches, lyrics and tuplets while splitting an oversized measure', () => {

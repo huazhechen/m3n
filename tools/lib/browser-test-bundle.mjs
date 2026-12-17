@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { scorebookBrowserEntry } from './scorebook-browser-entry.mjs'
+import { readerLayoutPlugin } from '../reader-layout-plugin.ts'
 
 /** End the bundler process before launching a browser, releasing native caches too. */
 export async function buildBrowserTestBundle(options) {
@@ -40,7 +41,7 @@ if (process.argv[2] === '--worker') {
     const { entry, outDir } = JSON.parse(input)
     const { build } = await import('vite')
     mkdirSync(outDir, { recursive: true })
-    await build({ configFile: false, logLevel: 'error', define: { 'import.meta.url': JSON.stringify('http://scorebook.local/bundle.js') },
+    await build({ configFile: false, logLevel: 'error', plugins: [readerLayoutPlugin()], define: { 'import.meta.url': JSON.stringify('http://scorebook.local/bundle.js') },
       build: { emptyOutDir: false, minify: false, outDir, lib: { entry, name: 'scorebook', formats: ['iife'], fileName: () => 'bundle.js' } } })
     process.exit(0)
   } catch (error) { console.error(error); process.exit(1) }

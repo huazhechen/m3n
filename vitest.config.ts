@@ -6,6 +6,7 @@ import { BaseSequencer } from 'vitest/node'
 import { reuseLayoutModules } from './tools/layout-test-isolation'
 import { testSettings } from './tools/vitest-settings'
 import { scoreCatalogPlugin } from './tools/score-catalog-plugin.ts'
+import { readerLayoutPlugin } from './tools/reader-layout-plugin.ts'
 
 // Keep renderer modules in Vitest so file-local spies can intercept calls
 // through their public entry points. The notation parser is pure and can use
@@ -33,7 +34,7 @@ class LayoutTestSequencer extends BaseSequencer {
 export default defineConfig({
   resolve: { alias },
   define: { 'import.meta.env.VITE_COMMIT_HASH': JSON.stringify(execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim()) },
-  plugins: [scoreCatalogPlugin()],
+  plugins: [scoreCatalogPlugin(), readerLayoutPlugin()],
   test: {
     ...testSettings,
     sequence: { sequencer: LayoutTestSequencer },

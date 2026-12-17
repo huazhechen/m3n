@@ -11,3 +11,7 @@ declare module 'virtual:m3n-score-catalog' {
   export function loadScoreSource(score: (typeof scores)[number]): Promise<string>
   export default scores
 }
+declare module 'virtual:m3n-reader-layouts' {
+  const data: string
+  export default data
+}

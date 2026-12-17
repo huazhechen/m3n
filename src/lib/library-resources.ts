@@ -3,7 +3,7 @@ export type LibraryBundles = { sources: BundleAsset }
 export type LibraryResourceProgress = { completed: number; total: number }
 export type LibraryResourceOptions = { signal?: AbortSignal; onProgress?: (progress: LibraryResourceProgress) => void }
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
+export async function inflate(data: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream !== 'function') {
     const { gunzipSync } = await import('fflate')
     return gunzipSync(data)

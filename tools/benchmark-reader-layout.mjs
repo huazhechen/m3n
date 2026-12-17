@@ -36,7 +36,9 @@ try {
   execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', directory, '--minify'])
   browser = await chromium.launch(chromiumLaunchOptions({ exposeGc: true }))
   const page = await browser.newPage({ viewport: { width: 744, height: 1133 }, deviceScaleFactor: 2 })
-  await page.setContent('<!doctype html><body><main></main></body>')
+  const origin = 'http://localhost/reader-benchmark'
+  await page.route(origin, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body><main></main></body>' }))
+  await page.goto(origin)
   await page.addScriptTag({ path: join(directory, 'bundle/bundle.js') })
   const deadline = 450
   let missed = 0
