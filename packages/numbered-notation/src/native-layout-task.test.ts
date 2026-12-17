@@ -81,6 +81,32 @@ it('shares unplaced preparation across widths and settings without sharing place
   expect(document).toEqual(before)
 }, 60000)
 
+it('keeps shared relation lookups intact when deferred widths complete in reverse order', () => {
+  const document = parseM3NDocument('{4/4}\nN: {lg}' + '((1 2 3)) 4 5 | '.repeat(8) + '{/} 1^^ |||')
+  const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
+  const options = { paged: true, pageMargin: 0, wrapWidthRatio: .4 }
+  measureNativeLayout(document, { ...options, width: 640, layoutTask, textMeasurementCache })
+  const preparation = layoutTask.preparationFor(document, { ...options, width: 640 }, textMeasurementCache)
+  const unplaced = structuredClone(preparation.measuredProjections)
+  const pending = [320, 528, 640].map(width => ({ width,
+    trial: prepareNativeMeasurement(document, { ...options, width, layoutTask, textMeasurementCache }) }))
+  try {
+    for (const { width, trial } of pending.reverse()) {
+      const measured = trial.complete()
+      const reference = measureNativeLayout(document, { ...options, width })
+      expect(measured.quality).toEqual(reference.quality)
+      expect(measured.selection).toEqual(reference.selection)
+      expect(measured.pageCount).toBe(reference.pageCount)
+      expect(measured.systemCount).toBe(reference.systemCount)
+      expect(preparation.measuredProjections).toEqual(unplaced)
+      const actual = layoutNativeScore(document, { ...options, width, layoutTask, textMeasurementCache })
+      expect(renderNativePages(actual)).toEqual(renderNativePages(layoutNativeScore(document, { ...options, width })))
+      actual.relations[0]!.first.x = -100000
+      actual.relations[0]!.level = 100000
+    }
+  } finally { for (const { trial } of pending) trial.dispose() }
+})
+
 it('rebuilds preparation for new tasks, changed fonts, changed measurers and changed metric caches', () => {
   const face = { status: 'loaded' }, fonts = new Set([face])
   vi.stubGlobal('document', { fonts })

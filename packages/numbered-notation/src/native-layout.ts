@@ -298,6 +298,14 @@ class NativeCanonicalTrials extends ScoreBreakPlanCache<NativeGapTrial> {
   }>()) { super() }
 }
 
+// Unplaced projections are shared by deferred trials. Their relation endpoints
+// and lookup tables stay immutable until a trial acquires its own glyphs.
+const measuredProjectionPlans = new WeakMap<NativeProjection, {
+  relations: NativeRelation[]
+  incomingArcs: Map<NativeGlyph, NativeRelation[]>
+  measures: Map<string, NativeMeasure>
+}>()
+
 function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRenderOptions, timings: Record<string, number> | undefined, preparation: NativeLayoutPreparation, measurement = false,
   fixedPartition?: 'plan' | NativePartition, canonicalTrials?: NativeCanonicalTrials, widthCache = preparation.widthCache): NativeGapTrial {
   let stageStarted = timings ? performance.now() : 0
@@ -373,8 +381,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // Relation identities, nesting and arc chains depend on musical inputs, not
   // the spacing trial. Only remap endpoints to this trial's private glyphs.
   const relationPreparationStarted = timings ? performance.now() : 0
+  const projectionPlan = measuredProjection && measuredProjectionPlans.get(measuredProjection)
   let relations: NativeRelation[]
-  if (preparation.relations) {
+  if (projectionPlan) {
+    relations = projectionPlan.relations
+    if (timings) timings.relationPlanReuses = (timings.relationPlanReuses ?? 0) + 1
+  } else if (preparation.relations) {
     relations = preparation.relations.map(relation => ({ ...relation, first: projection.glyphs[relation.first]!, last: projection.glyphs[relation.last]! }))
     if (!measuredProjection) reserveInstrumentalEndpoints(relations, projection)
     if (timings) timings.relationPlanReuses = (timings.relationPlanReuses ?? 0) + 1
@@ -422,11 +434,14 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   record('horizontalMeasureMs')
   // A closing cross-row arc needs a full horizontal turn before its first
   // note. Reserve that space while choosing rows, rather than flattening it.
-  const incomingArcs=new Map<NativeGlyph,NativeRelation[]>()
-  for(const relation of relations)if(relation.kind==='tie' || relation.kind==='slur') {
+  let incomingArcs = projectionPlan?.incomingArcs ?? new Map<NativeGlyph, NativeRelation[]>()
+  if (!projectionPlan) for(const relation of relations)if(relation.kind==='tie' || relation.kind==='slur') {
     const incoming=incomingArcs.get(relation.last)
     if(incoming)incoming.push(relation);else incomingArcs.set(relation.last,[relation])
   }
+  const originalMeasures = projectionPlan?.measures ?? new Map(projection.measures.map(measure => [measure.id, measure]))
+  if (measuredProjection && !projectionPlan)
+    measuredProjectionPlans.set(measuredProjection, { relations, incomingArcs, measures: originalMeasures })
   const arcLeadingCache=preparation.arcLeading
   const arcLeading = (measures: NativeMeasure[]) => {
     const key=measures.length && measures.every(measure=>!measure.continuation && measure.lastFragment)
@@ -450,12 +465,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   if (!graphCache) widthCache.lineGraphs.set(horizontalKey, graphCache = new Map())
   const fixedRows = typeof fixedPartition === 'object' ? fixedPartition : undefined
   const linePlan: ReturnType<typeof breakMeasures> = fixedRows ? (() => {
-    const originals = new Map(projection.measures.map(measure => [measure.id, measure]))
     let end = 0
     const ends: number[] = [], candidates: ScoreLineCandidate[][] = []
     const lines = fixedRows.map(row => {
       const measures = row.map(fragment => {
-        const measure = originals.get(fragment.id)!
+        const measure = originalMeasures.get(fragment.id)!
         if (!fragment.continuation && fragment.lastFragment) return measure
         const ids = new Set(fragment.columns.flatMap(column => column.glyphs.map(glyph => glyph.id)))
         const columns = measure.columns.filter(column => column.glyphs.some(glyph => ids.has(glyph.id)))
@@ -964,15 +978,17 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     for (const system of systems) system.measures = system.measures.map(measure => measures.get(measure)!)
     for (let index = 0; index < plannedFragments.length; index++) plannedFragments[index] = measures.get(plannedFragments[index]!)!
     projection = owned
-    incomingArcs.clear()
-    for (const [index, relation] of relations.entries()) {
+    incomingArcs = new Map()
+    relations = relations.map((relation, index) => {
       const endpoints = preparation.relations![index]!
-      relation.first = owned.glyphs[endpoints.first]!; relation.last = owned.glyphs[endpoints.last]!
-      if (relation.kind === 'tie' || relation.kind === 'slur') {
-        const incoming = incomingArcs.get(relation.last)
-        if (incoming) incoming.push(relation); else incomingArcs.set(relation.last, [relation])
+      const ownedRelation = { ...relation, first: owned.glyphs[endpoints.first]!, last: owned.glyphs[endpoints.last]! }
+      if (ownedRelation.kind === 'tie' || ownedRelation.kind === 'slur') {
+        const incoming = incomingArcs.get(ownedRelation.last)
+        if (incoming) incoming.push(ownedRelation); else incomingArcs.set(ownedRelation.last, [ownedRelation])
       }
-    }
+      return ownedRelation
+    })
+    tuplets = undefined
     cacheNativeHorizontal(options, templates)
     borrowedGlyphs = false
     recordPart('deferredGlyphCopyMs', started)
