@@ -980,13 +980,14 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
   stageStarted = timings ? performance.now() : 0
   for (const system of systems) for (const measure of system.measures) for (const column of measure.columns)
     for (const glyph of column.glyphs) systemOf.set(glyph, system.index)
-  for (const system of systems) if (!localRows || !independentBlocks?.[system.index]) placeSystem(system,rowCache)
+  for (const system of systems) if (!independentBlocks?.[system.index]) placeSystem(system,rowCache)
   record('horizontalPlacementMs')
   cacheNativeHairpins(systems)
   // For canonical numeric rows with only local arcs or parentheses, the
   // frame already identifies the exact horizontal solution. Keep the full
   // coordinate/context comparison for cross-row attachments and endings.
-  const rowKeys = localRows ? keys : nativeRowCacheKeys(systems, relations, systemOf, rowCache)
+  const rowKeys = localRows ? keys : nativeRowCacheKeys(systems, relations, systemOf, rowCache,
+    keys?.map((key, index) => independentBlocks?.[index] ? key : undefined))
   const headerBlocks = rowCache?.headers ?? header.blocks.map((block,index) => ({ height: block.height, ink: block.ink,
     atRowGap: (gap: number) => { const resolved = resolvedHeaderAt(gap).blocks[index]!; return {height:resolved.height,ink:resolved.ink} } }))
   if (rowCache) rowCache.headers = headerBlocks
@@ -997,7 +998,7 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
   const reused = new Set<NativeSystem>()
   if (rowKeys) for (const system of systems) {
     const snapshot = measurement ? undefined : rowCache!.rows!.get(rowKeys[system.index]!)
-    if (measurement ? (localRows && independentBlocks?.[system.index]) || rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
+    if (measurement ? independentBlocks?.[system.index] || rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
       reused.add(system)
       if (!measurement && snapshot) restoreNativeRow(system, snapshot)
     }
@@ -1117,7 +1118,7 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
   }
   record('decorationsLyricsMs')
   const rowBlockFor = (system: NativeSystem): ScorePageBlock => {
-    if (reused.has(system)) return (localRows ? independentBlocks?.[system.index] : undefined) ?? rowCache!.blocks.get(rowKeys![system.index]!)!
+    if (reused.has(system)) return independentBlocks?.[system.index] ?? rowCache!.blocks.get(rowKeys![system.index]!)!
     const block = nativeRowGeometry(system, measurer, margin)
     const first = system.measures[0]!
     block.pageTurnBefore = first.continuation ? first.pageTurn?.inside : first.pageTurn?.before

@@ -61,7 +61,8 @@ export function restoreNativeRowRelations(system: NativeSystem, snapshot: Native
 /** Cache identity includes exact coordinates and every cross-row dependency.
  * The cache belongs to this width's row trials, independently of pagination. */
 export function nativeRowCacheKeys(systems: NativeSystem[], relations: NativeRelation[],
-  systemOf: ReadonlyMap<NativeGlyph, number>, rowCache?: NativePageTrialCache): string[] | undefined {
+  systemOf: ReadonlyMap<NativeGlyph, number>, rowCache?: NativePageTrialCache,
+  known?: readonly (string | undefined)[]): string[] | undefined {
   if (!rowCache) return undefined
   const dependencies=new Map<NativeSystem,number[][]>()
   for(const relation of relations) {
@@ -88,24 +89,38 @@ export function nativeRowCacheKeys(systems: NativeSystem[], relations: NativeRel
     }
   }
   let endingPartition: string[] | undefined
+  const coordinates: number[] = []
   return systems.map(system => {
+    const savedKey = known?.[system.index]
+    if (savedKey !== undefined) return savedKey
     const identity = nativeRowIdentity(system.measures)
     if (!rowCache.equivalentRows) return JSON.stringify([
       identity, system.arcContinuationLeft, dependencies.get(system),
       system.measures.map(measure => [measure.start, measure.end, measure.columns.map(column => column.x)]),
     ])
-    const coordinates = [system.arcContinuationLeft ?? 0]
-    for (const dependency of dependencies.get(system) ?? []) coordinates.push(...dependency)
+    let coordinateIndex = 0
+    coordinates[coordinateIndex++] = system.arcContinuationLeft ?? 0
+    for (const dependency of dependencies.get(system) ?? [])
+      for (const coordinate of dependency) coordinates[coordinateIndex++] = coordinate
     for (const measure of system.measures) {
-      coordinates.push(measure.start, measure.end, measure.barX ?? Infinity, measure.openingBarX ?? Infinity)
+      coordinates[coordinateIndex++] = measure.start
+      coordinates[coordinateIndex++] = measure.end
+      coordinates[coordinateIndex++] = measure.barX ?? Infinity
+      coordinates[coordinateIndex++] = measure.openingBarX ?? Infinity
       for (const column of measure.columns) {
-        coordinates.push(column.x)
+        coordinates[coordinateIndex++] = column.x
         for (const glyph of column.glyphs) {
-          coordinates.push(glyph.x, glyph.left, glyph.right, glyph.top, glyph.bottom, glyph.parenthesisGap ?? 0)
-          for (const control of glyph.controls) coordinates.push(control.x ?? Infinity)
+          coordinates[coordinateIndex++] = glyph.x
+          coordinates[coordinateIndex++] = glyph.left
+          coordinates[coordinateIndex++] = glyph.right
+          coordinates[coordinateIndex++] = glyph.top
+          coordinates[coordinateIndex++] = glyph.bottom
+          coordinates[coordinateIndex++] = glyph.parenthesisGap ?? 0
+          for (const control of glyph.controls) coordinates[coordinateIndex++] = control.x ?? Infinity
         }
       }
     }
+    coordinates.length = coordinateIndex
     // Retain cross-row relation order and the complete ending partition.
     if (system.volta) endingPartition ??= systems.map(row => nativeRowIdentity(row.measures))
     const context = JSON.stringify([identity, system.volta ? endingPartition : undefined, relationContexts.get(system.index) ?? []])

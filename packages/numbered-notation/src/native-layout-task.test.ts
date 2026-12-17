@@ -32,6 +32,22 @@ it('measurement arenas preserve retained candidates and final drawings', () => {
   }
 }, 60000)
 
+it('reuses independent rows alongside changing rows with cross-row attachments', () => {
+  const document = parseM3NDocument('{4/4}\nN: ' + '((1 2 3)) 4 5 | '.repeat(2)
+    + '{cresc}1 2 3 4 |{br} 5 6 7 1e{/} | ' + '((2 3 4)) 5 6 | '.repeat(4)
+    + '{lg}1 2 3 4 | 5 6 7 1e{/} |||')
+  const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
+  for (const width of [400, 560, 400]) {
+    const options = { width, pageMargin: 0, measureNumbers: true }
+    const measured = PreparedNumberedNotationScore.measure(document, { ...options, layoutTask, textMeasurementCache })
+    const reference = new PreparedNumberedNotationScore(document, options)
+    expect(measured.quality).toEqual(reference.quality)
+    expect(measured.systemCount).toBe(reference.systemCount)
+    expect(measured.pageCount).toBe(reference.pageCount)
+    expect(measured.renderPaged()).toEqual(reference.renderPaged())
+  }
+})
+
 it('detaches borrowed glyphs, controls and split columns without changing preparation or earlier layouts', () => {
   const document = parseM3NDocument('{4/4}\nN: {inst}{lg}' + '1 2 3 4 | {key=G}5 6 7 1e | '.repeat(8) + '{/}{/} 1^^ |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()
