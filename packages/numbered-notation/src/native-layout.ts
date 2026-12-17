@@ -20,7 +20,7 @@ import { nativeRowCacheKeys, captureNativeRowHorizontal, restoreNativeRowHorizon
 import { nativeRowGeometry, nativeRowCoreLowerBound } from './native-row-geometry.js'
 import { scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreBarlineGap } from './layout/policy.js'
 import { SCORE_NUMBER_FONT } from './font-family.js'
-import { scoreNumberedFontCost } from './layout/quality.js'
+import { scoreNumberedFontCost, scorePageCost } from './layout/quality.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignMeasurer } from './font-design.js'
 import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
@@ -181,9 +181,24 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     if (ceiling !== undefined && (measurement || trial.singlePage)) {
       const started = timings ? performance.now() : 0
       let impossible = false
-      try { impossible = trial.fixedPageFloor(ceiling, Number.isFinite(maximumCost) ? maximumCost : undefined) > ceiling }
+      let pageFloor = Infinity
+      try {
+        pageFloor = trial.fixedPageFloor(ceiling, Number.isFinite(maximumCost) ? maximumCost : undefined)
+        impossible = pageFloor > ceiling
+      }
       catch { /* An unavailable proof must fall back to exact completion. */ }
       if (timings) timings.fixedPlanPageBoundMs = (timings.fixedPlanPageBoundMs ?? 0) + performance.now() - started
+      // The fixed page proof is an admissible page-count lower bound. Since
+      // every remaining quality term is nonnegative, its paper cost can reject
+      // the trial before constructing mutable row geometry.
+      if (!impossible && Number.isFinite(maximumCost) && Number.isFinite(pageFloor)) {
+        const lower = trial.tierTotalCost + scorePageCost(pageFloor)
+        const tolerance = 512 * Number.EPSILON * Math.max(1, Math.abs(lower), Math.abs(maximumCost))
+        if (lower > maximumCost + tolerance) {
+          impossible = true
+          if (timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
+        }
+      }
       if (impossible) {
         if (timings) timings.fixedPlanPageBoundPrunes = (timings.fixedPlanPageBoundPrunes ?? 0) + 1
         return undefined
