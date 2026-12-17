@@ -150,19 +150,33 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
 /** Relax the neighborhood to the complete graph. If even its lowest
  * horizontal costs or shortest height cannot fit, skip the entire count.
  * For small sets, checking individual paths avoids measuring unused rows. */
+type MinimumGapEdge = { end: number; squares: number; expanded: number; overflow: number }
+const minimumGapEdgeCache = new WeakMap<object, WeakMap<object, readonly (readonly MinimumGapEdge[])[]>>()
+
 function minimumGapsByCount(graph: Graph, page: SinglePageBounds, proof: ReturnType<typeof singlePageProof>,
   eligible: number[][], maximum: number) {
   const { budget } = page
   const { at, limit } = proof
   const gaps = new Float64Array(maximum + 1).fill(page.gap)
-  if (budget) {
+  // Small seed sets are checked directly below. The lower-bound DP only
+  // pays for itself when many seeds share the same row-count feasibility.
+  if (budget && eligible.length > 12) {
     // At fixed count minimize each nonnegative sum independently.
     // Different minimizing paths can only make this test more permissive.
     const n = graph.length
-    const costs = graph.map((edges, start) => edges.map(({ end }) => {
-      const row = budget.rowAt(start, end)
-      return { end, squares: row.cramped ** 2, expanded: row.expanded, overflow: row.overflow }
-    }))
+    let byBudget = minimumGapEdgeCache.get(graph as object)
+    if (!byBudget) {
+      byBudget = new WeakMap<object, readonly (readonly MinimumGapEdge[])[]>()
+      minimumGapEdgeCache.set(graph as object, byBudget)
+    }
+    let costs = byBudget.get(budget.rowAt as object)
+    if (!costs) {
+      costs = graph.map((edges, start) => edges.map(({ end }) => {
+        const row = budget.rowAt(start, end)
+        return { end, squares: row.cramped ** 2, expanded: row.expanded, overflow: row.overflow }
+      }))
+      byBudget.set(budget.rowAt as object, costs)
+    }
     const layer = () => new Float64Array((n + 1) * 3).fill(Infinity)
     let previous = layer(), next = layer()
     previous.fill(0, 0, 3)

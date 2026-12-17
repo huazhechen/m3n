@@ -767,8 +767,10 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
           }
           const leading = arcLeading(members), x = margin + leading
           const width = placed ? systems[index]!.targetWidth! : available - leading
-          const key = members.every(measure => !measure.continuation && measure.lastFragment)
-            ? `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}` : undefined
+          // The row identity includes split-fragment glyph identities, so it
+          // remains a complete key even when a row contains continuations.
+          // Reuse the immutable lower-bound geometry for those rows as well.
+          const key = `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}`
           if (key !== undefined) {
             const cached = widthCache.fixedRowBounds.get(key)
             if (cached) {
