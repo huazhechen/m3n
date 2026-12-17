@@ -2,6 +2,7 @@ import { BasicInstrument, BasicPreset, BasicSample, BasicSoundBank, GeneratorTyp
 
 const SAMPLE_RATE = 44100
 const REED_HARMONICS = [[1, 1], [2, 0.12], [3, 0.24], [4, 0.035], [5, 0.04]] as const
+const DIGITAL_SAMPLE_RATE = 28160
 const timecents = (seconds: number) => Math.round(1200 * Math.log2(seconds))
 let cachedBank: ArrayBuffer | undefined
 
@@ -51,36 +52,97 @@ function stringSample(key: number) {
   return { audio, loopStart, loopEnd }
 }
 
-/** Procedural version of the audition's "弦音 A", with no downloaded samples. */
+/** Integrate the audition's 2:1 frequency modulation into carrier phase. */
+function digitalCycle(period: number, frequency: number, seconds: number, harmonics: number) {
+  const resolution = 128
+  const angular = 2 * Math.PI * frequency
+  const decay = 2 * Math.log(25 / 6)
+  const time = Math.min(seconds, 0.5)
+  const depth = 5 / 4 * Math.exp(-decay * time)
+  const offset = 5 / 4 * frequency * 2 * angular / (decay ** 2 + (2 * angular) ** 2)
+  const wave = Float64Array.from({ length: resolution }, (_, i) => {
+    const phase = 2 * Math.PI * i / resolution
+    const modulation = offset - frequency * depth * (decay * Math.sin(2 * phase) + 2 * angular * Math.cos(2 * phase))
+      / (decay ** 2 + (2 * angular) ** 2)
+    return Math.sin(phase + modulation)
+  })
+  const cycle = new Float32Array(period)
+  // Project onto safe partials before transposition into each keyboard region.
+  for (let harmonic = 1; harmonic <= harmonics; harmonic++) {
+    let sine = 0, cosine = 0
+    for (let i = 0; i < resolution; i++) {
+      const phase = 2 * Math.PI * harmonic * i / resolution
+      sine += wave[i]! * Math.sin(phase) * 2 / resolution
+      cosine += wave[i]! * Math.cos(phase) * 2 / resolution
+    }
+    for (let i = 0; i < period; i++) {
+      const phase = 2 * Math.PI * harmonic * i / period
+      cycle[i] = cycle[i]! + sine * Math.sin(phase) + cosine * Math.cos(phase)
+    }
+  }
+  return cycle
+}
+
+/** Equal contributions from string A and the audition's digital tone. */
 export function createSyntheticSoundFont() {
   if (cachedBank) return cachedBank.slice(0)
   const bank = new BasicSoundBank('sf2')
   const instrument = new BasicInstrument()
-  instrument.name = 'Plucked string A'
+  instrument.name = 'Soft digital keys'
   instrument.globalZone.setGenerator(GeneratorTypes.sampleModes, 1)
-  instrument.globalZone.setGenerator(GeneratorTypes.attackVolEnv, timecents(0.009))
-  instrument.globalZone.setGenerator(GeneratorTypes.decayVolEnv, timecents(5.5))
-  instrument.globalZone.setGenerator(GeneratorTypes.sustainVolEnv, 220)
-  instrument.globalZone.setGenerator(GeneratorTypes.releaseVolEnv, timecents(0.22))
   instrument.globalZone.setGenerator(GeneratorTypes.initialAttenuation, 0)
-  // A single middle-register waveform keeps its harmonic character consistent
-  // when the SoundFont player transposes it across the keyboard.
+
   const root = 60
   const { audio, loopStart, loopEnd } = stringSample(root)
-  const sample = new BasicSample('String A', SAMPLE_RATE, root, 0, SampleTypes.monoSample, loopStart, loopEnd)
+  // The two branches each contribute one half. The digital PCM level is one
+  // quarter of string PCM, matching their calibrated levels in the audition.
+  for (let i = 0; i < audio.length; i++) audio[i] = audio[i]! / 2
+  const sample = new BasicSample('String body', SAMPLE_RATE, root, 0, SampleTypes.monoSample, loopStart, loopEnd)
   sample.setAudioData(audio, SAMPLE_RATE)
   bank.addSamples(sample)
-  const zone = instrument.createZone(sample)
-  zone.keyRange = { min: 0, max: 127 }
-  zone.velRange = { min: 0, max: 127 }
+  const stringZone = instrument.createZone(sample)
+  stringZone.keyRange = { min: 0, max: 127 }
+  stringZone.velRange = { min: 0, max: 127 }
+  stringZone.setGenerator(GeneratorTypes.attackVolEnv, timecents(0.009))
+  stringZone.setGenerator(GeneratorTypes.decayVolEnv, timecents(5.5))
+  stringZone.setGenerator(GeneratorTypes.sustainVolEnv, 220)
+  stringZone.setGenerator(GeneratorTypes.releaseVolEnv, timecents(0.22))
+
+  for (let register = 0; register < 8; register++) {
+    const key = 33 + register * 12
+    const frequency = 440 * 2 ** ((key - 69) / 12)
+    const period = 512 / 2 ** register
+    const min = register === 0 ? 0 : key - 6
+    const max = register === 7 ? 127 : key + 5
+    const topFrequency = frequency * 2 ** ((max - key) / 12)
+    const harmonics = Math.min(15, period / 2 - 1, Math.floor(19845 / topFrequency))
+    const frames = Array.from({ length: 17 }, (_, frame) => digitalCycle(period, frequency, frame / 32, harmonics))
+    const start = Math.ceil(0.5 * DIGITAL_SAMPLE_RATE / period) * period
+    const end = start + 2 * period
+    const pcm = Float32Array.from({ length: end }, (_, i) => {
+      const position = Math.min(16, i / DIGITAL_SAMPLE_RATE * 32)
+      const frame = Math.min(15, Math.floor(position))
+      const fraction = position - frame
+      return ((1 - fraction) * frames[frame]![i % period]! + fraction * frames[frame + 1]![i % period]!) / 8
+    })
+    const digital = new BasicSample(`Digital ${key}`, DIGITAL_SAMPLE_RATE, key, 0, SampleTypes.monoSample, start, end)
+    digital.setAudioData(pcm, DIGITAL_SAMPLE_RATE)
+    bank.addSamples(digital)
+    const zone = instrument.createZone(digital)
+    zone.keyRange = { min, max }
+    zone.velRange = { min: 0, max: 127 }
+    zone.setGenerator(GeneratorTypes.attackVolEnv, timecents(0.009))
+    zone.setGenerator(GeneratorTypes.decayVolEnv, timecents(1.3 * Math.log(50 / 9)))
+    zone.setGenerator(GeneratorTypes.sustainVolEnv, Math.round(-200 * Math.log10(9 / 50)))
+    zone.setGenerator(GeneratorTypes.releaseVolEnv, timecents(0.2))
+  }
   bank.addInstruments(instrument)
   const preset = new BasicPreset(bank)
-  preset.name = 'Plucked string A'
+  preset.name = 'Soft digital keys'
   preset.createZone(instrument)
   bank.addPresets(preset)
-  bank.soundBankInfo.name = 'M3N Plucked String A'
+  bank.soundBankInfo.name = 'M3N Soft Digital Keys'
   bank.flush()
   cachedBank = bank.writeSF2()
-  // AudioWorklet transfers can detach buffers, so keep the cached copy private.
   return cachedBank.slice(0)
 }

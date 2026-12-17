@@ -49,20 +49,26 @@ test('default synthetic tone covers the keyboard and renders sustained notes and
   }
 }, 30_000)
 
-test('plucked string A uses a consistent waveform across the keyboard', () => {
+test('digital keys blend a shared string body with band-limited digital voices', () => {
   const bank = SoundBankLoader.fromArrayBuffer(createSyntheticSoundFont())
-  expect(bank.samples).toHaveLength(1)
+  expect(bank.samples).toHaveLength(9)
   const sample = bank.samples[0]!
   expect(sample.originalKey).toBe(60)
   for (let key = 0; key <= 127; key++) {
     for (const velocity of [1, 80, 127]) {
-      expect(bank.presets[0]!.getVoiceParameters(key, velocity)).toHaveLength(1)
+      expect(bank.presets[0]!.getVoiceParameters(key, velocity)).toHaveLength(2)
     }
   }
-  const period = (sample.loopEnd - sample.loopStart) / 2
-  const audio = sample.getAudioData()
-  expect(audio.slice(sample.loopStart, sample.loopStart + period)).toEqual(audio.slice(sample.loopStart + period, sample.loopEnd))
-  expect(audio.slice(0, sample.loopEnd).every(Number.isFinite)).toBe(true)
+  for (const sample of bank.samples) {
+    const period = (sample.loopEnd - sample.loopStart) / 2
+    const audio = sample.getAudioData()
+    expect(audio.slice(sample.loopStart, sample.loopStart + period)).toEqual(audio.slice(sample.loopStart + period, sample.loopEnd))
+    expect(audio.slice(0, sample.loopEnd).every(Number.isFinite)).toBe(true)
+  }
+  for (const sample of bank.samples.slice(1)) {
+    const period = (sample.loopEnd - sample.loopStart) / 2
+    expect(sample.sampleRate / period).toBeCloseTo(440 * 2 ** ((sample.originalKey - 69) / 12), 6)
+  }
 })
 
 test('generated banks are cached without sharing transferable buffers', () => {
