@@ -1,6 +1,6 @@
 import { parseM3NDocument } from '@m3n/notation'
 import { describe, expect, it, vi } from 'vitest'
-import * as spacingTrials from './layout/layout-trials.js'
+import * as layoutTrials from './layout/layout-trials.js'
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { scoreVerticalSpacing } from './layout/policy.js'
 import { layoutNativeScore, measureNativeLayout, repaginateNativeLayout } from './native-layout.js'
@@ -122,7 +122,7 @@ it.each([
 ])('preserves complete numbered SVG with the original row completion order (%#)', source => {
   const document = parseM3NDocument(source), options = { width: 528, pageMargin: 0, paged: true }
   const prioritized = layoutNativeScore(document, options)
-  const order = vi.spyOn(spacingTrials, 'orderScoreLayoutTrials')
+  const order = vi.spyOn(layoutTrials, 'orderScoreLayoutTrials')
     .mockImplementation(trials => trials.map((trial, index) => ({ trial, index })))
   try {
     const original = layoutNativeScore(document, options)
@@ -134,7 +134,7 @@ it('keeps detached measurements and repagination identical to independent full e
   let reused = 0
   // Complete every row proposal so common rows are exercised even when a cheaper
   // page proof would normally reject a whole partition before engraving.
-  const ceiling = vi.spyOn(spacingTrials, 'scorePlanPageCeiling').mockReturnValue(undefined)
+  const ceiling = vi.spyOn(layoutTrials, 'scorePlanPageCeiling').mockReturnValue(undefined)
   try {
     const sources = [...rowReuseSources,
       '{4/4}\nN: 1 2 3 4 | 5 6 7 1e |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12)]

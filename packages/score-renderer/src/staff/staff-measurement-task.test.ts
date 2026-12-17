@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { analyzeM3N } from '@m3n/notation'
-import * as spacingTrials from '@m3n/numbered-notation/layout'
+import * as layoutTrials from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig, exactScoreWidthPolicy,withScoreWidthCandidatePolicy } from '@m3n/numbered-notation/layout'
 import { PreparedNumberedNotationScore } from '@m3n/numbered-notation'
 import { prepareStaffScore, prepareStaffMeasurementTask } from './staff-score.js'
@@ -149,7 +149,7 @@ it.each([source, '{4/4}\nN: ' + '(1 2 3 4 5 6 7 1e) | '.repeat(12) + '\nL: ' + '
     const prioritized = await prepareStaffScore(score, settings)
     prioritized.prepareMeasurement()
     const measurement = prioritized.measurementInfo(), info = prioritized.layoutInfo()
-    const order = vi.spyOn(spacingTrials, 'orderScoreLayoutTrials')
+    const order = vi.spyOn(layoutTrials, 'orderScoreLayoutTrials')
       .mockImplementation(trials => trials.map((trial, index) => ({ trial, index })))
     try {
       const original = await prepareStaffScore(score, settings)
