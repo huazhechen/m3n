@@ -109,6 +109,24 @@ it('updates cached adjacent distances when a row acquires positioned ink', () =>
   expect(proof.fits(ends)).toBe(false)
 })
 
+it('resolves an ending by exact width only after its ordinary rows are reusable', () => {
+  const row = () => ({ height: 10, core: { top: 0, bottom: 10 }, resolvedInk: true,
+    ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] })
+  let calls = 0
+  const proof = singlePageProof(8, { available: 100, gap: 2, row, sectionEnd: end => end === 8,
+    endingWidth(ends) { calls++; return ends[0] === 2 ? 60 : 61 } })
+  const original = [1, 5, 8], equivalent = [2, 5, 8], different = [3, 5, 8]
+  const tail = row()
+  proof.resolve(original, 2, tail, 60)
+  expect(proof.resolvedBlocks(equivalent)).toBeUndefined()
+  expect(calls).toBe(0)
+  for (const ends of [equivalent, different]) for (let i = 0; i < 2; i++) proof.resolve(ends, i, row())
+  expect(proof.resolvedBlocks(equivalent)?.at(-1)).toBe(tail)
+  expect(calls).toBe(1)
+  expect(proof.resolvedBlocks(different)).toBeUndefined()
+  expect(calls).toBe(2)
+})
+
 it('uses the shared hard row floor for instrumental and lyric rows', () => {
   const page = { available: 35, gap: 12, row: () => ({
     height: 10, core: { top: 0, bottom: 10 }, ink: [{ left: 0, right: 1, top: 0, bottom: 10 }],

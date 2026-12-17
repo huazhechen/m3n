@@ -38,6 +38,8 @@ const rowReuseSources = [
   '{4/4}\nN: {inst}1 2 3 4 | 5 6 7 1e{/} |{br} 1 2 3 4 |||',
   '{4/4}\nN: {lg}1~1 2 3 |{br} {cresc}4 5 6 7 |{br} 1e 2e 3e 4e{/}{/} |||',
   '{2/4}\nN: ||: 1 2 |{br} 3 4 |\n---V1\nN: {lg}5 6 |{br} 7 1e{/} :||\n---V2\nN: 2e 3e |{br} 4e 5e |||',
+  '{4/4}\nN: ||: 1 2 3 4 |{br} ' + '(1 2 3 4 5 6 7 1e) | '.repeat(8)
+    + '\n---V1\nN: ' + '1 2 3 4 | '.repeat(5) + '5 6 7 1e :||\n---V2\nN: 2e 3e 4e 5e |||',
 ]
 
 it.each(rowReuseSources)('preserves full numbered engraving when cross-tier row reuse is disabled (%#)', source => {
@@ -50,11 +52,11 @@ it.each(rowReuseSources)('preserves full numbered engraving when cross-tier row 
   try {
     const fresh = layoutNativeScore(document, options)
     expect(cached.options.minimumNoteGap).toBe(fresh.options.minimumNoteGap)
+    expect(cached.breakSpacing).toBe(fresh.breakSpacing)
     expect(normalizedSvg(renderNativePages(cached))).toEqual(normalizedSvg(renderNativePages(fresh)))
   } finally { get.mockRestore(); set.mockRestore(); plan.mockRestore() }
   if (!source.includes('{lg}') && !source.includes('{cresc}') && !source.includes('{inst}')) {
     expect((timings.numericRowCacheHits ?? 0) + (timings.equivalentPlanHits ?? 0)).toBeGreaterThan(0)
-    expect(cached.breakSpacing).toBe(18)
   }
 })
 

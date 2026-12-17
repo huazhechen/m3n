@@ -528,6 +528,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
         lyricSpacing: lyrics ? scoreVerticalSpacing() : undefined,
         fullEnding: options.naturalSpacing ? undefined : search.fullEnding,
+        endingWidth: options.naturalSpacing ? undefined : original.endingWidth,
         sectionEnd: (end: number) => end === fragments.length || startsNativeSection(fragments[end]!, fragments[end - 1]),
         gap: scoreVerticalSpacing().minimum,
         row(start: number, end: number) {
@@ -572,7 +573,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
             return reused
           }
           return resolve().complete(cache, ceiling, budget,
-            proof && ((i, block) => proof!.resolve(ends, i, block)))
+            proof && ((i, block, width) => proof!.resolve(ends, i, block, width)))
         } }
     }
     const proposals = plans.map(ends => propose(ends))
@@ -617,6 +618,17 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   const rowFor = (system: NativeSystem): ScoreSpacingRow => ({ ending: system.sectionEnding, gap: system.unitRhythmicGap,
     gaps: system.rhythmicGaps ?? [], visualDensityCost: system.visualDensityCost, width: system.targetWidth!, available: system.availableWidth! })
+  const selectEnding = (measures: NativeMeasure[], full: ScoreSpacingRow, comfortWidth: number | undefined,
+    preceding: readonly ScoreSpacingRow[], previous?: { measures: NativeMeasure[]; width: number }) => {
+    const spacing = spacingFor(measures)
+    if (spacing.minimumWidth >= full.width) return full
+    const measure = (target: number) => ({ ...rhythmicGapFor(measures, target, comfortWidth), width: target, available: full.available })
+    return options.naturalSpacing
+      ? fitNaturalScoreRow(spacing.minimumWidth, full, measure, scoreHorizontalComfort())
+      : selectScoreEndingWidth(spacing.minimumWidth,
+        nativeInheritedLineWidth(spacing, full.width, spacingFor(previous!.measures), previous!.width),
+        full, preceding, measure, scoreHorizontalComfort())
+  }
   let preceding: ScoreSpacingRow[] = []
   for (const system of systems) {
     const previous = systems[system.index - 1], next = systems[system.index + 1]
@@ -625,18 +637,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     system.availableWidth = width; system.targetWidth = width
     system.sectionEnding = !next || startsSection(next, system)
     if (system.sectionEnding && (options.naturalSpacing || (previous && !startsSection(system, previous)))) {
-      const spacing = spacingFor(system.measures)
-      if (spacing.minimumWidth < width) {
-        const measure = (target: number) => ({ ...rhythmicGapFor(system.measures, target, system.comfortWidth), width: target, available: width })
-        const selected = options.naturalSpacing
-          ? fitNaturalScoreRow(spacing.minimumWidth, rowFor(system), measure, scoreHorizontalComfort())
-          : selectScoreEndingWidth(spacing.minimumWidth,
-            nativeInheritedLineWidth(spacing, width, spacingFor(previous!.measures), previous!.targetWidth!),
-            rowFor(system), preceding, measure, scoreHorizontalComfort())
-        system.targetWidth = selected.width
-        system.unitRhythmicGap = selected.gap; system.rhythmicGaps = selected.gaps
-        system.visualDensityCost = selected.visualDensityCost
-      }
+      const selected = selectEnding(system.measures, rowFor(system), system.comfortWidth, preceding,
+        previous && { measures: previous.measures, width: previous.targetWidth! })
+      system.targetWidth = selected.width
+      system.unitRhythmicGap = selected.gap; system.rhythmicGaps = selected.gaps
+      system.visualDensityCost = selected.visualDensityCost
     }
     preceding.push(rowFor(system))
   }
@@ -848,6 +853,21 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return tuplets
   }
   return { partition: lines.map(line => line.measures),
+    endingWidth(ends, first, index) {
+      const preceding: ScoreSpacingRow[] = []
+      let previous: { measures: NativeMeasure[]; width: number } | undefined
+      for (let i = first; i <= index; i++) {
+        const measures = plannedFragments.slice(ends[i - 1] ?? 0, ends[i]!)
+        const width = available - arcLeading(measures)
+        const rhythm = rhythmicGapFor(measures)
+        const full = { ...rhythm, ending: i === index, width, available: width }
+        if (i === index) return first === index && !options.naturalSpacing ? width
+          : selectEnding(measures, full, rhythm.comfortWidth, preceding, previous).width
+        preceding.push(full)
+        previous = { measures, width }
+      }
+      throw new Error('Missing ending row')
+    },
     reuseRows(blocks, cache, pageLimit, budget) {
       if (!cache?.headers || !cache.systems) return
       const known = blocks.map(block => cache.systems!.get(block))
@@ -914,12 +934,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // The final render always owns and positions a fresh projection.
   const independent = measurement && rowCache?.unifiedSpacing ? rowCache.independent ??= new Map<string, ScorePageBlock>() : undefined
   const keys = independent && systems.map(system => nativeRowIdentity(system.measures) + '@' + system.targetWidth)
-  const localRows = keys && !systems.some(system => system.volta)
-    && relations.every(r => r.kind === 'slur' || r.kind === 'tie' || r.kind === 'inst')
+  const localRows = keys && relations.every(r => r.kind === 'slur' || r.kind === 'tie' || r.kind === 'inst')
   const independentBlocks = keys?.map(key => independent!.get(key))
   if (independentBlocks && rowCache?.headers) {
     const known = independentBlocks
-    if (recordRow) known.forEach((block, i) => { if (block) recordRow(i, block) })
+    if (recordRow) known.forEach((block, i) => { if (block) recordRow(i, block, systems[i]!.targetWidth!) })
     if (known.every((block): block is ScorePageBlock => block !== undefined)) {
       return finishLayout([...rowCache.headers, ...known], systems, pageLimit, undefined, budget)
     }
@@ -1124,7 +1143,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         relation.kind === 'slur' || relation.kind === 'tie' || relation.kind === 'inst' ||
         systemOf.get(relation.first) === index && systemOf.get(relation.last) === index)) {
         if (independent && keys) independent.set(keys[index]!, block)
-        recordRow?.(index, block)
+        recordRow?.(index, block, system.targetWidth!)
       }
       return block
     }

@@ -27,6 +27,7 @@ export type NativeGapTrial = {
   singlePageHeight?: number
   rowLowerBound?: (start: number, end: number) => ScorePageBlock
   measureRow?: (start: number, end: number) => ScoreRowMetrics
+  endingWidth?: (ends: readonly number[], first: number, index: number) => number
   readonly singlePage?: boolean
   expand?: (maximum: () => number, offer: (trial: NativeGapTrial) => void) => void
   readonly neighbors?: readonly NativeGapTrial[]
@@ -39,5 +40,5 @@ export type NativeGapTrial = {
   tierCost: number
   readonly horizontalCost: { spacingCost: number; overflowCost: number }
   systemCount: number
-  complete(cache?: NativePageTrialCache, pageLimit?: number, visualBudget?: number, recordRow?: (index: number, block: ScorePageBlock) => void): NativeLayout
+  complete(cache?: NativePageTrialCache, pageLimit?: number, visualBudget?: number, recordRow?: (index: number, block: ScorePageBlock, width: number) => void): NativeLayout
 }

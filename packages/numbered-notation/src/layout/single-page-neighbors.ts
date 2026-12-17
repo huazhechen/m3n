@@ -20,6 +20,7 @@ type SinglePageBounds = {
   instrumentalSpacing?: ScoreVerticalSpacing
   lyricSpacing?: ScoreVerticalSpacing
   fullEnding?: ReturnType<typeof prepareScoreRowSearch>['fullEnding']
+  endingWidth?: (ends: readonly number[], first: number, index: number) => number
   sectionEnd?: (end: number) => boolean
   minimumCore?: number
   budget?: ReturnType<ReturnType<typeof prepareScoreRowSearch>['neighborBudget']>
@@ -106,6 +107,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   // Ending width depends on the complete sequence since the last section
   // boundary. Require the full prefix unless the ending is proven full width.
   const tails = new Map<string, Row>()
+  const endingWidths = new Map<number, Map<number, Row>>()
   const sectionEnds = page.sectionEnd && Array.from({ length: size + 1 }, (_, i) => i > 0 && page.sectionEnd!(i))
   function tailKey(ends: readonly number[], index: number) {
     let first = index
@@ -149,11 +151,18 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   }
   // Distances use row identity on both sides, so replacing an optimistic
   // bound with exact ink also invalidates both adjacent pair distances.
-  function resolve(ends: readonly number[], index: number, block: ScorePageBlock) {
+  function resolve(ends: readonly number[], index: number, block: ScorePageBlock, width?: number) {
     const end = ends[index]!, start = ends[index - 1] ?? 0
     if (sectionEnds?.[end]) {
       const key = tailKey(ends, index)
-      if (!tails.has(key)) tails.set(key, prepare(end, block))
+      let row = tails.get(key)
+      if (!row) { row = prepare(end, block); tails.set(key, row) }
+      if (width !== undefined) {
+        const interval = start * (size + 1) + end
+        let widths = endingWidths.get(interval)
+        if (!widths) { widths = new Map(); endingWidths.set(interval, widths) }
+        widths.set(width, row)
+      }
       return
     }
     if (!rows[start]![end - start]?.resolved) rows[start]![end - start] = prepare(end, block)
@@ -171,10 +180,25 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     return (y + (previous?.bottom ?? 0)) / page.available
   }
   function resolvedBlocks(ends: readonly number[]) {
+    // Exact ending-width selection can be more expensive than a failed row
+    // lookup. Resolve it only after every ordinary row is already reusable.
+    for (let i = 0; i < ends.length; i++) {
+      const end = ends[i]!, start = ends[i - 1] ?? 0
+      if (!sectionEnds?.[end] && !rows[start]![end - start]?.resolved) return
+    }
     const blocks: ScorePageBlock[] = []
     for (let i = 0; i < ends.length; i++) {
       const end = ends[i]!
-      const row = sectionEnds?.[end] ? tails.get(tailKey(ends, i)) : rows[ends[i - 1] ?? 0]![end - (ends[i - 1] ?? 0)]
+      let row = sectionEnds?.[end] ? tails.get(tailKey(ends, i)) : rows[ends[i - 1] ?? 0]![end - (ends[i - 1] ?? 0)]
+      if (!row && page.endingWidth) {
+        const widths = endingWidths.get((ends[i - 1] ?? 0) * (size + 1) + end)
+        if (widths) {
+          let first = i
+          while (first && !sectionEnds![ends[first - 1]!]) first--
+          row = widths.get(page.endingWidth(ends, first, i))
+          if (row) tails.set(tailKey(ends, i), row)
+        }
+      }
       if (!row?.resolved) return
       blocks.push(row.block)
     }
