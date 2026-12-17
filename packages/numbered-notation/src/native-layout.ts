@@ -748,13 +748,13 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return block
   }
   const finishLayout = (blocks:ScorePageBlock[], measuredSystems:NativeSystem[], pageCeiling?:number,
-    sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[], visualBudget?: number):NativeLayout => {
+    sources?: readonly (ScorePageBlock | (() => ScorePageBlock))[], paginationBudget?: number):NativeLayout => {
     const paginate = prepareScorePagination(sources ?? blocks, { immutableBlocks: true })
     const vertical = options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap)
     const gap = options.coreGap ?? vertical!.minimum
     const pageFitStarted = timings ? performance.now() : 0
     const pagination = paginate({ pageHeight: options.paged ? Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) : Infinity,
-      margin, gap, vertical, pageCeiling, visualBudget, headerGap: nativeHeaderGap(), headerGapRatio: 2 / 3, maxGap: options.coreGap ?? (options.paged ? vertical!.maximum : gap) })
+      margin, gap, vertical, pageCeiling, paginationBudget, headerGap: nativeHeaderGap(), headerGapRatio: 2 / 3, maxGap: options.coreGap ?? (options.paged ? vertical!.maximum : gap) })
     const resultSystems = measurement ? measuredSystems.map(system => ({ ...system,
       measures: system.measures.map(measure => ({ ...measure })) })) : measuredSystems
     const layout: NativeLayout = { document, headerDocument, projection, systems:resultSystems, pages: [], relations, options, measurer, headerHeight, margin,

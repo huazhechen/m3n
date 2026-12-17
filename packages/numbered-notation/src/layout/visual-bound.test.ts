@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type { ScorePageBlock } from './geometry.js'
 import { prepareScorePagination } from './pagination.js'
 import { scoreHeaderGap, scoreVerticalSpacing } from './policy.js'
+import { scorePageCost } from './quality.js'
 import { singlePageProof } from './single-page-neighbors.js'
 
 const vertical = scoreVerticalSpacing()
@@ -58,4 +59,41 @@ it('preserves exact ties with shifted axes, lyrics, attachment clearances and no
     expect(exact.heights).toHaveLength(1)
     expect(fit({ ...settings, visualBudget: exact.verticalCost })).toEqual(exact)
   }
+})
+
+it('rejects a losing two-page trial while preserving the visual-only budget', () => {
+  const fit = prepareScorePagination([header, ...Array.from({ length: 8 }, row)], { immutableBlocks: true })
+  const settings = { ...options, pageHeight: 100 }
+  const exact = fit(settings)
+  expect(exact.heights).toHaveLength(2)
+  expect(fit({ ...settings, visualBudget: 0 })).toEqual(exact)
+  expect(() => fit({ ...settings, paginationBudget: scorePageCost(2) + .1 })).toThrow(/两页视觉净空/)
+})
+
+it('preserves exact two-page winners with different cut positions and shifting headers', () => {
+  let seed = 219
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  let twoPagePlans = 0
+  for (let sample = 0; sample < 180; sample++) {
+    const dynamicHeader = (n: number) => ({ height: 10 + n / 6, ink: [{ left: 0, right: 80, top: 0, bottom: 10 + n / 6 }] })
+    const heading = { ...dynamicHeader(gap), atRowGap: dynamicHeader }
+    const headers = sample % 3 === 0 ? [] : sample % 3 === 1 ? [heading] : [header, heading]
+    const rows = Array.from({ length: 3 + sample % 10 }, (_, i): ScorePageBlock => {
+      const baseline = random() * 12 - 6
+      const height = 4 + random() * 12
+      return { ...row(), baseline, core: { top: baseline, bottom: baseline + height },
+        ink: [{ left: 0, right: 100, top: baseline, bottom: baseline + height },
+          { left: i % 3 * 10, right: i % 3 * 10 + 15, top: baseline - random() * 25, bottom: baseline + height + random() * 20 }],
+        edgeInk: [{ left: 50, right: 85, top: baseline, bottom: baseline + height, gap: random() * 20 }],
+        lyricLayers: random() * 3, gapBefore: random() * 2, pageTurnBefore: sample % 3 === 0 ? undefined : i % 4 / 8 }
+    })
+    const settings = { ...options, margin: 5, pageHeight: rows.length * 20 + 35 }
+    const fit = prepareScorePagination([...headers, ...rows.map(block => () => block)], { immutableBlocks: true })
+    const exact = fit(settings)
+    if (exact.heights.length !== 2) continue
+    twoPagePlans++
+    const paginationBudget = scorePageCost(2) + exact.verticalCost! + exact.bottomWhitespaceCost + exact.pageTurnCost!
+    expect(fit({ ...settings, paginationBudget })).toEqual(exact)
+  }
+  expect(twoPagePlans).toBeGreaterThan(60)
 })

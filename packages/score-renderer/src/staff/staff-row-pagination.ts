@@ -32,10 +32,10 @@ export function staffRowBlock(system: StaffSystem, index: number, gap: number): 
 }
 /** Planning and output share every notation-specific pagination parameter. */
 export function paginateStaffBlocks(blocks: readonly (ScorePageBlock | (() => ScorePageBlock))[], height: number, minimum: number,
-  paged: boolean, maximum: number, headerGap = scoreHeaderGap(minimum), vertical?: ScoreVerticalSpacing, pageCeiling?: number, visualBudget?: number): ReturnType<ReturnType<typeof prepareScorePagination>> {
+  paged: boolean, maximum: number, headerGap = scoreHeaderGap(minimum), vertical?: ScoreVerticalSpacing, pageCeiling?: number, paginationBudget?: number): ReturnType<ReturnType<typeof prepareScorePagination>> {
   return prepareScorePagination(blocks, { immutableBlocks: true })({
     pageHeight: paged ? height : Infinity, margin: scoreLayoutConfig.staff.pageInset,
-    gap: minimum, vertical, pageCeiling, visualBudget, maxGap: paged ? maximum : minimum, headerGap, headerGapRatio: 2 / 3,
+    gap: minimum, vertical, pageCeiling, paginationBudget, maxGap: paged ? maximum : minimum, headerGap, headerGapRatio: 2 / 3,
   })
 }
 /** The same shared element paginator is used for planning and SVG output. */

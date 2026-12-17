@@ -1,7 +1,7 @@
-import { visualPageBound } from './visual-bound.js'
+import { twoPageVisualCanWin, visualPageBound } from './visual-bound.js'
 import { chooseScorePageTurns, fitScorePageGap } from './turn-pagination.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
-import { scoreBottomWhitespace } from './quality.js'
+import { scoreBottomWhitespace, scorePageCost } from './quality.js'
 import { scorePageGeometry, visualPieces } from './page-geometry.js'
 import { balanceScorePageTail } from './page-tail.js'
 import { interpolateScoreCoreGap, scoreVerticalSpacing, scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
@@ -10,7 +10,13 @@ import { scoreVisualInkGapCost } from './ink-separation.js'
 import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScoreInk, ScorePageBlock, ScoreBlockPosition } from './geometry.js'
 export type { ScorePageBlock, ScoreBlockPosition } from './geometry.js'
-type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number; visualBudget?: number }
+type ElasticOptions = {
+  pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number
+  vertical?: ScoreVerticalSpacing; pageCeiling?: number; visualBudget?: number
+  /** Layout-trial budget including paper cost. The adapter's fitted header
+   * blocks keep their non-music role and carry no fixed edge clearance. */
+  paginationBudget?: number
+}
 type NormalizedBlock={block:ScorePageBlock;axis:number;ink:ScoreInk[];top:number;lower:number;core:{top:number;bottom:number};boundaryInk:ScoreInk[];edgeInk:(ScoreInk & {gap:number})[];edgeGap:number;sortState:ReturnType<typeof scorePageGeometry>}
 const normalizedBlocks=new WeakMap<ScorePageBlock,NormalizedBlock>()
 // All partitions of a width probe the same exact binary-search gaps.
@@ -117,7 +123,8 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     row?.set(item.index, distance)
     return distance
   }
-  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling, visualBudget }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
+  return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling,
+    paginationBudget, visualBudget = paginationBudget }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {
     // Each probe visits a source once and publishes only detached positions.
     // Reuse static placement records between gap probes within this call;
     // dynamic geometry and reentrant pagination retain independent records.
@@ -220,6 +227,18 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
       const pages = minimum.heights.length
       if (pageCeiling !== undefined && pages > pageCeiling)
         throw Object.assign(new Error('谱行超过当前候选页数上限。'), {code:'M3N_PAGE_BOUND_REJECTED',pageCount:pages})
+      if (pages === 2 && policy.immutableBlocks && paginationBudget !== undefined && Number.isFinite(paginationBudget)) {
+        const paper = scorePageCost(pages)
+        const budget = paginationBudget - paper + 512 * Number.EPSILON * Math.max(1, Math.abs(paginationBudget), paper)
+        const first = blocks.findIndex(block => block.core)
+        const resolved = first >= 0 && blocks.length - first >= 3 && headerGapRatio === 2 / 3
+          && vertical.minimum >= 0 && vertical.comfortable >= vertical.minimum && vertical.maximum >= vertical.comfortable
+          && blocks.every((block, i) => (block.gapBefore ?? 0) >= 0 && (i < first ? !block.edgeInk?.length
+            : block.core && block.resolvedInk && !block.atRowGap && (block.lyricLayers ?? 0) >= 0))
+        if (budget < 0 || resolved &&
+          !twoPageVisualCanWin(blocks, first, minimum.positions.findIndex(pos => pos.page === 1), vertical, pageHeight - 2 * margin, budget))
+          throw Object.assign(new Error('两页视觉净空成本超出预算。'), { code: 'M3N_PAGE_BOUND_REJECTED' })
+      }
       // The first probe has materialized every shortened ending. Recheck
       // with all resolved links before paying for the exact elastic fit.
       if (pages === 1 && policy.immutableBlocks && visualBudget !== undefined && Number.isFinite(visualBudget)) {

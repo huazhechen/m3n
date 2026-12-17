@@ -25,7 +25,16 @@ const pairs = new WeakMap<Channel, WeakMap<Channel, Link>>()
  * from above, including any push from earlier rows. Visual loss decreases
  * monotonically with distance. Uncertain plans still get the full fit. */
 export function visualPageBound(vertical: ScoreVerticalSpacing, capacity: number, headers: number) {
+  const lowerBound = scoreVisualPageLowerBound(vertical, headers)
+  return (blocks: ScorePageBlock[], budget: number, suffix: number) => {
+    const cost = lowerBound(blocks, 0, blocks.length, capacity, budget, suffix, true)
+    return cost !== Infinity && !(cost > budget + 1e-7)
+  }
+}
+
+function scoreVisualPageLowerBound(vertical: ScoreVerticalSpacing, headers: number) {
   const links: Link[] = []
+  let capacity = 0
   const distance = ({ a, b, pair }: Link, gap: number) => {
     const local = scoreLyricRowGap(gap, vertical, a.layers)
     return scorePageDistance(pair, local, a.coreBottom - b.coreTop + local) + b.before
@@ -70,10 +79,12 @@ export function visualPageBound(vertical: ScoreVerticalSpacing, capacity: number
     }
     return ceiling
   }
-  return (blocks: ScorePageBlock[], budget: number, suffix: number) => {
+  return (blocks: ScorePageBlock[], first: number, end: number, available: number, budget: number, suffix: number, precedingInk: boolean, pageOrigin = false) => {
+    capacity = available
     links.length = 0
     let prior: Channel | undefined
-    for (const block of blocks) {
+    for (let i = first; i < end; i++) {
+      const block = blocks[i]!
       let row = channels.get(block)
       if (!row) { row = channel(block); channels.set(block, row) }
       if (prior) {
@@ -86,7 +97,7 @@ export function visualPageBound(vertical: ScoreVerticalSpacing, capacity: number
       prior = row
     }
     let high = vertical.maximum
-    if (!fits(vertical.minimum, suffix)) return false
+    if (!fits(vertical.minimum, suffix)) return Infinity
     for (let i = 0; i < 3 && high > vertical.minimum; i++) {
       const next = gapCeiling(high, suffix)
       if (!(next >= vertical.minimum) || high - next < 1e-7) break
@@ -96,16 +107,44 @@ export function visualPageBound(vertical: ScoreVerticalSpacing, capacity: number
     let fixed = 0
     for (const edge of links) fixed = Math.max(fixed, edge.a.edgeGap, edge.b.edgeGap)
     const clearance = Math.max(fixed, high * scoreLayoutConfig.page.collisionGapRatio)
-    let earlier = links[0]!.a.coreTop + Math.max(0, fixed - scoreHeaderGap(vertical.minimum)), loss = 0
+    let earlier = precedingInk
+      ? links[0]!.a.coreTop + Math.max(0, fixed - scoreHeaderGap(vertical.minimum)) : -Infinity
+    let loss = 0
     for (const edge of links) {
       const { a, b } = edge
       // Earlier ink bottom plus clearance, relative to the previous axis.
       // The header already clears that row's core by 2N/3 >= N/2.
-      const upper = Math.max(distance(edge, high), earlier - b.top + b.before)
+      let upper = Math.max(distance(edge, high), earlier - b.top + b.before)
+      if (pageOrigin) upper = Math.max(upper, a.top - b.top + b.before)
       loss += scoreVisualInkGapCost(a.visual, b.visual, upper + 1e-6)
-      if (loss > budget + 1e-7) return false
+      if (loss > budget + 1e-7) return loss
       earlier = Math.max(earlier, a.bottom + clearance) - distance(edge, vertical.minimum)
     }
-    return true
+    return loss
   }
+}
+
+/** Prove rejection across every cut, including the greedy header-only page.
+ * Omit header height, the turn charge and bottom whitespace from the bound. */
+export function twoPageVisualCanWin(blocks: ScorePageBlock[], first: number, latest: number, vertical: ScoreVerticalSpacing, capacity: number, budget: number) {
+  const bound = scoreVisualPageLowerBound(vertical, 0)
+  // Each span places its first core after at least the ink protrusion on
+  // that row. The first page may contain only the header.
+  const spanCost = (start: number, end: number, remaining: number, header: boolean) => {
+    if (end - start <= 1) return 0
+    const geometry = scorePageGeometry(blocks[start]!, true)
+    return bound(blocks, start, end, capacity + geometry.top - geometry.coreTop, remaining, -Infinity, header, true)
+  }
+  const links = blocks.length - first - 2
+  const limit = budget * links
+  for (let cut = latest; cut > first; cut--) {
+    const tail = spanCost(cut, blocks.length, limit, false)
+    if (tail > limit + 1e-7) continue
+    const head = spanCost(first, cut, limit - tail, first > 0)
+    if (!(head + tail > limit + 1e-7)) return true
+  }
+  // Greedy fallback may break at or within the heading. All visual links
+  // then belong to the second page, possibly with earlier header ink.
+  const headerOnlyLimit = budget * (links + 1)
+  return first > 0 && !(spanCost(first, blocks.length, headerOnlyLimit, first > 1) > headerOnlyLimit + 1e-7)
 }
