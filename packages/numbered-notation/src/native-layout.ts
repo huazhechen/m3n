@@ -561,10 +561,11 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
       const horizontal = cost ?? search.horizontal(ends)
       const planCost = horizontal.spacingCost + horizontal.overflowCost
       const totalCost = planCost + scoreNumberedFontCost(options.width)
-      const floor = singlePage ? undefined : canonical?.fixedPageFloor ?? original.pageProofFor!(ends, totalCost)
+      let floor = singlePage ? undefined : canonical?.fixedPageFloor
       const fixedPageFloor: NativeLayoutTrial['fixedPageFloor'] = singlePage ? () => 1
         : (ceiling, cost) => {
-          const pages = floor!(ceiling, cost)
+          floor ??= original.pageProofFor!(ends, totalCost)
+          const pages = floor(ceiling, cost)
           if (ceiling === 1 && pages <= 1 && expand && proof && !proof.fits(ends, totalCost, cost)) return Infinity
           return pages
         }
