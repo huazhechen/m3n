@@ -14,19 +14,26 @@ import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } fr
 import { createWidthGeometryCache, ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
 import { staffLyricPageBound } from './staff-lyric-page-bound.js'
 
-type FixedTrial = { lines: StaffLine[]; proxies: StaffSystem[]; quality: ReturnType<typeof staffQuality>; pages: number;
+type FixedTrial = { lines: StaffLine[]; ends: number[]; quality: ReturnType<typeof staffTrialQuality>; pages: number;
   placement?: ReturnType<typeof paginateStaffBlocks> }
 
-function staffQuality(availableAt: (width: number) => number, candidateWidth: number, lines: StaffLine[], verticalCost = 0, bottomWhitespaceCost = 0, pageTurnCost = 0) {
-  const densities = lines.map(line => line.minimum * STAFF_SCALE / availableAt(candidateWidth))
-  const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => availableAt(candidateWidth) * (1 - densities[index]!))
+function staffTrialQuality(available: number, candidateWidth: number, lines: StaffLine[], verticalCost: number, bottomWhitespaceCost: number, pageTurnCost: number) {
+  const densities = lines.map(line => line.minimum * STAFF_SCALE / available)
+  const spacing = scoreFullWidthSpacing(lines, scoreHorizontalComfort('staff'), index => available * (1 - densities[index]!))
   const voltaSplitCost = scoreVoltaSplits(lines, member => member.measure)
-  const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost,
-    width: line.target * STAFF_SCALE, available: availableAt(candidateWidth) })),
-    scoreHorizontalComfort('staff'))
   const costs = scoreLayoutCosts(candidateWidth, densities)
-  return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / availableAt(candidateWidth)) : 0),
-    ...costs, ...spacing, voltaSplitCost, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost, verticalCost, bottomWhitespaceCost, pageTurnCost, totalCost: costs.fontSizeCost + costs.overflowCost + (spacing.spacingCost + voltaSplitCost) + verticalCost + bottomWhitespaceCost + pageTurnCost }
+  return { ...costs, ...spacing, voltaSplitCost, verticalCost, bottomWhitespaceCost, pageTurnCost,
+    totalCost: costs.fontSizeCost + costs.overflowCost + (spacing.spacingCost + voltaSplitCost) + verticalCost + bottomWhitespaceCost + pageTurnCost }
+}
+
+/** Shortened-end diagnostics describe the selected rows, outside trial ranking. */
+function staffQuality(available: number, { lines, quality }: FixedTrial) {
+  const densities = lines.map(line => line.minimum * STAFF_SCALE / available)
+  const rendered = scoreSpacingRows(lines.map((line, index) => ({ ending: !lines[index + 1] || Boolean(lines[index + 1]!.measures[0]!.measure.section), gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost,
+    width: line.target * STAFF_SCALE, available })),
+    scoreHorizontalComfort('staff'))
+  return { ...scoreLineQuality(densities, lines.length ? Math.max(0, 1 - lines.at(-1)!.target * STAFF_SCALE / available) : 0),
+    ...quality, endingWhitespaceCost: rendered.endingWhitespaceCost, renderedSpacingCost: rendered.spacingCost }
 }
 
 // A graph fixes the projected measures, lyric clearance and music width.
@@ -466,12 +473,9 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     if (!Number.isFinite(plan.pages) && (singlePage || bounded || Number.isFinite(bestPageCount))) return undefined
     bestPageCount = Math.min(bestPageCount, plan.pages)
     const lines = preparedLines
-    let rowStart = 0
-    const finalSystems = lines.map((line, index) => {
-      const end = plan.ends[index]!, system = rowFor(rowStart, end, line)
-      rowStart = end; return system
-    })
-    const result = { lines, proxies: finalSystems, quality: staffQuality(availableAt, candidateWidth, lines, plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0, plan.placement?.pageTurnCost ?? 0), pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
+    const result = { lines, ends: plan.ends, quality: staffTrialQuality(availableAt(candidateWidth), candidateWidth, lines,
+      plan.verticalCost, plan.placement?.bottomWhitespaceCost ?? 0, plan.placement?.pageTurnCost ?? 0),
+      pages: plan.pages, placement: 'placement' in plan ? plan.placement : undefined }
     partitions.set(partition, result)
     return result
       },
@@ -488,7 +492,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       (plan, _, ceiling, maximumCost, bounded) => plan.complete(ceiling, maximumCost, bounded), undefined,
       deferred ? (index, maximum, offer) => completions[index]!.expand?.(maximum, offer) : undefined)?.trial
     if (!trial) throw new Error('五线谱排版候选为空。')
-    const systems = trial.proxies
+    const systems = trial.lines.map((line, index) => rowFor(trial.ends[index - 1] ?? 0, trial.ends[index]!, line))
     let pages: StaffPage[] = [], paginationError: Error | undefined
     try { pages = trial.placement ? staffPagesFromPlacement(systems, trial.placement)
       : paginateStaff(systems, height, header, minimumGap, planningPaged, vertical?.maximum ?? minimumGap, headerGap, vertical) }
@@ -496,7 +500,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (!(error instanceof Error) || !error.message.includes('单个谱行')) throw error
       paginationError = new Error('单个五线谱谱行无法放入A4页面。')
     }
-    const selected: Layout = { systems, pages, paginationError, furniture: [], header: pageHeader, lines: trial.lines, spacing, minimumSpacing: { noteGap: spacing, lyricGap }, quality: trial.quality, engraved: true }
+    const selected: Layout = { systems, pages, paginationError, furniture: [], header: pageHeader, lines: trial.lines, spacing, minimumSpacing: { noteGap: spacing, lyricGap }, quality: staffQuality(availableAt(candidateWidth), trial), engraved: true }
     layouts.set(candidateWidth, selected)
     pendingLayouts.delete(candidateWidth)
     return selected
