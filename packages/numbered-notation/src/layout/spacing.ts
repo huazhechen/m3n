@@ -299,7 +299,7 @@ export function solveScoreSpacing(columns: readonly SpacingColumn[], width = Inf
 
 /** Numbered notation deliberately bypasses natural/soft spring requirements. */
 export function solveScoreMinimumSpacing(columns: readonly SpacingColumn[], width = Infinity, justify = false,
-  fillEdges: { left?: boolean; right?: boolean } = {}): SpacingSolution {
+  fillEdges: { left?: boolean; right?: boolean; pressureOnly?: boolean } = {}): SpacingSolution {
   return solveScoreSpacing(columns, width, justify, { ...fillEdges, minimumOnly: true })
 }
 

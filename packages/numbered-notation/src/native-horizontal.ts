@@ -543,9 +543,26 @@ export type NativeHorizontalSpacing = {
  * or subtract the reserved minimum; short endings are scored full. */
 export function nativeUnitRhythmicGap(measures: NativeMeasure[], options: HorizontalOptions, width: number): number | undefined {
   const items = itemsFor(measures, options, measures, true)
-  const { positions, pressurePositions } = rowPositions(items, options, width)
-  return measureScoreRhythmicIntervals(pressurePositions ?? positions, rhythmicGapIntervals(items).intervals, false).gap
+  return nativeRowGap(items, options, width, rhythmicGapIntervals(items).intervals)
 }
+
+function nativeRowGap(items: HorizontalItem[], options: HorizontalOptions, width: number, intervals: RhythmicGapIntervals['intervals']) {
+  const solutions = horizontalSolutions.get(items)
+  let gaps = solutions && rhythmicProbeGaps.get(items)
+  const saved = gaps?.get(width)
+  if (saved !== undefined) return saved
+  // Retain scalar pressure samples for repeated probes. The full coordinate
+  // arrays remain cached only at widths that need both ink and pressure.
+  const solved = options.equalMeasures ? equalMeasurePositions(items, width)
+    : solutions?.get(width) ?? solveScoreMinimumSpacing(items, width, true, { pressureOnly: true })
+  const gap = measureScoreRhythmicIntervals(solved.pressurePositions ?? solved.positions, intervals, false).gap
+  if (solutions && gap !== undefined) {
+    if (!gaps) { gaps = new Map(); rhythmicProbeGaps.set(items, gaps) }
+    gaps.set(width, gap)
+  }
+  return gap
+}
+const rhythmicProbeGaps = new WeakMap<HorizontalItem[], Map<number, number>>()
 
 export function nativeRhythmicSpacing(measures: NativeMeasure[], options: HorizontalOptions, width: number, knownComfortWidth?: number) {
   const items = itemsFor(measures, options, measures, true)
@@ -561,10 +578,7 @@ export function nativeRhythmicSpacing(measures: NativeMeasure[], options: Horizo
       accidentalGaps.push(positions[i]! - positions[i - 1]! - previous.right - item.left)
   }
   const comfortWidth = knownComfortWidth ?? measureComfortWidth(nativeHorizontalSpacing(measures, options).minimumWidth,
-    width, measured.gap, scoreHorizontalComfort().reference, target => {
-      const trial = rowPositions(items, options, target)
-      return measureScoreRhythmicIntervals(trial.pressurePositions ?? trial.positions, analysis.intervals, false).gap
-    })
+    width, measured.gap, scoreHorizontalComfort().reference, target => nativeRowGap(items, options, target, analysis.intervals))
   return { comfortWidth, gap: measured.gap, gaps: measured.gaps, visualDensityCost: scoreVisualDensity(anchors, options.width ?? width, accidentalGaps, measured.gaps) }
 }
 

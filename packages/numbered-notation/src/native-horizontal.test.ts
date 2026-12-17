@@ -53,6 +53,19 @@ describe('native spacing and measured note envelopes', () => {
             expect(base.glyphs.every(glyph => glyph.x === 0)).toBe(true);
         }
     });
+    it('uses the same rhythmic clearance before and after a full placement is cached', () => {
+        const document = parseM3NDocument('{4/4}\nN: (1 2 3 4) 5 6 | 7 1 2 3 |||\nL: a b c d e f | g h i j');
+        const { measures } = projectNativeScore(document, { textMeasurer: measurer });
+        for (const equalMeasures of [false, true]) {
+            const options = { minimumNoteGap: 6, equalMeasures };
+            cacheNativeHorizontal(options, new Map());
+            for (const width of [240, 480, 720]) {
+                const clearance = nativeUnitRhythmicGap(measures, options, width);
+                expect(clearance).toBe(nativeRhythmicSpacing(measures, options, width).gap);
+                expect(nativeUnitRhythmicGap(measures, options, width)).toBe(clearance);
+            }
+        }
+    });
     it('matches all four note centres and the flush final bar of an unadorned system', () => {
         const result = layout('{4/4}\nN: 1 2 3 4 |||', 800, narrowSpacing);
         const first = 38.084020441228695;
