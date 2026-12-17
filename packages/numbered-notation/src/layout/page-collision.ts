@@ -35,6 +35,24 @@ export function scorePageCollision(upper: ScoreCollisionInk, lower: ScoreCollisi
   return { collision: separation(upper.ink, lower.ink), edge }
 }
 
+type ImmutableCollisionInk = ScoreCollisionInk & { ink: ScoreInk[]; sorted: boolean }
+const immutableCollisions = new WeakMap<ImmutableCollisionInk, WeakMap<ImmutableCollisionInk, ScoreCollision>>()
+
+export function scoreImmutablePageCollision(upper: ImmutableCollisionInk, lower: ImmutableCollisionInk) {
+  let byLower = immutableCollisions.get(upper)
+  if (!byLower) immutableCollisions.set(upper, byLower = new WeakMap())
+  let collision = byLower.get(lower)
+  if (!collision) {
+    for (const row of [upper, lower]) if (!row.sorted) {
+      row.ink.sort((a, b) => a.left - b.left)
+      row.sorted = true
+    }
+    collision = scorePageCollision(upper, lower)
+    byLower.set(lower, collision)
+  }
+  return collision
+}
+
 /** One non-core clearance policy for both notation adapters and every solver. */
 export function scorePageDistance(pair: ScoreCollision, localGap: number, coreDistance: number): number {
   return Math.max(coreDistance, pair.collision + localGap * scoreLayoutConfig.page.collisionGapRatio, pair.edge)

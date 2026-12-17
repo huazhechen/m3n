@@ -7,11 +7,11 @@ import { balanceScorePageTail } from './page-tail.js'
 import { interpolateScoreCoreGap, scoreVerticalSpacing, scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreVisualInkGapCost } from './ink-separation.js'
-import { scorePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
+import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance, type ScoreCollision } from './page-collision.js'
 import type { ScoreInk, ScorePageBlock, ScoreBlockPosition } from './geometry.js'
 export type { ScorePageBlock, ScoreBlockPosition } from './geometry.js'
 type ElasticOptions = { pageHeight: number; margin: number; gap: number; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing; pageCeiling?: number; visualBudget?: number }
-type NormalizedBlock={block:ScorePageBlock;axis:number;ink:ScoreInk[];top:number;lower:number;core:{top:number;bottom:number};boundaryInk:ScoreInk[];edgeInk:(ScoreInk & {gap:number})[];edgeGap:number;sortState:{sorted:boolean}}
+type NormalizedBlock={block:ScorePageBlock;axis:number;ink:ScoreInk[];top:number;lower:number;core:{top:number;bottom:number};boundaryInk:ScoreInk[];edgeInk:(ScoreInk & {gap:number})[];edgeGap:number;sortState:ReturnType<typeof scorePageGeometry>}
 const normalizedBlocks=new WeakMap<ScorePageBlock,NormalizedBlock>()
 // All partitions of a width probe the same exact binary-search gaps.
 // Keep immutable header geometry with its owner, never across font tasks.
@@ -26,7 +26,6 @@ function fittedBlock(block: ScorePageBlock, gap: number) {
   }
   return value
 }
-const immutableCollisions=new WeakMap<ScorePageBlock,WeakMap<ScorePageBlock,ScoreCollision>>()
 /** Place measured blocks; elastic pages fit one core parameter after breaking. */
 export function paginateScoreBlocks(blocks: readonly ScorePageBlock[], options: {
   pageHeight: number; margin: number; gap: number; elastic?: boolean; maxGap?: number; headerGap?: number; headerGapRatio?: number; vertical?: ScoreVerticalSpacing
@@ -102,9 +101,7 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
   // Each pair is measured once; fitting then evaluates scalar maxima only.
   const collisions = new Map<number, Map<number, ScoreCollision>>()
   const collisionDistance = (prior: Placed, item: typeof normalized[number]) => {
-    const shared = policy.immutableBlocks ? immutableCollisions.get(prior.block) : undefined
-    const known = shared?.get(item.block)
-    if (known !== undefined) return known
+    if (policy.immutableBlocks) return scoreImmutablePageCollision(prior.sortState, item.sortState)
     // A dynamic header's index can refer to different geometry at every
     // gap. Only the identity of the fitted block is safe across probes.
     let row: Map<number, ScoreCollision> | undefined
@@ -118,11 +115,6 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
     if(!item.sortState.sorted){item.ink.sort((a,b)=>a.left-b.left);item.sortState.sorted=true}
     const distance = scorePageCollision(prior, item)
     row?.set(item.index, distance)
-    if (policy.immutableBlocks) {
-      const pairs = shared ?? new WeakMap<ScorePageBlock, ScoreCollision>()
-      pairs.set(item.block, distance)
-      if (!shared) immutableCollisions.set(prior.block, pairs)
-    }
     return distance
   }
   return ({ pageHeight, margin, gap, maxGap = gap, headerGap = scoreHeaderGap(gap), headerGapRatio, vertical, pageCeiling, visualBudget }: ElasticOptions): {positions: ScoreBlockPosition[]; heights: number[]; coreGaps: number[]; verticalCost?: number; pageTurnCost?: number; bottomWhitespaceCost: number} => {

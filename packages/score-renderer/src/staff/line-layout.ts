@@ -1,5 +1,5 @@
 import { measureComfortWidth, scoreHorizontalComfort, scoreVisualDensity } from '@m3n/numbered-notation/layout'
-import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, fitNaturalScoreRow, selectScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
+import { planScoreLinesGlobally, type ScoreLineCandidate, inheritedScoreEndingWidth, fitNaturalScoreRow, scoreEndingProbeWidth, selectScoreEndingWidth, type ScoreSpacingRow, scoreLayoutConfig, prepareScoreStretch, mergeScoreStretch, distributeScoreStretchGroups, inheritScoreStretchWidth, type ScoreStretch } from '@m3n/numbered-notation/layout'
 import { createStaffPreparation, STAFF_SCALE } from './staff-measure-preparation.js'
 import type { StaffPreparation } from './staff-measure-model.js'
 import { staffMinimumAtSpacing, staffReadingSpacing, staffRhythmicSpacing, staffSpacingWeight, staffSpacingStretch, type StaffMeasureMetrics } from './staff-spacing.js'
@@ -264,7 +264,11 @@ export function prepareStaffLineGraph(document: StaffDocument, width: number, eq
     }
     return lines
   }
-  return { candidates, measured, makeLines, inheritedTarget }
+  const endingProbe = (line: StaffLine) => {
+    const midpoint = scoreEndingProbeWidth(line.minimum, line.target, available)
+    return midpoint === undefined ? undefined : measureRhythm({ ...line, target: midpoint }).gap
+  }
+  return { candidates, measured, makeLines, inheritedTarget, endingProbe }
 }
 
 export function planStaffLines(document: StaffDocument, width: number, equal: boolean, measureText: MeasureText, spacing: number,

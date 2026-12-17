@@ -1,3 +1,4 @@
+import { nativeInnerMark, nativeMarkRank, nativeOuterMark } from './native-marks.js'
 import { nativeAnnotationTopWitnesses } from './native-annotations.js'
 import { nativeTupletShape, nativeTupletClearance } from './native-tuplet.js'
 import { weightedNativeCore } from './native-core.js'
@@ -70,7 +71,7 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
   }
   edge.top = Math.min(edge.top, core.top, ...(proofProfiles ?? []).map(piece => piece.top))
 
-  const ink: NativeInk[] = [], music: NativeInk[] = []
+  const ink: NativeInk[] = [], music: NativeInk[] = [], outer: NativeInk[] = []
   const glyphs: {glyph: NativeGlyph; x: number}[] = []
   for (const [index, column] of columns.entries()) {
     const x = origin + xs[index]!
@@ -81,7 +82,7 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
       music.push({ top: piece.top + inset, bottom: piece.bottom - inset, left: x + piece.left + inset, right: x + piece.right - inset })
     const lowest = column.lowest
     if (lowest && lowest.right + x > lowest.left + x) ink.push({left: lowest.left + x, right: lowest.right + x, top: lowest.top, bottom: lowest.bottom})
-    for (const glyph of column.glyphs) if (glyph.annotations.length) glyphs.push({glyph, x})
+    for (const glyph of column.glyphs) if (glyph.annotations.length || glyph.marks.some(name => !nativeInnerMark(name))) glyphs.push({glyph, x})
   }
   const musicTop = (left: number, right: number) => {
     let top = 0
@@ -92,9 +93,26 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
         && piece.right + x > piece.left + x && piece.bottom > piece.top) top = Math.max(top, -piece.top)
     }
     for (const piece of proofProfiles ?? []) if (piece.right + origin >= left && piece.left + origin <= right) top = Math.max(top, -piece.top)
+    for (const piece of outer) if (piece.right >= left && piece.left <= right) top = Math.max(top, -piece.top)
     return top
   }
+  if (pageWidth !== undefined) {
+    const marks = glyphs.flatMap(({ glyph, x }) => glyph.marks.filter(name => !nativeInnerMark(name)).map(name => ({ x, name })))
+      .sort((a, b) => nativeMarkRank(a.name) - nativeMarkRank(b.name))
+    // The complete model also clears relations, controls and other lanes.
+    // Each omitted obstacle can only raise a mark, so use its top only.
+    for (const { x, name } of marks) {
+      const placed = nativeOuterMark(name, x, pageWidth, margin, measurer, musicTop)
+      const epsilon = 1e-7
+      if (placed.right - placed.left <= 2 * epsilon || placed.mark.height <= epsilon) continue
+      outer.push({ left: placed.left + epsilon, right: placed.right - epsilon, top: placed.mark.top + epsilon, bottom: 0 })
+    }
+  }
   const labels = pageWidth === undefined ? [] : nativeAnnotationTopWitnesses(glyphs, musicTop, measurer, pageWidth, margin)
-  const geometry = { ...edge, top: Math.min(edge.top, ...labels.map(piece => piece.top)), topInk: [...music, ...labels, ...(proofProfiles ?? []).map(piece => ({...piece, left: piece.left + origin, right: piece.right + origin}))], bottomInk: ink }
+  const geometry = {
+    ...edge, top: Math.min(edge.top, ...labels.map(piece => piece.top), ...outer.map(piece => piece.top)),
+    topInk: [...music, ...labels, ...outer, ...(proofProfiles ?? []).map(piece => ({ ...piece, left: piece.left + origin, right: piece.right + origin }))],
+    bottomInk: ink,
+  }
   return {coreTop: core.top, geometry}
 }

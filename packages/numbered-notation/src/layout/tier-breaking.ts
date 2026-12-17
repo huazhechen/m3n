@@ -1,7 +1,7 @@
 import { comfortWidthDeviation, scoreWidthVariation } from './comfort-width.js'
 import { scoreWidthCandidatePageCeiling } from './spacing-trials.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
-import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowDiscomfort, type ScoreSpacingComfort } from './quality.js'
+import { scoreNumberedFontCost, scoreRowCrowding, scoreRowOverflow, scoreRowDiscomfort, scoreRowVariation, scoreEndingWhitespace, type ScoreSpacingComfort } from './quality.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 
 function tierCost(row: ScoreLineCandidate, densityTarget: number) {
@@ -231,22 +231,27 @@ function planScoreCounts(candidates: Graph, densityTarget: number, requested?: n
 /** The widest candidate is also the relaxed occupancy fallback. */
 export const scoreTierDensityTarget = (spacing: number, tiers: readonly number[]): number => spacing === tiers.at(-1) ? .5 : 2/3
 
-export type ScoreRowMetrics = { comfortWidth?: number; visualDensityCost?: number; available?: number; gap?: number; gaps: readonly number[]; density: number }
+export type ScoreRowMetrics = { comfortWidth?: number; visualDensityCost?: number; available?: number; gap?: number; gaps: readonly number[]; density: number; endingProbe?: () => number | undefined }
 
 /** Cache exact full-width rows within one geometry graph. This avoids building
  * entire placed scores just to get the horizontal bound for every row count. */
 export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpacingComfort>,
   measure: (start: number, end: number) => ScoreRowMetrics) {
-  type Row = { deviation: number; gap?: number; cramped: number; expanded: number; overflow: number }
+  type Row = {
+    deviation: number; gap?: number; cramped: number; expanded: number; overflow: number
+    endingExpanded: number
+    endingProbe?: () => number | undefined
+  }
   // Rows are short ranges even on very long scores. Index by length so
   // storage tracks reachable intervals instead of the full square.
   const rows: Row[][] = Array.from({ length: size }, () => [])
   const rowAt = (start: number, end: number) => {
     let row = rows[start]![end - start]
     if (!row) {
-      const { comfortWidth, gap, gaps, density, available = 0, visualDensityCost } = measure(start, end)
+      const { comfortWidth, gap, gaps, density, available = 0, visualDensityCost, endingProbe } = measure(start, end)
       const cost = scoreRowDiscomfort({ gaps, visualDensityCost, unallocatedWidth: available * (1 - density) }, comfort)
-      row = { gap, deviation: comfortWidthDeviation(comfortWidth, available), ...cost, overflow: scoreRowOverflow(density) }
+      row = { gap, endingExpanded: gaps.length ? cost.expanded : 0,
+        endingProbe: gaps.length ? endingProbe : undefined, deviation: comfortWidthDeviation(comfortWidth, available), ...cost, overflow: scoreRowOverflow(density) }
       rows[start]![end - start] = row
     }
     return row
@@ -257,14 +262,32 @@ export function prepareScoreRowSearch(size: number, comfort: Required<ScoreSpaci
     // takes fitEnding's full-width branch before inherited stretch matters.
     fullEnding(ends: readonly number[], first: number, index: number) {
       if (first === index) return true
-      const gap = rowAt(ends[index - 1]!, ends[index]!).gap
-      if (gap === undefined || gap > comfort.maximum) return false
-      let count = 0, sum = 0
+      const tail = rowAt(ends[index - 1]!, ends[index]!)
+      if (tail.gap === undefined) return false
+      let sum = 0, squares = 0, expanded = 0
+      const gaps: number[] = []
       for (let i = first; i < index; i++) {
-        const value = rowAt(ends[i - 1] ?? 0, ends[i]!).gap
-        if (value !== undefined) { sum += value; count++ }
+        const row = rowAt(ends[i - 1] ?? 0, ends[i]!)
+        if (row.gap !== undefined) { sum += row.gap; gaps.push(row.gap) }
+        squares += row.cramped ** 2
+        expanded += row.endingExpanded
       }
-      return count > 0 && gap <= Math.max(comfort.minimum, Math.min(comfort.maximum, sum / count))
+      if (!gaps.length) return false
+      const reference = Math.max(comfort.minimum, Math.min(comfort.maximum, sum / gaps.length))
+      if (tail.gap <= reference) return true
+      if (!tail.endingProbe) return false
+      const midGap = tail.endingProbe()
+      if (midGap === undefined || midGap < reference) return false
+
+      gaps.push(tail.gap)
+      const count = index - first + 1
+      const full = scoreRowCrowding(squares + tail.cramped ** 2, count) + (expanded + tail.endingExpanded) / count
+        + scoreRowVariation(gaps).spacingUnevenCost
+      const short = scoreEndingWhitespace(0, 1) + scoreRowCrowding(squares, count) + expanded / count
+      // If the first midpoint reaches the target, every narrower probe
+      // pays the fixed alignment cost. Compare against the cheapest tail.
+      return full < short - 1e-10
+
     },
     // Even with zero horizontal and vertical loss the incumbent limits the
     // paper budget. Each page can omit at most one gap. Unit moves preserve

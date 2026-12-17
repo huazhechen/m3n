@@ -7,6 +7,18 @@ import { scoreHorizontalComfort, scoreVerticalSpacing } from './policy.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 import type { ScorePageBlock } from './geometry.js'
 
+it('reuses a full ending only when the shorter trial must incur alignment loss', () => {
+  const comfort = scoreHorizontalComfort()
+  const preceding = { width: 100, available: 100, gap: 18, gaps: [18], density: .5 }
+  const full = { ...preceding, gap: 26, gaps: [26] }
+  const ends = [1, 2]
+  const atMidpoint = prepareScoreRowSearch(2, comfort, start => start ? { ...full, endingProbe: () => 20 } : preceding)
+  expect(atMidpoint.fullEnding(ends, 0, 1)).toBe(true)
+
+  const closeToFull = prepareScoreRowSearch(2, comfort, start => start ? { ...full, endingProbe: () => 17 } : preceding)
+  expect(closeToFull.fullEnding(ends, 0, 1)).toBe(false)
+})
+
 it('retains sparse rows in every tier without exemptions', () => {
   const graph = [[{end: 1, density: .6}], [{end: 2, density: .1}]]
   expect(planScoreTier(graph, 2/3)).toEqual([1, 2])

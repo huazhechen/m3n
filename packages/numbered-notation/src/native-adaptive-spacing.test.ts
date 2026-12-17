@@ -8,6 +8,25 @@ import { layoutNativeScore, measureNativeLayout, repaginateNativeLayout } from '
 import { NativeNumberedNotationScore, PreparedNumberedNotationScore } from './native-score.js'
 import { renderNativePages } from './native-svg.js'
 import { nativeLayoutQuality } from './native-quality.js'
+import * as neighbors from './layout/single-page-neighbors.js'
+
+it('reuses detached resolved rows without changing numeric decisions', () => {
+  const phrase = '1 2 3 4 | 1e 2e 3e 4e | (5 6 7 1e 2e 3e 4e 5e) | (1 2) (3 4) 5 6 | 1^ 0 0 5e | '
+  const document = parseM3NDocument('{4/4}\nN: ' + phrase.repeat(11))
+  const options = { width: 540, paged: true }, timings: Record<string, number> = {}
+  const actual = measureNativeLayout(document, options, timings)
+  const original = neighbors.singlePageProof
+  const proof = vi.spyOn(neighbors, 'singlePageProof').mockImplementation((...args) => ({
+    ...original(...args), resolvedBlocks: () => undefined,
+  }))
+  try {
+    const expected = measureNativeLayout(document, options)
+    expect(actual.quality).toEqual(expected.quality)
+    expect(actual.selection).toEqual(expected.selection)
+    expect(actual.pageCount).toBe(expected.pageCount)
+  } finally { proof.mockRestore() }
+  expect(timings.resolvedPlanCacheHits).toBeGreaterThan(0)
+})
 
 const normalizedSvg = (pages: string[]) => pages.map(page => page.replace(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi,
   value => Number(value).toPrecision(12)))

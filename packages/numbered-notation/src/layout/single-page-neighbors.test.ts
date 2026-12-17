@@ -164,7 +164,10 @@ it('keeps every affordable row count including exact page-edge fits', () => {
 
 it('shares an ending across prefixes only when both must fill its frame', () => {
   const search = prepareScoreRowSearch(8, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
-    (start, end) => ({ gap: end === 8 ? 16 : start === 3 || end === 3 ? 14 : 20, gaps: [16], density: .8 }))
+    (start, end) => {
+      const gap = end === 8 ? 16 : start === 3 || end === 3 ? 3 : 20
+      return { gap, gaps: [gap], density: .8 }
+    })
   const row = (bottom: number) => ({ height: bottom, core: { top: 0, bottom },
     ink: [{ left: 0, right: 10, top: 0, bottom }] })
   const proof = singlePageProof(8, {

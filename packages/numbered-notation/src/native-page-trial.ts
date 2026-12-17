@@ -1,5 +1,5 @@
 import type { ScoreRowMetrics } from './layout/tier-breaking.js'
-import type { NativeLayout } from './native-layout-model.js'
+import type { NativeLayout, NativeSystem } from './native-layout-model.js'
 import type { NativeRowHorizontal, NativeRowSnapshot } from './native-row-cache.js'
 import type { ScorePageBlock } from './layout/pagination.js'
 import type { ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
@@ -8,6 +8,7 @@ import type { NativeMeasure } from './native-model.js'
 /** Optional geometry cache for explicit measurement experiments. */
 export type NativePageTrialCache = {
   independent?: Map<string, ScorePageBlock>
+  systems?: WeakMap<ScorePageBlock, NativeSystem>
   horizontal?: Map<string, NativeRowHorizontal>
   rows?: Map<string, NativeRowSnapshot>
   blocks: Map<string, ScorePageBlock>
@@ -19,6 +20,7 @@ export type NativePageTrialCache = {
 }
 
 export type NativeGapTrial = {
+  reuseRows?: (blocks: ScorePageBlock[], cache: NativePageTrialCache | undefined, pageLimit?: number, visualBudget?: number) => NativeLayout | undefined
   pageProofFor?: (ends: number[], horizontalCost: number) => NativeGapTrial['fixedPageFloor']
   pilotOccupancy?: () => number
   headerRows?: number

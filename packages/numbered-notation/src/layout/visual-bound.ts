@@ -1,20 +1,20 @@
 import { scoreLayoutConfig } from '../score-layout-config.js'
-import { scorePageCollision, scorePageDistance } from './page-collision.js'
+import { scoreImmutablePageCollision, scorePageDistance } from './page-collision.js'
 import { scorePageGeometry, visualPieces } from './page-geometry.js'
 import { scoreVisualInkGapCost } from './ink-separation.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
-import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
+import { scoreHeaderGap, scoreVerticalComfort, type ScoreVerticalSpacing } from './policy.js'
 import type { ScorePageBlock } from './geometry.js'
 
 function channel(block: ScorePageBlock) {
   const g = scorePageGeometry(block, true)
   if (!g.sorted) { g.ink.sort((a, b) => a.left - b.left); g.sorted = true }
-  return { ...g, layers: block.lyricLayers, visual: visualPieces({ block, ...g }) }
+  return { ...g, geometry: g, layers: block.lyricLayers, visual: visualPieces({ block, ...g }) }
 }
 type Channel = ReturnType<typeof channel>
 const channels = new WeakMap<ScorePageBlock, Channel>()
 function link(a: Channel, b: Channel) {
-  const pair = scorePageCollision(a, b)
+  const pair = scoreImmutablePageCollision(a.geometry, b.geometry)
   return { a, b, pair }
 }
 type Link = ReturnType<typeof link>
@@ -38,6 +38,38 @@ export function visualPageBound(vertical: ScoreVerticalSpacing, capacity: number
     }
     return y + suffix <= capacity + 1e-5
   }
+  const comfort = scoreVerticalComfort(vertical)
+  const collisionRatio = scoreLayoutConfig.page.collisionGapRatio
+  function gapCeiling(high: number, suffix: number) {
+    const capacityLimit = capacity + 1e-5
+    // Each adjacent constraint is a maximum of affine functions of the
+    // local gap. Lyric clearance is convex on the interval of the search.
+    // A supporting line for each prefix gives an upper bound on N.
+    let height = headers * (scoreHeaderGap(high) - scoreHeaderGap(vertical.minimum)) - links[0]!.a.coreTop
+    let slope = headers * (2 / 3)
+    let ceiling = high
+    for (let i = 0; i < links.length; i++) {
+      const { a, b, pair } = links[i]!
+      const layers = a.layers ?? 0
+      const initial = 1 / (1 + layers)
+      const rate = !layers ? 1 : high <= comfort ? initial
+        : (vertical.maximum - scoreLyricRowGap(comfort, vertical, layers)) / (vertical.maximum - comfort)
+      const local = scoreLyricRowGap(high, vertical, layers)
+      const core = a.coreBottom - b.coreTop + local
+      const collision = pair.collision + collisionRatio * local
+      if (core >= collision && core >= pair.edge) {
+        height += core + b.before
+        slope += rate
+      } else if (collision >= pair.edge) {
+        height += collision + b.before
+        slope += collisionRatio * rate
+      } else height += pair.edge + b.before
+      const bottom = i + 1 === links.length ? Math.max(b.bottom, suffix) : b.bottom
+      if (height + bottom > capacityLimit && slope > 0)
+        ceiling = Math.min(ceiling, high - (height + bottom - capacityLimit) / slope + 1e-8)
+    }
+    return ceiling
+  }
   return (blocks: ScorePageBlock[], budget: number, suffix: number) => {
     links.length = 0
     let prior: Channel | undefined
@@ -53,13 +85,12 @@ export function visualPageBound(vertical: ScoreVerticalSpacing, capacity: number
       }
       prior = row
     }
-    let low = vertical.minimum, high = vertical.maximum
-    if (!fits(low, suffix)) return false
-    // Precision here only affects rejection rate. Never use this gap to render.
-    for (let i = 0; i < 9; i++) {
-      const mid = (low + high) / 2
-      if (fits(mid, suffix)) low = mid
-      else high = mid
+    let high = vertical.maximum
+    if (!fits(vertical.minimum, suffix)) return false
+    for (let i = 0; i < 3 && high > vertical.minimum; i++) {
+      const next = gapCeiling(high, suffix)
+      if (!(next >= vertical.minimum) || high - next < 1e-7) break
+      high = next
     }
     // Include every fixed attachment clearance in the distance envelope.
     let fixed = 0

@@ -12,7 +12,8 @@ import { NativeSymbols } from './native-symbols.js';
 const measurer = new DefaultTextMeasurer();
 const source = '{title="演奏顺序"}{4/4}{order=A,B,C,B,D}\n===A\nN: 1 2 3 4 |\n===B\nN: 5 6 7 1e |\n===C\nN: 1 2 3 4 |\n===D\nN: 5 6 7 1e |||';
 describe('header text blocks in the native implementation', () => {
-    it('keeps prepared header ink identical to the painted primitives across gap probes', () => {
+    it.each([false, true])('keeps prepared header ink identical to painted primitives, designMetrics=%s', designMetrics => {
+        const measurer = { designMetrics, measureText: new DefaultTextMeasurer().measureText };
         const document = parseM3NDocument(source.replace('{title="演奏顺序"}', '{title="标题"}{subtitle="副标题"}{singer="歌手"}{composer="作曲者"}{arranger="改编者"}'));
         for (const width of [320, 528, 606, 720]) {
             const preparation = new Map<string, unknown>();

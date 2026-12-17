@@ -61,6 +61,11 @@ export function selectScoreEndingWidth(minimum: number, inherited: number, full:
   return chooseScoreEndingWidth(short, full, preceding, comfort)
 }
 
+export function scoreEndingProbeWidth(minimum: number, full: number, available = full) {
+  const midpoint = (minimum + full) / 2
+  return midpoint > minimum && scoreEndingWhitespace(midpoint, available) > 0 ? midpoint : undefined
+}
+
 function fitEnding(minimum: number, inherited: number, full: ScoreSpacingRow,
   preceding: readonly ScoreSpacingRow[], measure: (width: number) => ScoreSpacingRow, comfort: ScoreSpacingComfort, compare: boolean) {
   if (minimum >= full.width) return full

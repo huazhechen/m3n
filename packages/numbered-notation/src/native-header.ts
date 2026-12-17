@@ -14,6 +14,7 @@ import { sectionOrderLabels, type ScoreDocument } from '@m3n/notation'
 import type { TextMeasurer } from './native-measure.js'
 import { numberedOrderLines } from './order-lines.js'
 import { numberedHeadingLines as wrapNativeText } from './header-text.js'
+import { designTextStyle } from './font-design.js'
 
 export type NativeOrderItem = { text: string; framed: boolean; x: number; y: number; width: number; height: number; baseline: number; textInset: number }
 export { wrapNativeText }
@@ -187,9 +188,9 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
   let orderIndex = 0
   for (const row of orderRows) {
     // The browser paints each order label as one unanchored text node,
-    // plus an optional stroked frame. Mirror SVG coordinate rounding before
-    // measuring. Design fonts may add stroke and keep the full painter.
-    if (numeric && !measurer.designMetrics) {
+    // plus an optional stroked frame. Mirror SVG coordinate rounding and
+    // synthetic bold's stroke before applying the row's outer translation.
+    if (numeric) {
       const ink: ReturnType<typeof pieces> = []
       for (const item of row.items) {
         if (item.framed) {
@@ -200,11 +201,12 @@ export function nativeHeaderGeometry(document: ScoreDocument, width: number, mar
         }
         const metrics = once(`order-ink:${item.framed}:${item.text}`, () => measurer.measureText(item.text, {
           fontSize: nativeStyle.text, fontFamily: SCORE_TEXT_FONT, fontStyle: 'normal',
-          fontWeight: item.framed ? scoreLayoutConfig.fonts.boldWeight : SCORE_TEXT_WEIGHT,
+          fontWeight: !measurer.designMetrics && item.framed ? scoreLayoutConfig.fonts.boldWeight : SCORE_TEXT_WEIGHT,
         }))
         const x = n(item.x + item.textInset), top = n(item.baseline) - metrics.baseline
-        ink.push({ left: x + (metrics.inkLeft ?? 0), right: x + (metrics.inkRight ?? metrics.w),
-          top, bottom: top + (metrics.inkBottom ?? metrics.h) })
+        const half = measurer.designMetrics && item.framed ? n(nativeStyle.text * designTextStyle.boldStrokeEm) / 2 : 0
+        ink.push({ left: x + (metrics.inkLeft ?? 0) - half, right: x + (metrics.inkRight ?? metrics.w) + half,
+          top: top - half, bottom: top + (metrics.inkBottom ?? metrics.h) + half })
       }
       blocks.push({ height: row.height, svg: '', ink: shifted(ink, -row.top) })
       continue

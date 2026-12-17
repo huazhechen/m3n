@@ -16,6 +16,20 @@ export function nativeMarkInk(name: string, measurer: TextMeasurer): NativeInk {
   const create = () => Object.freeze(nativeSvgInk(new NativeSymbols(measurer).rawMark(name), measurer))
   return measurer.fixedSymbol?.(`mark-ink:${name}`, create) ?? create()
 }
+function placedMark(name: string, ink: NativeInk, clearance: number): NativeMarkPlacement {
+  const height = ink.bottom - ink.top
+  const y = -clearance - nativeAttachmentGap() - ink.bottom
+  return { name, top: (y + ink.bottom) - height, height, y, left: ink.left, right: ink.right }
+}
+
+export function nativeOuterMark(name: string, anchor: number, width: number, margin: number,
+  measurer: TextMeasurer, clearance: (left: number, right: number) => number) {
+  const ink = nativeMarkInk(name, measurer)
+  const x = Math.max(margin - ink.left, Math.min(anchor, width - margin - ink.right))
+  const left = x + ink.left, right = x + ink.right
+  return { x, left, right, mark: placedMark(name, ink, clearance(left, right)) }
+}
+
 /** Local marks sit inside relations, with articulations nearest the note.
  * Trills, dynamics and expression text remain outside the enclosing relations.
  * Placement and SVG use the very same shapes, including italic text metrics. */
@@ -25,16 +39,16 @@ export function nativeMarkStack(names: readonly string[], bodyTop: number, measu
   const items: NativeMarkPlacement[] = ordered.map((name, index) => {
     // Raw marks have no score coordinates. Share their parsed geometry with
     // the task's font-revision cache, just like the other fixed symbols.
-    const ink = nativeMarkInk(name, measurer), height = ink.bottom - ink.top
+    const ink = nativeMarkInk(name, measurer)
     // A centered staccato only clears ink under its own horizontal footprint.
     // Keep the full body envelope for all other marks and for row occupancy.
     if (index === 0 && name === 'tip' && bodyPieces) {
       const overlapping = bodyPieces.filter(piece => piece.left < ink.right && piece.right > ink.left)
       if (overlapping.length) top = Math.max(...overlapping.map(piece => -piece.top))
     } else top = Math.max(top, bodyTop)
-    const y = -top - nativeAttachmentGap() - ink.bottom
-    top = height - (y + ink.bottom)
-    return { name, top: -top, height, y, left: ink.left, right: ink.right }
+    const mark = placedMark(name, ink, top)
+    top = -mark.top
+    return mark
   })
   return { items, top }
 }

@@ -1,7 +1,7 @@
 import { createWidthGeometryCache } from './layout/width-candidate-policy.js'
 import { validateScoreSpacingTiers } from './layout/policy.js'
 import { scoreHorizontalComfort } from './layout/policy.js'
-import { fitNaturalScoreRow, selectScoreEndingWidth } from './layout/last-line-width.js'
+import { fitNaturalScoreRow, scoreEndingProbeWidth, selectScoreEndingWidth } from './layout/last-line-width.js'
 import type { ScoreSpacingRow } from './layout/quality.js'
 import { prepareScoreSemantics, assertScoreSemantics, hasPassKeys } from '@m3n/notation'
 import { keyedDisplayPerformance } from './display-performance.js'
@@ -32,7 +32,7 @@ import { cacheNativeLyricHeights, releaseNativeLyricHeights, placeNativeLyrics }
 import { cacheNativeHairpins, releaseNativeHairpins } from './native-hairpin.js'
 import { cacheNativeTuplets, releaseNativeTuplets } from './native-tuplet.js'
 import { placeNativeRelation } from './native-relations.js'
-import { nativeMarkStack, nativeInnerMark, nativeMarkRank, nativeMarkInk } from './native-marks.js'
+import { nativeInnerMark, nativeMarkRank, nativeOuterMark } from './native-marks.js'
 import { nativeSvgPieces } from './native-ink.js'
 import { placeNativeAnnotations, nativeRegionTop, type NativeRegion } from './native-annotations.js'
 import { type ScoreDocument } from '@m3n/notation'
@@ -517,7 +517,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
         available: original.singlePageHeight!, headerRows: original.headerRows, minimumCore,
         instrumentalSpacing: lyrics ? undefined : scoreVerticalSpacing(),
         lyricSpacing: lyrics ? scoreVerticalSpacing() : undefined,
-        fullEnding: search.fullEnding,
+        fullEnding: options.naturalSpacing ? undefined : search.fullEnding,
         sectionEnd: (end: number) => end === fragments.length || startsNativeSection(fragments[end]!, fragments[end - 1]),
         gap: scoreVerticalSpacing().minimum,
         row(start: number, end: number) {
@@ -554,8 +554,16 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       return { singlePage, get partition() { return rows() }, get pageFloor() { return resolve().pageFloor },
         fixedPageFloor,
         score: 1 / (1 + tierTotalCost), tierTotalCost, tierCost,
-        systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number, budget?: number) => resolve().complete(cache, ceiling, budget,
-          proof && ((i, block) => proof!.resolve(ends, i, block))) }
+        systemCount: ends.length, complete: (cache?: NativePageTrialCache, ceiling?: number, budget?: number) => {
+          const blocks = measurement && proof?.resolvedBlocks(ends)
+          const reused = blocks && original.reuseRows?.(blocks, cache, ceiling, budget)
+          if (reused) {
+            if (timings) timings.resolvedPlanCacheHits = (timings.resolvedPlanCacheHits ?? 0) + 1
+            return reused
+          }
+          return resolve().complete(cache, ceiling, budget,
+            proof && ((i, block) => proof!.resolve(ends, i, block)))
+        } }
     }
     const proposals = plans.map(ends => propose(ends))
     proposals[proposals.length - 1]!.expand = expand
@@ -832,6 +840,13 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     return tuplets
   }
   return { partition: lines.map(line => line.measures),
+    reuseRows(blocks, cache, pageLimit, budget) {
+      if (!cache?.headers || !cache.systems) return
+      const known = blocks.map(block => cache.systems!.get(block))
+      if (known.some(system => !system)) return
+      stageStarted = timings ? performance.now() : 0
+      return finishLayout([...cache.headers, ...blocks], known.map((system, index) => ({ ...system!, index })), pageLimit, undefined, budget)
+    },
     headerRows: header.blocks.length,
     get singlePageHeight() {
       return Math.floor(options.width * A4_CONTENT_ASPECT_RATIO) - 2 * margin
@@ -854,8 +869,20 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       const measures = plannedFragments.slice(start, end)
       const spacing = rhythmicGapFor(measures)
       const width = Math.max(1, available - arcLeading(measures))
-      const density = nativeHorizontalSpacing(measures, options).minimumWidth / width
-      return { comfortWidth: spacing.comfortWidth, gap: spacing?.gap, visualDensityCost: spacing?.visualDensityCost, gaps: spacing?.gaps ?? [], density, available: width }
+      const minimum = nativeHorizontalSpacing(measures, options).minimumWidth
+      let probe: number | undefined
+      let measured = false
+      return { comfortWidth: spacing.comfortWidth, gap: spacing.gap, visualDensityCost: spacing.visualDensityCost,
+        gaps: spacing.gaps, density: minimum / width, available: width,
+        endingProbe() {
+          if (!measured) {
+            measured = true
+            const midpoint = scoreEndingProbeWidth(minimum, width)
+            if (midpoint !== undefined) probe = rhythmicGapFor(measures, midpoint, spacing.comfortWidth).gap
+          }
+          return probe
+        },
+      }
     },
     get pageFloor(){return minimumPages()},
     pageProofFor,
@@ -878,8 +905,11 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   // The final render always owns and positions a fresh projection.
   const independent = measurement && rowCache?.unifiedSpacing ? rowCache.independent ??= new Map<string, ScorePageBlock>() : undefined
   const keys = independent && systems.map(system => nativeRowIdentity(system.measures) + '@' + system.targetWidth)
-  if (independent && keys && rowCache?.headers) {
-    const known = keys.map(key => independent.get(key))
+  const localRows = keys && !systems.some(system => system.volta)
+    && relations.every(r => r.kind === 'slur' || r.kind === 'tie' || r.kind === 'inst')
+  const independentBlocks = keys?.map(key => independent!.get(key))
+  if (independentBlocks && rowCache?.headers) {
+    const known = independentBlocks
     if (recordRow) known.forEach((block, i) => { if (block) recordRow(i, block) })
     if (known.every((block): block is ScorePageBlock => block !== undefined)) {
       return finishLayout([...rowCache.headers, ...known], systems, pageLimit, undefined, budget)
@@ -922,14 +952,12 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   stageStarted = timings ? performance.now() : 0
   for (const system of systems) for (const measure of system.measures) for (const column of measure.columns)
     for (const glyph of column.glyphs) systemOf.set(glyph, system.index)
-  for (const system of systems) placeSystem(system,rowCache)
+  for (const system of systems) if (!localRows || !independentBlocks?.[system.index]) placeSystem(system,rowCache)
   record('horizontalPlacementMs')
   cacheNativeHairpins(systems)
   // For canonical numeric rows with only local arcs or parentheses, the
   // frame already identifies the exact horizontal solution. Keep the full
   // coordinate/context comparison for cross-row attachments and endings.
-  const localRows = keys && !systems.some(system => system.volta) &&
-    relations.every(r => r.kind === 'slur' || r.kind === 'tie' || r.kind === 'inst')
   const rowKeys = localRows ? keys : nativeRowCacheKeys(systems, relations, systemOf, rowCache)
   const headerBlocks = rowCache?.headers ?? header.blocks.map((block,index) => ({ height: block.height, ink: block.ink,
     atRowGap: (gap: number) => { const resolved = resolvedHeaderAt(gap).blocks[index]!; return {height:resolved.height,ink:resolved.ink} } }))
@@ -941,7 +969,7 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   const reused = new Set<NativeSystem>()
   if (rowKeys) for (const system of systems) {
     const snapshot = measurement ? undefined : rowCache!.rows!.get(rowKeys[system.index]!)
-    if (measurement ? rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
+    if (measurement ? (localRows && independentBlocks?.[system.index]) || rowCache!.blocks.has(rowKeys[system.index]!) : snapshot) {
       reused.add(system)
       if (!measurement && snapshot) restoreNativeRow(system, snapshot)
     }
@@ -1024,11 +1052,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
     // Local marks and tuplet brackets have already entered regions, including
     // a neighboring note's ornament or fingering that overlaps this expression.
     for (const { glyph, name } of outerMarks) {
-      const ink = nativeMarkInk(name, measurer)
-      const x = Math.max(margin - ink.left, Math.min(glyph.x, options.width - margin - ink.right))
-      const left = x + ink.left, right = x + ink.right
-      const top = Math.max(0, ...regions.filter(r => r.lane === glyph.lane && r.right >= left && r.left <= right).map(r => nativeRegionTop(r, left, right)))
-      const mark = nativeMarkStack([name], top, measurer).items[0]!
+      const { x, left, right, mark } = nativeOuterMark(name, glyph.x, options.width, margin, measurer,
+        (left, right) => Math.max(0, ...regions.filter(r => r.lane === glyph.lane && r.right >= left && r.left <= right)
+          .map(r => nativeRegionTop(r, left, right))))
       mark.x = x - glyph.x
       mark.left += mark.x; mark.right += mark.x
       glyph.markLayout ??= []; glyph.markLayout.push(mark)
@@ -1063,10 +1089,14 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
   }
   record('decorationsLyricsMs')
   const rowBlockFor = (system: NativeSystem): ScorePageBlock => {
-    if (reused.has(system)) return rowCache!.blocks.get(rowKeys![system.index]!)!
+    if (reused.has(system)) return (localRows ? independentBlocks?.[system.index] : undefined) ?? rowCache!.blocks.get(rowKeys![system.index]!)!
     const block = nativeRowGeometry(system, measurer, margin)
     const first = system.measures[0]!
     block.pageTurnBefore = first.continuation ? first.pageTurn?.inside : first.pageTurn?.before
+    if (measurement && rowCache) {
+      rowCache.systems ??= new WeakMap()
+      rowCache.systems.set(block, { ...system, measures: system.measures.map(measure => ({ ...measure })) })
+    }
     if (rowKeys) {
       rowCache!.blocks.set(rowKeys[system.index]!, block)
       // Renderable layouts need glyph snapshots as well as pagination geometry.
@@ -1089,9 +1119,9 @@ function prepareNativeScoreAtGap(document: ScoreDocument, supplied: NativeRender
       }
       return block
     }
-    // A rejected prefix never asks for the remaining exact row geometry.
-    // Every source is resolved before a successful layout is published.
-    return pageLimit !== undefined ? make : make()
+    // Numeric trials share resolved rows even when the suffix cannot fit.
+    // A renderable trial can still stop constructing ink at a failed prefix.
+    return pageLimit !== undefined && !measurement ? make : make()
   })]
   return finishLayout(blocks,systems,pageLimit,sources,budget)
   } }

@@ -1,10 +1,11 @@
+import { cacheScoreInkSeparation } from './ink-separation.js'
 import { visualPageBound } from './visual-bound.js'
 import { pageFrontierPlans } from './page-frontier.js'
 import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
-import { scorePageCollision, scorePageDistance } from './page-collision.js'
+import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance } from './page-collision.js'
 import { scorePageGeometry } from './page-geometry.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
@@ -26,6 +27,12 @@ type SinglePageBounds = {
   fullWidthHeaderGap?: number
 }
 
+function sortedWitnesses(ink: readonly ScoreInk[]) {
+  const sorted = [...ink].sort((a, b) => a.left - b.left)
+  cacheScoreInkSeparation(sorted)
+  return sorted
+}
+
 /** A one-page proof uses only adjacent rows and the minimum gap. Cache each
  * row and pair once. Never compare abstract staff rules to positioned ink.
  * Omitting nonadjacent pairs can only relax the required height. */
@@ -34,22 +41,25 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   const limit = page.available + 1e-6 + 256 * Number.EPSILON * size * Math.max(1, page.available)
   const rows: Row[][] = Array.from({ length: size }, () => [])
   function prepare(end: number, block: ScorePageBlock) {
-    const geometry = block.lowerBoundGeometry
+    const exact = block.resolvedInk ? scorePageGeometry(block, true) : undefined
+    const geometry = exact ? undefined : block.lowerBoundGeometry
     const top = geometry?.top ?? Math.min(...(block.ink ?? []).map(p => p.top))
     const bottom = geometry?.bottom ?? Math.max(block.baseline ?? 0, ...(block.ink ?? []).map(p => p.bottom))
     const first = page.fullWidthHeaderGap === undefined ? -Infinity
       : scorePageDistance({ collision: -top, edge: -Infinity }, page.gap, -Infinity) - page.fullWidthHeaderGap
-    const sorted = (ink: readonly ScoreInk[]) => [...ink].sort((a, b) => a.left - b.left)
-    const exact = block.resolvedInk ? scorePageGeometry(block, true) : undefined
-    const resolved = exact && !block.baseline ? exact.ink : block.resolvedInk ? sorted(block.ink ?? []) : []
-    if (exact && !block.baseline && !exact.sorted) {
+    const resolved = exact?.ink ?? []
+    if (exact && !exact.sorted) {
       resolved.sort((a, b) => a.left - b.left)
       exact.sorted = true
     }
     const core = block.core ?? { top, bottom }
-    return { end, block, layers: block.resolvedInk ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk, first: Math.max(first, -core.top), bottom: exact ? exact.bottom + (block.baseline ?? 0) : bottom, core, space: geometry?.coordinateSpace,
-      above: geometry ? sorted(geometry.topInk) : resolved, below: geometry ? sorted(geometry.bottomInk) : resolved,
-      distances: new WeakMap<object, ReturnType<typeof scorePageCollision>>() }
+    const axis = block.baseline ?? 0
+    return {
+      end, block, exact, axis, layers: exact ? block.lyricLayers ?? 0 : undefined, resolved: block.resolvedInk,
+      first: Math.max(first, -core.top), bottom: exact ? exact.bottom + axis : bottom, core, space: geometry?.coordinateSpace,
+      above: geometry ? sortedWitnesses(geometry.topInk) : resolved,
+      below: geometry ? sortedWitnesses(geometry.bottomInk) : resolved,
+      distances: new WeakMap<object, number>() }
   }
   type Row = ReturnType<typeof prepare>
   // Count feasibility only needs the core. Leave expensive directional
@@ -70,12 +80,20 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   function distance(upper: Row, lower: Row, gap = page.gap) {
     const core = upper.core.bottom - lower.core.top + gap
     if (upper.space !== lower.space || !upper.below.length || !lower.above.length) return core
-    let pair = upper.distances.get(lower)
-    if (!pair) {
-      pair = scorePageCollision({ ink: upper.below }, { ink: lower.above })
-      upper.distances.set(lower, pair)
+    let collision = upper.distances.get(lower)
+    if (collision === undefined) {
+      if (upper.exact && lower.exact) {
+        collision = scoreImmutablePageCollision(upper.exact, lower.exact).collision
+      } else collision = scorePageCollision({ ink: upper.below }, { ink: lower.above }).collision
+      const upperAxis = upper.exact ? upper.axis : 0
+      const lowerAxis = lower.exact ? lower.axis : 0
+      // Optimistic rows use their adapter's raw coordinates. Move the
+      // normalized collision back to those axes with room for roundoff.
+      if ((upperAxis || lowerAxis) && Number.isFinite(collision)) collision += upperAxis - lowerAxis
+        - 64 * Number.EPSILON * Math.max(1, Math.abs(upperAxis), Math.abs(lowerAxis), Math.abs(collision))
+      upper.distances.set(lower, collision)
     }
-    return scorePageDistance(pair, gap, core)
+    return Math.max(core, collision + gap * scoreLayoutConfig.page.collisionGapRatio)
   }
   // Ending width depends on the complete sequence since the last section
   // boundary. Require the full prefix unless the ending is proven full width.
@@ -144,7 +162,17 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     }
     return (y + (previous?.bottom ?? 0)) / page.available
   }
-  return { at, distance, limit, fits, resolve, extent, pilotOccupancy, known: (start: number, end: number) => rows[start]![end - start] }
+  function resolvedBlocks(ends: readonly number[]) {
+    const blocks: ScorePageBlock[] = []
+    for (let i = 0; i < ends.length; i++) {
+      const end = ends[i]!
+      const row = sectionEnds?.[end] ? tails.get(tailKey(ends, i)) : rows[ends[i - 1] ?? 0]![end - (ends[i - 1] ?? 0)]
+      if (!row?.resolved) return
+      blocks.push(row.block)
+    }
+    return blocks
+  }
+  return { at, distance, limit, fits, resolve, resolvedBlocks, extent, pilotOccupancy, known: (start: number, end: number) => rows[start]![end - start] }
 }
 
 /** Relax the neighborhood to the complete graph. If even its lowest

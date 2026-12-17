@@ -201,7 +201,14 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       const search = searches.get(graphKey) ?? prepareScoreRowSearch(members.length, scoreHorizontalComfort('staff'), (start, end) => {
         const line = graph.makeLines([end], false, start)[0]!
-        return { comfortWidth: line.comfortWidth === undefined ? undefined : line.comfortWidth * STAFF_SCALE, gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth) }
+        let probe: number | undefined
+        let measured = false
+        return { comfortWidth: line.comfortWidth === undefined ? undefined : line.comfortWidth * STAFF_SCALE, gap: line.unitRhythmicGap, gaps: line.rhythmicGaps ?? [], visualDensityCost: line.visualDensityCost, available: availableAt(candidateWidth), density: line.minimum * STAFF_SCALE / availableAt(candidateWidth),
+          endingProbe() {
+            if (!measured) { measured = true; probe = graph.endingProbe(line) }
+            return probe
+          },
+        }
       })
       searches.set(graphKey, search)
       const envelope = planningPaged && members.length ? lowerEnvelopeFor(members[0]!) : undefined
@@ -314,7 +321,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const available = height - 2 * scoreLayoutConfig.staff.pageInset - header.height - headerGap
       const positionedProof = positionedProofs.get(graphKey) ?? singlePageProof(members.length, {
         available, gap: minimumGap,
-        fullEnding: search.fullEnding,
+        fullEnding: settings.naturalSpacing ? undefined : search.fullEnding,
         sectionEnd: end => end === members.length || Boolean(members[end]?.section),
         instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
         lyricSpacing: !projected.hasBass && maxLyricLayers ? vertical : undefined,
