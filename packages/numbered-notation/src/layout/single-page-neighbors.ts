@@ -388,11 +388,9 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     // Once both moves have been spent, the unchanged suffix is forced.
     // Evaluate its exact adjacent distances once per seed. Keep graph order
     // so ties are reduced in the same order as the complete traversal.
-    const original = plan.map((end, i) => at(plan[i - 1] ?? 0, end))
+    let original: Row[]
     const tail = new Float64Array(plan.length)
-    tail[plan.length - 1] = original.at(-1)!.bottom
-    for (let i = plan.length - 2; i >= 0; i--)
-      tail[i] = distance(original[i]!, original[i + 1]!) + tail[i + 1]!
+    let checkingCosts = Boolean(budget), affordable = false
     // A legal final partition may pass through an infeasible intermediate.
     // The caller enters with one move spent; two moves use the fixed suffix
     // below, so only one memoized layer is needed, allocated on demand.
@@ -443,17 +441,17 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         256 * Number.EPSILON * plan.length * Math.max(1, costLimit)) return
       const key = encode(path)
       if (seen.has(key)) return
-      seen.add(key)
       const cost = budget?.horizontal(path)
       if (cost && cost.spacingCost + cost.overflowCost > costLimit) return
+      if (checkingCosts) { affordable = true; return }
+      seen.add(key)
       if (page.offer) {
         page.offer(path, cost)
         costLimit = budget?.maximum ?? Infinity
       } else neighbors.push(path.slice())
     }
-    function visit(i: number, previous: Row | undefined, baseline: number, moves: number, legalFirst: boolean,
+    function visit(i: number, start: number, previous: Row | undefined, baseline: number, moves: number, legalFirst: boolean,
       squares = 0, expanded = 0, overflow = 0, mean = 0, variation = 0) {
-      const start = previous?.end ?? 0
       const group = edges[start]
       if (!group) return
       const target = plan[i]!, allowance = 2 - moves
@@ -500,6 +498,16 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
             ov + (finalRowCost?.overflow ?? 0) + overflowAfter[i + 2]!, plan.length)
             + scoreLayoutConfig.costWeights.uneven * Math.max(0, combinedVariation) / plan.length > costLimit + combinedTolerance) continue
         }
+        if (checkingCosts) {
+          path[i] = end
+          if (used === 2) emit(sq + (finalRowCost?.cramped ?? 0) ** 2 + squaresAfter[i + 2]!,
+            ex + (finalRowCost?.expanded ?? 0) + expandedAfter[i + 2]!, ov + (finalRowCost?.overflow ?? 0) + overflowAfter[i + 2]!)
+          else if (i + 1 < plan.length) visit(i + 1, end, undefined, 0, used, step, sq, ex, ov, nextMean, nextVariation)
+          else if (used) emit(sq, ex, ov)
+          path[i] = plan[i]!
+          if (affordable) return
+          continue
+        }
         const row = at(start, end)
         const y = previous ? baseline + distance(previous, row) : row.first
         if (used === 2) {
@@ -513,13 +521,24 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         } else {
           if (used && y + remaining(row, i + 1, used) > limit) continue
           path[i] = end
-          if (i + 1 < plan.length) visit(i + 1, row, y, used, step, sq, ex, ov, nextMean, nextVariation)
+          if (i + 1 < plan.length) visit(i + 1, end, row, y, used, step, sq, ex, ov, nextMean, nextVariation)
           else if (used) emit(sq, ex, ov)
         }
         path[i] = plan[i]!
       }
     }
-    visit(0, undefined, 0, 0, false)
+    // Prove that at least one unseen horizontal candidate can afford the
+    // incumbent before requesting the seed's row geometry or pair distances.
+    if (checkingCosts) {
+      visit(0, 0, undefined, 0, 0, false)
+      checkingCosts = false
+      if (!affordable) continue
+    }
+    original = plan.map((end, i) => at(plan[i - 1] ?? 0, end))
+    tail[plan.length - 1] = original.at(-1)!.bottom
+    for (let i = plan.length - 2; i >= 0; i--)
+      tail[i] = distance(original[i]!, original[i + 1]!) + tail[i + 1]!
+    visit(0, 0, undefined, 0, 0, false)
   }
   return neighbors
 }

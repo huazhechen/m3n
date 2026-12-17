@@ -276,6 +276,22 @@ it('leaves visual clearance pricing to resolved pagination', () => {
   expect(proof.fits(ends, 1, Infinity)).toBe(true)
 })
 
+it('rejects an unaffordable neighborhood before preparing seed geometry', () => {
+  const graph = Array.from({ length: 8 }, (_, start) =>
+    Array.from({ length: 8 - start }, (_, i) => ({ end: start + i + 1, density: .8 })))
+  const search = prepareScoreRowSearch(8, { minimum: 12, maximum: 24, reference: 18, tight: 6 },
+    () => ({ gaps: [1], density: .8 }))
+  const budget = withScoreWidthCandidatePolicy({ widthBound: { width: 540, quality: .8 } },
+    () => search.neighborBudget(540))!
+  let calls = 0
+  const result = singlePageNeighbors(graph, [[2, 4, 6, 8]], {
+    available: 1000, gap: 2, budget,
+    row() { calls++; return { height: 10, core: { top: 0, bottom: 10 } } },
+  })
+  expect(result).toEqual([])
+  expect(calls).toBe(0)
+})
+
 it('preserves every affordable neighbor when prefix width variation rejects branches', () => {
   const graph = Array.from({ length: 16 }, (_, start) =>
     Array.from({ length: Math.min(5, 16 - start) }, (_, i) => ({ end: start + i + 1, density: .15 * (i + 1) })))
