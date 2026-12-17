@@ -48,6 +48,41 @@ it('matches exhaustive legal moves across sparse graphs, mandatory cuts and over
   }
 })
 
+it('matches exhaustive page-feasible neighbors when an unchanged prefix already exceeds the page', () => {
+  let seed = 911
+  const random = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647 }
+  for (let sample = 0; sample < 60; sample++) {
+    const graph = Array.from({ length: 12 }, (_, start) =>
+      Array.from({ length: Math.min(5, 12 - start) }, (_, i) => ({ end: start + i + 1, density: .6 }))
+        .filter(edge => edge.end === start + 1 || random() > .2))
+    const plans = planScoreTierCandidates(graph, .5)
+    const row = (start: number, end: number) => {
+      const height = 8 + ((start * 7 + end * 11 + sample * 3) % 9)
+      return { height, core: { top: 0, bottom: height }, ink: [{ left: 0, right: 10, top: 0, bottom: height }] }
+    }
+    const page = { gap: 3, available: 70 + sample % 35, row }
+    const proof = singlePageProof(graph.length, page)
+    const seen = new Set(plans.map(plan => plan.join(',')))
+    let layer = plans
+    const expected = new Set<string>()
+    for (let depth = 0; depth < 2; depth++) {
+      const next: number[][] = []
+      for (const plan of layer) for (let i = 0; i < plan.length - 1; i++) for (const delta of [-1, 1]) {
+        const moved = plan.slice()
+        moved[i] = moved[i]! + delta
+        const key = moved.join(',')
+        if (seen.has(key) || !moved.every((end, j) => graph[moved[j - 1] ?? 0]?.some(edge => edge.end === end && edge.density <= 1))) continue
+        seen.add(key)
+        next.push(moved)
+        if (proof.fits(moved)) expected.add(key)
+      }
+      layer = next
+    }
+    const actual = singlePageNeighbors(graph, plans, page, proof).map(plan => plan.join(','))
+    expect(actual.sort()).toEqual([...expected].sort())
+  }
+})
+
 it('uses measured ending ink only with the same preceding breaks in that section', () => {
   const row = (bottom: number) => ({ height: bottom, core: { top: 0, bottom },
     ink: [{ left: 0, right: 10, top: 0, bottom }] })

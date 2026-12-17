@@ -234,6 +234,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     for (const edge of group) if (edge.density <= 1) allowed[edge.end - start] = true
     return allowed
   })
+  const edgesByEnd = graph.map(group => new Map(group.map(edge => [edge.end, edge])))
   const legal = (start: number, end: number) => edges[start]?.[end - start] === true
   // Intermediate moves need not fit the page. Only reject a prefix if
   // even its shortest legal completion would exceed the available height.
@@ -254,7 +255,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
       tail[i] = distance(original[i]!, original[i + 1]!) + tail[i + 1]!
     // Limit suffix relaxation to the remaining move count. A legal
     // final partition may still pass through an infeasible intermediate.
-    const suffix = plan.map(() => new Map<Row, number>())
+    const suffix = plan.map(() => [new Map<Row, number>(), new Map<Row, number>()])
     function remaining(row: Row, i: number, moves: number): number {
       if (i === plan.length) return row.bottom
       if (moves === 2) {
@@ -262,17 +263,20 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
         if (i + 1 === plan.length) return distance(row, next) + next.bottom
         return distance(row, next) + distance(next, original[i + 1]!) + tail[i + 1]!
       }
-      const cached = suffix[i]!.get(row)
+      const cached = suffix[i]![moves]!.get(row)
       if (cached !== undefined) return cached
       let least = Infinity
-      for (const edge of graph[row.end] ?? []) {
+      const allowance = 2 - moves
+      for (let offset = -allowance; offset <= allowance; offset++) {
+        const edge = edgesByEnd[row.end]?.get(plan[i]! + offset)
+        if (!edge) continue
         const delta = Math.abs(edge.end - plan[i]!)
         if (delta + moves > 2 || (i + 1 === plan.length && delta)) continue
         if (delta && (edge.density > 1 || delta + moves === 2 && !legal(edge.end, plan[i + 1]!))) continue
         const next = at(row.end, edge.end)
         least = Math.min(least, distance(row, next) + remaining(next, i + 1, moves + delta))
       }
-      suffix[i]!.set(row, least)
+      suffix[i]![moves]!.set(row, least)
       return least
     }
     // Once the last move is used the suffix is fixed. Combine its sums

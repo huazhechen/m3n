@@ -100,18 +100,24 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   }
   // Stream single-page alternatives only after the seeds have taught the
   // proof their positioned rows. Restore each tier's original tie order.
-  const results: (T | undefined)[] = [], indices: number[] = []
+  const expandedResults: T[][] = plans.map(() => [])
   const protect = screen?.kind === 'representatives' && screen.protectSinglePage
     && plans.some(plan => plan.systemCount < 14)
-  for (let i = 0; i < plans.length; i++) {
-    const seed = completed[i]
-    results.push(seed); indices.push(i)
+  for (const { index: i } of ordered) {
     if (screen && !(protect
       && (!incumbent || incumbent.pages > 1) && widthCost >= scorePageCost(2))) continue
     expand?.(i, maximum, plan => {
       const result = evaluate(plan, i)
-      if (result) { results.push(result); indices.push(i) }
+      if (result) expandedResults[i]!.push(result)
     })
+  }
+  // Scheduling can try promising seeds first to tighten the bound. Restore
+  // proposal order before the final reduction so floating-point ties remain
+  // identical to the complete traversal.
+  const results: (T | undefined)[] = [], indices: number[] = []
+  for (let i = 0; i < plans.length; i++) {
+    results.push(completed[i]); indices.push(i)
+    for (const result of expandedResults[i]!) { results.push(result); indices.push(i) }
   }
   const winner = selectScoreSpacingTrial(results, (result, index) => describe(result, indices[index]!))
   if (widthBound && (!winner || !scoreWidthCandidateCanWin(width, winner.trial.quality.totalCost, winner.trial.pages, widthBound)))
