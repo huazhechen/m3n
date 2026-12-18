@@ -60,10 +60,10 @@ it.each(['Section', '  Section  ', 'Section\nSecond line'])('bounds a standalone
   expect(repeated.lowerBoundGeometry!.top).toBeGreaterThanOrEqual(actual.ink.top - 1e-8)
 })
 
-it.each([false, true])('bounds lyric rows without engraving attachments (equal=%s)', equal => {
+it.each([[false, false], [false, true], [true, false], [true, true]])('bounds invariant music and lyrics without engraving attachments (equal=%s, lyrics=%s)', (equal, lyrics) => {
   const source = '{4/4}\nN: ' + '1d/ 3/ ((5 6 7)) 1e 2ee | 0 2 3 4 | '.repeat(8)
-    + '\nL1: ' + '(春夏) 天 地 风 云 星 月 山 川 花 开 '.repeat(8)
-    + '\nL2: ' + 'Blue twin-kle bright sun % _ morn-ing light sky '.repeat(8)
+    + (lyrics ? '\nL1: ' + '(春夏) 天 地 风 云 星 月 山 川 花 开 '.repeat(8)
+      + '\nL2: ' + 'Blue twin-kle bright sun % _ morn-ing light sky '.repeat(8) : '')
   const document = projectStaffDocument(analyzeM3N(source).score)
   document.score.equalMeasures = equal
   const preparation = createStaffPreparation(document), minimum = createStaffMeasureMinimum(false, measure, preparation)

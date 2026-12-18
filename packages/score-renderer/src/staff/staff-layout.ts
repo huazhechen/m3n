@@ -328,7 +328,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       fullEnding: settings.naturalSpacing ? undefined : search.fullEnding,
       fullEndingRow(start, end) {
         const line = graph.makeLines([end], false, start, false)[0]!
-        if (!projected.hasBass && denseLyrics) {
+        if (!projected.hasBass) {
           const bound = lyricBound(line, start, end)
           if (bound) return bound
         }
@@ -348,7 +348,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             if (bound) return bound
           } catch { signal?.throwIfAborted() } // Fall back to the unpositioned envelope.
         }
-        if (!projected.hasBass && !denseAttachments) return prepareRow(start, end, line).lowerBound
+        if (!projected.hasBass && !denseAttachments) return lyricBound(line, start, end) ?? prepareRow(start, end, line).lowerBound
         return staffRowBlock(rowFor(start, end, line), start, minimumGap)
       },
     })
@@ -438,7 +438,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             const first = start; start = end
             return () => {
               const system = rowCache.get(rowKey(first, end, lines[index]!.target))
-              return system ? staffRowBlock(system, index, minimumGap) : prepareRow(first, end, lines[index]!).lowerBound
+              return system ? staffRowBlock(system, index, minimumGap)
+                : lyricBound(lines[index]!, first, end) ?? prepareRow(first, end, lines[index]!).lowerBound
             }
           })]
           if (ceiling === 2 && floor === 2 && !scoreTwoPageTurnCanWin(lowerBlocks, {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { prepareScoreSemantics, assertScoreSemantics, type ScoreSemantics, type ScoreSourceRange, type ScoreDocument } from '@m3n/notation'
 import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
@@ -113,7 +113,7 @@ export function ScoreRenderer({
   }, [setMeasureNumbers])
   const settingsShortcuts = hasAudioControls && !compact && !playbackOnly && !cornerPlayback
     && suppliedNotationMode === undefined && (fitPagedToViewport || editorMode)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = paperRef.current?.closest('main')
     if (!settingsShortcuts || !root) return
     return attachScoreSettingsKeyboard(root, {
