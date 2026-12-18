@@ -28,6 +28,26 @@ it('charges only known links and keeps the full denominator for unresolved endin
   expect(proof.fits(ends, 1, 2)).toBe(true)
 })
 
+it('bounds links on both sides of a resolved row with directional ink', () => {
+  const ends = [1, 2, 3]
+  const available = 30 + 2 * gap
+  const exact = row()
+  const directional = { ...exact, resolvedInk: false, lowerBoundGeometry: {
+    top: 0, bottom: 10, topInk: exact.ink!, bottomInk: exact.ink!,
+  } }
+  const proof = singlePageProof(3, {
+    gap, available, instrumentalSpacing: vertical, headerRows: 1,
+    row: (_, end) => end === 2 ? exact : directional,
+  })
+  const result = prepareScorePagination([header, exact, exact, exact], { immutableBlocks: true })({
+    ...options, pageHeight: available + header.height + scoreHeaderGap(gap),
+  })
+  expect(result.heights).toHaveLength(1)
+  expect(result.verticalCost).toBeGreaterThan(0)
+  expect(proof.fits(ends, 0, result.verticalCost!)).toBe(true)
+  expect(proof.fits(ends, 0, result.verticalCost! / 2)).toBe(false)
+})
+
 it('applies the same elastic section rules to cached and deferred geometry before rejecting a loss', () => {
   const inline = { ...row(), coreGapBefore: 36 }
   const settings = { ...options, pageHeight: header.height + scoreHeaderGap(gap) + 32, pageCeiling: 1 }
@@ -59,6 +79,21 @@ it('preserves exact ties with shifted axes, lyrics, attachment clearances and no
     const exact = fit(settings)
     expect(exact.heights).toHaveLength(1)
     expect(fit({ ...settings, visualBudget: exact.verticalCost })).toEqual(exact)
+    const proof = singlePageProof(rows.length, {
+      gap, available: settings.pageHeight - header.height - scoreHeaderGap(gap),
+      lyricSpacing: vertical, headerRows: 1,
+      row: (_, end) => {
+        const full = rows[end - 1]!
+        if ((end + sample) % 3 === 0) return full
+        const subset = full.ink.slice(0, 1).map(piece => ({
+          left: piece.left + 1, right: piece.right - 1, top: piece.top + 1, bottom: piece.bottom - 1,
+        }))
+        return { ...full, resolvedInk: false, lowerBoundGeometry: {
+          top: subset[0]!.top, bottom: subset[0]!.bottom, topInk: subset, bottomInk: subset,
+        } }
+      },
+    })
+    expect(proof.fits(rows.map((_, i) => i + 1), 0, exact.verticalCost)).toBe(true)
   }
 })
 

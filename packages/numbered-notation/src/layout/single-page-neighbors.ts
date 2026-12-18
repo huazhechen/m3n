@@ -5,7 +5,8 @@ import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance } from './page-collision.js'
-import { scorePageGeometry, sortedScorePageInk } from './page-geometry.js'
+import { scoreVisualInkGapWitness } from './ink-separation.js'
+import { scorePageGeometry, sortedScorePageInk, visualPieces } from './page-geometry.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
 import type { ScoreLineCandidate } from './line-breaking.js'
 import type { prepareScoreRowSearch } from './row-planning.js'
@@ -146,6 +147,63 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
   const spacing = page.lyricSpacing
   const gap = Math.max(page.gap, page.instrumentalSpacing?.minimum ?? page.gap, spacing?.minimum ?? page.gap)
   const capacity = limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
+  const visualSpans = new WeakMap<ScorePageBlock, { ink: readonly ScoreInk[]; span: number }>()
+  const visualWitnesses = new WeakMap<Row, WeakMap<Row, ReturnType<typeof scoreVisualInkGapWitness> | null>>()
+  function exactVisual(row: Row) {
+    if (!row.exact) return
+    let visual = visualSpans.get(row.block)
+    if (!visual) {
+      const ink = visualPieces({ block: row.block, ...row.exact })
+      let left = Infinity, right = -Infinity
+      for (const piece of ink) { left = Math.min(left, piece.left); right = Math.max(right, piece.right) }
+      visual = { ink, span: right - left }
+      visualSpans.set(row.block, visual)
+    }
+    return visual
+  }
+  function visualWitness(upper: Row, lower: Row) {
+    // At least one exact row is needed to bound the normalizing overlap.
+    if (!upper.block.core || !lower.block.core || (!upper.exact && !lower.exact) || upper.space || lower.space) return
+    let pairs = visualWitnesses.get(upper)
+    if (!pairs) visualWitnesses.set(upper, pairs = new WeakMap())
+    const saved = pairs.get(lower)
+    if (saved !== undefined) return saved
+    const a = exactVisual(upper), b = exactVisual(lower)
+    const above = a?.ink ?? upper.below, below = b?.ink ?? lower.above
+    const span = Math.min(a?.span ?? Infinity, b?.span ?? Infinity)
+    let witness: ReturnType<typeof scoreVisualInkGapWitness>
+    if (above?.length && below?.length && span > 0 && Number.isFinite(span)) {
+      const local = spacing ? upper.layers === undefined ? page.gap : scoreLyricRowGap(gap, spacing, upper.layers) : gap
+      const minimum = distance(upper, lower, local) - (a ? upper.axis : 0) + (b ? lower.axis : 0)
+      witness = scoreVisualInkGapWitness(above, below, minimum - 1e-6, span)
+    }
+    pairs.set(lower, witness ?? null)
+    return witness
+  }
+  function visualWitnessesFit(count: number, extra: number, budget: number) {
+    let target = 0, inverseWeight = 0, broadTarget = 0, broadInverseWeight = 0
+    for (let i = 1; i < count; i++) {
+      const witness = visualWitness(precedingRows[i - 1]!, precedingRows[i]!)
+      if (!witness) continue
+      const { weight, deficit } = witness
+      const inverse = 1 / weight
+      target += deficit
+      inverseWeight += inverse
+      // A short witness may weaken the combined bound. Also constrain the
+      // links that cover a substantial part of the available overlap.
+      if (weight >= .4) {
+        broadTarget += deficit
+        broadInverseWeight += inverse
+      }
+    }
+    // The additional baseline distances sum to at most the page's spare
+    // height. Cauchy–Schwarz bounds the weighted sum of squared shortfalls
+    // even when the extra space is assigned independently to each link.
+    const all = target > extra ? (target - extra) ** 2 / inverseWeight : 0
+    const broad = broadTarget > extra ? (broadTarget - extra) ** 2 / broadInverseWeight : 0
+    const { comfortable, minimum } = scoreLayoutConfig.spacing.vertical
+    return Math.max(all, broad) <= budget * (comfortable - minimum) ** 2 + 1e-5
+  }
   function fits(ends: readonly number[], horizontal = 0, maximum = Infinity) {
     let common = 0
     while (common < precedingLength && common < ends.length && precedingEnds[common] === ends[common]) common++
@@ -190,11 +248,15 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
       }
       previous = row
     }
-    if (!visual || blocks.length < 2 || !Number.isFinite(maximum)) return true
+    if (!visual || !Number.isFinite(maximum) || ends.length < 2) return true
+    const budget = (maximum - horizontal) * (ends.length - 1)
     // Keep the optimistic height of the unresolved suffix. Only charge
     // resolved links, but divide their loss by the entire page's link count.
-    const suffix = baseline - prefix + previous!.bottom - (blocks.at(-1)!.baseline ?? 0)
-    return visual(blocks, (maximum - horizontal) * (ends.length - 1), suffix)
+    if (blocks.length >= 2) {
+      const suffix = baseline - prefix + previous!.bottom - (blocks.at(-1)!.baseline ?? 0)
+      if (!visual(blocks, budget, suffix)) return false
+    }
+    return visualWitnessesFit(ends.length, Math.max(0, capacity - baseline - previous!.bottom) + 1e-6, budget)
   }
   // Distances use row identity on both sides, so replacing an optimistic
   // bound with exact ink also invalidates both adjacent pair distances.

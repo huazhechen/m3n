@@ -176,6 +176,29 @@ function visualContour(pieces: readonly ScoreInk[], top: boolean) {
   return result
 }
 
+/** Compress directional ink witnesses into a weighted mean deficit.
+ * The caller bounds the full overlap span from above. Every contributing
+ * interval is contained in both full contours, with no greater deficit.
+ */
+export function scoreVisualInkGapWitness(upperInk: readonly ScoreInk[], lowerInk: readonly ScoreInk[],
+  minimumDistance: number, maximumSpan: number) {
+  const upper = visualContour(upperInk, false), lower = visualContour(lowerInk, true)
+  const { comfortable } = scoreLayoutConfig.spacing.vertical
+  let span = 0, moment = 0
+  for (let i = 0, j = 0; i < upper.length && j < lower.length;) {
+    const a = upper[i]!, b = lower[j]!
+    const length = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+    const deficit = comfortable + Math.min(0, a.value - b.value - minimumDistance)
+    if (length > 0 && deficit > 0) {
+      span += length
+      moment += length * deficit
+    }
+    if (a.right <= b.right) i++
+    if (b.right <= a.right) j++
+  }
+  if (span > 0) return { weight: span / maximumSpan, deficit: moment / span }
+}
+
 const visualPairs = new WeakMap<readonly ScoreInk[], WeakMap<readonly ScoreInk[], { parts: number[]; span: number; distance?: number; value?: number }>>()
 /** Mean squared visual clearance deficit over the exact overlap of 24px
  * horizontal neighbourhoods. Ink itself is never expanded for collision. */
