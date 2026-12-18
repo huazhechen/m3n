@@ -17,6 +17,9 @@ type ProofColumn = NativeCoreStencil['columns'][number] & {glyphs: readonly Nati
 // Stencils belong to one immutable projection and spacing floor. Retain local ink
 // and musical metadata only; every query still supplies its own coordinates.
 const proofColumns = new WeakMap<NativeCoreStencil, ProofColumn[]>()
+type TupletIndex = ReadonlyMap<string, readonly NativeRelation[]>
+type ProofTuplet = { relation: NativeRelation; first: number; last: number }
+const proofTuplets = new WeakMap<NativeCoreStencil, { index: TupletIndex; members: ProofTuplet[] }>()
 
 /** One-sided row proof. Actual brackets and descriptions can move farther up;
  * previous-row lower witnesses remain actual static music primitives. */
@@ -40,18 +43,30 @@ export function nativeRowDirectionalProof(measures: NativeMeasure[], stencil: Na
   }
   const columns = cached
   let proofProfiles: NativeInk[] | undefined
-  if (tupletsByFirst && columns.some(column => column.glyphs.some(glyph => tupletsByFirst.has(glyph.id)))) {
-    const coordinates = new Map<string, number>(), obstacles: NativeInk[] = []
+  let tuplets = tupletsByFirst && proofTuplets.get(stencil)
+  if (tupletsByFirst && tuplets?.index !== tupletsByFirst) {
+    const indices = new Map<string, number>()
+    columns.forEach((column, index) => {
+      for (const glyph of column.glyphs) indices.set(glyph.id, index)
+    })
+    const members: ProofTuplet[] = []
+    for (const column of columns) for (const glyph of column.glyphs) for (const relation of tupletsByFirst.get(glyph.id) ?? []) {
+      const last = indices.get(relation.last.id)
+      if (last !== undefined) members.push({ relation, first: indices.get(relation.first.id)!, last })
+    }
+    tuplets = { index: tupletsByFirst, members }
+    proofTuplets.set(stencil, tuplets)
+  }
+  if (tuplets?.members.length) {
+    const obstacles: NativeInk[] = []
     for (let i = 0; i < columns.length; i++) {
       const column = columns[i]!, x = frame.origin + xs[i]!
-      for (const glyph of column.glyphs) coordinates.set(glyph.id, x)
       for (const piece of column.ink) obstacles.push({...piece, left: x + piece.left, right: x + piece.right})
     }
     const profiles: NativeInk[] = [], epsilon = 1e-7
-    for (const column of columns) for (const glyph of column.glyphs) for (const tuplet of tupletsByFirst.get(glyph.id) ?? []) {
-      const left = coordinates.get(tuplet.first.id)!, right = coordinates.get(tuplet.last.id)
-      if (right === undefined) continue
-      const shape = nativeTupletShape(tuplet.label ?? '', left, right, frame.start, frame.end, measurer)
+    for (const { relation, first, last } of tuplets.members) {
+      const left = frame.origin + xs[first]!, right = frame.origin + xs[last]!
+      const shape = nativeTupletShape(relation.label ?? '', left, right, frame.start, frame.end, measurer)
       const y = nativeTupletClearance(shape, obstacles)
       for (const piece of shape.pieces) if (piece.right - piece.left > epsilon * 2) profiles.push({
         left: piece.left - frame.origin + epsilon, right: piece.right - frame.origin - epsilon,

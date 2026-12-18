@@ -274,6 +274,7 @@ class NativeCanonicalTrials extends ScoreBreakPlanCache<NativeLayoutTrial> {
 
 // Unplaced projections are shared by deferred trials. Their relation endpoints
 // and lookup tables stay immutable until a trial acquires its own glyphs.
+const tupletIndexes = new WeakMap<readonly NativeRelation[], Map<string, NativeRelation[]>>()
 const measuredProjectionPlans = new WeakMap<NativeProjection, {
   relations: NativeRelation[]
   incomingArcs: Map<NativeGlyph, NativeRelation[]>
@@ -843,12 +844,15 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
   let tuplets: Map<string, NativeRelation[]> | undefined
   function tupletIndex() {
     if (tuplets) return tuplets
+    tuplets = tupletIndexes.get(relations)
+    if (tuplets) return tuplets
     tuplets = new Map<string, NativeRelation[]>()
     for (const relation of relations) if (relation.kind === 'tuplet') {
       const peers = tuplets.get(relation.first.id)
       if (peers) peers.push(relation)
       else tuplets.set(relation.first.id, [relation])
     }
+    tupletIndexes.set(relations, tuplets)
     return tuplets
   }
   return { partition: lines.map(line => line.measures),

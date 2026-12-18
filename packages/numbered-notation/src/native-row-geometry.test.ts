@@ -299,3 +299,35 @@ it('keeps annotation-only and placeholder lyric witnesses inside their real ink'
       && piece.top - actual.baseline! <= witness.top && piece.bottom - actual.baseline! >= witness.bottom)).toBe(true)
   }
 })
+
+it('keeps prepared tuplet endpoints exact across coordinates and replacement indices', async () => {
+  const { nativeRowDirectionalProof } = await import('./native-row-proof.js')
+  const { nativeCoreInkBox } = await import('./native-core.js')
+  const score = parseM3NDocument('{4/4}\nN: [1 2ee 3:2] [4 5 6:2] | [7 1e 2e:2] [3e 4e 5e:2] |||')
+  const layout = layoutNativeScore(score, { width: 1000, paged: false })
+  expect(layout.systems).toHaveLength(1)
+  const system = layout.systems[0]!
+  const tuplets = system.relations.filter(relation => relation.kind === 'tuplet')
+  expect(tuplets).toHaveLength(4)
+  const all = new Map(tuplets.map(relation => [relation.first.id, [relation]]))
+  const single = new Map([[tuplets[0]!.first.id, [tuplets[0]!]]])
+  const columns = system.measures.flatMap((measure, measureIndex) => measure.columns.map((column, columnIndex) => {
+    const ink = nativeCoreInkBox(column.glyphs.flatMap(glyph => glyph.coreInk ?? []))
+    return { measure: measureIndex, column: columnIndex, ...ink }
+  }))
+  const stencil = { lane: 'melody', top: -40, bottom: 12, columns }
+  const core = { top: -12, bottom: 0 }, edge = { top: -40, bottom: 12 }
+  for (const width of [320, 624, 720]) for (const origin of [-.125, 0, 12.3456789]) {
+    const xs = columns.map((_, index) => (index + 1) * width / (columns.length + 1))
+    const frame = { origin, start: origin, end: origin + width, pageWidth: width + origin, margin: 0 }
+    for (const index of [all, single, new Map(), undefined, all]) {
+      const fresh = { ...stencil, columns: columns.map(column => ({ ...column })) }
+      const expected = nativeRowDirectionalProof(system.measures, fresh, xs, core, edge, frame, layout.measurer, index)
+      for (let query = 0; query < 2; query++)
+        expect(nativeRowDirectionalProof(system.measures, stencil, xs, core, edge, frame, layout.measurer, index)).toEqual(expected)
+    }
+    const withTuplets = nativeRowDirectionalProof(system.measures, stencil, xs, core, edge, frame, layout.measurer, all)
+    const withoutTuplets = nativeRowDirectionalProof(system.measures, stencil, xs, core, edge, frame, layout.measurer)
+    expect(withTuplets.geometry.topInk.length).toBeGreaterThan(withoutTuplets.geometry.topInk.length)
+  }
+})
