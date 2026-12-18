@@ -404,6 +404,52 @@ function minimumGapsByCount(graph: Graph, page: SinglePageBounds, proof: ReturnT
   return gaps
 }
 
+/** Two moved boundaries can replace only two pairs of adjacent rows and their
+ * incident links. Relax their replacement to the global core floor and zero
+ * excess clearance. Retain every unaffected, already measured constraint. */
+function knownNeighborHeightFloor(plan: readonly number[], proof: ReturnType<typeof singlePageProof>,
+  gap: number, minimumCore: number) {
+  const count = plan.length
+  const rowDrops = new Float64Array(count), linkDrops = new Float64Array(count + 1)
+  const regions = new Float64Array(count)
+  let height = gap * (count - 1)
+  let scale = Math.max(1, Math.abs(gap), Math.abs(minimumCore))
+  let previous: ReturnType<typeof proof.known>
+  for (let i = 0; i < count; i++) {
+    const row = proof.known(plan[i - 1] ?? 0, plan[i]!)
+    let value = minimumCore
+    if (row) {
+      scale = Math.max(scale, Math.abs(row.core.top), Math.abs(row.core.bottom), Math.abs(row.first), Math.abs(row.bottom))
+      value = row.core.bottom - row.core.top
+      if (i === 0) value += row.first + row.core.top
+      if (i + 1 === count) value += row.bottom - row.core.bottom
+    }
+    height += value
+    rowDrops[i] = Math.max(0, value - minimumCore)
+    if (previous && row) {
+      const extra = proof.distance(previous, row, gap) - (previous.core.bottom - row.core.top + gap)
+      height += extra
+      linkDrops[i] = Math.max(0, extra)
+    }
+    previous = row
+  }
+  let removed = 0, earlier = -Infinity
+  for (let i = 0; i + 1 < count; i++) {
+    const region = rowDrops[i]! + rowDrops[i + 1]! + linkDrops[i]! + linkDrops[i + 1]! + linkDrops[i + 2]!
+    regions[i] = region
+    removed = Math.max(removed, region)
+    // Regions three or more boundaries apart are disjoint. Keep the largest
+    // earlier region while checking the two overlapping cases explicitly.
+    if (i >= 3) earlier = Math.max(earlier, regions[i - 3]!)
+    removed = Math.max(removed, earlier + region)
+    if (i >= 1) removed = Math.max(removed,
+      regions[i - 1]! + region - rowDrops[i]! - linkDrops[i]! - linkDrops[i + 1]!)
+    if (i >= 2) removed = Math.max(removed, regions[i - 2]! + region - linkDrops[i]!)
+  }
+  const tolerance = 1e-5 + 8192 * Number.EPSILON * count * Math.max(scale, Math.abs(height), Math.abs(removed))
+  return Number.isFinite(height) && Number.isFinite(removed) ? height - removed - tolerance : -Infinity
+}
+
 /** Enumerate exactly the union of two rounds of legal unit moves. */
 export function singlePageNeighbors(graph: Graph, plans: readonly number[][], page: SinglePageBounds, proof = singlePageProof(graph.length, page)) {
   const { at } = proof
@@ -466,6 +512,7 @@ export function singlePageNeighbors(graph: Graph, plans: readonly number[][], pa
     const limit = proof.limit - (page.headerRows ?? 0) * (scoreHeaderGap(gap) - scoreHeaderGap(page.gap))
     const canMove = (i: number, end: number) => legal(plan[i - 1] ?? 0, end) && legal(end, plan[i + 1]!)
     if (!plan.some((end, i) => i + 1 < plan.length && (canMove(i, end - 1) || canMove(i, end + 1)))) continue
+    if (knownNeighborHeightFloor(plan, proof, gap, page.minimumCore ?? 0) > limit) continue
     // Once both moves have been spent, the unchanged suffix is forced.
     // Evaluate its exact adjacent distances once per seed. Keep graph order
     // so ties are reduced in the same order as the complete traversal.

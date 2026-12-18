@@ -70,8 +70,12 @@ it('matches exhaustive page-feasible neighbors when an unchanged prefix already 
       const height = 8 + ((start * 7 + end * 11 + sample * 3) % 9)
       return { height, core: { top: 0, bottom: height }, ink: [{ left: 0, right: 10, top: 0, bottom: height }] }
     }
-    const page = { gap: 3, available: 70 + sample % 35, row }
+    const page = { gap: 3, available: 70 + sample % 35, minimumCore: 1, row }
     const proof = singlePageProof(graph.length, page)
+    const reference = singlePageProof(graph.length, page)
+    // Exercise empty, partial and complete knowledge before the family bound.
+    for (let start = 0; start < graph.length; start++) for (const edge of graph[start]!)
+      if ((start + edge.end) % 4 < sample % 4) proof.at(start, edge.end)
     const seen = new Set(plans.map(plan => plan.join(',')))
     let layer = plans
     const expected = new Set<string>()
@@ -84,7 +88,7 @@ it('matches exhaustive page-feasible neighbors when an unchanged prefix already 
         if (seen.has(key) || !moved.every((end, j) => graph[moved[j - 1] ?? 0]?.some(edge => edge.end === end && edge.density <= 1))) continue
         seen.add(key)
         next.push(moved)
-        if (proof.fits(moved)) expected.add(key)
+        if (reference.fits(moved)) expected.add(key)
       }
       layer = next
     }
