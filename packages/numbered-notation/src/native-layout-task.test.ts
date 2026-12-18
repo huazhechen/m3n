@@ -34,6 +34,7 @@ it('measurement arenas preserve retained candidates and final drawings', () => {
 
 it('reuses independent rows alongside changing rows with cross-row attachments', () => {
   const document = parseM3NDocument('{4/4}\nN: ' + '((1 2 3)) 4 5 | '.repeat(2)
+    + '([123:2]) 4 5 6 | '.repeat(2)
     + '{cresc}1 2 3 4 |{br} 5 6 7 1e{/} | ' + '((2 3 4)) 5 6 | '.repeat(4)
     + '{lg}1 2 3 4 | 5 6 7 1e{/} |||')
   const layoutTask = new NativeLayoutTask(), textMeasurementCache = new NumberedTextMeasurementCache()

@@ -991,11 +991,23 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
   for (const system of systems) if (!independentBlocks?.[system.index]) placeSystem(system,rowCache)
   record('horizontalPlacementMs')
   cacheNativeHairpins(systems)
-  // For canonical numeric rows with only local arcs or parentheses, the
-  // frame already identifies the exact horizontal solution. Keep the full
-  // coordinate/context comparison for cross-row attachments and endings.
-  const rowKeys = localRows ? keys : nativeRowCacheKeys(systems, relations, systemOf, rowCache,
-    keys?.map((key, index) => independentBlocks?.[index] ? key : undefined))
+  // A canonical numeric row with local attachments needs only its frame.
+  // Arcs and parentheses also use local ports at a row boundary. Other
+  // cross-row relations retain their complete coordinate/context identity.
+  let independentKeys: (string | undefined)[] | undefined
+  if (keys && !localRows) {
+    independentKeys = keys.slice()
+    for (const relation of relations) {
+      if (relation.kind === 'slur' || relation.kind === 'tie' || relation.kind === 'inst') continue
+      const first = systemOf.get(relation.first), last = systemOf.get(relation.last)
+      if (first === undefined || last === undefined || first === last) continue
+      for (let index = first; index <= last; index++) independentKeys[index] = undefined
+    }
+  }
+  let rowKeys: string[] | undefined
+  if (localRows) rowKeys = keys
+  else if (independentKeys?.every((key): key is string => key !== undefined)) rowKeys = independentKeys
+  else rowKeys = nativeRowCacheKeys(systems, relations, systemOf, rowCache, independentKeys)
   const headerBlocks = rowCache?.headers ?? header.blocks.map((block,index) => ({ height: block.height, ink: block.ink,
     atRowGap: (gap: number) => { const resolved = resolvedHeaderAt(gap).blocks[index]!; return {height:resolved.height,ink:resolved.ink} } }))
   if (rowCache) rowCache.headers = headerBlocks
