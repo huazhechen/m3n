@@ -6,7 +6,10 @@ import { chromium } from '@playwright/test'
 import { chromiumLaunchOptions } from './lib/chromium-options.mjs'
 import { sourceFiles } from './score-artifacts.mjs'
 
-const files = sourceFiles().filter(file => !process.argv[2] || file.includes(process.argv[2]))
+const args = process.argv.slice(2)
+const online = args.includes('--online')
+const filter = args.find(arg => arg !== '--online')
+const files = sourceFiles().filter(file => !filter || file.includes(filter))
 if (!files.length) throw new Error('No matching scores')
 mkdirSync('.tmp', { recursive: true })
 const directory = mkdtempSync(resolve('.tmp/reader-benchmark-'))
@@ -33,7 +36,7 @@ try {
         rows: host.querySelectorAll('g.system').length }
     }
   `)
-  execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', directory, '--minify'])
+  execFileSync(process.execPath, ['tools/build-numbered-audit-bundle.mjs', directory, '--minify', ...(online ? ['--online'] : [])])
   browser = await chromium.launch(chromiumLaunchOptions({ exposeGc: true }))
   const page = await browser.newPage({ viewport: { width: 744, height: 1133 }, deviceScaleFactor: 2 })
   const origin = 'http://localhost/reader-benchmark'
@@ -45,7 +48,7 @@ try {
   for (const paged of [true, false]) for (const notationMode of ['movable', 'staff', 'fixed']) for (const compactLayout of [false, true]) {
     const times = []
     for (const file of files) {
-      const settings = { notationMode, compactLayout, paged }
+      const settings = { notationMode, compactLayout, paged, online }
       const measurement = await page.evaluate(async options => {
         globalThis.gc?.()
         return globalThis.m3n.run(options)

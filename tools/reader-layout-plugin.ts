@@ -7,12 +7,13 @@ const moduleId = 'virtual:m3n-reader-layouts'
 const resolvedId = `\0${moduleId}`
 const file = new URL('../config/reader-layouts.json', import.meta.url)
 
-export function readerLayoutPlugin(): Plugin {
+export function readerLayoutPlugin({ online = false } = {}): Plugin {
   return {
     name: 'm3n-reader-layouts',
     resolveId(id) { if (id === moduleId) return resolvedId },
     async load(id) {
       if (id !== resolvedId) return
+      if (online) return 'export default ""'
       this.addWatchFile(file.pathname)
       const json = await readFile(file, 'utf8').catch(error => {
         if (error.code === 'ENOENT') return '{}'

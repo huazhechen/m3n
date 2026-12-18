@@ -7,7 +7,7 @@ if (!directory) throw new Error('Expected the numbered audit temporary directory
 // Exit before Chromium starts, releasing all bundler and font buffers.
 await build({
   configFile: false,
-  plugins: [readerLayoutPlugin()],
+  plugins: [readerLayoutPlugin({ online: process.argv.includes('--online') })],
   logLevel: 'error',
   define: { 'import.meta.url': JSON.stringify('http://numbered-audit.local/bundle.js') },
   build: {
