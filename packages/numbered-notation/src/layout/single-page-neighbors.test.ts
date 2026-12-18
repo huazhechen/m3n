@@ -296,8 +296,10 @@ it('preserves every affordable neighbor when prefix width variation rejects bran
   const graph = Array.from({ length: 16 }, (_, start) =>
     Array.from({ length: Math.min(5, 16 - start) }, (_, i) => ({ end: start + i + 1, density: .15 * (i + 1) })))
   const plans = planScoreRowCandidates(graph, .5)
-  const page = { gap: 2, available: 1000, row: () => ({ height: 10, core: { top: 0, bottom: 10 },
-    ink: [{ left: 0, right: 10, top: 0, bottom: 10 }] }) }
+  const page = { gap: 2, available: 160, row: (start: number, end: number) => {
+    const height = 8 + (start * 7 + end * 11) % 9
+    return { height, core: { top: 0, bottom: height }, ink: [{ left: 0, right: 10, top: 0, bottom: height }] }
+  } }
   const all = singlePageNeighbors(graph, plans, page)
   for (let sample = 0; sample < 30; sample++) {
     const search = prepareScoreRowSearch(graph.length, { minimum: 12, maximum: 24, reference: 18, tight: 6 },

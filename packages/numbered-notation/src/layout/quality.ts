@@ -116,18 +116,33 @@ export function scorePageCost(pages: number, weight = scoreWidthPolicyState().pa
 export type ScoreSpacingRow = { visualDensityCost?: number; unallocatedWidth?: number; ending?: boolean; gap?: number; gaps: readonly number[]; width: number; available: number }
 export type ScoreSpacingComfort = { reference: number; tight: number; minimum?: number; maximum?: number }
 
-/** A volta spanning N rows crosses N - 1 boundaries, including page turns.
- * Charge completed partitions only, keeping proposal lower bounds admissible. */
+type VoltaMeasure = { part?: number; source: { ending?: string } }
+
+function splitsScoreVolta(before: VoltaMeasure, after: VoltaMeasure) {
+  return Boolean(before.source.ending && before.part === after.part && before.source.ending === after.source.ending)
+}
+
+/** A volta spanning N rows crosses N - 1 boundaries, including page turns. */
 export function scoreVoltaSplits<T>(rows: readonly { measures: readonly T[] }[],
-  measure: (item: T) => { part?: number; source: { ending?: string } }) {
+  measure: (item: T) => VoltaMeasure) {
   let splits = 0
   for (let i = 1; i < rows.length; i++) {
     const left = rows[i - 1]!.measures.at(-1), right = rows[i]!.measures[0]
     if (left === undefined || right === undefined) continue
-    const before = measure(left), after = measure(right)
-    if (before.source.ending && before.part === after.part && before.source.ending === after.source.ending) splits++
+    if (splitsScoreVolta(measure(left), measure(right))) splits++
   }
   return splits * scoreLayoutConfig.costWeights.voltaSplit
+}
+
+/** The same split charge is available before allocating or engraving rows. */
+export function prepareScoreVoltaCost(measures: readonly VoltaMeasure[]) {
+  if (!measures.some(measure => measure.source.ending)) return () => 0
+  const splits = measures.map((measure, index) => index > 0 && splitsScoreVolta(measures[index - 1]!, measure))
+  return (ends: readonly number[]) => {
+    let count = 0
+    for (let i = 0; i + 1 < ends.length; i++) if (splits[ends[i]!]) count++
+    return count * scoreLayoutConfig.costWeights.voltaSplit
+  }
 }
 
 /** Both adapters rank widths and row plans with full-width rows. The shared row

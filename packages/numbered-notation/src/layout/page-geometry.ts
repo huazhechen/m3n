@@ -8,8 +8,12 @@ const sortedInk = new WeakMap<readonly ScoreInk[], { axis: number; pieces: Score
 export function sortedScorePageInk(ink: readonly ScoreInk[], axis = 0, immutable = false) {
   const cached = immutable && sortedInk.get(ink)
   if (cached && cached.axis === axis) return cached.pieces
-  const pieces = ink.map(piece => axis === 0 ? piece : ({ ...piece, top: piece.top - axis, bottom: piece.bottom - axis }))
-    .sort((a, b) => a.left - b.left)
+  let sorted = true
+  for (let index = 1; index < ink.length; index++) sorted &&= ink[index - 1]!.left <= ink[index]!.left
+  const pieces = axis === 0 && immutable && sorted && !Object.isFrozen(ink)
+    ? ink as ScoreInk[]
+    : ink.map(piece => axis === 0 ? piece : ({ ...piece, top: piece.top - axis, bottom: piece.bottom - axis }))
+      .sort((a, b) => a.left - b.left)
   if (immutable) {
     sortedInk.set(ink, { axis, pieces })
     cacheScoreInkSeparation(pieces)

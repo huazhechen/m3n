@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { minimumScoreTrialBound, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, type ScoreMinimumSpacing, solveScoreTrials, planScoreRowCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scorePageFloorCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { prepareScoreCorePageLowerBound, prepareScoreVoltaCost, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, type ScoreMinimumSpacing, solveScoreTrials, planScoreRowCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scorePageFloorCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -147,7 +147,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     let bestPageCount = Infinity
     let pilotOccupancy: (() => number) | undefined
     let horizontalLowerBound = Infinity, rowCount = Infinity
-    const pageFloors: (() => number)[] = []
+    const pageFloors: ((pageCeiling?: number) => number)[] = []
     const fontSizeCost = scoreNumberedFontCost(candidateWidth)
     const { equivalentRows, partitions, searches, canonicalGraphs, geometry } = staffWidthGeometry()
     let lowerBound: number | undefined
@@ -308,12 +308,11 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       return block
     }
-    const coarsePageFloor = (ends: number[], pageCeiling?: number) => {
-      const blocks = ends.map((end, index) => () => boundAt(ends[index - 1] ?? 0, end))
-      return scoreCorePageLowerBound([staffHeaderBlock(header), ...blocks], {
-        pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap, pageCeiling, immutableBlocks: true, directional: true,
-      })
-    }
+    const headerBlock = staffHeaderBlock(header)
+    const coarsePageFloor = prepareScoreCorePageLowerBound([headerBlock], {
+      pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
+      immutableBlocks: true, directional: true,
+    }, boundAt)
     // The same full-width interval participates in both the neighborhood
     // bound and the original row trials. Short tails need their own key.
     const lyricBound = (line: StaffLine, start: number, end: number) => {
@@ -362,23 +361,29 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       expand = (maximum, offer) => visitScoreNeighbors(planningGraph.candidates, proposals, page, search, positionedProof,
         candidateWidth, fontSizeCost, maximum, (ends, cost) => offer(propose(ends, cost)), singlePageProof(members.length, page))
     }
+    const voltaCost = prepareScoreVoltaCost(members)
     const propose = (chosenEnds: number[], cost?: ReturnType<typeof search.horizontal>): Proposal => {
     const singlePage = Boolean(cost)
     const { spacingCost, overflowCost } = cost ?? search.horizontal(chosenEnds)
-    const totalCost = fontSizeCost + overflowCost + spacingCost
+    const spacingAndVolta = spacingCost + voltaCost(chosenEnds)
+    const totalCost = fontSizeCost + overflowCost + spacingAndVolta
     rowCount = Math.min(rowCount, chosenEnds.length)
     let floor: number | undefined
     if (preflight && !singlePage) {
       horizontalLowerBound = Math.min(horizontalLowerBound, totalCost)
-      pageFloors.push(() => floor ??= coarsePageFloor(chosenEnds))
+      pageFloors.push(pageCeiling => {
+        const pages = coarsePageFloor(chosenEnds, pageCeiling)
+        if (pageCeiling === undefined || pages <= pageCeiling) floor = pages
+        return pages
+      })
     }
-    return { systemCount: chosenEnds.length, singlePage, planCost: spacingCost + overflowCost, totalCost,
+    return { systemCount: chosenEnds.length, singlePage, planCost: spacingAndVolta + overflowCost, totalCost,
       complete(ceiling: number | undefined, maximumCost: number, bounded: boolean) {
     if (!singlePage && ceiling !== undefined) {
       const pages = floor ?? coarsePageFloor(chosenEnds, ceiling)
       if (pages > ceiling) return undefined
       if (pages === 2 && ceiling === 2 && !scoreTwoPageTurnCanWin(
-        [staffHeaderBlock(header), ...chosenEnds.map((end, i) => () => boundAt(chosenEnds[i - 1] ?? 0, end))],
+        [headerBlock, ...chosenEnds.map((end, i) => () => boundAt(chosenEnds[i - 1] ?? 0, end))],
         { pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
           immutableBlocks: true, directional: true }, chosenEnds.length,
         i => members[chosenEnds[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers)) return undefined
@@ -490,9 +495,9 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const completions = proposals.map(ends => propose(ends))
     completions[completions.length - 1]!.expand = expand
     if (deferred) horizontalLowerBound = fontSizeCost
-    return { get lowerBound() { return lowerBound ??= minimumScoreTrialBound(completions,
-      minimumScorePlanBound(pageFloors, (_, i) => completions[i]!.totalCost, floor => floor()),
-      (plan, maximum, offer) => plan.expand?.(maximum, offer)) }, horizontalLowerBound, rowCount, pilotOccupancy,
+    return { get lowerBound() { return lowerBound ??= (deferred ? fontSizeCost :
+      minimumScorePlanBound(pageFloors, (_, i) => completions[i]!.totalCost,
+        (floor, pageCeiling) => floor(Number.isFinite(pageCeiling) ? pageCeiling : undefined))) }, horizontalLowerBound, rowCount, pilotOccupancy,
       complete: (): Layout => {
     const trial = solveScoreTrials(completions, candidateWidth, planningPaged, plan => plan.totalCost,
       (plan, _, ceiling, maximumCost, bounded) => plan.complete(ceiling, maximumCost, bounded), undefined,

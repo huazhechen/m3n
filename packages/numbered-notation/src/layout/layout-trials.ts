@@ -1,4 +1,4 @@
-import type { ScoreWidthCandidateBound } from './width-candidate-policy.js'
+import { scoreWidthPolicyState, type ScoreWidthCandidateBound } from './width-candidate-policy.js'
 import { scorePageCost } from './quality.js'
 import { scoreNumbersEqual } from './row-geometry-cache.js'
 
@@ -96,11 +96,18 @@ export function scorePlanProofCost(widthCost: number, incumbentCost: number, reo
 /** Paper cost is nonnegative. Once the cheapest remaining horizontal
  * proposal reaches the current minimum, further page proofs cannot lower it. */
 export function minimumScorePlanBound<T>(plans: readonly T[], horizontal: (plan: T, index: number) => number,
-  pageFloor: (plan: T) => number) {
+  pageFloor: (plan: T, pageCeiling: number, maximumCost: number) => number) {
   let bound = Infinity
   for (const { trial, lower } of orderedBounds(plans, horizontal)) {
     if (lower >= bound) break
-    bound = Math.min(bound, lower + scorePageCost(pageFloor(trial)))
+    const weight = scoreWidthPolicyState().pageCostWeight ?? 1
+    const budget = bound - lower
+    const scaledPages = weight > 0 ? 1 + budget * (Math.SQRT2 - 1) / weight : Infinity
+    const tolerance = 64 * Number.EPSILON * Math.max(1, scaledPages * scaledPages)
+    const pageCeiling = Math.floor(scaledPages * scaledPages + tolerance)
+    if (pageCeiling < 1) continue
+    const pages = pageFloor(trial, pageCeiling, bound)
+    if (pages <= pageCeiling) bound = Math.min(bound, lower + scorePageCost(pages))
   }
   return bound
 }

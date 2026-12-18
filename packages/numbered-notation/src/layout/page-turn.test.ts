@@ -56,6 +56,27 @@ it('refits the shared gap when moving a turn and respects the minimum clearance'
   expect(tight.pageTurnCost).toBe(.5)
 })
 
+it('retains two-page positions and exact gap when the tighter span is fitted first', () => {
+  let seed = 139
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  let pairs = 0
+  for (let sample = 0; sample < 120; sample++) {
+    const rows = Array.from({ length: 7 + sample % 8 }, (_, i) => ({
+      ...block(i % 4 / 8), lyricLayers: sample % 2 ? random() * 3 : 0, resolvedInk: true,
+      ink: [{ left: 0, right: 10, top: -random() * 14, bottom: 14 + random() * 34 }],
+    }))
+    const heading = (gap: number) => ({ height: 12 + gap / 3, ink: [{ left: 0, right: 10, top: 0, bottom: 12 + gap / 3 }] })
+    const blocks = sample % 3 ? [{ ...heading(12), atRowGap: heading }, ...rows] : rows
+    const options = { margin: 5, pageHeight: rows.length * 28 + 30, gap: 12,
+      headerGapRatio: 2 / 3, vertical: scoreVerticalSpacing() }
+    const expected = prepareScorePagination(blocks)(options)
+    if (expected.heights.length !== 2) continue
+    pairs++
+    expect(prepareScorePagination(blocks, { immutableBlocks: true })(options)).toEqual(expected)
+  }
+  expect(pairs).toBeGreaterThan(60)
+})
+
 it('keeps numbered measurement and repagination in agreement for unavoidable rapid turns', () => {
   const score = parseM3NDocument('{1/4}{120qpm}\nN: ' + Array(18).fill(run).join(' | {br} '))
   const layout = layoutNativeScore(score, { width: 360, paged: true, pageMargin: 0 })

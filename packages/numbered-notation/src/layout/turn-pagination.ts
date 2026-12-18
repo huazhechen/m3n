@@ -5,6 +5,48 @@ import { scoreNonFinalPageWhitespace } from './quality.js'
 type Placement = { positions: ScoreBlockPosition[]; heights: number[]; bottomWhitespaceCost: number }
 type Span = { first: number; end: number; limit: number; turn: number }
 
+/** Every two-page cut has one limiting span. The common gap uses the
+ * original binary grid; a tied minimum still needs the full traversal's
+ * limit insertion order. */
+export function fitTwoScorePages(blocks: readonly ScorePageBlock[], minimum: Placement, maximumGap: number,
+  vertical: ScoreVerticalSpacing, height: number, margin: number,
+  bottom: (first: number, end: number, gap: number) => number,
+  visualCost: (first: number, end: number, gap: number) => number) {
+  const firstRow = blocks.findIndex(block => block.core)
+  if (firstRow < 0 || !blocks.some(block => block.pageTurnBefore !== undefined)
+    || blocks.slice(firstRow).some(block => !block.core || block.atRowGap || (block.gapBefore ?? 0) < 0)) return
+  const latest = minimum.positions.findIndex(position => position.page === 1)
+  const last = blocks.length, capacity = height - margin + 1e-6
+  const links = Math.max(1, last - firstRow - 2)
+  let winner: { starts: number[]; gap: number; cost: number } | undefined, tied = false
+  for (let cut = latest; cut > firstRow; cut--) {
+    const lowerSuffix = bottom(cut, last, vertical.minimum) - capacity
+    if (!(lowerSuffix <= 0)) break
+    const turn = blocks[cut]!.pageTurnBefore ?? 0
+    if (turn > (winner?.cost ?? Infinity)) continue
+    const lowerPrefix = bottom(0, cut, vertical.minimum) - capacity
+    if (!(lowerPrefix <= 0)) continue
+    const limit = (first: number, end: number, low: number, high: number) => {
+      const upper = bottom(first, end, high) - capacity
+      return upper <= 0 ? high : fitScorePageGap(vertical, high, low, upper,
+        gap => bottom(first, end, gap) - capacity, end - first >= 4)
+    }
+    const gap = lowerPrefix > lowerSuffix
+      ? limit(cut, last, lowerSuffix, limit(0, cut, lowerPrefix, maximumGap))
+      : limit(0, cut, lowerPrefix, limit(cut, last, lowerSuffix, maximumGap))
+    const whitespace = scoreNonFinalPageWhitespace(bottom(0, cut, gap), height, margin)
+    if (whitespace + turn > (winner?.cost ?? Infinity)) continue
+    const prefixCost = whitespace + visualCost(0, cut, gap) / links + turn
+    if (prefixCost > (winner?.cost ?? Infinity)) continue
+    const cost = prefixCost + visualCost(cut, last, gap) / links
+    if (cost < (winner?.cost ?? Infinity)) {
+      winner = { starts: [0, cut], gap, cost }
+      tied = false
+    } else if (winner && winner.cost === cost) tied = true
+  }
+  return tied ? undefined : winner
+}
+
 /** For a fixed row plan, keep the minimum page count and shared gap.
  * Each partition's largest feasible gap is the minimum of its page limits.
  * Solve the additive shortest path at each distinct limit, requiring a

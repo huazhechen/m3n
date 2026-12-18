@@ -1,9 +1,28 @@
 import { expect, it } from 'vitest'
-import { scoreTwoPageTurnCanWin, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound } from './height-feasibility.js'
+import { prepareScoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreCorePageCostCanWin, scoreCorePagePlanCanWin, scoreCorePageLowerBound, scoreUnpositionedCoreBound } from './height-feasibility.js'
 import { scorePageCost } from './quality.js'
 import { withScoreWidthCandidatePolicy } from './width-candidate-policy.js'
 import { prepareScorePagination, type ScorePageBlock } from './pagination.js'
 import { scoreVerticalSpacing, scoreReadingLayout } from './policy.js'
+
+it('reuses a common page proof prefix across partitions and ceilings', () => {
+  const ink = (top: number, bottom: number) => ({ left: 0, right: 20, top, bottom })
+  const headers = [{ height: 10, ink: [ink(0, 10)] }]
+  const rowAt = (start: number, end: number): ScorePageBlock => {
+    const core = ink(-1, 7 + end - start)
+    const shape = ink(-3 - start % 4, 9 + end % 5)
+    return { height: shape.bottom - shape.top, core, ink: [core],
+      lowerBoundGeometry: { top: shape.top, bottom: shape.bottom, topInk: [shape], bottomInk: [shape] } }
+  }
+  const options = { pageHeight: 65, margin: 2, gap: 7, headerGap: 5, directional: true, immutableBlocks: true }
+  const reused = prepareScoreCorePageLowerBound(headers, options, rowAt)
+  for (const ends of [[1, 4, 5, 9, 10, 12], [1, 4, 5, 8, 12], [1, 4], [2, 3, 7, 10, 12], []]) {
+    const blocks = [...headers, ...ends.map((end, i) => rowAt(ends[i - 1] ?? 0, end))]
+    for (const pageCeiling of [undefined, 1, 2, 0, 3, undefined]) {
+      expect(reused(ends, pageCeiling)).toBe(scoreCorePageLowerBound(blocks, { ...options, pageCeiling }))
+    }
+  }
+})
 
 it('directional channels stay optimistic when upper and lower attachments move independently', () => {
   let seed = 853

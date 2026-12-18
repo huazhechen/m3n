@@ -100,10 +100,16 @@ it('preserves the original proposal reduction when priority reverses a chain of 
 it('refines every competitive page floor and skips only proven losses', () => {
   const plans = [{ horizontal: 2, pages: 1 }, { horizontal: .7, pages: 1 }, { horizontal: .1, pages: 3 }]
   const visited: number[] = []
-  const bound = minimumScorePlanBound(plans, plan => plan.horizontal, plan => {
+  const ceilings: number[] = []
+  const maximumCosts: number[] = []
+  const bound = minimumScorePlanBound(plans, plan => plan.horizontal, (plan, ceiling, maximumCost) => {
     visited.push(plan.horizontal)
+    ceilings.push(ceiling)
+    maximumCosts.push(maximumCost)
     return plan.pages
   })
   expect(bound).toBe(Math.min(...plans.map(plan => plan.horizontal + scorePageCost(plan.pages))))
   expect(visited).toEqual([.1, .7])
+  expect(ceilings).toEqual([Infinity, 2])
+  expect(maximumCosts).toEqual([Infinity, .1 + scorePageCost(3)])
 })

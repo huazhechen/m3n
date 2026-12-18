@@ -10,7 +10,7 @@ import { visitScoreNeighbors, singlePageProof } from './layout/single-page-neigh
 import { ScoreBreakPlanCache, ScoreRowGeometryCache } from './layout/row-geometry-cache.js'
 import { type NativeLayoutTrial, type NativePageTrialCache } from './native-page-trial.js'
 import { minimumScorePlanBound } from './layout/layout-trials.js'
-import { solveScoreTrials, minimumScoreTrialBound } from './layout/trial-search.js'
+import { solveScoreTrials } from './layout/trial-search.js'
 import { startsNativeSection, nativeRowIdentity, breakMeasures } from './native-line-graph.js'
 import { repaginateNativeLayout } from './native-layout-pagination.js'
 import { relationsFor, reserveInstrumentalEndpoints } from './native-relation-plan.js'
@@ -19,7 +19,7 @@ import { nativeRowCacheKeys, captureNativeRowHorizontal, restoreNativeRowHorizon
 import { nativeRowGeometry, nativeRowCoreLowerBound } from './native-row-geometry.js'
 import { scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreBarlineGap } from './layout/policy.js'
 import { SCORE_NUMBER_FONT } from './font-family.js'
-import { scoreNumberedFontCost, scorePageCost, scoreVoltaSplits } from './layout/quality.js'
+import { prepareScoreVoltaCost, scoreNumberedFontCost, scorePageCost, scoreVoltaSplits } from './layout/quality.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { fontDesignMeasurer } from './font-design.js'
 import { A4_CONTENT_ASPECT_RATIO } from '@m3n/notation'
@@ -45,7 +45,7 @@ import { projectNativeScore, cloneNativeProjection, NativePlacementWorkspace, ty
 import { nativeLanePieces } from './native-lanes.js'
 import { placedNativeControlInk } from './native-controls.js'
 import { nativeCoreInkBox } from './native-core.js'
-import { scoreTwoPageTurnCanWin, scorePageFloorCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
+import { prepareScoreCorePageLowerBound, scoreTwoPageTurnCanWin, scorePageFloorCanWin, scoreCorePageLowerBound } from './layout/height-feasibility.js'
 import { scoreLayoutConfig } from './score-layout-config.js'
 
 export type { NativeRenderOptions, NativeRelation, NativeLane, NativeSystem, NativePage, NativeLayout } from './native-layout-model.js'
@@ -149,8 +149,9 @@ function prepareNativeLayoutSelection(document: ScoreDocument, supplied: NativeR
     pilotOccupancy: trials[0]?.trial.pilotOccupancy,
     rowCount: trials.reduce((min, { trial }) => Math.min(min, trial.systemCount), Infinity),
     horizontalLowerBound: deferred ? scoreNumberedFontCost(supplied.width) : trials.reduce((min, { trial }) => Math.min(min, trial.totalCost), Infinity),
-    lowerBound: () => minimumScoreTrialBound(trials, minimumScorePlanBound(trials, item => item.totalCost,
-      item => supplied.paged ? item.trial.fixedPageFloor() : 1), expand),
+    lowerBound: () => deferred ? scoreNumberedFontCost(supplied.width) :
+      minimumScorePlanBound(trials, item => item.totalCost, (item, pageCeiling, maximumCost) => supplied.paged
+        ? item.trial.fixedPageFloor(Number.isFinite(pageCeiling) ? pageCeiling : undefined, maximumCost) : 1),
     dispose: () => releaseNativeLyricHeights(supplied.textMeasurer ?? preparation.runtimeMeasurer?.value),
     complete: (): NativeLayout => {
   let oversized: { index: number; error: Error; partition: NativeLayoutTrial['partition'] } | undefined
@@ -550,6 +551,7 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
       expand = (maximum, offer) => visitScoreNeighbors(linePlan.candidates, plans, page, search, proof!,
         options.width, scoreNumberedFontCost(options.width), maximum, (ends, cost) => offer(propose(ends, cost)))
     }
+    const voltaCost = prepareScoreVoltaCost(fragments)
     const propose = (ends: number[], cost?: ReturnType<typeof search.horizontal>): NativeLayoutTrial => {
       let canonical = ends === linePlan.ends ? original : undefined
       let partition: NativeLayoutTrial['partition'] | undefined
@@ -559,7 +561,7 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
       const singlePage = Boolean(cost)
       const resolve = () => singlePage ? canonicalFor(rows(), false) : canonical ??= canonicalFor(rows())
       const horizontal = cost ?? search.horizontal(ends)
-      const planCost = horizontal.spacingCost + horizontal.overflowCost
+      const planCost = (horizontal.spacingCost + voltaCost(ends)) + horizontal.overflowCost
       const totalCost = planCost + scoreNumberedFontCost(options.width)
       let floor = singlePage ? undefined : canonical?.fixedPageFloor
       const fixedPageFloor: NativeLayoutTrial['fixedPageFloor'] = singlePage ? () => 1
@@ -750,91 +752,90 @@ function prepareNativeLayoutTrial(document: ScoreDocument, supplied: NativeRende
   const intervals = new Map<number, ScorePageBlock>()
   let descriptions = 0
   for (const glyph of projection.glyphs) if (glyph.annotations.length && ++descriptions >= 8) break
+  const pageProofContext = {
+    immutableBlocks: true, pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
+    gap: options.coreGap ?? scoreVerticalSpacing().minimum,
+    vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap),
+    headerGap: nativeHeaderGap(),
+  }
+  const proofRow = (first: number, end: number, descriptionsProof: boolean, target?: number) => {
+    const interval = (first * (plannedFragments.length + 1) + end) * 2 + Number(descriptionsProof)
+    const cached = target === undefined ? intervals.get(interval) : undefined
+    if (cached) {
+      if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
+      return cached
+    }
+    const members = plannedFragments.slice(first, end)
+    let block: ScorePageBlock
+    // Only a section ending may be shortened. Other rows have their
+    // exact full frame before we know anything about the preceding rows.
+    if (target === undefined && (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1)))) {
+      block = fixedCoreLowerBound(first, end)
+    } else {
+      const leading = arcLeading(members), x = margin + leading, width = target ?? available - leading
+      // Fragment identities include the portion of the bar on this row.
+      const key = `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}`
+      const saved = widthCache.fixedRowBounds.get(key)
+      if (saved) {
+        if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
+        block = saved
+      } else {
+        if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size)))) {
+          block = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, fixedCoreLowerBound(first, end))
+        } else {
+          block = nativeRowCoreLowerBound(members, measurer, { ...options, x, width,
+            tupletsByFirst: descriptionsProof ? tupletIndex() : undefined,
+            pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
+        }
+        widthCache.fixedRowBounds.set(key, block)
+      }
+    }
+    if (target === undefined) intervals.set(interval, block)
+    return block
+  }
+  const pageProofs = new Map<number, ReturnType<typeof prepareScoreCorePageLowerBound>>()
   const pageProofFor = (ends: number[], horizontalCost: number, placed = false): NativeLayoutTrial['fixedPageFloor'] => {
-    const fixedPageFloors = new Map<number | undefined, { pages: number; canWin: (cost: number) => boolean }>()
+    const fixedPageFloors = new Map<number | undefined, number>()
+    const descriptionsProof = ends.length >= 8 && descriptions >= 8
+    const directional = descriptionsProof || maxLyricLayers > 0
+    let sources: (ScorePageBlock | (() => ScorePageBlock))[] | undefined
+    const getSources = () => sources ??= [...header.blocks, ...ends.map((end, i) => () =>
+      proofRow(ends[i - 1] ?? 0, end, descriptionsProof, placed ? systems[i]!.targetWidth : undefined))]
+    const floorAt = (directional: boolean, pageCeiling?: number) => {
+      // Resolving directional tuplet ink can strengthen the plain core.
+      // Only keep prefix state when its channel's core is already stable.
+      if (placed || descriptionsProof && !directional)
+        return scoreCorePageLowerBound(getSources(), { ...pageProofContext, directional, pageCeiling })
+      const key = Number(descriptionsProof) * 2 + Number(directional)
+      let proof = pageProofs.get(key)
+      if (!proof) {
+        proof = prepareScoreCorePageLowerBound(header.blocks, { ...pageProofContext, directional },
+          (start, end) => proofRow(start, end, descriptionsProof))
+        pageProofs.set(key, proof)
+      }
+      return proof(ends, pageCeiling)
+    }
     return (pageCeiling, maximumCost) => {
-      const cached = fixedPageFloors.get(pageCeiling)
-      if (cached !== undefined) {
-        if (timings) timings.fixedPlanPageBoundCacheHits = (timings.fixedPlanPageBoundCacheHits ?? 0) + 1
-        return maximumCost === undefined || cached.canWin(maximumCost) ? cached.pages : Infinity
-      }
-      const remember = (pages: number) => {
-        const canWin = (maximumCost: number) => {
-          if (pageCeiling !== undefined && pages > pageCeiling) return false
-          if (pages === 2 && pageCeiling === 2 && !scoreTwoPageTurnCanWin(sources, { ...context, directional }, ends.length, i => {
-            const first = plannedFragments[ends[i - 1] ?? 0]!
-            return first.continuation ? first.pageTurn?.inside : first.pageTurn?.before
-          }, horizontalCost, maximumCost, maxLyricLayers)) return false
-          const possible = scorePageFloorCanWin(pages, pageCeiling ?? ends.length + 1, horizontalCost, maximumCost)
-          if (!possible && timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
-          return possible
+      let pages = fixedPageFloors.get(pageCeiling)
+      if (pages === undefined) {
+        pages = floorAt(false, pageCeiling)
+        if (directional && (pageCeiling === undefined || pages <= pageCeiling)) {
+          if (timings) timings.directionalPageBoundChecks = (timings.directionalPageBoundChecks ?? 0) + 1
+          pages = floorAt(true, pageCeiling)
+          if (timings && pageCeiling !== undefined && pages > pageCeiling)
+            timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
         }
-        fixedPageFloors.set(pageCeiling, {pages, canWin})
-        return maximumCost === undefined || canWin(maximumCost) ? pages : Infinity
-      }
-      // Strong one-sided proofs are optional. Sparse descriptions rarely
-      // strengthen enough row adjacencies to repay their preparation cost.
-      const descriptionsProof = ends.length >= 8 && descriptions >= 8
-      const directional = descriptionsProof || maxLyricLayers > 0
-      const tupletsByFirst = descriptionsProof ? tupletIndex() : undefined
-      let start = 0
-      const blocks = ends.map((end, index) => {
-        const first = start; start = end
-        let saved: ScorePageBlock | undefined
-        return () => {
-          if (saved) return saved
-          const interval = (first * (plannedFragments.length + 1) + end) * 2 + Number(descriptionsProof)
-          if (!placed) {
-            const cached = intervals.get(interval)
-            if (cached) {
-              if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
-              return saved = cached
-            }
-          }
-          const members = plannedFragments.slice(first, end)
-          // Only a section ending may be shortened. Other rows have their
-          // exact full frame before we know anything about the preceding rows.
-          if (!placed && (end === plannedFragments.length || startsNativeSection(plannedFragments[end]!, members.at(-1)))) {
-            saved = fixedCoreLowerBound(first, end)
-            intervals.set(interval, saved)
-            return saved
-          }
-          const leading = arcLeading(members), x = margin + leading
-          const width = placed ? systems[index]!.targetWidth! : available - leading
-          // The row identity includes split-fragment glyph identities, so it
-          // remains a complete key even when a row contains continuations.
-          // Reuse the immutable lower-bound geometry for those rows as well.
-          const key = `${horizontalKey}:${options.width}:${margin}:${x}:${width}:${descriptionsProof}:${nativeRowIdentity(members)}`
-          if (key !== undefined) {
-            const cached = widthCache.fixedRowBounds.get(key)
-            if (cached) {
-              if (!placed) intervals.set(interval, cached)
-              if (timings) timings.fixedRowBoundCacheHits = (timings.fixedRowBoundCacheHits ?? 0) + 1
-              return saved = cached
-            }
-          }
-          if (members.some(measure => measure.columns.some(column => column.glyphs.some(glyph => glyph.lyrics.size)))) {
-            const floor = fixedCoreLowerBound(first, end)
-            saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width }, templates, true, floor)
-          } else saved = nativeRowCoreLowerBound(members, measurer, { ...options, x, width, tupletsByFirst, pageWidth: descriptionsProof ? options.width : undefined, margin }, templates, true)
-          if (!placed) intervals.set(interval, saved)
-          if (key !== undefined) widthCache.fixedRowBounds.set(key, saved)
-          return saved
-        }
-      })
-      const sources = [...header.blocks, ...blocks]
-      const context = {
-        immutableBlocks: true, pageHeight: Math.floor(options.width * A4_CONTENT_ASPECT_RATIO), margin,
-        gap: options.coreGap ?? scoreVerticalSpacing().minimum,
-        vertical: options.coreGap === undefined ? scoreVerticalSpacing() : scoreFixedVerticalSpacing(options.coreGap), headerGap: nativeHeaderGap(), pageCeiling,
-      }
-      const coarse = scoreCorePageLowerBound(sources, context)
-      if (!directional || pageCeiling !== undefined && coarse > pageCeiling) return remember(coarse)
-      if (timings) timings.directionalPageBoundChecks = (timings.directionalPageBoundChecks ?? 0) + 1
-      const strengthened = scoreCorePageLowerBound(sources, {...context, directional:true})
-      if (timings && pageCeiling !== undefined && strengthened > pageCeiling)
-        timings.directionalPageBoundPrunes = (timings.directionalPageBoundPrunes ?? 0) + 1
-      return remember(strengthened)
+        fixedPageFloors.set(pageCeiling, pages)
+      } else if (timings) timings.fixedPlanPageBoundCacheHits = (timings.fixedPlanPageBoundCacheHits ?? 0) + 1
+      if (maximumCost === undefined) return pages
+      if (pageCeiling !== undefined && pages > pageCeiling) return Infinity
+      if (pages === 2 && pageCeiling === 2 && !scoreTwoPageTurnCanWin(getSources(), { ...pageProofContext, directional }, ends.length, i => {
+        const first = plannedFragments[ends[i - 1] ?? 0]!
+        return first.continuation ? first.pageTurn?.inside : first.pageTurn?.before
+      }, horizontalCost, maximumCost, maxLyricLayers)) return Infinity
+      const possible = scorePageFloorCanWin(pages, pageCeiling ?? ends.length + 1, horizontalCost, maximumCost)
+      if (!possible && timings) timings.fixedPlanCostBoundPrunes = (timings.fixedPlanCostBoundPrunes ?? 0) + 1
+      return possible ? pages : Infinity
     }
   }
   let attempted = false

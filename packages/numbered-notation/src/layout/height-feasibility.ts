@@ -26,6 +26,13 @@ type CorePageGeometry = {
   music: boolean; scale: number; coordinateSpace?: 'unpositioned-core'
   topInk?: Ink; bottomInk?: Ink
 }
+type BlockSource = ScorePageBlock | (() => ScorePageBlock)
+type CorePageOptions = {
+  pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
+  immutableBlocks?: boolean; directional?: boolean; pageCeiling?: number
+  /** Independent proofs aligned to the same row origins after baseline normalization; never cross their ink channels. */
+  additionalBounds?: readonly BlockSource[]
+}
 const blockGeometry = new WeakMap<ScorePageBlock, { simple?: CorePageGeometry; directional?: CorePageGeometry }>()
 // A row appears in many overlapping spans and at several gaps. Its immutable
 // geometry is independent of those probes and of the other proof channel.
@@ -64,24 +71,56 @@ function corePageGeometry(block: ScorePageBlock, directional?: boolean, immutabl
  * strengthen the ordinary core/edge floor without requiring exact placement.
  * Every actual page is feasible here; longest fitting prefixes cannot need
  * more pages than the exact plan. */
-export function scoreCorePageLowerBound(sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: {
-  pageHeight: number; margin: number; gap: number; vertical?: ScoreVerticalSpacing; headerGap: number
-  immutableBlocks?: boolean; directional?: boolean; pageCeiling?: number
-  /** Independent proofs aligned to the same row origins after baseline normalization; never cross their ink channels. */
-  additionalBounds?: readonly (ScorePageBlock | (() => ScorePageBlock))[]
-}): number {
+export function scoreCorePageLowerBound(sources: readonly BlockSource[], options: CorePageOptions): number {
   return scoreCorePageLowerBoundRange(sources, options, 0, sources.length)
 }
 
+type CorePageState = { page: number; baseline: number; previousBottom: number; previous: CorePageGeometry | undefined }
+
+/** Consecutive partitions can reuse the placement of their common prefix.
+ * Its optimistic page breaks depend only on immutable rows and page settings. */
+export function prepareScoreCorePageLowerBound(headers: readonly ScorePageBlock[], options: Omit<CorePageOptions, 'pageCeiling' | 'additionalBounds'>,
+  rowAt: (start: number, end: number) => ScorePageBlock) {
+  const states: CorePageState[] = []
+  const previousEnds: number[] = []
+  let valid = 0, validHeaders = 0
+  return (ends: readonly number[], pageCeiling?: number) => {
+    let common = 0
+    while (common < valid && common < ends.length && ends[common] === previousEnds[common]) common++
+    const start = validHeaders + common
+    const prior = states[start - 1]
+    if (prior && pageCeiling !== undefined && prior.page > pageCeiling) return pageCeiling + 1
+    valid = common
+    return scanCorePages(index => {
+      if (index < headers.length) return headers[index]!
+      const row = index - headers.length
+      return rowAt(ends[row - 1] ?? 0, ends[row]!)
+    }, options, prior ? start : 0, headers.length + ends.length, pageCeiling, prior, (index, page, baseline, previousBottom, previous) => {
+      const saved = states[index]
+      if (saved) { saved.page = page; saved.baseline = baseline; saved.previousBottom = previousBottom; saved.previous = previous }
+      else states[index] = { page, baseline, previousBottom, previous }
+      if (index < headers.length) validHeaders = index + 1
+      else {
+        previousEnds[valid] = ends[valid]!
+        valid++
+      }
+    })
+  }
+}
+
 function scoreCorePageLowerBoundRange(
-  sources: readonly (ScorePageBlock | (() => ScorePageBlock))[], options: Parameters<typeof scoreCorePageLowerBound>[1],
-  start: number, end: number,
+  sources: readonly BlockSource[], options: CorePageOptions, start: number, end: number,
 ): number {
+  return scanCorePages(index => sources[index]!, options, start, end, options.pageCeiling)
+}
+
+function scanCorePages(at: (index: number) => BlockSource, options: CorePageOptions, start: number, end: number, pageCeiling?: number,
+  prior?: CorePageState, save?: (index: number, page: number, baseline: number, previousBottom: number, previous: CorePageGeometry) => void): number {
   const {pageHeight,margin,gap,headerGap}=options
-  let page=1,baseline=0,previousBottom=0,previous: CorePageGeometry | undefined
+  let {page=1, baseline=0, previousBottom=0, previous} = prior ?? {}
   let previousAdditional: CorePageGeometry | undefined
   for(let index=start;index<end;index++) {
-    const source=sources[index]!
+    const source=at(index)
     const block=typeof source==='function' ? source() : source
     const geometry = corePageGeometry(block, options.directional, options.immutableBlocks)
     let { top, bottom } = geometry
@@ -106,12 +145,13 @@ function scoreCorePageLowerBoundRange(
       next=Math.max(next,Math.max(first,baseline+scorePageDistance(pair,localGap,-Infinity))+(block.gapBefore ?? 0))
     }
     if(previous && next+bottom>pageHeight-margin+1e-6){page++;baseline=first}else baseline=next
-    if(options.pageCeiling!==undefined && page>options.pageCeiling)return page
+    if(pageCeiling!==undefined && page>pageCeiling)return page
     previous=geometry
     previousBottom=block.core ? block.core.bottom - geometry.axis : bottom
     previousAdditional=additional
+    save?.(index, page, baseline, previousBottom, previous)
   }
-  return end > start ? page : 0
+  return end > start || prior ? page : 0
 }
 
 /** A full-width core rule meets any contained musical primitive, even before

@@ -1,5 +1,5 @@
 import { twoPageVisualCanWin, visualPageBound } from './visual-bound.js'
-import { chooseScorePageTurns, fitScorePageGap } from './turn-pagination.js'
+import { chooseScorePageTurns, fitScorePageGap, fitTwoScorePages } from './turn-pagination.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
 import { scoreBottomWhitespace, scorePageCost } from './quality.js'
 import { scorePageGeometry, visualPieces } from './page-geometry.js'
@@ -280,11 +280,6 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
           return result
         })
       }
-      let low = vertical.minimum, high = vertical.maximum
-      if (arrange(high, pages, false)) low = high
-      else low = fitScorePageGap(vertical, high, minimumResidual, residual,
-        gap => arrange(gap, pages, false) ? Math.min(0, residual) : residual > 0 ? residual : Infinity,
-        Boolean(policy.immutableBlocks && sources.length >= 8))
       // All non-final spans starting at the header share the same placement
       // prefix at a given gap. Retain just the resulting baselines and bottoms
       // while testing different turns. Static placement records are shared
@@ -324,7 +319,20 @@ export function prepareScorePagination(sources: readonly (ScorePageBlock | (() =
         }
         return cost
       }
-      const plan = pages > 1 ? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,
+      // An independently fitted cut already has the maximum shared gap on
+      // the original binary grid. A greedy fit across the whole score cannot
+      // further restrict a gap at which both of the cut's spans fit.
+      const fastPlan = pages === 2 && policy.immutableBlocks && headerGapRatio === 2 / 3
+        ? fitTwoScorePages(blocks, minimum, vertical.maximum, vertical, pageHeight, margin, spanBottom, visualSpanCost) : undefined
+      let low = fastPlan?.gap ?? vertical.minimum
+      if (!fastPlan) {
+        const high = vertical.maximum
+        if (arrange(high, pages, false)) low = high
+        else low = fitScorePageGap(vertical, high, minimumResidual, residual,
+          gap => arrange(gap, pages, false) ? Math.min(0, residual) : residual > 0 ? residual : Infinity,
+          Boolean(policy.immutableBlocks && sources.length >= 8))
+      }
+      const plan = pages > 1 ? fastPlan ?? chooseScorePageTurns(blocks, minimum, low, vertical, pageHeight, margin,
         spanBottom, policy.immutableBlocks, visualSpanCost) : undefined
       if (plan) low = plan.gap
       const fitted = plan ? arrange(low, pages, true, plan.starts)! : low === vertical.minimum ? minimum : arrange(low)!
