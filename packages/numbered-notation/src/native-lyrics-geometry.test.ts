@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { layoutNativeScore } from './native-layout.js'
-import { cacheNativeLyricHeights, nativeLyricInk, nativeLyricSvg, nativeLyricPieces } from './native-lyrics.js'
+import { cacheNativeLyricHeights, nativeLyricInk, nativeLyricSvg, nativeLyricPieces, prepareNativeLyricText } from './native-lyrics.js'
 import { DefaultTextMeasurer } from './native-measure.js'
 import { nativeSvgInk, nativeSvgPieces } from './native-ink.js'
 import { NativeSymbols, line } from './native-symbols.js'
@@ -27,10 +27,12 @@ it('reserves the space between separated syllables on the same visual row', () =
 it('reuses lyric preparation while preserving exact coordinate rounding', () => {
   const cached=new DefaultTextMeasurer(),fresh=new DefaultTextMeasurer()
   cacheNativeLyricHeights(cached,new WeakMap())
-  for(const data of [{texts:['“gyp！”'],passes:undefined,underlined:true,annotation:'1.2.'},{texts:['春'],passes:undefined},{texts:[''],passes:undefined,annotation:'3.'}]) {
+  for(const data of [{texts:['“gyp！”'],passes:undefined,underlined:true,annotation:'1.2.'},{texts:['春'],passes:undefined},{texts:[''],passes:undefined,annotation:'3.'},{texts:[''],passes:undefined},{texts:['\u200B'],passes:undefined}]) {
     for(let i=0;i<100;i++) {
       const x=528*i/99+.00005,baseline=17.621*i/99-.00005
       expect(nativeLyricPieces(data,x,baseline,cached)).toEqual(nativeLyricPieces(data,x,baseline,fresh))
+      const text = prepareNativeLyricText(data, baseline, cached)
+      for (const anchor of [x, -x]) expect(text?.(anchor)).toEqual(nativeLyricPieces(data, anchor, baseline, fresh)[0])
     }
   }
 })

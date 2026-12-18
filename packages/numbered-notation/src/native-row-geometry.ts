@@ -2,7 +2,7 @@ import { ScoreLyricCoverage, visibleScoreLyric } from './layout/lyric-coverage.j
 import { nativeRowDirectionalProof, type NativeCoreStencil } from './native-row-proof.js'
 import { isNativeMeasureNumber } from './native-system-labels.js'
 import { cloneNativeProjection, type NativeMeasure } from './native-model.js'
-import { placeNativeLyrics, nativeLyricPieces } from './native-lyrics.js'
+import { placeNativeLyrics, nativeLyricPieces, prepareNativeLyricText } from './native-lyrics.js'
 import { cacheNativeHorizontal, nativeCoreHorizontalCoordinates, nativeCoreHorizontalIsAffine, nativeHorizontalSpacing, placeNativeCoreHorizontal, type NativeHorizontalTemplates } from './native-horizontal.js'
 import type { NativeSystem, NativeRelation } from './native-layout-model.js'
 import type { LyricRowData } from './lyrics.js'
@@ -77,6 +77,8 @@ function coreStencil(measures: NativeMeasure[], templates?: NativeHorizontalTemp
 
 type LyricBaselines = Map<string, {data: LyricRowData; baseline: number}[]>
 const lyricProofBaselines = new WeakMap<ScorePageBlock, LyricBaselines>()
+type LyricProofColumn = {highest?: NativeInk; lyrics: NonNullable<ReturnType<typeof prepareNativeLyricText>>[]}
+const lyricProofColumns = new WeakMap<LyricBaselines, WeakMap<CoreStencil, LyricProofColumn[]>>()
 
 /** Both sides are real painted primitives at this row's exact coordinates.
  * Lyric baselines depend on the immutable music bottom and visual verse tiers;
@@ -85,20 +87,39 @@ const lyricProofBaselines = new WeakMap<ScorePageBlock, LyricBaselines>()
  * Inset by 1e-7 to absorb horizontal addition and lane normalization roundoff. */
 function lyricCoreProof(measures: NativeMeasure[], stencil: CoreStencil, xs: number[], origin: number,
   baselines: LyricBaselines, edge: {top: number; bottom: number}, measurer: TextMeasurer) {
-  const topInk: NativeInk[] = [], bottomInk: NativeInk[] = [], epsilon = 1e-7
-  for (const [index, column] of stencil.columns.entries()) {
-    const x = origin + xs[index]!
-    let highest: NativeInk | undefined
-    for (const glyph of measures[column.measure]!.columns[column.column]!.glyphs) {
-      if (glyph.lane !== stencil.lane) continue
-      for (const piece of glyph.musicInk ?? []) if (piece.right - piece.left > 2 * epsilon && piece.bottom - piece.top > 2 * epsilon
-        && (!highest || piece.top < highest.top)) highest = piece
-      for (const entry of baselines.get(glyph.id) ?? []) {
-        const piece = nativeLyricPieces(entry.data, x, entry.baseline, measurer)[0]
-        if (piece && piece.right - piece.left > 2 * epsilon && piece.bottom - piece.top > 2 * epsilon)
-          bottomInk.push({left: piece.left + epsilon, right: piece.right - epsilon, top: piece.bottom - epsilon, bottom: piece.bottom - epsilon})
+  const epsilon = 1e-7
+  let prepared = lyricProofColumns.get(baselines)
+  if (!prepared) {
+    prepared = new WeakMap()
+    lyricProofColumns.set(baselines, prepared)
+  }
+  let columns = prepared.get(stencil)
+  if (!columns) {
+    columns = stencil.columns.map(column => {
+      let highest: NativeInk | undefined
+      const lyrics: LyricProofColumn['lyrics'] = []
+      for (const glyph of measures[column.measure]!.columns[column.column]!.glyphs) {
+        if (glyph.lane !== stencil.lane) continue
+        for (const piece of glyph.musicInk ?? []) if (piece.right - piece.left > 2 * epsilon && piece.bottom - piece.top > 2 * epsilon
+          && (!highest || piece.top < highest.top)) highest = piece
+        for (const entry of baselines.get(glyph.id) ?? []) {
+          const text = prepareNativeLyricText(entry.data, entry.baseline, measurer)
+          if (text) lyrics.push(text)
+        }
       }
+      return { highest, lyrics }
+    })
+    prepared.set(stencil, columns)
+  }
+  const topInk: NativeInk[] = [], bottomInk: NativeInk[] = []
+  for (const [index, column] of columns.entries()) {
+    const x = origin + xs[index]!
+    for (const text of column.lyrics) {
+      const piece = text(x)
+      if (piece.right - piece.left > 2 * epsilon && piece.bottom - piece.top > 2 * epsilon)
+        bottomInk.push({left: piece.left + epsilon, right: piece.right - epsilon, top: piece.bottom - epsilon, bottom: piece.bottom - epsilon})
     }
+    const highest = column.highest
     if (highest) topInk.push({left: highest.left + x + epsilon, right: highest.right + x - epsilon,
       top: highest.top + epsilon, bottom: highest.top + epsilon})
   }

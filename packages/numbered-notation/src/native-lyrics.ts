@@ -14,7 +14,8 @@ type LyricPieceCache={data:LyricRowData;x:number;baseline:number;next?:number;me
 const placedPieces=new WeakMap<NativeGlyph,Map<number,LyricPieceCache>>()
 export type NativeLyricHeightCache=WeakMap<LyricRowData,{top:number;bottom:number}>
 const heightContexts=new WeakMap<TextMeasurer,NativeLyricHeightCache>()
-type LyricPreparation={placement?:{text:string;visible:boolean;half:number;center:number;prefixWidth:number};metrics?:TextMetrics;annotation?:TextMetrics;underline?:TextMetrics}
+type LyricPlacement = {text:string;visible:boolean;half:number;center:number;prefixWidth:number}
+type LyricPreparation={placement?:LyricPlacement;metrics?:TextMetrics;annotation?:TextMetrics;underline?:TextMetrics}
 const lyricPreparations=new WeakMap<NativeLyricHeightCache,WeakMap<LyricRowData,LyricPreparation>>()
 function lyricPreparation(data:LyricRowData,measurer:TextMeasurer):LyricPreparation|undefined {
   const context=heightContexts.get(measurer)
@@ -57,9 +58,9 @@ function lyricParts(text: string) {
   return { prefix: text.slice(0, start), body: text.slice(start, end) }
 }
 
-function lyricPlacement(data: LyricRowData, x: number, measurer: TextMeasurer) {
+function lyricPlacementData(data: LyricRowData, measurer: TextMeasurer): LyricPlacement {
   const prepared=lyricPreparation(data,measurer)
-  if(prepared?.placement){const {text,visible,half,center,prefixWidth}=prepared.placement;return {text,visible,left:x-half-center-prefixWidth}}
+  if(prepared?.placement)return prepared.placement
   const text = data.texts.join(''), size = nativeStyle.lyric
   const visible = Boolean(text.replaceAll('\u200B', '').trim())
   const { prefix, body } = lyricParts(text)
@@ -67,9 +68,37 @@ function lyricPlacement(data: LyricRowData, x: number, measurer: TextMeasurer) {
   const prefixMetrics = prefix ? measurer.measureText(prefix, { fontSize: size, fontFamily: SCORE_TEXT_FONT }) : undefined
   // Keep the original arithmetic order when adding the variable note anchor.
   const half=(bodyMetrics.advance ?? bodyMetrics.w)/2,center=bodyMetrics.centerOffset ?? 0,prefixWidth=prefixMetrics ? prefixMetrics.advance ?? prefixMetrics.w : 0
-  const left = x - half - center - prefixWidth
-  if(prepared)prepared.placement={text,visible,half,center,prefixWidth}
-  return { text, visible, left }
+  const placement = {text,visible,half,center,prefixWidth}
+  if(prepared)prepared.placement=placement
+  return placement
+}
+
+function lyricPlacement(data: LyricRowData, x: number, measurer: TextMeasurer) {
+  const { text, visible, half, center, prefixWidth } = lyricPlacementData(data, measurer)
+  return { text, visible, left: x - half - center - prefixWidth }
+}
+
+function lyricTextInk(metrics: TextMetrics, at: number, baseline: number, end = false): NativeInk {
+  const origin = n(at) - (end ? metrics.advance ?? metrics.w : 0)
+  return { left: origin + (metrics.inkLeft ?? 0), right: origin + (metrics.inkRight ?? metrics.w),
+    top: n(baseline) - metrics.baseline, bottom: n(baseline) - metrics.baseline + (metrics.inkBottom ?? metrics.h) }
+}
+
+/** Prepare the first painted text primitive for repeated horizontal queries.
+ * Keep the painter's anchor arithmetic and coordinate rounding in each query. */
+export function prepareNativeLyricText(data: LyricRowData, baseline: number, measurer: TextMeasurer) {
+  if (!data.texts.some(text => text.replaceAll('\u200B', '').trim()) && !data.annotation) return undefined
+  const { text, visible, half, center, prefixWidth } = lyricPlacementData(data, measurer)
+  const prepared = lyricPreparation(data, measurer)
+  const key = visible ? 'metrics' : 'annotation'
+  const metrics = prepared?.[key] ?? measurer.measureText(visible ? text : data.annotation!, {
+    fontSize: n(nativeStyle.lyric), fontFamily: SCORE_TEXT_FONT, fontWeight: SCORE_TEXT_WEIGHT, fontStyle: 'normal',
+  })
+  if (prepared) prepared[key] = metrics
+  return (x: number) => {
+    const left = x - half - center - prefixWidth
+    return lyricTextInk(metrics, visible ? left : left - lyricSpacing.fontSize / 8, baseline, !visible)
+  }
 }
 
 function lyricFragment(data: LyricRowData, x: number, baseline: number, measurer: TextMeasurer, meta: Record<string, string | number | undefined> = {}, nextLeft?: number) {
@@ -104,9 +133,7 @@ export function nativeLyricPieces(data: LyricRowData, x: number, baseline: numbe
     const key=end ? 'annotation' : 'metrics'
     const metrics = prepared?.[key] ?? measurer.measureText(value, { fontSize: n(size), fontFamily: SCORE_TEXT_FONT, fontWeight: SCORE_TEXT_WEIGHT, fontStyle: 'normal' })
     if(prepared)prepared[key]=metrics
-    const origin = n(at) - (end ? metrics.advance ?? metrics.w : 0)
-    return { left: origin + (metrics.inkLeft ?? 0), right: origin + (metrics.inkRight ?? metrics.w),
-      top: n(baseline) - metrics.baseline, bottom: n(baseline) - metrics.baseline + (metrics.inkBottom ?? metrics.h) }
+    return lyricTextInk(metrics, at, baseline, end)
   }
   const pieces: NativeInk[] = []
   if (visible) {
