@@ -1,6 +1,6 @@
 import type { ScoreDocument } from '@m3n/notation'
 import type { NativeRenderOptions } from './native-layout-model.js'
-import type { ScoreWidthCandidatePolicy, WidthMeasurement, WidthTimings, PreparedWidthCandidate } from './layout/index.js'
+import type { ScoreWidthCandidatePolicy, WidthMeasurement, WidthTimings } from './layout/index.js'
 export type NumberedWidthOptions = {
   onPrepared?: (prepared: PreparedNumberedNotationScore) => void
   auditLayout?: boolean; candidatePolicy?: ScoreWidthCandidatePolicy; detailedTimings?: boolean
@@ -22,34 +22,16 @@ import { inspectScorePages } from '@m3n/numbered-notation/audit'
 export function measureNumberedWidth(documentScore: ScoreDocument,width: number,options: NumberedWidthOptions={}): NumberedMeasurement {
   return withScoreWidthCandidatePolicy(options.candidatePolicy,()=>measureNumberedWidthScoped(documentScore,width,options))
 }
-/** Exact horizontal preflight; completion reuses the prepared plans. */
-export function prepareNumberedWidth(documentScore: ScoreDocument, width: number, options: NumberedWidthOptions = {}): PreparedWidthCandidate & { timings?: Record<string, number> } {
-  const settings = { ...options.settings, width, pageMargin: options.settings?.pageMargin ?? 0 }
-  const timings: Record<string, number> | undefined = options.detailedTimings ? {} : undefined
-  const deferred = withScoreWidthCandidatePolicy(options.candidatePolicy, () => PreparedNumberedNotationScore.prepareMeasurement(documentScore, settings, timings))
-  return {
-    timings,
-    pilotOccupancy: deferred.pilotOccupancy,
-    rowCount: deferred.rowCount,
-    horizontalLowerBound: deferred.horizontalLowerBound,
-    lowerBound: () => withScoreWidthCandidatePolicy(options.candidatePolicy, deferred.lowerBound),
-    dispose: deferred.dispose,
-    complete: candidatePolicy => withScoreWidthCandidatePolicy(candidatePolicy, () => {
-      const preparedCandidate = deferred.complete()
-      return measureNumberedWidthScoped(documentScore, width, { ...options, preparedCandidate }).candidate
-    }),
-  }
-}
-function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number, { settings = {}, host, afterMount, onPrepared, paged = true, signal, auditLayout = false, detailedTimings = auditLayout, preparedCandidate }: NumberedWidthOptions & { preparedCandidate?: PreparedNumberedNotationScore } = {}): NumberedMeasurement {
+function measureNumberedWidthScoped(documentScore: ScoreDocument, width: number, { settings = {}, host, afterMount, onPrepared, paged = true, signal, auditLayout = false, detailedTimings = auditLayout }: NumberedWidthOptions = {}): NumberedMeasurement {
   signal?.throwIfAborted()
   const started = performance.now(), timings: Record<string, number> = {}
   let prepared
   try {
     const options = { ...settings, width, pageMargin: settings.pageMargin ?? 0 }
     const layoutTimings = detailedTimings ? timings : undefined
-    prepared = preparedCandidate ?? (auditLayout
+    prepared = auditLayout
       ? new PreparedNumberedNotationScore(documentScore, options, layoutTimings)
-      : PreparedNumberedNotationScore.measure(documentScore, options, layoutTimings))
+      : PreparedNumberedNotationScore.measure(documentScore, options, layoutTimings)
   }
   catch (error) {
     if (error instanceof WidthSearchPruned) {

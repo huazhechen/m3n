@@ -3,7 +3,7 @@ import { analyzeM3N } from '@m3n/notation'
 import { NumberedLayoutTask, NumberedTextMeasurementCache } from '@m3n/numbered-notation'
 import { selectBestWidth, exactScoreWidthPolicy, describeScoreWidthSearch } from '@m3n/numbered-notation/layout'
 import { readingAuditPolicy } from './lib/reading-audit-policy.mjs'
-import { measureNumberedWidth, prepareNumberedWidth } from '@m3n/numbered-notation/width-measurement'
+import { measureNumberedWidth } from '@m3n/numbered-notation/width-measurement'
 
 const textMeasurementCache = new NumberedTextMeasurementCache()
 
@@ -37,11 +37,7 @@ export async function search(source, auditLayout = false, prune = !auditLayout, 
       if (globalThis.__m3nTraceWidths) console.log('width-done ' + JSON.stringify({width,pages:measured.candidate.pageCount,rows:measured.candidate.rows,ms:measured.candidate.timings.totalMs}))
       return measured.candidate
     } catch (error) { accumulate(error.timings); throw error }
-  }, { ...reading, prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: (width, candidatePolicy) => {
-      const prepared = prepareNumberedWidth(score, width, { settings, candidatePolicy, detailedTimings })
-      return { ...prepared, dispose: () => { try { prepared.dispose() } finally { accumulate(prepared.timings) } } }
-    } })
+  }, { ...reading, prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy })
   const searchMs = performance.now() - searchStarted
   const best = (auditLayout ? measureNumberedWidth(score, result.best.width, { settings, auditLayout: true, candidatePolicy: reading }).candidate : result.best)
   return { diagnostics: describeScoreWidthSearch(result, reading?.pageCostWeight), minimumSpacing: best.minimumSpacing, bottomWhitespaceCost: best.bottomWhitespaceCost, voltaSplitCost: best.voltaSplitCost, timings, searchStats: result.searchStats, textMeasureCalls: detailedTimings ? timings.textMeasureCalls ?? 0 : undefined,

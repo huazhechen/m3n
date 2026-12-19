@@ -10,35 +10,18 @@ describe.each([false, true])('reader width grid, compact=%s', compact => {
   const winner = widthRange.maximum - widthRange.step
   const measure = (width: number): WidthMeasurement => ({ width, rows: 4, pageCount: 1, totalCost: width === winner ? 50 : 100, outside: [], overlaps: [] })
 
-  it.each([undefined, 8, 16, 64])('covers the selected grid with prepared row count %s', async rowCount => {
-    const measured: number[] = [], prepared: number[] = [], disposed: number[] = []
+  it('covers the selected grid once', async () => {
+    const measured: number[] = []
     const run = (width: number) => { measured.push(width); return measure(width) }
     const result = await selectBestWidth(run, {
       widthRange, prune: true, candidatePolicy: exactScoreWidthPolicy,
-      prepareCandidate: rowCount === undefined ? undefined : width => {
-        prepared.push(width)
-        return { rowCount, lowerBound: () => 0, complete: () => run(width), dispose: () => { disposed.push(width) } }
-      },
     })
     expect(result.best.width).toBe(winner)
     expect(measured.toSorted((a, b) => a - b)).toEqual(widths)
     expect(new Set(measured).size).toBe(widths.length)
-    expect(disposed.toSorted((a, b) => a - b)).toEqual(prepared.toSorted((a, b) => a - b))
     expect(result.searchStats.widthRange).toEqual(widthRange)
   })
 
-  it('retains the exact candidate when optional preparation fails', async () => {
-    const visited: number[] = []
-    const result = await selectBestWidth(width => { visited.push(width); return measure(width) }, {
-      widthRange, prune: true, candidatePolicy: exactScoreWidthPolicy,
-      prepareCandidate: width => {
-        if (width === winner) throw new Error('Unavailable preflight')
-        return { rowCount: 64, lowerBound: () => 0, complete: () => measure(width) }
-      },
-    })
-    expect(result.best.width).toBe(winner)
-    expect(visited).toEqual([winner])
-  })
 })
 
 it.each([
@@ -55,8 +38,8 @@ it.each([
 })
 
 // The narrower two-page choice wins at weight 1; the single page wins at 2.
-// Exercise eager, pilot and prepared search, including overlapping async tasks.
-it.each([undefined, 8, 16, 64])('keeps weighted bounds and ranking consistent with exhaustive search, rows=%s', async rowCount => {
+// Overlapping async searches each retain their own scoring policy.
+it('keeps weighted bounds and ranking consistent with exhaustive search', async () => {
   const run = async (pageCostWeight: number, prune: boolean) => {
     const measure = async (width: number, policy?: Parameters<typeof withScoreWidthCandidatePolicy>[0]): Promise<WidthMeasurement> => {
       await Promise.resolve()
@@ -68,10 +51,6 @@ it.each([undefined, 8, 16, 64])('keeps weighted bounds and ranking consistent wi
     }
     return selectBestWidth(measure, {
       pageCostWeight, prune, widthRange: { minimum: 540, maximum: 640, step: 10 }, candidatePolicy: exactScoreWidthPolicy,
-      prepareCandidate: rowCount === undefined ? undefined : (_width, policy) => {
-        expect(policy?.pageCostWeight ?? 1).toBe(pageCostWeight)
-        return { rowCount, lowerBound: () => 0, complete: completionPolicy => measure(_width, completionPolicy) }
-      },
     })
   }
   await Promise.all([1, 2].map(async weight => {
@@ -87,7 +66,7 @@ it.each([-1, NaN, Infinity])('rejects invalid page weights before measurement: %
     .rejects.toThrow('Invalid score page cost weight')
 })
 
-it.each([undefined, 8, 16, 64])('keeps shared font scoring, scoped comfort and pruning equal to exhaustive search, rows=%s', async rowCount => {
+it('keeps shared font scoring, scoped comfort and pruning equal to exhaustive search', async () => {
   await Promise.all([false, true].map(async compact => {
     const { widthRange, pageCostWeight, fontCostRange } = scoreReadingLayout(compact)
     const run = (prune: boolean) => selectBestWidth(async (width, policy) => {
@@ -97,16 +76,6 @@ it.each([undefined, 8, 16, 64])('keeps shared font scoring, scoped comfort and p
         return { width, rows: 8, pageCount: 1, outside: [], overlaps: [],
         totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) } })
     }, { widthRange, pageCostWeight, fontCostRange, prune, candidatePolicy: exactScoreWidthPolicy,
-      prepareCandidate: rowCount === undefined ? undefined : (width, policy) => ({ rowCount,
-        lowerBound: () => scoreNumberedFontCost(width, policy?.fontCostRange),
-        complete: async completionPolicy => {
-          await Promise.resolve()
-          return withScoreWidthCandidatePolicy(completionPolicy, () => {
-            expect(scoreHorizontalComfort().minimum).toBe(12)
-            return { width, rows: 8, pageCount: 1, outside: [], overlaps: [],
-            totalCost: scoreNumberedFontCost(width) + (width === 540 ? .2 : width === 600 ? 0 : 2) } })
-        },
-      }),
     })
     const exact = await run(false), pruned = await run(true)
     expect(pruned.best).toEqual(exact.best)
@@ -121,22 +90,6 @@ it.each([{ minimum: 540, maximum: 540 }, { minimum: 640, maximum: 540 }, { minim
       .rejects.toThrow('Invalid score font cost range')
   },
 )
-
-it.each([.5, 1.1, 1.5, 2, NaN])('uses pilot occupancy %s for order alone, preserving narrower ties', async load => {
-  const visited: number[] = []
-  const run = (width: number): WidthMeasurement => {
-    visited.push(width)
-    return { width, rows: 14, pageCount: 1, totalCost: 10, outside: [], overlaps: [] }
-  }
-  const result = await selectBestWidth(run, {
-    widthRange: { minimum: 540, maximum: 720, step: 10 }, prune: true, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: width => ({ rowCount: 14, pilotOccupancy: () => load, lowerBound: () => 0, complete: () => run(width) }),
-  })
-  expect(result.best.width).toBe(540)
-  expect(visited.toSorted((a, b) => a - b)).toEqual(Array.from({ length: 19 }, (_, i) => 540 + i * 10))
-  if (load === 1.5) expect(visited[0]).toBe(720)
-  if (load === .5 || Number.isNaN(load)) expect(visited[0]).toBe(540)
-})
 
 describe('complete paged reader', () => {
   const options = { ...scoreReadingLayout(true), prune: true, candidatePolicy: exactScoreWidthPolicy }

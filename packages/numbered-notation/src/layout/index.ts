@@ -39,4 +39,4 @@ export * from './scorebook-packing.mjs'
 
 export { describeScoreWidthSearch } from './width-diagnostics.js'
 export * from './lyric-coverage.js'
-export { solveScoreTrials, minimumScoreTrialBound } from './trial-search.js'
+export { solveScoreTrials } from './trial-search.js'

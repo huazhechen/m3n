@@ -1,13 +1,13 @@
 import type { ScoreDocument } from '@m3n/notation'
 import type { StaffMeasurementTask } from './staff-score.js'
 import type { prepareStaffLayout } from './staff-layout.js'
-import type { ScoreWidthCandidatePolicy, WidthMeasurement, PreparedWidthCandidate } from '@m3n/numbered-notation/layout'
+import type { ScoreWidthCandidatePolicy, WidthMeasurement } from '@m3n/numbered-notation/layout'
 type StaffRender = Awaited<ReturnType<typeof prepareStaffScore>>
 type StaffSettings = Omit<Parameters<typeof prepareStaffScore>[1], 'width'>
 type StaffLayout = Awaited<ReturnType<typeof prepareStaffLayout>>
 type StaffWidthOptions<Layout extends StaffLayout | StaffRender = StaffRender> = {
   auditLayout?: boolean; task?: StaffMeasurementTask; onPrepared?: (render: Layout) => void
-  candidatePolicy?: ScoreWidthCandidatePolicy; preparedRender?: Layout
+  candidatePolicy?: ScoreWidthCandidatePolicy
   prepareLayout?: (score: ScoreDocument, settings: StaffSettings, signal?: { throwIfAborted(): void }, task?: StaffMeasurementTask) => Promise<Layout>
 }
 import { withScoreWidthCandidatePolicy, scoreVerticalSpacing, WidthSearchPruned } from '@m3n/numbered-notation/layout'
@@ -18,16 +18,9 @@ import { auditStaffInkCollisions, auditStaffSystemCollisions, staffInkBounds } f
 
 /** Staff-specific geometry adapter; width enumeration, safety filtering and
  * ranking belong to the same policy used for numbered notation. */
-export async function prepareStaffWidth<Layout extends StaffLayout | StaffRender = StaffRender>(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: { throwIfAborted(): void }, { task, candidatePolicy, onPrepared, prepareLayout }: StaffWidthOptions<Layout> = {}): Promise<PreparedWidthCandidate> {
-  const preparedRender = await (prepareLayout ?? prepareStaffScore)(score, { ...settings, width }, signal, task) as Layout
-  const metadata = withScoreWidthCandidatePolicy(candidatePolicy, () => preparedRender.prepareMeasurement())
-  return { pilotOccupancy: metadata.pilotOccupancy, rowCount: metadata.rowCount, horizontalLowerBound: metadata.horizontalLowerBound, lowerBound: () => withScoreWidthCandidatePolicy(candidatePolicy, () => metadata.lowerBound),
-    complete: policy => measureStaffWidth(score, width, settings, signal, { task, candidatePolicy: policy, preparedRender, onPrepared }) }
-}
-
-export async function measureStaffWidth<Layout extends StaffLayout | StaffRender = StaffRender>(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: { throwIfAborted(): void }, { auditLayout = false, task, onPrepared, candidatePolicy, preparedRender, prepareLayout }: StaffWidthOptions<Layout> = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
+export async function measureStaffWidth<Layout extends StaffLayout | StaffRender = StaffRender>(score: ScoreDocument, width: number, settings: StaffSettings = {}, signal?: { throwIfAborted(): void }, { auditLayout = false, task, onPrepared, candidatePolicy, prepareLayout }: StaffWidthOptions<Layout> = {}): Promise<WidthMeasurement & { timings: Record<string, number> }> {
   const started = performance.now(), timings: Record<string, number> = {}
-  const render = preparedRender ?? await (prepareLayout ?? prepareStaffScore)(score, { ...settings, width }, signal, task) as Layout
+  const render = await (prepareLayout ?? prepareStaffScore)(score, { ...settings, width }, signal, task) as Layout
   onPrepared?.(render)
   let measured
   try {

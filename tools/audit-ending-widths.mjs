@@ -14,7 +14,7 @@ execFileSync('npm', ['run', 'build:packages'], { stdio: 'inherit' })
 const { parseM3NDocument } = await import('@m3n/notation')
 const { NumberedLayoutTask, NumberedTextMeasurementCache } = await import('@m3n/numbered-notation')
 const { selectBestWidth, exactScoreWidthPolicy } = await import('@m3n/numbered-notation/layout')
-const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
+const { measureNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
 const { prepareFontDesigns } = await import('../packages/numbered-notation/dist/font-design.js')
 const fontRoot = 'packages/numbered-notation/src/font-assets/'
 const fonts = JSON.parse(readFileSync(fontRoot + 'manifest.json', 'utf8')).fonts
@@ -44,8 +44,7 @@ for (const file of files) {
   if (before && old?.sourceHash !== sourceHash) throw new Error(`Comparison input changed: ${file}`)
   const settings = { layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
   const result = await selectBestWidth((width, candidatePolicy) => measureNumberedWidth(score, width, { settings, candidatePolicy }).candidate,
-    { prune: true, candidatePolicy: exactScoreWidthPolicy,
-      prepareCandidate: (width, candidatePolicy) => prepareNumberedWidth(score, width, { settings, candidatePolicy }) })
+    { prune: true, candidatePolicy: exactScoreWidthPolicy })
   const best = result.best
   const fixed = old ? measureNumberedWidth(score, old.width, { settings }).candidate : undefined
   entries.push({ file, title: score.title, sourceHash, width: best.width, pages: best.pageCount, rows: best.rows,

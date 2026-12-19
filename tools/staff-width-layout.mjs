@@ -2,7 +2,7 @@ import { readingAuditPolicy } from './lib/reading-audit-policy.mjs'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout-config'
 import { analyzeM3N } from '@m3n/notation'
 import { prepareStaffScore, prepareStaffMeasurementTask } from '@m3n/score-renderer/staff'
-import { measureStaffWidth, prepareStaffWidth } from '@m3n/score-renderer/staff-measurement'
+import { measureStaffWidth } from '@m3n/score-renderer/staff-measurement'
 import { selectBestWidth, exactScoreWidthPolicy, describeScoreWidthSearch } from '@m3n/numbered-notation/layout'
 
 function readScore(source) {
@@ -20,8 +20,7 @@ export async function search(source, { auditLayout = false, prune = !auditLayout
   const result = await selectBestWidth((width, candidatePolicy) => {
     if (globalThis.__m3nTraceWidths) console.log('width-start '+width)
     return measureStaffWidth(score, width, settings, undefined, { auditLayout, task, candidatePolicy })
-  }, { ...reading, prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy,
-    prepareCandidate: (width, candidatePolicy) => prepareStaffWidth(score, width, settings, undefined, { task, candidatePolicy }) })
+  }, { ...reading, prune: prune && !auditLayout, candidatePolicy: exactScoreWidthPolicy })
   const searchMs = performance.now() - started
   return { ...result, searchMs, diagnostics: describeScoreWidthSearch(result, reading?.pageCostWeight) }
 }

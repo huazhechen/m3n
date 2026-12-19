@@ -521,7 +521,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             },
             content,
           ),
-          { resolvedMusicGlyphs: settings.interactive === false },
         )
       }),
     })

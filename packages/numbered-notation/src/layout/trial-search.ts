@@ -85,14 +85,3 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     throw new WidthSearchPruned('Exact total-cost bound cannot improve the incumbent', timings)
   return winner
 }
-
-/** The optional global preflight needs a bound over deferred alternatives
- * too. Evaluate only their horizontal losses, without completing a layout. */
-export function minimumScoreTrialBound<P extends Plan>(plans: readonly P[], seedBound: number,
-  expand: (plan: P, maximum: () => number, offer: (candidate: P) => void) => void) {
-  let best = seedBound
-  const maximum = () => best
-  const offer = (candidate: P) => { best = Math.min(best, candidate.totalCost) }
-  for (const plan of plans) expand(plan, maximum, offer)
-  return best
-}

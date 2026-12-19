@@ -3,7 +3,7 @@ import { scoreLayoutConfig } from './score-layout-config.js'
 import { nativeLayoutQuality } from './native-quality.js'
 import { nativeSvgNumber } from './native-svg-number.js'
 import { A4_CONTENT_ASPECT_RATIO, validateScoreDocument, type ScoreDocument } from '@m3n/notation'
-import { layoutNativeScore, materializeNativeMeasurement, measureNativeLayout, prepareNativeMeasurement, nativeContinuousPagination, repaginateNativeLayout, type NativeRenderOptions } from './native-layout.js'
+import { layoutNativeScore, materializeNativeMeasurement, measureNativeLayout, nativeContinuousPagination, repaginateNativeLayout, type NativeRenderOptions } from './native-layout.js'
 import { renderNativePages } from './native-svg.js'
 import { fitSharedScorePage } from './layout/pagination.js'
 import { nativeHeaderGap } from './native-style.js'
@@ -69,21 +69,16 @@ export class PreparedNumberedNotationScore {
   }
   static fromPlan(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, plan: NumberedLayoutPlan) {
     if (options.width !== plan.width) throw new Error('排版计划的版宽不匹配。')
-    const prepared = new PreparedNumberedNotationScore(document, options, undefined, false, undefined, plan)
+    const prepared = new PreparedNumberedNotationScore(document, options, undefined, false, plan)
     void prepared.layout
     return prepared
-  }
-  static prepareMeasurement(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>) {
-    const prepared = prepareNativeMeasurement(document, { ...options, paged: true }, timings)
-    return { lowerBound: prepared.lowerBound, horizontalLowerBound: prepared.horizontalLowerBound, pilotOccupancy: prepared.pilotOccupancy, rowCount: prepared.rowCount, dispose: prepared.dispose,
-      complete: () => new PreparedNumberedNotationScore(document, options, timings, true, prepared.complete()) }
   }
   readonly pageCount: number
   readonly systemCount: number
   readonly quality: ReturnType<typeof numberedLayoutQuality>
   readonly width: number
   readonly minimumCoreGap: number
-  constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, measurementOnly = false, preparedMeasurement?: ReturnType<typeof measureNativeLayout>, selectedPlan?: NumberedLayoutPlan) {
+  constructor(document: ScoreDocument, options: Omit<NativeRenderOptions, 'paged' | 'coreGap'>, timings?: Record<string, number>, measurementOnly = false, selectedPlan?: NumberedLayoutPlan) {
     this.document = document; this.options = { ...options }
     if (selectedPlan) {
       this.selectedPlan = selectedPlan
@@ -92,7 +87,7 @@ export class PreparedNumberedNotationScore {
       return
     }
     if (measurementOnly) {
-      const result = this.measurement = preparedMeasurement ?? measureNativeLayout(document, { ...options, paged: true }, timings)
+      const result = this.measurement = measureNativeLayout(document, { ...options, paged: true }, timings)
       this.pageCount = result.pageCount; this.systemCount = result.systemCount; this.quality = result.quality; this.width = result.width
       this.minimumCoreGap = scoreVerticalSpacing().minimum
       return

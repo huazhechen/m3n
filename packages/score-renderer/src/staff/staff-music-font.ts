@@ -1,6 +1,6 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
 import glyphs from './staff-glyphs.json' with { type: 'json' }
-import { element, type Ink, type XmlNode, type XmlRenderOptions } from './layout-svg.js'
+import { element, type Ink, type XmlNode } from './layout-svg.js'
 
 export type StaffGlyph = keyof typeof glyphs
 export const staffGlyphCharacter = (name: StaffGlyph): string => glyphs[name].character
@@ -78,18 +78,14 @@ class MusicCharacter implements XmlNode {
     this.numericInk = []
     appendStaffGlyphInk(this.numericInk, name, size, x, y)
   }
-  renderNodes(options?: XmlRenderOptions): XmlNode[] {
-    if (options?.resolvedMusicGlyphs) return [element('g', this.attributes, [element('g', {
+  renderNodes(): XmlNode[] {
+    return [element('g', this.attributes, [element('g', {
       transform: `matrix(${this.size / scoreLayoutConfig.fonts.measurementSize} 0 0 ${this.size / scoreLayoutConfig.fonts.measurementSize} ${this.x} ${this.y})`,
       'font-family': scoreLayoutConfig.fonts.music, 'font-weight': String(scoreLayoutConfig.fonts.regularWeight), 'font-style': 'normal', 'aria-hidden': 'true',
       'data-m3n-glyph': this.name,
     }, [element('text', { x: '0', y: '0', 'font-size': String(scoreLayoutConfig.fonts.measurementSize),
       'font-family': scoreLayoutConfig.fonts.music, 'font-weight': String(scoreLayoutConfig.fonts.regularWeight), 'font-style': 'normal', 'text-anchor': 'start',
     }, [glyphs[this.name].character])])])]
-    return [element('g', this.attributes, [element('text', { x: '0', y: '0', 'font-size': String(scoreLayoutConfig.fonts.measurementSize),
-      transform: `matrix(${this.size / scoreLayoutConfig.fonts.measurementSize} 0 0 ${this.size / scoreLayoutConfig.fonts.measurementSize} ${this.x} ${this.y})`,
-      'font-family': scoreLayoutConfig.fonts.music, 'font-weight': String(scoreLayoutConfig.fonts.regularWeight), 'font-style': 'normal', 'aria-hidden': 'true',
-      'data-m3n-glyph': this.name }, [glyphs[this.name].character])])]
   }
 }
 

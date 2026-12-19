@@ -94,8 +94,8 @@ function contour(ink: readonly ScoreInk[], saved: CachedContours, top: boolean):
   const key = top ? 'top' : 'bottom'
   if (saved[key]) return saved[key]
   const result: Run[] = [], heap: ScoreInk[] = []
-  const value = (piece: ScoreInk) => top ? piece.top : piece.bottom
-  const higher = (a: ScoreInk, b: ScoreInk) => top ? value(a) < value(b) : value(a) > value(b)
+  const direction = top ? -1 : 1
+  const higher = (a: ScoreInk, b: ScoreInk) => direction * a[key] > direction * b[key]
   const push = (piece: ScoreInk) => {
     // A stronger piece that lasts at least as long hides this edge for
     // its entire lifetime. Replacing a dominated leader preserves heap order.
@@ -136,8 +136,16 @@ function contour(ink: readonly ScoreInk[], saved: CachedContours, top: boolean):
     }
     expire(x)
     if (!heap.length) continue
-    const right = Math.min(heap[0]!.right, at < ink.length ? ink[at]!.left : Infinity)
-    const y = value(heap[0]!), prior = result.at(-1)
+    const leader = heap[0]!
+    // A weaker interval ending under the leader cannot introduce an edge.
+    // Skip its start rather than visiting and then merging identical runs.
+    while (at < ink.length && ink[at]!.left < leader.right) {
+      const next = ink[at]!
+      if (next.right > next.left && (next.right > leader.right || higher(next, leader))) break
+      at++
+    }
+    const right = Math.min(leader.right, at < ink.length ? ink[at]!.left : Infinity)
+    const y = leader[key], prior = result[result.length - 1]
     if (prior && prior.right === x && prior.value === y) prior.right = right
     else result.push({ left: x, right, value: y })
     x = right

@@ -16,17 +16,14 @@ vi.mock('@m3n/score-renderer/staff', () => ({
 }))
 vi.mock('@m3n/numbered-notation/fonts', () => ({ prepareNumberedNotationFonts: prepareFonts }))
 vi.mock('@m3n/numbered-notation', () => ({ prepareNumberedNotationFonts: prepareFonts, NumberedNotationScore: { create: createScore }, PreparedNumberedNotationScore: class { constructor(...args: unknown[]) { return prepareNumbered(...args) } }, NumberedTextMeasurementCache: class {}, NumberedLayoutTask: class {} }))
-vi.mock('@m3n/numbered-notation/width-measurement', () => {
-  const adapter = {
+vi.mock('@m3n/numbered-notation/width-measurement', () => ({
   measureNumberedWidth: (document: ScoreDocument, width: number, { settings, onPrepared }: { settings: Record<string, unknown>; onPrepared?: (prepared: unknown) => void }) => {
     const quality = numberedQuality(document, { ...settings, width, paged: true, pageMargin: settings.pageMargin ?? 0 })
     const prepared = measuredNumbered(width)
     if (prepared) onPrepared?.(prepared)
     return { candidate: { width, ...quality, rows: 1, outside: [], overlaps: [] }, prepared }
   },
-  }
-  return { ...adapter, prepareNumberedWidth: (document: ScoreDocument, width: number, options: Parameters<typeof adapter.measureNumberedWidth>[2]) => ({ rowCount: 1, lowerBound: () => 0, complete: () => adapter.measureNumberedWidth(document, width, options).candidate }) }
-})
+}))
 
 vi.mock('./score-accessibility', () => ({ describeAccessibleScore: () => '' }))
 vi.mock('./score-reading-dom', () => ({ attachScoreReading: vi.fn(), preserveScoreReading: () => () => {} }))

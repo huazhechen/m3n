@@ -48,7 +48,7 @@ function mountStaffLayout(score: ScoreDocument, settings: StaffSettings, layout:
       host.innerHTML = scoreSvgFontFamilies(text, settings.systemCjk)
       const svg = host.querySelector('svg')!
       svg.setAttribute('preserveAspectRatio', 'xMinYMin meet')
-      resolveStaffText(svg, settings.measureNumbers, settings.interactive === false)
+      resolveStaffText(svg, settings.measureNumbers)
       svg.querySelectorAll('defs').forEach((node) => node.remove())
       svg.dataset.notation = 'staff'
       for (const event of svg.querySelectorAll<SVGGElement>('g.note[id], g.chord[id], g.tuplet[id], g.rest[id]')) {

@@ -215,6 +215,11 @@ export function arrangeStaffSystem(
   const lanes = Math.max(0, ...staffsByMeasure.map(staffs => staffs.length))
   const lyricRows = new Map<number, Ink[]>()
   let staffSpacing = 0
+  const laneInk: Ink[][] = []
+  const musicInLane = (lane: number) => laneInk[lane] ??= staffsByMeasure.flatMap(staffs => {
+    const staff = staffs[lane]
+    return staff ? geometry.withoutClasses(staff, ['verse']) : []
+  })
   for (let lane = 0; lane < lanes; lane++) {
     const staffs = staffsByMeasure.flatMap(staffs => staffs[lane] ?? [])
     const rows = new Map<number, XmlNode[]>()
@@ -227,14 +232,12 @@ export function arrangeStaffSystem(
         else rows.set(row, [verse])
       }
     if (lane + 1 < lanes) {
-      const music = staffs.flatMap(staff => geometry.withoutClasses(staff, ['verse']))
-      const next = staffsByMeasure.flatMap(staves => staves[lane + 1] ?? [])
-        .flatMap(staff => geometry.withoutClasses(staff, ['verse']))
-      for (const piece of music) for (const other of nearby(next, [piece], gap / 2))
+      const next = musicInLane(lane + 1)
+      for (const piece of musicInLane(lane)) for (const other of nearby(next, [piece], gap / 2))
         if (overlapsX(piece, other, gap / 2)) staffSpacing = Math.max(staffSpacing, piece.bottom + gap - other.top)
     }
     if (!rows.size) continue
-    const music = staffs.flatMap(staff => geometry.withoutClasses(staff, ['verse']))
+    const music = musicInLane(lane)
     // Reserve the rectangle between the first and last syllable of each
     // verse, including empty slots where a tuplet could otherwise intrude.
     const rowBounds = new Map<number, Ink>()
