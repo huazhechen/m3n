@@ -28,7 +28,7 @@ it.each([
     const lines = planStaffLines(document, width, false, measure, .8, createStaffMeasureMinimum(false, measure, preparation))
     const arrange = vi.spyOn(systemLayout, 'arrangeStaffSystem')
     try {
-      const rows = engraveStaffSystems(document, lines, width, measure, .8, false, 1, preparation, undefined, undefined, true, false)
+      const rows = engraveStaffSystems(document, lines, width, measure, .8, false, 1, preparation, undefined, undefined, true)
       expect(arrange).toHaveBeenCalledTimes(lines.length)
       expect(rows.every(row => !('data-m3n-beam-flips' in row.node.attributes))).toBe(true)
     } finally { arrange.mockRestore() }
@@ -63,19 +63,13 @@ it.each([
   '{2/4}\nN: 1ee ((3 2e 2e 2e)) | 1d ((5 2e 5 5)) |',
   '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d |\nL: 啊 啊 啊 啊 啊 啊',
   '{4/4}\nN: ((6# 7 6# 7)) ([123:2]) 4{ac(5 6)} 5 |\nL: 啊 啊 啊 啊 啊 啊 啊 啊',
-])('keeps numeric, deferred and painted geometry identical with fixed directions: %s', source => {
+])('keeps numeric and painted geometry identical with fixed directions: %s', source => {
   const { document, measure, preparation } = prepare(source)
   const lines = planStaffLines(document, 640, false, measure, .8, createStaffMeasureMinimum(false, measure, preparation))
-  const draw = (numeric: boolean, deferred = false) => engraveStaffSystems(document, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, numeric, deferred)
-  const painted = draw(false), numeric = draw(true), deferred = draw(true, true)
+  const draw = (numeric: boolean) => engraveStaffSystems(document, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, numeric)
+  const painted = draw(false), numeric = draw(true)
   for (let index = 0; index < lines.length; index++) {
-    const actual = numeric[index]!, pending = deferred[index]!, expected = painted[index]!
-    const before = { ...pending.ink }
-    expect(pending.pieces).toEqual([])
-    pending.materializeInk?.()
-    expect(pending.ink).toEqual(before)
-    expect(pending.pieces).toEqual(actual.pieces)
-    expect(pending.spacingPieces).toEqual(actual.spacingPieces)
+    const actual = numeric[index]!, expected = painted[index]!
     expect(new SvgGeometry(actual.node, measure).ink(actual.node)).toEqual(new SvgGeometry(expected.node, measure).ink(expected.node))
     expect(xml(actual.node)).toEqual(xml(expected.node))
   }

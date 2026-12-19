@@ -18,9 +18,9 @@ it('shares cross-row relation lookup across completed rows', () => {
   const location = new Map<string, number>()
   lines.forEach((line, row) => line.measures.forEach(member => member.measure.melody.forEach(event => location.set(event.id, row))))
   const lookup = vi.fn((id: string) => location.get(id))
-  const rows = engraveStaffSystems(doc, lines, 360, measure, .8, false, 1, preparation, undefined, lookup, true, false)
+  const rows = engraveStaffSystems(doc, lines, 360, measure, .8, false, 1, preparation, undefined, lookup, true)
   expect(lookup).toHaveBeenCalledTimes(2)
-  const expected = engraveStaffSystems(doc, lines, 360, measure, .8, false, 1, createStaffPreparation(doc), undefined, undefined, true, false)
+  const expected = engraveStaffSystems(doc, lines, 360, measure, .8, false, 1, createStaffPreparation(doc), undefined, undefined, true)
   expect(rows.map(row => xml(row.node))).toEqual(expected.map(row => xml(row.node)))
 })
 
@@ -34,7 +34,7 @@ it.each([[false, false], [false, true], [true, false], [true, true]])('bounds in
   for (const width of [528, 618, 720]) for (const spacing of [.8, 1.6, 2.4]) {
     const lines = planStaffLines(document, width, equal, measure, spacing, minimum)
     const bounds = lines.map(line => staffLyricPageBound(line, measure, spacing, equal, preparation)!)
-    const systems = engraveStaffSystems(document, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true, false)
+    const systems = engraveStaffSystems(document, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true)
     bounds.forEach((bound, index) => {
       const actual = systems[index]!, lower = bound.lowerBoundGeometry!
       expect(lower.top).toBeGreaterThanOrEqual(actual.ink.top - 1e-8)
@@ -61,7 +61,7 @@ it('keeps directional constraints within exact row ink across widths and spacing
   for (const width of [528, 618, 720]) for (const spacing of [.6, 1.2, 1.8]) {
     const lines = planStaffLines(doc, width, false, measure, spacing, minimum)
     const bounds = lines.map(line => staffLyricPageBound(line, measure, spacing, false, preparation)!)
-    const systems = engraveStaffSystems(doc, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true, false)
+    const systems = engraveStaffSystems(doc, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true)
     bounds.forEach((block, row) => {
       const exact = systems[row]!, lower = block.lowerBoundGeometry!
       expect(block.height, `height row ${row}`).toBeLessThanOrEqual(exact.ink.bottom - exact.ink.top + 1e-10)
@@ -88,7 +88,7 @@ it.each([
   for (const width of [180, 300, 600]) for (const spacing of [.6, 1.2, 1.8]) {
     const lines = planStaffLines(doc, width, false, measure, spacing, minimum)
     const lower = lines.map(line => staffLyricPageBound(line, measure, spacing, false, preparation)!)
-    const systems = engraveStaffSystems(doc, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true, false)
+    const systems = engraveStaffSystems(doc, lines, width, measure, spacing, false, 1, preparation, undefined, undefined, true)
     const actual = systems.map((row, index) => staffRowBlock(row, index, 24))
     for (const height of [250, 400, 800]) {
       const pages = paginateStaffBlocks(actual, height, 24, true, 24).heights.length
@@ -106,7 +106,7 @@ it.each([
   const preparation = createStaffPreparation(doc), minimum = createStaffMeasureMinimum(false, measure, preparation)
   const lines = planStaffLines(doc, 640, false, measure, .8, minimum)
   const bounds = lines.map(line => staffLyricPageBound(line, measure, .8, false, preparation)!)
-  const exact = engraveStaffSystems(doc, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, true, false)
+  const exact = engraveStaffSystems(doc, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, true)
   bounds.forEach((row, index) => {
     const actual = exact[index]!, lower = row.lowerBoundGeometry!
     expect(lower.top).toBeGreaterThanOrEqual(actual.ink.top - 1e-8)
@@ -124,11 +124,11 @@ it.each([
   const doc = projectStaffDocument(analyzeM3N(source).score), preparation = createStaffPreparation(doc)
   const minimum = createStaffMeasureMinimum(false, measure, preparation)
   const lines = planStaffLines(doc, 360, false, measure, .8, minimum)
-  const actual = engraveStaffSystems(doc, lines, 360, measure, .8, true, 1, preparation, undefined, undefined, true, false)
+  const actual = engraveStaffSystems(doc, lines, 360, measure, .8, true, 1, preparation, undefined, undefined, true)
   const markup = actual.map(row => xml(row.node)), pieces = structuredClone(actual.map(row => row.pieces))
   const otherLines = planStaffLines(doc, 620, false, measure, 1.6, minimum)
-  engraveStaffSystems(doc, otherLines, 620, measure, 1.6, false, 1, preparation, undefined, undefined, true, false)
-  const expected = engraveStaffSystems(doc, lines, 360, measure, .8, true, 1, createStaffPreparation(doc), undefined, undefined, true, false)
+  engraveStaffSystems(doc, otherLines, 620, measure, 1.6, false, 1, preparation, undefined, undefined, true)
+  const expected = engraveStaffSystems(doc, lines, 360, measure, .8, true, 1, createStaffPreparation(doc), undefined, undefined, true)
   expect(actual.map(row => xml(row.node))).toEqual(markup)
   expect(actual.map(row => row.pieces)).toEqual(pieces)
   expect(markup).toEqual(expected.map(row => xml(row.node)))

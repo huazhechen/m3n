@@ -13,7 +13,7 @@ it.each([false, true])('keeps summarized verse ink identical to its children (ba
   const measure = textMeasurer(), preparation = createStaffPreparation(document)
   const minimum = createStaffMeasureMinimum(bass, measure, preparation)
   const lines = planStaffLines(document, 528, false, measure, .8, minimum)
-  const systems = engraveStaffSystems(document, lines, 528, measure, .8, false, 1, preparation, undefined, undefined, true, false)
+  const systems = engraveStaffSystems(document, lines, 528, measure, .8, false, 1, preparation, undefined, undefined, true)
   const verses = systems.flatMap(system => findAll(system.node, node => hasClass(node, 'verse')))
   const summaries = verses.filter(verse => verse.preparedMusicInk)
   expect(summaries.length).toBeGreaterThan(0)
@@ -25,7 +25,6 @@ it.each([false, true])('keeps summarized verse ink identical to its children (ba
     const root = element('g', { transform: 'translate(17.12345 -11.6789) scale(0.7)' }, [system.node])
     const inspect = () => {
       const geometry = new SvgGeometry(root, measure, true)
-      geometry.compileStatic(root, node => hasClass(node, 'verse'), ['verse'])
       return [geometry.pieces(root), geometry.ink(root),
         ...['verse', 'syl', 'lyric-hyphen'].map(name => geometry.withoutClasses(root, [name])),
         geometry.without(root, node => node.attributes.id === summaries[0]!.attributes.id)]

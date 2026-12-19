@@ -73,7 +73,7 @@ function prepareSystemRelations(document: StaffDocument) {
 
 
 export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale = 1,
-  preparation: StaffPreparation = createStaffPreparation(document), selectedLine?: number, endpointLine?: (id: string) => number | undefined, numericOnly = false, deferPieces = numericOnly): StaffSystem[] {
+  preparation: StaffPreparation = createStaffPreparation(document), selectedLine?: number, endpointLine?: (id: string) => number | undefined, numericOnly = false): StaffSystem[] {
   const scale = STAFF_SCALE, attachmentGap = preparation.attachmentGap
   const text = staffSystemText
   let plans = preparation && relationPlans.get(preparation)
@@ -415,7 +415,7 @@ export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[],
         } else if ((interval.kind === 'rit' || interval.kind === 'accel') && a) node.children.push(text(`${interval.kind}.`, left, yTop - engine.expressionTopGap, style.expression, 'dir', { 'font-style': 'italic' }))
       }
       const geometry = tieGeometry
-      const system = arrangeStaffSystem(node, geometry, width, headings, deferPieces, tupletsPlaced, attachmentGap)
+      const system = arrangeStaffSystem(node, geometry, width, headings, tupletsPlaced, attachmentGap)
       system.pageTurnBefore = line.measures[0]!.measure.pageTurn?.before
       system.lyricLayers = coverage.effectiveLayers
       system.coreGapBefore = models[0]?.measure.coreGapBefore

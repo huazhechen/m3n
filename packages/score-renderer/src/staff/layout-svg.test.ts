@@ -77,7 +77,6 @@ describe('staff geometry traversal', () => {
       expect(borrowed.pieces(root)[0]).not.toBe(box)
     }
     delete root.attributes.transform
-    borrowed.compileStatic(root, () => false)
     expect(borrowed.pieces(root)).toEqual(copied.pieces(root))
     translate(root, 15, 5)
     expect(borrowed.pieces(root)).toEqual(copied.pieces(root))
@@ -138,13 +137,10 @@ describe('staff geometry traversal', () => {
     const previous = geometry.pieces(path); previous[0]!.left = -1000
     expect(geometry.ink(path).left).toBe(18)
   })
-  it('compiles stable music blocks while keeping filtered queries and moving attachments live', () => {
+  it('keeps filtered queries and moving attachments live', () => {
     const music = element('g', {}, [element('rect', { class: 'staff-line', width: '10', height: '1' }), element('rect', { class: 'note', y: '3', width: '5', height: '5' })])
     const verse = element('g', { class: 'verse' }, [element('rect', { width: '100', height: '10' })])
     const root = element('g', {}, [music, verse]), geometry = new SvgGeometry(root, textMeasurer())
-    const expected = geometry.pieces(root)
-    geometry.compileStatic(root, node => hasClass(node, 'verse'))
-    expect(geometry.pieces(root)).toEqual(expected)
     expect(geometry.without(root, node => hasClass(node, 'staff-line'))).toHaveLength(2)
     translate(verse, 0, 20)
     expect(geometry.ink(verse).bottom).toBe(30)
@@ -161,9 +157,6 @@ describe('staff geometry traversal', () => {
       verse, ending,
     ])
     const root = element('g', { transform: 'scale(0.7)' }, [staff]), geometry = new SvgGeometry(root, textMeasurer())
-    const expected = xml(root)
-    geometry.compileStatic(root, node => hasClass(node, 'verse') || hasClass(node, 'ending'))
-    expect(xml(root)).toBe(expected)
     for (const classes of [['ending'], ['note'], ['verse', 'ending']]) {
       const partition = geometry.partitionWithoutClasses(root, classes)
       expect(partition.all).toEqual(geometry.pieces(root))
@@ -189,27 +182,6 @@ it('queries immutable and appended ink in its original order including zero-widt
   }
 })
 
-it('reuses compiled pieces only for unchanged ancestor transforms and immutable readers',()=>{
- const music=element('g',{},[element('rect',{width:'10',height:'5'}),element('rect',{x:'20',y:'10',width:'3',height:'8'})])
- const verse=element('g',{class:'verse'},[element('rect',{width:'2',height:'2'})])
- const root=element('g',{transform:'translate(3 7)'},[music,verse])
- const borrowed=new SvgGeometry(root,textMeasurer(),true),copied=new SvgGeometry(root,textMeasurer())
- borrowed.compileStatic(root,node=>hasClass(node,'verse'))
- const first=borrowed.pieces(root),again=borrowed.pieces(root)
- expect(again).toEqual(copied.pieces(root))
- expect(again[0]).toBe(first[0])
- expect(borrowed.ink(root)).toEqual(copied.ink(root))
- for(const transform of ['translate(8 11)','scale(-2 3)','rotate(30)','matrix(1 .5 .2 1 3 4)']){
-  root.attributes.transform=transform
-  expect(borrowed.pieces(root)).toEqual(copied.pieces(root))
-  expect(borrowed.ink(root)).toEqual(copied.ink(root))
- }
- const publicPieces=copied.pieces(root)
- publicPieces[0]!.left=-999
- expect(copied.pieces(root)[0]!.left).not.toBe(-999)
-})
-
-
 it('streams scaled partitions with exact occurrence identities and live transforms', () => {
   const shared = Object.freeze({ left: -2, right: 5, top: 0, bottom: 10 })
   const omitted = element('g', { class: 'ending' }), music = element('g', {})
@@ -218,7 +190,6 @@ it('streams scaled partitions with exact occurrence identities and live transfor
   const geometry = new SvgGeometry(root, textMeasurer(), true)
   for (const offset of [0, 15, -7]) {
     if (offset) translate(root, offset, 4)
-    geometry.compileStatic(root, n => hasClass(n, 'ending'), ['ending'])
     const original = geometry.partitionWithoutClasses(root, ['ending'])
     const expected = original.all.map(box => ({ left: box.left * .75, right: box.right * .75,
       top: box.top * .75, bottom: box.bottom * .75 }))
@@ -243,7 +214,7 @@ it('collects selected edge ink in the final partition without cloning ancestor t
     const children = node.children.flatMap(child => typeof child === 'string' ? [] : select(child) ?? [])
     return children.length ? { ...node, numericInk: undefined, renderNodes: undefined, tagName: 'g', children } : undefined
   }
-  for (const borrowed of [false, true]) for (const compiled of [false, true]) {
+  for (const borrowed of [false, true]) {
     const nested = element('g', { class: 'staff-clef', transform: 'translate(2 -3)' }, [
       element('rect', { x: '-1', y: '2', width: '4', height: '8' }),
     ])
@@ -260,7 +231,6 @@ it('collects selected edge ink in the final partition without cloning ancestor t
       ]),
     ])
     const geometry = new SvgGeometry(root, textMeasurer(), borrowed)
-    if (compiled) geometry.compileStatic(root, node => hasClass(node, 'verse'), ['verse'])
     for (const offset of [0, 7, -2]) {
       if (offset) translate(root, offset, -1)
       const reference = new SvgGeometry(root, textMeasurer())
@@ -297,7 +267,6 @@ it('uses numeric music class summaries without materializing wrappers for unrela
     run, element('rect', { class: 'stable ornament', x: '10', width: '2', height: '3' }), verse,
   ])])
   const geometry = new SvgGeometry(root, textMeasurer(), true)
-  geometry.compileStatic(root, n => hasClass(n, 'verse'), ['verse'])
   expect(materialized).toBe(0)
   const all = geometry.pieces(root)
   expect(geometry.withoutClasses(root, ['staff-clef'])).toEqual(all)
@@ -331,7 +300,7 @@ it('existence queries preserve strict touching edges and empty horizontal gaps',
     expect(index.overlaps(left, left + width, gap)).toBe(pieces.some(piece => piece.right + gap > left && piece.left < left + width + gap))
 })
 
-it('keeps compiled bounds exact through reflections, rotations, movement and empty blocks', () => {
+it('keeps bounds exact through reflections, rotations, movement and empty blocks', () => {
   const music = element('g', {}, [
     element('rect', { x: '-7', y: '3', width: '2', height: '5' }),
     element('rect', { x: '4', y: '-9', width: '3', height: '2' }),
@@ -340,7 +309,6 @@ it('keeps compiled bounds exact through reflections, rotations, movement and emp
   const verse = element('g', { class: 'verse' }, [element('rect', { width: '1', height: '1' })])
   const ancestor = element('g', {}, [music, empty, verse])
   const root = element('g', {}, [ancestor]), geometry = new SvgGeometry(root, textMeasurer(), true)
-  geometry.compileStatic(root, n => hasClass(n, 'verse'), ['verse'])
   for (const transform of ['', 'translate(7 -11) scale(-2 3)', 'rotate(37)', 'matrix(1 .3 -.7 2 4 8)']) {
     ancestor.attributes.transform = transform
     for (let repeat = 0; repeat < 2; repeat++) expect(geometry.ink(root)).toEqual(union(geometry.pieces(root)))

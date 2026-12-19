@@ -14,15 +14,14 @@ it.each([
   '{key=Eb}{4/4}\nN: 0 2# 3 4 |||',
 ])('empty verse containers have no effect on pure music geometry or output: %s', source => {
   const document = projectStaffDocument(analyzeM3N(source).score)
-  for (const numeric of [false, true]) for (const defer of [false, true]) for (const width of [300, 600]) {
+  for (const numeric of [false, true]) for (const width of [300, 600]) {
     const node = () => element('g', {class: 'system'}, [drawStaffMeasure(
       createStaffMeasure(document.measures[0]!, true, document.hasBass, measure, .6), width, 0, false, numeric)])
     const actualNode = node(), expectedNode = node(), empty = element('g', {class:'verse',id:'empty-v1'})
     expectedNode.children.push(empty)
-    const actual = arrangeStaffSystem(actualNode, new SvgGeometry(actualNode, measure, true), width, new Set(), defer)
-    const expected = arrangeStaffSystem(expectedNode, new SvgGeometry(expectedNode, measure, true), width, new Set(), defer)
+    const actual = arrangeStaffSystem(actualNode, new SvgGeometry(actualNode, measure, true), width, new Set())
+    const expected = arrangeStaffSystem(expectedNode, new SvgGeometry(expectedNode, measure, true), width, new Set())
     expect(actual.ink).toEqual(expected.ink)
-    actual.materializeInk?.(); expected.materializeInk?.()
     for (const field of ['ink','core','pieces','spacingPieces','boundaryPieces','edgePieces','section','staffSpacing','hasLyrics'] as const)
       expect(actual[field]).toEqual(expected[field])
     expectedNode.children = expectedNode.children.filter(child => child !== empty)

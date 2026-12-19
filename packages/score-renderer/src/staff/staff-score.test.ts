@@ -186,9 +186,6 @@ describe('staff page packing', () => {
       const actual = engraveStaffSystems(projected, [line], 600, measure, .6, false, 1, undefined, 0,
         id => { const index = eventMeasures.get(id); return index === undefined ? undefined : index < row ? -1 : index > row ? 1 : 0 }, true)[0]!
       expect(actual.ink).toEqual(expected[row]!.ink)
-      expect(actual.materializeInk).toBeTypeOf('function')
-      actual.materializeInk?.()
-      expect(actual.materializeInk).toBeUndefined()
       expect(actual.pieces).toEqual(expected[row]!.pieces)
       expect(actual.spacingPieces).toEqual(expected[row]!.spacingPieces)
       expect(actual.edgePieces).toEqual(expected[row]!.edgePieces)

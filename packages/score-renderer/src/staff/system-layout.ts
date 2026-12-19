@@ -19,7 +19,7 @@ import {
 } from './layout-svg.js'
 import { STAFF_SCALE, staffSectionLabelWidth } from './line-layout.js'
 
-export type StaffSystem = { pageTurnBefore?: number; materializeInk?: () => void; node: XmlNode; pieces: Ink[]; spacingPieces: Ink[]; boundaryPieces?: Ink[]; edgePieces: Array<Ink & { gap: number }>; ink: Ink; core: Ink; section: boolean; staffSpacing: number; hasLyrics?: boolean; lyricLayers?: number; coreGapBefore?: number }
+export type StaffSystem = { pageTurnBefore?: number; node: XmlNode; pieces: Ink[]; spacingPieces: Ink[]; boundaryPieces?: Ink[]; edgePieces: Array<Ink & { gap: number }>; ink: Ink; core: Ink; section: boolean; staffSpacing: number; hasLyrics?: boolean; lyricLayers?: number; coreGapBefore?: number }
 const style = scoreLayoutConfig.staff
 export const staffDecorationClasses = [
   'reh', 'dir', 'harm', 'dynam', 'tempo', 'fing', 'ending', 'hairpin', 'octave', 'mNum',
@@ -95,7 +95,6 @@ export function arrangeStaffSystem(
   geometry: SvgGeometry,
   width: number,
   sectionHeadings: Set<string>,
-  deferPieces = false,
   tupletsPlaced = false,
   attachmentGap = style.attachmentGap,
 ): StaffSystem {
@@ -138,11 +137,8 @@ export function arrangeStaffSystem(
   }
   index(node)
   const byClass = (name: string) => classes.get(name) ?? []
-  // With no movable attachments or lyrics, every arrangement pass is a
-  // no-op. Collect the final exact partition directly, including when the
-  // paginator consumes it immediately; do not compile a one-use music tree.
-  if (!needsArrangement) return finishStaffSystem(node, geometry, byClass, 0, deferPieces, attachmentGap)
-  if (deferPieces) geometry.compileStatic(node, n => isDecoration(n) || hasClass(n, 'verse'), [...decorations, 'verse'])
+  // Rows without movable attachments or lyrics already have final geometry.
+  if (!needsArrangement) return finishStaffSystem(node, geometry, byClass, 0, attachmentGap)
   const scale = STAFF_SCALE,
     gap = attachmentGap / scale
   const measures = nodes(node).filter((n) => hasClass(n, 'measure'))
@@ -460,41 +456,27 @@ export function arrangeStaffSystem(
     detach(node)
     node.children = [element('g', { transform: `translate(${inset} 0)` }, node.children), label]
   }
-  return finishStaffSystem(node, geometry, byClass, staffSpacing, deferPieces, attachmentGap,
+  return finishStaffSystem(node, geometry, byClass, staffSpacing, attachmentGap,
     [...lyricRows.values()].flat().map(row => moveInk(row, inset, 0)))
 }
 function finishStaffSystem(node: XmlNode, geometry: SvgGeometry, byClass: (name: string) => XmlNode[],
-  staffSpacing: number, deferPieces: boolean, attachmentGap: number, lyricRows: Ink[] = []): StaffSystem {
+  staffSpacing: number, attachmentGap: number, lyricRows: Ink[] = []): StaffSystem {
   const scale = STAFF_SCALE
   // The stave itself is the stable core. Notes, lyrics and controls only
   // enlarge a particular row gap when their actual ink requires clearance.
   const core = union(byClass('staff-line').flatMap(rule => geometry.pieces(rule))
     .map(p => ({ left: p.left * scale, right: p.right * scale, top: p.top * scale, bottom: p.bottom * scale })))
-  const result: StaffSystem = { node, pieces: [], spacingPieces: [], edgePieces: [],
-    ink: { left: 0, right: 0, top: 0, bottom: 0 }, core,
+  const partition = geometry.partitionScaledWithoutClasses(node, ['mNum', 'staff-clef'], scale,
+    byClass('staff-clef').length ? ['staff-clef'] : undefined)
+  const pieces = partition.all, spacingPieces = partition.without
+  for (const row of lyricRows)
+    spacingPieces.push({ left: row.left * scale, right: row.right * scale, top: row.top * scale, bottom: row.bottom * scale })
+  return { node, pieces, spacingPieces, boundaryPieces: partition.boundary,
+    edgePieces: partition.selected.map(piece => ({ ...piece, gap: attachmentGap })), ink: union(pieces), core,
     section: Boolean(byClass('reh').length), staffSpacing, hasLyrics: byClass('verse').some(verse => verse.children.length > 0) }
-  const materialize = () => {
-    const partition = geometry.partitionScaledWithoutClasses(node, ['mNum', 'staff-clef'], scale, byClass('staff-clef').length ? ['staff-clef'] : undefined)
-    // The shared paginator already sees ordinary music ink. Only symbols
-    // excluded from row spacing need the separate page-boundary channel.
-    const pieces = partition.all, spacingPieces = partition.without, boundaryPieces = partition.boundary
-    for (const row of lyricRows)
-      spacingPieces.push({ left: row.left * scale, right: row.right * scale, top: row.top * scale, bottom: row.bottom * scale })
-    const edgePieces = partition.selected.map(p => ({ ...p, gap: attachmentGap }))
-    result.pieces = pieces; result.spacingPieces = spacingPieces; result.boundaryPieces = boundaryPieces; result.edgePieces = edgePieces
-    result.ink = union(pieces)
-    result.materializeInk = undefined
-  }
-  if (deferPieces) {
-    const ink = geometry.ink(node)
-    result.ink = { left: ink.left * scale, right: ink.right * scale, top: ink.top * scale, bottom: ink.bottom * scale }
-    result.materializeInk = materialize
-  } else materialize()
-  return result
 }
 /** Public adjacent-row distance uses the same collision rule as pagination. */
 export function systemDistance(previous: StaffSystem, next: StaffSystem, gap: number, minimum = gap, maximum = gap): number {
-  previous.materializeInk?.(); next.materializeInk?.()
   const coreGap = next.coreGapBefore ?? interpolateScoreCoreGap(minimum, maximum, gap, previous.hasLyrics ? scoreLyricGapScale(minimum) : 1)
   const shape = (system: StaffSystem) => ({ ink: system.spacingPieces.slice().sort((a,b)=>a.left-b.left),
     boundaryInk: system.boundaryPieces ?? system.pieces, edgeInk: system.edgePieces })

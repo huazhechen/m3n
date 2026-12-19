@@ -264,11 +264,8 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const inputs = rowInputs(key, line)
       system = equivalentRows.get(inputs.context, inputs.coordinates)
       if (system) { rowCache.set(key, system); return system }
-      // Every row requested here is immediately consumed by exact
-      // pagination. Keep numeric drawing, but collect its pieces now:
-      // deferred collection would first traverse the same ink for bounds.
       system = engraveStaffSystems(projected, [line], musicWidth, measure, layoutSpacing,
-        Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, endpointFor(start, end), true, false)[0]!
+        Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, endpointFor(start, end), true)[0]!
       rowCache.set(key, system)
       equivalentRows.set(inputs.context, inputs.coordinates, system)
       return system
@@ -460,7 +457,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const gutter = projected.hasBass ? scoreLayoutConfig.staff.bassGutter : scoreLayoutConfig.staff.singleGutter
     const systems = result.systems
     for (const system of systems) {
-      system.materializeInk?.()
       translate(system.node, gutter / STAFF_SCALE, 0)
       system.pieces = system.pieces.map(piece => moveInk(piece, gutter, 0))
       system.spacingPieces = system.spacingPieces.map(piece => moveInk(piece, gutter, 0))

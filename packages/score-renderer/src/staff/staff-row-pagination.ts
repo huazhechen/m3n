@@ -20,7 +20,6 @@ export function staffRowBlock(system: StaffSystem, index: number, gap: number): 
   let variants = rowBlocks.get(system)
   const saved = variants?.get(key)
   if (saved && saved.ink === system.spacingPieces && saved.core === system.core && saved.boundaryInk === (system.boundaryPieces ?? system.pieces)) return saved
-  system.materializeInk?.()
   const block: ScorePageBlock = { resolvedInk: true, height: system.ink.bottom - system.ink.top, core: system.core,
     ink: system.spacingPieces, boundaryInk: system.boundaryPieces ?? system.pieces, edgeInk: system.edgePieces,
     lyricLayers: system.lyricLayers, pageTurnBefore: system.pageTurnBefore,

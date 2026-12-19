@@ -239,10 +239,6 @@ function transform(b: Ink, m: Matrix, borrow = false): Ink {
   return { left: Math.min(x1, x2, x3, x4), right: Math.max(x1, x2, x3, x4),
     top: Math.min(y1, y2, y3, y4), bottom: Math.max(y1, y2, y3, y4) }
 }
-function intersects(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
-  for (const name of a) if (b.has(name)) return true
-  return false
-}
 type OmitNode = ((node: XmlNode) => boolean) & { classNames?: ReadonlySet<string> }
 function omitClasses(classNames: readonly string[]): OmitNode {
     const names = new Set(classNames)
@@ -276,9 +272,6 @@ export class SvgGeometry {
   get definitions(): Map<string, XmlNode> {
     return this.glyphDefinitions ??= new Map(findAll(this.root, n => Boolean(n.attributes.id)).map(n => [n.attributes.id!, n]))
   }
-  private readonly staticPieces = new WeakMap<XmlNode, { transform: string; boxes: Ink[]; bounds?: Ink; positioned?: { matrix: Matrix; boxes: Ink[] }; block: XmlNode; descendants?: XmlNode[]; classes?: Set<string> }>()
-  private staticExcluded?: ReadonlySet<string>
-  private safeFilters = new WeakMap<OmitNode, boolean>()
   private readonly transforms = new Map<string, Matrix>()
   private readonly pathBounds = new Map<string, Ink>()
   private readonly paths = new WeakMap<XmlNode, { d: string | StaffNumericPath; half: number; boxes: readonly Ink[] }>()
@@ -291,63 +284,6 @@ export class SvgGeometry {
     // queries continue returning defensive copies, including numeric paths.
     private readonly borrowImmutableInk = false,
   ) {}
-  /** Compile immutable music blocks after drawing and before attachments move.
-   * The caller excludes mutable subtrees. Root transforms stay live; filtered
-   * queries fall back whenever a filter selects a node inside a compiled block. */
-  compileStatic(node: XmlNode, mutable: (node: XmlNode) => boolean, excludedClasses?: readonly string[]): void {
-    this.staticExcluded = excludedClasses ? new Set(excludedClasses) : undefined
-    this.safeFilters = new WeakMap()
-    const save = (block: XmlNode) => {
-      this.staticPieces.set(block, { block, transform: block.attributes.transform ?? '', boxes: this.pieces(block) })
-    }
-    const visit = (current: XmlNode): boolean => {
-      if (mutable(current) || current.tagName === 'text' || current.tagName === 'tspan') return false
-      // Drawing already collected these immutable note primitives. Trust that
-      // preparation only for internal readers and an explicitly class-based
-      // mutation policy; arbitrary public filters still traverse the tree.
-      const prepared = current.preparedMusicInk
-      if (this.borrowImmutableInk && prepared && this.staticExcluded
-        && !prepared.classes.some(name => this.staticExcluded!.has(name)) && !current.attributes.transform) {
-        this.staticPieces.set(current, { block: current, transform: '', boxes: [...prepared.boxes] })
-        return true
-      }
-      if (current.numericInk) return true
-      const stable: boolean[] = []
-      let all = true
-      for (const child of current.children) {
-        const fixed = typeof child === 'string' || visit(child)
-        stable.push(fixed)
-        if (!fixed) all = false
-      }
-      if (all) return true
-      if (hasClass(current, 'staff')) {
-        const output: Array<XmlNode | string> = []
-        let run: XmlNode[] = []
-        const flush = () => {
-          if (!run.length) return
-          if (run.length === 1) { save(run[0]!); output.push(run[0]!) }
-          else {
-            const members = run
-            const block = element('g', { class: 'm3n-music-block' }, members)
-            block.renderNodes = () => members
-            save(block); output.push(block)
-          }
-          run = []
-        }
-        for (let i = 0; i < current.children.length; i++) {
-          const child = current.children[i]!
-          if (typeof child !== 'string' && stable[i] && !hasClass(child, 'staff-line')) run.push(child)
-          else { flush(); output.push(child); if (typeof child !== 'string' && stable[i]) save(child) }
-        }
-        flush(); current.children = output
-      } else for (let i = 0; i < current.children.length; i++) {
-        const child = current.children[i]!
-        if (typeof child !== 'string' && stable[i]) save(child)
-      }
-      return false
-    }
-    if (visit(node)) save(node)
-  }
   /** Exclude matching child subtrees without cloning the mutable SVG tree. */
   without(node: XmlNode, omit: OmitNode): Ink[] {
     return this.pieces(node, identity, undefined, omit)
@@ -392,54 +328,6 @@ export class SvgGeometry {
     this.collect(node, parent, inherited, omit, result)
     return result
   }
-  private unaffected(compiled: { block: XmlNode; descendants?: XmlNode[]; classes?: Set<string> }, filter: OmitNode | undefined): boolean {
-      if (!filter) return true
-      if (filter.classNames) {
-        let known = this.safeFilters.get(filter)
-        if (known === undefined) {
-          known = Boolean(this.staticExcluded)
-          if (this.staticExcluded) for (const name of filter.classNames) if (!this.staticExcluded.has(name)) { known = false; break }
-          this.safeFilters.set(filter, known)
-        }
-        if (known) return true
-      }
-      if (filter.classNames) {
-        if (!compiled.classes) {
-          const classes = new Set<string>()
-          const visit = (node: XmlNode, include: boolean) => {
-            const raw = include && node.attributes.class
-            if (raw) {
-              if (!/\s/.test(raw)) classes.add(raw)
-              else {
-                let saved = node.classTokens
-                if (!saved || saved.raw !== raw) node.classTokens = saved = { raw, names: new Set(raw.split(/\s+/)) }
-                for (const name of saved.names) classes.add(name)
-              }
-            }
-            // Numeric music already describes all semantic descendants.
-            // Class queries can use that summary without materializing virtual
-            // event/note wrappers. Arbitrary predicates still traverse below.
-            const prepared = this.borrowImmutableInk && node.preparedMusicInk
-            if (prepared) { for (const name of prepared.classes) classes.add(name); return }
-            for (const child of node.geometryChildren?.() ?? node.children)
-              if (typeof child !== 'string') visit(child, true)
-          }
-          visit(compiled.block, false)
-          compiled.classes = classes
-        }
-        return !intersects(compiled.classes, filter.classNames)
-      }
-      if (!compiled.descendants) {
-        const descendants: XmlNode[] = []
-        const visit = (node: XmlNode) => {
-          for (const child of node.geometryChildren?.() ?? node.children) if (typeof child !== 'string') {
-            descendants.push(child); visit(child)
-          }
-        }
-        visit(compiled.block); compiled.descendants = descendants
-      }
-      return !compiled.descendants.some(filter)
-  }
   private collect(node: XmlNode, parent: Matrix, inherited: { size: number; bold: boolean; italic: boolean },
     omit: OmitNode | undefined, result: InkSink, secondary?: { result: InkSink; omit: OmitNode }, borrow = this.borrowImmutableInk,
     selection?: { result: InkSink; match: OmitNode }): void {
@@ -450,27 +338,6 @@ export class SvgGeometry {
       result = { push: box => { main.push(box); selected.push(box) } }
       selection = undefined
     }
-    const compiled = this.staticPieces.get(node)
-    if (compiled && compiled.transform === (node.attributes.transform ?? '') && this.unaffected(compiled, omit) && this.unaffected(compiled, secondary?.omit) && this.unaffected(compiled, selection?.match)) {
-      // Axis-aligned affine transforms commute with the union of boxes. Keep
-      // arbitrary rotations on the original per-piece path: transforming a
-      // union there would invent corners that the actual music never paints.
-      if (result instanceof InkBounds && !secondary && !selection && parent[1] === 0 && parent[2] === 0) {
-        if (compiled.boxes.length) result.push(transform(compiled.bounds ??= union(compiled.boxes), parent, true))
-        return
-      }
-      if (borrow && parent !== identity) {
-        // Engraving readers treat compiled ink as immutable. Repeated filtered
-        // queries can share the same transformed pieces until an ancestor moves.
-        let saved = compiled.positioned
-        if (!saved || saved.matrix.some((value, index) => value !== parent[index])) {
-          saved = { matrix: parent, boxes: compiled.boxes.map(box => transform(box, parent, true)) }
-          compiled.positioned = saved
-        }
-        for (const placed of saved.boxes) { result.push(placed); secondary?.result.push(placed) }
-      } else for (const box of compiled.boxes) { const placed = transform(box, parent, borrow); result.push(placed); secondary?.result.push(placed) }
-      return
-    }
     const a = node.attributes
     const raw = a.transform ?? ''
     let m = parent
@@ -479,8 +346,7 @@ export class SvgGeometry {
       if (!local) { local = matrix(raw); this.transforms.set(raw, local) }
       m = multiply(parent, local)
     }
-    // Relation placement queries music before compileStatic runs. The numeric
-    // event already owns the exact primitive boxes; avoid walking its note
+    // Numeric events own exact primitive boxes; avoid walking their note
     // wrappers again. Arbitrary filters must still inspect the real children.
     const prepared = this.borrowImmutableInk && node.preparedMusicInk
     if (prepared && (!omit || omit.classNames && !prepared.classes.some(name => omit.classNames!.has(name)))
