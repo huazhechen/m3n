@@ -131,6 +131,29 @@ describe('painted ink audits', () => {
     assert.equal(result.crossed.collisions.length, 1)
   })
 
+  test('system regrouping excludes measure-number overlays and knockouts while retaining page bounds', async () => {
+    const result = await page.evaluate(() => {
+      const host = document.querySelector('main')
+      host.innerHTML = `<svg width="120" height="100" viewBox="0 0 120 100">
+        <g class="system"><rect x="20" y="40" width="10" height="10"/>
+          <g data-m3n-measure-number="1"><rect x="20" y="60" width="10" height="10" fill="white"/>
+            <g><text data-m3n-role="measure-number" x="20" y="65">1</text></g>
+          </g><rect x="20" y="60" width="10" height="10" fill="white"/>
+        </g>
+        <g class="system"><rect id="music" x="20" y="60" width="10" height="10"/></g>
+      </svg>`
+      const svg = host.querySelector('svg')
+      const clear = auditNativeInkCollisions(svg, { groupSelector: 'g.system' })
+      svg.querySelector('#music').setAttribute('y', '40')
+      const crossed = auditNativeInkCollisions(svg, { groupSelector: 'g.system' })
+      svg.querySelector('[data-m3n-measure-number]').setAttribute('transform', 'translate(120 0)')
+      return { clear, crossed, outside: inspectScorePages([svg]).outside }
+    })
+    assert.equal(result.clear.collisions.length, 0)
+    assert.equal(result.crossed.collisions.length, 1)
+    assert.ok(result.outside.some(item => item.text === '1'))
+  })
+
   test('includes a section frame and consolidates a lyric fragment with its prefix', async () => {
     const framed = await check('<g class="note"><rect x="10" y="10" width="5" height="5"/></g><g data-m3n-role="annotation-frame"><rect x="10" y="10" width="30" height="30" fill="none" stroke="black"/><text data-m3n-role="annotation" x="20" y="30" font-size="12">A</text></g>')
     assert.equal(framed.collisions.length, 1)

@@ -93,7 +93,13 @@ export function auditNativeInkCollisions(system, { groupSelector, onCollision } 
   }
   if (groupSelector) {
     objects.length = 0
-    for (const node of system.querySelectorAll(groupSelector)) object(node, 'label', 'system')
+    // Measure-number overlays reserve page boundaries independently of the
+    // row body. Regrouping must preserve that contract and ignore knockouts.
+    for (const node of system.querySelectorAll(groupSelector)) object(node, 'label', 'system', primitive => {
+      if (primitive.closest('[data-m3n-measure-number],[data-m3n-role="measure-number"]')) return false
+      const style = getComputedStyle(primitive)
+      return style.fill !== 'rgb(255, 255, 255)' || style.stroke !== 'none'
+    })
   }
   // Fixed-size tiles bound raster memory even for large continuous scores.
   const tileSize = 256
