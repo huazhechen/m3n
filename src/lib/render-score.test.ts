@@ -8,6 +8,8 @@ import { renderScoreInto, renderScoreImage, type RenderPhase, type ScoreRenderIn
 const { numberedQuality, measuredNumbered, measuredStaff } = vi.hoisted(() => ({ numberedQuality: vi.fn(), measuredNumbered: vi.fn(), measuredStaff: vi.fn() }))
 const { prepareFonts, createScore, prepareNumbered } = vi.hoisted(() => ({ prepareFonts: vi.fn(), createScore: vi.fn(), prepareNumbered: vi.fn() }))
 const { staffPageCount, staffLayoutInfo, prepareStaffTask, staffTaskUses, prepareStaff } = vi.hoisted(() => ({ staffPageCount: vi.fn(), staffLayoutInfo: vi.fn(), prepareStaffTask: vi.fn(async (..._args: unknown[]) => ({})), staffTaskUses: vi.fn(), prepareStaff: vi.fn() }))
+const { lookupReaderWidth } = vi.hoisted(() => ({ lookupReaderWidth: vi.fn<typeof import('./reader-layout-cache').lookupReaderWidth>() }))
+vi.mock('./reader-layout-cache', () => ({ lookupReaderWidth }))
 vi.mock('@m3n/score-renderer/staff', () => ({
   prepareStaffMeasurementTask: prepareStaffTask,
   prepareStaffScore: prepareStaff,
@@ -20,7 +22,7 @@ vi.mock('@m3n/numbered-notation/width-measurement', () => {
     const quality = numberedQuality(document, { ...settings, width, paged: true, pageMargin: settings.pageMargin ?? 0 })
     const prepared = measuredNumbered(width)
     if (prepared) onPrepared?.(prepared)
-    return { candidate: { width, ...quality, rows: 1, outside: [], overlaps: [] } }
+    return { candidate: { width, ...quality, rows: 1, outside: [], overlaps: [] }, prepared }
   },
   }
   return { ...adapter, prepareNumberedWidth: (document: ScoreDocument, width: number, options: Parameters<typeof adapter.measureNumberedWidth>[2]) => ({ rowCount: 1, lowerBound: () => 0, complete: () => adapter.measureNumberedWidth(document, width, options).candidate }) }
@@ -98,6 +100,44 @@ describe('font and layout progress', () => {
     expect(createScore).not.toHaveBeenCalled()
     await rejected
     expect(createScore).not.toHaveBeenCalled()
+  })
+})
+
+describe('cached reader widths', () => {
+  afterEach(() => {
+    lookupReaderWidth.mockReset()
+    createScore.mockReset()
+    prepareStaff.mockReset()
+    measuredNumbered.mockReset()
+    measuredStaff.mockReset()
+    prepareFonts.mockReset().mockResolvedValue(undefined)
+  })
+
+  it.each(['movable', 'fixed', 'staff'] as const)('renders %s with its saved width and single-width layout', async notationMode => {
+    const width = 620
+    lookupReaderWidth.mockResolvedValue(width)
+    const renderNumbered = vi.fn(() => ({ pages: ['<svg></svg>'], diagnostics: [] }))
+    const renderStaff = vi.fn(() => [])
+    numberedQuality.mockReset().mockReturnValue({ totalCost: 0 })
+    measuredNumbered.mockReset().mockReturnValue({ renderResult: renderNumbered })
+    prepareStaff.mockResolvedValue(renderStaff)
+
+    const result = await renderScoreInto(document.createElement('div'), {
+      scoreDocument: {} as ScoreDocument, notationMode, compactLayout: true, autoWidth: true, paged: true,
+      measureNumbers: true,
+    })
+
+    expect(result.width).toBe(width)
+    expect(lookupReaderWidth).toHaveBeenCalledWith(expect.objectContaining({ autoWidth: true }))
+    if (notationMode === 'staff') {
+      expect(prepareStaff).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ width }), undefined, undefined)
+      expect(renderStaff).toHaveBeenCalledExactlyOnceWith(true)
+    } else {
+      expect(numberedQuality).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
+        width, paged: true, fixedDo: notationMode === 'fixed',
+      }))
+      expect(renderNumbered).toHaveBeenCalledOnce()
+    }
   })
 })
 vi.mock('@m3n/score-renderer/staff-measurement', () => {

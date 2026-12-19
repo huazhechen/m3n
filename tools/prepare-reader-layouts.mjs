@@ -23,7 +23,7 @@ async function generate(files) {
   const { LATIN_FONTS, BRAVURA_FONTS, CJK_FONT } = await import('../packages/numbered-notation/dist/font-resources.js')
   const { selectScoreLayout } = await import('../src/lib/select-score-layout.ts')
   const { readerLayoutKey } = await import('../src/lib/reader-layout-key.ts')
-  const { scoreReadingLayout, scoreDisplaySpacing } = await import('@m3n/numbered-notation/layout')
+  const { scoreReadingLayout, scoreDisplaySpacing, widthCannotWin } = await import('@m3n/numbered-notation/layout')
   const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
   const { prepareStaffLayout } = await import('@m3n/score-renderer/staff-layout')
@@ -34,36 +34,42 @@ async function generate(files) {
   for (const file of files) {
     const source = readFileSync(resolve(root, file), 'utf8')
     const { score, semantics } = analyzeM3N(source)
-    const plans = {}
+    const widths = {}
     for (const notation of ['movable', 'fixed', 'staff']) {
       const staff = notation === 'staff'
       const spacing = scoreDisplaySpacing(staff ? 'staff' : 'numbered', true)
-      plans[notation] = []
-      for (const compact of [false, true]) {
-        const reading = scoreReadingLayout(compact)
-        const settings = { ...spacing, semantics, systemCjk: false, measureNumbers: true }
-        let selection
-        if (staff) {
-          const task = await prepareStaffMeasurementTask(score, settings)
-          const adapter = { task, prepareLayout: prepareStaffLayout }
-          selection = await selectScoreLayout({
-            measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(score, width, settings, undefined, { ...adapter, candidatePolicy, onPrepared }),
-            prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(score, width, settings, undefined, { ...adapter, candidatePolicy, onPrepared }),
-          }, undefined, reading)
-        } else {
-          const display = { ...settings, pageMargin: 0, fixedDo: notation === 'fixed',
-            layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
-          selection = await selectScoreLayout({
-            measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(score, width, { settings: display, candidatePolicy, onPrepared }).candidate,
-            prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(score, width, { settings: display, candidatePolicy, onPrepared }),
-          }, undefined, reading)
-        }
-        const plan = selection.prepared?.detachPlan()
-        if (!plan) throw new Error(`No reader layout for ${file} (${notation}, compact=${compact})`)
-        plans[notation].push(plan)
-      }
+      const settings = { ...spacing, semantics, systemCjk: false, measureNumbers: true }
+      const adapter = staff ? await staffAdapter(score, settings) : numberedAdapter(score, settings, notation === 'fixed')
+      const comfortable = scoreReadingLayout(false)
+      const compact = scoreReadingLayout(true)
+      const { measurement } = await selectScoreLayout(adapter, undefined, comfortable)
+      // A one-page winner in the common grid is still optimal when paper
+      // costs increase. Discard the wider extension only if even its lowest
+      // font cost exceeds that winner's entire cost.
+      const wider = comfortable.widthRange.maximum + compact.widthRange.step
+      const compactWidth = measurement.pageCount === 1 && widthCannotWin(wider, measurement, 1, compact.pageCostWeight, compact.fontCostRange)
+        ? measurement.width : (await selectScoreLayout(adapter, undefined, compact)).width
+      widths[notation] = [measurement.width, compactWidth]
     }
-    parentPort.postMessage({ file, source: hash(source), key: hash(readerLayoutKey(score)), plans })
+    parentPort.postMessage({ file, source: hash(source), key: hash(readerLayoutKey(score)), widths })
+  }
+
+  async function staffAdapter(score, settings) {
+    const task = await prepareStaffMeasurementTask(score, settings)
+    const adapter = { task, prepareLayout: prepareStaffLayout }
+    return {
+      measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(score, width, settings, undefined, { ...adapter, candidatePolicy, onPrepared }),
+      prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(score, width, settings, undefined, { ...adapter, candidatePolicy, onPrepared }),
+    }
+  }
+
+  function numberedAdapter(score, settings, fixedDo) {
+    const display = { ...settings, pageMargin: 0, fixedDo,
+      layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
+    return {
+      measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(score, width, { settings: display, candidatePolicy, onPrepared }).candidate,
+      prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(score, width, { settings: display, candidatePolicy, onPrepared }),
+    }
   }
 }
 
@@ -75,7 +81,7 @@ async function prepareReaderLayouts(check) {
   const current = previous?.fingerprint === fingerprint ? previous.files : {}
   const pending = files.filter(file => current[file]?.source !== hash(readFileSync(resolve(root, file))))
   if (!pending.length && Object.keys(current).length === files.length) return
-  if (check) throw new Error('阅读器排版计划已过期，请运行 npm run prepare:scores。')
+  if (check) throw new Error('阅读器版宽已过期，请运行 npm run prepare:scores。')
   const entries = new Map(Object.entries(current))
   const count = Math.min(availableParallelism(), 6, pending.length)
   console.log(`Preparing exact reader layouts for ${pending.length} scores.`)

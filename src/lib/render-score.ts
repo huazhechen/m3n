@@ -3,7 +3,7 @@ import { loadStaffResources, prepareStaffView } from './staff-view'
 import { DEFAULT_PREFERRED_WIDTH, assertScoreSemantics, prepareScoreSemantics, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { selectScoreLayout } from './select-score-layout'
 import { scoreDisplayDocument } from './score-display-document'
-import { lookupReaderLayout } from './reader-layout-cache'
+import { lookupReaderWidth } from './reader-layout-cache'
 import { withScoreWidthCandidatePolicy, scoreDisplaySpacing, scoreReadingLayout } from '@m3n/numbered-notation/layout'
 import { wrapScorePagesIntoSheets } from '@m3n/score-renderer/view'
 import { describeAccessibleScore, type AccessibleScore } from './score-accessibility'
@@ -61,9 +61,13 @@ function readingLayout(settings: Pick<ScoreRenderInput, 'compactLayout'>) {
   return scoreReadingLayout(settings.compactLayout)
 }
 
-function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout'>, render: () => T): T {
+function readingPolicy(settings: Pick<ScoreRenderInput, 'compactLayout'>) {
   const reading = readingLayout(settings)
-  return withScoreWidthCandidatePolicy(reading ? { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.fontCostRange } : undefined, render)
+  return reading && { pageCostWeight: reading.pageCostWeight, fontCostRange: reading.fontCostRange }
+}
+
+function withReadingLayout<T>(settings: Pick<ScoreRenderInput, 'compactLayout'>, render: () => T): T {
+  return withScoreWidthCandidatePolicy(readingPolicy(settings), render)
 }
 
 type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' | 'transpose' | 'tempoScale' | 'includeBass' | 'pageMargin' | 'coreGap' | 'textMeasurementCache' | 'measureNumbers' | 'compactLayout'> & ReturnType<typeof displaySpacing> & { systemCjk: boolean }
@@ -163,35 +167,42 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
   if (input.notationMode === 'staff') {
     await Promise.all([loadStaffResources(input.onPhase), fonts()])
     render = async () => {
-      const cached = await lookupReaderLayout(input)
-      if (cached?.notation === 'staff') {
+      const savedWidth = await lookupReaderWidth(input)
+      if (savedWidth !== undefined) {
         try {
-          const { width } = cached.plan
-          const draw = await prepareStaffView(input.scoreDocument, { ...input, width, layoutPlan: cached.plan }, { signal: input.signal })
-          return { pages: withReadingLayout(input, () => draw(true)), width }
+          const draw = await prepareStaffView(input.scoreDocument, { ...input, width: savedWidth }, { signal: input.signal })
+          return { pages: withScoreWidthCandidatePolicy({ ...readingPolicy(input), geometryKey: {} }, () => draw(true)), width: savedWidth }
         } catch { check() }
       }
       const selection = autoWidth ? await selectStaffScoreLayout(input.scoreDocument, input, input.signal) : undefined
       const width = selection?.width ?? preferredWidth
       check()
       const draw = await prepareStaffView(input.scoreDocument, { ...input, width }, { signal: input.signal, task: selection?.task, prepared: selection?.render })
-      return { pages: withReadingLayout(input, () => draw(input.paged)), width }
+      return { pages: withScoreWidthCandidatePolicy({ ...readingPolicy(input), geometryKey: {} }, () => draw(input.paged)), width }
     }
   } else {
-    const [{ NumberedNotationScore, NumberedTextMeasurementCache, PreparedNumberedNotationScore }] = await Promise.all([
+    const [{ NumberedNotationScore, NumberedTextMeasurementCache, NumberedLayoutTask }] = await Promise.all([
       import('@m3n/numbered-notation'), fonts(),
     ])
     render = async () => {
       const textMeasurementCache = input.textMeasurementCache ?? new NumberedTextMeasurementCache()
-      const cached = await lookupReaderLayout(input)
-      if (cached?.notation === 'numbered') {
+      const savedWidth = await lookupReaderWidth(input)
+      const settings = { ...input, fixedDo: input.notationMode === 'fixed', pageMargin: input.pageMargin ?? 0, textMeasurementCache }
+      const fixedWidth = savedWidth ?? (input.paged && input.compactLayout !== undefined && !autoWidth ? preferredWidth : undefined)
+      if (fixedWidth !== undefined) {
         try {
-          const { width } = cached.plan
-          const result = withReadingLayout(input, () => PreparedNumberedNotationScore.fromPlan(input.scoreDocument,
-            { ...input, width, fixedDo: input.notationMode === 'fixed', pageMargin: 0, textMeasurementCache }, cached.plan)
-            .renderResult(true, input.coreGap))
-          return { pages: result.pages.join(''), width, message: numberedMessage(result.diagnostics) }
-        } catch { check() }
+          const { measureNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
+          const { prepared } = measureNumberedWidth(input.scoreDocument, fixedWidth, {
+            settings: { ...settings, layoutTask: new NumberedLayoutTask() },
+            candidatePolicy: { ...readingPolicy(input), geometryKey: {} },
+            signal: input.signal,
+          })
+          const result = withReadingLayout(input, () => prepared.renderResult(true, input.coreGap))
+          return { pages: result.pages.join(''), width: fixedWidth, message: numberedMessage(result.diagnostics) }
+        } catch (error) {
+          check()
+          if (savedWidth === undefined) throw error
+        }
       }
       const selection = autoWidth ? await selectNumberedScoreLayout(input.scoreDocument, { ...input, textMeasurementCache }, input.signal) : undefined
       const width = selection?.width ?? preferredWidth
@@ -199,7 +210,7 @@ export async function renderScoreInto(target: HTMLElement, options: ScoreRenderI
       const prepared = selection?.prepared
       const result = withReadingLayout(input, () => prepared
         ? prepared.renderResult(input.paged, input.coreGap)
-        : NumberedNotationScore.create(input.scoreDocument).renderResult({ ...input, fixedDo: input.notationMode === 'fixed', width, pageMargin: input.pageMargin ?? 0, textMeasurementCache, layoutTask: selection?.settings.layoutTask }))
+        : NumberedNotationScore.create(input.scoreDocument).renderResult({ ...settings, width, layoutTask: selection?.settings.layoutTask }))
       return { pages: result.pages.join(''), width, message: numberedMessage(result.diagnostics) }
     }
   }

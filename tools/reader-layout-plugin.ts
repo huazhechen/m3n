@@ -21,7 +21,7 @@ export function readerLayoutPlugin({ online = false } = {}): Plugin {
       })
       const data = JSON.parse(json)
       if (data.fingerprint !== readerLayoutFingerprint()) return 'export default ""'
-      const entries = Object.values(data.files as Record<string, { key: string; plans: unknown }>).map(({ key, plans }) => [key, plans])
+      const entries = Object.values(data.files as Record<string, { key: string; widths: unknown }>).map(({ key, widths }) => [key, widths])
       const encoded = gzipSync(JSON.stringify(entries), { level: 9 }).toString('base64')
       return `export default ${JSON.stringify(encoded)}`
     },

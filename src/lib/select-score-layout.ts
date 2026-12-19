@@ -26,5 +26,5 @@ export async function selectScoreLayout<Prepared>(adapter: {
       } }
     },
   })
-  return { width: best.width, prepared: winner }
+  return { width: best.width, prepared: winner, measurement: best }
 }
