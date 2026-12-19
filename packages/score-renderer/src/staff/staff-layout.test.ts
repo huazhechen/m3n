@@ -1,3 +1,7 @@
+import { measureStaffWidth } from './width-measurement.mjs'
+import { prepareStaffLayout } from './staff-layout.js'
+import { prepareStaffMeasurementTask } from './staff-measurement-task.js'
+import { scoreReadingLayout } from '@m3n/numbered-notation/layout'
 import { scoreLayoutConfig, scoreVerticalSpacing, scoreDisplaySpacing, scoreHorizontalComfort, scoreFullWidthSpacing } from '@m3n/numbered-notation/layout'
 import { staffMusicSize } from './staff-music-font.js'
 // @vitest-environment jsdom
@@ -716,4 +720,25 @@ it('counts forced breaks inside a staff volta independently of its entrance', as
   const score = analyzeM3N('{2/4}\nN: ||: 1 2 |\n---V1\nN: 3 4 :||{br}\n---V2\nN: 5 6 |{br} 3 2 |{br} 1 1 |||').score
   const prepared = await prepareStaffScore(score, { width: 640 })
   expect(prepared.layoutInfo().quality.voltaSplitCost).toBe(.02)
+})
+
+it('reuses exact staff width geometry across both paper weights', async () => {
+  const score = analyzeM3N('{4/4}\nN: ' + '1 (2 3) 4 5 6 | '.repeat(24) + '1^ |||').score
+  const settings = { systemCjk: false }
+  const task = await prepareStaffMeasurementTask(score, settings)
+  const geometryKey = {}
+  for (const compact of [false, true, false]) {
+    const { pageCostWeight, fontCostRange } = scoreReadingLayout(compact)
+    const candidatePolicy = { pageCostWeight, fontCostRange, geometryKey }
+    let reusedPlan: Awaited<ReturnType<typeof prepareStaffLayout>> | undefined
+    let freshPlan: Awaited<ReturnType<typeof prepareStaffLayout>> | undefined
+    const reused = await measureStaffWidth(score, 640, settings, undefined, { task, candidatePolicy,
+      prepareLayout: prepareStaffLayout, onPrepared: prepared => { reusedPlan = prepared } })
+    const fresh = await measureStaffWidth(score, 640, settings, undefined, { task,
+      candidatePolicy: { ...candidatePolicy, geometryKey: {} },
+      prepareLayout: prepareStaffLayout, onPrepared: prepared => { freshPlan = prepared } })
+    expect(reused.totalCost).toBe(fresh.totalCost)
+    expect(reused.pageCount).toBe(fresh.pageCount)
+    expect(reusedPlan?.detachPlan()).toEqual(freshPlan?.detachPlan())
+  }
 })

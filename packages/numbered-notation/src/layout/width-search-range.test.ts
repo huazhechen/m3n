@@ -138,85 +138,39 @@ it.each([.5, 1.1, 1.5, 2, NaN])('uses pilot occupancy %s for order alone, preser
   if (load === .5 || Number.isNaN(load)) expect(visited[0]).toBe(540)
 })
 
-describe('iterative paged reader', () => {
-  const options = { ...scoreReadingLayout(true), prune: true, iterative: true, candidatePolicy: exactScoreWidthPolicy }
-  const candidate = (width: number, rows = 24): WidthMeasurement => ({
-    width, rows, pageCount: 2, totalCost: 1 + Math.abs(width - 620) / 100, outside: [], overlaps: [],
+describe('complete paged reader', () => {
+  const options = { ...scoreReadingLayout(true), prune: true, candidatePolicy: exactScoreWidthPolicy }
+  const candidate = (width: number): WidthMeasurement => ({
+    width, rows: 24, pageCount: 2, totalCost: 1 + Math.abs(width - 620) / 100, outside: [], overlaps: [],
   })
 
-  it.each([540, 640])('reconsiders a screened endpoint at %i before accepting a page turn', async endpoint => {
-    const result = await selectBestWidth((width, policy) => {
-      if (width === endpoint && !policy?.screen)
-        return { ...candidate(width), totalCost: .1, pageCount: width === 640 ? 1 : 2 }
-      return candidate(width)
-    }, { ...options, ...scoreReadingLayout(false) })
-    expect(result.best.width).toBe(endpoint)
-    expect(result.best.pageCount).toBe(endpoint === 640 ? 1 : 2)
-    expect(result.searchStats.strategy).toBe('iterative-reader')
-  })
-
-  it.each([580, 720])('solves a screened single-page width %i beyond a losing neighbor', async target => {
-    const result = await selectBestWidth((width, policy) => {
-      const improved = width === target && !policy?.screen
-      return { ...candidate(width, improved ? 13 : 12), pageCount: 1,
-        totalCost: improved ? 3 : width === 700 ? 5 : 6 }
+  it.each([540, 580, 640, 720])('retains the distant optimum at %i across losing neighbors', async target => {
+    const visits: number[] = []
+    const result = await selectBestWidth(width => {
+      visits.push(width)
+      return { ...candidate(width), totalCost: width === target ? 0 : 3 }
     }, options)
-    expect(result.best).toMatchObject({ width: target, rows: 13, totalCost: 3 })
-    expect(result.candidates).toHaveLength(19)
+    expect(result.best.width).toBe(target)
+    expect(visits).toHaveLength(19)
+    expect(new Set(visits).size).toBe(visits.length)
   })
 
-  it('reuses geometry within a width and only publishes a fully solved candidate', async () => {
-    const keys = new Map<number, object>()
-    const finished = new Set<WidthMeasurement>()
+  it('only publishes complete measurements and returns the measured winner', async () => {
+    const measurements = new Set<WidthMeasurement>()
     const published: WidthMeasurement[] = []
-    const phases = new Set<string>()
-    const result = await selectBestWidth((width, policy) => {
-      if (!policy?.geometryKey) throw new Error('unexpected fallback')
-      phases.add(policy.screen?.kind ?? 'full')
-      if (keys.has(width)) expect(policy.geometryKey).toBe(keys.get(width))
-      keys.set(width, policy.geometryKey)
+    const run = async () => selectBestWidth(width => {
       const value = candidate(width)
-      if (!policy.screen) finished.add(value)
+      measurements.add(value)
       return value
     }, { ...options, onBest: value => published.push(value) })
-    expect(result.searchStats.strategy).toBe('iterative-reader')
-    expect(phases).toEqual(new Set(['representatives', 'nearby', 'full']))
-    expect(result.best.width).toBe(620)
-    expect(published.at(-1)).toBe(result.best)
-    expect(published.every(value => finished.has(value))).toBe(true)
-    expect(new Set(keys.values()).size).toBe(keys.size)
-    const next = await selectBestWidth((width, policy) => {
-      expect(policy?.geometryKey).not.toBe(keys.get(width))
-      return candidate(width)
-    }, options)
-    expect(next.searchStats.strategy).toBe('iterative-reader')
+    const first = await run(), second = await run()
+    expect(first.best.width).toBe(620)
+    expect(second.best.width).toBe(620)
+    expect(published.at(-1)).toBe(second.best)
+    for (const value of published) expect([...measurements]).toContainEqual(value)
   })
 
-  it.each([2, 3])('probes the page transition before the widest grid point, intermediate pages=%i', async pages => {
-    const visits: number[] = []
-    const result = await selectBestWidth((width, policy) => {
-      if (policy?.screen?.kind === 'representatives') visits.push(width)
-      return { ...candidate(width, 30), pageCount: width === 720 ? 2 : width >= 680 ? pages : 3,
-        totalCost: Math.abs(width - 680) / 100 }
-    }, options)
-    expect(visits.slice(0, 2)).toEqual([630, 680])
-    if (pages === 3) expect(visits[2]).toBe(720)
-    expect(result.best.width).toBe(pages === 3 ? 720 : 680)
-    expect(result.searchStats.strategy).toBe('iterative-reader')
-  })
-
-  it('falls back to the complete grid when the nomination cannot be confirmed', async () => {
-    const result = await selectBestWidth((width, policy) => {
-      const value = candidate(width)
-      if (policy?.geometryKey && !policy.screen) value.overlaps.push('unsafe')
-      return value
-    }, options)
-    expect(result.searchStats.strategy).not.toBe('iterative-reader')
-    expect(result.best.width).toBe(620)
-    expect(result.candidates).toHaveLength(19)
-  })
-
-  it('propagates cancellation without starting a fallback', async () => {
+  it('propagates cancellation before visiting another width', async () => {
     const controller = new AbortController()
     let count = 0
     await expect(selectBestWidth(width => {

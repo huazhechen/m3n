@@ -1,7 +1,10 @@
+import { NativeLayoutTask } from './native-layout-task.js'
+import { NumberedTextMeasurementCache } from './native-measure.js'
+import { measureNumberedWidth } from './width-measurement.mjs'
 import { describe, expect, it } from 'vitest'
 import { parseM3NDocument } from '@m3n/notation'
 import { NativeNumberedNotationScore, numberedLayoutQuality, PreparedNumberedNotationScore, renderSharedNumberedNotationScores, renderSharedPreparedNumberedNotationScores } from './native-score.js'
-import { scoreHorizontalComfort, scoreFullWidthSpacing } from './layout/index.js'
+import { scoreHorizontalComfort, scoreFullWidthSpacing, scoreReadingLayout } from './layout/index.js'
 
 describe('prepared export layouts', () => {
   it.each([
@@ -80,4 +83,17 @@ it('transfers only cloneable winning decisions into an independent final score',
 it('counts forced breaks inside a numbered volta independently of its entrance', () => {
   const score = parseM3NDocument('{2/4}\nN: ||: 1 2 |\n---V1\nN: 3 4 :||{br}\n---V2\nN: 5 6 |{br} 3 2 |{br} 1 1 |||')
   expect(new PreparedNumberedNotationScore(score, { width: 640 }).quality.voltaSplitCost).toBe(.02)
+})
+
+it.each([false, true])('reuses width geometry across paper weights without retaining the prior winner, fixedDo=%s', fixedDo => {
+  const score = parseM3NDocument('{4/4}\nN: ' + '1 (2 3) 4 5 6 | '.repeat(24) + '1^ |||')
+  const settings = { fixedDo, layoutTask: new NativeLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
+  const geometryKey = {}
+  for (const compact of [false, true, false]) {
+    const { pageCostWeight, fontCostRange } = scoreReadingLayout(compact)
+    const candidatePolicy = { pageCostWeight, fontCostRange, geometryKey }
+    const reused = measureNumberedWidth(score, 640, { settings, candidatePolicy })
+    const fresh = measureNumberedWidth(score, 640, { settings, candidatePolicy: { ...candidatePolicy, geometryKey: {} } })
+    expect(reused.prepared.detachPlan()).toEqual(fresh.prepared.detachPlan())
+  }
 })

@@ -1,6 +1,5 @@
 import { visualPageBound } from './visual-bound.js'
 import { pageFrontierPlans } from './page-frontier.js'
-import { scoreWidthPolicyState } from './width-candidate-policy.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
@@ -683,7 +682,7 @@ export function visitScoreNeighbors(graph: Graph, plans: number[][], page: Singl
   // Use a separate stable geometry cache so prior exact trials cannot
   // change the proposal set when width pruning or scheduling changes.
   const { middle, maximum: widest } = scoreLayoutConfig.pageWidth
-  if ((width !== middle && width !== widest) || scoreWidthPolicyState().screen) return
+  if (width !== middle && width !== widest) return
   const remaining = search.neighborBudget(width, maximum()) ?? { maximum: Infinity, rowAt: search.rowAt }
   const geometry = singlePageProof(graph.length, { ...page, row: page.frontierRow ?? page.row })
   const frontier = pageFrontierPlans(graph, geometry, remaining, page.minimumCore ?? 0, page.gap, page.frontierRow ? coarse : geometry)

@@ -24,8 +24,8 @@ async function generate(files) {
   const { selectScoreLayout } = await import('../src/lib/select-score-layout.ts')
   const { readerLayoutKey } = await import('../src/lib/reader-layout-key.ts')
   const { scoreReadingLayout, scoreDisplaySpacing, widthCannotWin } = await import('@m3n/numbered-notation/layout')
-  const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
-  const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
+  const { measureNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
+  const { measureStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
   const { prepareStaffLayout } = await import('@m3n/score-renderer/staff-layout')
   const { prepareStaffMeasurementTask } = await import('@m3n/score-renderer/staff')
   await prepareFontDesigns([...LATIN_FONTS, ...BRAVURA_FONTS, CJK_FONT].map(font => ({
@@ -39,7 +39,13 @@ async function generate(files) {
       const staff = notation === 'staff'
       const spacing = scoreDisplaySpacing(staff ? 'staff' : 'numbered', true)
       const settings = { ...spacing, semantics, systemCjk: false, measureNumbers: true }
-      const adapter = staff ? await staffAdapter(score, settings) : numberedAdapter(score, settings, notation === 'fixed')
+      const notationAdapter = staff ? await staffAdapter(score, settings) : numberedAdapter(score, settings, notation === 'fixed')
+      const geometryKeys = new Map()
+      const adapter = { measure(width, policy, onPrepared) {
+        let geometryKey = geometryKeys.get(width)
+        if (!geometryKey) { geometryKey = {}; geometryKeys.set(width, geometryKey) }
+        return notationAdapter.measure(width, { ...policy, geometryKey }, onPrepared)
+      } }
       const comfortable = scoreReadingLayout(false)
       const compact = scoreReadingLayout(true)
       const { measurement } = await selectScoreLayout(adapter, undefined, comfortable)
@@ -59,7 +65,6 @@ async function generate(files) {
     const adapter = { task, prepareLayout: prepareStaffLayout }
     return {
       measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(score, width, settings, undefined, { ...adapter, candidatePolicy, onPrepared }),
-      prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(score, width, settings, undefined, { ...adapter, candidatePolicy, onPrepared }),
     }
   }
 
@@ -68,7 +73,6 @@ async function generate(files) {
       layoutTask: new NumberedLayoutTask(), textMeasurementCache: new NumberedTextMeasurementCache() }
     return {
       measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(score, width, { settings: display, candidatePolicy, onPrepared }).candidate,
-      prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(score, width, { settings: display, candidatePolicy, onPrepared }),
     }
   }
 }
@@ -83,11 +87,19 @@ async function prepareReaderLayouts(check) {
   if (!pending.length && Object.keys(current).length === files.length) return
   if (check) throw new Error('阅读器版宽已过期，请运行 npm run prepare:scores。')
   const entries = new Map(Object.entries(current))
-  const count = Math.min(availableParallelism(), 6, pending.length)
+  const count = Math.min(availableParallelism(), 8, pending.length)
+  const queues = Array.from({ length: count }, () => ({ files: [], bytes: 0 }))
+  const jobs = pending.map(file => ({ file, bytes: readFileSync(resolve(root, file)).length }))
+    .sort((a, b) => b.bytes - a.bytes)
+  for (const job of jobs) {
+    const queue = queues.reduce((a, b) => a.bytes <= b.bytes ? a : b)
+    queue.files.push(job.file)
+    queue.bytes += job.bytes
+  }
   console.log(`Preparing exact reader layouts for ${pending.length} scores.`)
   if (count) execFileSync(process.execPath, ['tools/build-packages.mjs', '--emit-only'], { cwd: root, stdio: 'inherit' })
   await Promise.all(Array.from({ length: count }, (_, index) => new Promise((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: pending.filter((_, i) => i % count === index) })
+    const worker = new Worker(new URL(import.meta.url), { workerData: queues[index].files })
     worker.on('message', ({ file, ...entry }) => { entries.set(file, entry) })
     worker.on('error', reject)
     worker.on('exit', code => code === 0 ? resolve() : reject(new Error(`Reader layout worker exited with code ${code}`)))

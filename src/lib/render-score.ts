@@ -74,11 +74,10 @@ type WidthSearchSettings = Pick<ScoreRenderInput, 'semantics' | 'notationMode' |
 
 async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { NumberedTextMeasurementCache, NumberedLayoutTask } = await import('@m3n/numbered-notation')
-  const { measureNumberedWidth, prepareNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
+  const { measureNumberedWidth } = await import('@m3n/numbered-notation/width-measurement')
   const taskSettings = { ...settings, fixedDo: settings.notationMode === 'fixed', pageMargin: settings.pageMargin ?? 0, textMeasurementCache: settings.textMeasurementCache ?? new NumberedTextMeasurementCache(), layoutTask: new NumberedLayoutTask() }
   const selection = await selectScoreLayout<import('@m3n/numbered-notation').PreparedNumberedNotationScore>({
     measure: (width, candidatePolicy, onPrepared) => measureNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }).candidate,
-    prepare: (width, candidatePolicy, onPrepared) => prepareNumberedWidth(scoreDocument, width, { settings: taskSettings, signal, candidatePolicy, onPrepared }),
   }, signal, readingLayout(settings), yieldToBrowser)
   return { ...selection, settings: taskSettings }
 }
@@ -86,10 +85,9 @@ async function selectNumberedScoreLayout(scoreDocument: ScoreDocument, settings:
 async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: WidthSearchSettings, signal?: AbortSignal) {
   const { prepareStaffMeasurementTask } = await loadStaffResources()
   const task = await prepareStaffMeasurementTask(scoreDocument, settings, signal)
-  const { measureStaffWidth, prepareStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
+  const { measureStaffWidth } = await import('@m3n/score-renderer/staff-measurement')
   const selection = await selectScoreLayout<Awaited<ReturnType<typeof import('@m3n/score-renderer/staff')['prepareStaffScore']>>>({
     measure: (width, candidatePolicy, onPrepared) => measureStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
-    prepare: (width, candidatePolicy, onPrepared) => prepareStaffWidth(scoreDocument, width, settings, signal, { task, candidatePolicy, onPrepared }),
   }, signal, readingLayout(settings), yieldToBrowser)
   return { width: selection.width, task, render: selection.prepared }
 }

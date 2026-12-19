@@ -179,11 +179,10 @@ describe.each(['movable', 'staff'] as const)('%s reader density', notationMode =
     if (notationMode === 'movable') {
       const widths = numberedQuality.mock.calls.map(([, settings]) => settings.width)
       expect(widths.every(w => w >= 540 && w <= (compactLayout ? 720 : 640) && w % 10 === 0)).toBe(true)
-      expect(widths.filter(w => w === selected).length).toBeGreaterThanOrEqual(2)
+      expect(widths.filter(w => w === selected)).toHaveLength(1)
       expect(numberedQuality.mock.calls.every(([, settings]) => settings.minimumNoteGap === undefined && settings.minimumLyricGap === undefined)).toBe(true)
     } else {
-      expect(staffTaskUses.mock.calls.some(([, policy]) => policy.screen)).toBe(true)
-      expect(staffTaskUses.mock.calls.some(([, policy]) => !policy.screen)).toBe(true)
+      expect(staffTaskUses.mock.calls.every(([, policy]) => policy.geometryKey)).toBe(true)
       expect(staffTaskUses.mock.calls.every(([, policy]) => policy.fontCostRange.minimum === 540
         && policy.fontCostRange.maximum === 720 && policy.pageCostWeight === (compactLayout ? 8 : 4))).toBe(true)
       const settings = prepareStaffTask.mock.lastCall?.[1] as { minimumNoteGap?: number; minimumLyricGap?: number }
@@ -304,7 +303,7 @@ describe('staff automatic width range', () => {
     expect(prepareStaffTask).toHaveBeenCalledOnce()
     const task = await prepareStaffTask.mock.results[0]!.value
     expect(staffTaskUses.mock.calls.length).toBeGreaterThan(1)
-    expect(staffTaskUses.mock.lastCall![1]).toEqual({widthBound:{width:selected,quality:expect.any(Number)}})
+    expect(staffTaskUses.mock.lastCall![1]).toMatchObject({widthBound:{width:selected,quality:expect.any(Number)}})
     expect(staffTaskUses.mock.calls.every(([used]) => used === task)).toBe(true)
     expect(staffPageCount.mock.calls.every(([paged, width]) => paged && width >= 540 && width <= 720)).toBe(true)
   })
@@ -321,7 +320,7 @@ describe('staff automatic width range', () => {
     expect(visited).toContain(720)
     expect(visited.filter(width => width === 665)).toHaveLength(1)
     expect(visited.every(width=>width>=540 && width<=720 && (width-540)%5===0)).toBe(true)
-    expect(staffTaskUses.mock.lastCall![1]).toEqual({widthBound:{width:665,quality:expect.any(Number)}})
+    expect(staffTaskUses.mock.lastCall![1]).toMatchObject({widthBound:{width:665,quality:expect.any(Number)}})
   })
 
   it('creates a fresh measurement task for every selection', async () => {
@@ -331,7 +330,8 @@ describe('staff automatic width range', () => {
     const document = {} as ScoreDocument
     await renderMeasuredWidth('staff', document, {})
     const firstCount=staffTaskUses.mock.calls.length
-    expect(staffTaskUses.mock.lastCall![1]).toEqual({})
+    expect(staffTaskUses.mock.lastCall![1]).toMatchObject({ geometryKey: expect.any(Object) })
+    expect(staffTaskUses.mock.lastCall![1].widthBound).toBeUndefined()
     await renderMeasuredWidth('staff', document, {})
     expect(prepareStaffTask).toHaveBeenCalledTimes(2)
     const first = await prepareStaffTask.mock.results[0]!.value, second = await prepareStaffTask.mock.results[1]!.value
@@ -340,7 +340,8 @@ describe('staff automatic width range', () => {
     expect(staffTaskUses.mock.calls.length).toBeGreaterThan(firstCount)
     expect(staffTaskUses.mock.calls.slice(0,firstCount).every(([task]) => task === first)).toBe(true)
     expect(staffTaskUses.mock.calls.slice(firstCount).every(([task]) => task === second)).toBe(true)
-    expect(staffTaskUses.mock.lastCall![1]).toEqual({})
+    expect(staffTaskUses.mock.lastCall![1]).toMatchObject({ geometryKey: expect.any(Object) })
+    expect(staffTaskUses.mock.lastCall![1].widthBound).toBeUndefined()
   })
 
   it('uses the same additive font and spacing cost as numbered notation', async () => {

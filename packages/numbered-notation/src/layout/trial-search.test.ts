@@ -29,23 +29,6 @@ it('applies the final width bound only to paged searches', () => {
   })
 })
 
-it('limits alternatives only during screening and revisits every competitive seed in the full solve', () => {
-  const candidates = Array.from({ length: 6 }, (_, i) => ({
-    systemCount: i < 3 ? 20 : 21, totalCost: .1, planCost: .1,
-  }))
-  const run = () => {
-    const seen: number[] = []
-    solveScoreTrials(candidates, 540, true, plan => plan.planCost, (_, i) => {
-      seen.push(i)
-      return { pages: 2, quality }
-    })
-    return seen
-  }
-  expect(withScoreWidthCandidatePolicy({ screen: { kind: 'nearby', rows: 20, width: 540, perCount: 1 } }, run))
-    .toEqual([0, 1, 3])
-  expect(run()).toEqual([0, 1, 2, 3, 4, 5])
-})
-
 it('prefers an intact volta when the extra spacing cost is smaller than one split', () => {
   const winner = solveScoreTrials(plans.slice(0, 2), 540, true, plan => plan.planCost, (_, index) => {
     const spacingCost = index ? .255 : .25, voltaSplitCost = index ? 0 : .01

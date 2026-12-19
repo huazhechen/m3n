@@ -25,7 +25,7 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   timings?: WidthTimings,
   expand?: (index: number, maximum: () => number, offer: (plan: P) => void) => void,
 ) {
-  const { widthBound, screen } = paged ? scoreWidthPolicyState() : {}
+  const { widthBound } = paged ? scoreWidthPolicyState() : {}
   const widthCost = widthBound ? 1 / widthBound.quality - 1 : Infinity
   const font = scoreNumberedFontCost(width)
   // Without an incumbent, try to establish the paper budget early.
@@ -64,54 +64,12 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
     }
     return result
   }
-  // Screen by horizontal cost before paying for positioning and pagination.
-  // The winning width is always solved again without either filter.
-  if (screen?.kind === 'representatives') {
-    const leading = new Map<number, P>()
-    for (const plan of plans) {
-      const prior = leading.get(plan.systemCount)
-      if (!prior || plan.planCost < prior.planCost) leading.set(plan.systemCount, plan)
-    }
-    // The first width has no cost ceiling. Establish one with a short
-    // list balanced between horizontal loss and additional rows. These
-    // priorities only nominate seeds and never enter the layout score.
-    const limit = shortest >= 16 && screen.wideRange ? 1
-      : screen.longScore || shortest >= 10 ? 3 : Infinity
-    if (leading.size > limit) {
-      const ranked = [...leading.values()].sort((a, b) =>
-        a.planCost - b.planCost + .05 * (a.systemCount - b.systemCount))
-      for (const plan of ranked.slice(limit)) leading.delete(plan.systemCount)
-    }
-    for (const { trial, index } of ordered)
-      if (leading.get(trial.systemCount) === trial) completed[index] = evaluate(trial, index)
-  } else if (screen) {
-    const tried = new Map<number, number>()
-    const target = screen.rows * screen.width / width
-    const minimum = plans.reduce((n, plan) => Math.min(n, plan.systemCount), Infinity)
-    for (const { trial, index } of ordered) {
-      const count = trial.systemCount
-      if (count !== minimum && Math.abs(count - screen.rows) > 2 && Math.abs(count - target) > 2) continue
-      if (screen.perCount) {
-        const n = tried.get(count) ?? 0
-        if (n >= (count === screen.rows ? Math.max(2, screen.perCount) : screen.perCount)) continue
-        tried.set(count, n + 1)
-      }
-      completed[index] = evaluate(trial, index)
-    }
-  } else {
-    for (const { trial, index } of ordered) completed[index] = evaluate(trial, index)
-  }
-  // Stream single-page alternatives only after the seeds have taught the
-  // proof their positioned rows. Restore each seed's original tie order.
+  for (const { trial, index } of ordered) completed[index] = evaluate(trial, index)
   const expandedResults: T[][] = plans.map(() => [])
-  const protect = screen?.kind === 'representatives' && screen.protectSinglePage
-    && plans.some(plan => plan.systemCount < 14)
-  for (const { index: i } of ordered) {
-    if (screen && !(protect
-      && (!incumbent || incumbent.pages > 1) && widthCost >= scorePageCost(2))) continue
-    expand?.(i, maximum, plan => {
-      const result = evaluate(plan, i)
-      if (result) expandedResults[i]!.push(result)
+  for (const { index } of ordered) {
+    expand?.(index, maximum, plan => {
+      const result = evaluate(plan, index)
+      if (result) expandedResults[index]!.push(result)
     })
   }
   // Scheduling can try promising seeds first to tighten the bound. Restore

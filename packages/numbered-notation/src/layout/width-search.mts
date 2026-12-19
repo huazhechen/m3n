@@ -48,7 +48,6 @@ export function minimumScoreWidthForRows(range: ScoreWidthRange, rowCount: numbe
 }
 
 export type WidthSearchOptions = {
-  iterative?: boolean
   widthRange?: ScoreWidthRange
   pageCostWeight?: number
   fontCostRange?: ScoreFontCostRange
@@ -97,156 +96,18 @@ export function chooseBestWidth(candidates: WidthCandidate[], pageCostWeight = 1
   return candidates.filter(isSafeWidthMeasurement).sort((a, b) => compareWidthMeasurements(a, b, pageCostWeight))[0] ?? null
 }
 
-/** Reader-only heuristic. A screen can nominate a width but only a full
- * solve can publish it. A failed nomination falls back to the exact grid. */
-async function iterativeWidths(measure: MeasureWidth, options: WidthSearchOptions, grid: WidthGrid,
-  policy: ScoreWidthCandidatePolicy): Promise<WidthSearchResult | undefined> {
-  const { minimum, maximum, step } = grid
-  const { pageCostWeight: weight, fontCostRange } = policy
-  const wideRange = maximum === config.maximum
-  const seen = new Set<string>()
-  const keys = new Map<number, object>()
-  const candidates: WidthMeasurement[] = []
-  let best: WidthMeasurement | undefined
-  let confirmed = false
-  type Pass = 'representatives' | 'nearby' | 'full'
-  const probe = async (width: number, pass: Pass = 'representatives') => {
-    options.signal?.throwIfAborted()
-    const id = width + ':' + pass
-    if (width < minimum || width > maximum || seen.has(id)) return false
-    if (best && width !== best.width && widthCannotWin(width, best, 1, weight, fontCostRange)) return false
-    seen.add(id)
-    const geometryKey = keys.get(width) ?? {}
-    keys.set(width, geometryKey)
-    const screen = pass === 'representatives'
-      ? { kind: pass, protectSinglePage: width === maximum && wideRange, wideRange,
-          longScore: wideRange && best && best.rows >= 26 && best.pageCount > 1 && width > minimum && width < maximum }
-      : pass === 'nearby' && best ? { kind: pass, width: best.width, rows: best.rows,
-          perCount: best.rows < 18 ? undefined : best.rows >= 24 ? 2 : best.totalCost > .6 ? 4 : 1 } : undefined
-    let candidate: WidthMeasurement
-    try {
-      candidate = await measure(width, { ...policy, geometryKey, screen,
-        // Permit remeasuring an equal winner despite reciprocal rounding.
-        widthBound: best && { width: best.width, quality: scoreWidthQuality(best, weight) * (1 - 1e-10) },
-      })
-    } catch (error) {
-      options.signal?.throwIfAborted()
-      if (error instanceof WidthSearchPruned) return false
-      throw error
-    }
-    options.signal?.throwIfAborted()
-    if (!isSafeWidthMeasurement(candidate) || !Number.isFinite(candidate.totalCost)) return false
-    if (pass === 'full') candidates.push(candidate)
-    if (best && compareWidthMeasurements(candidate, best, weight) > 0) return false
-    best = candidate
-    confirmed = pass === 'full'
-    if (confirmed) options.onBest?.(candidate)
-    return true
-  }
-
-  const half = Math.ceil((maximum - minimum) / step / 2)
-  await probe(minimum + half * step)
-  // A tall pilot may save a page before reaching the smallest type.
-  // Start halfway towards the wide end, then refine around that transition.
-  const quarter = Math.floor(half / 2)
-  const tall = wideRange && best && best.pageCount >= 3 && best.rows >= 26
-  if (tall) await probe(maximum - quarter * step)
-  const savedPage = tall && best && best.pageCount <= 2
-  if (!savedPage) await probe(maximum)
-  // A low-loss multi-page pilot can move straight to its neighbors
-  // when the wider page did not save paper and a half-step did not help.
-  const settled = () => wideRange && best && best.rows >= 26 && best.pageCount === 2
-    && best.totalCost < .5 && best.width === minimum + half * step
-  if (!tall && !settled()) await probe(minimum)
-  if (!best) return
-  const longScore = (c: WidthMeasurement) => c.pageCount > 1 && c.rows >= 18
-  // Probe both directions, starting with the largest cost's preferred side.
-  const initialStep = savedPage ? 1 : tall ? Math.floor(quarter / 2) : settled() ? quarter : half
-  for (let n = initialStep; n >= 1; n = Math.floor(n / 2)) {
-    if ((n === 1 && longScore(best)) || (n < quarter && settled())) break
-    const start = best.width
-    const narrower = Math.max(best.fontSizeCost ?? 0, best.bottomWhitespaceCost ?? 0,
-      best.spacingExpandedCost ?? 0, scorePageCost(best.pageCount, weight))
-    const wider = Math.max(best.spacingCrampedCost ?? 0, best.verticalCost ?? 0,
-      best.spacingUnevenCost ?? 0, best.pageTurnCost ?? 0)
-    const jump = (narrower >= wider ? -n : n) * step
-    await probe(start + jump)
-    await probe(start - jump)
-    if (!tall && start !== best.width) await probe(2 * best.width - start)
-  }
-
-  // Once the page count drops, probe back towards larger type before
-  // walking the grid. A failed jump leaves both adjacent probes intact.
-  if (savedPage && best.totalCost < 1.5 * scoreNumberedFontCost(best.width, fontCostRange))
-    await probe(best.width - Math.floor(quarter / 2) * step, 'nearby')
-  const center = best.width
-  if (longScore(best)) {
-    const refine = (width: number) => probe(width, 'nearby')
-    await refine(center)
-    for (const delta of [-step, step]) {
-      let width = center + delta
-      while (await refine(width)) width += delta
-    }
-    // Discrete line breaks can separate two useful widths by a losing one.
-    if (best.width < center && best.verticalCost === 0 && (best.fontSizeCost ?? 0) < best.totalCost * 2 / 3)
-      await refine(best.width - 2 * step)
-    if (center !== minimum && best.width === center && best.totalCost > Math.max(.5, scoreNumberedFontCost(center, fontCostRange) * 1.5)) {
-      const stride = ((best.verticalCost ?? 0) > (best.spacingCrampedCost ?? 0) ? 4 : 3) * step
-      for (let width = center + stride; width < maximum; width += stride) await refine(width)
-      const alternate = best.width
-      if (alternate !== center) {
-        await refine(alternate - step)
-        await refine(alternate + step)
-      }
-    }
-    await probe(best.width, 'full')
-  } else {
-    await probe(center, 'full')
-    for (const delta of [-step, step]) {
-      const screen = best.pageCount === 1 && (best.fontSizeCost ?? 0) > .4
-      if (await probe(center + delta, screen ? 'nearby' : 'full')) {
-        if (screen) await probe(center + delta, 'full')
-        await probe(center + 2 * delta, 'full')
-      }
-    }
-  }
-  // Screening orders the work only. A different row count can win beyond
-  // a losing neighbor. Only a proven lower bound can exclude a grid point.
-  if (!confirmed) return
-  for (let width = minimum; width <= maximum; width += step) {
-    await probe(width, 'full')
-    // No later pass can reuse this width's row geometry.
-    keys.delete(width)
-  }
-  const skippedWidths: number[] = []
-  // Only fully solved widths count toward audit coverage.
-  const solved = new Set(candidates.map(candidate => candidate.width))
-  for (let width = minimum; width <= maximum; width += step) if (!solved.has(width)) skippedWidths.push(width)
-  return { candidates, searchStats: { strategy: 'iterative-reader', requests: seen.size,
-    verifiedWidths: 0, skippedWidths, widthRange: options.widthRange } }
-}
-
-/** Complete grid by default. Only the live reader opts into screening. */
+/** Every competitive grid point is solved once with complete row search. */
 export function probeWidthCandidates(measure: MeasureWidth, options: WidthSearchOptions = {}): Promise<WidthSearchResult> {
   return searchWidths(measure, options)
 }
 
-async function searchWidths(measure: MeasureWidth, { iterative, verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions, pilotWidth?: number): Promise<WidthSearchResult> {
+async function searchWidths(measure: MeasureWidth, { verify, signal, prune = false, candidatePolicy: suppliedPolicy, prepareCandidate, onBest, widthRange, pageCostWeight = suppliedPolicy?.pageCostWeight ?? 1, fontCostRange = suppliedPolicy?.fontCostRange }: WidthSearchOptions, pilotWidth?: number): Promise<WidthSearchResult> {
   if (!Number.isFinite(pageCostWeight) || pageCostWeight < 0) throw new Error('Invalid score page cost weight')
   if (fontCostRange && (!Number.isFinite(fontCostRange.minimum) || !Number.isFinite(fontCostRange.maximum) || fontCostRange.maximum <= fontCostRange.minimum))
     throw new Error('Invalid score font cost range')
   const candidatePolicy = pageCostWeight === (suppliedPolicy?.pageCostWeight ?? 1) && fontCostRange === suppliedPolicy?.fontCostRange
     ? suppliedPolicy : { ...suppliedPolicy, pageCostWeight, ...(fontCostRange ? { fontCostRange } : {}) }
   const grid = widthSearchGrid(widthRange)
-  if (iterative && widthRange && prune && !verify && suppliedPolicy === exactScoreWidthPolicy) {
-    try {
-      const result = await iterativeWidths(measure, { signal, onBest, widthRange }, grid, candidatePolicy ?? exactScoreWidthPolicy)
-      if (result) return result
-    } catch {
-      signal?.throwIfAborted()
-      // A failed screen cannot exclude other widths. Retry with all plans.
-    }
-  }
   if (prepareCandidate && prune && !verify && suppliedPolicy === exactScoreWidthPolicy)
     return probePreparedWidths(prepareCandidate, { signal, candidatePolicy: candidatePolicy ?? exactScoreWidthPolicy, measure, onBest, grid, widthRange })
   const candidates: WidthCandidate[] = []

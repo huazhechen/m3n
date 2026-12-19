@@ -40,11 +40,6 @@ export function planScoreRowCandidates(candidates: Graph, densityTarget: number,
   const original = originalPlan ?? planScoreRows(candidates, densityTarget)
   if (!original) return []
   if (!neighboringRows || !original.length) return [original]
-  const screen = scoreWidthPolicyState().screen
-  if (screen) {
-    const nearby = screen.kind === 'nearby' ? screen.rows + 2 : 0
-    maximumRows = Math.min(maximumRows, Math.max(original.length + 4, nearby))
-  }
   const plans = rowPlans(candidates, densityTarget, original, maximumRows, intervalCost, balanceCost)
   if (!pagedMeasures) return plans
 
