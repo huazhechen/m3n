@@ -1,5 +1,5 @@
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
-import { element, type Ink } from './layout-svg.js'
+import { element, setNumericPath, type Ink } from './layout-svg.js'
 import { staffMusicSize } from './staff-music-font.js'
 
 /** A tapered bow clears local ink with its lower curved edge. */
@@ -36,22 +36,35 @@ export function staffSlur(left: number, right: number, staffTop: number, obstacl
     lift = Math.max(lift, Math.max(curve(a, height - thickness), curve(b, height - thickness)) + gap - obstacle.top)
   }
   start -= lift; end -= lift
-  const outerStart = curve(0, height), outerEnd = curve(1, height)
-  const innerStart = curve(0, height - thickness), innerEnd = curve(1, height - thickness)
-  const d = endpoints.openStart || endpoints.openEnd
-    ? `M${left} ${outerStart} C${left + width / 3} ${outerStart + slope(0, height) / 3} ${right - width / 3} ${outerEnd - slope(1, height) / 3} ${right} ${outerEnd} L${right} ${innerEnd} C${right - width / 3} ${innerEnd - slope(1, height - thickness) / 3} ${left + width / 3} ${innerStart + slope(0, height - thickness) / 3} ${left} ${innerStart} Z`
-    : `M${left} ${start} C${left + width / 3} ${start + delta / 3 - height} ${right - width / 3} ${end - delta / 3 - height} ${right} ${end} C${right - width / 3} ${end - delta / 3 - height + thickness} ${left + width / 3} ${start + delta / 3 - height + thickness} ${left} ${start} Z`
-  const path = element('path', { d, fill: '#000' })
   // Bound every short slice analytically, including the shifted upper vertex.
   // The same exact curve drives both drawing and collision geometry.
   const count = Math.max(1, Math.ceil(width / scoreLayoutConfig.staff.engine.slurInkSlice))
-  const boxes = Array.from({ length: count }, (_, i) => {
+  const vertex = ((3 * height - delta) / (6 * height) - from) / (to - from)
+  const boxes: Ink[] = []
+  let lowerStart = curve(0, height - thickness)
+  for (let i = 0; i < count; i++) {
     const a = i / count, b = (i + 1) / count
-    const peak = Math.max(a, Math.min(b, ((3 * height - delta) / (6 * height) - from) / (to - from)))
-    return { left: left + width * a, right: left + width * b,
+    const peak = Math.max(a, Math.min(b, vertex))
+    const lowerEnd = curve(b, height - thickness)
+    boxes.push({ left: left + width * a, right: left + width * b,
       top: curve(peak, height),
-      bottom: Math.max(curve(a, height - thickness), curve(b, height - thickness)) }
-  })
-  path.pathInk = { d: path.attributes.d!, boxes }
+      bottom: Math.max(lowerStart, lowerEnd) })
+    lowerStart = lowerEnd
+  }
+  let serialized: string | undefined
+  const primitive = {
+    boxes,
+    text() {
+      if (serialized !== undefined) return serialized
+      const outerStart = curve(0, height), outerEnd = curve(1, height)
+      const innerStart = curve(0, height - thickness), innerEnd = curve(1, height - thickness)
+      return serialized = endpoints.openStart || endpoints.openEnd
+        ? `M${left} ${outerStart} C${left + width / 3} ${outerStart + slope(0, height) / 3} ${right - width / 3} ${outerEnd - slope(1, height) / 3} ${right} ${outerEnd} L${right} ${innerEnd} C${right - width / 3} ${innerEnd - slope(1, height - thickness) / 3} ${left + width / 3} ${innerStart + slope(0, height - thickness) / 3} ${left} ${innerStart} Z`
+        : `M${left} ${start} C${left + width / 3} ${start + delta / 3 - height} ${right - width / 3} ${end - delta / 3 - height} ${right} ${end} C${right - width / 3} ${end - delta / 3 - height + thickness} ${left + width / 3} ${start + delta / 3 - height + thickness} ${left} ${start} Z`
+    },
+  }
+  const path = element('path', { d: '', fill: '#000' })
+  setNumericPath(path, primitive)
+  path.pathInk = { get d() { return primitive.text() }, boxes }
   return element('g', { class: 'slur' }, [path])
 }

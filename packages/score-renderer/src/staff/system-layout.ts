@@ -116,8 +116,11 @@ export function arrangeStaffSystem(
   const index = (child: XmlNode, staff?: XmlNode, measure?: XmlNode) => {
     if (!measure && hasClass(child, 'measure')) measure = child
     if (hasClass(child, 'staff')) staff = child
-    if (isDecoration(child)) attached.push(child)
-    if (attached.length || hasClass(child, 'verse') || child.attributes['data-staff'] === 'bass') needsArrangement = true
+    if (isDecoration(child)) {
+      attached.push(child)
+      if (!hasClass(child, 'mNum')) needsArrangement = true
+    }
+    if (hasClass(child, 'verse') || child.attributes['data-staff'] === 'bass') needsArrangement = true
     const raw = child.attributes.class
     if (raw && interesting.test(raw)) for (const name of raw.split(/\s+/)) if (wanted.has(name)) {
       if (measure && name === 'mNum') numberMeasures.add(measure)
@@ -138,7 +141,10 @@ export function arrangeStaffSystem(
   index(node)
   const byClass = (name: string) => classes.get(name) ?? []
   // Rows without movable attachments or lyrics already have final geometry.
-  if (!needsArrangement) return finishStaffSystem(node, geometry, byClass, 0, attachmentGap)
+  if (!needsArrangement) {
+    if (numberMeasures.size) placeStaffMeasureNumbers(nodes(node).filter(n => hasClass(n, 'measure')), numberMeasures, geometry)
+    return finishStaffSystem(node, geometry, byClass, 0, attachmentGap)
+  }
   const scale = STAFF_SCALE,
     gap = attachmentGap / scale
   const measures = nodes(node).filter((n) => hasClass(n, 'measure'))
@@ -192,25 +198,7 @@ export function arrangeStaffSystem(
   for (const verse of verses) if (!verse.preparedMusicInk && !textContent(verse).replace(/[\s\u200B\u2800]/g, '')) verse.children = []
   // Pack actual lyric ink for each staff independently, with no phantom row
   // for trailing placeholders. The engine's music and bass staves stay intact.
-  for (const measure of measures) {
-    if (!numberMeasures.has(measure)) continue
-    if (measure !== measures.at(-1)) {
-      const removeNumbers = (parent: XmlNode) => {
-        parent.children = parent.children.filter((child) => typeof child === 'string' || !hasClass(child, 'mNum'))
-        nodes(parent).forEach(removeNumbers)
-      }
-      removeNumbers(measure)
-    } else {
-      const bars = findAll(measure, (n) => hasClass(n, 'staff-bar'))
-      if (bars.length)
-        for (const number of findAll(measure, (n) => hasClass(n, 'mNum'))) {
-          const barInk = union(bars.flatMap((bar) => geometry.pieces(bar)))
-          const ink = geometry.ink(number)
-          number.children.unshift(element('rect', { x: String(ink.left - style.measureNumberPadding / scale), y: String(ink.top - style.measureNumberPadding / scale), width: String(ink.right - ink.left + style.measureNumberPadding / scale), height: String(ink.bottom - ink.top + 2 * style.measureNumberPadding / scale), fill: '#fff' }))
-          translate(number, barInk.right - ink.right, barInk.top - style.measureNumberBarGap / scale - ink.bottom)
-        }
-    }
-  }
+  placeStaffMeasureNumbers(measures, numberMeasures, geometry)
   const staffsByMeasure = measures.map(m => nodes(m).filter(n => hasClass(n, 'staff')))
   const lanes = Math.max(0, ...staffsByMeasure.map(staffs => staffs.length))
   const lyricRows = new Map<number, Ink[]>()
@@ -380,15 +368,18 @@ export function arrangeStaffSystem(
     const localGap = staffAttachmentGap(attachment, attachmentGap)
     const attachmentLane = attachment.attributes['data-m3n-staff']
     const lane = attachmentLane === undefined ? undefined : Number(attachmentLane)
+    const shifted = moveInk(ink, dx, 0)
     const localUpperText = lanes === 1 && ['dir', 'harm', 'fing'].some(kind => hasClass(attachment, kind))
     if (localUpperText || hasClass(attachment, 'tempo') || hasClass(attachment, 'repeatMark') || hasClass(attachment, 'octave') || (below && (lanes === 1 || attachmentLane !== undefined))) {
       // Start next to the local music, then let the normal ink avoidance
       // clear stems, curves and directions instead of preserving a fixed gap.
-      const local = (attachmentLane !== undefined ? belowMusic(Number(attachmentLane)) : music)
-        .filter(other => overlapsX(moveInk(ink, dx, 0), other, localGap / 2))
-      if (local.length) dy = below
-        ? Math.max(...local.map(other => other.bottom)) + localGap - ink.top
-        : Math.min(...local.map(other => other.top)) - localGap - ink.bottom
+      let edge: number | undefined
+      for (const other of lane === undefined ? music : belowMusic(lane)) {
+        if (overlapsX(shifted, other, localGap / 2)) edge = below
+          ? Math.max(edge ?? -Infinity, other.bottom)
+          : Math.min(edge ?? Infinity, other.top)
+      }
+      if (edge !== undefined) dy = below ? edge + localGap - ink.top : edge - localGap - ink.bottom
     }
     if (standalone || isHeadingTempo(attachment)) dy = union(obstacles).top - localGap - ink.bottom
     // Consecutive wedges may share a baseline with a small real gap between
@@ -405,7 +396,7 @@ export function arrangeStaffSystem(
       // Octave lines belong to the notes. Tempo is always outside a crossed
       // upper octave line, even if the inner gap could fit the text.
       for (const octave of upperOctaves)
-        if (overlapsX(moveInk(ink, dx, 0), octave, clearance / 2)) dy = Math.min(dy, octave.top - ink.bottom - clearance)
+        if (overlapsX(shifted, octave, clearance / 2)) dy = Math.min(dy, octave.top - ink.bottom - clearance)
     }
     if (ending) {
       // Empty space underneath a volta's horizontal rule is not ink. Let
@@ -415,10 +406,12 @@ export function arrangeStaffSystem(
         .map(other => other.top - piece.bottom - clearance))
       if (offsets.length) dy = Math.min(...offsets)
     }
-    const intervals = attachmentPieces.flatMap(piece => closePlacement
-      .filter(other => overlapsX(piece, other, isHairpin(attachment) && hairpinPieces.has(other) ? 0 : clearance / 2))
-      .map(other => ({ start: other.top - piece.bottom - clearance, end: other.bottom - piece.top + clearance })))
-      .sort((a, b) => below ? a.start - b.start : b.end - a.end)
+    const hairpin = isHairpin(attachment)
+    const intervals: { start: number; end: number }[] = []
+    for (const piece of attachmentPieces) for (const other of closePlacement)
+      if (overlapsX(piece, other, hairpin && hairpinPieces.has(other) ? 0 : clearance / 2))
+        intervals.push({ start: other.top - piece.bottom - clearance, end: other.bottom - piece.top + clearance })
+    intervals.sort((a, b) => below ? a.start - b.start : b.end - a.end)
     for (const interval of intervals)
       if (dy > interval.start && dy < interval.end) dy = below ? interval.end : interval.start
     if (dx || dy) translate(attachment, dx, dy)
@@ -433,7 +426,7 @@ export function arrangeStaffSystem(
       for (const piece of placed) for (const next of belowMusic(lane + 1))
         if (overlapsX(piece, next, clearance / 2)) staffSpacing = Math.max(staffSpacing, piece.bottom + clearance - next.top)
     }
-    if (isHairpin(attachment)) placed.forEach((piece) => hairpinPieces.add(piece))
+    if (hairpin) placed.forEach((piece) => hairpinPieces.add(piece))
   }
   for (let lane = 1; lane < lanes; lane++) {
     const above = [...belowMusic(lane - 1), ...placedDecorations
@@ -462,6 +455,29 @@ export function arrangeStaffSystem(
   return finishStaffSystem(node, geometry, byClass, staffSpacing, attachmentGap,
     [...lyricRows.values()].flat().map(row => moveInk(row, inset, 0)))
 }
+function placeStaffMeasureNumbers(measures: XmlNode[], numberMeasures: Set<XmlNode>, geometry: SvgGeometry) {
+  const scale = STAFF_SCALE
+  for (const measure of measures) {
+    if (!numberMeasures.has(measure)) continue
+    if (measure !== measures.at(-1)) {
+      const removeNumbers = (parent: XmlNode) => {
+        parent.children = parent.children.filter((child) => typeof child === 'string' || !hasClass(child, 'mNum'))
+        nodes(parent).forEach(removeNumbers)
+      }
+      removeNumbers(measure)
+    } else {
+      const bars = findAll(measure, (n) => hasClass(n, 'staff-bar'))
+      if (bars.length)
+        for (const number of findAll(measure, (n) => hasClass(n, 'mNum'))) {
+          const barInk = union(bars.flatMap((bar) => geometry.pieces(bar)))
+          const ink = geometry.ink(number)
+          number.children.unshift(element('rect', { x: String(ink.left - style.measureNumberPadding / scale), y: String(ink.top - style.measureNumberPadding / scale), width: String(ink.right - ink.left + style.measureNumberPadding / scale), height: String(ink.bottom - ink.top + 2 * style.measureNumberPadding / scale), fill: '#fff' }))
+          translate(number, barInk.right - ink.right, barInk.top - style.measureNumberBarGap / scale - ink.bottom)
+        }
+    }
+  }
+}
+
 function finishStaffSystem(node: XmlNode, geometry: SvgGeometry, byClass: (name: string) => XmlNode[],
   staffSpacing: number, attachmentGap: number, lyricRows: Ink[] = []): StaffSystem {
   const scale = STAFF_SCALE

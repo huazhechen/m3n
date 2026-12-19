@@ -58,7 +58,9 @@ export function pageFrontierPlans(graph: readonly (readonly ScoreLineCandidate[]
       const loss = budget.rowAt(start, end).cramped ** 2
       const layers: State[][] = []
       let row: Row | undefined
+      let bound: Row | undefined
       let previousRow: Row | undefined, distance = 0
+      let previousBoundRow: Row | undefined, boundDistance = 0
       const extend = (prior?: State, upper?: Row) => {
         const count = (prior?.count ?? 0) + 1
         const squares = (prior?.squares ?? 0) + loss
@@ -68,19 +70,21 @@ export function pageFrontierPlans(graph: readonly (readonly ScoreLineCandidate[]
         // The cost bound is monotone for at most k remaining rows.
         let needed = least[end]!
         while (costs[needed]! > balance) needed++
-        if (lower !== geometry) {
-          const bound = lower.at(start, end)
-          const yFloor = prior ? prior.y + lower.distance(upper!, bound) : bound.first
-          const layer = layers[count]
-          if (layer?.length) {
-            let lo = 0, hi = layer.length
-            while (lo < hi) {
-              const mid = (lo + hi) >>> 1
-              if (layer[mid]!.y <= yFloor) lo = mid + 1
-              else hi = mid
-            }
-            if (lo && layer[lo - 1]!.squares <= squares) return
+        const existing = layers[count]
+        if (lower !== geometry && existing?.length) {
+          bound ??= lower.at(start, end)
+          if (upper && previousBoundRow !== upper) {
+            boundDistance = lower.distance(upper, bound)
+            previousBoundRow = upper
           }
+          const yFloor = prior ? prior.y + boundDistance : bound.first
+          let lo = 0, hi = existing.length
+          while (lo < hi) {
+            const mid = (lo + hi) >>> 1
+            if (existing[mid]!.y <= yFloor) lo = mid + 1
+            else hi = mid
+          }
+          if (lo && existing[lo - 1]!.squares <= squares) return
         }
         row ??= geometry.at(start, end)
         // States sharing a last row also share the exact adjacent distance.

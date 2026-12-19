@@ -242,7 +242,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       }
       return inputs
     }
-    const endpointFor = (start: number, end: number) => (id: string) => {
+    const endpointFor = (start: number, end: number) => {
       let eventMeasures = graphEventMeasures.get(graphKey)
       if (!eventMeasures) {
         eventMeasures = new Map<string, number>()
@@ -254,8 +254,10 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
         })
         graphEventMeasures.set(graphKey, eventMeasures)
       }
-      const index = eventMeasures.get(id)
-      return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
+      return (id: string) => {
+        const index = eventMeasures.get(id)
+        return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
+      }
     }
     const rowFor = (start: number, end: number, line: StaffLine) => {
       const key = rowKey(start,end,line.target)

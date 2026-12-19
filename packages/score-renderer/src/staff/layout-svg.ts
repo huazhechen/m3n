@@ -6,7 +6,7 @@ import { staffCharacterInk } from './staff-music-font.js'
 import type { StaffNumericPath } from './staff-glyph-primitive.js'
 const escapeXml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;')
 
-export type XmlNode = { tagName: string; attributes: Record<string, string>; children: Array<XmlNode | string>; textValue?: string; geometryChildren?: () => XmlNode[]; preparedMusicInk?: { boxes: readonly Ink[]; classes: readonly string[] }; numericInk?: readonly Ink[]; renderNodes?: () => Array<XmlNode | string>; numericPath?: StaffNumericPath; pathInk?: { d: string; boxes: readonly Ink[] }; classTokens?: { raw: string; names: Set<string> } }
+export type XmlNode = { tagName: string; attributes: Record<string, string>; children: Array<XmlNode | string>; textValue?: string; geometryChildren?: () => XmlNode[]; preparedMusicInk?: { boxes: readonly Ink[]; classes: readonly string[] }; numericInk?: readonly Ink[]; renderNodes?: () => Array<XmlNode | string>; numericPath?: Pick<StaffNumericPath, 'boxes' | 'text'>; pathInk?: { d: string; boxes: readonly Ink[] }; classTokens?: { raw: string; names: Set<string> } }
 export type Ink = { left: number; right: number; top: number; bottom: number }
 export const nodes = (node: XmlNode) => node.children.filter((child): child is XmlNode => typeof child !== 'string')
 export function hasClass(node: XmlNode, name: string): boolean {
@@ -65,7 +65,7 @@ const numericPathAttribute: PropertyDescriptor = {
     Object.defineProperty(this, 'd', { value, enumerable: true, configurable: true, writable: true })
   },
 }
-export function setNumericPath(node: XmlNode, primitive: StaffNumericPath): void {
+export function setNumericPath(node: XmlNode, primitive: Pick<StaffNumericPath, 'boxes' | 'text'>): void {
   node.numericPath = primitive
   pathOwners.set(node.attributes, node)
   Object.defineProperty(node.attributes, 'd', numericPathAttribute)
@@ -241,15 +241,16 @@ function transform(b: Ink, m: Matrix, borrow = false): Ink {
 type OmitNode = ((node: XmlNode) => boolean) & { classNames?: ReadonlySet<string> }
 function omitClasses(classNames: readonly string[]): OmitNode {
     const names = new Set(classNames)
+    const matches = new Map<string, boolean>()
     const omit: OmitNode = child => {
       const raw = child.attributes.class
       if (!raw) return false
-      if (names.has(raw)) return true
-      if (!/\s/.test(raw)) return false
-      let saved = child.classTokens
-      if (!saved || saved.raw !== raw) child.classTokens = saved = { raw, names: new Set(raw.split(/\s+/)) }
-      for (const name of saved.names) if (names.has(name)) return true
-      return false
+      let match = matches.get(raw)
+      if (match === undefined) {
+        match = names.has(raw) || /\s/.test(raw) && raw.split(/\s+/).some(name => names.has(name))
+        matches.set(raw, match)
+      }
+      return match
     }
     omit.classNames = names
     return omit
@@ -273,7 +274,7 @@ export class SvgGeometry {
   }
   private readonly transforms = new Map<string, Matrix>()
   private readonly pathBounds = new Map<string, Ink>()
-  private readonly paths = new WeakMap<XmlNode, { d: string | StaffNumericPath; half: number; boxes: readonly Ink[] }>()
+  private readonly paths = new WeakMap<XmlNode, { d: string | Pick<StaffNumericPath, 'boxes' | 'text'>; half: number; boxes: readonly Ink[] }>()
   private readonly leafTextInk = new WeakMap<XmlNode, { content: string; size: number; bold: boolean; italic: boolean;
     x: string | undefined; y: string | undefined; anchor: string; boxes: Ink[] }>()
   constructor(
@@ -393,7 +394,8 @@ export class SvgGeometry {
           }
           return bounds
         })
-        const inflated = raw!.map(b => ({ left: b.left - half, right: b.right + half, top: b.top - half, bottom: b.bottom + half }))
+        const inflated = typeof d !== 'string' && half === 0 ? raw!
+          : raw!.map(b => ({ left: b.left - half, right: b.right + half, top: b.top - half, bottom: b.bottom + half }))
         saved = { d, half, boxes: inflated }
         this.paths.set(node, saved)
       }

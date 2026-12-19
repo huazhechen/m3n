@@ -278,7 +278,6 @@ export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[],
         const e = m.measure.melody[0]?.event
         return e?.sectionLabelBreakAfter || (e?.sectionLabel && staffSectionLabelWidth(e.sectionLabel, measureText) > width / 2)
       }).map(m => m.id))
-      const lineOf = relationLines()
       // Add word connectors before vertical verse packing, so the text and
       // its hyphen move together and share measurement/painting geometry.
       const anchorSequence = lyricAnchors
@@ -368,22 +367,16 @@ export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[],
           : lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset
         return { a, b, lane, left, right }
       }
-      const span = (interval: typeof intervals[number]) => {
-        const { left, right } = intervalBounds(interval)
-        return right - left
-      }
+      const lineOf = relationLines()
       const orderedIntervals = intervals.filter(({ start, end }) => {
         const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
         return !(lineIndex < from || lineIndex > to)
-      }).sort((a, b) =>
-        a.interval.kind === 'lg' && b.interval.kind === 'lg' ? span(a) - span(b)
+      }).map(relation => ({ interval: relation.interval, ...intervalBounds(relation) })).sort((a, b) =>
+        a.interval.kind === 'lg' && b.interval.kind === 'lg' ? (a.right - a.left) - (b.right - b.left)
           : Number(b.interval.kind === 'lg') - Number(a.interval.kind === 'lg'))
       const tupletsPlaced = orderedIntervals.some(({ interval }) => interval.kind === 'lg')
       if (tupletsPlaced) placeStaffTuplets(node, tieGeometry, undefined, attachmentGap)
-      for (const { interval, start, end } of orderedIntervals) {
-        const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
-        if (lineIndex < from || lineIndex > to) continue
-        const { a, b, lane, left, right } = intervalBounds({ interval, start, end })
+      for (const { interval, a, b, lane, left, right } of orderedIntervals) {
         const yTop = (models[0]!.staves[lane]?.y ?? 0) + staffMusicSize()
         const low = (models[0]!.staves[lane]?.y ?? 0) + (staffMusicSize() * 2)
         if (interval.kind === 'lg') {
@@ -392,9 +385,9 @@ export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[],
             return staff ? [element('g', staff.attributes, nodes(staff).filter(n => !hasClass(n, 'verse')))] : []
           })))
           const headTop = (note: StaffNoteAnchor | undefined) => note
-          ? Math.min(...note.ys) + staffGlyphMetrics(note.prepared.head, note.prepared.size).top : yTop
-        const slur = staffSlur(left, right, yTop, music.filter(p => p.left < right && p.right > left), attachmentGap,
-          { left: headTop(a?.first), right: headTop(b?.last), openStart: !a, openEnd: !b })
+            ? Math.min(...note.ys) + staffGlyphMetrics(note.prepared.head, note.prepared.size).top : yTop
+          const slur = staffSlur(left, right, yTop, music, attachmentGap,
+            { left: headTop(a?.first), right: headTop(b?.last), openStart: !a, openEnd: !b })
           slur.attributes['data-m3n-staff'] = String(lane)
           node.children.push(slur)
           music.push(...tieGeometry.pieces(slur))

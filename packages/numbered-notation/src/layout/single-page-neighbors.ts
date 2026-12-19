@@ -3,7 +3,7 @@ import { pageFrontierPlans } from './page-frontier.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
-import { scorePageCollision, scoreImmutablePageCollision, scorePageDistance } from './page-collision.js'
+import { scorePageCollision, scoreImmutablePageInkSeparation, scorePageDistance } from './page-collision.js'
 import { scoreVisualInkGapWitness } from './ink-separation.js'
 import { scorePageGeometry, sortedScorePageInk, visualPieces } from './page-geometry.js'
 import type { ScoreInk, ScorePageBlock } from './geometry.js'
@@ -102,7 +102,7 @@ export function singlePageProof(size: number, page: SinglePageBounds) {
     let collision = upper.distances?.get(lower)
     if (collision === undefined) {
       if (upper.exact && lower.exact) {
-        collision = scoreImmutablePageCollision(upper.exact, lower.exact).collision
+        collision = scoreImmutablePageInkSeparation(upper.exact, lower.exact)
       } else {
         // Core clearance often proves the distance using only the envelope.
         // Prepare sorted channels once, on the first pair that needs ink.

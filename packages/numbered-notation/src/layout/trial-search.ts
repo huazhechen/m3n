@@ -29,12 +29,13 @@ export function solveScoreTrials<P extends Plan, T extends Result>(
   const widthCost = widthBound ? 1 / widthBound.quality - 1 : Infinity
   const font = scoreNumberedFontCost(width)
   // Without an incumbent, try to establish the paper budget early.
-  // Prefer saving a row over a unit of horizontal loss for tall scores.
+  // Use the paper cost to prioritize short seeds on tall scores.
   // This affects scheduling only, never the cost or tie order.
   const shortest = paged && !widthBound && expand
     ? plans.reduce((n, plan) => Math.min(n, plan.systemCount), Infinity) : 0
+  const extraPageCost = scorePageCost(2)
   const ordered = orderScoreLayoutTrials(plans, shortest > 8
-    ? plan => priority(plan) + (plan.systemCount - shortest) : priority)
+    ? plan => priority(plan) + (plan.systemCount - shortest) * extraPageCost : priority)
   // Each seed can move at most two of its boundaries by one unit.
   // Reserve roundoff room for the entire tree, including unvisited leaves.
   const reorderedTrials = expand

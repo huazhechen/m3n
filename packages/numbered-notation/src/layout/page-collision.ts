@@ -9,20 +9,19 @@ export type ScoreCollisionInk = {
 }
 export type ScoreCollision = { collision: number; edge: number }
 
-/** Shared element collision rule. Fixed attachment clearances are independent
- * of the elastic core gap. Boundary-only labels reserve page edges. */
-export function scorePageCollision(upper: ScoreCollisionInk, lower: ScoreCollisionInk): ScoreCollision {
-  const separation = (a: readonly ScoreInk[], b: readonly ScoreInk[]) => {
-    let distance = sortedScoreInkSeparation(a, b)
-    // Preserve point-like rules without giving them an artificial painted width.
-    for (const first of pointPieces(a))
-      for (const second of b) if (first.left < second.right && first.right > second.left)
-        distance = Math.max(distance, first.bottom - second.top)
-    for (const second of pointPieces(b))
-      for (const first of a) if (first.left < second.right && first.right > second.left)
-        distance = Math.max(distance, first.bottom - second.top)
-    return distance
-  }
+function separation(a: readonly ScoreInk[], b: readonly ScoreInk[]) {
+  let distance = sortedScoreInkSeparation(a, b)
+  // Preserve point-like rules without giving them an artificial painted width.
+  for (const first of pointPieces(a))
+    for (const second of b) if (first.left < second.right && first.right > second.left)
+      distance = Math.max(distance, first.bottom - second.top)
+  for (const second of pointPieces(b))
+    for (const first of a) if (first.left < second.right && first.right > second.left)
+      distance = Math.max(distance, first.bottom - second.top)
+  return distance
+}
+
+function edgeSeparation(upper: ScoreCollisionInk, lower: ScoreCollisionInk) {
   let edge = -Infinity
   if (lower.edgeInk?.length) {
     const fixed = edgePieces(lower.edgeInk, true)
@@ -32,13 +31,20 @@ export function scorePageCollision(upper: ScoreCollisionInk, lower: ScoreCollisi
     if (upper.boundaryInk?.length) edge = Math.max(edge, separation(boundaryPieces(upper.boundaryInk), fixed))
   }
   if (upper.edgeInk?.length) edge = Math.max(edge, separation(edgePieces(upper.edgeInk, false), lower.ink))
+  return edge
+}
+
+/** Shared element collision rule. Fixed attachment clearances are independent
+ * of the elastic core gap. Boundary-only labels reserve page edges. */
+export function scorePageCollision(upper: ScoreCollisionInk, lower: ScoreCollisionInk): ScoreCollision {
+  const edge = edgeSeparation(upper, lower)
   return { collision: separation(upper.ink, lower.ink), edge }
 }
 
 type ImmutableCollisionInk = ScoreCollisionInk & { ink: ScoreInk[]; sorted: boolean }
-const immutableCollisions = new WeakMap<ImmutableCollisionInk, WeakMap<ImmutableCollisionInk, ScoreCollision>>()
+const immutableCollisions = new WeakMap<ImmutableCollisionInk, WeakMap<ImmutableCollisionInk, { collision: number; edge?: number }>>()
 
-export function scoreImmutablePageCollision(upper: ImmutableCollisionInk, lower: ImmutableCollisionInk) {
+function immutableCollisionPair(upper: ImmutableCollisionInk, lower: ImmutableCollisionInk) {
   let byLower = immutableCollisions.get(upper)
   if (!byLower) immutableCollisions.set(upper, byLower = new WeakMap())
   let collision = byLower.get(lower)
@@ -47,10 +53,22 @@ export function scoreImmutablePageCollision(upper: ImmutableCollisionInk, lower:
       row.ink.sort((a, b) => a.left - b.left)
       row.sorted = true
     }
-    collision = scorePageCollision(upper, lower)
+    collision = { collision: separation(upper.ink, lower.ink), edge: undefined }
     byLower.set(lower, collision)
   }
   return collision
+}
+
+/** Adjacent-row proofs only use music ink. Exact fitting can reuse that
+ * distance and measure the additional edge clearance when it needs it. */
+export function scoreImmutablePageInkSeparation(upper: ImmutableCollisionInk, lower: ImmutableCollisionInk) {
+  return immutableCollisionPair(upper, lower).collision
+}
+
+export function scoreImmutablePageCollision(upper: ImmutableCollisionInk, lower: ImmutableCollisionInk): ScoreCollision {
+  const pair = immutableCollisionPair(upper, lower)
+  pair.edge ??= edgeSeparation(upper, lower)
+  return pair as ScoreCollision
 }
 
 /** One non-core clearance policy for both notation adapters and every solver. */
