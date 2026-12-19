@@ -1,5 +1,5 @@
 {
-  "fingerprint": "ef2392dd0245b842fed1b8b34fae657097a28ac57284112fcb216838a0dc70f0",
+  "fingerprint": "f31d6a6fea2d1803c47f50cf7be9a981ad95c1abd48aeae6c0a795c42387abfb",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"3548ff2ac96b71290ad5a6f5f7753e258f6e25f6204ceb179fad19c63c91d9ca","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"11836ace6b496fe1ed621afb85a5ea65a1c26142957d4daa88ce93a371aba437","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
@@ -27,7 +27,7 @@
     "src/scores/castle_in_the_sky_01.m3n": {"source":"c682cacd02246329e1733aea3e859ac476164a0cdeda4870a480178a49f0a1ab","key":"4751c29e120bbcb72b7ccbc065bd42aa0c5d00812c4245cd56cf071a7a338bf7","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/scores/cha_er_da_shi_01.m3n": {"source":"0791095885c472a5bfd1b844e7245dea588868981bda49ac5f623b83d9c7017a","key":"16443b8b380197db13885324754e1ea19d6fd818327b295b1cb47f07429341ef","widths":{"movable":[610,610],"fixed":[620,620],"staff":[640,640]}},
     "src/scores/che_zhan_01.m3n": {"source":"7787334209db2b741e0ae01f714fb824f247d0307bcd4d775eda87b66dcc6168","key":"b14a766543756a0b0a9fc3efc166a50e7398d110f192f84bb9672daabb7da5b5","widths":{"movable":[590,720],"fixed":[570,720],"staff":[580,720]}},
-    "src/scores/chen_si_01.m3n": {"source":"931236766feee090e1b8583d4986b58a87466a720eba51b459f140a85247ac05","key":"6a14a4cdd2b19124ec6bddf9ea720c15e83bfc5a8ded57645beb9a962f648091","widths":{"movable":[640,650],"fixed":[640,670],"staff":[640,710]}},
+    "src/scores/chen_si_01.m3n": {"source":"931236766feee090e1b8583d4986b58a87466a720eba51b459f140a85247ac05","key":"6a14a4cdd2b19124ec6bddf9ea720c15e83bfc5a8ded57645beb9a962f648091","widths":{"movable":[640,650],"fixed":[640,670],"staff":[540,710]}},
     "src/scores/chong_er_fei_01.m3n": {"source":"74c6837bfe14091f36c97409b61ddddcd8be367159d2ae7b069112ec657f3844","key":"0f68441b2e09ae71dc2448c83590e8b9c92c17bc74cdf19bb1d924e63fed6d0c","widths":{"movable":[550,550],"fixed":[560,560],"staff":[540,540]}},
     "src/scores/circus_rag_01.m3n": {"source":"9b2acad850ceaf37335395dae8d8b57ca4e4ed80aa62b39e931d0e88a42c676a","key":"37f6d4670db68fe06351747554e1cbc13364fde7836397d5c898b6207acef6ad","widths":{"movable":[540,540],"fixed":[540,540],"staff":[550,550]}},
     "src/scores/da_yu_01.m3n": {"source":"c6a4452fb8ece0820c6d8cb24cb8d924f66e9aac056b619ff3903a5e1253b42a","key":"86fb78d742857971025cb03c7b42dafdf9f459bdd862896af148742460987a8d","widths":{"movable":[550,550],"fixed":[570,570],"staff":[580,580]}},

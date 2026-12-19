@@ -1,5 +1,4 @@
 import { visualPageBound } from './visual-bound.js'
-import { pageFrontierPlans } from './page-frontier.js'
 import { scoreLayoutConfig } from '../score-layout-config.js'
 import { scoreHeaderGap, type ScoreVerticalSpacing } from './policy.js'
 import { scoreLyricRowGap } from './lyric-coverage.js'
@@ -14,7 +13,6 @@ type Graph = readonly (readonly ScoreLineCandidate[])[]
 
 type SinglePageBounds = {
   available: number; gap: number; row: (start: number, end: number) => ScorePageBlock
-  frontierRow?: (start: number, end: number) => ScorePageBlock
   headerRows?: number
   instrumentalSpacing?: ScoreVerticalSpacing
   lyricSpacing?: ScoreVerticalSpacing
@@ -678,19 +676,4 @@ export function visitScoreNeighbors(graph: Graph, plans: number[][], page: Singl
       if (proof.fits(path, total, limit)) offer(path.slice(), cost)
     },
   }, coarse === proof ? proof : { ...coarse, at: (start, end) => proof.known(start, end) ?? coarse.at(start, end) })
-  // The two reader grid endpoints get a height-aware one-page pass.
-  // Use a separate stable geometry cache so prior exact trials cannot
-  // change the proposal set when width pruning or scheduling changes.
-  const { middle, maximum: widest } = scoreLayoutConfig.pageWidth
-  if (width !== middle && width !== widest) return
-  const remaining = search.neighborBudget(width, maximum()) ?? { maximum: Infinity, rowAt: search.rowAt }
-  const geometry = singlePageProof(graph.length, { ...page, row: page.frontierRow ?? page.row })
-  const frontier = pageFrontierPlans(graph, geometry, remaining, page.minimumCore ?? 0, page.gap, page.frontierRow ? coarse : geometry)
-  const keys = new Set(plans.map(plan => plan.join(',')))
-  for (const ends of frontier) {
-    if (keys.has(ends.join(','))) continue
-    const cost = search.horizontal(ends)
-    const total = cost.spacingCost + cost.overflowCost + font
-    if (total <= maximum() && proof.fits(ends, total, maximum())) offer(ends, cost)
-  }
 }

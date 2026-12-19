@@ -330,8 +330,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       if (preflight) pilotOccupancy ??= () => positionedProof.pilotOccupancy(proposals)
       deferred = true
       const page = { instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined, headerRows: 1,
-        available, gap: minimumGap, minimumCore, row: boundAt,
-        frontierRow: (start: number, end: number) => staffRowBlock(rowFor(start, end, graph.makeLines([end], false, start, false)[0]!), start, minimumGap) }
+        available, gap: minimumGap, minimumCore, row: boundAt }
       expand = (maximum, offer) => visitScoreNeighbors(planningGraph.candidates, proposals, page, search, positionedProof,
         candidateWidth, fontSizeCost, maximum, (ends, cost) => offer(propose(ends, cost)), singlePageProof(members.length, page))
     }

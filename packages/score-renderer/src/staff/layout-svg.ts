@@ -343,7 +343,7 @@ export class SvgGeometry {
     if (raw) {
       let local = this.transforms.get(raw)
       if (!local) { local = matrix(raw); this.transforms.set(raw, local) }
-      m = multiply(parent, local)
+      m = parent === identity ? local : multiply(parent, local)
     }
     // Numeric events own exact primitive boxes; avoid walking their note
     // wrappers again. Arbitrary filters must still inspect the real children.
