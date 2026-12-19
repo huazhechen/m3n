@@ -1,5 +1,5 @@
 import { staffMeasureLowerEnvelope } from './staff-measure-bounds.js'
-import { prepareScoreCorePageLowerBound, prepareScoreVoltaCost, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, type ScoreMinimumSpacing, solveScoreTrials, planScoreRowCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, scorePageFloorCanWin, scoreCorePagePlanCanWin, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
+import { prepareScoreCorePageLowerBound, prepareScoreVoltaCost, minimumScorePlanBound, scoreNumberedFontCost, scoreHorizontalComfort, type ScoreMinimumSpacing, solveScoreTrials, planScoreRowCandidates, visitScoreNeighbors, singlePageProof, prepareScoreRowSearch, scoreVerticalSpacing, scoreFixedVerticalSpacing, scoreCorePageLowerBound, scoreTwoPageTurnCanWin, scoreUnpositionedCoreBound, mergeScoreHeightEnvelopes, scoreEnvelopeBlock, scoreLayoutConfig, scoreLineQuality, scoreHeaderGap, scoreSpacingRows, scoreFullWidthSpacing, scoreVoltaSplits, scoreLayoutCosts, scoreLyricGapScale } from '@m3n/numbered-notation/layout'
 import { SCORE_TEXT_FONT } from '@m3n/numbered-notation'
 import { DEFAULT_PREFERRED_WIDTH, type ScoreDocument } from '@m3n/notation'
 import { findAll, hasClass, element, translate, moveInk, xml, SvgGeometry, type XmlNode } from './layout-svg.js'
@@ -10,7 +10,7 @@ import { a4SourcePageHeight } from '../score-export.js'
 import { prepareStaffMeasurementTask, type StaffMeasurementTask, type StaffMeasurementPlatform } from './staff-measurement-task.js'
 export { prepareStaffMeasurementTask, type StaffMeasurementTask, type StaffMeasurementPlatform } from './staff-measurement-task.js'
 import { staffMusicCentre, staffHeaderBlock, staffRowBlock, paginateStaffBlocks, staffPagesFromPlacement } from './staff-row-pagination.js'
-import { engraveStaffSystems, prepareStaffSystems, type PreparedStaffSystem } from './staff-system.js'
+import { engraveStaffSystems } from './staff-system.js'
 import { createWidthGeometryCache, ScoreBreakPlanCache, ScoreRowGeometryCache } from '@m3n/numbered-notation/layout'
 import { staffLyricPageBound } from './staff-lyric-page-bound.js'
 
@@ -41,7 +41,6 @@ function staffQuality(available: number, { lines, quality }: FixedTrial) {
 function createStaffGraphGeometry() {
   return {
     rowCache: new Map<string, StaffSystem>(),
-    stagedRows: new Map<string, PreparedStaffSystem>(),
     sharedRows: new Map<string, { context: string; coordinates: number[] }>(),
     bounds: new Map<number, import('@m3n/numbered-notation/layout').ScorePageBlock>(),
     lyricBounds: new Map<string, ReturnType<typeof staffLyricPageBound>>(),
@@ -226,7 +225,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const layoutSpacing = minimumNoteGap
     const rows = geometry.get(graphKey) ?? createStaffGraphGeometry()
     geometry.set(graphKey, rows)
-    const { rowCache, stagedRows, sharedRows, bounds, lyricBounds } = rows
+    const { rowCache, sharedRows, bounds, lyricBounds } = rows
     const rowKey = (start: number, end: number, target?: number) => `${start}:${end}:${target ?? availableAt(candidateWidth) / STAFF_SCALE}`
     const rowInputs = (key: string, line: StaffLine) => {
       let inputs = sharedRows.get(key)
@@ -258,21 +257,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const index = eventMeasures.get(id)
       return index === undefined ? undefined : index < start ? -1 : index >= end ? 1 : 0
     }
-    // Keep the exact planned row, including its ending target and cached
-    // merged stretch curve, through proof preparation and final engraving.
-    const prepareRow = (start: number, end: number, line: StaffLine) => {
-      const key = rowKey(start, end, line.target)
-      let staged = stagedRows.get(key)
-      if (!staged) {
-        const inputs = rowInputs(key, line)
-        const saved = equivalentRows.get(inputs.context, inputs.coordinates)
-        staged = saved ? { lowerBound: staffRowBlock(saved, 0, minimumGap), complete: () => saved }
-          : prepareStaffSystems(projected, [line], musicWidth, measure, layoutSpacing, Boolean(settings.measureNumbers), tempoScale,
-            measurements.preparation, endpointFor(start,end))[0]!
-        stagedRows.set(key, staged)
-      }
-      return staged
-    }
     const rowFor = (start: number, end: number, line: StaffLine) => {
       const key = rowKey(start,end,line.target)
       let system = rowCache.get(key)
@@ -280,19 +264,12 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
       const inputs = rowInputs(key, line)
       system = equivalentRows.get(inputs.context, inputs.coordinates)
       if (system) { rowCache.set(key, system); return system }
-      if (!system && stagedRows.has(key)) {
-        system = stagedRows.get(key)!.complete()
-        rowCache.set(key, system)
-        stagedRows.delete(key)
-      }
-      if (!system) {
-        // Every row requested here is immediately consumed by exact
-        // pagination. Keep numeric drawing, but collect its pieces now:
-        // deferred collection would first traverse the same ink for bounds.
-        system = engraveStaffSystems(projected, [line], musicWidth, measure, layoutSpacing,
-          Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, endpointFor(start, end), true, false)[0]!
-        rowCache.set(key, system)
-      }
+      // Every row requested here is immediately consumed by exact
+      // pagination. Keep numeric drawing, but collect its pieces now:
+      // deferred collection would first traverse the same ink for bounds.
+      system = engraveStaffSystems(projected, [line], musicWidth, measure, layoutSpacing,
+        Boolean(settings.measureNumbers), tempoScale, measurements.preparation, 0, endpointFor(start, end), true, false)[0]!
+      rowCache.set(key, system)
       equivalentRows.set(inputs.context, inputs.coordinates, system)
       return system
     }
@@ -318,7 +295,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const lyricBound = (line: StaffLine, start: number, end: number) => {
       const key = rowKey(start, end, line.target)
       if (!lyricBounds.has(key)) lyricBounds.set(key,
-        staffLyricPageBound(line, musicWidth, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation))
+        staffLyricPageBound(line, measure, layoutSpacing, Boolean(score.equalMeasures), measurements.preparation))
       return lyricBounds.get(key)
     }
     let expand: Proposal['expand']
@@ -332,7 +309,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
           const bound = lyricBound(line, start, end)
           if (bound) return bound
         }
-        return prepareRow(start, end, line).lowerBound
+        return staffRowBlock(rowFor(start, end, line), start, minimumGap)
       },
       sectionEnd: end => end === members.length || Boolean(members[end]?.section),
       instrumentalSpacing: !projected.hasBass && !maxLyricLayers ? vertical : undefined,
@@ -348,7 +325,7 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             if (bound) return bound
           } catch { signal?.throwIfAborted() } // Fall back to the unpositioned envelope.
         }
-        if (!projected.hasBass && !denseAttachments) return lyricBound(line, start, end) ?? prepareRow(start, end, line).lowerBound
+        if (!projected.hasBass && !denseAttachments) return lyricBound(line, start, end) ?? staffRowBlock(rowFor(start, end, line), start, minimumGap)
         return staffRowBlock(rowFor(start, end, line), start, minimumGap)
       },
     })
@@ -401,7 +378,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
     const evaluate = (ends: number[]) => {
       signal?.throwIfAborted()
       const lines = preparedLines
-      const horizontal = { spacingCost, overflowCost, fontSizeCost, totalCost }
       if (!singlePage && ceiling !== undefined && lines.length >= 8 && !projected.hasBass && denseLyrics) {
         try {
           const sources = [staffHeaderBlock(header), ...lines.map((line, i) => () => {
@@ -416,50 +392,6 @@ export function createStaffLayout(score: ScoreDocument, settings: StaffSettings,
             sources, context, ends.length, i => members[ends[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers))
             return { ends, pages: Infinity, verticalCost: Infinity }
         } catch { signal?.throwIfAborted() }
-      }
-      // Sparse long plans benefit from suspended full-model bounds. Dense
-      // verses use the lighter subset above; their full-model proofs would
-      // duplicate attachment work. Bypassing a proof never omits candidates.
-      if (!singlePage && ceiling !== undefined && lines.length >= 8 && !projected.hasBass && !denseAttachments) {
-        try {
-          // Plan-specific ceilings can be stricter than the width's
-          // combined bound. Try cached semantic envelopes before drawing.
-          const coarseSources = [staffHeaderBlock(header), ...lines.map((line, i) => () =>
-            i + 1 === lines.length || members[ends[i]!]?.section ? coarseBlock(line) : boundAt(ends[i - 1] ?? 0, ends[i]!))]
-          const floor = scoreCorePageLowerBound(coarseSources, {
-            pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-            pageCeiling: ceiling, immutableBlocks: true, directional: true,
-          })
-          if (floor > ceiling) return { ends, pages: Infinity, verticalCost: Infinity }
-          if (!scorePageFloorCanWin(floor, ceiling, horizontal.totalCost, maximumCost))
-            return { ends, pages: Infinity, verticalCost: Infinity }
-          let start = 0
-          const lowerBlocks = [staffHeaderBlock(header), ...ends.map((end, index) => {
-            const first = start; start = end
-            return () => {
-              const system = rowCache.get(rowKey(first, end, lines[index]!.target))
-              return system ? staffRowBlock(system, index, minimumGap)
-                : lyricBound(lines[index]!, first, end) ?? prepareRow(first, end, lines[index]!).lowerBound
-            }
-          })]
-          if (ceiling === 2 && floor === 2 && !scoreTwoPageTurnCanWin(lowerBlocks, {
-            pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-            immutableBlocks: true, directional: true,
-          }, ends.length, i => members[ends[i - 1] ?? 0]!.pageTurn?.before, totalCost, maximumCost, maxLyricLayers))
-            return { ends, pages: Infinity, verticalCost: Infinity }
-          if (!scoreCorePagePlanCanWin(lowerBlocks, {
-            // The staged subset omits fixed ornaments present in the
-            // semantic proof. Enforce both without mixing their x domains.
-            additionalBounds: coarseSources,
-            pageHeight: height, margin: scoreLayoutConfig.staff.pageInset, gap: minimumGap, vertical, headerGap,
-            immutableBlocks: true, directional: true, minimumPages: floor, maximumPages: ceiling, musicRows: lines.length,
-            horizontalCost: horizontal.totalCost, maximumCost, maxLyricLayers,
-          })) return { ends, pages: Infinity, verticalCost: Infinity }
-        } catch {
-          // Failure to establish a bound is not a certificate of rejection.
-          // Complete exact rows, retaining any successfully prepared prefix.
-          signal?.throwIfAborted()
-        }
       }
       let start = 0
       const blocks = [staffHeaderBlock(header), ...ends.map((end, index) => {

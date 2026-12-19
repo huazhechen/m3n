@@ -152,7 +152,6 @@ function staffPlacementProgram(model: StaffMeasureLayout) {
 }
 /** Position the original exact anchors without painting their SVG tree. */
 export function positionStaffMeasure(model: StaffMeasureLayout, width: number, x: number): number[] {
-  model.placementRevision++
   const { prepared } = model
   const extra = Math.max(0, width - model.minimum)
   const localPositions = staffSpacingPositions(prepared, model.spacing, extra)

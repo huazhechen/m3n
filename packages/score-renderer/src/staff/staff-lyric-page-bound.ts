@@ -5,11 +5,11 @@ import { staffInvariantMusicInk } from './staff-invariant-music.js'
 import { staffSystemLowerBound } from './staff-system-lower-bound.js'
 import { staffLyricDrawing } from './staff-lyric-drawing.js'
 import { staffMusicSize } from './staff-music-font.js'
-import { element, type Ink, type MeasureText } from './layout-svg.js'
+import { type Ink, type MeasureText } from './layout-svg.js'
 
 /** A subset of the same positioned music and syllables used by engraving.
  * No relationships or movable attachments need to be built for this proof. */
-export function staffLyricPageBound(line: StaffLine, width: number, measure: MeasureText, spacing: number,
+export function staffLyricPageBound(line: StaffLine, measure: MeasureText, spacing: number,
   equal: boolean, preparation: StaffPreparation) {
   // An inline heading changes the horizontal origin of the whole row.
   if (line.measures.some(member => member.measure.melody.some(entry => entry.event.sectionLabel))) return undefined
@@ -41,7 +41,5 @@ export function staffLyricPageBound(line: StaffLine, width: number, measure: Mea
     }
     x += target
   }
-  // The invariant subset has no tree transforms. Pass the same painted
-  // numeric boxes directly instead of reconstructing and traversing SVG.
-  return staffSystemLowerBound(element('g'), measure, width, new Set(), preparation.attachmentGap, false, music, undefined, { rules, verses })
+  return staffSystemLowerBound(music, rules, verses, preparation.attachmentGap)
 }

@@ -99,7 +99,7 @@ it('rejects impossible fixed plans before preparing exact row geometry', async (
   } finally { geometry.mockRestore() }
 })
 
-it.each(['sparse', 'dense', 'scattered-text', 'lyrics'])('completes the exact long plan when optional attachment bounds cannot be prepared (%s)', async mode => {
+it.each(['sparse', 'dense', 'scattered-text', 'lyrics'])('keeps exact long plans with optional music-bound failures (%s)', async mode => {
   const dense = mode === 'dense', scattered = mode === 'scattered-text'
   // Repeated instructions across a long score are sparse on each row, even
   // though their total exceeds the lyric-density threshold.
@@ -115,8 +115,8 @@ it.each(['sparse', 'dense', 'scattered-text', 'lyrics'])('completes the exact lo
   try {
     const actual = await prepareStaffScore(score, { width: 564 })
     expect(withScoreWidthCandidatePolicy({ widthBound: { width: 570, quality } }, () => actual.measurementInfo())).toEqual(expected)
-    if (dense) expect(spy).not.toHaveBeenCalled()
-    else expect(spy).toHaveBeenCalled()
+    if (mode === 'lyrics') expect(spy).toHaveBeenCalled()
+    else expect(spy).not.toHaveBeenCalled()
     expect(actual(true).map(svg => svg.outerHTML)).toEqual(baseline(true).map(svg => svg.outerHTML))
   } finally { spy.mockRestore() }
 })

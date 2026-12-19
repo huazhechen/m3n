@@ -3,7 +3,7 @@ import { analyzeM3N } from '@m3n/notation'
 import { projectStaffDocument } from './staff-document.js'
 import { createStaffPreparation } from './staff-engine.js'
 import { createStaffMeasureMinimum, planStaffLines } from './line-layout.js'
-import { engraveStaffSystems, prepareStaffSystems } from './staff-system.js'
+import { engraveStaffSystems } from './staff-system.js'
 import { textMeasurer, SvgGeometry, xml } from './layout-svg.js'
 import * as systemLayout from './system-layout.js'
 
@@ -63,12 +63,11 @@ it.each([
   '{2/4}\nN: 1ee ((3 2e 2e 2e)) | 1d ((5 2e 5 5)) |',
   '{3/4}\nN: 1ee ((7 1e 7 1e)) 1d |\nL: 啊 啊 啊 啊 啊 啊',
   '{4/4}\nN: ((6# 7 6# 7)) ([123:2]) 4{ac(5 6)} 5 |\nL: 啊 啊 啊 啊 啊 啊 啊 啊',
-])('keeps staged, numeric, deferred and painted geometry identical with fixed directions: %s', source => {
+])('keeps numeric, deferred and painted geometry identical with fixed directions: %s', source => {
   const { document, measure, preparation } = prepare(source)
   const lines = planStaffLines(document, 640, false, measure, .8, createStaffMeasureMinimum(false, measure, preparation))
   const draw = (numeric: boolean, deferred = false) => engraveStaffSystems(document, lines, 640, measure, .8, false, 1, preparation, undefined, undefined, numeric, deferred)
   const painted = draw(false), numeric = draw(true), deferred = draw(true, true)
-  const staged = prepareStaffSystems(document, lines, 640, measure, .8, false, 1, preparation)
   for (let index = 0; index < lines.length; index++) {
     const actual = numeric[index]!, pending = deferred[index]!, expected = painted[index]!
     const before = { ...pending.ink }
@@ -77,7 +76,6 @@ it.each([
     expect(pending.ink).toEqual(before)
     expect(pending.pieces).toEqual(actual.pieces)
     expect(pending.spacingPieces).toEqual(actual.spacingPieces)
-    expect(staged[index]!.complete().pieces).toEqual(actual.pieces)
     expect(new SvgGeometry(actual.node, measure).ink(actual.node)).toEqual(new SvgGeometry(expected.node, measure).ink(expected.node))
     expect(xml(actual.node)).toEqual(xml(expected.node))
   }

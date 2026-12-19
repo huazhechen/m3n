@@ -1,9 +1,6 @@
 import { scoreVoltaLabelGeometry, ScoreLyricCoverage, visibleScoreLyric } from '@m3n/numbered-notation/layout'
 import { staffSystemText, staffSystemWrappedText } from './staff-system-text.js'
 import type { StaffSystem } from './system-layout.js'
-import { staffInvariantMusicInk } from './staff-invariant-music.js'
-import { staffSystemLowerBound } from './staff-system-lower-bound.js'
-import type { ScorePageBlock } from '@m3n/numbered-notation/layout'
 import { staffTempoBeat } from './staff-tempo.js'
 import { staffSlur } from './staff-slur.js'
 import { scoreLayoutConfig } from '@m3n/numbered-notation/layout'
@@ -77,20 +74,6 @@ function prepareSystemRelations(document: StaffDocument) {
 
 export function engraveStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale = 1,
   preparation: StaffPreparation = createStaffPreparation(document), selectedLine?: number, endpointLine?: (id: string) => number | undefined, numericOnly = false, deferPieces = numericOnly): StaffSystem[] {
-  return buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,selectedLine,endpointLine,numericOnly,deferPieces,false) as StaffSystem[]
-}
-
-export type PreparedStaffSystem = { lowerBound: ScorePageBlock; complete: () => StaffSystem }
-/** Prepare music once. Exact completion resumes the same row and preserves
- * the original relation and attachment pipeline. */
-export function prepareStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number,
-  measureNumbers: boolean, tempoScale: number, preparation: StaffPreparation, endpointLine?: (id: string) => number | undefined): PreparedStaffSystem[] {
-  if(document.hasBass)throw new Error('Directional staff bounds currently require a single staff')
-  return buildStaffSystems(document,lines,width,measureText,spacing,measureNumbers,tempoScale,preparation,undefined,endpointLine,true,false,true) as PreparedStaffSystem[]
-}
-
-function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: number, measureText: MeasureText, spacing: number, measureNumbers: boolean, tempoScale: number,
-  preparation: StaffPreparation, selectedLine: number|undefined, endpointLine: ((id: string) => number | undefined)|undefined, numericOnly: boolean, deferPieces: boolean, lowerOnly: boolean) {
   const scale = STAFF_SCALE, attachmentGap = preparation.attachmentGap
   const text = staffSystemText
   let plans = preparation && relationPlans.get(preparation)
@@ -146,7 +129,6 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
       }
       const node = element('g', { class: 'system' })
       const models: StaffMeasureLayout[] = []
-      const deferredMusic: Array<() => void> = []
       const lyricAnchors: Array<{ lyric: StaffEvent['lyrics'][number]; verse: XmlNode; lane: number; y: number; left: number; right: number }> = []
       const anchors = new Map<string, { first: StaffNoteAnchor; last: StaffNoteAnchor; item: StaffEvent; measure: XmlNode; staff: XmlNode }>()
       const inset = line.measures[0]!.inset
@@ -163,7 +145,7 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         const next = line.measures[index + 1]?.measure
         const suppressEndRepeat = Boolean(next?.joinsPreviousRepeat ||
           next?.source.left?.startsWith('rpt'))
-        const measureNode = drawStaffMeasure(model, target, x, suppressEndRepeat, numericOnly, lowerOnly ? paint => deferredMusic.push(paint) : undefined)
+        const measureNode = drawStaffMeasure(model, target, x, suppressEndRepeat, numericOnly)
         models.push(model)
         node.children.push(measureNode)
         const melodyEntries = model.entries[0] ?? []
@@ -296,169 +278,147 @@ function buildStaffSystems(document: StaffDocument, lines: StaffLine[], width: n
         const e = m.measure.melody[0]?.event
         return e?.sectionLabelBreakAfter || (e?.sectionLabel && staffSectionLabelWidth(e.sectionLabel, measureText) > width / 2)
       }).map(m => m.id))
-      // A fixed plan normally consumes these borrowed anchors before their
-      // next placement. Standalone callers may interleave other plans; a
-      // revision check below then rebuilds this row from its original inputs.
-      const revisions = lowerOnly ? models.map(model => model.placementRevision) : []
-      let optimistic: ReturnType<typeof staffSystemLowerBound> | undefined
-      let rowGeometry: SvgGeometry | undefined
-      const lowerBound = () => optimistic ??= staffSystemLowerBound(node, measureText, width, headings, attachmentGap, false,
-        lowerOnly ? staffInvariantMusicInk(models) : undefined, rowGeometry ??= new SvgGeometry(node, measureText, true))
-      let completed: StaffSystem | undefined
-      const complete = (): StaffSystem => {
-        if (completed) return completed
-        if (lowerOnly && models.some((model,index) => model.placementRevision !== revisions[index])) {
-          completed = (buildStaffSystems(document, lines, width, measureText, spacing, measureNumbers, tempoScale,
-            preparation, lineIndex, endpointLine, numericOnly, deferPieces, false) as StaffSystem[])[0]!
-          return completed
-        }
-        const lineOf = relationLines()
-        for (const paint of deferredMusic) paint()
-        // Add word connectors before vertical verse packing, so the text and
-        // its hyphen move together and share measurement/painting geometry.
-        const anchorSequence = lyricAnchors
-        for (let index = 0; index < anchorSequence.length; index++) {
-          const anchor = anchorSequence[index]!
-          if (!hasLyricHyphen(anchor.lyric)) continue
-          const next = lyricAnchors.slice(index + 1).find(other => other.lane === anchor.lane && other.lyric.verseIndex === anchor.lyric.verseIndex)
-          const edge = next && connectsLyricWord(anchor.lyric, next.lyric) ? next.left : undefined
-          const h = lyricHyphenGeometry(anchor.right, anchor.y, lyricSpacing.fontSize / scale, edge)
-          anchor.verse.children.push(element('line', { class: 'lyric-hyphen', x1: String(h.left), x2: String(h.right),
-            y1: String(h.y), y2: String(h.y), stroke: '#000', 'stroke-width': String(h.stroke), 'stroke-linecap': 'round' }))
-        }
-        if (document.hasBass) {
-          const first = models[0]!
-          const top = first.staves[0]!.y + staffMusicSize(), bottom = first.staves[1]!.y + (staffMusicSize() * 2)
-          const brace = [staffGlyph('brace', 0, 0, style.music / scale)]
-          brace[0]!.attributes.transform = `translate(${(staffMusicSize() / 4 * -1.2)} ${bottom}) scale(2.8 ${(bottom - top) / (staffMusicSize() / 4 * 4)})`
-          node.children.push(element('g', { class: 'grpSym' }, brace))
-        }
-        // Endings retain their range identity over system and page boundaries.
-        let index = 0
-        while (index < line.measures.length) {
-          const member = line.measures[index]!, ending = member.measure.source.ending
-          if (!ending) { index++; continue }
-          const start = index
-          while (index < line.measures.length && line.measures[index]!.measure.source.ending === ending) index++
-          const opening = models[start]!, stave = opening.staves[0]!
-          // Row signatures belong to the system header, outside the ending.
-          // Mid-system changes follow the opening bar and stay inside it.
-          const left = start === 0 ? stave.noteStartX : stave.x + engine.endingBarInset
-          const right = models[index - 1]!.staves[0]!.x + models[index - 1]!.staves[0]!.width - engine.endingBarInset
-          const originalId = member.measure.id.replace(/-fragment-\d+$/, '')
-          const range = endingRanges.get(originalId)!
-          const first = range.start === originalId && (!member.measure.fragment || member.measure.id.endsWith('-fragment-1'))
-          const cls = `ending voltaBracket id-m3n-ending-${range.index}`
-          const hookTop = staffMusicSize() / 4 * .5
-          const labelInk = measureText(`${ending}.`, style.voltaLabel / scale)
-          const { hook: hookSize, inset: labelInset } = scoreVoltaLabelGeometry((labelInk.ascent + labelInk.descent) * scale, 'staff', first)
-          const hookLength = hookSize / scale
-          node.children.push(element('g', { class: cls }, [
-            ...(first ? [element('path', { class: 'm3n-ending-start-hook', d: `M${left} ${(hookTop + hookLength)} V${hookTop}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' })] : []),
-            element('path', { d: `M${left} ${hookTop} H${right}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' }),
-            element('path', { d: `M${right} ${hookTop} V${(hookTop + hookLength)}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' }),
-            ...nodes(text(first ? `${ending}.` : '', left + style.voltaTextInset / scale, hookTop + labelInset / scale + labelInk.ascent, style.voltaLabel, 'ending')),
-          ]))
-        }
-        const tieGeometry = rowGeometry ??= new SvgGeometry(node, measureText, true)
-        const localTies = ties.filter(tie => anchors.has(tie.start.id) || anchors.has(tie.end.id))
-        const tieSignatures = localTies.length ? ['melody', 'bass'].map(lane => findAll(node, n => hasClass(n, 'staff') && n.attributes['data-staff'] === lane)
-          .flatMap(staff => findAll(staff, n => hasClass(n, 'staff-signature') || hasClass(n, 'inline-signature'))
-            .flatMap(signature => tieGeometry.pieces(signature)))) : []
-        const barJoins = localTies.length ? findAll(node, n => hasClass(n, 'staff-bar'))
-          .flatMap(bar => findAll(bar, n => Boolean(n.attributes['data-m3n-join'])))
-          .map(rule => rule.attributes['data-m3n-join']!).join(' ') : ''
-        for (const tie of localTies) {
-          const first = anchors.get(tie.start.id), last = anchors.get(tie.end.id)
-          if (!first && !last) continue
-          const a = tie.openStart ? undefined : first?.last, b = tie.openEnd ? undefined : last?.first
-          const staff = first?.staff ?? last!.staff
-          const lane = staff.attributes['data-staff'] === 'bass' ? 1 : 0
-          const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
-          const entryStave = tie.openStart ? modelFor(tie.start.id)?.staves[lane] : undefined
-          const from = entryStave && last ? Math.max(entryStave.x + engine.endingBarInset,
-            last.first.headLeft - staffArcEntrySpan()) : undefined
-          const lastStave = tie.openEnd ? modelFor(tie.end.id)?.staves[lane] : undefined
-          staff.children.push(element('g', { class: 'tie', 'data-m3n-join': barJoins }, drawStaffTie(a, b, from ?? models[0]!.staves[lane]!.noteStartX,
-            lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset, tieSignatures[lane])))
-        }
-        const slurMusic: Array<Ink[] | undefined> = []
-        // Place inner bows first so enclosing bows clear existing relation ink.
-        const intervalBounds = ({ interval, start, end }: typeof intervals[number]) => {
-          const startAnchor = anchors.get(start.id), endAnchor = anchors.get(end.id)
-          const a = interval.openStart ? undefined : startAnchor, b = interval.openEnd ? undefined : endAnchor
-          const lane = interval.staff === 'bass' ? 1 : 0
-          const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
-          const firstStave = interval.openStart && startAnchor ? modelFor(start.id)?.staves[lane] : undefined
-          const lastStave = interval.openEnd && endAnchor ? modelFor(end.id)?.staves[lane] : undefined
-          const incomingSlur = interval.kind === 'lg' && !a
-          // Use the existing clearance after the row signature to enter from
-          // the left; an incoming bow terminates over the ending note's center.
-          const branchLeft = firstStave && startAnchor ? Math.max(firstStave.x + engine.endingBarInset,
-            startAnchor.first.headLeft - staffArcEntrySpan()) : undefined
-          const left = a?.first.headLeft ?? branchLeft ?? (incomingSlur
-            ? models[0]!.staves[lane]!.noteStartX - staffMusicSize() / 4 * 1.2
-            : models[0]!.start + staffMusicSize() / 4 * .2)
-          const right = b ? incomingSlur ? (b.last.headLeft + b.last.headRight) / 2 : b.last.headRight
-            : lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset
-          return { a, b, lane, left, right }
-        }
-        const span = (interval: typeof intervals[number]) => {
-          const { left, right } = intervalBounds(interval)
-          return right - left
-        }
-        const orderedIntervals = intervals.filter(({ start, end }) => {
-          const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
-          return !(lineIndex < from || lineIndex > to)
-        }).sort((a, b) =>
-          a.interval.kind === 'lg' && b.interval.kind === 'lg' ? span(a) - span(b)
-            : Number(b.interval.kind === 'lg') - Number(a.interval.kind === 'lg'))
-        const tupletsPlaced = orderedIntervals.some(({ interval }) => interval.kind === 'lg')
-        if (tupletsPlaced) placeStaffTuplets(node, tieGeometry, undefined, attachmentGap)
-        for (const { interval, start, end } of orderedIntervals) {
-          const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
-          if (lineIndex < from || lineIndex > to) continue
-          const { a, b, lane, left, right } = intervalBounds({ interval, start, end })
-          const yTop = (models[0]!.staves[lane]?.y ?? 0) + staffMusicSize()
-          const low = (models[0]!.staves[lane]?.y ?? 0) + (staffMusicSize() * 2)
-          if (interval.kind === 'lg') {
-            const music = slurMusic[lane] ??= tieGeometry.pieces(element('g', {}, nodes(node).filter(n => hasClass(n, 'measure')).flatMap(m => {
-              const staff = nodes(m).filter(n => hasClass(n, 'staff'))[lane]
-              return staff ? [element('g', staff.attributes, nodes(staff).filter(n => !hasClass(n, 'verse')))] : []
-            })))
-            const headTop = (note: StaffNoteAnchor | undefined) => note
-            ? Math.min(...note.ys) + staffGlyphMetrics(note.prepared.head, note.prepared.size).top : yTop
-          const slur = staffSlur(left, right, yTop, music.filter(p => p.left < right && p.right > left), attachmentGap,
-            { left: headTop(a?.first), right: headTop(b?.last), openStart: !a, openEnd: !b })
-            slur.attributes['data-m3n-staff'] = String(lane)
-            node.children.push(slur)
-            music.push(...tieGeometry.pieces(slur))
-          } else if (interval.kind === 'cresc' || interval.kind === 'decres') {
-            if (interval.display === 'text') node.children.push(text(interval.kind === 'cresc' ? 'cresc.' : 'dim.', left, low + engine.expressionBottomGap, style.expression, 'dynam', { 'data-m3n-staff': String(lane) }))
-            else {
-              const y = low + (staffMusicSize() / 4 * 2.5), cresc = interval.kind === 'cresc'
-              const endX = Math.max(left + (staffMusicSize() / 4 * 0.4), b?.last.durationEndX ?? right)
-              const parent = a?.measure ?? nodes(node).find(n => hasClass(n, 'measure'))!
-              parent.children.push(element('g', { class: 'hairpin', 'data-m3n-staff': String(lane) }, [element('path', { d: cresc ? `M${endX} ${y - (shared.hairpinHalfOpening / scale)} L${left} ${y} L${endX} ${y + (shared.hairpinHalfOpening / scale)}` : `M${left} ${y - (shared.hairpinHalfOpening / scale)} L${endX} ${y} L${left} ${y + (shared.hairpinHalfOpening / scale)}`, stroke: '#000', 'stroke-width': String(shared.hairpinStroke / scale), fill: 'none' })]))
-            }
-          } else if (interval.kind === '8va' || interval.kind === '8vb') {
-            const y = interval.kind === '8va' ? yTop - engine.octaveAboveGap : low + engine.octaveBelowGap
-            node.children.push(element('g', { class: 'octave', 'data-m3n-staff': String(lane), 'data-m3n-below': String(interval.kind === '8vb') }, [
-              ...(a ? nodes(text(interval.kind, left, y, style.octave, 'octave')) : []),
-              element('path', { d: `M${left + (a ? engine.octaveTextWidth : 0)} ${y - (staffMusicSize() / 4 * 0.4)} H${right} v${(interval.kind === '8va' ? 1 : -1) * (staffMusicSize() / 4 * 0.8)}`, stroke: '#000', 'stroke-width': String((staffMusicSize() / 4 * 0.1)), 'stroke-dasharray': `${(staffMusicSize() / 4 * 0.4)} ${(staffMusicSize() / 4 * 0.3)}`, fill: 'none' }),
-            ]))
-          } else if ((interval.kind === 'rit' || interval.kind === 'accel') && a) node.children.push(text(`${interval.kind}.`, left, yTop - engine.expressionTopGap, style.expression, 'dir', { 'font-style': 'italic' }))
-        }
-        const geometry = tieGeometry
-        const system = arrangeStaffSystem(node, geometry, width, headings, deferPieces, tupletsPlaced, attachmentGap)
-        system.pageTurnBefore = line.measures[0]!.measure.pageTurn?.before
-        system.lyricLayers = coverage.effectiveLayers
-        system.coreGapBefore = models[0]?.measure.coreGapBefore
-        completed = system
-        return system
+      const lineOf = relationLines()
+      // Add word connectors before vertical verse packing, so the text and
+      // its hyphen move together and share measurement/painting geometry.
+      const anchorSequence = lyricAnchors
+      for (let index = 0; index < anchorSequence.length; index++) {
+        const anchor = anchorSequence[index]!
+        if (!hasLyricHyphen(anchor.lyric)) continue
+        const next = lyricAnchors.slice(index + 1).find(other => other.lane === anchor.lane && other.lyric.verseIndex === anchor.lyric.verseIndex)
+        const edge = next && connectsLyricWord(anchor.lyric, next.lyric) ? next.left : undefined
+        const h = lyricHyphenGeometry(anchor.right, anchor.y, lyricSpacing.fontSize / scale, edge)
+        anchor.verse.children.push(element('line', { class: 'lyric-hyphen', x1: String(h.left), x2: String(h.right),
+          y1: String(h.y), y2: String(h.y), stroke: '#000', 'stroke-width': String(h.stroke), 'stroke-linecap': 'round' }))
       }
-      if(lowerOnly)return {lowerBound:lowerBound(),complete}
-      const system = complete()
+      if (document.hasBass) {
+        const first = models[0]!
+        const top = first.staves[0]!.y + staffMusicSize(), bottom = first.staves[1]!.y + (staffMusicSize() * 2)
+        const brace = [staffGlyph('brace', 0, 0, style.music / scale)]
+        brace[0]!.attributes.transform = `translate(${(staffMusicSize() / 4 * -1.2)} ${bottom}) scale(2.8 ${(bottom - top) / (staffMusicSize() / 4 * 4)})`
+        node.children.push(element('g', { class: 'grpSym' }, brace))
+      }
+      // Endings retain their range identity over system and page boundaries.
+      let index = 0
+      while (index < line.measures.length) {
+        const member = line.measures[index]!, ending = member.measure.source.ending
+        if (!ending) { index++; continue }
+        const start = index
+        while (index < line.measures.length && line.measures[index]!.measure.source.ending === ending) index++
+        const opening = models[start]!, stave = opening.staves[0]!
+        // Row signatures belong to the system header, outside the ending.
+        // Mid-system changes follow the opening bar and stay inside it.
+        const left = start === 0 ? stave.noteStartX : stave.x + engine.endingBarInset
+        const right = models[index - 1]!.staves[0]!.x + models[index - 1]!.staves[0]!.width - engine.endingBarInset
+        const originalId = member.measure.id.replace(/-fragment-\d+$/, '')
+        const range = endingRanges.get(originalId)!
+        const first = range.start === originalId && (!member.measure.fragment || member.measure.id.endsWith('-fragment-1'))
+        const cls = `ending voltaBracket id-m3n-ending-${range.index}`
+        const hookTop = staffMusicSize() / 4 * .5
+        const labelInk = measureText(`${ending}.`, style.voltaLabel / scale)
+        const { hook: hookSize, inset: labelInset } = scoreVoltaLabelGeometry((labelInk.ascent + labelInk.descent) * scale, 'staff', first)
+        const hookLength = hookSize / scale
+        node.children.push(element('g', { class: cls }, [
+          ...(first ? [element('path', { class: 'm3n-ending-start-hook', d: `M${left} ${(hookTop + hookLength)} V${hookTop}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' })] : []),
+          element('path', { d: `M${left} ${hookTop} H${right}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' }),
+          element('path', { d: `M${right} ${hookTop} V${(hookTop + hookLength)}`, stroke: '#000', 'stroke-width': String(style.voltaStroke / scale), fill: 'none' }),
+          ...nodes(text(first ? `${ending}.` : '', left + style.voltaTextInset / scale, hookTop + labelInset / scale + labelInk.ascent, style.voltaLabel, 'ending')),
+        ]))
+      }
+      const tieGeometry = new SvgGeometry(node, measureText, true)
+      const localTies = ties.filter(tie => anchors.has(tie.start.id) || anchors.has(tie.end.id))
+      const tieSignatures = localTies.length ? ['melody', 'bass'].map(lane => findAll(node, n => hasClass(n, 'staff') && n.attributes['data-staff'] === lane)
+        .flatMap(staff => findAll(staff, n => hasClass(n, 'staff-signature') || hasClass(n, 'inline-signature'))
+          .flatMap(signature => tieGeometry.pieces(signature)))) : []
+      const barJoins = localTies.length ? findAll(node, n => hasClass(n, 'staff-bar'))
+        .flatMap(bar => findAll(bar, n => Boolean(n.attributes['data-m3n-join'])))
+        .map(rule => rule.attributes['data-m3n-join']!).join(' ') : ''
+      for (const tie of localTies) {
+        const first = anchors.get(tie.start.id), last = anchors.get(tie.end.id)
+        if (!first && !last) continue
+        const a = tie.openStart ? undefined : first?.last, b = tie.openEnd ? undefined : last?.first
+        const staff = first?.staff ?? last!.staff
+        const lane = staff.attributes['data-staff'] === 'bass' ? 1 : 0
+        const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
+        const entryStave = tie.openStart ? modelFor(tie.start.id)?.staves[lane] : undefined
+        const from = entryStave && last ? Math.max(entryStave.x + engine.endingBarInset,
+          last.first.headLeft - staffArcEntrySpan()) : undefined
+        const lastStave = tie.openEnd ? modelFor(tie.end.id)?.staves[lane] : undefined
+        staff.children.push(element('g', { class: 'tie', 'data-m3n-join': barJoins }, drawStaffTie(a, b, from ?? models[0]!.staves[lane]!.noteStartX,
+          lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset, tieSignatures[lane])))
+      }
+      const slurMusic: Array<Ink[] | undefined> = []
+      // Place inner bows first so enclosing bows clear existing relation ink.
+      const intervalBounds = ({ interval, start, end }: typeof intervals[number]) => {
+        const startAnchor = anchors.get(start.id), endAnchor = anchors.get(end.id)
+        const a = interval.openStart ? undefined : startAnchor, b = interval.openEnd ? undefined : endAnchor
+        const lane = interval.staff === 'bass' ? 1 : 0
+        const modelFor = (id: string) => models.find(model => [...model.measure.melody, ...model.measure.bass].some(event => event.id === id))
+        const firstStave = interval.openStart && startAnchor ? modelFor(start.id)?.staves[lane] : undefined
+        const lastStave = interval.openEnd && endAnchor ? modelFor(end.id)?.staves[lane] : undefined
+        const incomingSlur = interval.kind === 'lg' && !a
+        // Use the existing clearance after the row signature to enter from
+        // the left; an incoming bow terminates over the ending note's center.
+        const branchLeft = firstStave && startAnchor ? Math.max(firstStave.x + engine.endingBarInset,
+          startAnchor.first.headLeft - staffArcEntrySpan()) : undefined
+        const left = a?.first.headLeft ?? branchLeft ?? (incomingSlur
+          ? models[0]!.staves[lane]!.noteStartX - staffMusicSize() / 4 * 1.2
+          : models[0]!.start + staffMusicSize() / 4 * .2)
+        const right = b ? incomingSlur ? (b.last.headLeft + b.last.headRight) / 2 : b.last.headRight
+          : lastStave ? lastStave.x + lastStave.width - engine.endingBarInset : line.target - inset - engine.endingBarInset
+        return { a, b, lane, left, right }
+      }
+      const span = (interval: typeof intervals[number]) => {
+        const { left, right } = intervalBounds(interval)
+        return right - left
+      }
+      const orderedIntervals = intervals.filter(({ start, end }) => {
+        const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
+        return !(lineIndex < from || lineIndex > to)
+      }).sort((a, b) =>
+        a.interval.kind === 'lg' && b.interval.kind === 'lg' ? span(a) - span(b)
+          : Number(b.interval.kind === 'lg') - Number(a.interval.kind === 'lg'))
+      const tupletsPlaced = orderedIntervals.some(({ interval }) => interval.kind === 'lg')
+      if (tupletsPlaced) placeStaffTuplets(node, tieGeometry, undefined, attachmentGap)
+      for (const { interval, start, end } of orderedIntervals) {
+        const from = lineOf.get(start.id)!, to = lineOf.get(end.id)!
+        if (lineIndex < from || lineIndex > to) continue
+        const { a, b, lane, left, right } = intervalBounds({ interval, start, end })
+        const yTop = (models[0]!.staves[lane]?.y ?? 0) + staffMusicSize()
+        const low = (models[0]!.staves[lane]?.y ?? 0) + (staffMusicSize() * 2)
+        if (interval.kind === 'lg') {
+          const music = slurMusic[lane] ??= tieGeometry.pieces(element('g', {}, nodes(node).filter(n => hasClass(n, 'measure')).flatMap(m => {
+            const staff = nodes(m).filter(n => hasClass(n, 'staff'))[lane]
+            return staff ? [element('g', staff.attributes, nodes(staff).filter(n => !hasClass(n, 'verse')))] : []
+          })))
+          const headTop = (note: StaffNoteAnchor | undefined) => note
+          ? Math.min(...note.ys) + staffGlyphMetrics(note.prepared.head, note.prepared.size).top : yTop
+        const slur = staffSlur(left, right, yTop, music.filter(p => p.left < right && p.right > left), attachmentGap,
+          { left: headTop(a?.first), right: headTop(b?.last), openStart: !a, openEnd: !b })
+          slur.attributes['data-m3n-staff'] = String(lane)
+          node.children.push(slur)
+          music.push(...tieGeometry.pieces(slur))
+        } else if (interval.kind === 'cresc' || interval.kind === 'decres') {
+          if (interval.display === 'text') node.children.push(text(interval.kind === 'cresc' ? 'cresc.' : 'dim.', left, low + engine.expressionBottomGap, style.expression, 'dynam', { 'data-m3n-staff': String(lane) }))
+          else {
+            const y = low + (staffMusicSize() / 4 * 2.5), cresc = interval.kind === 'cresc'
+            const endX = Math.max(left + (staffMusicSize() / 4 * 0.4), b?.last.durationEndX ?? right)
+            const parent = a?.measure ?? nodes(node).find(n => hasClass(n, 'measure'))!
+            parent.children.push(element('g', { class: 'hairpin', 'data-m3n-staff': String(lane) }, [element('path', { d: cresc ? `M${endX} ${y - (shared.hairpinHalfOpening / scale)} L${left} ${y} L${endX} ${y + (shared.hairpinHalfOpening / scale)}` : `M${left} ${y - (shared.hairpinHalfOpening / scale)} L${endX} ${y} L${left} ${y + (shared.hairpinHalfOpening / scale)}`, stroke: '#000', 'stroke-width': String(shared.hairpinStroke / scale), fill: 'none' })]))
+          }
+        } else if (interval.kind === '8va' || interval.kind === '8vb') {
+          const y = interval.kind === '8va' ? yTop - engine.octaveAboveGap : low + engine.octaveBelowGap
+          node.children.push(element('g', { class: 'octave', 'data-m3n-staff': String(lane), 'data-m3n-below': String(interval.kind === '8vb') }, [
+            ...(a ? nodes(text(interval.kind, left, y, style.octave, 'octave')) : []),
+            element('path', { d: `M${left + (a ? engine.octaveTextWidth : 0)} ${y - (staffMusicSize() / 4 * 0.4)} H${right} v${(interval.kind === '8va' ? 1 : -1) * (staffMusicSize() / 4 * 0.8)}`, stroke: '#000', 'stroke-width': String((staffMusicSize() / 4 * 0.1)), 'stroke-dasharray': `${(staffMusicSize() / 4 * 0.4)} ${(staffMusicSize() / 4 * 0.3)}`, fill: 'none' }),
+          ]))
+        } else if ((interval.kind === 'rit' || interval.kind === 'accel') && a) node.children.push(text(`${interval.kind}.`, left, yTop - engine.expressionTopGap, style.expression, 'dir', { 'font-style': 'italic' }))
+      }
+      const geometry = tieGeometry
+      const system = arrangeStaffSystem(node, geometry, width, headings, deferPieces, tupletsPlaced, attachmentGap)
+      system.pageTurnBefore = line.measures[0]!.measure.pageTurn?.before
+      system.lyricLayers = coverage.effectiveLayers
+      system.coreGapBefore = models[0]?.measure.coreGapBefore
       if (system.staffSpacing > 0.01) { bassY += system.staffSpacing + engine.bassAdjustmentGap; continue }
       return system
     }

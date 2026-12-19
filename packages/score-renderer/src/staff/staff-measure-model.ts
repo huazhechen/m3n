@@ -32,5 +32,5 @@ export type StaffBeam = { notes: StaffNoteAnchor[]; lane: number }
 export type StaffStave = { x: number; y: number; width: number; noteStartX: number }
 export type StaffMeasureLayout = {
   prepared: PreparedMeasure; staves: StaffStave[]; entries: Array<Array<{ item: StaffEvent; notes: StaffNoteAnchor[] }>>
-  measureText: MeasureText; beams: StaffBeam[]; placementRevision: number; minimum: number; metrics: StaffMeasureMetrics; start: number; endInset: number; measure: StaffMeasure; spacing: number; joinedRepeat: boolean
+  measureText: MeasureText; beams: StaffBeam[]; minimum: number; metrics: StaffMeasureMetrics; start: number; endInset: number; measure: StaffMeasure; spacing: number; joinedRepeat: boolean
 }

@@ -29,7 +29,7 @@ export function createStaffMeasure(measure: StaffMeasure, first: boolean, hasBas
   const flatNotes = prepared.beams.length ? entries.map(lane => lane.flatMap(entry => entry.notes)) : []
   const beams = prepared.beams.map(beam => ({ lane: beam.lane, notes: beam.indices.map(i => flatNotes[beam.lane]![i]!) }))
   for (const beam of beams) for (const note of beam.notes) note.beam = beam
-  return { prepared, entries, beams, measureText, placementRevision: 0, staves: [0, ...(hasBass ? [bassY] : [])].map(y => ({ x: 0, y, width: 0, noteStartX: 0 })),
+  return { prepared, entries, beams, measureText, staves: [0, ...(hasBass ? [bassY] : [])].map(y => ({ x: 0, y, width: 0, noteStartX: 0 })),
     metrics: prepared.metrics, minimum: staffMinimumAtSpacing(prepared.metrics, spacing), start: prepared.metrics.start, endInset: prepared.metrics.endInset, measure, spacing, joinedRepeat: Boolean(measure.joinsPreviousRepeat && !first) }
 }
 const placementWorkspaces = new WeakMap<StaffPreparation, WeakMap<PreparedMeasure, StaffMeasureLayout>>()
@@ -333,7 +333,7 @@ class StaffMeasureNode implements XmlNode {
     return [element('g', this.attributes, this.children)]
   }
 }
-export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false, deferMusic?: (paint: () => void) => void): XmlNode {
+export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: number, suppressEndRepeat = false, numericOnly = false): XmlNode {
   const { prepared } = model
   const localPositions = positionStaffMeasure(model, width, x)
 
@@ -347,54 +347,45 @@ export function drawStaffMeasure(model: StaffMeasureLayout, width: number, x: nu
     const leftBarX = x + (!model.joinedRepeat && model.measure.source.left?.startsWith('rpt') ? repeatBarOffset(prepared.signatures) : 0)
     staff.children.push(drawStaffBar(model.joinedRepeat ? 'rptboth' : model.measure.source.left, leftBarX, stave.y, true), drawStaffBar(suppressEndRepeat ? 'invis' : model.measure.source.right, x + width, stave.y),
       element('g', { class: 'staff-signature', id: `${model.measure.id}-signature-${lane}` }, drawSignature(prepared.signatures[lane]!, x, stave.y)))
-    const musicIndex = staff.children.length
-    const paintMusic = () => {
-      // Lyrics may have been added while a proof-only row was suspended.
-      // Original music precedes those mutable children in the final SVG.
-      const tail = staff.children.splice(musicIndex)
-      let musicRun: StaffNumericMusicRun | undefined
-      const flushMusic = () => {
-        if (musicRun) {
-          staff.children.push(musicRun.node()); musicRun = undefined
-        }
+    let musicRun: StaffNumericMusicRun | undefined
+    const flushMusic = () => {
+      if (musicRun) {
+        staff.children.push(musicRun.node()); musicRun = undefined
       }
-      for (const entry of model.entries[lane]!) {
-        if (numericOnly && entry.notes.every(supportsNumericNote)) {
-          if (!musicRun) {
-            musicRun = new StaffNumericMusicRun(stave.y)
-          }
-          musicRun.append(entry)
-          if (entry.item.children && entry.item.event.tuplet) {
-            flushMusic()
-            staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
-          }
-          continue
+    }
+    for (const entry of model.entries[lane]!) {
+      if (numericOnly && entry.notes.every(supportsNumericNote)) {
+        if (!musicRun) {
+          musicRun = new StaffNumericMusicRun(stave.y)
         }
-        flushMusic()
-        const event = element('g', staffEventAttributes(entry.item))
-        let preparedInk: Ink[] | undefined = numericOnly ? [] : undefined
-        const noteSequence = entry.notes
-        for (let i = 0; i < noteSequence.length; i++) {
-          const note = noteSequence[i]!
-          const music = drawNote(note, stave.y, numericOnly)
-          if (preparedInk) {
-            if (music.every(child => child.numericInk)) for (const child of music) preparedInk.push(...child.numericInk!)
-            else preparedInk = undefined
-          }
-          if (entry.item.children) event.children.push(element('g', { id: entry.item.children[i]!.id, class: entry.item.children[i]!.event.kind }, music))
-          else event.children.push(...music)
+        musicRun.append(entry)
+        if (entry.item.children && entry.item.event.tuplet) {
+          flushMusic()
+          staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
         }
-        if (preparedInk) event.preparedMusicInk = { boxes: preparedInk,
-          classes: [entry.item.event.kind, ...(entry.item.children ?? []).map(child => child.event.kind)] }
-        staff.children.push(retainStaffSourceIds(event, entry.item))
-        if (entry.item.children && entry.item.event.tuplet) staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
+        continue
       }
       flushMusic()
-      for (const beam of model.beams.filter(beam => beam.lane === lane)) staff.children.push(drawBeam(beam, numericOnly))
-      staff.children.push(...tail)
+      const event = element('g', staffEventAttributes(entry.item))
+      let preparedInk: Ink[] | undefined = numericOnly ? [] : undefined
+      const noteSequence = entry.notes
+      for (let i = 0; i < noteSequence.length; i++) {
+        const note = noteSequence[i]!
+        const music = drawNote(note, stave.y, numericOnly)
+        if (preparedInk) {
+          if (music.every(child => child.numericInk)) for (const child of music) preparedInk.push(...child.numericInk!)
+          else preparedInk = undefined
+        }
+        if (entry.item.children) event.children.push(element('g', { id: entry.item.children[i]!.id, class: entry.item.children[i]!.event.kind }, music))
+        else event.children.push(...music)
+      }
+      if (preparedInk) event.preparedMusicInk = { boxes: preparedInk,
+        classes: [entry.item.event.kind, ...(entry.item.children ?? []).map(child => child.event.kind)] }
+      staff.children.push(retainStaffSourceIds(event, entry.item))
+      if (entry.item.children && entry.item.event.tuplet) staff.children.push(drawTuplet(entry.notes, entry.item, stave.y, model.measureText))
     }
-    if (deferMusic) deferMusic(paintMusic)
-    else paintMusic()
+    flushMusic()
+    for (const beam of model.beams.filter(beam => beam.lane === lane)) staff.children.push(drawBeam(beam, numericOnly))
     measureNode.children.push(staff)
   }
   return measureNode
