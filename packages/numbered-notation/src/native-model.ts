@@ -156,7 +156,7 @@ export function projectNativeScore(document: ScoreDocument, options: NativeModel
         const append = (tokens: string[], beats: number, writtenBeats: number, slot: number, segment: number, sustain: boolean) => {
           const pitches = tokens.map((token, index) => {
             if (options.fixedDo && token !== 'X' && token !== '0') {
-              return nativeDisplayPitch(fixedDoPitch(resolved!.get(event)![event.kind === 'tuplet' ? slot : index]!, options.transpose))
+              return nativeDisplayPitch(fixedDoPitch(resolved!.get(event)![event.kind === 'tuplet' ? slot : index]!, event.key, options.transpose))
             }
             const pitch = numberedPitch(token, event.octaveShift)
             const key = `${pitch.degree}:${pitch.octave}`
