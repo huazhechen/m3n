@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "d6c03f9525027c0e33b72b16f534f96b6c02d1dec0697a6b8b90448b48f0d5a1",
+  "rendererSha256": "98ccbe5eceed259d1d677592f77231cedf73554a00c48865d14322aa4d829595",
   "fontManifestSha256": "7bb435a129a6d15b10e489c3b732f2b3fb1d1b8cefecb4d5c9446f752f40a4d4",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -448,8 +448,8 @@
     "src/scores/ru_guo_ni_ye_ting_shuo_01.m3n": {
       "sourceSha256": "c9e181e0025915057c874d3449bbadee6eee93d19498687f1d3bef7c141f933a"
     },
-    "src/works/you_yi_zhong_ai_jiao_zuo_fang_shou.m3n": {
-      "sourceSha256": "872abc94db6d307402f8a20f24af53a204d8544c8d99c4a42a37cf8d25e0d619"
+    "src/scores/you_yi_zhong_ai_jiao_zuo_fang_shou_01.m3n": {
+      "sourceSha256": "de32e9b33c5057bc5a6cf4795dbf3a0a83142059dbd2427e36f5bc06c6bd5a39"
     }
   }
 }

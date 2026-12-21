@@ -1,5 +1,5 @@
 {
-  "fingerprint": "700b8b9d37c7f3d925c690a77f43690d9c5d26e1d1bfd483ee3265e0dbce16fb",
+  "fingerprint": "72fca4dbb0d248fa2f0a4b6323612694c263889c3998d9ed7e87c44272674fca",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"3548ff2ac96b71290ad5a6f5f7753e258f6e25f6204ceb179fad19c63c91d9ca","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"11836ace6b496fe1ed621afb85a5ea65a1c26142957d4daa88ce93a371aba437","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
@@ -140,6 +140,7 @@
     "src/scores/yi_qian_ge_shang_xin_de_li_you_01.m3n": {"source":"9fb750568c6df59ea27c3fef66c7ba7fbb70e856cf867c31f8bf40c2a9fc56f0","key":"93bcaaf9d74cbde7fe10bb878b963f6a0d6d789231c530e8a326e289b34a63ca","widths":{"movable":[630,630],"fixed":[630,630],"staff":[640,650]}},
     "src/scores/yong_yuan_tong_zai_01.m3n": {"source":"15dd3a34c2c783aeabb535d9313964ef31ca90f0c72cd39be4e7536af1c32d4e","key":"f857994d33c23907f45406b9a1b68491ed3272535e365b49fd7b2734c539a97e","widths":{"movable":[540,540],"fixed":[550,550],"staff":[540,540]}},
     "src/scores/you_raise_me_up_01.m3n": {"source":"40b3557f56c92548e2a2bb691400f81312be5968344ca55f1f9fbeea83785ffe","key":"43e6609489f9c194c98fd27a8be3626d97ed2353b485d0d4ff86e570f165afc9","widths":{"movable":[550,550],"fixed":[620,620],"staff":[640,680]}},
+    "src/scores/you_yi_zhong_ai_jiao_zuo_fang_shou_01.m3n": {"source":"de32e9b33c5057bc5a6cf4795dbf3a0a83142059dbd2427e36f5bc06c6bd5a39","key":"32605c634b71400bea040725daf191faf9d138e31ca4849ba364cd7333bdc1b9","widths":{"movable":[640,640],"fixed":[640,680],"staff":[640,700]}},
     "src/scores/yu_jian_01.m3n": {"source":"b597fe78a0128326e191ef9618bfbeff1e2091b4aa5063273cae52e486ed8e61","key":"c3fdd551b4c41aeb73cd3d207ddf11fb5e5be2526ca9754bf73b03e93679b897","widths":{"movable":[600,600],"fixed":[630,630],"staff":[630,630]}},
     "src/scores/yue_ban_xiao_ye_qu_01.m3n": {"source":"0e0fc9048f57d63623b42955233704bb533e5dc4e2a25a6e3a1727dfbb01d218","key":"e68586547e2797cd0da04c131bf92650ad34e6baaaebf763921e4ea7235186ca","widths":{"movable":[610,610],"fixed":[640,640],"staff":[640,650]}},
     "src/scores/yue_ding_01.m3n": {"source":"4db87312c29695a46159f1123db5141d91babc75dca1369805e3196a211dcd08","key":"67935e04d69f95b8cfab80ceb03a378cadac8526ef1fbe9004cb085073abc08e","widths":{"movable":[550,550],"fixed":[570,570],"staff":[580,580]}},
@@ -148,7 +149,6 @@
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {"source":"11b81fc3f178f7645d7fce70d8330ec6bea4b2166503afa5f4205a849e416906","key":"f56616e1aa1e22107d59e323e5bd9229b257a6b1633952c34e5dd7bffd36864b","widths":{"movable":[610,610],"fixed":[610,610],"staff":[630,630]}},
     "src/scores/zhui_meng_ren_01.m3n": {"source":"acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500","key":"1274cd10a8ed6270c871ce6d0c060dcf4b71594d3b4d0bc76a21115015e02570","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"7b8932448d3bab6215f7a21757081ef83651b26ced2d805fd6c2d83eae72043b","key":"b7eeee8227c395228111c6fbf0ddee17d62e4c2392fcf528b70b2a24cae93e03","widths":{"movable":[550,550],"fixed":[560,560],"staff":[590,590]}},
-    "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"52a526875c0cb0775a1b2673a79d56d0b2fc72500d2f67e53e83aeb7a1880684","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}},
-    "src/works/you_yi_zhong_ai_jiao_zuo_fang_shou.m3n": {"source":"872abc94db6d307402f8a20f24af53a204d8544c8d99c4a42a37cf8d25e0d619","key":"61ff9c49a0f65887d86013871f2f0bfbdeeef5d76bc57c35b36082eefbc4d674","widths":{"movable":[640,640],"fixed":[640,680],"staff":[640,700]}}
+    "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"52a526875c0cb0775a1b2673a79d56d0b2fc72500d2f67e53e83aeb7a1880684","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}}
   }
 }

@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 145,
+  "sourceCount": 146,
   "sections": [
     {
       "id": "basics",
@@ -1200,6 +1200,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "张惠妹演唱版，降B调、一拍弱起与三拍结尾互补、普通反复及D.S.返回第22小节，三房子区分收尾"
+    },
+    {
+      "id": "you_yi_zhong_ai_jiao_zuo_fang_shou",
+      "file": "you_yi_zhong_ai_jiao_zuo_fang_shou_01.m3n",
+      "title": "有一种爱叫做放手",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "阿木演唱版，副歌含三连音，第二遍接桥段，以跨小节延音从2/4拍回到4/4拍"
     }
   ],
   "edition": "第七十六版",
