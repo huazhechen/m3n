@@ -1,5 +1,5 @@
 {
-  "fingerprint": "854654c29da855535ae07d1db02a12b9500ca7e7712c54472e95379e520fa667",
+  "fingerprint": "700b8b9d37c7f3d925c690a77f43690d9c5d26e1d1bfd483ee3265e0dbce16fb",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"3548ff2ac96b71290ad5a6f5f7753e258f6e25f6204ceb179fad19c63c91d9ca","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"11836ace6b496fe1ed621afb85a5ea65a1c26142957d4daa88ce93a371aba437","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
@@ -148,6 +148,7 @@
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {"source":"11b81fc3f178f7645d7fce70d8330ec6bea4b2166503afa5f4205a849e416906","key":"f56616e1aa1e22107d59e323e5bd9229b257a6b1633952c34e5dd7bffd36864b","widths":{"movable":[610,610],"fixed":[610,610],"staff":[630,630]}},
     "src/scores/zhui_meng_ren_01.m3n": {"source":"acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500","key":"1274cd10a8ed6270c871ce6d0c060dcf4b71594d3b4d0bc76a21115015e02570","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"7b8932448d3bab6215f7a21757081ef83651b26ced2d805fd6c2d83eae72043b","key":"b7eeee8227c395228111c6fbf0ddee17d62e4c2392fcf528b70b2a24cae93e03","widths":{"movable":[550,550],"fixed":[560,560],"staff":[590,590]}},
-    "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"52a526875c0cb0775a1b2673a79d56d0b2fc72500d2f67e53e83aeb7a1880684","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}}
+    "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"52a526875c0cb0775a1b2673a79d56d0b2fc72500d2f67e53e83aeb7a1880684","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}},
+    "src/works/you_yi_zhong_ai_jiao_zuo_fang_shou.m3n": {"source":"872abc94db6d307402f8a20f24af53a204d8544c8d99c4a42a37cf8d25e0d619","key":"61ff9c49a0f65887d86013871f2f0bfbdeeef5d76bc57c35b36082eefbc4d674","widths":{"movable":[640,640],"fixed":[640,680],"staff":[640,700]}}
   }
 }
