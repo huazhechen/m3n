@@ -84,9 +84,9 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="full-blow-draw">
-        <h3>全吹吸：牺牲音域和指法的规整性，解决“五调不适”</h3>
-        <Tradeoffs advantage={`同音有更多吹吸选择，十二调平均难度从标准调音的 ${score(standard.score)} 分降至 ${score(fullBlowDraw.score)} 分。原来的五个难调中，四个变得好吹，B 大调也进入能吹档。`}
-          drawback="普及度极低，音域缩至 E4–B♭6。每个八度由四孔改为五孔，每组第三孔吹气时按键升全音，打破了按键升半音的规律。" />
+        <h3>全吹吸：彻底解决“五调不适”，但牺牲了音域和指法的规整性</h3>
+        <Tradeoffs advantage="十二调平均难度大幅下降，没有一个调难吹。尤其是 C、D、F、G、B♭，难度都低于 10 分。"
+          drawback="普及度极低，音域缩至 E4–B♭6，也打破了四孔循环和按键升半音的规律。" />
         <KeyRatings result={fullBlowDraw} />
         <TuningDiagram result={fullBlowDraw} />
       </section>
