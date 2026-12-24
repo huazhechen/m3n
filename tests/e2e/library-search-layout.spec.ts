@@ -177,11 +177,11 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('Zhihu copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
+test('Tieba copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
   await page.goto('/tunes')
   const toolbar = page.locator('.tuning-copy')
   await expect(toolbar.locator('button, input')).toHaveCount(1)
-  const button = toolbar.getByRole('button', { name: '一键复制为知乎内容' })
+  const button = toolbar.getByRole('button', { name: '一键复制为百度贴吧' })
   await expect(button).toBeVisible()
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -214,6 +214,7 @@ test('Zhihu copy embeds six score images with captions and preserves table value
   expect(mobile.headings).toBe(await page.locator('article h2, article h3').count())
   expect(mobile.labels).toEqual(expect.arrayContaining(['【优势】', '【劣势】']))
   expect(mobile.text).toMatch(/^我用一套旋律难度评分方法/)
+  expect(mobile.text).toContain('【第一章　常见调音分析】')
   expect(mobile.text).toContain('参考资料')
   const tables = await page.locator('#model table').evaluateAll(items =>
     items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))

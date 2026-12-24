@@ -55,7 +55,8 @@ function prepareBody(article: HTMLElement, diagrams: Promise<ScoreImage[]>) {
     block.removeAttribute('id')
     const copy = block.cloneNode(true) as Element
     for (const br of copy.querySelectorAll('br')) br.replaceWith('\n')
-    return copy.textContent?.trim()
+    const text = copy.textContent?.trim()
+    return block.tagName === 'H2' ? `【${text}】` : text
   })
   return {
     html: diagrams.then(images => {
@@ -167,7 +168,7 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
     try {
       const result = await writeClipboard(html, text)
       if (result === 'rich') {
-        setMessage('已复制正文和评分图，请在知乎预览中核对图片。')
+        setMessage('已复制正文和评分图，请粘贴到贴吧发帖框，核对六张图是否齐全。')
       } else if (result === 'plain') {
         setMessage('仅复制了纯文本，请按图注补充评分图。')
       } else {
@@ -180,11 +181,11 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   }
 
   return <div className="tuning-copy">
-    <button type="button" onClick={copy} disabled={busy}>一键复制为知乎内容</button>
+    <button type="button" onClick={copy} disabled={busy}>一键复制为百度贴吧</button>
     <span role="status">{busy ? '正在复制…' : message}</span>
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
     {images.length > 0 && <div className="tuning-copy-images">
-      <p>若预览缺图，请长按保存下方高清图，再通过知乎的图片功能上传。</p>
+      <p>若粘贴后缺图，请长按保存下方高清图，再到贴吧按图号添加。</p>
       {images.map(({ download: src }, i) => <div key={i}>
         {src && <img src={src} alt={`评分图 ${i + 1}`} />}
         图 {i + 1}{!src && ' 未生成'}
