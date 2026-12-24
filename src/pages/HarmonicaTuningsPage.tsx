@@ -119,10 +119,7 @@ export function HarmonicaTuningsPage() {
 
       <section id="summary">
         <h2>第三章　终极答案</h2>
-        <p><strong>标准调音　最普及，但有“五调不适”</strong><br />四孔一组，指法规律，常用连孔和弦也很顺手。十二调平均难度为 {score(standard.score)} 分，G、A、B、D、E 五个大调尤其难吹。</p>
-        <p><strong>C6　兼顾旋律与和声的最佳平衡点</strong><br />十二个调都比标准调音省力，均分降到 {score(c6.score)} 分，但五个难调仍在。C6 的普及度较低，但松键三连孔保留了 C、Dm 和弦，还新增了 Am 和弦。相邻三度双音从 14 组增至 16 组。</p>
-        <p><strong>C6S　牺牲部分和声，告别“五调不适”</strong><br />保留 C4–D7 完整音域，均分进一步降到 {score(max.score)} 分，五个难调全部退出难吹档。松键三连孔失去了 C、Dm、Am 和弦，新增了 F 和弦。相邻三度双音从 16 组减至 4 组。</p>
-        <p><strong>ATON　把十二调旋律演奏推向极致</strong><br />十二个调全部好吹，均分仅 {score(periodic.score)} 分。代价是松键相邻三度双音一组也不剩，最高音从 D7 降至 D♭7。改琴成本高，熟悉标准琴的演奏者也得重新学习整套指法。</p>
+        <p><strong>综合旋律、和声与上手成本，我认为 C6 是最佳调音方案。</strong>最普及的标准调音有“五调不适”的短板。换成 C6，虽然普及度低一些，但只需改动第 4、8 孔的吹音，就能为 A 和 B♭ 增加替代指法，保留完整音域和四孔循环。十二个大调都更好吹，平均难度从 {score(standard.score)} 降到 {score(c6.score)} 分。更难得的是，松键三连孔保留了 C、Dm 和弦，还新增了 Am 和弦，<strong>松键相邻三度双音反而从 14 组增至 16 组。</strong>要进一步解决“五调不适”，C6S 能让五个难调全部退出难吹档，均分降至 {score(max.score)} 分，代价是松键三连孔失去了 C、Dm、Am 和弦，三度双音也只剩 4 组。把旋律演奏推向极致的 ATON 则让十二调全部进入好吹档，均分仅 {score(periodic.score)} 分，但松键相邻三度双音一组也不剩，最高音从 D7 降至 D♭7，还要付出高昂的改琴和学习成本。</p>
       </section>
 
       <section id="model">
