@@ -35,13 +35,6 @@
 .tuning-tradeoffs dt:last-of-type { color: #984321; }
 .tuning-tradeoffs dd { margin: 0; }
 .tuning-formula { margin: .8rem 0; padding: .65rem 1rem; background: #eef5f0; border-inline-start: 3px solid #639281; font-weight: 650; }
-.tuning-table-scroll { margin: .9rem 0; overflow: auto; }
-.tunings-article table { border-collapse: collapse; width: 100%; white-space: nowrap; font-size: .93rem; font-variant-numeric: tabular-nums; }
-.tunings-article caption { text-align: left; color: #45564e; padding: .2rem 0 .45rem; }
-.tunings-article th,
-.tunings-article td { border-bottom: 1px solid var(--tuning-rule); padding: .55rem .6rem; text-align: left; }
-.tunings-article thead { background: #eef5f0; }
-.tunings-article .tuning-summary td:last-child { white-space: normal; min-width: 7em; }
 .tunings-article strong { color: var(--tuning-accent); }
 .tuning-ratings { margin: 1rem 0; }
 .tuning-ratings div { display: flex; gap: .8rem; margin: .35rem 0; }
@@ -52,14 +45,6 @@
 .tuning-diagram { width: min(100%, 618px); margin: .8rem auto 1rem; }
 .tuning-diagram img { display: block; width: 100%; height: auto; }
 
-@media (max-width: 420px) {
-  .tunings-article .tuning-summary { font-size: .83rem; }
-  .tunings-article .tuning-summary :is(th, td) { padding-inline: .23rem; }
-  .tunings-article .tuning-summary td:last-child { min-width: 0; }
-  .tunings-article th,
-  .tunings-article td { padding-inline: .475rem; }
-}
-
 .tuning-diagram figcaption { text-align: center; font-size: .9rem; color: #45564e; margin-top: .5rem; }
 .tunings-intro h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.45rem); text-wrap: balance; }
 .tunings-intro > p { max-width: none; font-size: 1rem; margin-top: 1rem; }
@@ -68,7 +53,7 @@
 @media print {
   .tunings-article { border: 0; width: 100%; padding: 0; color: black; }
   .tunings-article h2, .tunings-article h3 { break-after: avoid; }
-  .tuning-diagram, .tuning-table-scroll, .tuning-formula { break-inside: avoid; }
+  .tuning-diagram, .tuning-formula { break-inside: avoid; }
   .tuning-diagram { width: 66%; }
   .tunings-article table { font-size: 9pt; white-space: normal; }
 }

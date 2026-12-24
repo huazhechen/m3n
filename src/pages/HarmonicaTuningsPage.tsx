@@ -1,7 +1,7 @@
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 import { TopNav } from '../components/TopNav'
 import { HARMONICA_TUNINGS, HARMONICA_DIFFICULTY, harmonicaDifficultyBand } from '../lib/harmonica-diagram'
-import { HARMONICA_KEYS, HARMONICA_TUNING_NAMES, pitchLabel, type HarmonicaTuning } from '../lib/harmonica-scales'
+import { HARMONICA_KEYS, HARMONICA_TUNING_NAMES } from '../lib/harmonica-scales'
 import { evaluateHarmonicaTuning } from '../lib/harmonica-tuning-evaluation'
 import '../styles/harmonica-tunings.css'
 
@@ -10,14 +10,6 @@ const [standard, c6, diminished, fullBlowDraw, max, periodic] = results
 const score = (value: number) => value.toFixed(1)
 const fMajor = standard.keys[5]!
 const [straight, turns, mixed] = fMajor.families.map(family => family.score.toFixed(2))
-const tradeoffs: Record<HarmonicaTuning, string> = {
-  standard: '沿用熟悉的指法，调间差异大',
-  c6: '兼顾旋律与和弦，难调仍费力',
-  diminished: '把位好记，四个调仍难吹',
-  'full-blow-draw': '级进顺手，音域较窄',
-  max: '保留音域，牺牲常用和声',
-  periodic: '十二调都好吹，指法要重学',
-}
 
 function Tradeoffs({ advantage, drawback }: { advantage: string; drawback: string }) {
   return <dl className="tuning-tradeoffs">
@@ -128,19 +120,10 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="summary">
-        <h2>兼顾和声选 C6，主吹旋律选 MAX 或 ATON</h2>
-        <p>“好／能／难”分别列出好吹、能吹、难吹的大调数量。</p>
-        <div className="tuning-table-scroll">
-          <table className="tuning-summary">
-            <thead><tr><th scope="col">调音</th><th scope="col">音域</th><th scope="col">均分</th><th scope="col">好／能／难</th><th scope="col">主要取舍</th></tr></thead>
-            <tbody>{results.map(result => <tr key={result.tuning}>
-              <th scope="row">{HARMONICA_TUNING_NAMES[result.tuning]}</th>
-              <td>{pitchLabel(result.range.low)}–{pitchLabel(result.range.high)}</td>
-              <td>{score(result.score)}</td><td>{groupKeys(result).map(group => group.length).join('／')}</td>
-              <td>{tradeoffs[result.tuning]}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
+        <h2>第三章　终极答案</h2>
+        <p><strong>C6　最佳平衡点</strong><br />兼顾旋律与和声，改动小，熟悉标准调音的琴友也容易适应。</p>
+        <p><strong>MAX　解决“五调不适”的首选</strong><br />保留标准琴的完整音域和四孔循环，让五个难调全部退出难吹档。</p>
+        <p><strong>ATON　把旋律演奏推向极致</strong><br />在我们评估的四孔循环方案中，ATON 的平均难度最低，十二个调都好吹。</p>
       </section>
 
       <section id="model">
