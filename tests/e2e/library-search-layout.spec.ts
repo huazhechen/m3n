@@ -183,6 +183,9 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
   await expect(button).toBeVisible()
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async writeText(text: string) {
+        document.body.dataset.plain = text
+      },
       async write([item]: ClipboardItem[]) {
         const html = await (await item.getType('text/html')).text()
         const text = await (await item.getType('text/plain')).text()
@@ -198,15 +201,27 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
   })
   await button.tap()
   await expect(page.locator('.tuning-copy [role="status"]')).toContainText('已复制正文')
+  const plain = await page.evaluate(() => document.body.dataset.plain)
+  expect(await page.evaluate(() => document.body.dataset.copied)).toBeUndefined()
+  await page.getByRole('button', { name: '复制图文' }).tap()
+  await expect(page.locator('.tuning-copy [role="status"]')).toContainText('已复制图文')
   const copied = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
+  expect(plain).toBe(copied.text)
   expect(copied).toMatchObject({ images: 6, tables: 5, controls: 0 })
   expect(copied.text).toMatch(/^我用一套旋律难度评分方法/)
   expect(copied.text).toContain('参考资料')
   expect(copied.text).toContain('音型　原始分　换算分　权重')
   await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')),
+    } })
     document.execCommand = () => false
   })
   await button.tap()
-  await expect(page.getByRole('textbox', { name: '文章正文' })).toHaveValue(copied.text)
+  const manual = page.getByRole('textbox', { name: '文章正文' })
+  await expect(manual).toHaveValue(copied.text)
+  await page.getByRole('button', { name: '收起正文框' }).tap()
+  await expect(manual).toHaveCount(0)
+  await page.getByRole('button', { name: '手动复制' }).tap()
+  await expect(manual).toHaveValue(copied.text)
 })
