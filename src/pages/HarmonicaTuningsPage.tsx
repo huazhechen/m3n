@@ -83,9 +83,9 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="diminished">
-        <h2>3　减音阶只需三种把位，仍有四个调难吹</h2>
-        <Tradeoffs advantage="每移一孔升高小三度，吹吸和按键指法可以直接平移，十二调的难度也更均衡。"
-          drawback="只有四个调好吹。标准琴上好吹的 C、E♭、F、A♭ 全都变得难吹。" />
+        <h2>3　减音阶让十二调更均衡，但改善有限</h2>
+        <Tradeoffs advantage="指法向右平移一孔就升高小三度，三种把位就能吹遍十二调。各调之间的难度差距也更小。"
+          drawback="从标准调音转过来，得重新熟悉吹吸和按键指法。好吹的调从五个减至四个，仍有四个调难吹。" />
         <KeyRatings result={diminished} />
         <TuningDiagram result={diminished} />
       </section>
