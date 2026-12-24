@@ -1,39 +1,27 @@
 import { useState, type RefObject } from 'react'
 
-// Match the table block markup used by md-to-zhihu. Keep the header in
-// the first tbody row, and use ordinary cells for every data row.
-function prepareTable(table: HTMLTableElement) {
-  const [headings, ...rows] = Array.from(table.rows, row =>
-    Array.from(row.cells, cell => cell.textContent ?? ''))
-  const result = document.createElement('table')
-  result.dataset.draftNode = 'block'
-  result.dataset.draftType = 'table'
-  result.dataset.size = 'normal'
-  const tbody = result.createTBody()
-  for (const [index, cells] of [headings!, ...rows].entries()) {
-    const row = tbody.insertRow()
-    for (const value of cells) {
-      const cell = document.createElement(index === 0 ? 'th' : 'td')
-      cell.textContent = value
-      row.append(cell)
-    }
-  }
-  table.replaceWith(result)
-
-  // Text-only paste needs explicit column labels to remain readable on narrow screens.
-  return rows.map(([label, ...values]) => {
-    const fields = values.map((value, index) => {
-      const heading = headings![index + 1]
-      return values.length === 1 || heading === '取样规则与示例' ? value : `${heading} ${value}`
-    })
-    const line = `【${label}】${fields.join('，')}`
-    return line.endsWith('。') ? line : line + '。'
-  }).join('\n\n')
+// Use a minimal spreadsheet-style fragment, including when copying one
+// standalone table into the editor. Never flatten a table into prose.
+function prepareTable(source: HTMLTableElement) {
+  const table = document.createElement('table')
+  const tbody = table.createTBody()
+  const text = Array.from(source.rows, (row, index) => {
+    const tr = tbody.insertRow()
+    return Array.from(row.cells, cell => {
+      const next = document.createElement(index === 0 ? 'th' : 'td')
+      next.textContent = cell.textContent
+      tr.append(next)
+      return cell.textContent
+    }).join('\t')
+  }).join('\n')
+  return { html: table.outerHTML, text }
 }
 
 function prepareBody(article: HTMLElement) {
   const body = article.cloneNode(true) as HTMLElement
   body.querySelector('h1')?.remove()
+  // Embedded images may display in the editor but disappear from its preview.
+  for (const img of body.querySelectorAll('img')) img.remove()
   for (const list of body.querySelectorAll('dl')) {
     const paragraphs = Array.from(list.querySelectorAll('dt'), term => {
       const paragraph = document.createElement('p')
@@ -52,58 +40,90 @@ function prepareBody(article: HTMLElement) {
     block.replaceWith(p)
   }
   for (const el of body.querySelectorAll('header, section, figure')) el.replaceWith(...el.childNodes)
-  for (const img of body.querySelectorAll('img')) {
-    img.setAttribute('src', img.src)
-    img.removeAttribute('loading')
-    img.style.cssText = 'max-width:100%;height:auto'
-    const paragraph = document.createElement('p')
-    img.replaceWith(paragraph)
-    paragraph.append(img)
-  }
   const blocks = Array.from(body.children, block => {
     if (block instanceof HTMLTableElement) return prepareTable(block)
     block.removeAttribute('id')
-    const copy = block.cloneNode(true) as Element
-    for (const br of copy.querySelectorAll('br')) br.replaceWith('\n')
-    return copy.textContent?.trim()
+    const html = block.outerHTML
+    for (const br of block.querySelectorAll('br')) br.replaceWith('\n')
+    return { html, text: block.textContent?.trim() }
   })
-  return { body, text: blocks.filter(Boolean).join('\n\n') }
+  return {
+    html: blocks.map(block => block.html).join(''),
+    text: blocks.map(block => block.text).filter(Boolean).join('\n\n'),
+  }
 }
 
-// The editor may not be able to retrieve local SVG URLs. Embed the diagrams as PNGs.
-async function richBody(body: HTMLElement) {
+async function scoreImages(article: HTMLElement) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
-  if (ctx) {
-    for (const img of body.querySelectorAll('img')) {
-      try {
-        await img.decode()
-        canvas.width = img.naturalWidth
-        canvas.height = img.naturalHeight
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        img.src = canvas.toDataURL('image/png')
-      } catch {
-        // Keep the absolute URL and caption if decoding or canvas export is unavailable.
-      }
+  if (!ctx) return []
+  const diagrams = Array.from(article.querySelectorAll<HTMLImageElement>('figure img'))
+  const images: string[] = []
+  for (const diagram of diagrams) {
+    try {
+      const img = new Image()
+      img.src = diagram.src
+      await img.decode()
+      canvas.width = img.naturalWidth * 2
+      canvas.height = img.naturalHeight * 2
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      images.push(canvas.toDataURL('image/png'))
+    } catch {
+      // Preserve the original figure number when a single diagram fails.
+      images.push('')
     }
   }
-  return new Blob([body.innerHTML], { type: 'text/html' })
+  return images
 }
 
-function copyPlainText(text: string) {
+// Older mobile browsers can still supply rich HTML via the synchronous copy event.
+function legacyCopy(html: string, text: string) {
+  let rich = false
+  function onCopy(event: ClipboardEvent) {
+    if (!event.clipboardData) return
+    event.clipboardData.setData('text/plain', text)
+    event.clipboardData.setData('text/html', html)
+    event.preventDefault()
+    rich = true
+  }
   const field = document.createElement('textarea')
   field.value = text
   field.readOnly = true
   field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'
   document.body.append(field)
+  document.addEventListener('copy', onCopy)
   try {
+    field.focus()
     field.select()
     field.setSelectionRange(0, text.length)
-    return document.execCommand('copy')
+    if (document.execCommand('copy')) return rich ? 'rich' : 'plain'
   } catch {
-    return false
+    return undefined
   } finally {
+    document.removeEventListener('copy', onCopy)
     field.remove()
+  }
+}
+
+async function writeClipboard(html: string, text: string) {
+  if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      })])
+      return 'rich'
+    } catch {
+      // Try the synchronous copy event before falling back to text alone.
+    }
+  }
+  const copied = legacyCopy(html, text)
+  if (copied) return copied
+  try {
+    await navigator.clipboard.writeText(text)
+    return 'plain'
+  } catch {
+    return undefined
   }
 }
 
@@ -111,32 +131,27 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [manual, setManual] = useState('')
+  const [images, setImages] = useState<string[]>([])
+  const [tables, setTables] = useState<string[]>([])
+  const [target, setTarget] = useState(0)
 
   async function copy() {
     if (!article.current || busy) return
-    const { body, text } = prepareBody(article.current)
+    const sources = article.current.querySelectorAll('table')
+    const table = sources[target - 1]
+    const { html, text } = table ? prepareTable(table) : prepareBody(article.current)
+    if (!tables.length) setTables(Array.from(sources, t => t.getAttribute('aria-label') ?? ''))
+    if (!images.length) void scoreImages(article.current).then(setImages)
     setBusy(true)
     setManual('')
     setMessage('')
     try {
-      if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-        try {
-          // Start the write during the tap, before awaiting image loads on iOS.
-          await navigator.clipboard.write([new ClipboardItem({
-            'text/html': richBody(body),
-            'text/plain': new Blob([text], { type: 'text/plain' }),
-          })])
-          setMessage('已复制正文，请在知乎核对五张表和六张评分图。')
-          return
-        } catch {
-          // A mobile clipboard may accept text even if it rejects embedded images.
-        }
-      }
-      await navigator.clipboard.writeText(text)
-      setMessage('已复制纯文字，请按图注补充评分图。')
-    } catch {
-      if (copyPlainText(text)) setMessage('已复制纯文字，请按图注补充评分图。')
-      else {
+      const result = await writeClipboard(html, text)
+      if (result === 'rich') {
+        setMessage(table ? '已单独复制表格，请在知乎对应位置粘贴。' : '已复制正文和五张表。如有缺表，请在下方选择该表，再点一次复制。')
+      } else if (result === 'plain') {
+        setMessage('仅复制了纯文本，表格以制表符分列。')
+      } else {
         setManual(text)
         setMessage('请长按下方文字，全选后复制。')
       }
@@ -148,6 +163,23 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   return <div className="tuning-copy">
     <button type="button" onClick={copy} disabled={busy}>一键复制为知乎内容</button>
     <span role="status">{busy ? '正在复制…' : message}</span>
+    {tables.length > 0 && <label>复制范围
+      <select disabled={busy} value={target} onChange={event => {
+        setTarget(Number(event.target.value))
+        setManual('')
+        setMessage('')
+      }}>
+        <option value={0}>整篇正文（含五张表）</option>
+        {tables.map((label, i) => <option key={label} value={i + 1}>表 {i + 1}　{label}</option>)}
+      </select>
+    </label>}
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
+    {images.length > 0 && <div className="tuning-copy-images">
+      <p>长按保存评分图，再用知乎的图片功能插入对应图注上方。</p>
+      {images.map((src, i) => <div key={i}>
+        {src && <img src={src} alt={`评分图 ${i + 1}`} />}
+        图 {i + 1}{!src && ' 未生成'}
+      </div>)}
+    </div>}
   </div>
 }
