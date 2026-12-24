@@ -4,7 +4,7 @@ export const HARMONICA_BENCHMARK_RANGE = [64, 94] as const
 export const HARMONICA_PATTERN_FAMILIES = ['chromatic', 'steps', 'thirds'] as const
 export type HarmonicaPatternFamily = typeof HARMONICA_PATTERN_FAMILIES[number]
 
-const weights = { chromatic: .1, steps: .8, thirds: .1 }
+const weights = { chromatic: 1 / 19, steps: 16 / 19, thirds: 2 / 19 }
 const BACKUP_TOLERANCE = 2
 const SCORE_SCALE = 10
 
@@ -59,8 +59,7 @@ export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, 
   }
   scale.forEach((pitch, i) => extend([pitch], i))
   return {
-    chromatic: scale.filter(pitch => pitch >= low + 2 && pitch <= high - 2)
-      .map(pitch => [-2, -1, 0, 1, 2].map(offset => pitch + offset)),
+    chromatic: Array.from({ length: high - low - 3 }, (_, i) => [0, 1, 2, 3, 4].map(offset => low + i + offset)),
     steps,
     thirds: scale.slice(0, -4).map((_, start) => [0, 2, 4].map(offset => scale[start + offset]!)),
   }
@@ -87,7 +86,7 @@ function buildBenchmark(range: readonly [number, number], strength = 1) {
     }
     const straight = (p: number[]) => p.every((pitch, i) => !i || pitch > p[i - 1]!)
     return {
-      chromatic: group(chromatic),
+      chromatic: chromatic.map(pitches => ({ pitches, id: pitches.join(','), mass: 1 / chromatic.length })),
       steps: [...group(steps.filter(straight), .5), ...group(steps.filter(p => !straight(p)), .5)],
       thirds: group(thirds),
     }
@@ -188,8 +187,13 @@ export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], full
     cache.set(id, metric)
     return metric
   }
+  // All keys share the same uniformly weighted absolute chromatic windows.
+  const chromatic = summarizeFamily(phrases[0]!.chromatic, measure)
   const keys = phrases.map((benchmark, key) => {
-    const families = HARMONICA_PATTERN_FAMILIES.map(family => ({ family, weight: weights[family], ...summarizeFamily(benchmark[family], measure) }))
+    const families = HARMONICA_PATTERN_FAMILIES.map(family => ({
+      family, weight: weights[family],
+      ...(family === 'chromatic' ? chromatic : summarizeFamily(benchmark[family], measure)),
+    }))
     return {
       key, families,
       score: families.reduce((sum, item) => sum + item.weight * item.score, 0),
