@@ -9,7 +9,7 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
 export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'periodic'
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
-  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'MAX', periodic: 'PURE',
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'MAX', periodic: 'ATON',
 }
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }

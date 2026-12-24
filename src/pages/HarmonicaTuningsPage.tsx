@@ -66,8 +66,8 @@ export function HarmonicaTuningsPage() {
     <article className="tunings-article">
       <header className="tunings-intro">
         <h1>半音阶口琴调音，有终极答案吗？</h1>
-        <p><strong>标准调音有五个调难吹，C6 仍有五个，减音阶有八个。全吹吸和 MAX 都没有难吹的调，PURE 让十二个调全部进入好吹档。</strong></p>
-        <p>我设计了一套旋律难度评分方法，用 {low}–{high} 内相同的 7,626 组五音短句比较四种常见调音，并据此提出 MAX 和 PURE。分数越低越省力，和声与音域单独评价。</p>
+        <p><strong>标准调音有五个调难吹，C6 仍有五个，减音阶有八个。全吹吸和 MAX 都没有难吹的调，ATON 让十二个调全部进入好吹档。</strong></p>
+        <p>我设计了一套旋律难度评分方法，用 {low}–{high} 内相同的 7,626 组五音短句比较四种常见调音，并据此提出 MAX 和 ATON。分数越低越省力，和声与音域单独评价。</p>
         <div className="tuning-formula">绿色 · 好吹　低于 {medium.start} 分<br />黄色 · 能吹　{medium.start} 分起，低于 {hard.start} 分<br />红色 · 难吹　{hard.start} 分及以上</div>
       </header>
 
@@ -128,12 +128,12 @@ export function HarmonicaTuningsPage() {
 
       <section id="periodic">
         <h2>6　只看旋律，理论上限在哪里？</h2>
-        <p><strong>PURE 均分 {score(periodic.score)}，十二个调全部好吹。</strong>最易的 G 调 {score(bestKey(periodic).score)} 分，最难的 G♭ 调 {score(periodic.worstKey.score)} 分。标准调音的调间差距是 62.6 分，PURE 只有 1.7 分。</p>
+        <p><strong>ATON 均分 {score(periodic.score)}，十二个调全部好吹。</strong>最易的 G 调 {score(bestKey(periodic).score)} 分，最难的 G♭ 调 {score(periodic.worstKey.score)} 分。标准调音的调间差距是 62.6 分，ATON 只有 1.7 分。</p>
         <Tradeoffs advantage="连最难的调也比标准、C6、减音阶和 MAX 各自最容易的调更省力。"
           drawback="设计时只优化单音旋律，放弃对和声的兼顾，改造和学习成本都很高。" />
         <KeyRatings result={periodic} />
-        <p>PURE 每四孔重复一次，按键统一升半音。第一组吹 C4、G♭4、A♭4、B♭4，吸 D4、E4、G♭4、C5。第 2 孔吹与第 3 孔吸都能奏 G♭，按键后又都能奏 G。</p>
-        <p>在 PURE 的完整音域 C4–D♭7 内，我们评估了 496,440 种四孔循环排列。PURE 以 34.6 分取得最低均分。这是当前评分方法和四孔循环设计下的最优结果。图中 {score(periodic.score)} 分对应六种调音共有的 {low}–{high} 音域。</p>
+        <p>ATON 取自 Atonality 的前四个字母，寓意让十二个调同样好吹。每四孔重复一次，按键统一升半音。第一组吹 C4、G♭4、A♭4、B♭4，吸 D4、E4、G♭4、C5。第 2 孔吹与第 3 孔吸都能奏 G♭，按键后又都能奏 G。</p>
+        <p>在 ATON 的完整音域 C4–D♭7 内，我们评估了 496,440 种四孔循环排列。ATON 以 34.6 分取得最低均分。这是当前评分方法和四孔循环设计下的最优结果。图中 {score(periodic.score)} 分对应六种调音共有的 {low}–{high} 音域。</p>
         <TuningDiagram result={periodic} />
       </section>
 
@@ -150,7 +150,7 @@ export function HarmonicaTuningsPage() {
             </tr>)}</tbody>
           </table>
         </div>
-        <p><strong>兼顾和声与旋律，选 C6。主吹旋律且需要 C4–D7，选 MAX。最看重十二调的演奏均衡性，选 PURE。</strong></p>
+        <p><strong>兼顾和声与旋律，选 C6。主吹旋律且需要 C4–D7，选 MAX。最看重十二调的演奏均衡性，选 ATON。</strong></p>
       </section>
 
       <section id="model">
