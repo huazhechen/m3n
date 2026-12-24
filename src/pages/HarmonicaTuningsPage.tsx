@@ -66,8 +66,9 @@ export function HarmonicaTuningsPage() {
         <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两种新方案：MAX和ATON调音。</p>
       </header>
 
+      <h2 id="common-tunings">第一章　常见调音分析</h2>
       <section id="comparison">
-        <h2>1　标准调音的“五调不适”问题</h2>
+        <h3>1　标准调音的“五调不适”问题</h3>
         <Tradeoffs advantage="普及度最高，四孔一组，按八度规律重复。降号调整体表现出色，和弦演奏能力强。"
           drawback="“五调不适”问题严重，C 音重复过多，浪费了宝贵的音位资源。" />
         <KeyRatings result={standard} />
@@ -75,7 +76,7 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="c6">
-        <h2>2　C6 巧用重复音，十二调都更省力，但“五调不适”仍在</h2>
+        <h3>2　C6 巧用重复音，十二调都更省力，但“五调不适”仍在</h3>
         <Tradeoffs advantage="把第 4、8 孔重复的吹音 C 改为 A，按键后就能吹出 B♭。遇到 A 和 B♭，可以顺着前后的气向选择吹或吸。"
           drawback="普及度不及标准调音，对 G、A、B、D、E 五个大调的改善有限。" />
         <KeyRatings result={c6} />
@@ -83,7 +84,7 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="diminished">
-        <h2>3　减音阶让十二调更均衡，但改善有限</h2>
+        <h3>3　减音阶让十二调更均衡，但改善有限</h3>
         <Tradeoffs advantage="指法向右平移一孔就升高小三度，三种把位就能吹遍十二调。各调之间的难度差距也更小。"
           drawback="普及度极低，从标准调音转过来得重新熟悉吹吸和按键指法。好吹的调从五个减至四个，仍有四个调难吹。" />
         <KeyRatings result={diminished} />
@@ -91,24 +92,36 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="full-blow-draw">
-        <h2>4　全吹吸以音域和指法的规整性为代价，解决“五调不适”</h2>
+        <h3>4　全吹吸以音域和指法的规整性为代价，解决“五调不适”</h3>
         <Tradeoffs advantage={`同音有更多吹吸选择，十二调平均难度从标准调音的 ${score(standard.score)} 分降至 ${score(fullBlowDraw.score)} 分。原来的五个难调中，四个变得好吹，B 大调也进入能吹档。`}
           drawback="普及度极低，音域缩至 E4–B♭6。每个八度由四孔改为五孔，每组第三孔吹气时按键升全音，打破了按键升半音的规律。" />
         <KeyRatings result={fullBlowDraw} />
         <TuningDiagram result={fullBlowDraw} />
       </section>
 
+      <h2 id="new-tunings">第二章　终极答案？</h2>
       <section id="max">
-        <h2>5　MAX 保住标准琴的音域，解决“五调不适”</h2>
-        <Tradeoffs advantage="将 C6 每组第二孔的吹吸对调，减少连续换向。G 变得好吹，D、A、E、B 都进入能吹档。"
+        <h3>5　MAX 换个吹吸方向，能省多少力？</h3>
+        <p>全吹吸解决了“五调不适”，却缩小了音域。要保住标准琴的三个八度，又想少换几次气向，可以从 C6 的第二孔入手。</p>
+        <p><strong>MAX 把 C6 每组第二孔的吹吸互换。</strong>第 2、6、10 孔原来吹 E、吸 F，现在吹 F、吸 E。按键音也跟着对调，其余孔不变。</p>
+        <p>拿 G 大调里最容易卡住的一段 D–E–F♯–G–A 来试。两种调音走的都是第 1、2、2、3、4 孔，都只在 F♯ 按键。</p>
+        <div className="tuning-formula">C6　 吸 → 吹 → 吸 → 吹 → 吹<br />MAX　吸 → 吸 → 吹 → 吹 → 吹</div>
+        <p>换向从三次减到一次。前两个音连吸，后面三个音连吹，整句只在 E 和 F♯ 之间换一次气向。</p>
+        <Tradeoffs advantage="保留 C4–D7 的完整音域，G 变得好吹，D、A、E、B 都进入能吹档。"
           drawback="和声能力大幅下降，原来的连孔指法无法再奏出 C 大三和弦、D 小三和弦和 C6 和弦。" />
         <KeyRatings result={max} />
         <TuningDiagram result={max} />
       </section>
 
       <section id="periodic">
-        <h2>6　ATON 让十二个调全部进入好吹档</h2>
-        <Tradeoffs advantage="在我们评估的 496,440 种四孔循环排列中，ATON 的十二调旋律难度均分最低。"
+        <h3>6　ATON 怎样让十二个调都好吹？</h3>
+        <p>MAX 还沿用了 C6 的大部分指法。再往前走一步，保留四孔一个八度、按键升半音的规律，把每孔的吹吸音重新排列，旋律还能吹得多轻松？</p>
+        <p>我用同一套评分方法比较了 496,440 种覆盖 C4–D♭7 的四孔循环排列，均分最低的方案取名 <strong>ATON</strong>，取自 Atonality 的前四个字母。</p>
+        <p><strong>先看第一组四孔。</strong>松开按键，从左往右读，吹、吸两行各有一次跨越六个半音的跳进，其余相邻两孔都相隔一个全音。</p>
+        <div className="tuning-formula">吹　C4 → G♭4 → A♭4 → B♭4　（6、2、2 个半音）<br />吸　D4 → E4 → G♭4 → C5　（2、2、6 个半音）</div>
+        <p>把两行合起来看，每孔的吹吸音恰好相隔一个全音。第 1、4 孔吸音较高，第 2、3 孔吹音较高。整组向右移四孔，所有音升高一个八度。</p>
+        <p><strong>两行在 G♭ 和 C 处接上了。</strong>第 2 孔吹和第 3 孔吸都是 G♭，第 4 孔吸和下一组第 1 孔吹都是 C。按键后又多了 G 和 D♭ 两个替代音。遇到这些音，就能顺着前后音选择连吹或连吸。</p>
+        <Tradeoffs advantage="十二个大调全部好吹，最容易和最难的调只差 2.6 分。"
           drawback="设计只考虑单音旋律，放弃了对和声的兼顾，改造和学习成本都很高。" />
         <KeyRatings result={periodic} />
         <TuningDiagram result={periodic} />

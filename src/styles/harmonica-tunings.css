@@ -18,6 +18,9 @@
 .tunings-article h3 { margin: 1.25rem 0 .25rem; font-size: 1.15rem; }
 .tunings-article p { margin: .55rem 0; }
 .tunings-article section { border-top: 1px solid var(--tuning-rule); padding-top: 1.25rem; margin-top: 1.55rem; scroll-margin-top: 1rem; }
+.tunings-article > h2 { margin-top: 1.3em; }
+.tunings-article > h2 + section { margin-top: 0; }
+.tunings-article section > h3:first-child { margin: 0 0 .6rem; font-size: clamp(19px, 2.5vw, 24px); }
 .tuning-tradeoffs {
   display: grid;
   grid-template-columns: auto 1fr;
