@@ -184,7 +184,7 @@ describe('harmonica tuning benchmark', () => {
     }
   })
 
-  it('exchanges only the second hole in each C6 octave for MAX', () => {
+  it('exchanges only the second hole in each C6 octave for C6S', () => {
     const source = harmonicaLayout('c6')
     for (const action of harmonicaLayout('max')) {
       const swapped = [2, 6, 10].includes(action.hole)

@@ -59,7 +59,7 @@ export function HarmonicaTuningsPage() {
     <article ref={article} className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
-        <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两种新方案：MAX和ATON调音。</p>
+        <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两种新方案：C6S 和 ATON 调音。</p>
       </header>
 
       <h2 id="common-tunings">第一章　常见调音分析</h2>
@@ -97,7 +97,7 @@ export function HarmonicaTuningsPage() {
 
       <h2 id="new-tunings">第二章　我的调音方案</h2>
       <section id="max">
-        <h3>MAX：在 C6 基础上互换每组第二孔的吹吸，彻底解决“五调不适”</h3>
+        <h3>C6S：在 C6 基础上互换每组第二孔的吹吸，彻底解决“五调不适”</h3>
         <p>把第 2、6、10 孔从吹 E、吸 F 改为吹 F、吸 E，按键音也随之对调，其余孔保持不变。</p>
         <Tradeoffs advantage="五个难调全部退出难吹档，同时保留标准琴 C4–D7 的完整音域，沿用四孔循环和按键升半音的基本规律。"
           drawback="和声能力大幅下降，改造成本和适应新指法的难度都明显高于 C6。" />
@@ -122,7 +122,7 @@ export function HarmonicaTuningsPage() {
       <section id="summary">
         <h2>第三章　终极答案</h2>
         <p><strong>C6　最佳平衡点</strong><br />兼顾旋律与和声，改动小，熟悉标准调音的琴友也容易适应。</p>
-        <p><strong>MAX　解决“五调不适”的首选</strong><br />保留标准琴的完整音域和四孔循环，让五个难调全部退出难吹档。</p>
+        <p><strong>C6S　解决“五调不适”的首选</strong><br />保留标准琴的完整音域和四孔循环，让五个难调全部退出难吹档。</p>
         <p><strong>ATON　把旋律演奏推向极致</strong><br />在我们评估的四孔循环方案中，ATON 的平均难度最低，十二个调都好吹。</p>
       </section>
 

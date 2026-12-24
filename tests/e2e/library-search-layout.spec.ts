@@ -83,7 +83,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       await expect(page.locator('#comparison .tuning-ratings dd').last()).toHaveText('D、E、G、A、B')
       await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('D、G♭、A、B')
       await expect(page.locator('#summary h2')).toHaveText('第三章　终极答案')
-      await expect(page.locator('#summary p strong')).toHaveText([/^C6/, /^MAX/, /^ATON/])
+      await expect(page.locator('#summary p strong')).toHaveText([/^C6/, /^C6S/, /^ATON/])
       const overview = page.getByRole('table', { name: '评估维度与权重总览' })
       await expect(overview.locator('tbody th')).toHaveText(['旋律音型', '动作负担', '替代指法', '音级重要性', '难句影响', '调性分布'])
       await expect(overview.getByRole('row', { name: /难句影响/ })).toContainText(/2\/3.*10%.*1\/3/)
@@ -216,6 +216,7 @@ test('Tieba copy embeds six score images with captions and preserves table value
   expect(mobile.text).toMatch(/^我用一套旋律难度评分方法/)
   expect(mobile.text).toContain('【第一章　常见调音分析】')
   expect(mobile.text).toContain('参考资料')
+  expect(mobile.text).toContain('图 5　C6S调音')
   const tables = await page.locator('#model table').evaluateAll(items =>
     items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))
   const pngs = toolbar.locator('img[src^="data:image/png"]')
