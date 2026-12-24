@@ -177,12 +177,12 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('Tieba copies two plain text posts with line breaks under the 2000 character limit', async ({ page }) => {
+test('Tieba copies eight plain text posts with line breaks under the 2000 character limit', async ({ page }) => {
   await page.goto('/tunes')
   const toolbar = page.locator('.tuning-copy')
-  await expect(toolbar.getByRole('button')).toHaveCount(2)
+  await expect(toolbar.getByRole('button')).toHaveCount(8)
   const main = toolbar.getByRole('button', { name: '复制贴吧主帖' })
-  const reply = toolbar.getByRole('button', { name: '复制一楼附录' })
+  const reply = toolbar.getByRole('button', { name: '复制 7 楼 · 附录' })
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
       writeText: async (text: string) => { document.body.dataset.plain = text },
@@ -194,15 +194,29 @@ test('Tieba copies two plain text posts with line breaks under the 2000 characte
   const post = await read()
   expect(post.length).toBeLessThan(2000)
   expect(post).toMatch(/^我用一套旋律难度评分方法/)
-  expect(post).toContain('\r\n\r\n【第一章　常见调音分析】\r\n\r\n')
+  expect(post).toContain('\r\n\r\n【选琴建议】\r\n\r\n')
   expect(post).toContain('C6S　解决“五调不适”的首选\r\n保留')
   expect(post).not.toContain('【附录')
-  expect(post.match(/【优势】/g)).toHaveLength(6)
-  for (const caption of await page.locator('article figcaption').allTextContents()) {
-    expect(post).toContain(caption)
+  expect(post).not.toContain('【优势】')
+  expect(post).toContain('7 楼 · 附录')
+  const sections = page.locator('article section').filter({ has: page.locator('figure') })
+  for (const [i, section] of (await sections.all()).entries()) {
+    const button = toolbar.locator('.tuning-copy-images button').nth(i)
+    expect(post).toContain((await button.innerText()).replace('复制 ', ''))
+    await button.tap()
+    await expect(toolbar.getByRole('status')).toContainText(`已复制${i + 1} 楼`)
+    const text = await read()
+    expect(text.length).toBeLessThan(2000)
+    expect(text.startsWith(await section.locator('h3').innerText())).toBeTruthy()
+    expect(text.match(/【优势】/g)).toHaveLength(1)
+    expect(text.match(/图 \d　/g)).toHaveLength(1)
+    expect(text).toContain('\r\n\r\n【难吹】')
+    for (const line of await section.locator('p, dd, figcaption, .tuning-formula').allInnerTexts()) {
+      expect(text.replaceAll('\r\n', '\n')).toContain(line)
+    }
   }
   await reply.tap()
-  await expect(toolbar.getByRole('status')).toContainText('已复制一楼附录')
+  await expect(toolbar.getByRole('status')).toContainText('已复制7 楼 · 附录')
   const appendix = await read()
   expect(appendix.length).toBeLessThan(2000)
   expect(appendix).toMatch(/^【附录　旋律难度评分方法】\r\n\r\n/)

@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { Fragment, useEffect, useState, type RefObject } from 'react'
 import { HARMONICA_TUNINGS } from '../lib/harmonica-diagram'
 import { HARMONICA_TUNING_NAMES } from '../lib/harmonica-scales'
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
@@ -29,12 +29,24 @@ function expandTable(table: HTMLTableElement) {
   table.replaceWith(...paragraphs)
 }
 
-type Part = '主帖' | '一楼附录'
+const floors = HARMONICA_TUNINGS.map((tuning, i) => ({
+  tuning,
+  name: HARMONICA_TUNING_NAMES[tuning],
+  label: `${i + 1} 楼 · ${HARMONICA_TUNING_NAMES[tuning]}调音`,
+  selector: tuning === 'standard' ? '#comparison' : `#${tuning}`,
+}))
+const main = { label: '主帖', selector: '.tunings-intro, #summary' }
+const appendix = { label: '7 楼 · 附录', selector: '#model, #references' }
+type Part = typeof main
 
 function prepareText(article: HTMLElement, part: Part) {
-  const body = article.cloneNode(true) as HTMLElement
-  for (const block of Array.from(body.children)) {
-    if (block.matches('#model, #references') !== (part === '一楼附录')) block.remove()
+  const body = document.createElement('div')
+  for (const section of article.querySelectorAll(part.selector)) body.append(section.cloneNode(true))
+  if (part === main) {
+    body.querySelector('h2')!.textContent = '选琴建议'
+    const method = document.createElement('p')
+    method.textContent = '我用五音短句比较移孔、吹吸换向和按键的难度，也考虑了同音替代指法的作用。分数越低越省力。低于 48 分为好吹，48 分至不足 72 分为能吹，72 分及以上为难吹。'
+    body.querySelector('header')!.append(method)
   }
   for (const table of body.querySelectorAll('table')) expandTable(table)
   for (const list of body.querySelectorAll('dl')) {
@@ -46,11 +58,13 @@ function prepareText(article: HTMLElement, part: Part) {
     const text = block.dataset.tieba ?? block.textContent?.trim()
     return block.tagName === 'H2' ? `【${text}】` : text
   })
-  if (part === '主帖') blocks.push('评分方法和参考资料见一楼。')
+  if (part === main) {
+    blocks.push(['【楼层目录】', ...floors.map(floor => floor.label), appendix.label + '　旋律难度评分方法与参考资料'].join('\r\n'))
+  }
   return blocks.filter(Boolean).join('\r\n\r\n')
 }
 
-function DiagramDownloads() {
+function useDiagramImages() {
   const [images, setImages] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -83,20 +97,7 @@ function DiagramDownloads() {
     }
   }, [])
 
-  return <div className="tuning-copy-images">
-    <p>下载高清评分图，按图号添加到贴吧主帖</p>
-    {HARMONICA_TUNINGS.map((tuning, index) => {
-      const name = HARMONICA_TUNING_NAMES[tuning]
-      const png = images[tuning]
-      if (png === undefined) return <button key={tuning} disabled>图{index + 1} 加载中</button>
-      const format = png ? 'png' : 'svg'
-      return <a key={tuning} href={png || tuningImages[tuning]}
-        download={`图${index + 1}-${name}调音.${format}`}
-        aria-label={`下载图 ${index + 1} ${name}调音 ${format.toUpperCase()}`}>
-        ↓ 图{index + 1} {name}{!png && ' SVG'}
-      </a>
-    })}
-  </div>
+  return images
 }
 
 // Rich paste can flatten paragraph boundaries in the Tieba editor.
@@ -127,6 +128,7 @@ async function writeClipboard(text: string) {
 }
 
 export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement | null> }) {
+  const images = useDiagramImages()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [manual, setManual] = useState('')
@@ -139,10 +141,10 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
     setMessage('')
     try {
       if (await writeClipboard(text)) {
-        setMessage(`已复制${part}（${text.length} 字符，含换行）`)
+        setMessage(`已复制${part.label}（${text.length} 字符，含换行）`)
       } else {
         setManual(text)
-        setMessage(`请长按下方文字，全选后复制${part}。`)
+        setMessage(`请长按下方文字，全选后复制${part.label}。`)
       }
     } finally {
       setBusy(false)
@@ -150,10 +152,25 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   }
 
   return <div className="tuning-copy">
-    <button type="button" onClick={() => copy('主帖')} disabled={busy}>复制贴吧主帖</button>
-    <button type="button" onClick={() => copy('一楼附录')} disabled={busy}>复制一楼附录</button>
+    <button type="button" onClick={() => copy(main)} disabled={busy}>复制贴吧主帖</button>
+    <div className="tuning-copy-images">
+      {floors.map((floor, index) => {
+        const { tuning, label, name } = floor
+        const png = images[tuning]
+        const format = png ? 'png' : 'svg'
+        return <Fragment key={tuning}>
+          <button type="button" onClick={() => copy(floor)} disabled={busy}>复制 {label}</button>
+          {png === undefined ? <span>图{index + 1} 加载中</span> :
+            <a href={png || tuningImages[tuning]}
+              download={`图${index + 1}-${name}调音.${format}`}
+              aria-label={`下载图 ${index + 1} ${name}调音 ${format.toUpperCase()}`}>
+              ↓ 下载图 {index + 1}{!png && ' SVG'}
+            </a>}
+        </Fragment>
+      })}
+    </div>
+    <button type="button" onClick={() => copy(appendix)} disabled={busy}>复制 {appendix.label}</button>
     <span role="status">{busy ? '正在复制…' : message}</span>
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
-    <DiagramDownloads />
   </div>
 }

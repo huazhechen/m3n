@@ -106,11 +106,11 @@
 .tuning-copy-images {
   flex-basis: 100%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .6rem;
+  grid-template-columns: 3fr 2fr;
+  gap: .4rem;
   text-align: center;
 }
-.tuning-copy-images p { grid-column: 1 / -1; margin: .3rem 0; text-align: left; }
+.tuning-copy-images button { text-align: left; }
 .tuning-copy-images a {
   display: grid;
   place-items: center;
@@ -123,6 +123,6 @@
 }
 .tuning-copy-images a:active { background: #cde7df; }
 @media (min-width: 680px) {
-  .tuning-copy-images { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tuning-copy-images { grid-template-columns: repeat(2, 3fr 2fr); }
 }
 @media print { .tuning-copy { display: none; } }
