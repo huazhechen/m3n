@@ -63,6 +63,7 @@
 .tuning-ratings div:nth-child(2) dt { color: #85580c; }
 .tuning-ratings div:last-child dt { color: #9c3428; }
 .tuning-ratings dd { margin: 0; }
+.tuning-summary { display: block; width: 100%; height: auto; }
 .tuning-diagram { width: min(100%, 618px); margin: .8rem auto 1rem; }
 .tuning-diagram img { display: block; width: 100%; height: auto; }
 

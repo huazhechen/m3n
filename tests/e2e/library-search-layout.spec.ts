@@ -188,8 +188,16 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('tuning page only displays the six article diagrams without a separate gallery', async ({ page }) => {
+test('tuning page summarizes six score circles without a separate gallery', async ({ page }) => {
   await page.goto('/tunes')
   await expect(page.locator('.tunings-article .tuning-diagram img')).toHaveCount(6)
+  const summary = page.locator('#summary h2 + img')
+  const url = await summary.evaluate((img: HTMLImageElement) => img.src)
+  const response = await page.request.get(url)
+  expect(response.ok()).toBe(true)
+  const content = await response.text()
+  expect(content.match(/data-tuning=/g)).toHaveLength(6)
+  expect(content.match(/data-key=/g)).toHaveLength(72)
+  expect(content).not.toContain('data-continuity')
   await expect(page.locator('.tools-page aside, .tools-page img[src$=".png"]')).toHaveCount(0)
 })
