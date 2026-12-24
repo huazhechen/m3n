@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { harmonicaDifficultyBand, harmonicaSectorColor } from './harmonica-diagram'
 import { harmonicaLayout, pitchLabel, type HarmonicaAction } from './harmonica-scales'
-import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, harmonicaBenchmarkPhrases, harmonicaPositionContinuity, HARMONICA_PATTERN_FAMILIES, measureHarmonicaPhrase, phraseImportance } from './harmonica-tuning-evaluation'
+import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, harmonicaBenchmarkPhrases, harmonicaChordWindows, harmonicaPositionContinuity, HARMONICA_PATTERN_FAMILIES, measureHarmonicaPhrase, phraseImportance } from './harmonica-tuning-evaluation'
 
 const start: HarmonicaAction = { hole: 2, breath: 'blow', pressed: false, midi: 64 }
 const end: HarmonicaAction = { ...start, midi: 67 }
@@ -182,6 +182,18 @@ describe('harmonica tuning benchmark', () => {
     for (const action of layout.filter(a => a.hole <= 8)) {
       expect(layout).toContainEqual({ ...action, hole: action.hole + 4, midi: action.midi + 12 })
     }
+  })
+
+  it.each([
+    ['c6', 10, 6],
+    ['max', 4, 0],
+  ] as const)('counts adjacent slide-out thirds for %s across both breaths', (tuning, minor, major) => {
+    const intervals = harmonicaChordWindows(harmonicaLayout(tuning))
+      .filter(window => !window.pressed && window.pitches.length === 2)
+      .map(({ pitches }) => pitches[1]! - pitches[0]!)
+    expect(intervals).toHaveLength(22)
+    expect(intervals.filter(interval => interval === 3)).toHaveLength(minor)
+    expect(intervals.filter(interval => interval === 4)).toHaveLength(major)
   })
 
   it('exchanges only the second hole in each C6 octave for C6S', () => {
