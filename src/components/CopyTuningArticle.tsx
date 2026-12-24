@@ -1,13 +1,41 @@
 import { useState, type RefObject } from 'react'
 
+// Paste targets cannot load the site's stylesheet. Keep basic formatting on the
+// elements themselves, with bold labels that survive removal of colors.
+function styleForPaste(body: HTMLElement) {
+  for (const table of body.querySelectorAll('table')) {
+    table.style.cssText = 'width:100%;border-collapse:collapse;line-height:1.55;color:#202e29'
+    table.setAttribute('border', '1')
+    table.setAttribute('cellpadding', '6')
+    for (const row of table.rows) {
+      const header = row.parentElement === table.tHead
+      for (const cell of row.cells) {
+        cell.style.cssText = 'border:1px solid #ccdcd6;padding:6px;text-align:left;vertical-align:top'
+        cell.style.backgroundColor = header ? '#e9f3ee' : row.rowIndex % 2 ? '#ffffff' : '#f7faf8'
+        if (header) cell.style.color = '#165653'
+        if (cell.tagName === 'TH') cell.style.fontWeight = 'bold'
+      }
+    }
+  }
+  for (const formula of body.querySelectorAll<HTMLElement>('.tuning-formula')) {
+    formula.style.cssText = 'padding:10px 16px;background:#eef5f0;border-left:3px solid #639281;font-weight:bold'
+  }
+}
+
 function prepareBody(article: HTMLElement, withImages: boolean) {
   const body = article.cloneNode(true) as HTMLElement
   body.querySelector('h1')?.remove()
   for (const list of body.querySelectorAll('dl')) {
     const paragraph = document.createElement('p')
-    for (const term of list.querySelectorAll('dt')) {
+    const tradeoffs = list.classList.contains('tuning-tradeoffs')
+    if (withImages && tradeoffs) {
+      paragraph.style.cssText = 'background:#f5f7f4;color:#202e29;border-radius:8px;padding:12px 16px;line-height:1.8'
+    }
+    const colors = tradeoffs ? ['#165653', '#984321'] : ['#176244', '#85580c', '#9c3428']
+    for (const [index, term] of list.querySelectorAll('dt').entries()) {
       const label = document.createElement('strong')
       label.textContent = term.textContent
+      if (withImages) label.style.color = colors[index]!
       if (paragraph.childNodes.length) paragraph.append(document.createElement('br'))
       paragraph.append(label, '　' + term.nextElementSibling!.textContent)
     }
@@ -22,9 +50,7 @@ function prepareBody(article: HTMLElement, withImages: boolean) {
     img.removeAttribute('loading')
     img.style.cssText = 'max-width:100%;height:auto'
   }
-  for (const cell of body.querySelectorAll<HTMLElement>('td, th')) {
-    cell.style.cssText = 'border:1px solid #ccdcd6;padding:6px;text-align:left'
-  }
+  if (withImages) styleForPaste(body)
   for (const el of body.querySelectorAll('header, section, figure')) el.replaceWith(...el.childNodes)
   const blocks = Array.from(body.children, block => {
     if (block instanceof HTMLTableElement) {

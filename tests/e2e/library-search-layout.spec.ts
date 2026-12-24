@@ -192,7 +192,11 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
         const body = new DOMParser().parseFromString(html, 'text/html')
         document.body.dataset.copied = JSON.stringify({
           images: body.querySelectorAll('img[src^="data:image/png"]').length,
-          tables: body.querySelectorAll('table').length,
+          tables: [...body.querySelectorAll('table[border="1"]')]
+            .filter(t => t.querySelector<HTMLElement>('thead th')?.style.backgroundColor).length,
+          styledLabels: [...body.querySelectorAll<HTMLElement>('p strong')]
+            .filter(el => el.style.color && el.parentElement?.style.backgroundColor)
+            .map(el => el.textContent),
           controls: body.querySelectorAll('h1, button, nav').length,
           text,
         })
@@ -208,6 +212,7 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
   const copied = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
   expect(plain).toBe(copied.text)
   expect(copied).toMatchObject({ images: 6, tables: 5, controls: 0 })
+  expect(copied.styledLabels).toEqual(Array(6).fill(['优势', '劣势']).flat())
   expect(copied.text).toMatch(/^我用一套旋律难度评分方法/)
   expect(copied.text).toContain('参考资料')
   expect(copied.text).toContain('音型　原始分　换算分　权重')
