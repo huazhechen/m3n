@@ -75,9 +75,9 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="c6">
-        <h2>2　C6精妙的小改动，带来所有调的全面提升，但五调问题仍然存在</h2>
-        <Tradeoffs advantage="充分利用了冗余的C音，全面提升了所有调的演奏性能。"
-          drawback="普及度不高，对于“五调”改进有限" />
+        <h2>2　C6 巧用重复音，十二调都更省力，但“五调不适”仍在</h2>
+        <Tradeoffs advantage="把第 4、8 孔重复的吹音 C 改为 A，按键后就能吹出 B♭。遇到 A 和 B♭，可以顺着前后的气向选择吹或吸。"
+          drawback="普及度不及标准调音，对 G、A、B、D、E 五个大调的改善有限。" />
         <KeyRatings result={c6} />
         <TuningDiagram result={c6} />
       </section>
