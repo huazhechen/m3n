@@ -75,9 +75,9 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="c6">
-        <h2>2　C6 让十二调都更省力，五个难调依然难吹</h2>
-        <Tradeoffs advantage="保留标准琴的音域，A 和 B♭ 多了吹气指法，同时吹响前四孔就能奏出 C6 和弦。"
-          drawback="对连续吹吸切换的改善有限，D、A、E、B 四个调仍在 110 分左右。" />
+        <h2>2　C6精妙的小改动，带来所有调的全面提升，但五调问题仍然存在</h2>
+        <Tradeoffs advantage="充分利用了冗余的C音，全面提升了所有调的演奏性能。"
+          drawback="普及度不高，对于“五调”改进有限" />
         <KeyRatings result={c6} />
         <TuningDiagram result={c6} />
       </section>
