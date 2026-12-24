@@ -188,17 +188,8 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('tuning page shows six high-resolution PNGs without publishing controls', async ({ page }) => {
+test('tuning page only displays the six article diagrams without a separate gallery', async ({ page }) => {
   await page.goto('/tunes')
-  const gallery = page.getByRole('complementary', { name: '高清评分图' })
-  const pngs = gallery.locator('img')
-  await expect(pngs).toHaveCount(6)
-  for (const img of await pngs.all()) {
-    await expect(img).toBeVisible()
-    await expect(img).toHaveAttribute('src', /\.png$/)
-    await expect(img).toHaveJSProperty('naturalWidth', 2472)
-    await expect(img).toHaveJSProperty('naturalHeight', 2352)
-  }
-  await expect(pngs.last()).toHaveAttribute('alt', 'Cm7调音高清评分图')
-  await expect(page.getByRole('button', { name: /复制/ })).toHaveCount(0)
+  await expect(page.locator('.tunings-article .tuning-diagram img')).toHaveCount(6)
+  await expect(page.locator('.tools-page aside, .tools-page img[src$=".png"]')).toHaveCount(0)
 })

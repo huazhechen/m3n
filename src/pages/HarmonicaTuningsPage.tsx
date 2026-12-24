@@ -5,7 +5,6 @@ import { HARMONICA_KEYS, HARMONICA_TUNING_NAMES } from '../lib/harmonica-scales'
 import { evaluateHarmonicaTuning } from '../lib/harmonica-tuning-evaluation'
 import '../styles/harmonica-tunings.css'
 
-const tuningPngs = import.meta.glob<string>('../assets/tunings/*.png', { eager: true, import: 'default' })
 const results = HARMONICA_TUNINGS.map(evaluateHarmonicaTuning)
 const [standard, c6, diminished, fullBlowDraw, max, periodic] = results
 const score = (value: number) => value.toFixed(1)
@@ -21,7 +20,7 @@ function Tradeoffs({ advantage, drawback }: { advantage: string; drawback: strin
 
 function TuningDiagram({ result }: { result: typeof standard }) {
   const name = HARMONICA_TUNING_NAMES[result.tuning]
-  return <figure className="tuning-diagram" data-tuning={result.tuning}>
+  return <figure className="tuning-diagram">
     <img src={tuningImages[result.tuning]} width="618" height="588" loading="lazy"
       alt={`${name}调音，十二大调综合分与绝对音高的 48 音位衔接难度`} />
     <figcaption>图 {results.indexOf(result) + 1}　{name}调音的调别难度与音位衔接代价</figcaption>
@@ -53,17 +52,6 @@ function KeyRatings({ result }: { result: typeof standard }) {
 export function HarmonicaTuningsPage() {
   return <main className="tools-page">
     <TopNav />
-    <aside className="tuning-pngs" aria-label="高清评分图">
-      <p>长按下方图片，保存高清 PNG</p>
-      {HARMONICA_TUNINGS.map((tuning, index) => {
-        const name = HARMONICA_TUNING_NAMES[tuning]
-        return <figure key={tuning}>
-          <img src={tuningPngs[`../assets/tunings/${tuning}.png`]} alt={`${name}调音高清评分图`}
-            width="2472" height="2352" />
-          <figcaption>图 {index + 1}　{name}</figcaption>
-        </figure>
-      })}
-    </aside>
     <article className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>

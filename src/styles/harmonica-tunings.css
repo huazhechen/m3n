@@ -78,18 +78,3 @@
   .tuning-diagram { width: 66%; }
   .tunings-article table { font-size: 9pt; white-space: normal; }
 }
-
-.tuning-pngs {
-  width: min(960px, calc(100% - 24px));
-  margin: 0 auto 1rem;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .6rem;
-  font-size: .85rem;
-  color: #45564e;
-}
-.tuning-pngs p { grid-column: 1 / -1; margin: 0; }
-.tuning-pngs figure { margin: 0; text-align: center; }
-.tuning-pngs img { display: block; width: 100%; max-width: 180px; height: auto; margin: 0 auto .25rem; -webkit-touch-callout: default; }
-@media (min-width: 760px) { .tuning-pngs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-@media print { .tuning-pngs { display: none; } }
