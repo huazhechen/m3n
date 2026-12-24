@@ -60,9 +60,10 @@ export function HarmonicaTuningsPage() {
     <TopNav />
     <article className="tunings-article">
       <header className="tunings-intro">
-        <h1>只换三个孔，口琴能好吹多少？</h1>
+        <h1>半音阶口琴调音，有终极答案吗？</h1>
+        <p><strong>六种调音同场比拼，MAX 只改三孔，十二调旋律难度都低于 C6。</strong></p>
         <p>我们设计了一套给十二孔半音阶口琴打分的方法。让六种调音在十二个大调里吹同样的 7,626 组短句，看看要移几孔、吹吸要换几次、同一个音还有没有更顺手的吹法。</p>
-        <p><strong>把 C6 的第 2、6、10 孔吹吸对调，十二个大调全都变容易了。</strong>平均难度从 {score(c6.score)} 降到 {score(max.score)}，音域一音没少。我们把它叫作 MAX。代价呢？试着把前三孔一起吹响，你马上就能听出来。</p>
+        <p>MAX 的改法很简单。把 C6 的第 2、6、10 孔吹吸对调，平均难度就从 {score(c6.score)} 降到 {score(max.score)}，音域一音没少。代价呢？试着把前三孔一起吹响，你马上就能听出来。</p>
         <p>下面的分数只衡量单音旋律，越低越好吹。六把琴统一比较 {low}–{high}。看图时，先在五度圈找自己常吹的调，再看下方哪些孔位容易衔接。绿色较易，红色较难。</p>
       </header>
 
