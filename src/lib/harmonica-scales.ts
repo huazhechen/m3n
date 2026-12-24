@@ -7,13 +7,14 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURALS = [0, 2, 4, 5, 7, 9, 11]
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
-export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'periodic'
+export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 's2-solo' | 's2-bebop' | 'periodic'
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
-  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'C6S', periodic: 'ATON',
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', 's2-solo': 'S2', 's2-bebop': 'S2-Bebop', periodic: 'ATON',
 }
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
-export const C6S_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 5, 7, 9], draw: [2, 4, 9, 11] }
+export const S2_SOLO_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 5, 7, 12], draw: [2, 4, 9, 11] }
+export const S2_BEBOP_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 5, 7, 10], draw: [2, 4, 9, 11] }
 type TuningInput = HarmonicaTuning | boolean
 function tuningMode(tuning: TuningInput = 'standard'): HarmonicaTuning { return tuning === true ? 'c6' : tuning === false ? 'standard' : tuning }
 
@@ -51,7 +52,8 @@ export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaActi
   if (mode === 'periodic') return periodicHarmonicaLayout(PERIODIC_OFFSETS)
   if (mode === 'standard') return harmonicaFourHoleLayout([STANDARD_BLOCK, STANDARD_BLOCK, STANDARD_BLOCK])
   if (mode === 'c6') return harmonicaFourHoleLayout([C6_BLOCK, C6_BLOCK, C6_BLOCK])
-  if (mode === 'max') return harmonicaFourHoleLayout([C6S_BLOCK, C6S_BLOCK, C6S_BLOCK])
+  if (mode === 's2-solo') return harmonicaFourHoleLayout([S2_SOLO_BLOCK, S2_SOLO_BLOCK, S2_SOLO_BLOCK])
+  if (mode === 's2-bebop') return harmonicaFourHoleLayout([S2_BEBOP_BLOCK, S2_BEBOP_BLOCK, S2_BEBOP_BLOCK])
   return Array.from({ length: 12 }, (_, index) => {
     if (mode === 'full-blow-draw') {
       const offsets = {

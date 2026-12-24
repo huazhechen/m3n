@@ -53,7 +53,7 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
           </g>
         </g>
       })}
-      <text x="180" y="157" fontSize="23" fontWeight="700">{name}</text>
+      <text x="180" y="157" fontSize={name.length > 8 ? 19 : 23} fontWeight="700">{name}</text>
       <text x="180" y="198" fontSize="35" fontWeight="700">{result.score.toFixed(1)}</text>
       <text x="180" y="222" fontSize="14">十二大调平均难度</text>
       <text x="180" y="244" fontSize="13">{pitchLabel(result.range.low)}–{pitchLabel(result.range.high)}</text>

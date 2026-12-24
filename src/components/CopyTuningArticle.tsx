@@ -36,7 +36,7 @@ const floors = HARMONICA_TUNINGS.map((tuning, i) => ({
   selector: tuning === 'standard' ? '#comparison' : `#${tuning}`,
 }))
 const main = { label: '主帖', selector: '.tunings-intro, #summary' }
-const appendix = { label: '7 楼 · 附录', selector: '#model, #references' }
+const appendix = { label: `${floors.length + 1} 楼 · 附录`, selector: '#model, #references' }
 type Part = typeof main
 
 function prepareText(article: HTMLElement, part: Part) {
@@ -54,7 +54,7 @@ function prepareText(article: HTMLElement, part: Part) {
       labeledParagraph(term.textContent ?? '', term.nextElementSibling?.textContent ?? '')))
   }
   for (const br of body.querySelectorAll('br')) br.replaceWith('\r\n')
-  const blocks = Array.from(body.querySelectorAll<HTMLElement>('h2, h3, p, figcaption, .tuning-formula'), block => {
+  const blocks = Array.from(body.querySelectorAll<HTMLElement>('h2, h3, h4, p, figcaption, .tuning-formula'), block => {
     const text = block.dataset.tieba ?? block.textContent?.trim()
     return block.tagName === 'H2' ? `【${text}】` : text
   })
