@@ -113,6 +113,12 @@ console.log(JSON.stringify({
   results: HARMONICA_TUNINGS.map(evaluateHarmonicaTuning),
   fullRange: HARMONICA_TUNINGS.filter(tuning => coversFullRange(harmonicaLayout(tuning)))
     .map(tuning => ({ tuning, ...evaluateHarmonicaLayout(harmonicaLayout(tuning), true) })),
+  degreeSensitivity: [0, 1, 2].map(strength => ({
+    strength,
+    fullRangeMeans: HARMONICA_TUNINGS.filter(tuning => coversFullRange(harmonicaLayout(tuning)))
+      .map(tuning => ({ tuning, score: evaluateHarmonicaLayout(harmonicaLayout(tuning), true, strength).score })),
+    standardKeys: evaluateHarmonicaLayout(harmonicaLayout(), false, strength).keys.map(key => key.score),
+  })),
   prototype: [false, true].map(full => evaluateC6Swaps([3, 4, 7, 8, 11], full)),
   ...(process.argv.includes('--anneal') ? {
     unrestricted: [

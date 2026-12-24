@@ -43,41 +43,88 @@ export function measureHarmonicaPhrase(choices: readonly (readonly HarmonicaActi
   }
 }
 
-/** Ascending five-note windows represent both directions under the symmetric cost model. */
+/** Reverse-equivalent paths have identical optimal cost and backup margins. */
 export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, number] = HARMONICA_BENCHMARK_RANGE): Record<HarmonicaPatternFamily, number[][]> {
   const [low, high] = range
   const scale = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(pitch => isScaleTone(pitch, key))
+  const steps: number[][] = []
+  function extend(path: number[], index: number) {
+    if (path.length === 5) {
+      if (path[0]! < path[4]! || (path[0] === path[4] && path[1]! <= path[3]!)) steps.push(path)
+      return
+    }
+    for (const next of [index - 1, index + 1]) {
+      if (scale[next] !== undefined) extend([...path, scale[next]!], next)
+    }
+  }
+  scale.forEach((pitch, i) => extend([pitch], i))
   return {
     chromatic: scale.filter(pitch => pitch >= low + 2 && pitch <= high - 2)
       .map(pitch => [-2, -1, 0, 1, 2].map(offset => pitch + offset)),
-    steps: scale.slice(0, -4).map((_, start) => scale.slice(start, start + 5)),
-    thirds: scale.slice(0, -8).map((_, start) => [0, 2, 4, 6, 8].map(offset => scale[start + offset]!)),
+    steps,
+    thirds: scale.slice(0, -4).map((_, start) => [0, 2, 4].map(offset => scale[start + offset]!)),
   }
 }
 
-function summarizeFamily(phrases: readonly number[][], choices: ReadonlyMap<number, HarmonicaAction[]>) {
-  const metrics = phrases.map(phrase => measureHarmonicaPhrase(phrase.map(pitch => choices.get(pitch) ?? [])))
-  const tailCount = Math.ceil(metrics.length / 10)
-  const costs = metrics.map(metric => metric.cost).sort((a, b) => b - a)
-  const adjusted = metrics.map(metric => metric.adjustedCost).sort((a, b) => b - a)
-  const averageCost = mean(costs)
-  const tailCost = mean(costs.slice(0, tailCount))
+export function phraseImportance(pitches: readonly number[], key: number, strength = 1) {
+  return mean(pitches.map(pitch => {
+    const interval = (pitch - key + 12) % 12
+    const bonus = interval === 0 ? .3 : interval === 7 ? .2 : interval === 9 ? .1 : 0
+    return 1 + strength * bonus
+  }))
+}
+
+type Sample = { pitches: number[]; id: string; mass: number }
+type Metric = Pick<ReturnType<typeof measureHarmonicaPhrase>, 'cost' | 'adjustedCost' | 'flexibility'>
+
+function buildBenchmark(range: readonly [number, number], strength = 1) {
+  return Array.from({ length: 12 }, (_, key) => {
+    const { chromatic, steps, thirds } = harmonicaBenchmarkPhrases(key, range)
+    const group = (paths: number[][], share = 1) => {
+      const raw = paths.map(pitches => phraseImportance(pitches, key, strength))
+      const sum = raw.reduce((a, b) => a + b, 0)
+      return paths.map((pitches, i) => ({ pitches, id: pitches.join(','), mass: share * raw[i]! / sum }))
+    }
+    const straight = (p: number[]) => p.every((pitch, i) => !i || pitch > p[i - 1]!)
+    return {
+      chromatic: group(chromatic),
+      steps: [...group(steps.filter(straight), .5), ...group(steps.filter(p => !straight(p)), .5)],
+      thirds: group(thirds),
+    }
+  })
+}
+
+// Integrate exactly the most difficult tenth of probability mass, splitting the boundary sample.
+function upperDecile(items: (Metric & { mass: number })[], field: 'cost' | 'adjustedCost') {
+  items.sort((a, b) => b[field] - a[field])
+  let remaining = .1, total = 0
+  for (const item of items) {
+    const used = Math.min(remaining, item.mass)
+    total += used * item[field]
+    remaining -= used
+    if (remaining <= 0) break
+  }
+  return total / .1
+}
+
+function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric) {
+  const metrics = phrases.map(sample => ({ ...measure(sample), mass: sample.mass }))
+  const average = (field: keyof Metric) => metrics.reduce((sum, item) => sum + item.mass * item[field], 0)
+  const averageCost = average('cost')
+  const adjusted = average('adjustedCost')
+  const flexibility = average('flexibility')
+  const tailCost = upperDecile(metrics, 'cost')
   return {
-    phrases: metrics.length,
-    averageCost,
-    tailCost,
+    phrases: metrics.length, averageCost, tailCost,
     burden: .7 * averageCost + .3 * tailCost,
-    flexibility: mean(metrics.map(metric => metric.flexibility)),
-    score: SCORE_SCALE * (.7 * mean(adjusted) + .3 * mean(adjusted.slice(0, tailCount))),
+    flexibility,
+    score: SCORE_SCALE * (.7 * adjusted + .3 * upperDecile(metrics, 'adjustedCost')),
   }
 }
 
-function buildBenchmark(range: readonly [number, number]) {
-  return Array.from({ length: 12 }, (_, key) => harmonicaBenchmarkPhrases(key, range))
-}
-
+const FULL_RANGE = [60, 98] as const
 const BENCHMARK = buildBenchmark(HARMONICA_BENCHMARK_RANGE)
-const FULL_BENCHMARK = buildBenchmark([60, 98])
+const FULL_BENCHMARK = buildBenchmark(FULL_RANGE)
 
 export function evaluateC6Swaps(holes: readonly number[], fullRange = false) {
   const layout = harmonicaLayout('c6').map((action): HarmonicaAction => holes.includes(action.hole)
@@ -126,12 +173,23 @@ export function harmonicaChordWindows(layout: readonly HarmonicaAction[]) {
   return windows
 }
 
-export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], fullRange = false) {
-  const phrases = fullRange ? FULL_BENCHMARK : BENCHMARK
+export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], fullRange = false, strength = 1) {
+  const phrases = strength === 1 ? (fullRange ? FULL_BENCHMARK : BENCHMARK)
+    : buildBenchmark(fullRange ? FULL_RANGE : HARMONICA_BENCHMARK_RANGE, strength)
   const choices = actionsByPitch(layout)
   const available = [...choices.keys()]
+  // Absolute paths shared by multiple keys have the same action costs.
+  const cache = new Map<string, Metric>()
+  function measure({ id, pitches }: Sample) {
+    const cached = cache.get(id)
+    if (cached) return cached
+    const { cost, adjustedCost, flexibility } = measureHarmonicaPhrase(pitches.map(pitch => choices.get(pitch) ?? []))
+    const metric = { cost, adjustedCost, flexibility }
+    cache.set(id, metric)
+    return metric
+  }
   const keys = phrases.map((benchmark, key) => {
-    const families = HARMONICA_PATTERN_FAMILIES.map(family => ({ family, weight: weights[family], ...summarizeFamily(benchmark[family], choices) }))
+    const families = HARMONICA_PATTERN_FAMILIES.map(family => ({ family, weight: weights[family], ...summarizeFamily(benchmark[family], measure) }))
     return {
       key, families,
       score: families.reduce((sum, item) => sum + item.weight * item.score, 0),
