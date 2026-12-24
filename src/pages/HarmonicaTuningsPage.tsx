@@ -55,8 +55,7 @@ export function HarmonicaTuningsPage() {
     <article className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
-        <p><strong>综合旋律、和声与上手成本，我认为 C6 是半音阶口琴的最佳调音方案。</strong>如果只追求旋律演奏性能，还有两个选择。想保留标准琴的完整音域，又想解决“五调不适”，选 <strong>C6S</strong>。愿意重新学习指法，追求十二个调都好吹，选 <strong>ATON</strong>。</p>
-        <p>我设计了一套旋律难度评分方法，在各自的完整音域内比较了四种常见调音。结果印证了龙登杰提出的“五调不适”，也为我设计 C6S 和 ATON 提供了依据。</p>
+        <p>我设计了一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现，结果印证了龙登杰提出的“五调不适”。综合旋律、和声与上手成本，我认为 <strong>C6 是最佳调音方案</strong>。如果只追求旋律表现，我还提出了两种新方案。<strong>C6S</strong> 在保留完整音域的同时解决了“五调不适”，<strong>ATON</strong> 则让十二个大调都好吹。</p>
       </header>
 
       <h2 id="common-tunings">第一章　常见调音分析</h2>
