@@ -1,36 +1,38 @@
 import { useState, type RefObject } from 'react'
 
-// Use a minimal spreadsheet-style fragment, including when copying one
-// standalone table into the editor. Never flatten a table into prose.
-function prepareTable(source: HTMLTableElement) {
-  const table = document.createElement('table')
-  const tbody = table.createTBody()
-  const text = Array.from(source.rows, (row, index) => {
-    const tr = tbody.insertRow()
-    return Array.from(row.cells, cell => {
-      const next = document.createElement(index === 0 ? 'th' : 'td')
-      next.textContent = cell.textContent
-      tr.append(next)
-      return cell.textContent
-    }).join('\t')
-  }).join('\n')
-  return { html: table.outerHTML, text }
+function labeledParagraph(label: string, text: string) {
+  const paragraph = document.createElement('p')
+  const title = document.createElement('strong')
+  title.textContent = `【${label}】`
+  paragraph.append(title, text)
+  return paragraph
 }
 
-function prepareBody(article: HTMLElement) {
+// Mobile editors can discard entire tables. Each row should also make sense in plain text.
+function expandTable(table: HTMLTableElement) {
+  const headings = Array.from(table.tHead!.rows[0]!.cells, cell => cell.textContent)
+  const paragraphs = Array.from(table.tBodies[0]!.rows, row => {
+    const [label, ...values] = Array.from(row.cells, cell => cell.textContent ?? '')
+    if (values.length === 1) return labeledParagraph(label!, values[0]!)
+    if (headings[1] === '取样规则与示例') {
+      return labeledParagraph(label!, `权重 ${values[1]}。${values[0]}。`)
+    }
+    if (headings[1] === '整句成本') {
+      return labeledParagraph(label!, `整句成本 ${values[0]}（${values[1]}）。`)
+    }
+    const fields = values.map((value, i) => `${headings[i + 1]} ${value}`)
+    return labeledParagraph(label!, fields.join('，') + '。')
+  })
+  table.replaceWith(...paragraphs)
+}
+
+function prepareBody(article: HTMLElement, diagrams: Promise<ScoreImage[]>) {
   const body = article.cloneNode(true) as HTMLElement
   body.querySelector('h1')?.remove()
-  // Embedded images may display in the editor but disappear from its preview.
-  for (const img of body.querySelectorAll('img')) img.remove()
+  for (const table of body.querySelectorAll('table')) expandTable(table)
   for (const list of body.querySelectorAll('dl')) {
-    const paragraphs = Array.from(list.querySelectorAll('dt'), term => {
-      const paragraph = document.createElement('p')
-      const label = document.createElement('strong')
-      label.textContent = `【${term.textContent}】`
-      paragraph.append(label, term.nextElementSibling!.textContent ?? '')
-      return paragraph
-    })
-    list.replaceWith(...paragraphs)
+    list.replaceWith(...Array.from(list.querySelectorAll('dt'), term =>
+      labeledParagraph(term.textContent ?? '', term.nextElementSibling?.textContent ?? '')))
   }
 
   // Use standalone paragraphs instead of relying on the page's grid, colors or line breaks.
@@ -40,37 +42,56 @@ function prepareBody(article: HTMLElement) {
     block.replaceWith(p)
   }
   for (const el of body.querySelectorAll('header, section, figure')) el.replaceWith(...el.childNodes)
+  const pictures = Array.from(body.querySelectorAll('img'))
+  for (const img of pictures) {
+    img.removeAttribute('loading')
+    img.style.cssText = 'max-width:100%;height:auto'
+    const paragraph = document.createElement('p')
+    img.replaceWith(paragraph)
+    paragraph.append(img)
+  }
+
   const blocks = Array.from(body.children, block => {
-    if (block instanceof HTMLTableElement) return prepareTable(block)
     block.removeAttribute('id')
-    const html = block.outerHTML
-    for (const br of block.querySelectorAll('br')) br.replaceWith('\n')
-    return { html, text: block.textContent?.trim() }
+    const copy = block.cloneNode(true) as Element
+    for (const br of copy.querySelectorAll('br')) br.replaceWith('\n')
+    return copy.textContent?.trim()
   })
   return {
-    html: blocks.map(block => block.html).join(''),
-    text: blocks.map(block => block.text).filter(Boolean).join('\n\n'),
+    html: diagrams.then(images => {
+      pictures.forEach((img, index) => {
+        img.src = images[index]?.inline || img.src
+      })
+      return body.innerHTML
+    }),
+    text: blocks.filter(Boolean).join('\n\n'),
   }
 }
+
+type ScoreImage = { inline: string; download: string }
 
 async function scoreImages(article: HTMLElement) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return []
   const diagrams = Array.from(article.querySelectorAll<HTMLImageElement>('figure img'))
-  const images: string[] = []
+  const images: ScoreImage[] = []
   for (const diagram of diagrams) {
     try {
       const img = new Image()
       img.src = diagram.src
       await img.decode()
-      canvas.width = img.naturalWidth * 2
-      canvas.height = img.naturalHeight * 2
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      images.push(canvas.toDataURL('image/png'))
+      // Keep the clipboard compact on phones, with a separate high-resolution copy for saving.
+      const render = (scale: number) => {
+        canvas.width = img.naturalWidth * scale
+        canvas.height = img.naturalHeight * scale
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        return canvas.toDataURL('image/png')
+      }
+      images.push({ inline: render(1), download: render(2) })
     } catch {
       // Preserve the original figure number when a single diagram fails.
-      images.push('')
+      images.push({ inline: '', download: '' })
     }
   }
   return images
@@ -105,11 +126,13 @@ function legacyCopy(html: string, text: string) {
   }
 }
 
-async function writeClipboard(html: string, text: string) {
+async function writeClipboard(html: Promise<string>, text: string) {
+  const blob = (markup: string) => new Blob([markup], { type: 'text/html' })
   if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
     try {
       await navigator.clipboard.write([new ClipboardItem({
-        'text/html': new Blob([html], { type: 'text/html' }),
+        // Start the write in the original tap handler, before decoding the six images.
+        'text/html': html.then(blob),
         'text/plain': new Blob([text], { type: 'text/plain' }),
       })])
       return 'rich'
@@ -117,7 +140,7 @@ async function writeClipboard(html: string, text: string) {
       // Try the synchronous copy event before falling back to text alone.
     }
   }
-  const copied = legacyCopy(html, text)
+  const copied = legacyCopy(await html, text)
   if (copied) return copied
   try {
     await navigator.clipboard.writeText(text)
@@ -131,26 +154,22 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [manual, setManual] = useState('')
-  const [images, setImages] = useState<string[]>([])
-  const [tables, setTables] = useState<string[]>([])
-  const [target, setTarget] = useState(0)
+  const [images, setImages] = useState<ScoreImage[]>([])
 
   async function copy() {
     if (!article.current || busy) return
-    const sources = article.current.querySelectorAll('table')
-    const table = sources[target - 1]
-    const { html, text } = table ? prepareTable(table) : prepareBody(article.current)
-    if (!tables.length) setTables(Array.from(sources, t => t.getAttribute('aria-label') ?? ''))
-    if (!images.length) void scoreImages(article.current).then(setImages)
+    const diagrams = images.length ? Promise.resolve(images) : scoreImages(article.current)
+    const { html, text } = prepareBody(article.current, diagrams)
+    if (!images.length) void diagrams.then(setImages)
     setBusy(true)
     setManual('')
     setMessage('')
     try {
       const result = await writeClipboard(html, text)
       if (result === 'rich') {
-        setMessage(table ? '已单独复制表格，请在知乎对应位置粘贴。' : '已复制正文和五张表。如有缺表，请在下方选择该表，再点一次复制。')
+        setMessage('已复制正文和评分图，请在知乎预览中核对图片。')
       } else if (result === 'plain') {
-        setMessage('仅复制了纯文本，表格以制表符分列。')
+        setMessage('仅复制了纯文本，请按图注补充评分图。')
       } else {
         setManual(text)
         setMessage('请长按下方文字，全选后复制。')
@@ -163,20 +182,10 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   return <div className="tuning-copy">
     <button type="button" onClick={copy} disabled={busy}>一键复制为知乎内容</button>
     <span role="status">{busy ? '正在复制…' : message}</span>
-    {tables.length > 0 && <label>复制范围
-      <select disabled={busy} value={target} onChange={event => {
-        setTarget(Number(event.target.value))
-        setManual('')
-        setMessage('')
-      }}>
-        <option value={0}>整篇正文（含五张表）</option>
-        {tables.map((label, i) => <option key={label} value={i + 1}>表 {i + 1}　{label}</option>)}
-      </select>
-    </label>}
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
     {images.length > 0 && <div className="tuning-copy-images">
-      <p>长按保存评分图，再用知乎的图片功能插入对应图注上方。</p>
-      {images.map((src, i) => <div key={i}>
+      <p>若预览缺图，请长按保存下方高清图，再通过知乎的图片功能上传。</p>
+      {images.map(({ download: src }, i) => <div key={i}>
         {src && <img src={src} alt={`评分图 ${i + 1}`} />}
         图 {i + 1}{!src && ' 未生成'}
       </div>)}

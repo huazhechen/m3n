@@ -177,7 +177,7 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('Zhihu copy supports full text and standalone HTML tables with separate PNGs', async ({ page }) => {
+test('Zhihu copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
   await page.goto('/tunes')
   const toolbar = page.locator('.tuning-copy')
   await expect(toolbar.locator('button, input')).toHaveCount(1)
@@ -194,10 +194,10 @@ test('Zhihu copy supports full text and standalone HTML tables with separate PNG
         const body = new DOMParser().parseFromString(html, 'text/html')
         document.body.dataset.copied = JSON.stringify({
           allTables: body.querySelectorAll('table').length,
-          tables: [...body.querySelectorAll('table')].map(table => [...table.rows].map((row, index) =>
-            [...row.querySelectorAll(index ? 'td' : 'th')].map(cell => cell.textContent))),
-          blocks: [...body.body.children].map(block => block.tagName),
+          paragraphs: [...body.querySelectorAll('p')].map(p => p.textContent),
           images: body.querySelectorAll('img').length,
+          captions: [...body.querySelectorAll('p > img[src^="data:image/png;base64,"]')]
+            .map(img => img.parentElement?.nextElementSibling?.textContent),
           headings: body.querySelectorAll('h2, h3').length,
           labels: [...body.querySelectorAll('p > strong')].map(el => el.textContent),
           controls: body.querySelectorAll('h1, button, nav').length,
@@ -209,7 +209,8 @@ test('Zhihu copy supports full text and standalone HTML tables with separate PNG
   await button.tap()
   await expect(toolbar.getByRole('status')).toContainText('已复制正文')
   const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
-  expect(mobile).toMatchObject({ images: 0, allTables: 5, controls: 0 })
+  expect(mobile).toMatchObject({ images: 6, allTables: 0, controls: 0 })
+  expect(mobile.captions).toEqual(await page.locator('article figcaption').allTextContents())
   expect(mobile.headings).toBe(await page.locator('article h2, article h3').count())
   expect(mobile.labels).toEqual(expect.arrayContaining(['【优势】', '【劣势】']))
   expect(mobile.text).toMatch(/^我用一套旋律难度评分方法/)
@@ -222,18 +223,16 @@ test('Zhihu copy supports full text and standalone HTML tables with separate PNG
     await expect(image).toHaveJSProperty('naturalWidth', 1236)
     expect(mobile.text).toContain(`图 ${index + 1}　`)
   }
-  expect(mobile.tables).toEqual(tables)
-  const range = toolbar.getByRole('combobox', { name: '复制范围' })
-  for (const [i, rows] of tables.entries()) {
-    await range.selectOption(String(i + 1))
-    await button.tap()
-    await expect(toolbar.getByRole('status')).toContainText('已单独复制表格')
-    const single = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
-    expect(single.blocks).toEqual(['TABLE'])
-    expect(single.tables).toEqual([rows])
-    expect(single.text).toBe(rows.map(row => row.join('\t')).join('\n'))
+  await expect(toolbar.locator('select')).toHaveCount(0)
+  for (const rows of tables) {
+    for (const cells of rows.slice(1)) {
+      const line = mobile.paragraphs.find((p: string) =>
+        p.startsWith(`【${cells[0]}】`) && cells.every(c => p.includes(c)))
+      expect(line).toBeTruthy()
+      expect(mobile.text).toContain(line)
+    }
   }
-  await range.selectOption('0')
+  expect(mobile.text).toMatch(/【单向二度】原始分 [\d.]+，换算分 [\d.]+，权重 4。/)
   expect(mobile.text).toContain('【优势】')
   await expect(page.locator('#model table')).toHaveCount(5)
   await page.evaluate(() => {
