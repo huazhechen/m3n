@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { CopyTuningArticle } from '../components/CopyTuningArticle'
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 import { TopNav } from '../components/TopNav'
@@ -22,10 +22,51 @@ function Tradeoffs({ advantage, drawback }: { advantage: string; drawback: strin
 
 function TuningDiagram({ result }: { result: typeof standard }) {
   const name = HARMONICA_TUNING_NAMES[result.tuning]
+  const image = useRef<HTMLImageElement>(null)
+  const [png, setPng] = useState('')
+  const [message, setMessage] = useState('')
+
+  function download() {
+    const img = image.current
+    if (!img?.naturalWidth) {
+      setMessage('图片尚未载入，请稍后重试。')
+      return
+    }
+    try {
+      let url = png
+      if (!url) {
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth * 4
+        canvas.height = img.naturalHeight * 4
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('Canvas unavailable')
+        context.drawImage(img, 0, 0, canvas.width, canvas.height)
+        url = canvas.toDataURL('image/png')
+        if (!url.startsWith('data:image/png')) throw new Error('PNG unavailable')
+        setPng(url)
+      }
+      const link = document.createElement('a')
+      if ('download' in link) {
+        link.href = url
+        link.download = `图${results.indexOf(result) + 1}-${name}调音.png`
+        document.body.append(link)
+        link.click()
+        link.remove()
+      }
+      setMessage('上图已切换为高清 PNG，可长按存入照片。')
+    } catch {
+      setMessage('高清图片生成失败，请刷新后重试。')
+    }
+  }
+
   return <figure className="tuning-diagram">
-    <img src={tuningImages[result.tuning]} width="618" height="588" loading="lazy"
+    <img ref={image} src={png || tuningImages[result.tuning]} width="618" height="588" loading="lazy"
       alt={`${name}调音，十二大调综合分与绝对音高的 48 音位衔接难度`} />
     <figcaption>图 {results.indexOf(result) + 1}　{name}调音的调别难度与音位衔接代价</figcaption>
+    <div className="tuning-download">
+      <button type="button" onClick={download} aria-label={`下载${name}调音高清 PNG`}>下载高清 PNG</button>
+      <span role="status">{message}</span>
+    </div>
   </figure>
 }
 

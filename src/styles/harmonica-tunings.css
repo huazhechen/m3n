@@ -89,6 +89,18 @@
   color: #45564e;
   font-size: .88rem;
 }
+.tuning-download { margin-top: .4rem; text-align: center; }
+.tuning-download span { display: block; font-size: .85rem; color: #45564e; }
+.tuning-download button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid #a4c7c2;
+  border-radius: 9px;
+  color: #165653;
+  background: #f4faf8;
+  font-size: .9rem;
+  cursor: pointer;
+}
 .tuning-copy button {
   background: #165653;
   color: white;
@@ -103,4 +115,4 @@
 .tuning-copy span:empty { display: none; }
 .tuning-copy span { flex: 1 1 12rem; }
 .tuning-copy textarea { width: 100%; height: 10rem; font-size: 16px; -webkit-user-select: text; user-select: text; }
-@media print { .tuning-copy { display: none; } }
+@media print { .tuning-copy, .tuning-download { display: none; } }
