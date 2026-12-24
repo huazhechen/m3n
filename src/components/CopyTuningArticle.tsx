@@ -1,4 +1,7 @@
-import { useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
+import { HARMONICA_TUNINGS } from '../lib/harmonica-diagram'
+import { HARMONICA_TUNING_NAMES } from '../lib/harmonica-scales'
+import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 
 function labeledParagraph(label: string, text: string) {
   const paragraph = document.createElement('p')
@@ -47,26 +50,53 @@ function prepareText(article: HTMLElement, part: Part) {
   return blocks.filter(Boolean).join('\r\n\r\n')
 }
 
-async function scoreImages(article: HTMLElement) {
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return []
-  const diagrams = Array.from(article.querySelectorAll<HTMLImageElement>('figure img'))
-  const images: string[] = []
-  for (const diagram of diagrams) {
-    try {
+function DiagramDownloads() {
+  const [images, setImages] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    const diagrams = HARMONICA_TUNINGS.map(tuning => {
       const img = new Image()
-      img.src = diagram.src
-      await img.decode()
-      canvas.width = img.naturalWidth * 2
-      canvas.height = img.naturalHeight * 2
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      images.push(canvas.toDataURL('image/png'))
-    } catch {
-      images.push('')
+      const fallback = () => setImages(current => ({ ...current, [tuning]: '' }))
+      img.onerror = fallback
+      img.onload = () => {
+        if (!ctx) return fallback()
+        try {
+          canvas.width = img.naturalWidth * 2
+          canvas.height = img.naturalHeight * 2
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          const png = canvas.toDataURL('image/png')
+          setImages(current => ({ ...current, [tuning]: png }))
+        } catch {
+          fallback()
+        }
+      }
+      img.src = tuningImages[tuning]
+      return img
+    })
+    return () => {
+      for (const img of diagrams) {
+        img.onload = null
+        img.onerror = null
+      }
     }
-  }
-  return images
+  }, [])
+
+  return <div className="tuning-copy-images">
+    <p>下载高清评分图，按图号添加到贴吧主帖</p>
+    {HARMONICA_TUNINGS.map((tuning, index) => {
+      const name = HARMONICA_TUNING_NAMES[tuning]
+      const png = images[tuning]
+      if (png === undefined) return <button key={tuning} disabled>图{index + 1} 加载中</button>
+      const format = png ? 'png' : 'svg'
+      return <a key={tuning} href={png || tuningImages[tuning]}
+        download={`图${index + 1}-${name}调音.${format}`}
+        aria-label={`下载图 ${index + 1} ${name}调音 ${format.toUpperCase()}`}>
+        ↓ 图{index + 1} {name}{!png && ' SVG'}
+      </a>
+    })}
+  </div>
 }
 
 // Rich paste can flatten paragraph boundaries in the Tieba editor.
@@ -100,7 +130,6 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [manual, setManual] = useState('')
-  const [images, setImages] = useState<string[]>([])
 
   async function copy(part: Part) {
     if (!article.current || busy) return
@@ -109,9 +138,7 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
     setManual('')
     setMessage('')
     try {
-      const copied = writeClipboard(text)
-      if (part === '主帖' && !images.length) void scoreImages(article.current).then(setImages)
-      if (await copied) {
+      if (await writeClipboard(text)) {
         setMessage(`已复制${part}（${text.length} 字符，含换行）`)
       } else {
         setManual(text)
@@ -127,12 +154,6 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
     <button type="button" onClick={() => copy('一楼附录')} disabled={busy}>复制一楼附录</button>
     <span role="status">{busy ? '正在复制…' : message}</span>
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
-    {images.length > 0 && <div className="tuning-copy-images">
-      <p>主帖只复制文字。长按保存高清评分图，在贴吧按图号添加。</p>
-      {images.map((src, i) => <div key={i}>
-        {src && <img src={src} alt={`评分图 ${i + 1}`} />}
-        图 {i + 1}{!src && ' 未生成'}
-      </div>)}
-    </div>}
+    <DiagramDownloads />
   </div>
 }

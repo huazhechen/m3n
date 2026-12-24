@@ -201,10 +201,6 @@ test('Tieba copies two plain text posts with line breaks under the 2000 characte
   for (const caption of await page.locator('article figcaption').allTextContents()) {
     expect(post).toContain(caption)
   }
-  const pngs = toolbar.locator('img[src^="data:image/png"]')
-  await expect(pngs).toHaveCount(6)
-  for (const image of await pngs.all()) await expect(image).toHaveJSProperty('naturalWidth', 1236)
-
   await reply.tap()
   await expect(toolbar.getByRole('status')).toContainText('已复制一楼附录')
   const appendix = await read()
@@ -229,4 +225,24 @@ test('Tieba copies two plain text posts with line breaks under the 2000 characte
   await expect(toolbar.getByRole('textbox')).toHaveValue(appendix.replaceAll('\r\n', '\n'))
   await main.tap()
   await expect(toolbar.getByRole('textbox')).toHaveValue(post.replaceAll('\r\n', '\n'))
+})
+
+test('each tuning diagram downloads as a named high-resolution PNG without copying', async ({ page }) => {
+  await page.goto('/tunes')
+  const links = page.locator('.tuning-copy-images a[download$=".png"]')
+  await expect(links).toHaveCount(6)
+  const names = ['标准', 'C6', '减音阶', '全吹吸', 'C6S', 'ATON']
+  for (const [i, link] of (await links.all()).entries()) {
+    const pending = page.waitForEvent('download')
+    await link.tap()
+    const download = await pending
+    expect(download.suggestedFilename()).toBe(`图${i + 1}-${names[i]}调音.png`)
+    expect(await download.failure()).toBeNull()
+    expect(await link.evaluate(async (anchor: HTMLAnchorElement) => {
+      const image = new Image()
+      image.src = anchor.href
+      await image.decode()
+      return [image.naturalWidth, image.naturalHeight]
+    })).toEqual([1236, 1176])
+  }
 })
