@@ -10,11 +10,11 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
   const result = evaluateHarmonicaTuning(tuning)
   const positions = harmonicaPositionContinuity(harmonicaLayout(tuning))
   const name = `${HARMONICA_TUNING_NAMES[tuning]}调音`
-  return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width="618" height="720" viewBox="0 0 618 720"
+  return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width="618" height="588" viewBox="0 0 618 588"
     role="img" aria-labelledby="title description" fontFamily="Arial, 'Noto Sans CJK SC', sans-serif" fill="#173d36">
     <title id="title">{`${name} · 十二大调评分与全音位衔接难度`}</title>
     <desc id="description">单向二度、折返二度、二度混合三度均用五音短句，各分项平方后除以 90，再按 4∶2∶1 加权，十二大调按好吹、能吹、难吹三档着色。全音位图只标音名和升降号，颜色表示相邻半音及全音的平均衔接代价。</desc>
-    <rect x="0" y="0" width="618" height="720" rx="12" fill="#f7f9f5" />
+    <rect x="0" y="0" width="618" height="588" rx="12" fill="#f7f9f5" />
     {HARMONICA_DIFFICULTY.map(({ label, color, start }, i) => {
       const next = HARMONICA_DIFFICULTY[i + 1]
       return <g key={label} transform={`translate(18 ${142 + 36 * i})`}>
@@ -42,16 +42,16 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
       <text x="180" y="222" fontSize="14">十二大调平均难度</text>
       <text x="180" y="244" fontSize="13">{pitchLabel(result.range.low)}–{pitchLabel(result.range.high)}</text>
     </g>
-    <g transform="translate(0 356)"><HarmonicaFingeringBoard tuning={tuning} positions={positions} /></g>
-    <text x="26" y="695" fontSize="13">音位衔接代价（分／步）</text>
+    <g transform="translate(0 305)"><HarmonicaFingeringBoard tuning={tuning} positions={positions} /></g>
+    <text x="26" y="570" fontSize="13">音位衔接代价（分／步）</text>
     <defs><linearGradient id="continuity-colors">
       <stop offset="0" stopColor={difficultyColor(1.5, 1.5, 9)} />
       <stop offset=".5" stopColor={difficultyColor(5.25, 1.5, 9)} />
       <stop offset="1" stopColor={difficultyColor(9, 1.5, 9)} />
     </linearGradient></defs>
-    <rect x="215" y="686" width="162" height="8" rx="4" fill="url(#continuity-colors)" />
-    <text x="176" y="695" fontSize="12">1.5 易</text>
-    <text x="385" y="695" fontSize="12">9 难</text>
-    <text x="598" y="695" textAnchor="end" fontSize="12">谱间 · 12 孔半音阶口琴</text>
+    <rect x="215" y="561" width="162" height="8" rx="4" fill="url(#continuity-colors)" />
+    <text x="176" y="570" fontSize="12">1.5 易</text>
+    <text x="385" y="570" fontSize="12">9 难</text>
+    <text x="598" y="570" textAnchor="end" fontSize="12">谱间 · 12 孔半音阶口琴</text>
   </svg>)
 }

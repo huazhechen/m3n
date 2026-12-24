@@ -32,7 +32,7 @@ function Tradeoffs({ advantage, drawback }: { advantage: string; drawback: strin
 function TuningDiagram({ result }: { result: typeof standard }) {
   const name = HARMONICA_TUNING_NAMES[result.tuning]
   return <figure className="tuning-diagram">
-    <img src={tuningImages[result.tuning]} width="618" height="720" loading="lazy"
+    <img src={tuningImages[result.tuning]} width="618" height="588" loading="lazy"
       alt={`${name}调音，十二大调综合分与绝对音高的 48 音位衔接难度`} />
     <figcaption>图 {results.indexOf(result) + 1}　{name}调音的调别难度与音位衔接代价</figcaption>
   </figure>
@@ -73,8 +73,8 @@ export function HarmonicaTuningsPage() {
       <section id="comparison">
         <h2>1　标准调音的“五调不适”成立吗？</h2>
         <p><strong>标准调音均分 {score(standard.score)}，难吹的五个大调与龙登杰《论半音阶口琴的调性选择——五调不适》列出的完全一致。</strong>其余七个调中，五个好吹，两个能吹，最省力的是 B♭，得 {score(bestKey(standard).score)} 分。</p>
-        <Tradeoffs advantage="保留 C4–D7 的宽音域和常用连孔和弦，B♭ 和 C 相对省力。"
-          drawback="最难的 E 大调接近 120 分，比 B♭ 高出近 90 分。" />
+        <Tradeoffs advantage="普及度最高，四孔一组，按八度规律重复。降号调整体表现出色，和弦演奏能力强。"
+          drawback="“五调不适”问题严重，C 音重复过多，浪费了宝贵的音位资源。" />
         <KeyRatings result={standard} />
         <p>龙登杰指出，C、F 可以根据前后音选择吹或吸，打断连续换向。D、A、E、B 大调都缺这两个音，得分均超过 116。G 大调有 C，却缺 F，得分 {score(standard.keys[7]!.score)}。原文举的 D–E–F♯–G–A 就是例子。用标准琴吹这五个音，吸、吹、吸、吹、吸，连续换向四次。</p>
         <TuningDiagram result={standard} />

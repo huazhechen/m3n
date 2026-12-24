@@ -3,6 +3,7 @@ import { actionLabel, continuityColor, degreeLabel, HARMONICA_KEYS, HARMONICA_TU
 import { harmonicaDiagram, harmonicaPosition as position, harmonicaActionId as actionId, difficultyColor } from '../lib/harmonica-diagram.ts'
 
 const TILE = 44
+const ABSOLUTE_HEIGHT = 24
 const LEFT = 26
 const STEP = 48
 
@@ -14,13 +15,16 @@ type DiagramProps = { tuning: HarmonicaTuning } & (
 export function HarmonicaFingeringBoard({ musicalKey, tuning, positions }: DiagramProps) {
   const layout = positions ? [] : harmonicaLayout(tuning)
   const edges = musicalKey === undefined ? [] : harmonicaDiagram(musicalKey, tuning).edges
+  // Static diagrams need no space for connection curves between rows.
+  const rows = positions ? [91, 119, 199, 227] as const : [38, 96, 222, 280] as const
   const absoluteTiles = positions?.map(({ action, cost, contexts }) => {
-    const { x, y } = position(action)
+    const { x } = position(action)
+    const center = action.breath === 'blow' ? rows[action.pressed ? 0 : 1] : rows[action.pressed ? 3 : 2]
     const label = pitchLabel(action.midi)
     return <g key={actionId(action)} className="harmonica-absolute-tile" data-continuity={cost}>
       <title>{`${label}，${actionLabel(action)}，每步 ${cost.toFixed(2)} 分，${contexts} 组衔接`}</title>
-      <rect x={x} y={y} width={TILE} height={TILE} rx="4" fill={difficultyColor(cost, 1.5, 9)} stroke="#354942" strokeOpacity=".24" />
-      <text x={x + TILE / 2} y={y + TILE / 2} fill="#202e29" textAnchor="middle" dominantBaseline="central" fontWeight="500" fontSize="14">{HARMONICA_KEYS[action.midi % 12]}</text>
+      <rect x={x} y={center - ABSOLUTE_HEIGHT / 2} width={TILE} height={ABSOLUTE_HEIGHT} rx="4" fill={difficultyColor(cost, 1.5, 9)} stroke="#354942" strokeOpacity=".24" />
+      <text x={x + TILE / 2} y={center} fill="#202e29" textAnchor="middle" dominantBaseline="central" fontWeight="500" fontSize="14">{HARMONICA_KEYS[action.midi % 12]}</text>
     </g>
   })
   const tile = (action: HarmonicaAction, musicalKey: number) => {
@@ -44,9 +48,8 @@ export function HarmonicaFingeringBoard({ musicalKey, tuning, positions }: Diagr
       <circle cx="25" cy="159" r="2" /><circle cx="599" cy="159" r="2" />
       {Array.from({ length: 12 }, (_, index) => <g key={index}><rect x={LEFT + index * STEP + 4} y="150" width="36" height="18" rx="3" fill="#e4eae5" /><text fill="#4c6258" stroke="none" fontSize="10" textAnchor="middle" x={LEFT + index * STEP + 22} y="163">{index + 1}</text></g>)}
     </g>
-    <g className="harmonica-row-labels" aria-hidden="true" fill="#5b6d63" fontSize="12" textAnchor="end" dominantBaseline="central">{[
-      ['按', 38], ['吹', 96], ['吸', 222], ['按', 280],
-    ].map(([label, y]) => <text key={`${label}-${y}`} x="18" y={Number(y)}>{label}</text>)}</g>
+    <g className="harmonica-row-labels" aria-hidden="true" fill="#5b6d63" fontSize="12" textAnchor="end" dominantBaseline="central">{['按', '吹', '吸', '按'].map((label, index) =>
+      <text key={index} x="18" y={rows[index]}>{label}</text>)}</g>
     {absoluteTiles}
     {musicalKey !== undefined && <>
       <g className="harmonica-scale-tiles">{layout.filter(action => isScaleTone(action.midi, musicalKey)).map(action => tile(action, musicalKey))}</g>
