@@ -9,7 +9,9 @@ export function harmonicaPosition(action: HarmonicaAction) {
 }
 export function harmonicaActionId(action: HarmonicaAction) { return `${action.hole}-${action.breath}-${action.pressed}` }
 export function difficultyColor(score: number) {
-  const progress = (Math.max(20, Math.min(150, score)) - 20) / 130
+  const greenScore = 24
+  const redScore = 60
+  const progress = Math.min(1, Math.max(0, (score - greenScore) / (redScore - greenScore)))
   return `oklch(82% 0.18 ${145 - 120 * progress})`
 }
 

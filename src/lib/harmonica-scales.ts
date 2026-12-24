@@ -66,15 +66,17 @@ export function isScaleTone(midi: number, key: number): boolean {
   return MAJOR.includes((midi % 12 - key + 12) % 12)
 }
 
-/** Slide change and one-hole moves cost 1; wider jumps grow quadratically. */
-export function continuityScore(from: HarmonicaAction, to: HarmonicaAction): number {
-  return Number(from.pressed !== to.pressed) + (from.hole - to.hole) ** 2 + Number(from.breath !== to.breath) * 6
+function areNearby(from: HarmonicaAction, to: HarmonicaAction): boolean {
+  return Math.abs(from.hole - to.hole) <= 1
 }
 
-export const ISOLATED_BREATH_PENALTY = 3
-export const MAX_COLOR_SCORE = 13
+/** Crossing a hole costs more than moving to a neighbor while changing breath and slide. */
+export function continuityScore(from: HarmonicaAction, to: HarmonicaAction): number {
+  return 2 * (from.hole - to.hole) ** 2 + 2 * Number(from.breath !== to.breath) + Number(from.pressed !== to.pressed)
+}
 
-/** A four-note alternating passage adds 6 to a typical 7-point change. */
+const MAX_COLOR_SCORE = 8
+
 export function continuityColor(score: number): string {
   return `hsl(${120 * (1 - Math.min(MAX_COLOR_SCORE, Math.max(0, score)) / MAX_COLOR_SCORE)} 65% 38%)`
 }
@@ -90,11 +92,9 @@ export function degreeLabel(midi: number, key: number): string {
   return `${degree}${octave === 0 ? '' : `（${octave > 0 ? '高' : '低'}${Math.abs(octave)}个八度）`}`
 }
 
-/** Additional cost at each step of an uninterrupted run of breath changes.
- * One isolated note is a small bump; sustained alternation is much harder.
- */
+/** Additional cost after the first breath change in a run of nearby moves. */
 export function alternationPenalty(run: number): number {
-  return run < 2 ? 0 : Math.min(9, (run - 1) * 3)
+  return Math.min(3, Math.max(0, run - 1)) * .5
 }
 
 /** Choose one playable action per note, retaining breath-run history in the DP.
@@ -110,7 +110,7 @@ export function optimizeHarmonicaPhrase(pitches: number[], tuning: TuningInput =
     const next = new Map<string, State>()
     for (const state of states) for (const action of choices) {
       const previous = state.actions.at(-1)
-      const run = previous && previous.breath !== action.breath ? Math.min(4, state.run + 1) : 0
+      const run = previous && previous.breath !== action.breath && areNearby(previous, action) ? Math.min(4, state.run + 1) : 0
       const total = state.total + (previous ? continuityScore(previous, action) + alternationPenalty(run) : 0)
       const candidate = { actions: [...state.actions, action], total, run, presses: state.presses + Number(action.pressed) }
       const id = `${action.hole}-${action.breath}-${action.pressed}-${run}`
@@ -139,16 +139,18 @@ export function harmonicaScale(key: number, tuning: TuningInput = 'standard'): {
   const layout = harmonicaLayout(mode)
   const pitches = [...new Set(layout.filter(action => isScaleTone(action.midi, key)).map(action => action.midi))].sort((a, b) => a - b)
   const notes = pitches.map(midi => ({ name: scalePitchLabel(midi, key), midi, actions: layout.filter(action => action.midi === midi) }))
+  const forcesNearbySwitch = (action: HarmonicaAction, neighbors: HarmonicaAction[] = []) => {
+    const nearby = neighbors.filter(neighbor => areNearby(action, neighbor))
+    return nearby.length > 0 && nearby.every(neighbor => neighbor.breath !== action.breath)
+  }
   const choicesFor = (fromIndex: number, toIndex: number, direction: number): ScaleTransition[] => {
     const before = notes[fromIndex - direction]?.actions
     const after = notes[toIndex + direction]?.actions
     const choices = notes[fromIndex]!.actions.flatMap(from => notes[toIndex]!.actions.map(to => {
-      const switching = from.breath !== to.breath
-      const sourceIsolated = switching && before !== undefined && before.every(action => action.breath !== from.breath)
-      const targetIsolated = switching && after !== undefined && after.every(action => action.breath !== to.breath)
       const base = continuityScore(from, to)
-      const isolation = (Number(sourceIsolated) + Number(targetIsolated)) * ISOLATED_BREATH_PENALTY / 2
-        + (sourceIsolated && targetIsolated ? 3 : 0)
+      const isolation = from.breath !== to.breath && areNearby(from, to)
+        ? alternationPenalty(1 + Number(forcesNearbySwitch(from, before)) + Number(forcesNearbySwitch(to, after)))
+        : 0
       return { from, to, base, isolation, score: base + isolation }
     }))
     return choices.sort((a, b) => a.score - b.score
@@ -159,12 +161,11 @@ export function harmonicaScale(key: number, tuning: TuningInput = 'standard'): {
   const descendingChoices = notes.slice(1).map((_, index) => choicesFor(notes.length - 1 - index, notes.length - 2 - index, -1))
   const transitions = ascendingChoices.map(choices => choices[0]!)
   const descending = descendingChoices.map(choices => choices[0]!)
-  // Keep the primary connection, then only add the nearest same-breath
-  // alternative in each half. Do not fan alternate reeds across the instrument.
+  // Add one same-breath alternative per half when the holes touch or coincide.
   const branches = (choices: ScaleTransition[]) => {
     const selected = new Set([choices[0]!])
     for (const breath of ['blow', 'draw'] as const) {
-      const sameHalf = choices.find(edge => edge.from.breath === breath && edge.to.breath === breath)
+      const sameHalf = choices.find(edge => edge.from.breath === breath && edge.to.breath === breath && areNearby(edge.from, edge.to))
       if (sameHalf) selected.add(sameHalf)
     }
     return choices.filter(edge => selected.has(edge))
@@ -195,7 +196,6 @@ export function harmonicaScale(key: number, tuning: TuningInput = 'standard'): {
   } else {
     comparisonPitches = Array.from({ length: 15 }, (_, index) => 60 + key + Math.floor(index / 7) * 12 + MAJOR[index % 7]!)
     // Start at every scale degree, including phrases crossing the tonic.
-    // Five notes expose the four consecutive breath changes in G's D E F# G A.
     windows = MAJOR.map((_, start) => {
       const phrase = Array.from({ length: 5 }, (_, index) => {
         const degree = start + index

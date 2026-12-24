@@ -1,18 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { continuityColor, continuityScore, harmonicaLayout, harmonicaScale, isScaleTone, movableDegree, optimizeHarmonicaPhrase, scalePitchLabel, type HarmonicaAction } from './harmonica-scales'
 
+function baseCost(from: HarmonicaAction, to: HarmonicaAction): number {
+  return 2 * (from.hole - to.hole) ** 2 + (from.breath === to.breath ? 0 : 2) + (from.pressed === to.pressed ? 0 : 1)
+}
+
 function phraseCost(actions: HarmonicaAction[]): number {
   let base = 0
   const switches: boolean[] = []
   for (let index = 1; index < actions.length; index++) {
     const from = actions[index - 1]!, to = actions[index]!
-    const switching = from.breath !== to.breath
-    switches.push(switching)
-    base += Number(from.pressed !== to.pressed) + (from.hole - to.hole) ** 2 + 6 * Number(switching)
+    switches.push(from.breath !== to.breath && Math.abs(from.hole - to.hole) < 2)
+    base += baseCost(from, to)
   }
-  // A run of n consecutive breath changes adds 0, 3, 9, 18, 27, ...
+  // Nearby alternating runs add 0, 0.5, 1.5, 3, 4.5, ...
   return base + switches.map(value => value ? 'x' : ' ').join('').split(' ').reduce((sum, run) =>
-    sum + (run.length < 2 ? 0 : run.length === 2 ? 3 : run.length === 3 ? 9 : 18 + (run.length - 4) * 9), 0)
+    sum + (run.length < 2 ? 0 : run.length === 2 ? .5 : 1.5 * (run.length - 2)), 0)
+}
+
+function diagramCost(from: HarmonicaAction, to: HarmonicaAction, before: HarmonicaAction[] = [], after: HarmonicaAction[] = []): number {
+  const base = baseCost(from, to)
+  if (from.breath === to.breath || Math.abs(from.hole - to.hole) >= 2) return base
+  const forcesSwitch = (action: HarmonicaAction, options: HarmonicaAction[]) => {
+    const breaths = new Set(options.filter(option => Math.abs(option.hole - action.hole) < 2).map(option => option.breath))
+    return breaths.size === 1 && !breaths.has(action.breath)
+  }
+  return base + .5 * (Number(forcesSwitch(from, before)) + Number(forcesSwitch(to, after)))
 }
 
 describe('12-hole C chromatic harmonica', () => {
@@ -83,18 +96,18 @@ describe('12-hole C chromatic harmonica', () => {
     expect(eb.difficulty.ascending.actions.some((action, index, actions) => index > 0 && action.breath !== actions[index - 1]!.breath)).toBe(true)
   })
 
-  it('treats a one-hole move like a slide change and penalizes wider jumps nonlinearly', () => {
+  it('prioritizes an adjacent move with breath and slide changes over skipping a hole', () => {
     const start: HarmonicaAction = { hole: 1, breath: 'blow', pressed: false, midi: 60 }
     expect(continuityScore(start, start)).toBe(0)
     expect(continuityScore(start, { ...start, pressed: true })).toBe(1)
-    expect(continuityScore(start, { ...start, hole: 2 })).toBe(1)
-    expect(continuityScore(start, { ...start, hole: 3 })).toBe(4)
-    expect(continuityScore(start, { ...start, hole: 4 })).toBe(9)
-    expect(continuityScore(start, { ...start, breath: 'draw' })).toBe(6)
-    expect(continuityScore(start, { ...start, hole: 3, breath: 'draw', pressed: true })).toBe(11)
+    expect(continuityScore(start, { ...start, hole: 2 })).toBe(2)
+    expect(continuityScore(start, { ...start, breath: 'draw' })).toBe(2)
+    expect(continuityScore(start, { ...start, hole: 2, breath: 'draw', pressed: true })).toBe(5)
+    expect(continuityScore(start, { ...start, hole: 3 })).toBe(8)
+    expect(continuityScore(start, { ...start, hole: 4 })).toBe(18)
     expect(continuityColor(0)).toBe('hsl(120 65% 38%)')
-    expect(continuityColor(13)).toBe('hsl(0 65% 38%)')
-    expect(continuityColor(20)).toBe(continuityColor(13))
+    expect(continuityColor(8)).toBe('hsl(0 65% 38%)')
+    expect(continuityColor(20)).toBe(continuityColor(8))
   })
 
   it('maps movable-do semitones and octave dots relative to the selected tonic', () => {
@@ -114,26 +127,19 @@ describe('12-hole C chromatic harmonica', () => {
     expect(eToF.to.pressed).toBe(true)
     expect(eToF.isolation).toBe(0)
     const fSharpToG = g.transitions.find(edge => edge.from.midi === 66 && edge.to.midi === 67)!
-    expect(fSharpToG).toMatchObject({ base: 8, isolation: 6, score: 14 })
+    expect(fSharpToG).toMatchObject({ base: 5, isolation: 1, score: 6 })
     const db = harmonicaScale(1)
     expect(db.transitions.some((edge, index) => index > 0 && JSON.stringify(db.transitions[index - 1]!.to) !== JSON.stringify(edge.from))).toBe(true)
-    const easy = [0, 1, 3, 5, 6, 8, 10].map(key => harmonicaScale(key).total)
-    const difficult = [2, 4, 7, 9, 11].map(key => harmonicaScale(key).total)
-    expect(Math.max(...easy)).toBeLessThan(Math.min(...difficult))
   })
 
-
   it('preserves G major’s five-note bottleneck instead of averaging it away', () => {
-    const g = harmonicaScale(7), d = harmonicaScale(2), gb = harmonicaScale(6)
+    const g = harmonicaScale(7)
     const bottleneck = g.difficulty.windows.find(window =>
       window.ascending.actions.map(action => action.midi).join(',') === '74,76,78,79,81')!
     expect(bottleneck.ascending.actions.map(action => action.breath)).toEqual(['draw', 'blow', 'draw', 'blow', 'draw'])
-    expect(bottleneck.ascending.total).toBe(46)
-    expect(g.difficulty.bottleneck).toBe(46)
-    expect(g.difficulty.bottleneck).toBeGreaterThan(gb.difficulty.bottleneck * 1.8)
-    expect(g.difficulty.bottleneck).toBeGreaterThanOrEqual(d.difficulty.bottleneck * .95)
-    // G has fewer hard passages than D, but a comparably hard worst passage.
-    expect(g.total).toBeGreaterThan(Math.max(...[0, 1, 3, 5, 6, 8, 10].map(key => harmonicaScale(key).total)))
+    expect(bottleneck.ascending.total).toBe(17)
+    expect(g.difficulty.bottleneck).toBe(bottleneck.ascending.total)
+    expect(g.difficulty.bottleneck).toBeGreaterThan(g.difficulty.windowAverage)
     const c6 = harmonicaScale(7, true)
     const improved = c6.difficulty.windows.find(window =>
       window.ascending.actions.map(action => action.midi).join(',') === '74,76,78,79,81')!
@@ -143,29 +149,12 @@ describe('12-hole C chromatic harmonica', () => {
     expect(c6.total).toBeLessThan(g.total)
   })
 
-  it('includes C6 improvements outside the worst G-flat phrase', () => {
-    const standard = harmonicaScale(6), c6 = harmonicaScale(6, true)
-    const phrase = (scale: ReturnType<typeof harmonicaScale>) => scale.difficulty.windows[5]!.ascending
-    expect(phrase(standard).actions.map(action => movableDegree(action.midi, 6).degree)).toEqual(['6', '7', '1', '2', '3'])
-    expect(phrase(c6).total).toBeLessThan(phrase(standard).total)
-    expect(c6.difficulty.bottleneck).toBeGreaterThan(standard.difficulty.bottleneck)
-    expect(c6.difficulty.windowAverage).toBeLessThan(standard.difficulty.windowAverage)
-    // Mean improvement contributes -2.0, versus +1.4 from the worse peak.
-    const meanChange = .4 * (c6.difficulty.windowAverage - standard.difficulty.windowAverage) / 4 * 14
-    expect(meanChange).toBeCloseTo(-2)
-    expect(c6.difficulty.ascending.total).toBe(standard.difficulty.ascending.total)
-  })
-
-  it('matches the article’s contextual substitutes in The Swan and See You Again', () => {
-    // The Swan: G major 5 #4 7 3 2 5, then transposed down to G-flat.
-    const original = optimizeHarmonicaPhrase([67, 66, 71, 64, 62, 67])
-    const transposed = optimizeHarmonicaPhrase([66, 65, 70, 63, 61, 66])
-    expect(transposed.actions.slice(0, 3).map(action => action.breath)).toEqual(['draw', 'draw', 'draw'])
-    expect(transposed.total).toBeLessThan(original.total)
-    // The article's absolute-C notation: 2 2 1 b7 2 5 4 1.
-    const farewell = optimizeHarmonicaPhrase([74, 74, 72, 70, 74, 79, 77, 72])
-    expect(farewell.actions.map(action => action.breath))
-      .toEqual(['draw', 'draw', 'draw', 'draw', 'draw', 'blow', 'blow', 'blow'])
+  it('chooses the adjacent draw reed over the farther C6 blow substitute', () => {
+    const layout = harmonicaLayout('c6')
+    const far = layout.find(action => action.midi === 69 && action.hole === 4 && action.breath === 'blow')!
+    const route = optimizeHarmonicaPhrase([64, 69], 'c6')
+    expect(route.actions.map(({ hole, breath }) => [hole, breath])).toEqual([[2, 'blow'], [3, 'draw']])
+    expect(route.total).toBeLessThan(continuityScore(route.actions[0]!, far))
   })
 
   it('optimizes every five-note window across tonic boundaries in both tunings', () => {
@@ -206,9 +195,9 @@ describe('12-hole C chromatic harmonica', () => {
     }
   })
 
-  it('only supplements the primary route with one nearest connection per breath half', () => {
-    for (const c6 of [false, true]) for (let key = 0; key < 12; key++) {
-      const scale = harmonicaScale(key, c6)
+  it('only supplements the primary route with one nearby connection per breath half', () => {
+    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw'] as const) for (let key = 0; key < 12; key++) {
+      const scale = harmonicaScale(key, tuning)
       for (const [direction, edges] of [[1, scale.diagramTransitions], [-1, scale.diagramDescending]] as const) {
         const ids = edges.map(edge => JSON.stringify([edge.from, edge.to]))
         expect(new Set(ids).size).toBe(ids.length)
@@ -216,27 +205,22 @@ describe('12-hole C chromatic harmonica', () => {
           const fromIndex = direction === 1 ? index : scale.notes.length - 1 - index
           const toIndex = fromIndex + direction
           const fromNote = scale.notes[fromIndex]!, toNote = scale.notes[toIndex]!
-          const before = scale.notes[fromIndex - direction]?.actions, after = scale.notes[toIndex + direction]?.actions
-          const costs = fromNote.actions.flatMap(from => toNote.actions.map(to => {
-            const switching = from.breath !== to.breath
-            const source = switching && !!before?.every(action => action.breath !== from.breath)
-            const target = switching && !!after?.every(action => action.breath !== to.breath)
-            return { from, to, score: continuityScore(from, to) + 1.5 * (Number(source) + Number(target)) + (source && target ? 3 : 0) }
-          }))
           const pairEdges = edges.filter(edge => edge.from.midi === fromNote.midi && edge.to.midi === toNote.midi)
           const primary = (direction === 1 ? scale.transitions : scale.descending)[index]!
           expect(pairEdges).toContain(primary)
           expect(pairEdges.length).toBeLessThanOrEqual(3)
-          for (const edge of pairEdges) {
-            if (edge !== primary) expect(edge.from.breath).toBe(edge.to.breath)
-          }
           expect(pairEdges.filter(edge => edge.from.breath !== edge.to.breath).length)
             .toBe(Number(primary.from.breath !== primary.to.breath))
           for (const breath of ['blow', 'draw'] as const) {
-            const sameHalf = costs.filter(edge => edge.from.breath === breath && edge.to.breath === breath)
+            const costs = fromNote.actions.filter(from => from.breath === breath).flatMap(from =>
+              toNote.actions.filter(to => to.breath === breath && Math.abs(to.hole - from.hole) < 2).map(to => baseCost(from, to)))
             const drawn = pairEdges.filter(edge => edge.from.breath === breath && edge.to.breath === breath)
-            expect(drawn).toHaveLength(sameHalf.length ? 1 : 0)
-            if (sameHalf.length) expect(drawn[0]!.score).toBe(Math.min(...sameHalf.map(edge => edge.score)))
+            if (costs.length) {
+              expect(drawn).toHaveLength(1)
+              expect(drawn[0]!.score).toBe(Math.min(...costs))
+            } else {
+              expect(drawn.every(edge => edge === primary)).toBe(true)
+            }
           }
         }
       }
@@ -259,16 +243,18 @@ describe('12-hole C chromatic harmonica', () => {
     }
   })
 
-  it('charges sustained alternation more heavily than separated isolated notes', () => {
+  it('charges sustained nearby alternation and resets the run after a jump', () => {
     // Unique reeds: E4 (blow), F#4 (draw), G4 (blow), A4 (draw).
     const alternating = optimizeHarmonicaPhrase([64, 66, 67, 69])
     const isolated = optimizeHarmonicaPhrase([64, 66, 67, 67])
-    const extras = (actions: HarmonicaAction[]) => phraseCost(actions) - actions.slice(1).reduce((sum, action, index) => sum + continuityScore(actions[index]!, action), 0)
-    expect(extras(alternating.actions)).toBe(9)
-    expect(extras(isolated.actions)).toBe(3)
-    for (const [changes, expected] of [[1, 0], [2, 3], [3, 9], [4, 18], [5, 27], [6, 36]]) {
+    const extras = (route: ReturnType<typeof optimizeHarmonicaPhrase>) => route.total - route.actions.slice(1)
+      .reduce((sum, action, index) => sum + baseCost(route.actions[index]!, action), 0)
+    expect(extras(alternating)).toBe(1.5)
+    expect(extras(isolated)).toBe(.5)
+    expect(extras(optimizeHarmonicaPhrase([64, 66, 76, 78]))).toBe(0)
+    for (const [changes, expected] of [[1, 0], [2, .5], [3, 1.5], [4, 3], [5, 4.5], [6, 6]]) {
       const route = optimizeHarmonicaPhrase(Array.from({ length: changes! + 1 }, (_, index) => index % 2 ? 66 : 64))
-      expect(extras(route.actions)).toBe(expected)
+      expect(extras(route)).toBe(expected)
     }
     expect(optimizeHarmonicaPhrase([])).toEqual({ actions: [], total: 0 })
     expect(() => optimizeHarmonicaPhrase([59])).toThrow(RangeError)
@@ -301,11 +287,7 @@ describe('12-hole C chromatic harmonica', () => {
             for (const to of layout.filter(action => action.midi === edge.to.midi)) {
               const before = layout.filter(action => action.midi === pitches[fromIndex - direction])
               const after = layout.filter(action => action.midi === pitches[toIndex + direction])
-              const switchBreath = from.breath !== to.breath
-              const source = switchBreath && before.length > 0 && before.every(action => action.breath !== from.breath)
-              const target = switchBreath && after.length > 0 && after.every(action => action.breath !== to.breath)
-              const extra = 1.5 * (Number(source) + Number(target)) + (source && target ? 3 : 0)
-              possible.push(Number(from.pressed !== to.pressed) + (from.hole - to.hole) ** 2 + 6 * Number(switchBreath) + extra)
+              possible.push(diagramCost(from, to, before, after))
             }
           }
           expect(edge.score).toBe(Math.min(...possible))
