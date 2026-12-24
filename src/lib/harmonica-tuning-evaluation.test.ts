@@ -30,7 +30,7 @@ describe('harmonica tuning benchmark', () => {
     expect(backward).toMatchObject({ total: forward.total, flexibility: forward.flexibility, adjustedCost: forward.adjustedCost })
   })
 
-  it('gives each tuning the same playable phrases in all four families and twelve keys', () => {
+  it('gives each tuning the same playable phrases in all three families and twelve keys', () => {
     const [low, high] = HARMONICA_BENCHMARK_RANGE
     const tunings = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'periodic'] as const
     const playable = tunings.map(tuning => new Set(harmonicaLayout(tuning).map(action => action.midi)))
@@ -47,44 +47,46 @@ describe('harmonica tuning benchmark', () => {
     }
     const sample = harmonicaBenchmarkPhrases(0)
     expect(sample.steps).toContainEqual([64, 65, 67, 69, 71])
-    expect(sample.thirds).toContainEqual([64, 67, 71])
-    expect(sample.chromatic).toContainEqual([65, 66, 67, 68, 69])
+    expect(sample.mixed).toContainEqual([64, 65, 67, 71, 69])
   })
 
-  it('scores every chromatic window equally regardless of tonic or degree bonuses', () => {
-    const layout = harmonicaLayout()
-    for (const full of [false, true]) {
-      const range = full ? [60, 97] as const : HARMONICA_BENCHMARK_RANGE
-      const windows = harmonicaBenchmarkPhrases(0, range).chromatic
-      expect(windows).toHaveLength(full ? 34 : 27)
-      const costs = windows.map((pitches, i) => {
-        expect(pitches).toEqual([0, 1, 2, 3, 4].map(d => range[0] + i + d))
-        return measureHarmonicaPhrase(pitches.map(p => layout.filter(a => a.midi === p))).cost
-      })
-      const baseline = evaluateHarmonicaLayout(layout, full).keys[0]!.families[0]!
-      expect(baseline.averageCost).toBeCloseTo(costs.reduce((sum, c) => sum + c, 0) / costs.length)
-      for (const strength of [0, 1, 2]) {
-        for (const key of evaluateHarmonicaLayout(layout, full, strength).keys) {
-          expect(key.families[0]).toEqual(baseline)
-        }
-      }
-      expect(evaluateHarmonicaLayout(harmonicaLayout('c6'), full).keys[0]!.families[0]!.score).not.toBe(baseline.score)
-    }
-  })
-
-  it('includes every step contour up to reversal and only three-note diatonic thirds', () => {
-    const { steps, turns, thirds } = harmonicaBenchmarkPhrases(0, [60, 72])
+  it('covers all 16 step and 64 mixed contours up to reversal', () => {
+    const { steps, turns, mixed } = harmonicaBenchmarkPhrases(0, [60, 72])
+    const scale = [60, 62, 64, 65, 67, 69, 71, 72]
     expect(turns).toContainEqual([60, 62, 64, 62, 60])
     expect(turns).toContainEqual([60, 62, 60, 62, 60])
-    const contours = new Set<string>()
-    for (const phrase of [...steps, ...turns]) {
-      expect(phrase).toHaveLength(5)
-      const directions = phrase.slice(1).map((pitch, i) => Math.sign(pitch - phrase[i]!))
-      contours.add(directions.join())
-      contours.add(directions.reverse().map(d => -d).join())
+    expect(mixed).toContainEqual([60, 64, 62, 64, 65])
+    expect(mixed).not.toContainEqual([60, 62, 64, 67, 64])
+    for (const family of [steps, turns, mixed]) {
+      const contours = new Set<string>()
+      for (const phrase of family) {
+        expect(phrase).toHaveLength(5)
+        const indices = phrase.map(pitch => scale.indexOf(pitch))
+        const deltas = indices.slice(1).map((value, i) => value - indices[i]!)
+        expect(deltas.map(Math.abs).sort()).toEqual([1, 1, 1, family === mixed ? 2 : 1])
+        if (family !== mixed) expect(new Set(deltas).size).toBe(family === steps ? 1 : 2)
+        contours.add(deltas.join())
+        contours.add(deltas.reverse().map(d => -d).join())
+      }
+      expect(contours.size).toBe(family === mixed ? 64 : family === steps ? 2 : 14)
     }
-    expect(contours.size).toBe(16)
-    expect(thirds).toEqual([[60, 64, 67], [62, 65, 69], [64, 67, 71], [65, 69, 72]])
+  })
+
+  it('reproduces the F major mixed phrase and family aggregation in the paper', () => {
+    const layout = harmonicaLayout()
+    const pitches = [69, 70, 72, 76, 74]
+    expect(harmonicaBenchmarkPhrases(5).mixed).toContainEqual(pitches)
+    expect(phraseImportance(pitches, 5)).toBeCloseTo(1.08)
+    const result = measureHarmonicaPhrase(pitches.map(p => layout.filter(a => a.midi === p)))
+    expect(result.total).toBe(28)
+    expect(result.flexibility).toBeCloseTo(1 / 6)
+    expect(result.adjustedCost).toBeCloseTo(6.916667, 5)
+    const key = evaluateHarmonicaLayout(layout).keys[5]!
+    expect(key.families.map(f => f.phrases)).toEqual([15, 153, 506])
+    for (const f of key.families) {
+      expect(f.score).toBeCloseTo(7 * f.adjustedAverageCost + 3 * f.adjustedTailCost)
+    }
+    expect(key.score).toBeCloseTo(45.7606, 4)
   })
 
   it('weights degrees relative to the tonic, preserving reversal and transposition', () => {
@@ -128,8 +130,9 @@ describe('harmonica tuning benchmark', () => {
     for (const full of [false, true]) {
       const max = evaluateHarmonicaLayout(harmonicaLayout('max'), full)
       expect(evaluateC6Swaps([2, 6, 10], full).keys).toEqual(max.keys)
-      const tonalCount = max.keys.flatMap(key => key.families.slice(1)).reduce((n, f) => n + f.phrases, 0)
-      expect(tonalCount + max.keys[0]!.families[0]!.phrases).toBe(full ? 2648 : 2102)
+      const counts = HARMONICA_PATTERN_FAMILIES.map((_, i) =>
+        max.keys.reduce((n, key) => n + key.families[i]!.phrases, 0))
+      expect(counts).toEqual(full ? [218, 2178, 7288] : [169, 1737, 5720])
     }
   })
 
@@ -140,7 +143,7 @@ describe('harmonica tuning benchmark', () => {
       expect(layout).toContainEqual({ ...action, pressed: true, midi: action.midi + 1 })
     }
     const assessment = evaluateHarmonicaLayout(layout, true)
-    expect(assessment.score).toBeCloseTo(40.453146991332, 8)
+    expect(assessment.score).toBeCloseTo(34.639479811882, 8)
     for (const action of layout.filter(a => a.hole <= 8)) {
       expect(layout).toContainEqual({ ...action, hole: action.hole + 4, midi: action.midi + 12 })
     }
@@ -162,10 +165,10 @@ describe('harmonica tuning benchmark', () => {
       expect(assessment.keys).toHaveLength(12)
       expect(assessment.score).toBeCloseTo(assessment.keys.reduce((sum, key) => sum + key.score, 0) / assessment.keys.length)
       for (const key of assessment.keys) {
-        expect(key.families.map(item => item.family)).toEqual(['chromatic', 'thirds', 'turns', 'steps'])
-        const [half, third, turns, steps] = key.families
+        expect(key.families.map(item => item.family)).toEqual(['steps', 'turns', 'mixed'])
+        const [steps, turns, mixed] = key.families
         for (const metric of ['score', 'flexibility'] as const) {
-          expect(key[metric]).toBeCloseTo((half[metric] + 5 * third[metric] + 10 * turns[metric] + 16 * steps[metric]) / 32)
+          expect(key[metric]).toBeCloseTo((4 * steps[metric] + 2 * turns[metric] + mixed[metric]) / 7)
         }
         expect(key.families.every(family => family.tailCost >= family.averageCost && family.score <= 10 * family.burden)).toBe(true)
       }

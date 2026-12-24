@@ -1,10 +1,10 @@
 import { harmonicaLayout, isScaleTone, optimizeHarmonicaActions, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales.ts'
 
 export const HARMONICA_BENCHMARK_RANGE = [64, 94] as const
-export const HARMONICA_PATTERN_FAMILIES = ['chromatic', 'thirds', 'turns', 'steps'] as const
+export const HARMONICA_PATTERN_FAMILIES = ['steps', 'turns', 'mixed'] as const
 export type HarmonicaPatternFamily = typeof HARMONICA_PATTERN_FAMILIES[number]
 
-const weights = { chromatic: 1 / 32, thirds: 5 / 32, turns: 10 / 32, steps: 16 / 32 }
+const weights = { steps: 4 / 7, turns: 2 / 7, mixed: 1 / 7 }
 const BACKUP_TOLERANCE = 2
 const SCORE_SCALE = 10
 
@@ -47,25 +47,23 @@ export function measureHarmonicaPhrase(choices: readonly (readonly HarmonicaActi
 export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, number] = HARMONICA_BENCHMARK_RANGE): Record<HarmonicaPatternFamily, number[][]> {
   const [low, high] = range
   const scale = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(pitch => isScaleTone(pitch, key))
-  const turns: number[][] = []
-  function extend(path: number[], index: number) {
+  const families: Record<HarmonicaPatternFamily, number[][]> = { steps: [], turns: [], mixed: [] }
+  function extend(path: number[], index: number, hasThird: boolean) {
     if (path.length === 5) {
-      if (path[0]! < path[4]! || (path[0] === path[4] && path[1]! <= path[3]!)) {
-        if (path.some((p, i) => i > 0 && p < path[i - 1]!)) turns.push(path)
-      }
+      // Keep the lexicographically smaller orientation, including palindromes once.
+      if (path[0]! > path[4]! || (path[0] === path[4] && path[1]! > path[3]!)) return
+      if (hasThird) families.mixed.push(path)
+      else if (path.some((pitch, i) => i > 0 && pitch < path[i - 1]!)) families.turns.push(path)
+      else families.steps.push(path)
       return
     }
-    for (const next of [index - 1, index + 1]) {
-      if (scale[next] !== undefined) extend([...path, scale[next]!], next)
+    for (const delta of hasThird ? [-1, 1] : [-2, -1, 1, 2]) {
+      const next = index + delta
+      if (scale[next] !== undefined) extend([...path, scale[next]!], next, hasThird || Math.abs(delta) === 2)
     }
   }
-  scale.forEach((pitch, i) => extend([pitch], i))
-  return {
-    chromatic: Array.from({ length: high - low - 3 }, (_, i) => [0, 1, 2, 3, 4].map(offset => low + i + offset)),
-    steps: scale.slice(0, -4).map((_, i) => scale.slice(i, i + 5)),
-    turns,
-    thirds: scale.slice(0, -4).map((_, start) => [0, 2, 4].map(offset => scale[start + offset]!)),
-  }
+  scale.forEach((pitch, i) => extend([pitch], i, false))
+  return families
 }
 
 export function phraseImportance(pitches: readonly number[], key: number, strength = 1) {
@@ -81,17 +79,16 @@ type Metric = Pick<ReturnType<typeof measureHarmonicaPhrase>, 'cost' | 'adjusted
 
 function buildBenchmark(range: readonly [number, number], strength = 1) {
   return Array.from({ length: 12 }, (_, key) => {
-    const { chromatic, steps, turns, thirds } = harmonicaBenchmarkPhrases(key, range)
+    const { steps, turns, mixed } = harmonicaBenchmarkPhrases(key, range)
     const group = (paths: number[][]) => {
       const raw = paths.map(pitches => phraseImportance(pitches, key, strength))
       const sum = raw.reduce((a, b) => a + b, 0)
       return paths.map((pitches, i) => ({ pitches, id: pitches.join(','), mass: raw[i]! / sum }))
     }
     return {
-      chromatic: chromatic.map(pitches => ({ pitches, id: pitches.join(','), mass: 1 / chromatic.length })),
       steps: group(steps),
       turns: group(turns),
-      thirds: group(thirds),
+      mixed: group(mixed),
     }
   })
 }
@@ -113,14 +110,15 @@ function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric)
   const metrics = phrases.map(sample => ({ ...measure(sample), mass: sample.mass }))
   const average = (field: keyof Metric) => metrics.reduce((sum, item) => sum + item.mass * item[field], 0)
   const averageCost = average('cost')
-  const adjusted = average('adjustedCost')
+  const adjustedAverageCost = average('adjustedCost')
   const flexibility = average('flexibility')
   const tailCost = upperDecile(metrics, 'cost')
+  const adjustedTailCost = upperDecile(metrics, 'adjustedCost')
   return {
-    phrases: metrics.length, averageCost, tailCost,
+    phrases: metrics.length, averageCost, tailCost, adjustedAverageCost, adjustedTailCost,
     burden: .7 * averageCost + .3 * tailCost,
     flexibility,
-    score: SCORE_SCALE * (.7 * adjusted + .3 * upperDecile(metrics, 'adjustedCost')),
+    score: SCORE_SCALE * (.7 * adjustedAverageCost + .3 * adjustedTailCost),
   }
 }
 
@@ -190,12 +188,10 @@ export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], full
     cache.set(id, metric)
     return metric
   }
-  // All keys share the same uniformly weighted absolute chromatic windows.
-  const chromatic = summarizeFamily(phrases[0]!.chromatic, measure)
   const keys = phrases.map((benchmark, key) => {
     const families = HARMONICA_PATTERN_FAMILIES.map(family => ({
       family, weight: weights[family],
-      ...(family === 'chromatic' ? chromatic : summarizeFamily(benchmark[family], measure)),
+      ...summarizeFamily(benchmark[family], measure),
     }))
     return {
       key, families,

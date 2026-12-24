@@ -93,12 +93,21 @@ function searchBreathSwaps(fullRange: boolean) {
 }
 
 const search = process.argv.includes('--search')
+const designResults = HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
+  .map(tuning => ({ tuning, ...evaluateHarmonicaLayout(harmonicaLayout(tuning), true) }))
 console.log(JSON.stringify({
   designRange: HARMONICA_DESIGN_RANGE,
   comparisonRange: HARMONICA_BENCHMARK_RANGE,
   results: HARMONICA_TUNINGS.map(evaluateHarmonicaTuning),
-  fullRange: HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
-    .map(tuning => ({ tuning, ...evaluateHarmonicaLayout(harmonicaLayout(tuning), true) })),
+  fullRange: designResults,
+  patternSensitivity: [.25, .5, 1].map(lambda => ({
+    lambda,
+    fullRangeMeans: designResults.map(({ tuning, keys }) => ({
+      tuning,
+      score: keys.reduce((sum, key) => sum + key.families.reduce((total, f, i) =>
+        total + f.score * lambda ** i, 0), 0) / keys.length / (1 + lambda + lambda ** 2),
+    })),
+  })),
   degreeSensitivity: [0, 1, 2].map(strength => ({
     strength,
     fullRangeMeans: HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
