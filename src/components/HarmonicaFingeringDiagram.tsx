@@ -20,7 +20,7 @@ export function HarmonicaFingeringBoard({ musicalKey, tuning, positions }: Diagr
     return <g key={actionId(action)} className="harmonica-absolute-tile" data-continuity={cost}>
       <title>{label}，{actionLabel(action)}，每步 {cost.toFixed(2)} 分，{contexts} 组衔接</title>
       <rect x={x} y={y} width={TILE} height={TILE} rx="4" fill={difficultyColor(cost, 1.5, 4.5)} stroke="#354942" strokeOpacity=".24" />
-      <text x={x + TILE / 2} y={y + TILE / 2} fill="#202e29" textAnchor="middle" dominantBaseline="central" fontWeight="700" fontSize={label.includes('♭') ? 16 : 20}>{label}</text>
+      <text x={x + TILE / 2} y={y + TILE / 2} fill="#202e29" textAnchor="middle" dominantBaseline="central" fontWeight="500" fontSize="14">{label}</text>
     </g>
   })
   const tile = (action: HarmonicaAction, musicalKey: number) => {

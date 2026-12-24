@@ -21,7 +21,7 @@ const comparisonPhrase = [64, 67, 70, 76]
 function TuningDiagram({ result }: { result: typeof standard }) {
   const name = HARMONICA_TUNING_NAMES[result.tuning]
   return <figure className="tuning-diagram">
-    <img src={tuningImages[result.tuning]} width="618" height="479" loading="lazy"
+    <img src={tuningImages[result.tuning]} width="618" height="720" loading="lazy"
       alt={`${name}调音，十二大调综合分与绝对音高的 48 音位衔接难度`} />
   </figure>
 }
@@ -65,7 +65,7 @@ export function HarmonicaTuningsPage() {
         <div className="tuning-formula">单步代价 = 2 × 孔距² + 2 × 吹吸切换 + 1 × 按键切换</div>
         <p>同孔或相邻孔连续换向才累计交替代价，逐次加 0.5、1、1.5 分并封顶。相邻孔换向最多 6.5 分，跨过一个孔至少 8 分。备选路线按整句代价比较，相差两分以内才有余量收益，更多可用孔位或气向会继续增加收益。</p>
         <p>各调音演奏相同的绝对音高。测试在共同音域 {low}–{high} 内覆盖十二个大调，级进、交错三度、琶音、四度到八度跳进、半音衔接各占五分之一。每类难度按全部音型的平均负担占 70%、最难一成的平均负担占 30% 汇总。完整音域及连孔和声和单音难度一起列出。</p>
-        <p>各图上排是十二调综合分。孔位图的 48 个格子按绝对音名标注，每格固定一种吹法，计算与周围半音、全音衔接的平均每步代价。同音异位可呈现不同颜色。孔位图统一用每步 1.5 分的绿色至 4.5 分的红色。每张图均可通过浏览器的「图片另存为」保存为 SVG。</p>
+        <p>图上方的五度圈从正上方的 C 大调开始，顺时针显示十二调综合分，圆心是十二调均分。孔位图的 48 个格子按绝对音名标注，每格固定一种吹法，计算与周围半音、全音衔接的平均每步代价。同音异位可呈现不同颜色。孔位图统一用每步 1.5 分的绿色至 4.5 分的红色。每张图均可通过浏览器的「图片另存为」保存为 SVG。</p>
       </section>
 
       <section id="comparison" aria-labelledby="tuning-comparison-heading">
