@@ -93,12 +93,10 @@ export function HarmonicaTuningsPage() {
 
       <h2 id="new-tunings">第二章　我的调音方案</h2>
       <section id="max">
-        <h3>MAX：站在巨人的肩膀上，互换 C6 每组第二孔的吹吸，告别“五调不适”</h3>
-        <p>只要在 C6 的四孔排列上再改一处，就能彻底解决“五调不适”。<strong>把每组第二孔从吹 E、吸 F 改为吹 F、吸 E</strong>，按键音也随之对调，其余三孔保持不变。</p>
-        <div className="tuning-formula">音名　D → E → F♯ → G → A<br />C6　 吸 → 吹 → 吸 → 吹 → 吹<br />MAX　吸 → 吸 → 吹 → 吹 → 吹</div>
-        <p>同样五个音，MAX 可以先连吸两个音，再连吹三个音，换向次数从三次减到一次。</p>
-        <Tradeoffs advantage="保留 C4–D7 的完整音域，G 变得好吹，D、A、E、B 都进入能吹档。"
-          drawback="和声能力大幅下降，原来的连孔指法无法再奏出 C 大三和弦、D 小三和弦和 C6 和弦。" />
+        <h3>MAX：在 C6 基础上互换每组第二孔的吹吸，彻底解决“五调不适”</h3>
+        <p>把第 2、6、10 孔从吹 E、吸 F 改为吹 F、吸 E，按键音也随之对调，其余孔保持不变。</p>
+        <Tradeoffs advantage="五个难调全部退出难吹档，同时保留标准琴 C4–D7 的完整音域，沿用四孔循环和按键升半音的基本规律。"
+          drawback="和声能力大幅下降，改造成本和适应新指法的难度都明显高于 C6。" />
         <KeyRatings result={max} />
         <TuningDiagram result={max} />
       </section>
