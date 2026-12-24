@@ -28,7 +28,7 @@ function expandTable(table: HTMLTableElement) {
 
 function prepareBody(article: HTMLElement, diagrams: Promise<string[]>) {
   const body = article.cloneNode(true) as HTMLElement
-  for (const control of body.querySelectorAll('h1, .tuning-download')) control.remove()
+  body.querySelector('h1')?.remove()
   for (const table of body.querySelectorAll('table')) expandTable(table)
   for (const list of body.querySelectorAll('dl')) {
     list.replaceWith(...Array.from(list.querySelectorAll('dt'), term =>
@@ -79,10 +79,9 @@ async function scoreImages(article: HTMLElement) {
       const img = new Image()
       img.src = diagram.src
       await img.decode()
-      // Keep clipboard images at article size even after a high-resolution download.
-      canvas.width = Number(diagram.getAttribute('width')) || img.naturalWidth
-      canvas.height = Number(diagram.getAttribute('height')) || img.naturalHeight
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      ctx.drawImage(img, 0, 0)
       images.push(canvas.toDataURL('image/png'))
     } catch {
       // Preserve the original figure number when a single diagram fails.

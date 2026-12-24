@@ -101,7 +101,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
         '5／2／5', '6／1／5', '4／4／4', '9／3／0', '8／4／0', '12／0／0',
       ])
       await expect(page.locator('#periodic .tuning-ratings dd').first()).toHaveText('全部十二个大调')
-      await expect(page.locator('.tuning-diagram button')).toHaveCount(6)
+      await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)
       for (const diagram of await diagrams.all()) {
         const url = await diagram.evaluate((image: HTMLImageElement) => image.src)
         expect(url).toMatch(/\/assets\/tuning-[\w-]+\.svg$/)
@@ -185,6 +185,16 @@ async function checkPendingPage(page: Page, destination: {
 
 test('Zhihu copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
   await page.goto('/tunes')
+  const gallery = page.getByRole('complementary', { name: '高清评分图' })
+  const pngs = gallery.locator('img')
+  await expect(pngs).toHaveCount(6)
+  for (const img of await pngs.all()) {
+    await expect(img).toBeVisible()
+    await expect(img).toHaveAttribute('src', /\.png$/)
+    await expect(img).toHaveJSProperty('naturalWidth', 2472)
+    await expect(img).toHaveJSProperty('naturalHeight', 2352)
+  }
+  await expect(pngs.last()).toHaveAttribute('alt', 'Cm7调音高清评分图')
   const toolbar = page.locator('.tuning-copy')
   await expect(toolbar.locator('button, input')).toHaveCount(1)
   const button = toolbar.getByRole('button', { name: '一键复制为知乎内容' })
@@ -212,15 +222,6 @@ test('Zhihu copy embeds six score images with captions and preserves table value
       },
     } })
   })
-  const cm7 = page.locator('#periodic img')
-  await cm7.scrollIntoViewIfNeeded()
-  await expect(cm7).toHaveJSProperty('naturalWidth', 618)
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: '下载Cm7调音高清 PNG' }).tap()
-  expect((await download).suggestedFilename()).toBe('图6-Cm7调音.png')
-  await expect(cm7).toHaveAttribute('src', /^data:image\/png;base64,/)
-  await expect(cm7).toHaveJSProperty('naturalWidth', 2472)
-  await expect(cm7).toHaveJSProperty('naturalHeight', 2352)
   await button.tap()
   await expect(toolbar.getByRole('status')).toContainText('已复制正文')
   const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
@@ -235,7 +236,7 @@ test('Zhihu copy embeds six score images with captions and preserves table value
   await expect(toolbar.locator('img, [download]')).toHaveCount(0)
   expect(mobile.text).toContain('图 6　Cm7调音')
   expect(mobile.text).toContain('C6S')
-  expect(mobile.text).not.toContain('高清 PNG')
+  expect(mobile.text).not.toContain('长按下方图片')
   await expect(toolbar.locator('select')).toHaveCount(0)
   for (const rows of tables) {
     for (const cells of rows.slice(1)) {
