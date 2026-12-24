@@ -185,8 +185,10 @@ describe('harmonica tuning benchmark', () => {
   })
 
   it.each([
+    ['standard', 8, 6],
     ['c6', 10, 6],
     ['max', 4, 0],
+    ['periodic', 0, 0],
   ] as const)('counts adjacent slide-out thirds for %s across both breaths', (tuning, minor, major) => {
     const intervals = harmonicaChordWindows(harmonicaLayout(tuning))
       .filter(window => !window.pressed && window.pitches.length === 2)
