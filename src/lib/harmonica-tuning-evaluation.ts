@@ -44,8 +44,8 @@ export function measureHarmonicaPhrase(choices: readonly (readonly HarmonicaActi
 }
 
 /** Ascending five-note windows represent both directions under the symmetric cost model. */
-export function harmonicaBenchmarkPhrases(key: number): Record<HarmonicaPatternFamily, number[][]> {
-  const [low, high] = HARMONICA_BENCHMARK_RANGE
+export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, number] = HARMONICA_BENCHMARK_RANGE): Record<HarmonicaPatternFamily, number[][]> {
+  const [low, high] = range
   const scale = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(pitch => isScaleTone(pitch, key))
   return {
     chromatic: scale.filter(pitch => pitch >= low + 2 && pitch <= high - 2)
@@ -72,7 +72,19 @@ function summarizeFamily(phrases: readonly number[][], choices: ReadonlyMap<numb
   }
 }
 
-const BENCHMARK = Array.from({ length: 12 }, (_, key) => harmonicaBenchmarkPhrases(key))
+function buildBenchmark(range: readonly [number, number]) {
+  return Array.from({ length: 12 }, (_, key) => harmonicaBenchmarkPhrases(key, range))
+}
+
+const BENCHMARK = buildBenchmark(HARMONICA_BENCHMARK_RANGE)
+const FULL_BENCHMARK = buildBenchmark([60, 98])
+
+export function evaluateC6Swaps(holes: readonly number[], fullRange = false) {
+  const layout = harmonicaLayout('c6').map((action): HarmonicaAction => holes.includes(action.hole)
+    ? { ...action, breath: action.breath === 'blow' ? 'draw' : 'blow' }
+    : action)
+  return evaluateHarmonicaLayout(layout, fullRange)
+}
 
 function actionsByPitch(layout: readonly HarmonicaAction[]) {
   const choices = new Map<number, HarmonicaAction[]>()
@@ -114,10 +126,11 @@ export function harmonicaChordWindows(layout: readonly HarmonicaAction[]) {
   return windows
 }
 
-export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[]) {
+export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], fullRange = false) {
+  const phrases = fullRange ? FULL_BENCHMARK : BENCHMARK
   const choices = actionsByPitch(layout)
   const available = [...choices.keys()]
-  const keys = BENCHMARK.map((benchmark, key) => {
+  const keys = phrases.map((benchmark, key) => {
     const families = HARMONICA_PATTERN_FAMILIES.map(family => ({ family, weight: weights[family], ...summarizeFamily(benchmark[family], choices) }))
     return {
       key, families,

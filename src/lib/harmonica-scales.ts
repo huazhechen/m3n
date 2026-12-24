@@ -7,13 +7,13 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURALS = [0, 2, 4, 5, 7, 9, 11]
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
-export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max'
+export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'folded'
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
-  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'Max',
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'MAX', folded: '折返',
 }
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
-export const MAX_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 9, 11], draw: [2, 5, 7, 9] }
+export const MAX_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 5, 7, 9], draw: [2, 4, 9, 11] }
 type TuningInput = HarmonicaTuning | boolean
 function tuningMode(tuning: TuningInput = 'standard'): HarmonicaTuning { return tuning === true ? 'c6' : tuning === false ? 'standard' : tuning }
 
@@ -39,6 +39,14 @@ export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaActi
   if (mode === 'c6') return harmonicaFourHoleLayout([C6_BLOCK, C6_BLOCK, C6_BLOCK])
   if (mode === 'max') return harmonicaFourHoleLayout([MAX_BLOCK, MAX_BLOCK, MAX_BLOCK])
   return Array.from({ length: 12 }, (_, index) => {
+    if (mode === 'folded') {
+      // Ascend on the blow row, return on the draw row. Hole 12 has a separate open blow.
+      return (['blow', 'draw'] as const).flatMap(breath => [false, true].map(pressed => ({
+        hole: index + 1, breath, pressed,
+        midi: breath === 'draw' ? 98 - 2 * index - Number(pressed)
+          : index === 11 && !pressed ? 85 : 60 + 2 * index + Number(pressed),
+      })))
+    }
     if (mode === 'full-blow-draw') {
       const offsets = {
         'blow-pressed': [5, 8, 11, 1, 3],
@@ -72,7 +80,6 @@ export function actionLabel(action: HarmonicaAction): string {
 
 /** Scientific pitch notation: C4 is middle C, each C starts a new octave. */
 export function pitchLabel(midi: number): string {
-  if (midi === 97) return 'C♯7'
   return `${HARMONICA_KEYS[midi % 12]}${Math.floor(midi / 12) - 1}`
 }
 

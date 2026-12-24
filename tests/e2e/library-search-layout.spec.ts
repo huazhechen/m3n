@@ -72,7 +72,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     await expect(page.locator('.tools-page')).toBeVisible()
     if (path === '/tunes') {
       const diagrams = page.locator('.tuning-diagram img')
-      await expect(diagrams).toHaveCount(5)
+      await expect(diagrams).toHaveCount(6)
       await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)
       for (const diagram of await diagrams.all()) {
         const url = await diagram.evaluate((image: HTMLImageElement) => image.src)

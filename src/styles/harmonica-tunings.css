@@ -14,11 +14,9 @@
 .tunings-article h1,
 .tunings-article h2,
 .tunings-article h3 { color: #163f45; line-height: 1.3; }
-.tunings-article h1 { font-size: clamp(30px, 5vw, 48px); margin: 0; }
 .tunings-article h2 { margin: 0 0 .6rem; font-size: clamp(22px, 3vw, 30px); }
 .tunings-article h3 { margin: 1.25rem 0 .25rem; font-size: 1.15rem; }
 .tunings-article p { margin: .55rem 0; }
-.tunings-intro > p { max-width: 42em; font-size: 1.12rem; }
 .tunings-article section { border-top: 1px solid var(--tuning-rule); padding-top: 1.25rem; margin-top: 1.55rem; scroll-margin-top: 1rem; }
 .tuning-formula { margin: .8rem 0; padding: .65rem 1rem; background: #eef5f0; border-inline-start: 3px solid #639281; font-weight: 650; }
 .tuning-table-scroll { margin: .9rem 0; overflow: auto; }
@@ -34,4 +32,17 @@
 @media (max-width: 420px) {
   .tunings-article th,
   .tunings-article td { padding-inline: .475rem; }
+}
+
+.tuning-diagram figcaption { text-align: center; font-size: .9rem; color: #45564e; margin-top: .5rem; }
+.tunings-intro h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.45rem); text-wrap: balance; }
+.tunings-intro > p { max-width: none; font-size: 1rem; margin-top: 1rem; }
+.tunings-article p { line-height: 1.9; }
+.tunings-article sub { font-size: .74em; }
+@media print {
+  .tunings-article { border: 0; width: 100%; padding: 0; color: black; }
+  .tunings-article h2, .tunings-article h3 { break-after: avoid; }
+  .tuning-diagram, .tuning-table-scroll, .tuning-formula { break-inside: avoid; }
+  .tuning-diagram { width: 66%; }
+  .tunings-article table { font-size: 9pt; white-space: normal; }
 }

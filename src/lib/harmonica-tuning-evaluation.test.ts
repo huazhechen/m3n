@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { harmonicaLayout, type HarmonicaAction } from './harmonica-scales'
-import { evaluateHarmonicaTuning, harmonicaBenchmarkPhrases, harmonicaPositionContinuity, HARMONICA_BENCHMARK_RANGE, HARMONICA_PATTERN_FAMILIES, measureHarmonicaPhrase } from './harmonica-tuning-evaluation'
+import { harmonicaLayout, pitchLabel, type HarmonicaAction } from './harmonica-scales'
+import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, harmonicaBenchmarkPhrases, harmonicaPositionContinuity, HARMONICA_BENCHMARK_RANGE, HARMONICA_PATTERN_FAMILIES, measureHarmonicaPhrase } from './harmonica-tuning-evaluation'
 
 const start: HarmonicaAction = { hole: 2, breath: 'blow', pressed: false, midi: 64 }
 const end: HarmonicaAction = { ...start, midi: 67 }
@@ -32,7 +32,7 @@ describe('harmonica tuning benchmark', () => {
 
   it('gives each tuning the same playable phrases in all three families and twelve keys', () => {
     const [low, high] = HARMONICA_BENCHMARK_RANGE
-    const tunings = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max'] as const
+    const tunings = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'folded'] as const
     const playable = tunings.map(tuning => new Set(harmonicaLayout(tuning).map(action => action.midi)))
     for (let key = 0; key < 12; key++) for (const family of HARMONICA_PATTERN_FAMILIES) {
       const phrases = harmonicaBenchmarkPhrases(key)[family]
@@ -59,10 +59,26 @@ describe('harmonica tuning benchmark', () => {
     }
   })
 
-  it('represents Max as the C6 third- and fourth-hole swaps and measures the chord tradeoff', () => {
+  it('uses consistent absolute names and matches both ranges for the recommended layout', () => {
+    expect([73, 85, 97].map(pitchLabel)).toEqual(['D♭5', 'D♭6', 'D♭7'])
+    for (const full of [false, true]) {
+      const max = evaluateHarmonicaLayout(harmonicaLayout('max'), full)
+      expect(evaluateC6Swaps([2, 6, 10], full).keys).toEqual(max.keys)
+      expect(max.keys.flatMap(key => key.families).reduce((n, f) => n + f.phrases, 0)).toBe(full ? 647 : 479)
+    }
+  })
+
+  it('covers the same 39 consecutive pitches with opposing rows on the folded layout', () => {
+    const layout = harmonicaLayout('folded')
+    expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 39 }, (_, i) => 60 + i)))
+    expect(layout.filter(a => a.breath === 'draw').map(a => a.midi)).toEqual(Array.from({ length: 24 }, (_, i) => 98 - i))
+    expect(layout.filter(a => a.breath === 'blow').map(a => a.midi)).toEqual([...Array.from({ length: 22 }, (_, i) => 60 + i), 85, 83])
+  })
+
+  it('exchanges only the second hole in each C6 octave for MAX', () => {
     const source = harmonicaLayout('c6')
     for (const action of harmonicaLayout('max')) {
-      const swapped = [3, 4, 7, 8, 11].includes(action.hole)
+      const swapped = [2, 6, 10].includes(action.hole)
       const previous = source.find(candidate => candidate.hole === action.hole && candidate.pressed === action.pressed
         && (candidate.breath !== action.breath) === swapped)
       expect(action.midi).toBe(previous?.midi)
@@ -86,7 +102,7 @@ describe('harmonica tuning benchmark', () => {
   })
 
   it('scores each physical fingering independently and uses the same edge contexts in the common range', () => {
-    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw', 'max'] as const) {
+    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'folded'] as const) {
       const colors = harmonicaPositionContinuity(harmonicaLayout(tuning))
       expect(colors).toHaveLength(48)
       expect(colors.every(value => Number.isFinite(value.cost) && value.contexts > 0)).toBe(true)
