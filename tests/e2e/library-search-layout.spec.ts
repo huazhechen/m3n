@@ -81,9 +81,9 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       }
       await expect(page.locator('#diminished .tuning-tradeoffs dd').last()).toContainText('四个调')
       await expect(page.locator('#comparison .tuning-ratings dd').last()).toHaveText('D、E、G、A、B')
-      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('B')
+      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('D、G♭、A、B')
       await expect(page.locator('.tuning-summary tbody td:nth-child(4)')).toHaveText([
-        '7／0／5', '7／0／5', '7／1／4', '12／0／0', '12／0／0', '12／0／0',
+        '5／2／5', '6／1／5', '4／4／4', '9／3／0', '8／4／0', '12／0／0',
       ])
       await expect(page.locator('#periodic .tuning-ratings dd').first()).toHaveText('全部十二个大调')
       await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)

@@ -8,8 +8,8 @@ const end: HarmonicaAction = { ...start, midi: 67 }
 const middle: HarmonicaAction = { ...start, hole: 1, midi: 65 }
 
 describe('harmonica tuning benchmark', () => {
-  it('classifies raw scores before rounding at 60 and 72', () => {
-    expect([0, 59.99, 60, 71.99, 72, 104].map(harmonicaDifficultyBand)).toEqual([0, 0, 1, 1, 2, 2])
+  it('classifies raw scores before rounding at 48 and 72', () => {
+    expect([0, 47.99, 48, 71.99, 72, 104].map(harmonicaDifficultyBand)).toEqual([0, 0, 1, 1, 2, 2])
   })
 
   it('credits distinct playable near-optimal backups with diminishing returns', () => {
