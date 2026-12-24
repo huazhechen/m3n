@@ -182,3 +182,73 @@ async function checkPendingPage(page: Page, destination: {
   expect(await brand.locator('img').boundingBox()).toEqual(loadingLogo)
   await page.unroute(pattern)
 }
+
+test('Zhihu copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
+  await page.goto('/tunes')
+  const toolbar = page.locator('.tuning-copy')
+  await expect(toolbar.locator('button, input')).toHaveCount(1)
+  const button = toolbar.getByRole('button', { name: '一键复制为知乎内容' })
+  await expect(button).toBeVisible()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async writeText(text: string) {
+        document.body.dataset.plain = text
+      },
+      async write([item]: ClipboardItem[]) {
+        const html = await (await item.getType('text/html')).text()
+        const text = await (await item.getType('text/plain')).text()
+        const body = new DOMParser().parseFromString(html, 'text/html')
+        document.body.dataset.copied = JSON.stringify({
+          allTables: body.querySelectorAll('table').length,
+          paragraphs: [...body.querySelectorAll('p')].map(p => p.textContent),
+          images: body.querySelectorAll('img').length,
+          captions: [...body.querySelectorAll('p > img[src^="data:image/png;base64,"]')]
+            .map(img => img.parentElement?.nextElementSibling?.textContent),
+          headings: body.querySelectorAll('h2, h3').length,
+          labels: [...body.querySelectorAll('p > strong')].map(el => el.textContent),
+          controls: body.querySelectorAll('h1, button, nav').length,
+          text,
+        })
+      },
+    } })
+  })
+  await button.tap()
+  await expect(toolbar.getByRole('status')).toContainText('已复制正文')
+  const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
+  expect(mobile).toMatchObject({ images: 6, allTables: 0, controls: 0 })
+  expect(mobile.captions).toEqual(await page.locator('article figcaption').allTextContents())
+  expect(mobile.headings).toBe(await page.locator('article h2, article h3').count())
+  expect(mobile.labels).toEqual(expect.arrayContaining(['【优势】', '【劣势】']))
+  expect(mobile.text).toMatch(/^我设计了一套旋律难度评分方法/)
+  expect(mobile.text).toContain('参考资料')
+  const tables = await page.locator('#model table').evaluateAll(items =>
+    items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))
+  await expect(toolbar.locator('img, [download]')).toHaveCount(0)
+  expect(mobile.text).toContain('图 6　Cm7调音')
+  expect(mobile.text).toContain('C6S')
+  await expect(toolbar.locator('select')).toHaveCount(0)
+  for (const rows of tables) {
+    for (const cells of rows.slice(1)) {
+      const line = mobile.paragraphs.find((p: string) =>
+        p.startsWith(`【${cells[0]}】`) && cells.every(c => p.includes(c)))
+      expect(line).toBeTruthy()
+      expect(mobile.text).toContain(line)
+    }
+  }
+  expect(mobile.text).toMatch(/【单向二度】原始分 [\d.]+，换算分 [\d.]+，权重 4。/)
+  expect(mobile.text).toContain('【优势】')
+  await expect(page.locator('#model table')).toHaveCount(5)
+  await page.evaluate(() => {
+    document.execCommand = () => false
+    navigator.clipboard.write = async () => { throw new DOMException('Denied', 'NotAllowedError') }
+  })
+  await button.tap()
+  await expect(toolbar.getByRole('status')).toContainText('仅复制了纯文本')
+  expect(await page.evaluate(() => document.body.dataset.plain)).toBe(mobile.text)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    document.execCommand = () => false
+  })
+  await button.tap()
+  await expect(page.getByRole('textbox', { name: '文章正文' })).toHaveValue(mobile.text)
+})
