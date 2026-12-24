@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { harmonicaDifficultyBand } from './harmonica-diagram'
+import { harmonicaDifficultyBand, harmonicaSectorColor } from './harmonica-diagram'
 import { harmonicaLayout, pitchLabel, type HarmonicaAction } from './harmonica-scales'
 import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, harmonicaBenchmarkPhrases, harmonicaPositionContinuity, HARMONICA_PATTERN_FAMILIES, measureHarmonicaPhrase, phraseImportance } from './harmonica-tuning-evaluation'
 
@@ -10,6 +10,15 @@ const middle: HarmonicaAction = { ...start, hole: 1, midi: 65 }
 describe('harmonica tuning benchmark', () => {
   it('classifies raw scores before rounding at 48 and 72', () => {
     expect([0, 47.99, 48, 71.99, 72, 104].map(harmonicaDifficultyBand)).toEqual([0, 0, 1, 1, 2, 2])
+  })
+
+  it('shades from dark green through yellow to dark red without jumps at the band edges', () => {
+    const rgb = (score: number) => [1, 3, 5].map(i => parseInt(harmonicaSectorColor(score).slice(i, i + 2), 16))
+    for (const edge of [48, 72]) expect(rgb(edge - .001)).toEqual(rgb(edge + .001))
+    expect(rgb(5)[0]!).toBeLessThan(rgb(40)[0]!)
+    expect(rgb(60)[2]!).toBeLessThan(rgb(60)[1]!)
+    expect(rgb(120)[1]!).toBeLessThan(rgb(80)[1]!)
+    expect(harmonicaSectorColor(150)).toBe(harmonicaSectorColor(128))
   })
 
   it('credits distinct playable near-optimal backups with diminishing returns', () => {

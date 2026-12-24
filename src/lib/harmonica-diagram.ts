@@ -18,6 +18,27 @@ export function harmonicaDifficultyBand(score: number) {
   return score < HARMONICA_DIFFICULTY[1].start ? 0 : score < HARMONICA_DIFFICULTY[2].start ? 1 : 2
 }
 
+// Shared score anchors for all charts and their continuous SVG legends.
+export const SECTOR_SCALE = [
+  [0, '#139951'], [36, '#8ade96'], [44, '#b2e888'],
+  [HARMONICA_DIFFICULTY[1].start, '#eee776'], [60, '#ffd34e'], [68, '#ffbc58'],
+  [HARMONICA_DIFFICULTY[2].start, '#ffa07c'], [80, '#fc846e'], [96, '#ef594f'], [128, '#ad1c38'],
+] as const
+
+export function harmonicaSectorColor(score: number) {
+  const upper = SECTOR_SCALE.findIndex(([value]) => value >= score)
+  if (upper < 0) return SECTOR_SCALE[SECTOR_SCALE.length - 1]![1]
+  if (upper === 0) return SECTOR_SCALE[0][1]
+  const [start, a] = SECTOR_SCALE[upper - 1]!
+  const [end, b] = SECTOR_SCALE[upper]!
+  const ratio = (score - start) / (end - start)
+  return '#' + [1, 3, 5].map(i => {
+    const from = parseInt(a.slice(i, i + 2), 16)
+    const to = parseInt(b.slice(i, i + 2), 16)
+    return Math.round(from + (to - from) * ratio).toString(16).padStart(2, '0')
+  }).join('')
+}
+
 export function difficultyColor(score: number, greenScore: number, redScore: number) {
   const progress = Math.min(1, Math.max(0, (score - greenScore) / (redScore - greenScore)))
   const palette = [[137, 215, 158], [249, 222, 128], [241, 142, 132]] as const

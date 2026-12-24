@@ -194,7 +194,7 @@ export function HarmonicaTuningsPage() {
             <td>{family.linearScore.toFixed(2)}</td><td>{family.score.toFixed(2)}</td><td>{Math.round(family.weight * 7)}</td>
           </tr>)}</tbody>
         </table>
-        <p><strong>F 大调综合难度为 {score(fMajor.score)} 分，属于好吹档。</strong>五度圈按未舍入的分数着色，低于 48 分为好吹，48 分至不足 72 分为能吹，72 分及以上为难吹。圆心是十二个大调的等权平均分。</p>
+        <p><strong>F 大调综合难度为 {score(fMajor.score)} 分，属于好吹档。</strong>五度圈按未舍入的分数着色，低于 48 分为好吹，48 分至不足 72 分为能吹，72 分及以上为难吹。五度圈由绿经黄渐变到红，绿色越深越容易，红色越深越难。圆心是十二个大调的等权平均分。</p>
         <p><strong>下方 48 个音位的颜色</strong>表示局部衔接成本。固定中间音的指法，前后各选一个与它相差半音或全音的音，逐组求最省力的指法，再取每步平均成本。越绿越容易衔接，越红越费力。这项指标单独展示，不计入十二调均分。</p>
         <p>以上权重与平方换算属于模型假设，仍需实奏验证。</p>
       </section>
