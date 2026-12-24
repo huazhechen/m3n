@@ -18,7 +18,7 @@ const familyAverage = (result: typeof standard, family: HarmonicaPatternFamily) 
 const tradeoffs: Record<HarmonicaTuning, string> = {
   standard: '沿用熟悉的指法，调间差异大',
   c6: '兼顾旋律与和弦，难调仍费力',
-  diminished: '移调有规律，没有特别好吹的调',
+  diminished: '三种把位覆盖十二调，没有特别好吹的调',
   'full-blow-draw': '级进顺手，音域较窄',
   max: '保留音域，牺牲常用和声',
   periodic: '十二调均衡，改琴和重学成本高',
@@ -88,8 +88,11 @@ export function HarmonicaTuningsPage() {
 
       <section id="diminished">
         <h2>减音阶调音 · {score(diminished.score)} 分</h2>
-        <Tradeoffs advantage="各调难度更均衡。移一个孔就能把整套指法移高小三度。"
+        <Tradeoffs advantage="排列规整，三种基本把位就能吹遍十二个大调，调间难度也更均衡。"
           drawback="没有特别好吹的调。连最省力的 G 大调也要 43.6 分。" />
+        <p>学会 C 大调，把整套指法向右平移一孔，吹吸和按键都不用变，就到了 E♭ 大调。再挪一孔是 G♭，继续挪就是 A。每孔相隔小三度，十二调刚好分成三组。</p>
+        <div className="tuning-formula">第一组　C → E♭ → G♭ → A<br />第二组　D♭ → E → G → B♭<br />第三组　D → F → A♭ → B</div>
+        <p>习惯了这三套指法，移调就省心多了。这份省下来的记忆和练习时间，旋律难度分数里看不出来。</p>
         <p>好吹的调变少了吗？假如把 50 分当作分界，C6 有 6 个调低于这条线，标准和减音阶各有 4 个。把两张五度圈放在一起看，标准的 C、E♭、F、B♭，换成了减音阶的 D♭、E、G、B♭。<strong>四个易调里，只有 B♭ 留了下来。</strong></p>
         <p>对常吹 E 大调的人，这笔交换很划算，难度直接从 104.0 分降到 43.9 分。可要是你偏爱 E♭ 大调，原本 41.4 分的拿手调，现在却要 76.2 分。<strong>十二调更均衡，自己最常吹的调反而可能难了不少。</strong></p>
         <TuningDiagram result={diminished} />
@@ -142,7 +145,7 @@ export function HarmonicaTuningsPage() {
           </table>
         </div>
         <p>真要选琴，我会先翻一遍自己最常吹的曲子。最低和最高的音在哪儿？有没有几处舍不得丢的和弦？然后再回到五度圈，看自己常用的那几个调。</p>
-        <p><strong>常吹和弦，选 C6。专注单音又要完整音域，选 MAX。曲子都在中音区，全吹吸值得一试。</strong>只有当你愿意把改琴和重新练习的时间也算进去，四孔循环的低分才有实际意义。</p>
+        <p><strong>经常移调，试试减音阶。常吹和弦，选 C6。专注单音又要完整音域，选 MAX。曲子都在中音区，全吹吸值得一试。</strong>只有当你愿意把改琴和重新练习的时间也算进去，四孔循环的低分才有实际意义。</p>
       </section>
 
       <section id="model">
