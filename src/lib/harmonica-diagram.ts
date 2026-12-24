@@ -1,18 +1,20 @@
-import { harmonicaScale, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales'
-import { CIRCLE_OF_FIFTHS, keyPitchClass } from './transpose-key'
+import { harmonicaScale, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales.ts'
+import { CIRCLE_OF_FIFTHS, keyPitchClass } from './transpose-key.ts'
 
-export const HARMONICA_TUNINGS = ['standard', 'c6', 'diminished', 'full-blow-draw'] as const
+export const HARMONICA_TUNINGS = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max'] as const
 export const HARMONICA_FIFTHS = [...CIRCLE_OF_FIFTHS.slice(6), ...CIRCLE_OF_FIFTHS.slice(0, 6)].map(([key]) => keyPitchClass(key))
 const HARMONICA_TILE = 44
 export function harmonicaPosition(action: HarmonicaAction) {
   return { x: 26 + (action.hole - 1) * 48, y: action.breath === 'blow' ? (action.pressed ? 16 : 74) : (action.pressed ? 258 : 200) }
 }
 export function harmonicaActionId(action: HarmonicaAction) { return `${action.hole}-${action.breath}-${action.pressed}` }
-export function difficultyColor(score: number) {
-  const greenScore = 24
-  const redScore = 60
+export function difficultyColor(score: number, greenScore = 38, redScore = 60) {
   const progress = Math.min(1, Math.max(0, (score - greenScore) / (redScore - greenScore)))
-  return `oklch(82% 0.18 ${145 - 120 * progress})`
+  const palette = [[137, 215, 158], [249, 222, 128], [241, 142, 132]] as const
+  const segment = progress < .5 ? 0 : 1
+  const ratio = 2 * progress - segment
+  const channels = palette[segment].map((start, channel) => Math.round(start + (palette[segment + 1]![channel]! - start) * ratio))
+  return `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`
 }
 
 /** Compute tile positions, connection lanes and curves. */

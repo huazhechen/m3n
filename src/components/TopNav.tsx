@@ -30,6 +30,7 @@ export function NavActionContent({ action }: { action: keyof typeof navActions }
 function PracticeToolLinks() {
   return <>
     <Link to="/tools/scales"><NavActionContent action="scales" /></Link>
+    <Link to="/tunes"><NavActionContent action="tunings" /></Link>
     <Link to="/tools/metronome"><NavActionContent action="metronome" /></Link>
     <Link to="/tools/sight-reading"><NavActionContent action="sightReading" /></Link>
   </>

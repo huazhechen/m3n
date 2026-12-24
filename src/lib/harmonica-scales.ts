@@ -7,13 +7,38 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURALS = [0, 2, 4, 5, 7, 9, 11]
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
-export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw'
+export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max'
+export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'Max',
+}
+export type HarmonicaOctaveEnd = readonly [blow: number, draw: number]
+export type HarmonicaOctaveEnds = readonly [HarmonicaOctaveEnd, HarmonicaOctaveEnd, HarmonicaOctaveEnd]
+export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
+export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
+export const MAX_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 9, 11], draw: [2, 5, 7, 9] }
 type TuningInput = HarmonicaTuning | boolean
 function tuningMode(tuning: TuningInput = 'standard'): HarmonicaTuning { return tuning === true ? 'c6' : tuning === false ? 'standard' : tuning }
 
-/** 12-hole C solo tuning with optional C6, diminished, or full blow/draw tuning. */
+/** C solo core with a configurable last blow and draw reed in each four-hole block. */
+export function harmonicaSoloLayout(ends: HarmonicaOctaveEnds): HarmonicaAction[] {
+  return harmonicaFourHoleLayout(ends.map(([lastBlow, lastDraw]) => ({ blow: [0, 4, 7, lastBlow], draw: [2, 5, 9, lastDraw] })))
+}
+
+export function harmonicaFourHoleLayout(blocks: readonly HarmonicaFourHoleBlock[]): HarmonicaAction[] {
+  return blocks.flatMap((block, octave) => block.blow.flatMap((_, index) =>
+    (['blow', 'draw'] as const).flatMap(breath => [false, true].map(pressed => ({
+      hole: octave * 4 + index + 1, breath, pressed,
+      midi: 60 + octave * 12 + block[breath][index]! + Number(pressed),
+    }))),
+  ))
+}
+
+/** Physical note positions for each twelve-hole chromatic layout. */
 export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaAction[] {
   const mode = tuningMode(tuning)
+  if (mode === 'standard') return harmonicaSoloLayout([[12, 11], [12, 11], [12, 11]])
+  if (mode === 'c6') return harmonicaFourHoleLayout([C6_BLOCK, C6_BLOCK, C6_BLOCK])
+  if (mode === 'max') return harmonicaFourHoleLayout([MAX_BLOCK, MAX_BLOCK, MAX_BLOCK])
   return Array.from({ length: 12 }, (_, index) => {
     if (mode === 'full-blow-draw') {
       const offsets = {
@@ -37,7 +62,7 @@ export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaActi
     const block = 60 + Math.floor(index / 4) * 12
     return (['blow', 'draw'] as const).flatMap(breath => [false, true].map(pressed => ({
       hole: index + 1, breath, pressed,
-      midi: block + (breath === 'blow' ? (mode === 'diminished' ? [0, 3, 6, 9] : [0, 4, 7, mode === 'c6' ? 9 : 12]) : mode === 'diminished' ? [2, 5, 8, 11] : [2, 5, 9, 11])[index % 4]! + Number(pressed),
+      midi: block + (breath === 'blow' ? [0, 3, 6, 9] : [2, 5, 8, 11])[index % 4]! + Number(pressed),
     })))
   }).flat()
 }
@@ -102,11 +127,18 @@ export function alternationPenalty(run: number): number {
  */
 export function optimizeHarmonicaPhrase(pitches: number[], tuning: TuningInput = 'standard'): { actions: HarmonicaAction[]; total: number } {
   const layout = harmonicaLayout(tuning)
-  type State = { actions: HarmonicaAction[]; total: number; run: number; presses: number }
-  let states: State[] = [{ actions: [], total: 0, run: 0, presses: 0 }]
-  for (const midi of pitches) {
+  return optimizeHarmonicaActions(pitches.map(midi => {
     const choices = layout.filter(action => action.midi === midi)
     if (!choices.length) throw new RangeError(`Pitch outside harmonica range: ${midi}`)
+    return choices
+  }))
+}
+
+export function optimizeHarmonicaActions(choicesByNote: readonly (readonly HarmonicaAction[])[]): { actions: HarmonicaAction[]; total: number } {
+  type State = { actions: HarmonicaAction[]; total: number; run: number; presses: number }
+  let states: State[] = [{ actions: [], total: 0, run: 0, presses: 0 }]
+  for (const choices of choicesByNote) {
+    if (!choices.length) throw new RangeError('No playable action for a note')
     const next = new Map<string, State>()
     for (const state of states) for (const action of choices) {
       const previous = state.actions.at(-1)

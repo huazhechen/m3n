@@ -49,7 +49,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     }
     await header.getByRole('button', { name: '更多', exact: true }).click()
     const dropdown = header.locator('.tools-dropdown')
-    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '节拍器', '视奏练耳', '制谱'])
+    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '调音', '节拍器', '视奏练耳', '制谱'])
     await expect(dropdown.getByRole('link', { name: '音阶', exact: true })).toBeVisible()
     await expect(dropdown.getByRole('link', { name: '节拍器', exact: true })).toBeVisible()
     const bounds = (await dropdown.boundingBox())!
@@ -59,17 +59,35 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     await page.keyboard.press('Escape')
     await expect(dropdown).toHaveCount(0)
   }
-  for (const [label, path] of [['音阶', 'scales'], ['节拍器', 'metronome']]) {
+  for (const [label, path] of [['音阶', '/tools/scales'], ['调音', '/tunes'], ['节拍器', '/tools/metronome']]) {
     await header.getByRole('button', { name: '更多', exact: true }).click()
     const navigate = () => header.getByRole('link', { name: label, exact: true }).click()
-    if (path === 'scales') await checkPendingPage(page,
-      { module: 'HarmonicaScalesPage', path: '/tools/scales', ready: '.tools-page', header: 'tool' }, navigate)
+    if (path === '/tools/scales' || path === '/tunes') await checkPendingPage(page,
+      { module: path === '/tunes' ? 'HarmonicaTuningsPage' : 'HarmonicaScalesPage', path, ready: '.tools-page', header: 'tool' }, navigate)
     else {
       await navigate()
-      await expect(page).toHaveURL(`/tools/${path}`)
+      await expect(page).toHaveURL(path)
       await waitForMount(page, '.tools-page')
     }
     await expect(page.locator('.tools-page')).toBeVisible()
+    if (path === '/tunes') {
+      const diagrams = page.locator('.tuning-diagram img')
+      await expect(diagrams).toHaveCount(5)
+      await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)
+      for (const diagram of await diagrams.all()) {
+        const url = await diagram.evaluate((image: HTMLImageElement) => image.src)
+        expect(url).toMatch(/\/assets\/tuning-[\w-]+\.svg$/)
+        const response = await page.request.get(url)
+        expect(response.ok()).toBe(true)
+        expect(response.headers()['content-type']).toContain('image/svg+xml')
+        const counts = await page.evaluate(source => {
+          const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
+          return [svg.querySelectorAll('[data-key]').length, svg.querySelectorAll('[data-continuity]').length]
+        }, await response.text())
+        expect(counts).toEqual([12, 48])
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
     await page.goBack()
     await expect(header).toBeVisible()
     await expect(header.locator('.tools-dropdown')).toHaveCount(0)

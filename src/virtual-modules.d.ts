@@ -15,3 +15,7 @@ declare module 'virtual:m3n-reader-layouts' {
   const data: string
   export default data
 }
+declare module 'virtual:m3n-harmonica-tuning-svg' {
+  const urls: Record<import('./lib/harmonica-scales').HarmonicaTuning, string>
+  export default urls
+}

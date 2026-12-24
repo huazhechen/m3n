@@ -10,6 +10,7 @@ const reader = loadablePage(() => import('./pages/ScoreReaderPage').then(module 
 const works = loadablePage(() => import('./pages/WorksPage').then(module => module.WorksPage))
 const worksLayout = loadablePage(() => import('./pages/WorksLayout').then(module => module.WorksLayout))
 const scales = loadablePage(() => import('./pages/HarmonicaScalesPage').then(module => module.HarmonicaScalesPage))
+const tunings = loadablePage(() => import('./pages/HarmonicaTuningsPage').then(module => module.HarmonicaTuningsPage))
 const metronome = loadablePage(() => import('./pages/MetronomePage').then(module => module.MetronomePage))
 const sightReading = loadablePage(() => import('./pages/SightReadingPage').then(module => module.SightReadingPage))
 
@@ -18,6 +19,7 @@ export const routes = [
   { path: '/editor/:scoreId?', header: 'editor' as const, element: createElement(editor.Page), preload: editor.preload },
   { path: '/editor/docs', header: 'documentation' as const, element: createElement(documentation.Page), preload: documentation.preload },
   { path: '/tools/scales', header: 'tool' as const, element: createElement(scales.Page), preload: scales.preload },
+  { path: '/tunes', header: 'tool' as const, element: createElement(tunings.Page), preload: tunings.preload },
   { path: '/tools/metronome', header: 'tool' as const, element: createElement(metronome.Page), preload: metronome.preload },
   { path: '/tools/sight-reading/history', header: 'tool' as const, element: createElement(sightReading.Page), preload: sightReading.preload },
   { path: '/tools/sight-reading', header: 'tool' as const, element: createElement(sightReading.Page), preload: sightReading.preload },
