@@ -85,15 +85,15 @@ export function HarmonicaTuningsPage() {
       <section id="diminished">
         <h2>3　减音阶让十二调更均衡，但改善有限</h2>
         <Tradeoffs advantage="指法向右平移一孔就升高小三度，三种把位就能吹遍十二调。各调之间的难度差距也更小。"
-          drawback="从标准调音转过来，得重新熟悉吹吸和按键指法。好吹的调从五个减至四个，仍有四个调难吹。" />
+          drawback="普及度极低，从标准调音转过来得重新熟悉吹吸和按键指法。好吹的调从五个减至四个，仍有四个调难吹。" />
         <KeyRatings result={diminished} />
         <TuningDiagram result={diminished} />
       </section>
 
       <section id="full-blow-draw">
-        <h2>4　全吹吸缩小音域，换来九个好吹的调</h2>
-        <Tradeoffs advantage="同音有更多吹吸选择，连续级进时容易保持气向，十二调都没有落入难吹档。"
-          drawback="音域收窄至 E4–B♭6。每五孔一个八度，十二孔排不满三个八度。" />
+        <h2>4　全吹吸以音域和指法的规整性为代价，解决“五调不适”</h2>
+        <Tradeoffs advantage={`同音有更多吹吸选择，十二调平均难度从标准调音的 ${score(standard.score)} 分降至 ${score(fullBlowDraw.score)} 分。原来的五个难调中，四个变得好吹，B 大调也进入能吹档。`}
+          drawback="普及度极低，音域缩至 E4–B♭6。每个八度由四孔改为五孔，每组第三孔吹气时按键升全音，打破了按键升半音的规律。" />
         <KeyRatings result={fullBlowDraw} />
         <TuningDiagram result={fullBlowDraw} />
       </section>
