@@ -91,7 +91,7 @@ export function HarmonicaTuningsPage() {
         <TuningDiagram result={fullBlowDraw} />
       </section>
 
-      <h2 id="new-tunings">第二章　终极答案？</h2>
+      <h2 id="new-tunings">第二章　我的调音方案</h2>
       <section id="max">
         <h3>MAX：站在巨人的肩膀上，互换 C6 每组第二孔的吹吸，告别“五调不适”</h3>
         <p>只要在 C6 的四孔排列上再改一处，就能彻底解决“五调不适”。<strong>把每组第二孔从吹 E、吸 F 改为吹 F、吸 E</strong>，按键音也随之对调，其余三孔保持不变。</p>
@@ -104,9 +104,9 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="periodic">
-        <h3>ATON：怎样让十二个调都好吹？</h3>
-        <p>MAX 还沿用了 C6 的大部分指法。再往前走一步，保留四孔一个八度、按键升半音的规律，把每孔的吹吸音重新排列，旋律还能吹得多轻松？</p>
-        <p>我用同一套评分方法比较了 496,440 种覆盖 C4–D♭7 的四孔循环排列，均分最低的方案取名 <strong>ATON</strong>，取自 Atonality 的前四个字母。</p>
+        <h3>ATON：四孔循环下的旋律演奏极限，十二调都好吹</h3>
+        <p>如果只保留四孔循环和按键升半音这两条规则，旋律演奏的理论上限在哪里？</p>
+        <p>我用这套评分方法比较了 496,440 种覆盖 C4–D♭7 的四孔排列。十二调平均难度最低的方案仅为 {score(periodic.score)} 分。我取 Atonality 的前四个字母，将它命名为 <strong>ATON</strong>。</p>
         <p><strong>先看第一组四孔。</strong>松开按键，从左往右读，吹、吸两行各有一次跨越六个半音的跳进，其余相邻两孔都相隔一个全音。</p>
         <div className="tuning-formula">吹　C4 → G♭4 → A♭4 → B♭4　（6、2、2 个半音）<br />吸　D4 → E4 → G♭4 → C5　（2、2、6 个半音）</div>
         <p>把两行合起来看，每孔的吹吸音恰好相隔一个全音。第 1、4 孔吸音较高，第 2、3 孔吹音较高。整组向右移四孔，所有音升高一个八度。</p>
