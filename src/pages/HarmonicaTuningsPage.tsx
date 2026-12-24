@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { CopyTuningArticle } from '../components/CopyTuningArticle'
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 import { TopNav } from '../components/TopNav'
 import { HARMONICA_TUNINGS, HARMONICA_DIFFICULTY, harmonicaDifficultyBand } from '../lib/harmonica-diagram'
@@ -50,9 +52,11 @@ function KeyRatings({ result }: { result: typeof standard }) {
 }
 
 export function HarmonicaTuningsPage() {
+  const article = useRef<HTMLElement>(null)
   return <main className="tools-page">
     <TopNav />
-    <article className="tunings-article">
+    <CopyTuningArticle article={article} />
+    <article ref={article} className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
         <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两种新方案：MAX和ATON调音。</p>

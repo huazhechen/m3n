@@ -176,3 +176,37 @@ async function checkPendingPage(page: Page, destination: {
   expect(await brand.locator('img').boundingBox()).toEqual(loadingLogo)
   await page.unroute(pattern)
 }
+
+test('copy tuning body includes diagrams and tables but excludes title and controls', async ({ page }) => {
+  await page.goto('/tunes')
+  const button = page.getByRole('button', { name: '复制正文' })
+  await expect(button).toBeVisible()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async write([item]: ClipboardItem[]) {
+        const html = await (await item.getType('text/html')).text()
+        const text = await (await item.getType('text/plain')).text()
+        const body = new DOMParser().parseFromString(html, 'text/html')
+        document.body.dataset.copied = JSON.stringify({
+          images: body.querySelectorAll('img[src^="data:image/png"]').length,
+          tables: body.querySelectorAll('table').length,
+          controls: body.querySelectorAll('h1, button, nav').length,
+          text,
+        })
+      },
+    } })
+  })
+  await button.tap()
+  await expect(page.locator('.tuning-copy [role="status"]')).toContainText('已复制正文')
+  const copied = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
+  expect(copied).toMatchObject({ images: 6, tables: 5, controls: 0 })
+  expect(copied.text).toMatch(/^我用一套旋律难度评分方法/)
+  expect(copied.text).toContain('参考资料')
+  expect(copied.text).toContain('音型　原始分　换算分　权重')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    document.execCommand = () => false
+  })
+  await button.tap()
+  await expect(page.getByRole('textbox', { name: '文章正文' })).toHaveValue(copied.text)
+})

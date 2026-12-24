@@ -78,3 +78,28 @@
   .tuning-diagram { width: 66%; }
   .tunings-article table { font-size: 9pt; white-space: normal; }
 }
+
+.tuning-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem .8rem;
+  width: min(960px, calc(100% - 24px));
+  margin: 0 auto .75rem;
+  color: #45564e;
+  font-size: .88rem;
+}
+.tuning-copy button {
+  background: #165653;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.tuning-copy span { flex: 1 1 130px; }
+.tuning-copy textarea { width: 100%; height: 10rem; font-size: 16px; }
+@media print { .tuning-copy { display: none; } }
