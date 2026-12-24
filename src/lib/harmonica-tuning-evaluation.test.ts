@@ -102,10 +102,10 @@ describe('harmonica tuning benchmark', () => {
     const key = evaluateHarmonicaLayout(layout).keys[5]!
     expect(key.families.map(f => f.phrases)).toEqual([19, 189, 634])
     for (const f of key.families) {
-      expect(f.linearScore).toBeCloseTo(7 * f.adjustedAverageCost + 3 * f.adjustedTailCost)
+      expect(f.linearScore).toBeCloseTo(10 * (2 * f.adjustedAverageCost + f.adjustedTailCost) / 3, 9)
       expect(f.score).toBeCloseTo(f.linearScore ** 2 / 90)
     }
-    expect(key.score).toBeCloseTo(34.671127, 4)
+    expect(key.score).toBeCloseTo(36.513074, 4)
   })
 
   it('squares each family before applying the 4:2:1 mix', () => {
@@ -115,8 +115,8 @@ describe('harmonica tuning benchmark', () => {
         const [s, r, m] = key.families.map(f => f.linearScore)
         expect(key.score).toBeCloseTo((4 * s ** 2 + 2 * r ** 2 + m ** 2) / (7 * 90), 9)
       }
-      if (tuning === 'standard') expect(result.worstKey.score).toBeCloseTo(119.947873, 5)
-      else expect(Math.min(...result.keys.map(key => key.score))).toBeCloseTo(5.069536, 5)
+      if (tuning === 'standard') expect(result.worstKey.score).toBeCloseTo(122.264109, 5)
+      else expect(Math.min(...result.keys.map(key => key.score))).toBeCloseTo(5.191493, 5)
     }
   })
 
@@ -145,6 +145,7 @@ describe('harmonica tuning benchmark', () => {
       expect(metric.averageCost).toBeCloseTo(avg(expanded))
       const tail = Math.min(...[...new Set(expanded)].map(c => c + 10 * avg(expanded.map(v => Math.max(0, v - c)))))
       expect(metric.tailCost).toBeCloseTo(tail)
+      expect(metric.burden).toBeCloseTo((2 * avg(expanded) + tail) / 3, 9)
     }
   })
 
@@ -168,7 +169,7 @@ describe('harmonica tuning benchmark', () => {
       expect(layout).toContainEqual({ ...action, pressed: true, midi: action.midi + 1 })
     }
     const assessment = evaluateHarmonicaLayout(layout)
-    expect(assessment.score).toBeCloseTo(13.606118801587, 8)
+    expect(assessment.score).toBeCloseTo(14.119783958133, 8)
     for (const action of layout.filter(a => a.hole <= 8)) {
       expect(layout).toContainEqual({ ...action, hole: action.hole + 4, midi: action.midi + 12 })
     }

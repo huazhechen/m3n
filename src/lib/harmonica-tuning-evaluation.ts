@@ -107,6 +107,10 @@ function upperDecile(items: (Metric & { mass: number })[], field: 'cost' | 'adju
   return total / .1
 }
 
+function weightedBurden(average: number, hardestTenth: number) {
+  return (2 * average + hardestTenth) / 3
+}
+
 function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric) {
   const metrics = phrases.map(sample => ({ ...measure(sample), mass: sample.mass }))
   const average = (field: keyof Metric) => metrics.reduce((sum, item) => sum + item.mass * item[field], 0)
@@ -115,10 +119,10 @@ function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric)
   const flexibility = average('flexibility')
   const tailCost = upperDecile(metrics, 'cost')
   const adjustedTailCost = upperDecile(metrics, 'adjustedCost')
-  const linearScore = SCORE_SCALE * (.7 * adjustedAverageCost + .3 * adjustedTailCost)
+  const linearScore = SCORE_SCALE * weightedBurden(adjustedAverageCost, adjustedTailCost)
   return {
     phrases: metrics.length, averageCost, tailCost, adjustedAverageCost, adjustedTailCost,
-    burden: .7 * averageCost + .3 * tailCost,
+    burden: weightedBurden(averageCost, tailCost),
     flexibility,
     linearScore,
     score: linearScore ** 2 / REFERENCE_SCORE,
