@@ -28,7 +28,7 @@ describe('harmonica tuning benchmark', () => {
     expect(backward).toMatchObject({ total: forward.total, flexibility: forward.flexibility, adjustedCost: forward.adjustedCost })
   })
 
-  it('gives each tuning the same playable phrases in all five families and twelve keys', () => {
+  it('gives each tuning the same playable phrases in all three families and twelve keys', () => {
     const [low, high] = HARMONICA_BENCHMARK_RANGE
     const tunings = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max'] as const
     const playable = tunings.map(tuning => new Set(harmonicaLayout(tuning).map(action => action.midi)))
@@ -44,9 +44,8 @@ describe('harmonica tuning benchmark', () => {
       }
     }
     const sample = harmonicaBenchmarkPhrases(0)
-    expect(sample.thirds).toContainEqual([64, 67, 65, 69, 67])
-    expect(sample.arpeggios).toContainEqual([72, 76, 79, 84])
-    expect(sample.leaps).toContainEqual([64, 65, 77, 79])
+    expect(sample.steps).toContainEqual([64, 65, 67, 69, 71])
+    expect(sample.thirds).toContainEqual([64, 67, 71, 74, 77])
     expect(sample.chromatic).toContainEqual([65, 66, 67, 68, 69])
   })
 
@@ -66,7 +65,11 @@ describe('harmonica tuning benchmark', () => {
       expect(assessment.keys).toHaveLength(12)
       expect(assessment.score).toBeCloseTo(assessment.keys.reduce((sum, key) => sum + key.score, 0) / assessment.keys.length)
       for (const key of assessment.keys) {
-        expect(key.score).toBeCloseTo(key.families.reduce((sum, family) => sum + family.score, 0) / key.families.length)
+        expect(key.families.map(item => item.family)).toEqual(['chromatic', 'steps', 'thirds'])
+        const [half, second, third] = key.families
+        for (const metric of ['score', 'flexibility'] as const) {
+          expect(key[metric]).toBeCloseTo((half[metric] + 8 * second[metric] + third[metric]) / 10)
+        }
         expect(key.families.every(family => family.tailCost >= family.averageCost && family.score <= 10 * family.burden)).toBe(true)
       }
     }

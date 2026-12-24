@@ -1,14 +1,14 @@
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 import { TopNav } from '../components/TopNav'
 import { HARMONICA_TUNINGS } from '../lib/harmonica-diagram'
-import { C6_BLOCK, HARMONICA_KEYS, HARMONICA_TUNING_NAMES, MAX_BLOCK, actionLabel, optimizeHarmonicaPhrase, pitchLabel, type HarmonicaTuning } from '../lib/harmonica-scales'
+import { C6_BLOCK, HARMONICA_KEYS, HARMONICA_TUNING_NAMES, MAX_BLOCK, actionLabel, optimizeHarmonicaPhrase, pitchLabel, scalePitchLabel, type HarmonicaTuning } from '../lib/harmonica-scales'
 import { evaluateHarmonicaTuning, HARMONICA_BENCHMARK_RANGE, HARMONICA_PATTERN_FAMILIES, type HarmonicaPatternFamily } from '../lib/harmonica-tuning-evaluation'
 import '../styles/harmonica-tunings.css'
 
 const results = HARMONICA_TUNINGS.map(evaluateHarmonicaTuning)
 const [standard, c6, diminished, fullBlowDraw, max] = results
 const familyNames: Record<HarmonicaPatternFamily, string> = {
-  steps: '级进', thirds: '交错三度', arpeggios: '琶音', leaps: '四度到八度跳进', chromatic: '半音衔接',
+  chromatic: '半音', steps: '自然音阶二度', thirds: '自然音阶三度',
 }
 const score = (value: number) => value.toFixed(1)
 const flexibility = (value: number) => `${(value * 100).toFixed(1)}%`
@@ -16,7 +16,7 @@ const [low, high] = HARMONICA_BENCHMARK_RANGE.map(pitchLabel)
 const bestKey = (result: typeof standard) => result.keys.reduce((best, key) => key.score < best.score ? key : best)
 const familyAverage = (result: typeof standard, family: HarmonicaPatternFamily) =>
   result.keys.reduce((sum, key) => sum + key.families.find(item => item.family === family)!.score, 0) / result.keys.length
-const comparisonPhrase = [64, 67, 70, 76]
+const comparisonPhrase = [64, 66, 67, 69, 71]
 
 function TuningDiagram({ result }: { result: typeof standard }) {
   const name = HARMONICA_TUNING_NAMES[result.tuning]
@@ -56,15 +56,15 @@ export function HarmonicaTuningsPage() {
     <article className="tunings-article">
       <header className="tunings-intro">
         <h1>半音阶口琴调音</h1>
-        <p>一把琴的孔位和吹吸分配，怎样影响级进、大跳和临场换指法？用同一组音型比较标准、C6、减音阶、全吹吸和 Max。</p>
+        <p>一把琴的孔位和吹吸分配，怎样影响级进、三度和临场换指法？用同一组音型比较标准、C6、减音阶、全吹吸和 Max。</p>
       </header>
 
       <section id="model" aria-labelledby="tuning-model-heading">
-        <h2 id="tuning-model-heading">如何衡量演奏性能</h2>
+        <h2 id="tuning-model-heading">如何衡量近距离音程的演奏难度</h2>
         <p>同一音高可以对应多个孔位、吹吸方向和按键状态。模型在给定音型里搜索整段最省力的指法，计算移孔、换向和按键的代价，再看中间音是否还有能同时接住前后音的备选走法。</p>
         <div className="tuning-formula">单步代价 = 2 × 孔距² + 2 × 吹吸切换 + 1 × 按键切换</div>
         <p>同孔或相邻孔连续换向才累计交替代价，逐次加 0.5、1、1.5 分并封顶。相邻孔换向最多 6.5 分，跨过一个孔至少 8 分。备选路线按整句代价比较，相差两分以内才有余量收益，更多可用孔位或气向会继续增加收益。</p>
-        <p>各调音演奏相同的绝对音高。测试在共同音域 {low}–{high} 内覆盖十二个大调，级进、交错三度、琶音、四度到八度跳进、半音衔接各占五分之一。每类难度按全部音型的平均负担占 70%、最难一成的平均负担占 30% 汇总。完整音域及连孔和声和单音难度一起列出。</p>
+        <p>各调音演奏相同的绝对音高。测试在共同音域 {low}–{high} 内覆盖十二个大调，每句五音，连续半音占 10%，自然大调中相邻音级的二度占 80%，隔一个音级的三度占 10%。每类难度按全部音型的平均负担占 70%、最难一成的平均负担占 30% 汇总。这个权重强调顺阶演奏，仍需通过实奏校准。</p>
         <p>图上方的五度圈从正上方的 C 大调开始，顺时针显示十二调综合分，圆心是十二调均分。孔位图的 48 个格子按绝对音名标注，每格固定一种吹法，计算与周围半音、全音衔接的平均每步代价。同音异位可呈现不同颜色。孔位图统一用每步 1.5 分的绿色至 4.5 分的红色。每张图均可通过浏览器的「图片另存为」保存为 SVG。</p>
       </section>
 
@@ -87,24 +87,24 @@ export function HarmonicaTuningsPage() {
         <p>标准独奏有四孔重复的音列，原位的吹 C 大三和弦和吸 D 小三和弦在三个八度都可用。同一个 C5 在 B4–C5–D5 中可用 4 孔按键吸，在 E5–C5–G5 中则可用 5 孔松键吹。前者保持吸气，后者保持吹气。基准最难的 {HARMONICA_KEYS[standard.worstKey.key]} 大调为 {score(standard.worstKey.score)} 分。</p>
         <h3>减音阶把难度摊得更均匀</h3>
         <TuningDiagram result={diminished} />
-        <p>十二调的最好和最差相差 {score(diminished.worstKey.score - bestKey(diminished).score)} 分。它的最难调明显低于标准，最容易的调也没有拉开很大的优势。适合用「各调相对均衡」概括。</p>
+        <p>最易调和最难调相差 {score(diminished.worstKey.score - bestKey(diminished).score)} 分。D♭、E、G、B♭ 四个大调相对容易，其他八调的分数集中在 35 分附近。</p>
         <h3>全吹吸把音域换成了更多走法</h3>
         <TuningDiagram result={fullBlowDraw} />
-        <p>五孔周期在十二孔上只排得下两组完整周期和两孔。完整半音音域从 C6 的 {c6.range.pitches} 个音缩到 {fullBlowDraw.range.pitches} 个，八度位置也失去统一的四孔平移。级进和半音衔接的分数最低，备选余量最高。琶音和大跳代价更高，得到的是特定音型上的演奏优势。</p>
+        <p>五孔周期在十二孔上只排得下两组完整周期和两孔。完整半音音域从 C6 的 {c6.range.pitches} 个音缩到 {fullBlowDraw.range.pitches} 个，八度位置也失去统一的四孔平移。它的二度最省力，指法余量最高，三度却是五套调音中最费力的。</p>
       </section>
 
       <section id="c6" aria-labelledby="tuning-c6-heading">
         <h2 id="tuning-c6-heading">C6 对照检验</h2>
         <TuningDiagram result={c6} />
-        <p>C6 把每组第 4 孔的吹音从 C／D♭ 改为 A／B♭，低、中、高各增加一组同音走法，并保留连孔的 C 与 Dm 三和弦。标准调音的十二调均分为 {score(standard.score)}，C6 降至 {score(c6.score)}，其中琶音从 {score(familyAverage(standard, 'arpeggios'))} 降至 {score(familyAverage(c6, 'arpeggios'))}。音域上沿由 D♭7 退到 C7。</p>
-        <div className="tuning-table-scroll" role="region" aria-label="C6 琶音指法实例">
+        <p>C6 把每组第 4 孔的吹音从 C／D♭ 改为 A／B♭，低、中、高各增加一组同音走法，并保留连孔的 C 与 Dm 三和弦。标准调音的十二调均分为 {score(standard.score)}，C6 降至 {score(c6.score)}，其中三度从 {score(familyAverage(standard, 'thirds'))} 降至 {score(familyAverage(c6, 'thirds'))}。音域上沿由 D♭7 退到 C7。</p>
+        <div className="tuning-table-scroll" role="region" aria-label="C6 级进指法实例">
           <table>
-            <caption>F 大调中的 E–G–B♭ 减三和弦琶音</caption>
-            <thead><tr><th scope="col">调音</th>{comparisonPhrase.map(pitch => <th key={pitch} scope="col">{pitchLabel(pitch)}</th>)}<th scope="col">整句代价</th></tr></thead>
+            <caption>G 大调连续二度的原始动作代价</caption>
+            <thead><tr><th scope="col">调音</th>{comparisonPhrase.map(pitch => <th key={pitch} scope="col">{scalePitchLabel(pitch, 7)}</th>)}<th scope="col">整句代价</th></tr></thead>
             <tbody><PhraseRoute tuning="standard" /><PhraseRoute tuning="c6" /></tbody>
           </table>
         </div>
-        <p>C6 的 B♭4 可以在 4 孔按键吹。这个位置把通往 6 孔的孔距从 3 缩到 2，同时让整句保持吹气。这个例子检验了模型是否识别出具体的指法收益，演奏者之间的交叉验证仍待实奏试验。</p>
+        <p>C6 的 A4 可用 4 孔松键吹，G4 到 A4 能沿用吹气，打断了连续换向。这个例子检验了模型是否识别出具体的指法收益，演奏者之间的交叉验证仍待实奏试验。</p>
       </section>
 
       <section id="max" aria-labelledby="tuning-max-heading">
@@ -121,7 +121,7 @@ export function HarmonicaTuningsPage() {
             </tr>)}</tbody>
           </table>
         </div>
-        <p>Max 保留 C4–C7 的完整半音音域和四孔重复指法。相对于 C6，十二调均分降至 {score(max.score)}，最难调降至 {score(max.worstKey.score)}。进步集中在级进、半音衔接和大跳，三度和琶音均分上升。</p>
+        <p>Max 保留 C4–C7 的完整半音音域和四孔重复指法。相对于 C6，十二调均分降至 {score(max.score)}，最难调降至 {score(max.worstKey.score)}。半音和二度更省力，三度均分上升。</p>
         <p>连孔和声发生改变。吹 C–E–G 变为 C–E–A，吸 D–F–A 的中间插入了 G，原先的连孔 C 大三和弦、D 小三和弦和 C6 和弦在三个八度都失去。Max 值得作为保留三八度和重复指法的独奏候选来试奏。依赖原有连孔和声时，C6 有明确优势。</p>
       </section>
 

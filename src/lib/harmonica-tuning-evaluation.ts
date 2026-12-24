@@ -1,9 +1,10 @@
 import { harmonicaLayout, isScaleTone, optimizeHarmonicaActions, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales.ts'
 
 export const HARMONICA_BENCHMARK_RANGE = [64, 94] as const
-export const HARMONICA_PATTERN_FAMILIES = ['steps', 'thirds', 'arpeggios', 'leaps', 'chromatic'] as const
+export const HARMONICA_PATTERN_FAMILIES = ['chromatic', 'steps', 'thirds'] as const
 export type HarmonicaPatternFamily = typeof HARMONICA_PATTERN_FAMILIES[number]
 
+const weights = { chromatic: .1, steps: .8, thirds: .1 }
 const BACKUP_TOLERANCE = 2
 const SCORE_SCALE = 10
 
@@ -42,44 +43,16 @@ export function measureHarmonicaPhrase(choices: readonly (readonly HarmonicaActi
   }
 }
 
-const LEAP_PATTERNS = [3, 4, 5, 6, 7].flatMap(jump => [
-  [0, 1, 1 + jump, 2 + jump], [0, 1, 1 + jump, jump],
-  [1, 0, jump, jump + 1], [1, 0, jump, jump - 1],
-])
-
-/** Return one representative of each phrase and its reversal, which have identical costs. */
+/** Ascending five-note windows represent both directions under the symmetric cost model. */
 export function harmonicaBenchmarkPhrases(key: number): Record<HarmonicaPatternFamily, number[][]> {
   const [low, high] = HARMONICA_BENCHMARK_RANGE
   const scale = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(pitch => isScaleTone(pitch, key))
-  const phrases: Record<HarmonicaPatternFamily, number[][]> = { steps: [], thirds: [], arpeggios: [], leaps: [], chromatic: [] }
-  const seen = new Set<string>()
-  const add = (family: HarmonicaPatternFamily, pitches: (number | undefined)[]) => {
-    const playable = pitches.filter((pitch): pitch is number => pitch !== undefined && pitch >= low && pitch <= high)
-    if (playable.length !== pitches.length) return
-    const id = `${family}:${playable.join(',')}`
-    const reverseId = `${family}:${[...playable].reverse().join(',')}`
-    if (seen.has(id) || seen.has(reverseId)) return
-    seen.add(id)
-    phrases[family].push(playable)
+  return {
+    chromatic: scale.filter(pitch => pitch >= low + 2 && pitch <= high - 2)
+      .map(pitch => [-2, -1, 0, 1, 2].map(offset => pitch + offset)),
+    steps: scale.slice(0, -4).map((_, start) => scale.slice(start, start + 5)),
+    thirds: scale.slice(0, -8).map((_, start) => [0, 2, 4, 6, 8].map(offset => scale[start + offset]!)),
   }
-  const patterns = [
-    ['steps', [[0, 1, 2, 3, 4]]],
-    ['thirds', [[0, 2, 1, 3, 2], [0, -2, -1, -3, -2]]],
-    ['arpeggios', [[0, 2, 4, 7], [2, 4, 7, 9], [4, 7, 9, 11], [0, 2, 4, 6]]],
-    ['leaps', LEAP_PATTERNS],
-  ] as const
-  for (const [family, templates] of patterns) {
-    for (let start = 0; start < scale.length; start++) {
-      for (const offsets of templates) add(family, offsets.map(offset => scale[start + offset]))
-    }
-  }
-  for (const [index, pitch] of scale.entries()) {
-    add('chromatic', [pitch - 2, pitch - 1, pitch, pitch + 1, pitch + 2])
-    for (const neighbor of [pitch - 1, pitch + 1]) {
-      if (!isScaleTone(neighbor, key)) add('chromatic', [scale[index - 1], pitch, neighbor, pitch, scale[index + 1]])
-    }
-  }
-  return phrases
 }
 
 function summarizeFamily(phrases: readonly number[][], choices: ReadonlyMap<number, HarmonicaAction[]>) {
@@ -145,8 +118,12 @@ export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[]) {
   const choices = actionsByPitch(layout)
   const available = [...choices.keys()]
   const keys = BENCHMARK.map((benchmark, key) => {
-    const families = HARMONICA_PATTERN_FAMILIES.map(family => ({ family, ...summarizeFamily(benchmark[family], choices) }))
-    return { key, families, score: mean(families.map(family => family.score)), flexibility: mean(families.map(family => family.flexibility)) }
+    const families = HARMONICA_PATTERN_FAMILIES.map(family => ({ family, weight: weights[family], ...summarizeFamily(benchmark[family], choices) }))
+    return {
+      key, families,
+      score: families.reduce((sum, item) => sum + item.weight * item.score, 0),
+      flexibility: families.reduce((sum, item) => sum + item.weight * item.flexibility, 0),
+    }
   })
   const chords = harmonicaChordWindows(layout)
   const referenceChords = [
