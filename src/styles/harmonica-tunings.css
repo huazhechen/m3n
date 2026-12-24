@@ -13,7 +13,6 @@
 }
 .tunings-article h1,
 .tunings-article h2,
-.tunings-article h4,
 .tunings-article h3 { color: #163f45; line-height: 1.3; }
 .tunings-article h2 { margin: 0 0 .6rem; font-size: clamp(22px, 3vw, 30px); }
 .tunings-article h3 { margin: 1.25rem 0 .25rem; font-size: 1.15rem; }
@@ -21,7 +20,6 @@
 .tunings-article section { border-top: 1px solid var(--tuning-rule); padding-top: 1.25rem; margin-top: 1.55rem; scroll-margin-top: 1rem; }
 .tunings-article > h2 { margin-top: 1.3em; }
 .tunings-article > h2 + section { margin-top: 0; }
-.tunings-article section > h4,
 .tunings-article section > h3:first-child { margin: 0 0 .6rem; font-size: clamp(19px, 2.5vw, 24px); }
 .tuning-tradeoffs {
   display: grid;
@@ -80,51 +78,3 @@
   .tuning-diagram { width: 66%; }
   .tunings-article table { font-size: 9pt; white-space: normal; }
 }
-
-.tuning-copy {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .4rem;
-  width: min(960px, calc(100% - 24px));
-  margin: 0 auto .75rem;
-  color: #45564e;
-  font-size: .88rem;
-}
-.tuning-copy button {
-  background: #165653;
-  color: white;
-  font: inherit;
-  font-weight: 600;
-  min-height: 44px;
-  padding: 0 clamp(.4rem, 2vw, 1rem);
-  border: 0;
-  border-radius: 9px;
-  cursor: pointer;
-}
-.tuning-copy span:empty { display: none; }
-.tuning-copy span { flex: 1 1 12rem; }
-.tuning-copy textarea { width: 100%; height: 10rem; font-size: 16px; -webkit-user-select: text; user-select: text; }
-.tuning-copy-images {
-  flex-basis: 100%;
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: .4rem;
-  text-align: center;
-}
-.tuning-copy-images button { text-align: left; }
-.tuning-copy-images a {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  background: #e7f3ef;
-  color: #165653;
-  border-radius: 9px;
-  text-decoration: none;
-  font-weight: 600;
-}
-.tuning-copy-images a:active { background: #cde7df; }
-@media (min-width: 680px) {
-  .tuning-copy-images { grid-template-columns: repeat(2, 3fr 2fr); }
-}
-@media print { .tuning-copy { display: none; } }

@@ -7,13 +7,13 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURALS = [0, 2, 4, 5, 7, 9, 11]
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
-export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'c7s' | 'periodic'
+export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'periodic'
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
-  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', c7s: 'C7S', periodic: 'ATON',
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'C6S', periodic: 'ATON',
 }
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
-export const C7S_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 5, 7, 10], draw: [2, 4, 9, 11] }
+export const C6S_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 5, 7, 9], draw: [2, 4, 9, 11] }
 type TuningInput = HarmonicaTuning | boolean
 function tuningMode(tuning: TuningInput = 'standard'): HarmonicaTuning { return tuning === true ? 'c6' : tuning === false ? 'standard' : tuning }
 
@@ -51,7 +51,7 @@ export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaActi
   if (mode === 'periodic') return periodicHarmonicaLayout(PERIODIC_OFFSETS)
   if (mode === 'standard') return harmonicaFourHoleLayout([STANDARD_BLOCK, STANDARD_BLOCK, STANDARD_BLOCK])
   if (mode === 'c6') return harmonicaFourHoleLayout([C6_BLOCK, C6_BLOCK, C6_BLOCK])
-  if (mode === 'c7s') return harmonicaFourHoleLayout([C7S_BLOCK, C7S_BLOCK, C7S_BLOCK])
+  if (mode === 'max') return harmonicaFourHoleLayout([C6S_BLOCK, C6S_BLOCK, C6S_BLOCK])
   return Array.from({ length: 12 }, (_, index) => {
     if (mode === 'full-blow-draw') {
       const offsets = {

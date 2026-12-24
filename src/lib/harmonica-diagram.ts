@@ -1,7 +1,7 @@
 import { harmonicaScale, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales.ts'
 import { CIRCLE_OF_FIFTHS, keyPitchClass } from './transpose-key.ts'
 
-export const HARMONICA_TUNINGS = ['standard', 'c6', 'diminished', 'full-blow-draw', 'c7s', 'periodic'] as const
+export const HARMONICA_TUNINGS = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'periodic'] as const
 export const HARMONICA_FIFTHS = [...CIRCLE_OF_FIFTHS.slice(6), ...CIRCLE_OF_FIFTHS.slice(0, 6)].map(([key]) => keyPitchClass(key))
 const HARMONICA_TILE = 44
 export function harmonicaPosition(action: HarmonicaAction) {

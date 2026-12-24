@@ -1,5 +1,3 @@
-import { useRef } from 'react'
-import { CopyTuningArticle } from '../components/CopyTuningArticle'
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 import { TopNav } from '../components/TopNav'
 import { HARMONICA_TUNINGS, HARMONICA_DIFFICULTY, harmonicaDifficultyBand } from '../lib/harmonica-diagram'
@@ -8,7 +6,7 @@ import { evaluateHarmonicaTuning } from '../lib/harmonica-tuning-evaluation'
 import '../styles/harmonica-tunings.css'
 
 const results = HARMONICA_TUNINGS.map(evaluateHarmonicaTuning)
-const [standard, c6, diminished, fullBlowDraw, c7s, periodic] = results
+const [standard, c6, diminished, fullBlowDraw, max, periodic] = results
 const score = (value: number) => value.toFixed(1)
 const familyNames = { steps: '单向二度', turns: '折返二度', mixed: '二度混合三度' }
 const fMajor = standard.keys[5]!
@@ -52,14 +50,12 @@ function KeyRatings({ result }: { result: typeof standard }) {
 }
 
 export function HarmonicaTuningsPage() {
-  const article = useRef<HTMLElement>(null)
   return <main className="tools-page">
     <TopNav />
-    <CopyTuningArticle article={article} />
-    <article ref={article} className="tunings-article">
+    <article className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
-        <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两条改进路线。C7S 保留标准琴的完整音域，ATON 则把十二个大调都带进了好吹档。</p>
+        <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两种新方案：C6S 和 ATON 调音。</p>
       </header>
 
       <h2 id="common-tunings">第一章　常见调音分析</h2>
@@ -96,15 +92,13 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <h2 id="new-tunings">第二章　我的调音方案</h2>
-      <section id="c7s">
-        <h3>C7S：保留完整音域，告别“五调不适”</h3>
-        <p>第一步，互换每组第二孔的吹吸。把标准琴第 2、6、10 孔的吹 E、吸 F 改为吹 F、吸 E，按键音也随之互换。仅这一步，十二调平均难度就从 {score(standard.score)} 降到 40.6 分，五个难调全部退出难吹档。</p>
-        <p>第二步，借鉴 Bebop 调音。把第 4、8 孔重复的吹音 C 降到 B♭，按键后吹 B。这样一来，B♭ 和 B 都可以根据前后音选择吹或吸。十二个调的分数进一步降低，其中 B 大调从 53.2 降至 {score(c7s.keys[11]!.score)} 分。</p>
-        <p>改完后，松开按键，同时吹响第 1–4 孔或第 5–8 孔，得到的 C、F、G、B♭ 恰好组成 <strong>C7sus4 和弦</strong>。我因此将这套调音命名为 <strong>C7S</strong>。</p>
-        <Tradeoffs advantage={`保留标准琴 C4–D7 的完整音域和四孔循环。十二调均分降至 ${score(c7s.score)} 分，十个大调好吹，最难的 A 大调也只有 ${score(c7s.worstKey.score)} 分。`}
-          drawback="原来连吹前三孔的 C 大三和弦、连吸前三孔的 D 小三和弦都失去了。改造和适应新指法的成本也高于 C6。" />
-        <KeyRatings result={c7s} />
-        <TuningDiagram result={c7s} />
+      <section id="max">
+        <h3>C6S：在 C6 基础上互换每组第二孔的吹吸，彻底解决“五调不适”</h3>
+        <p>把第 2、6、10 孔从吹 E、吸 F 改为吹 F、吸 E，按键音也随之对调，其余孔保持不变。</p>
+        <Tradeoffs advantage="五个难调全部退出难吹档，同时保留标准琴 C4–D7 的完整音域，沿用四孔循环和按键升半音的基本规律。"
+          drawback="和声能力大幅下降，改造成本和适应新指法的难度都明显高于 C6。" />
+        <KeyRatings result={max} />
+        <TuningDiagram result={max} />
       </section>
 
       <section id="periodic">
@@ -124,15 +118,15 @@ export function HarmonicaTuningsPage() {
       <section id="summary">
         <h2>第三章　终极答案</h2>
         <p><strong>C6　最佳平衡点</strong><br />兼顾旋律与和声，改动小，熟悉标准调音的琴友也容易适应。</p>
-        <p><strong>C7S　保留完整音域的旋律首选</strong><br />十个大调好吹，D、A 两调能吹，十二调都没有落入难吹档。</p>
+        <p><strong>C6S　解决“五调不适”的首选</strong><br />保留标准琴的完整音域和四孔循环，让五个难调全部退出难吹档。</p>
         <p><strong>ATON　把旋律演奏推向极致</strong><br />在我们评估的四孔循环方案中，ATON 的平均难度最低，十二个调都好吹。</p>
       </section>
 
       <section id="model">
         <h2>附录　旋律难度评分方法</h2>
-        <p data-tieba="只评估十二大调中的单音旋律，分数越低越省力。">这套方法评估的是<strong>在十二个大调中连续演奏单音旋律的难度</strong>。分数越低，说明在同类短句中，演奏者通常能用更少的移孔、换气向和按键动作完成衔接。</p>
+        <p>这套方法评估的是<strong>在十二个大调中连续演奏单音旋律的难度</strong>。分数越低，说明在同类短句中，演奏者通常能用更少的移孔、换气向和按键动作完成衔接。</p>
         <h3>评估范围与权重总览</h3>
-        <p data-tieba="">先计算每句旋律的动作成本，再用同音替代指法的灵活度抵扣部分成本，最后分音型、分调汇总。表中的点数衡量动作负担，权重决定各类样本在汇总时的占比。</p>
+        <p>先计算每句旋律的动作成本，再用同音替代指法的灵活度抵扣部分成本，最后分音型、分调汇总。表中的点数衡量动作负担，权重决定各类样本在汇总时的占比。</p>
         <table className="tuning-method" aria-label="评估维度与权重总览">
           <thead><tr><th scope="col">评估维度</th><th scope="col">计分方式与权重</th></tr></thead>
           <tbody>
@@ -144,11 +138,11 @@ export function HarmonicaTuningsPage() {
             <tr><th scope="row">调性分布</th><td>十二个大调等权，每调占总分的 1/12。</td></tr>
           </tbody>
         </table>
-        <p data-tieba="音域只限定取样范围。和声、普及度、改造与学习成本、速度、气息、乐器响应和个人习惯均不计分。"><strong>未计入评分的因素。</strong>音域决定取样边界，宽窄本身不加减分。和弦与伴奏能力、普及度、改造和学习成本只用于选琴建议。模型也未模拟速度、长句气息分配、乐器响应或个人演奏习惯。</p>
-        <p data-tieba=""><strong>适用范围。</strong>样本限于大调内以二度、三度为主的五音短句。小调、调外音、四度及以上跳进和完整曲目的演奏难度不在本次评估范围内。</p>
+        <p><strong>未计入评分的因素。</strong>音域决定取样边界，宽窄本身不加减分。和弦与伴奏能力、普及度、改造和学习成本只用于选琴建议。模型也未模拟速度、长句气息分配、乐器响应或个人演奏习惯。</p>
+        <p><strong>适用范围。</strong>样本限于大调内以二度、三度为主的五音短句。小调、调外音、四度及以上跳进和完整曲目的演奏难度不在本次评估范围内。</p>
 
         <h3>1　取样范围与音型权重</h3>
-        <p data-tieba="各调音按完整音域取样，每句五音。数字表示大调音级，二度走一级，三度走两级。">在每种调音的完整音域内，逐一生成十二个大调的五音短句。每句包含四次衔接，二度表示移到相邻音级，三度表示跳过一个音级。表中数字代表大调音级。</p>
+        <p>在每种调音的完整音域内，逐一生成十二个大调的五音短句。每句包含四次衔接，二度表示移到相邻音级，三度表示跳过一个音级。表中数字代表大调音级。</p>
         <table className="tuning-method" aria-label="音型与权重">
           <thead><tr><th scope="col">音型</th><th scope="col">取样规则与示例</th><th scope="col">权重</th></tr></thead>
           <tbody>
@@ -157,8 +151,8 @@ export function HarmonicaTuningsPage() {
             <tr><th scope="row">二度混合三度</th><td>三次二度和一次三度，跳进位置与方向不限，如 1–2–3–5–4</td><td>1</td></tr>
           </tbody>
         </table>
-        <p data-tieba="">单向级进最能反映连续吹奏的流畅性，因此权重最高。折返用于考察方向变化，混合音型补充考察小跳。三类音型按 <strong>4∶2∶1</strong> 汇总，样本最多的混合音型只占七分之一。</p>
-        <p data-tieba="同调同音型的正反序只算一次。各组取加权平均，避免音域宽、样本多影响结果。">同一调、同一音型内，正序和逆序的动作代价相同，只计一次。标准调音共 9,978 句，全吹吸共 7,626 句。各组分别计算加权平均，音域较宽的调音不会因样本多而额外加分。</p>
+        <p>单向级进最能反映连续吹奏的流畅性，因此权重最高。折返用于考察方向变化，混合音型补充考察小跳。三类音型按 <strong>4∶2∶1</strong> 汇总，样本最多的混合音型只占七分之一。</p>
+        <p>同一调、同一音型内，正序和逆序的动作代价相同，只计一次。标准调音共 9,978 句，全吹吸共 7,626 句。各组分别计算加权平均，音域较宽的调音不会因样本多而额外加分。</p>
 
         <h3>2　动作成本与指法选择</h3>
         <p>首音不计成本。每次衔接分别计算移孔、吹吸换向和按键操作的成本，三项相加。模型用动态规划比较整句指法，选择四次衔接总成本最低的方案。</p>
@@ -170,12 +164,12 @@ export function HarmonicaTuningsPage() {
             <tr><th scope="row">按键</th><td>按下或松开各计 1 点，保持原状态计 0 点。</td></tr>
           </tbody>
         </table>
-        <p data-tieba="按键不变时，邻孔首次换向需 8 点，连续第三次需 14 点，跨一孔连吹只需 10 点。">按键不变时，从第 2 孔吹到第 3 孔吸，首次换向共需 8 点，略低于直接移到第 4 孔吹的 10 点。如果这是连续第三次换向，相邻孔换向就要 14 点，此时跨孔连吹更省力。</p>
+        <p>按键不变时，从第 2 孔吹到第 3 孔吸，首次换向共需 8 点，略低于直接移到第 4 孔吹的 10 点。如果这是连续第三次换向，相邻孔换向就要 14 点，此时跨孔连吹更省力。</p>
 
         <h3>3　同音替代与灵活度</h3>
-        <p data-tieba="依次固定中间三个音的各个指法，重算整句最低成本。同孔同气向的指法归为一组。">同一个音有多种吹法时，模型根据前后音判断替代指法的价值。依次固定短句中间三个音的每一种指法，重新计算整句最低成本。孔位和气向都相同、仅按键状态不同的指法归为一组。</p>
-        <p data-tieba="除最优指法外，备选按成本升序排列，权重从 0.5 起逐次减半。与最优同成本取全权重，多 1 点折半，多 2 点及以上不计。">每个音除最优指法外，其余指法按整句成本从低到高排列。第一种备选的基础权重为 0.5，第二种为 0.25，此后依次减半。成本相同的备选保留全部权重，多 1 点的权重减半，多 2 点及以上的权重为零。</p>
-        <p data-tieba="例：标准调音 F 大调 3–4–5–7–6，中间的 C5 有三种吹法。"><strong>算例　标准调音，F 大调，3–4–5–7–6。</strong>中间的第 5 级音是 C5，以下三种指法对应不同的整句成本。</p>
+        <p>同一个音有多种吹法时，模型根据前后音判断替代指法的价值。依次固定短句中间三个音的每一种指法，重新计算整句最低成本。孔位和气向都相同、仅按键状态不同的指法归为一组。</p>
+        <p>每个音除最优指法外，其余指法按整句成本从低到高排列。第一种备选的基础权重为 0.5，第二种为 0.25，此后依次减半。成本相同的备选保留全部权重，多 1 点的权重减半，多 2 点及以上的权重为零。</p>
+        <p><strong>算例　标准调音，F 大调，3–4–5–7–6。</strong>中间的第 5 级音是 C5，以下三种指法对应不同的整句成本。</p>
         <table className="tuning-method" aria-label="C5 的替代指法">
           <thead><tr><th scope="col">C5 指法</th><th scope="col">整句成本</th><th scope="col">灵活度贡献</th></tr></thead>
           <tbody>
@@ -184,12 +178,12 @@ export function HarmonicaTuningsPage() {
             <tr><th scope="row">第 4 孔按键吸</th><td>31 点</td><td>多 3 点，计 0</td></tr>
           </tbody>
         </table>
-        <p data-tieba="每音的备选贡献相加，取中间三音的均值，乘 2 抵扣整句成本，最低减至零。例中仅 C5 贡献 0.5，抵扣约 0.33 点，余 27.67 点，四步平均 6.92 点。">先把每个音的备选贡献相加，再取中间三个音的平均值，得到整句灵活度。用灵活度的两倍抵扣整句成本，最低减至零。本例只有 C5 获得 0.5，整句可抵扣约 0.33 点。把剩余的 27.67 点分摊到四次衔接，<strong>平均每步约 6.92 点。</strong></p>
+        <p>先把每个音的备选贡献相加，再取中间三个音的平均值，得到整句灵活度。用灵活度的两倍抵扣整句成本，最低减至零。本例只有 C5 获得 0.5，整句可抵扣约 0.33 点。把剩余的 27.67 点分摊到四次衔接，<strong>平均每步约 6.92 点。</strong></p>
 
         <h3>4　短句权重与音型评分</h3>
-        <p data-tieba="音级权重取五音均值，重复音逐次计算。上例权重为 1.08，只影响统计占比。"><strong>音级权重。</strong>模型适当提高主音、属音和第六级音的比重。1、5、6 级各计 1.2，2、3、4、7 级各计 1。五个音的平均值就是短句权重，重复音逐次计算。上例中 5 和 6 各出现一次，短句权重为 1.08。权重只影响统计占比，指法成本保持不变。</p>
-        <p data-tieba="同调同音型按每步成本降序排列，累计取满总权重的 10% 为难句，末句按需取部分。全部与难句的加权均值按 2∶1 合并。"><strong>难句权重。</strong>在同一大调、同一音型内，按每步成本从高到低排列短句，累计取满总权重的 10%，末句只取所需份额。全部短句的加权平均成本占 2/3，最难这一成的加权平均成本占 1/3。</p>
-        <p data-tieba="结果乘 10 得原始分，再平方除以 90，放大高难度区间的差异。90 分换算后仍为 90，分数可超过 90。"><strong>分数换算。</strong>将上述结果乘 10 得到原始分，再将原始分平方后除以 90。相邻孔移位、首次换向和切换按键合计 9 点，对应原始分 90，换算后仍为 90 分。平方换算放大高难度区间的差异，分数可以超过 90。</p>
+        <p><strong>音级权重。</strong>模型适当提高主音、属音和第六级音的比重。1、5、6 级各计 1.2，2、3、4、7 级各计 1。五个音的平均值就是短句权重，重复音逐次计算。上例中 5 和 6 各出现一次，短句权重为 1.08。权重只影响统计占比，指法成本保持不变。</p>
+        <p><strong>难句权重。</strong>在同一大调、同一音型内，按每步成本从高到低排列短句，累计取满总权重的 10%，末句只取所需份额。全部短句的加权平均成本占 2/3，最难这一成的加权平均成本占 1/3。</p>
+        <p><strong>分数换算。</strong>将上述结果乘 10 得到原始分，再将原始分平方后除以 90。相邻孔移位、首次换向和切换按键合计 9 点，对应原始分 90，换算后仍为 90 分。平方换算放大高难度区间的差异，分数可以超过 90。</p>
 
         <h3>5　调性评分与图表解读</h3>
         <p>三类音型分别完成换算，再按 4∶2∶1 加权平均。以标准调音的 F 大调为例，三项得分如下。</p>
@@ -201,7 +195,7 @@ export function HarmonicaTuningsPage() {
           </tr>)}</tbody>
         </table>
         <p><strong>F 大调综合难度为 {score(fMajor.score)} 分，属于好吹档。</strong>五度圈按未舍入的分数着色，低于 48 分为好吹，48 分至不足 72 分为能吹，72 分及以上为难吹。五度圈由绿经黄渐变到红，绿色越深越容易，红色越深越难。圆心是十二个大调的等权平均分。</p>
-        <p data-tieba="48 个音位单独着色，不计入总分。固定中间指法，前后各取相差半音或全音的音，逐组求最省力指法，再取每步平均成本。越绿越容易，越红越难。"><strong>下方 48 个音位的颜色</strong>表示局部衔接成本。固定中间音的指法，前后各选一个与它相差半音或全音的音，逐组求最省力的指法，再取每步平均成本。越绿越容易衔接，越红越费力。这项指标单独展示，不计入十二调均分。</p>
+        <p><strong>下方 48 个音位的颜色</strong>表示局部衔接成本。固定中间音的指法，前后各选一个与它相差半音或全音的音，逐组求最省力的指法，再取每步平均成本。越绿越容易衔接，越红越费力。这项指标单独展示，不计入十二调均分。</p>
         <p>以上权重与平方换算属于模型假设，仍需实奏验证。</p>
       </section>
 

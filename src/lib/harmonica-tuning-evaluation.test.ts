@@ -47,7 +47,7 @@ describe('harmonica tuning benchmark', () => {
   it.each([
     ['standard', 60, 98, [225, 2241, 7512]],
     ['c6', 60, 98, [225, 2241, 7512]],
-    ['c7s', 60, 98, [225, 2241, 7512]],
+    ['max', 60, 98, [225, 2241, 7512]],
     ['diminished', 60, 96, [211, 2115, 7064]],
     ['periodic', 60, 97, [218, 2178, 7288]],
     ['full-blow-draw', 64, 94, [169, 1737, 5720]],
@@ -159,16 +159,16 @@ describe('harmonica tuning benchmark', () => {
   })
 
   it('shares the extended final hole across all solo variants', () => {
-    for (const tuning of ['standard', 'c6', 'c7s'] as const) {
+    for (const tuning of ['standard', 'c6', 'max'] as const) {
       const layout = harmonicaLayout(tuning)
       expect(layout.filter(action => action.hole === 12).map(action => action.midi)).toEqual([96, 97, 95, 98])
       expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 39 }, (_, i) => 60 + i)))
     }
   })
 
-  it('uses consistent absolute names and reproduces the historical C6 swap score', () => {
+  it('uses consistent absolute names and matches the recommended layout', () => {
     expect([73, 85, 97].map(pitchLabel)).toEqual(['D♭5', 'D♭6', 'D♭7'])
-    expect(evaluateC6Swaps([2, 6, 10]).score).toBeCloseTo(37.04, 2)
+    expect(evaluateC6Swaps([2, 6, 10]).keys).toEqual(evaluateHarmonicaTuning('max').keys)
   })
 
   it('covers C4 through Db7 with a strict four-hole cycle and semitone slides', () => {
@@ -184,36 +184,19 @@ describe('harmonica tuning benchmark', () => {
     }
   })
 
-  it('C7S forms C7sus4 in the first two groups and improves every key over the first step', () => {
-    const layout = harmonicaLayout('c7s')
-    const blow = layout.filter(a => a.breath === 'blow' && !a.pressed)
-    expect(blow.slice(0, 8).map(a => a.midi % 12)).toEqual([0, 5, 7, 10, 0, 5, 7, 10])
-    const standard = harmonicaLayout('standard')
-    for (const action of layout) {
-      const { hole, breath, pressed } = action
-      if ((hole === 4 || hole === 8) && breath === 'blow') {
-        expect(action.midi).toBe(60 + (hole === 8 ? 12 : 0) + 10 + Number(pressed))
-      } else {
-        const swap = hole % 4 === 2
-        expect(standard).toContainEqual({ ...action, breath: swap ? (breath === 'draw' ? 'blow' : 'draw') : breath })
-      }
+  it('exchanges only the second hole in each C6 octave for C6S', () => {
+    const source = harmonicaLayout('c6')
+    for (const action of harmonicaLayout('max')) {
+      const swapped = [2, 6, 10].includes(action.hole)
+      const previous = source.find(candidate => candidate.hole === action.hole && candidate.pressed === action.pressed
+        && (candidate.breath !== action.breath) === swapped)
+      expect(action.midi).toBe(previous?.midi)
     }
-    const firstStep = evaluateHarmonicaLayout(standard.map(action => action.hole % 4 === 2
-      ? { ...action, breath: action.breath === 'blow' ? 'draw' : 'blow' } : action))
-    const result = evaluateHarmonicaTuning('c7s')
-    expect(firstStep.score).toBeCloseTo(40.63, 2)
-    expect(result.keys.every((key, i) => key.score < firstStep.keys[i]!.score)).toBe(true)
-    expect(result.range).toEqual({ low: 60, high: 98, pitches: 39 })
-    expect(result.score).toBeCloseTo(33.75, 2)
-    expect(result.keys.filter(k => k.score < 48)).toHaveLength(10)
-    expect(result.worstKey.score).toBeLessThan(72)
-  })
-
-  it('evaluates chord tradeoffs and family weights for C6 and C7S', () => {
-    const c6 = evaluateHarmonicaTuning('c6'), c7s = evaluateHarmonicaTuning('c7s')
+    const c6 = evaluateHarmonicaTuning('c6'), max = evaluateHarmonicaTuning('max')
+    expect(max.range).toEqual(c6.range)
     expect(c6.referenceChords.map(chord => chord.windows.length)).toEqual([3, 3, 2])
-    expect(c7s.referenceChords.map(chord => chord.windows.length)).toEqual([0, 0, 0])
-    for (const assessment of [c6, c7s]) {
+    expect(max.referenceChords.map(chord => chord.windows.length)).toEqual([0, 0, 0])
+    for (const assessment of [c6, max]) {
       expect(assessment.keys).toHaveLength(12)
       expect(assessment.score).toBeCloseTo(assessment.keys.reduce((sum, key) => sum + key.score, 0) / assessment.keys.length)
       for (const key of assessment.keys) {
@@ -228,7 +211,7 @@ describe('harmonica tuning benchmark', () => {
   })
 
   it('scores each physical fingering independently and uses all playable neighbors up to each layout boundary', () => {
-    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw', 'c7s', 'periodic'] as const) {
+    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'periodic'] as const) {
       const colors = harmonicaPositionContinuity(harmonicaLayout(tuning))
       expect(colors).toHaveLength(48)
       expect(colors.every(value => Number.isFinite(value.cost) && value.contexts > 0)).toBe(true)
