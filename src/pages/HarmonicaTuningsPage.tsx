@@ -17,11 +17,18 @@ const familyAverage = (result: typeof standard, family: HarmonicaPatternFamily) 
   result.keys.reduce((sum, key) => sum + key.families.find(item => item.family === family)!.score, 0) / result.keys.length
 const tradeoffs: Record<HarmonicaTuning, string> = {
   standard: '沿用熟悉的指法，调间差异大',
-  c6: '多两处吹奏选择，保留常用和弦',
-  diminished: '移调有规律，易调优势有限',
+  c6: '兼顾旋律与和弦，难调仍费力',
+  diminished: '移调有规律，没有特别好吹的调',
   'full-blow-draw': '级进顺手，音域较窄',
   max: '保留音域，牺牲常用和声',
   periodic: '十二调均衡，改琴和重学成本高',
+}
+
+function Tradeoffs({ advantage, drawback }: { advantage: string; drawback: string }) {
+  return <dl className="tuning-tradeoffs">
+    <dt>优势</dt><dd>{advantage}</dd>
+    <dt>劣势</dt><dd>{drawback}</dd>
+  </dl>
 }
 
 function TuningDiagram({ result }: { result: typeof standard }) {
@@ -61,6 +68,8 @@ export function HarmonicaTuningsPage() {
 
       <section id="comparison">
         <h2>标准调音 · {score(standard.score)} 分</h2>
+        <Tradeoffs advantage="音域宽，常用和弦顺手，E♭ 和 B♭ 大调尤其好吹。"
+          drawback="很挑调。D、E、A、B 四个大调的难度都超过 103 分。" />
         <p><strong>同一把琴，换个调，像换了一件乐器。</strong>E♭ 大调的平均难度是 {score(standard.keys[3]!.score)} 分。只隔半音的 E 大调，却高达 {score(standard.keys[4]!.score)} 分。</p>
         <p>有趣的是，C 调琴上，C 大调也没排第一。B♭ 大调得 42.6 分，优势尤其体现在来回折返的乐句上。单看折返，B♭ 是 49.4 分，C 是 59.6 分。至于 C 和 F，综合分只差 0.04，几乎打平。</p>
         <p>如果你常吹的曲子恰好落在五度圈的绿色区域，熟悉的指法和现成的和弦就很值得保留。</p>
@@ -69,6 +78,8 @@ export function HarmonicaTuningsPage() {
 
       <section id="c6">
         <h2>C6 调音 · {score(c6.score)} 分</h2>
+        <Tradeoffs advantage="只改两孔就让十二调都更顺，还能直接吹出 C6 和弦。"
+          drawback="难调依然费力，D、E、A、B 四个大调仍在 100 分左右。" />
         <p><strong>一个 A，多一种吹法，就能让一句旋律顺起来。</strong>标准调音上，G4 接 A4 通常要从吹转吸。C6 把第 4、8 孔的吹音改成 A，按键吹出 B♭，原来的吸奏位置也还在。</p>
         <p>拿 G 大调的 E4、F♯4、G4、A4、B4 做例子。吹完第 3 孔的 G4，直接移到第 4 孔继续吹 A4，五个音的动作代价就从 33 降到了 27。把这种选择放进十二调，C6 每个调都比标准调音省力。</p>
         <p>它还有个讨人喜欢的地方。松键吹前三孔，仍是 C 大三和弦。再多含一孔，A 加进来，正好是 C6。旋律和和声都想要，我会先试它。</p>
@@ -77,13 +88,17 @@ export function HarmonicaTuningsPage() {
 
       <section id="diminished">
         <h2>减音阶调音 · {score(diminished.score)} 分</h2>
-        <p><strong>没有哪个调一枝独秀，倒是难调没那么难了。</strong>标准调音上，最易和最难的调相差 62.6 分。换成减音阶，差距缩到 33.3 分，最难调从 104.0 降到 77.0。</p>
-        <p>诀窍就在孔距。向右挪一个孔，音高升小三度。同样的吹吸和按键动作，挪一挪就能用在另一个调上。看看图里的 D♭、E、G、B♭，四个调都落在 43 到 46 分之间。经常需要移调的人，可能比只吹一两个调的人更喜欢这条规律。</p>
+        <Tradeoffs advantage="各调难度更均衡。移一个孔就能把整套指法移高小三度。"
+          drawback="没有特别好吹的调。连最省力的 G 大调也要 43.6 分。" />
+        <p>把标准调音的五度圈和这张放在一起看。最难调从 104.0 分降到了 77.0 分，可最易调也从 41.4 分升到了 43.6 分。换成 C6，最易调还能低到 35.6 分。</p>
+        <p>对常吹 E 大调的人，这笔交换很划算，难度直接从 104.0 分降到 43.9 分。可要是你偏爱 E♭ 大调，原本 41.4 分的拿手调，现在却要 76.2 分。<strong>十二调更均衡，自己最常吹的调反而可能难了不少。</strong></p>
         <TuningDiagram result={diminished} />
       </section>
 
       <section id="full-blow-draw">
         <h2>全吹吸调音 · {score(fullBlowDraw.score)} 分</h2>
+        <Tradeoffs advantage="同音有更多吹吸选择，连续上行、下行和折返都省力。"
+          drawback="音域只有 E4–B♭6，五孔一组也打破了熟悉的四孔规律。" />
         <p><strong>同一个音能吹也能吸，最有用的时刻是你想一口气接着走。</strong>在前面三种调音和全吹吸之间比较，它的三类音型得分都最低。尤其是一路上行或下行，标准调音要 {score(familyAverage(standard, 'steps'))} 分，全吹吸只要 {score(familyAverage(fullBlowDraw, 'steps'))} 分。</p>
         <p>问题是，一把琴只有 48 个音位。给同音多安排几个位置，留给高低两端的位置就少了。全吹吸从 E4 到 B♭6，只有 {fullBlowDraw.range.pitches} 个不同音高，比 C6 少了 {c6.range.pitches - fullBlowDraw.range.pitches} 个。五孔一个八度，十二孔排完两组还剩两孔，也得换掉原来四孔一组的习惯。</p>
         <p>如果你的曲子都在这个音域里，这笔交换很划算。常用低音 C4 的话，光这一个音就足以改变选择。</p>
@@ -92,20 +107,24 @@ export function HarmonicaTuningsPage() {
 
       <section id="max">
         <h2>MAX 调音 · {score(max.score)} 分</h2>
+        <Tradeoffs advantage="改动 C6 三个孔就能明显减少连续换向，完整音域也保住了。"
+          drawback="常用和声能力严重退化，八处熟悉的连孔和弦指法全部失去。" />
         <p><strong>能不能保住 C6 的全部音域，又少换几次气向？</strong>我们试遍了固定末孔后其余 11 孔的 2,048 种吹吸组合。只改三孔时，均分最低的方案刚好很好记。每四孔一组，把第二孔的吹、吸对调，按键音也跟着换。</p>
         <p>试想从 D5 一路上行到 A5，途经 E5、F♯5、G5。孔还是那些孔，按键次数也没变，气息却完全不同。</p>
         <div className="tuning-formula">C6　 吸 → 吹 → 吸 → 吹 → 吹<br />MAX　吸 → 吸 → 吹 → 吹 → 吹</div>
         <p>三次换向变成一次，整句动作代价从 35 降到 14。十二调里，C6 最难的调要 {score(c6.worstKey.score)} 分，MAX 最难的调只要 {score(max.worstKey.score)} 分。</p>
-        <p><strong>但 MAX 的常用和声能力严重退化。</strong>回到开头那三个孔。松键一起吹，C–E–G 变成了 C–F–G。一起吸，D–F–A 变成了 D–E–A。C6 原来有三处能直接吹出 C 大三和弦、三处能吸出 D 小三和弦、两处能吹出 C6 和弦。换成 MAX，这八处连孔指法全没了。</p>
+        <p>回到开头那三个孔。松键一起吹，C–E–G 变成了 C–F–G。一起吸，D–F–A 变成了 D–E–A。C6 原来有三处能直接吹出 C 大三和弦、三处能吸出 D 小三和弦、两处能吹出 C6 和弦。换成 MAX，这八处连孔指法全没了。</p>
         <p>如果你主吹单音旋律，又想保留 C4–D7 的音域，我会推荐 MAX。经常用和弦托住旋律的话，我会留下 C6。</p>
         <TuningDiagram result={max} />
       </section>
 
       <section id="periodic">
         <h2>四孔循环 · {score(periodic.score)} 分</h2>
+        <Tradeoffs advantage="旋律均分最低，十二个大调之间只差 1.7 分。"
+          drawback="改造和学习成本都很高。标准琴要改九个孔，大部分指法要重学。" />
         <p><strong>如果从零设计一把琴，十二个调能不能一样好吹？</strong>看这张五度圈，最容易的调 {score(bestKey(periodic).score)} 分，最难的调 {score(periodic.worstKey.score)} 分。整圈只差 {score(periodic.worstKey.score - bestKey(periodic).score)} 分。</p>
         <p>这是我们在严格四孔循环、按键统一升半音的方案里找到的理论最佳。第一组吹 C4、G♭4、A♭4、B♭4，吸 D4、E4、G♭4、C5。往后每组升一个八度，最高到 D♭7。</p>
-        <p><strong>最贵的两笔账是改琴和重学。</strong>从标准调音改过来，12 个孔里要动 9 个，48 个音位里有 36 个变了。原来第 2 孔吹出的 E，现在要吸。原来第 3 孔一吹就是 G，现在得按键吸才能在这个孔得到 G。练熟的旋律，几乎每一句都得重新找位置。</p>
+        <p>对照一下标准琴，48 个音位里有 36 个变了。原来第 2 孔吹出的 E，现在要吸。原来第 3 孔一吹就是 G，现在得按键吸才能在这个孔得到 G。练熟的旋律，几乎每一句都得重新找位置。</p>
         <p>这套布局更适合愿意从头练一套指法的人。对已经练了很多年的演奏者，省下的动作值不值得这些时间，五度圈回答不了。</p>
         <TuningDiagram result={periodic} />
       </section>

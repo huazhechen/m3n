@@ -18,6 +18,19 @@
 .tunings-article h3 { margin: 1.25rem 0 .25rem; font-size: 1.15rem; }
 .tunings-article p { margin: .55rem 0; }
 .tunings-article section { border-top: 1px solid var(--tuning-rule); padding-top: 1.25rem; margin-top: 1.55rem; scroll-margin-top: 1rem; }
+.tuning-tradeoffs {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .4rem .8rem;
+  margin: .8rem 0 1rem;
+  padding: .75rem 1rem;
+  background: #f5f7f4;
+  border-radius: 8px;
+  break-inside: avoid;
+}
+.tuning-tradeoffs dt { color: var(--tuning-accent); font-weight: 700; }
+.tuning-tradeoffs dt:last-of-type { color: #984321; }
+.tuning-tradeoffs dd { margin: 0; }
 .tuning-formula { margin: .8rem 0; padding: .65rem 1rem; background: #eef5f0; border-inline-start: 3px solid #639281; font-weight: 650; }
 .tuning-table-scroll { margin: .9rem 0; overflow: auto; }
 .tunings-article table { border-collapse: collapse; width: 100%; white-space: nowrap; font-size: .93rem; font-variant-numeric: tabular-nums; }
