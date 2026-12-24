@@ -3,7 +3,7 @@ import { HarmonicaFingeringBoard } from '../src/components/HarmonicaFingeringDia
 import { point, sector } from '../src/lib/circle-of-fifths-geometry.ts'
 import { CIRCLE_OF_FIFTHS, keyPitchClass } from '../src/lib/transpose-key.ts'
 import { difficultyColor, HARMONICA_DIFFICULTY, harmonicaDifficultyBand } from '../src/lib/harmonica-diagram.ts'
-import { HARMONICA_KEYS, HARMONICA_TUNING_NAMES, harmonicaLayout, type HarmonicaTuning } from '../src/lib/harmonica-scales.ts'
+import { HARMONICA_KEYS, HARMONICA_TUNING_NAMES, harmonicaLayout, pitchLabel, type HarmonicaTuning } from '../src/lib/harmonica-scales.ts'
 import { evaluateHarmonicaTuning, harmonicaPositionContinuity } from '../src/lib/harmonica-tuning-evaluation.ts'
 
 export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
@@ -40,6 +40,7 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
       <text x="180" y="157" fontSize="23" fontWeight="700">{name}</text>
       <text x="180" y="198" fontSize="35" fontWeight="700">{result.score.toFixed(1)}</text>
       <text x="180" y="222" fontSize="14">十二大调平均难度</text>
+      <text x="180" y="244" fontSize="13">{pitchLabel(result.range.low)}–{pitchLabel(result.range.high)}</text>
     </g>
     <g transform="translate(0 356)"><HarmonicaFingeringBoard tuning={tuning} positions={positions} /></g>
     <text x="26" y="695" fontSize="13">音位衔接代价（分／步）</text>

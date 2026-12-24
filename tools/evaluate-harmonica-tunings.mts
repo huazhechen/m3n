@@ -1,15 +1,15 @@
 import { HARMONICA_TUNINGS } from '../src/lib/harmonica-diagram.ts'
 import { C6_BLOCK, periodicHarmonicaLayout, harmonicaFourHoleLayout, harmonicaLayout, type HarmonicaAction, type HarmonicaFourHoleBlock } from '../src/lib/harmonica-scales.ts'
-import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, HARMONICA_BENCHMARK_RANGE, HARMONICA_DESIGN_RANGE } from '../src/lib/harmonica-tuning-evaluation.ts'
+import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning } from '../src/lib/harmonica-tuning-evaluation.ts'
 
 function measure(layout: HarmonicaAction[]) {
-  const { score, worstKey } = evaluateHarmonicaLayout(layout, true)
+  const { score, worstKey } = evaluateHarmonicaLayout(layout)
   return { score, worst: worstKey.score }
 }
 
 function coversDesignRange(layout: HarmonicaAction[]) {
   const pitches = new Set(layout.map(action => action.midi))
-  for (let p = HARMONICA_DESIGN_RANGE[0]; p <= HARMONICA_DESIGN_RANGE[1]; p++) {
+  for (let p = 60; p <= 98; p++) {
     if (!pitches.has(p)) return false
   }
   return true
@@ -75,10 +75,10 @@ function searchCycles() {
 }
 
 // One change exchanges blow and draw in both slide states of one hole.
-function searchBreathSwaps(fullRange: boolean) {
+function searchBreathSwaps() {
   const candidates = Array.from({ length: 2 ** 11 }, (_, mask) => {
     const holes = Array.from({ length: 11 }, (_, index) => index + 1).filter(hole => mask & (1 << (hole - 1)))
-    const { score, worstKey } = evaluateC6Swaps(holes, fullRange)
+    const { score, worstKey } = evaluateC6Swaps(holes)
     return { holes, score, worst: worstKey.score }
   })
   const byCount = Array.from({ length: 12 }, (_, count) => {
@@ -93,16 +93,12 @@ function searchBreathSwaps(fullRange: boolean) {
 }
 
 const search = process.argv.includes('--search')
-const designResults = HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
-  .map(tuning => ({ tuning, ...evaluateHarmonicaLayout(harmonicaLayout(tuning), true) }))
+const results = HARMONICA_TUNINGS.map(evaluateHarmonicaTuning)
 console.log(JSON.stringify({
-  designRange: HARMONICA_DESIGN_RANGE,
-  comparisonRange: HARMONICA_BENCHMARK_RANGE,
-  results: HARMONICA_TUNINGS.map(evaluateHarmonicaTuning),
-  fullRange: designResults,
+  results,
   patternSensitivity: [.25, .5, 1].map(lambda => ({
     lambda,
-    fullRangeMeans: designResults.map(({ tuning, keys }) => ({
+    fullRangeMeans: results.map(({ tuning, keys }) => ({
       tuning,
       score: keys.reduce((sum, key) => sum + key.families.reduce((total, f, i) =>
         total + f.score * lambda ** i, 0), 0) / keys.length / (1 + lambda + lambda ** 2),
@@ -110,14 +106,14 @@ console.log(JSON.stringify({
   })),
   degreeSensitivity: [0, 1, 2].map(strength => ({
     strength,
-    fullRangeMeans: HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
-      .map(tuning => ({ tuning, score: evaluateHarmonicaLayout(harmonicaLayout(tuning), true, strength).score })),
-    standardKeys: evaluateHarmonicaLayout(harmonicaLayout(), false, strength).keys.map(key => key.score),
+    fullRangeMeans: HARMONICA_TUNINGS
+      .map(tuning => ({ tuning, score: evaluateHarmonicaLayout(harmonicaLayout(tuning), strength).score })),
+    standardKeys: evaluateHarmonicaLayout(harmonicaLayout(), strength).keys.map(key => key.score),
   })),
-  prototype: [false, true].map(full => evaluateC6Swaps([3, 4, 7, 8, 11], full)),
+  prototype: evaluateC6Swaps([3, 4, 7, 8, 11]),
   ...(process.argv.includes('--cycles') ? { strictCycles: searchCycles() } : {}),
   ...(search ? {
-    breathSwaps: searchBreathSwaps(false), fullRangeSwaps: searchBreathSwaps(true),
+    breathSwaps: searchBreathSwaps(),
     standardEnding: searchPeriodic(),
   } : {}),
 }, null, 2))

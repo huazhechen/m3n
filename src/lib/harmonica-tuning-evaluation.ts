@@ -1,6 +1,5 @@
 import { harmonicaLayout, isScaleTone, optimizeHarmonicaActions, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales.ts'
 
-export const HARMONICA_BENCHMARK_RANGE = [64, 94] as const
 export const HARMONICA_PATTERN_FAMILIES = ['steps', 'turns', 'mixed'] as const
 export type HarmonicaPatternFamily = typeof HARMONICA_PATTERN_FAMILIES[number]
 
@@ -44,7 +43,7 @@ export function measureHarmonicaPhrase(choices: readonly (readonly HarmonicaActi
 }
 
 /** Reverse-equivalent paths have identical optimal cost and backup margins. */
-export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, number] = HARMONICA_BENCHMARK_RANGE): Record<HarmonicaPatternFamily, number[][]> {
+export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, number]): Record<HarmonicaPatternFamily, number[][]> {
   const [low, high] = range
   const scale = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(pitch => isScaleTone(pitch, key))
   const families: Record<HarmonicaPatternFamily, number[][]> = { steps: [], turns: [], mixed: [] }
@@ -122,15 +121,25 @@ function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric)
   }
 }
 
-export const HARMONICA_DESIGN_RANGE = [60, 97] as const
-const BENCHMARK = buildBenchmark(HARMONICA_BENCHMARK_RANGE)
-const FULL_BENCHMARK = buildBenchmark(HARMONICA_DESIGN_RANGE)
+// Reuse normalized samples across layouts with the same playable range.
+const benchmarks = new Map<string, ReturnType<typeof buildBenchmark>>()
 
-export function evaluateC6Swaps(holes: readonly number[], fullRange = false) {
+function benchmark(low: number, high: number, strength: number) {
+  if (strength !== 1) return buildBenchmark([low, high], strength)
+  const id = `${low}-${high}`
+  let phrases = benchmarks.get(id)
+  if (!phrases) {
+    phrases = buildBenchmark([low, high])
+    benchmarks.set(id, phrases)
+  }
+  return phrases
+}
+
+export function evaluateC6Swaps(holes: readonly number[]) {
   const layout = harmonicaLayout('c6').map((action): HarmonicaAction => holes.includes(action.hole)
     ? { ...action, breath: action.breath === 'blow' ? 'draw' : 'blow' }
     : action)
-  return evaluateHarmonicaLayout(layout, fullRange)
+  return evaluateHarmonicaLayout(layout)
 }
 
 function actionsByPitch(layout: readonly HarmonicaAction[]) {
@@ -144,12 +153,10 @@ function actionsByPitch(layout: readonly HarmonicaAction[]) {
 }
 
 export function harmonicaPositionContinuity(layout: readonly HarmonicaAction[]) {
-  const [low, high] = HARMONICA_BENCHMARK_RANGE
   const choices = actionsByPitch(layout)
   return layout.map(action => {
     const neighbors = [-2, -1, 1, 2].flatMap(offset => {
       const pitch = action.midi + offset
-      if (action.midi >= low && action.midi <= high && (pitch < low || pitch > high)) return []
       const options = choices.get(pitch)
       return options ? [options] : []
     })
@@ -173,11 +180,12 @@ export function harmonicaChordWindows(layout: readonly HarmonicaAction[]) {
   return windows
 }
 
-export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], fullRange = false, strength = 1) {
-  const phrases = strength === 1 ? (fullRange ? FULL_BENCHMARK : BENCHMARK)
-    : buildBenchmark(fullRange ? HARMONICA_DESIGN_RANGE : HARMONICA_BENCHMARK_RANGE, strength)
+export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], strength = 1) {
   const choices = actionsByPitch(layout)
-  const available = [...choices.keys()]
+  const low = Math.min(...choices.keys())
+  const high = Math.max(...choices.keys())
+  if (!choices.size || high - low + 1 !== choices.size) throw new RangeError('Expected a continuous pitch range')
+  const phrases = benchmark(low, high, strength)
   // Absolute paths shared by multiple keys have the same action costs.
   const cache = new Map<string, Metric>()
   function measure({ id, pitches }: Sample) {
@@ -210,7 +218,7 @@ export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], full
     && window.pitches.every((pitch, index) => pitch - window.pitches[0]! === intervals[index])) }))
   return {
     keys,
-    range: { low: Math.min(...available), high: Math.max(...available), pitches: available.length },
+    range: { low, high, pitches: choices.size },
     score: mean(keys.map(key => key.score)),
     worstKey: keys.reduce((worst, key) => key.score > worst.score ? key : worst),
     flexibility: mean(keys.map(key => key.flexibility)),
