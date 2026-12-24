@@ -10,7 +10,7 @@ export function harmonicaPosition(action: HarmonicaAction) {
 export function harmonicaActionId(action: HarmonicaAction) { return `${action.hole}-${action.breath}-${action.pressed}` }
 export const HARMONICA_DIFFICULTY = [
   { label: '好吹', color: '#89d79e', start: 0 },
-  { label: '能吹', color: '#f9de80', start: 48 },
+  { label: '能吹', color: '#f9de80', start: 60 },
   { label: '难吹', color: '#f18e84', start: 72 },
 ] as const
 

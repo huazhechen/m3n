@@ -73,6 +73,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     if (path === '/tunes') {
       const diagrams = page.locator('.tuning-diagram img')
       await expect(diagrams).toHaveCount(6)
+      await expect(page.locator('.tunings-intro .tuning-formula')).toHaveCount(0)
       const reviews = page.locator('.tunings-article section').filter({ has: page.locator('figure') })
       for (const review of await reviews.all()) {
         await expect(review.locator('.tuning-tradeoffs dt')).toHaveText(['优势', '劣势'])
@@ -80,9 +81,9 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       }
       await expect(page.locator('#diminished .tuning-tradeoffs dd').last()).toContainText('八个调')
       await expect(page.locator('#comparison .tuning-ratings dd').last()).toHaveText('D、E、G、A、B')
-      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('D♭、G、B♭')
+      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('无')
       await expect(page.locator('.tuning-summary tbody td:nth-child(4)')).toHaveText([
-        '0／7／5', '1／6／5', '1／3／8', '7／5／0', '5／7／0', '12／0／0',
+        '5／2／5', '6／1／5', '4／0／8', '9／3／0', '8／4／0', '12／0／0',
       ])
       await expect(page.locator('#periodic .tuning-ratings dd').first()).toHaveText('全部十二个大调')
       await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)
