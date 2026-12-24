@@ -177,9 +177,11 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('copy tuning body includes diagrams and tables but excludes title and controls', async ({ page }) => {
+test('one-tap Zhihu copy preserves table blocks with a readable mobile text fallback', async ({ page }) => {
   await page.goto('/tunes')
-  const button = page.getByRole('button', { name: '复制正文' })
+  const toolbar = page.locator('.tuning-copy')
+  await expect(toolbar.locator('button, input')).toHaveCount(1)
+  const button = toolbar.getByRole('button', { name: '一键复制为知乎内容' })
   await expect(button).toBeVisible()
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -192,60 +194,47 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
         const body = new DOMParser().parseFromString(html, 'text/html')
         document.body.dataset.copied = JSON.stringify({
           allTables: body.querySelectorAll('table').length,
-          paragraphs: [...body.querySelectorAll('p')].map(p => p.textContent),
+          tables: [...body.querySelectorAll('table[data-draft-node="block"][data-draft-type="table"][data-size="normal"]')]
+            .map(t => [...t.querySelectorAll('tbody tr')].map((row, i) =>
+              [...row.querySelectorAll(i === 0 ? 'th' : 'td')].map(cell => cell.textContent))),
           images: body.querySelectorAll('img[src^="data:image/png"]').length,
-          tables: [...body.querySelectorAll('table[border="1"]')]
-            .filter(t => t.querySelector<HTMLElement>('thead th')?.style.backgroundColor).length,
-          styledLabels: [...body.querySelectorAll<HTMLElement>('p strong')]
-            .filter(el => el.style.color && el.parentElement?.style.backgroundColor)
-            .map(el => el.textContent),
+          headings: body.querySelectorAll('h2, h3').length,
+          labels: [...body.querySelectorAll('p > strong')].map(el => el.textContent),
           controls: body.querySelectorAll('h1, button, nav').length,
           text,
         })
       },
     } })
   })
-  const mode = page.getByRole('checkbox', { name: /知乎兼容模式/ })
-  await expect(mode).toBeChecked()
-  await mode.uncheck()
   await button.tap()
-  await expect(page.locator('.tuning-copy [role="status"]')).toContainText('已复制正文')
-  const plain = await page.evaluate(() => document.body.dataset.plain)
-  expect(await page.evaluate(() => document.body.dataset.copied)).toBeUndefined()
-  await page.getByRole('button', { name: '复制图文' }).tap()
-  await expect(page.locator('.tuning-copy [role="status"]')).toContainText('已复制图文')
-  const copied = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
-  expect(plain).toBe(copied.text)
-  expect(copied).toMatchObject({ images: 6, tables: 5, controls: 0 })
-  expect(copied.styledLabels).toEqual(Array(6).fill(['优势', '劣势']).flat())
-  expect(copied.text).toMatch(/^我用一套旋律难度评分方法/)
-  expect(copied.text).toContain('参考资料')
-  expect(copied.text).toContain('音型　原始分　换算分　权重')
-  await mode.check()
-  await page.getByRole('button', { name: '复制图文' }).tap()
-  await expect(page.locator('.tuning-copy [role="status"]')).toContainText('表格已转为分段文字')
+  await expect(toolbar.getByRole('status')).toContainText('已复制正文')
   const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
-  expect(mobile).toMatchObject({ images: 6, allTables: 0, controls: 0 })
-  const rows = await page.locator('#model tbody tr').evaluateAll(items =>
-    items.map(row => Array.from(row.querySelectorAll('th, td'), cell => cell.textContent!)))
-  for (const cells of rows) {
-    expect(mobile.paragraphs.some((p: string) => p.startsWith(`【${cells[0]}】`) && cells.every(c => p.includes(c)))).toBe(true)
-    for (const cell of cells) expect(mobile.text).toContain(cell)
+  expect(mobile).toMatchObject({ images: 6, allTables: 5, controls: 0 })
+  expect(mobile.headings).toBe(await page.locator('article h2, article h3').count())
+  expect(mobile.labels).toEqual(expect.arrayContaining(['【优势】', '【劣势】']))
+  expect(mobile.text).toMatch(/^我用一套旋律难度评分方法/)
+  expect(mobile.text).toContain('参考资料')
+  const tables = await page.locator('#model table').evaluateAll(items =>
+    items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))
+  expect(mobile.tables).toEqual(tables)
+  for (const rows of tables) {
+    for (const cells of rows.slice(1)) {
+      for (const cell of cells) expect(mobile.text).toContain(cell)
+    }
   }
   expect(mobile.text).toContain('【优势】')
   expect(mobile.text).toMatch(/【单向二度】原始分 [\d.]+，换算分 [\d.]+，权重 4。/)
   await expect(page.locator('#model table')).toHaveCount(5)
   await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: {
-      writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')),
-    } })
+    navigator.clipboard.write = async () => { throw new DOMException('Denied', 'NotAllowedError') }
+  })
+  await button.tap()
+  await expect(toolbar.getByRole('status')).toContainText('已复制纯文字')
+  expect(await page.evaluate(() => document.body.dataset.plain)).toBe(mobile.text)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
     document.execCommand = () => false
   })
   await button.tap()
-  const manual = page.getByRole('textbox', { name: '文章正文' })
-  await expect(manual).toHaveValue(mobile.text)
-  await page.getByRole('button', { name: '收起正文框' }).tap()
-  await expect(manual).toHaveCount(0)
-  await page.getByRole('button', { name: '手动复制' }).tap()
-  await expect(manual).toHaveValue(mobile.text)
+  await expect(page.getByRole('textbox', { name: '文章正文' })).toHaveValue(mobile.text)
 })
