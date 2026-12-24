@@ -8,7 +8,7 @@ import { evaluateHarmonicaTuning } from '../lib/harmonica-tuning-evaluation'
 import '../styles/harmonica-tunings.css'
 
 const results = HARMONICA_TUNINGS.map(evaluateHarmonicaTuning)
-const [standard, c6, diminished, fullBlowDraw, s2, bebop, periodic] = results
+const [standard, c6, diminished, fullBlowDraw, c7s, periodic] = results
 const score = (value: number) => value.toFixed(1)
 const familyNames = { steps: '单向二度', turns: '折返二度', mixed: '二度混合三度' }
 const fMajor = standard.keys[5]!
@@ -59,7 +59,7 @@ export function HarmonicaTuningsPage() {
     <article ref={article} className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
-        <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两条改进路线。S2 保留标准琴的完整音域，ATON 则把十二个大调都带进了好吹档。</p>
+        <p>我用一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现。结果印证了龙登杰提出的“五调不适”，也让我找到了两条改进路线。C7S 保留标准琴的完整音域，ATON 则把十二个大调都带进了好吹档。</p>
       </header>
 
       <h2 id="common-tunings">第一章　常见调音分析</h2>
@@ -96,27 +96,16 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <h2 id="new-tunings">第二章　我的调音方案</h2>
-      <div id="s2">
-        <section id="s2-solo">
-          <h3>S2：互换每组第二孔的吹吸，告别“五调不适”</h3>
-          <p>S2 取自 Swap 2。直接从标准调音出发，把第 2、6、10 孔的吹 E、吸 F 换成吹 F、吸 E，按键音也跟着互换。其余各孔保持原样。</p>
-          <p>这能减少连续的吹吸换向。以 G 大调的 D–E–F♯–G–A 为例，原来要吸、吹、吸、吹、吸。换成 S2 后，前两个音连吸，中间两个音连吹，最后再吸。五个音只需换向两次。</p>
-          <Tradeoffs advantage={`保留 C4–D7 完整音域和四孔循环。十二调平均难度从 ${score(standard.score)} 降至 ${score(s2.score)} 分，下降 ${score(100 * (1 - s2.score / standard.score))}%。原先五个难调全部退出难吹档。`}
-            drawback="原来连吹前三孔的 C 大三和弦、连吸前三孔的 D 小三和弦都失去了。第 4、8 孔仍重复下一孔的吹音 C。" />
-          <KeyRatings result={s2} />
-          <TuningDiagram result={s2} />
-        </section>
-
-        <section id="s2-bebop">
-          <h4>S2-Bebop：十个大调好吹，S2 系列首选</h4>
-          <p>保留 S2 每组第二孔的吹吸互换，再叠加 Bebop 调音。把第 4、8 孔的吹音从 C 降到 B♭，按键后吹 B。这样 B♭ 和 B 都能根据前后音选择吹或吸，第 12 孔仍保留高音 D7。</p>
-          <p>受益最大的是 B 大调，难度从 {score(s2.keys[11]!.score)} 降至 {score(bebop.keys[11]!.score)} 分。E 大调也跨过了 48 分这条线，进入好吹档。</p>
-          <Tradeoffs advantage={`十二个调的难度都比 S2 基础版低，均分进一步降至 ${score(bebop.score)} 分。只剩 D、A 两个调落在能吹档，最难的 A 大调也只有 ${score(bebop.worstKey.score)} 分。`}
-            drawback="仍然缺少标准琴常用的连孔和弦，还要重新熟悉第 4、8 孔。" />
-          <KeyRatings result={bebop} />
-          <TuningDiagram result={bebop} />
-        </section>
-      </div>
+      <section id="c7s">
+        <h3>C7S：保留完整音域，告别“五调不适”</h3>
+        <p>第一步，互换每组第二孔的吹吸。把标准琴第 2、6、10 孔的吹 E、吸 F 改为吹 F、吸 E，按键音也随之互换。仅这一步，十二调平均难度就从 {score(standard.score)} 降到 40.6 分，五个难调全部退出难吹档。</p>
+        <p>第二步，借鉴 Bebop 调音。把第 4、8 孔重复的吹音 C 降到 B♭，按键后吹 B。这样一来，B♭ 和 B 都可以根据前后音选择吹或吸。十二个调的分数进一步降低，其中 B 大调从 53.2 降至 {score(c7s.keys[11]!.score)} 分。</p>
+        <p>改完后，松开按键，同时吹响第 1–4 孔或第 5–8 孔，得到的 C、F、G、B♭ 恰好组成 <strong>C7sus4 和弦</strong>。我因此将这套调音命名为 <strong>C7S</strong>。</p>
+        <Tradeoffs advantage={`保留标准琴 C4–D7 的完整音域和四孔循环。十二调均分降至 ${score(c7s.score)} 分，十个大调好吹，最难的 A 大调也只有 ${score(c7s.worstKey.score)} 分。`}
+          drawback="原来连吹前三孔的 C 大三和弦、连吸前三孔的 D 小三和弦都失去了。改造和适应新指法的成本也高于 C6。" />
+        <KeyRatings result={c7s} />
+        <TuningDiagram result={c7s} />
+      </section>
 
       <section id="periodic">
         <h3>ATON：四孔循环下的旋律演奏极限，十二调都好吹</h3>
@@ -135,7 +124,7 @@ export function HarmonicaTuningsPage() {
       <section id="summary">
         <h2>第三章　终极答案</h2>
         <p><strong>C6　最佳平衡点</strong><br />兼顾旋律与和声，改动小，熟悉标准调音的琴友也容易适应。</p>
-        <p><strong>S2　保住音域，告别“五调不适”</strong><br />基础版只需互换每组第二孔的吹吸。想让更多调好吹，推荐 S2-Bebop。</p>
+        <p><strong>C7S　保留完整音域的旋律首选</strong><br />十个大调好吹，D、A 两调能吹，十二调都没有落入难吹档。</p>
         <p><strong>ATON　把旋律演奏推向极致</strong><br />在我们评估的四孔循环方案中，ATON 的平均难度最低，十二个调都好吹。</p>
       </section>
 
