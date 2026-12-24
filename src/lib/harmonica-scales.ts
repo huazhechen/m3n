@@ -11,32 +11,31 @@ export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
   standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'Max',
 }
-export type HarmonicaOctaveEnd = readonly [blow: number, draw: number]
-export type HarmonicaOctaveEnds = readonly [HarmonicaOctaveEnd, HarmonicaOctaveEnd, HarmonicaOctaveEnd]
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
 export const MAX_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 9, 11], draw: [2, 5, 7, 9] }
 type TuningInput = HarmonicaTuning | boolean
 function tuningMode(tuning: TuningInput = 'standard'): HarmonicaTuning { return tuning === true ? 'c6' : tuning === false ? 'standard' : tuning }
 
-/** C solo core with a configurable last blow and draw reed in each four-hole block. */
-export function harmonicaSoloLayout(ends: HarmonicaOctaveEnds): HarmonicaAction[] {
-  return harmonicaFourHoleLayout(ends.map(([lastBlow, lastDraw]) => ({ blow: [0, 4, 7, lastBlow], draw: [2, 5, 9, lastDraw] })))
-}
+export const STANDARD_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 12], draw: [2, 5, 9, 11] }
 
+// The final hole extends the range to D7, with a minor-third slide on the draw reed.
 export function harmonicaFourHoleLayout(blocks: readonly HarmonicaFourHoleBlock[]): HarmonicaAction[] {
-  return blocks.flatMap((block, octave) => block.blow.flatMap((_, index) =>
-    (['blow', 'draw'] as const).flatMap(breath => [false, true].map(pressed => ({
-      hole: octave * 4 + index + 1, breath, pressed,
-      midi: 60 + octave * 12 + block[breath][index]! + Number(pressed),
-    }))),
-  ))
+  return blocks.flatMap((block, octave) => block.blow.flatMap((_, index) => {
+    const hole = octave * 4 + index + 1
+    return (['blow', 'draw'] as const).flatMap(breath => [false, true].map(pressed => {
+      const open = hole === 12 ? (breath === 'blow' ? 96 : 95) : 60 + octave * 12 + block[breath][index]!
+      const slide = hole === 12 && breath === 'draw' ? 3 : 1
+      const midi = open + (pressed ? slide : 0)
+      return { hole, breath, pressed, midi }
+    }))
+  }))
 }
 
 /** Physical note positions for each twelve-hole chromatic layout. */
 export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaAction[] {
   const mode = tuningMode(tuning)
-  if (mode === 'standard') return harmonicaSoloLayout([[12, 11], [12, 11], [12, 11]])
+  if (mode === 'standard') return harmonicaFourHoleLayout([STANDARD_BLOCK, STANDARD_BLOCK, STANDARD_BLOCK])
   if (mode === 'c6') return harmonicaFourHoleLayout([C6_BLOCK, C6_BLOCK, C6_BLOCK])
   if (mode === 'max') return harmonicaFourHoleLayout([MAX_BLOCK, MAX_BLOCK, MAX_BLOCK])
   return Array.from({ length: 12 }, (_, index) => {
@@ -73,6 +72,7 @@ export function actionLabel(action: HarmonicaAction): string {
 
 /** Scientific pitch notation: C4 is middle C, each C starts a new octave. */
 export function pitchLabel(midi: number): string {
+  if (midi === 97) return 'C♯7'
   return `${HARMONICA_KEYS[midi % 12]}${Math.floor(midi / 12) - 1}`
 }
 
@@ -97,10 +97,12 @@ function areNearby(from: HarmonicaAction, to: HarmonicaAction): boolean {
 
 /** Crossing a hole costs more than moving to a neighbor while changing breath and slide. */
 export function continuityScore(from: HarmonicaAction, to: HarmonicaAction): number {
-  return 2 * (from.hole - to.hole) ** 2 + 2 * Number(from.breath !== to.breath) + Number(from.pressed !== to.pressed)
+  const distance = Math.abs(from.hole - to.hole)
+  const skipped = Math.max(0, distance - 1)
+  return 2 * distance ** 2 + 2 * skipped + 6 * Number(from.breath !== to.breath) + Number(from.pressed !== to.pressed)
 }
 
-const MAX_COLOR_SCORE = 8
+const MAX_COLOR_SCORE = 15
 
 export function continuityColor(score: number): string {
   return `hsl(${120 * (1 - Math.min(MAX_COLOR_SCORE, Math.max(0, score)) / MAX_COLOR_SCORE)} 65% 38%)`
@@ -117,9 +119,9 @@ export function degreeLabel(midi: number, key: number): string {
   return `${degree}${octave === 0 ? '' : `（${octave > 0 ? '高' : '低'}${Math.abs(octave)}个八度）`}`
 }
 
-/** Additional cost after the first breath change in a run of nearby moves. */
+/** Additional cost after the first breath change in a run. */
 export function alternationPenalty(run: number): number {
-  return Math.min(3, Math.max(0, run - 1)) * .5
+  return Math.min(3, Math.max(0, run - 1)) * 3
 }
 
 /** Choose one playable action per note, retaining breath-run history in the DP.
@@ -142,7 +144,7 @@ export function optimizeHarmonicaActions(choicesByNote: readonly (readonly Harmo
     const next = new Map<string, State>()
     for (const state of states) for (const action of choices) {
       const previous = state.actions.at(-1)
-      const run = previous && previous.breath !== action.breath && areNearby(previous, action) ? Math.min(4, state.run + 1) : 0
+      const run = previous && previous.breath !== action.breath ? Math.min(4, state.run + 1) : 0
       const total = state.total + (previous ? continuityScore(previous, action) + alternationPenalty(run) : 0)
       const candidate = { actions: [...state.actions, action], total, run, presses: state.presses + Number(action.pressed) }
       const id = `${action.hole}-${action.breath}-${action.pressed}-${run}`

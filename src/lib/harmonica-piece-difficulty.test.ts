@@ -87,7 +87,8 @@ describe('harmonica piece difficulty', () => {
   it('checks the top of the instrument after fitting the lowest note', () => {
     const values = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 1eee |||'))
     expect(values[1]!.outOfRange).toBe(0)
-    expect(values[2]!.outOfRange).toBe(1)
+    expect(values[2]!.outOfRange).toBe(0)
+    expect(values[3]!.outOfRange).toBe(1)
   })
   it('marks out-of-range notes', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4e |||')

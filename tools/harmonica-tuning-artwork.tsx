@@ -36,13 +36,13 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
     <g transform="translate(0 356)"><HarmonicaFingeringBoard tuning={tuning} positions={positions} /></g>
     <text x="26" y="695" fontSize="13">音位衔接代价（分／步）</text>
     <defs><linearGradient id="continuity-colors">
-      <stop offset="0" stopColor={difficultyColor(1.5, 1.5, 4.5)} />
-      <stop offset=".5" stopColor={difficultyColor(3, 1.5, 4.5)} />
-      <stop offset="1" stopColor={difficultyColor(4.5, 1.5, 4.5)} />
+      <stop offset="0" stopColor={difficultyColor(1.5, 1.5, 9)} />
+      <stop offset=".5" stopColor={difficultyColor(5.25, 1.5, 9)} />
+      <stop offset="1" stopColor={difficultyColor(9, 1.5, 9)} />
     </linearGradient></defs>
     <rect x="215" y="686" width="162" height="8" rx="4" fill="url(#continuity-colors)" />
     <text x="176" y="695" fontSize="12">1.5 易</text>
-    <text x="385" y="695" fontSize="12">4.5 难</text>
+    <text x="385" y="695" fontSize="12">9 难</text>
     <text x="598" y="695" textAnchor="end" fontSize="12">谱间 · 12 孔半音阶口琴</text>
   </svg>)
 }

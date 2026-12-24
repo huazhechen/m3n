@@ -12,8 +12,10 @@ describe('harmonica tuning benchmark', () => {
     const measure = (count: number) => measureHarmonicaPhrase([[start], alternatives.slice(0, count), [end]])
     expect(measure(1)).toMatchObject({ cost: 2, flexibility: 0, adjustedCost: 2 })
     expect(measure(2)).toMatchObject({ cost: 2, flexibility: .5, adjustedCost: 1.5 })
-    // The third option alternates twice, so its 0.5-point margin reduces its contribution.
-    expect(measure(3)).toMatchObject({ cost: 2, flexibility: .6875, adjustedCost: 1.3125 })
+    // Two extra breath changes put the draw option outside the backup tolerance.
+    expect(measure(3)).toMatchObject({ cost: 2, flexibility: .5, adjustedCost: 1.5 })
+    const tied = measureHarmonicaPhrase([[start], [middle, { ...middle, hole: 3 }, { ...middle, breath: 'draw' }], [{ ...end, breath: 'draw' }]])
+    expect(tied.flexibility).toBe(.75)
     const unusable = measureHarmonicaPhrase([[start], [middle, { ...middle, hole: 8 }, { ...middle, pressed: true }], [end]])
     expect(unusable).toMatchObject({ cost: 2, flexibility: 0, adjustedCost: 2 })
   })
@@ -49,17 +51,25 @@ describe('harmonica tuning benchmark', () => {
     expect(sample.chromatic).toContainEqual([65, 66, 67, 68, 69])
   })
 
+  it('shares the extended final hole across all solo variants', () => {
+    for (const tuning of ['standard', 'c6', 'max'] as const) {
+      const layout = harmonicaLayout(tuning)
+      expect(layout.filter(action => action.hole === 12).map(action => action.midi)).toEqual([96, 97, 95, 98])
+      expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 39 }, (_, i) => 60 + i)))
+    }
+  })
+
   it('represents Max as the C6 third- and fourth-hole swaps and measures the chord tradeoff', () => {
     const source = harmonicaLayout('c6')
     for (const action of harmonicaLayout('max')) {
-      const swapped = action.hole % 4 === 0 || action.hole % 4 === 3
+      const swapped = [3, 4, 7, 8, 11].includes(action.hole)
       const previous = source.find(candidate => candidate.hole === action.hole && candidate.pressed === action.pressed
         && (candidate.breath !== action.breath) === swapped)
       expect(action.midi).toBe(previous?.midi)
     }
     const c6 = evaluateHarmonicaTuning('c6'), max = evaluateHarmonicaTuning('max')
     expect(max.range).toEqual(c6.range)
-    expect(c6.referenceChords.map(chord => chord.windows.length)).toEqual([3, 3, 3])
+    expect(c6.referenceChords.map(chord => chord.windows.length)).toEqual([3, 3, 2])
     expect(max.referenceChords.map(chord => chord.windows.length)).toEqual([0, 0, 0])
     for (const assessment of [c6, max]) {
       expect(assessment.keys).toHaveLength(12)

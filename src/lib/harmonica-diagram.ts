@@ -8,7 +8,7 @@ export function harmonicaPosition(action: HarmonicaAction) {
   return { x: 26 + (action.hole - 1) * 48, y: action.breath === 'blow' ? (action.pressed ? 16 : 74) : (action.pressed ? 258 : 200) }
 }
 export function harmonicaActionId(action: HarmonicaAction) { return `${action.hole}-${action.breath}-${action.pressed}` }
-export function difficultyColor(score: number, greenScore = 20, redScore = 40) {
+export function difficultyColor(score: number, greenScore = 20, redScore = 95) {
   const progress = Math.min(1, Math.max(0, (score - greenScore) / (redScore - greenScore)))
   const palette = [[137, 215, 158], [249, 222, 128], [241, 142, 132]] as const
   const segment = progress < .5 ? 0 : 1
