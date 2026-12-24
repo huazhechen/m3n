@@ -79,11 +79,11 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
         await expect(review.locator('.tuning-tradeoffs dt')).toHaveText(['优势', '劣势'])
         await expect(review.locator('.tuning-ratings dt')).toHaveText(['好吹', '能吹', '难吹'])
       }
-      await expect(page.locator('#diminished .tuning-tradeoffs dd').last()).toContainText('八个调')
+      await expect(page.locator('#diminished .tuning-tradeoffs dd').last()).toContainText('四个调')
       await expect(page.locator('#comparison .tuning-ratings dd').last()).toHaveText('D、E、G、A、B')
-      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('无')
+      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('B')
       await expect(page.locator('.tuning-summary tbody td:nth-child(4)')).toHaveText([
-        '5／2／5', '6／1／5', '4／0／8', '9／3／0', '8／4／0', '12／0／0',
+        '7／0／5', '7／0／5', '7／1／4', '12／0／0', '12／0／0', '12／0／0',
       ])
       await expect(page.locator('#periodic .tuning-ratings dd').first()).toHaveText('全部十二个大调')
       await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)
@@ -95,9 +95,13 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
         expect(response.headers()['content-type']).toContain('image/svg+xml')
         const counts = await page.evaluate(source => {
           const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
-          return [svg.querySelectorAll('[data-key]').length, svg.querySelectorAll('[data-continuity]').length]
+          const tiles = Array.from(svg.querySelectorAll('[data-continuity]'))
+          const labels = tiles.map(tile => tile.querySelector('text')?.textContent ?? '')
+          return [svg.querySelectorAll('[data-key]').length, tiles.length,
+            labels.every((label, i) => /^[A-G][♭♯]?$/.test(label)
+              && tiles[i]!.querySelector('title')?.textContent?.startsWith(label))]
         }, await response.text())
-        expect(counts).toEqual([12, 48])
+        expect(counts).toEqual([12, 48, true])
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }

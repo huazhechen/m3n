@@ -12,8 +12,8 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
   const name = `${HARMONICA_TUNING_NAMES[tuning]}调音`
   return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width="618" height="720" viewBox="0 0 618 720"
     role="img" aria-labelledby="title description" fontFamily="Arial, 'Noto Sans CJK SC', sans-serif" fill="#173d36">
-    <title id="title">{name} · 十二大调评分与全音位衔接难度</title>
-    <desc id="description">单向二度、折返二度、二度混合三度均用五音短句，按 4∶2∶1 加权，十二大调按好吹、能吹、难吹三档着色。全音位图按绝对音名标注，颜色表示相邻半音及全音的平均衔接代价。</desc>
+    <title id="title">{`${name} · 十二大调评分与全音位衔接难度`}</title>
+    <desc id="description">单向二度、折返二度、二度混合三度均用五音短句，各分项平方后除以 90，再按 4∶2∶1 加权，十二大调按好吹、能吹、难吹三档着色。全音位图只标音名和升降号，颜色表示相邻半音及全音的平均衔接代价。</desc>
     <rect x="0" y="0" width="618" height="720" rx="12" fill="#f7f9f5" />
     {HARMONICA_DIFFICULTY.map(({ label, color, start }, i) => {
       const next = HARMONICA_DIFFICULTY[i + 1]

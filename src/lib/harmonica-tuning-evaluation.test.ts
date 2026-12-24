@@ -102,9 +102,22 @@ describe('harmonica tuning benchmark', () => {
     const key = evaluateHarmonicaLayout(layout).keys[5]!
     expect(key.families.map(f => f.phrases)).toEqual([19, 189, 634])
     for (const f of key.families) {
-      expect(f.score).toBeCloseTo(7 * f.adjustedAverageCost + 3 * f.adjustedTailCost)
+      expect(f.linearScore).toBeCloseTo(7 * f.adjustedAverageCost + 3 * f.adjustedTailCost)
+      expect(f.score).toBeCloseTo(f.linearScore ** 2 / 90)
     }
-    expect(key.score).toBeCloseTo(54.49594, 4)
+    expect(key.score).toBeCloseTo(34.671127, 4)
+  })
+
+  it('squares each family before applying the 4:2:1 mix', () => {
+    for (const tuning of ['standard', 'full-blow-draw'] as const) {
+      const result = evaluateHarmonicaTuning(tuning)
+      for (const key of result.keys) {
+        const [s, r, m] = key.families.map(f => f.linearScore)
+        expect(key.score).toBeCloseTo((4 * s ** 2 + 2 * r ** 2 + m ** 2) / (7 * 90), 9)
+      }
+      if (tuning === 'standard') expect(result.worstKey.score).toBeCloseTo(119.947873, 5)
+      else expect(Math.min(...result.keys.map(key => key.score))).toBeCloseTo(5.069536, 5)
+    }
   })
 
   it('weights degrees relative to the tonic, preserving reversal and transposition', () => {
@@ -155,7 +168,7 @@ describe('harmonica tuning benchmark', () => {
       expect(layout).toContainEqual({ ...action, pressed: true, midi: action.midi + 1 })
     }
     const assessment = evaluateHarmonicaLayout(layout)
-    expect(assessment.score).toBeCloseTo(34.639479811882, 8)
+    expect(assessment.score).toBeCloseTo(13.606118801587, 8)
     for (const action of layout.filter(a => a.hole <= 8)) {
       expect(layout).toContainEqual({ ...action, hole: action.hole + 4, midi: action.midi + 12 })
     }
@@ -182,7 +195,7 @@ describe('harmonica tuning benchmark', () => {
         for (const metric of ['score', 'flexibility'] as const) {
           expect(key[metric]).toBeCloseTo((4 * steps[metric] + 2 * turns[metric] + mixed[metric]) / 7)
         }
-        expect(key.families.every(family => family.tailCost >= family.averageCost && family.score <= 10 * family.burden)).toBe(true)
+        expect(key.families.every(family => family.tailCost >= family.averageCost && family.linearScore <= 10 * family.burden)).toBe(true)
       }
     }
   })

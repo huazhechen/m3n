@@ -6,6 +6,8 @@ export type HarmonicaPatternFamily = typeof HARMONICA_PATTERN_FAMILIES[number]
 const weights = { steps: 4 / 7, turns: 2 / 7, mixed: 1 / 7 }
 const BACKUP_TOLERANCE = 2
 const SCORE_SCALE = 10
+// An adjacent move with one breath change and a slide change, before alternation penalties.
+const REFERENCE_SCORE = SCORE_SCALE * (2 + 6 + 1)
 
 function mean(values: readonly number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length
@@ -113,11 +115,13 @@ function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric)
   const flexibility = average('flexibility')
   const tailCost = upperDecile(metrics, 'cost')
   const adjustedTailCost = upperDecile(metrics, 'adjustedCost')
+  const linearScore = SCORE_SCALE * (.7 * adjustedAverageCost + .3 * adjustedTailCost)
   return {
     phrases: metrics.length, averageCost, tailCost, adjustedAverageCost, adjustedTailCost,
     burden: .7 * averageCost + .3 * tailCost,
     flexibility,
-    score: SCORE_SCALE * (.7 * adjustedAverageCost + .3 * adjustedTailCost),
+    linearScore,
+    score: linearScore ** 2 / REFERENCE_SCORE,
   }
 }
 

@@ -16,7 +16,7 @@ const familyAverage = (result: typeof standard, family: HarmonicaPatternFamily) 
 const tradeoffs: Record<HarmonicaTuning, string> = {
   standard: '沿用熟悉的指法，调间差异大',
   c6: '兼顾旋律与和弦，难调仍费力',
-  diminished: '把位好记，八个调仍难吹',
+  diminished: '把位好记，四个调仍难吹',
   'full-blow-draw': '级进顺手，音域较窄',
   max: '保留音域，牺牲常用和声',
   periodic: '十二调都好吹，指法要重学',
@@ -67,24 +67,24 @@ export function HarmonicaTuningsPage() {
       <header className="tunings-intro">
         <h1>半音阶口琴调音，有终极答案吗？</h1>
         <p><strong>标准调音的半音阶口琴，真有五个大调特别难吹吗？</strong>针对“五调不适”，C6、减音阶和全吹吸各自解决了什么问题？怎样才能让十二个调都好吹？</p>
-        <p>我设计了一套旋律难度评分方法，在每种调音的完整音域内逐调比较，并据此提出两套方案。MAX 保留标准琴的音域，让五个难调都更容易演奏。<strong>要让十二个调都好吹，我的终极答案是 ATON。</strong></p>
+        <p>我设计了一套旋律难度评分方法，在每种调音的完整音域内逐调比较，并据此提出两套方案。MAX 保留标准琴的音域，让五个难调全部进入好吹档。<strong>要让十二个调几乎一样好吹，我的终极答案是 ATON。</strong></p>
       </header>
 
       <section id="comparison">
         <h2>1　标准调音的“五调不适”成立吗？</h2>
-        <p><strong>标准调音均分 {score(standard.score)}，难吹的五个大调与龙登杰《论半音阶口琴的调性选择——五调不适》列出的完全一致。</strong>其余七个调中，五个好吹，两个能吹。B♭ 最省力，得 51.1 分。</p>
+        <p><strong>标准调音均分 {score(standard.score)}，难吹的五个大调与龙登杰《论半音阶口琴的调性选择——五调不适》列出的完全一致。</strong>其余七个调全部好吹，最省力的是 B♭，得 {score(bestKey(standard).score)} 分。</p>
         <Tradeoffs advantage="保留 C4–D7 的宽音域和常用连孔和弦，B♭ 和 C 相对省力。"
-          drawback="最难的 E 大调达 103.8 分，比 B♭ 高 52.6 分。" />
+          drawback="最难的 E 大调接近 120 分，比 B♭ 高出近 90 分。" />
         <KeyRatings result={standard} />
-        <p>龙登杰指出，C、F 可以根据前后音选择吹或吸，打断连续换向。D、A、E、B 大调都缺这两个音，得分均超过 102。G 大调有 C，却缺 F，得分 {score(standard.keys[7]!.score)}。原文举的 D–E–F♯–G–A 就是例子。用标准琴吹这五个音，吸、吹、吸、吹、吸，连续换向四次。</p>
+        <p>龙登杰指出，C、F 可以根据前后音选择吹或吸，打断连续换向。D、A、E、B 大调都缺这两个音，得分均超过 116。G 大调有 C，却缺 F，得分 {score(standard.keys[7]!.score)}。原文举的 D–E–F♯–G–A 就是例子。用标准琴吹这五个音，吸、吹、吸、吹、吸，连续换向四次。</p>
         <TuningDiagram result={standard} />
       </section>
 
       <section id="c6">
         <h2>2　C6 能改善多少？</h2>
-        <p><strong>十二调全部改善，均分从 {score(standard.score)} 降至 {score(c6.score)}，但五个难调一个也没少。</strong>A♭ 和 D♭ 改善最大，分别降低 8.0 分和 7.6 分。D♭ 从 66.4 降至 58.8，进入好吹档。</p>
+        <p><strong>十二调全部改善，均分从 {score(standard.score)} 降至 {score(c6.score)}，但五个难调一个也没少。</strong>改善最大的是 D♭ 和 A♭，分别降低 10.5 分和 9.1 分。</p>
         <Tradeoffs advantage="保留完整音域，A 和 B♭ 多了吹奏位置，还能直接吹出 C6 和弦。"
-          drawback="G 仍有 84.1 分，D、A、E、B 仍在 100 分左右。" />
+          drawback="G 仍有 79.1 分，D、A、E、B 仍在 110 分左右。" />
         <KeyRatings result={c6} />
         <p>同一句 D–E–F♯–G–A，C6 可以用吹奏的 A 接在 G 后面，连续换向从四次减到三次。松键吹前三孔是 C 大三和弦，加上第 4 孔的 A 就是 C6 和弦。<strong>综合旋律、和声和音域，我认为 C6 是四种常见调音里最好的选择。</strong></p>
         <TuningDiagram result={c6} />
@@ -92,19 +92,19 @@ export function HarmonicaTuningsPage() {
 
       <section id="diminished">
         <h2>3　减音阶真的“无调不适”吗？</h2>
-        <p><strong>减音阶避开了标准调音最极端的困难，仍有八个调落入难吹档。</strong>十二调均分 {score(diminished.score)}，最难调从标准琴的 103.8 分降至 81.1 分。这正是我认同《口琴减音阶调音考——“无调不适”》给“无调不适”加引号的原因。</p>
+        <p><strong>减音阶避开了标准调音最极端的困难，仍有四个调落入难吹档。</strong>十二调均分 {score(diminished.score)}，最难调从标准琴的 {score(standard.worstKey.score)} 分降至 {score(diminished.worstKey.score)} 分。这正是我认同《口琴减音阶调音考——“无调不适”》给“无调不适”加引号的原因。</p>
         <Tradeoffs advantage="每平移一孔升高小三度，吹吸和按键规律不变，三种把位覆盖十二调。"
-          drawback="只有一组把位的四个调好吹，其余八个调难吹，其中包括标准琴上相对省力的 C、E♭ 和 F。" />
+          drawback="标准琴上好吹的 C、E♭、F、A♭ 四个调，换成减音阶都进入了难吹档。" />
         <KeyRatings result={diminished} />
         <p>作者 Anonymous 指出，替代音的分布也很重要。减音阶的 C、E♭、G♭、A 都有吹吸两种选择。按各调包含的替代音数量看，三组把位的差异很清楚。</p>
         <div className="tuning-formula">两个替代音　C → E♭ → G♭ → A<br />三个替代音　D♭ → E → G → B♭<br />两个替代音　D → F → A♭ → B</div>
-        <p>中间一组的四个调都好吹，得分在 42.3–48.6 分之间。另两组的替代音只隔小三度，集中在音阶的一段，八个调都在 72.2–81.1 分。<strong>三种把位减轻了记忆负担，演奏难度仍取决于替代音能否用在需要换向的地方。</strong></p>
+        <p>有三个替代音的四个调都很省力，得分在 20.5–27.5 分之间。另八个调只有两个替代音，且只隔小三度，集中在音阶的一段。这八个调得分在 58.5–73.7 分之间。<strong>三种把位减轻了记忆负担，演奏难度仍取决于替代音能否用在需要换向的地方。</strong></p>
         <TuningDiagram result={diminished} />
       </section>
 
       <section id="full-blow-draw">
         <h2>4　全吹吸牺牲音域，换来了什么？</h2>
-        <p><strong>均分降至 {score(fullBlowDraw.score)}，九个调好吹，三个调能吹，难吹的调首次归零。</strong>标准琴上最难的四个调中，D 低至 28.9 分，A、E、B 也都不超过 68 分。</p>
+        <p><strong>全吹吸均分 {score(fullBlowDraw.score)}，十二调都好吹。C 大调仅 {score(bestKey(fullBlowDraw).score)} 分，是六种调音中最低的单调分数。</strong>标准调音上难吹的 D 大调降至 {score(fullBlowDraw.keys[2]!.score)} 分，最难的 B 大调也只有 {score(fullBlowDraw.worstKey.score)} 分。</p>
         <Tradeoffs advantage="同音有更多吹吸选择，连续级进时更容易保持气向。"
           drawback="音域收窄至 E4–B♭6。每五孔一个八度，十二孔排不满三个周期。" />
         <KeyRatings result={fullBlowDraw} />
@@ -114,20 +114,20 @@ export function HarmonicaTuningsPage() {
 
       <section id="max">
         <h2>5　保住音域，能否用小改动解决五个难调？</h2>
-        <p><strong>MAX 保留 C6 的 C4–D7 音域，均分从 {score(c6.score)} 降至 {score(max.score)}，五个难调全部降至 72 分以下。</strong>它与 C6 的区别集中在每组第二孔，吹吸方向对调，按键音同步交换。</p>
-        <Tradeoffs advantage="八个调好吹、四个调能吹，比全吹吸多保留高低两端的八个音。"
+        <p><strong>MAX 保留 C6 的 C4–D7 音域，均分从 {score(c6.score)} 降至 {score(max.score)}，五个难调全部降至 60 分以下。</strong>它与 C6 的区别集中在每组第二孔，吹吸方向对调，按键音同步交换。</p>
+        <Tradeoffs advantage="十二调都好吹，比全吹吸多保留高低两端的八个音。"
           drawback="常用和声能力严重退化，C6 上八处松键连孔和弦指法全部失去。" />
         <KeyRatings result={max} />
         <p>再看龙登杰举的五个音。取 D5–E5–F♯5–G5–A5，C6 和 MAX 经过相同的孔，按键次数也一样。</p>
         <div className="tuning-formula">C6　 吸 → 吹 → 吸 → 吹 → 吹<br />MAX　吸 → 吸 → 吹 → 吹 → 吹</div>
-        <p>三次换向变成一次，整句动作代价从 35 降至 14。放到十二调里，D、A、E、B 都降到 67 分左右，G 从 84.1 分降至 {score(max.keys[7]!.score)} 分。</p>
+        <p>三次换向变成一次，整句动作代价从 35 降至 14。放到十二调里，D、A、E、B 都降到 50 分左右，G 从 {score(c6.keys[7]!.score)} 分降至 {score(max.keys[7]!.score)} 分。</p>
         <p>和声损失也来自同一处变化。前三孔一起吹，C–E–G 变成 C–F–G。一起吸，D–F–A 变成 D–E–A。原来的 C 大三和弦、D 小三和弦和 C6 和弦都无法照旧连孔奏出。</p>
         <TuningDiagram result={max} />
       </section>
 
       <section id="periodic">
         <h2>6　只看旋律，理论上限在哪里？</h2>
-        <p><strong>ATON 均分 {score(periodic.score)}，十二个调全部好吹。</strong>最易的 G 调 {score(bestKey(periodic).score)} 分，最难的 D♭ 调 {score(periodic.worstKey.score)} 分。标准调音的调间差距是 52.6 分，ATON 只有 3.5 分。</p>
+        <p><strong>ATON 均分 {score(periodic.score)}，十二调只差 {score(periodic.worstKey.score - bestKey(periodic).score)} 分。</strong>最易的 G 调 {score(bestKey(periodic).score)} 分，最难的 D♭ 调 {score(periodic.worstKey.score)} 分。对比之下，全吹吸和 MAX 虽然也全部进入好吹档，最易和最难的调仍分别相差 {score(fullBlowDraw.worstKey.score - bestKey(fullBlowDraw).score)} 分和 {score(max.worstKey.score - bestKey(max).score)} 分。</p>
         <Tradeoffs advantage="连最难的调也比标准、C6、减音阶和 MAX 各自最容易的调更省力。"
           drawback="设计时只优化单音旋律，放弃对和声的兼顾，改造和学习成本都很高。" />
         <KeyRatings result={periodic} />
@@ -173,11 +173,13 @@ export function HarmonicaTuningsPage() {
         <p>三个音的奖励取平均，再乘 2 从整句代价里扣掉。上例只有 C5 拿到半份，整句就减去三分之一点。最后除以四次衔接，平均每步约 6.92 点。</p>
         <h3>4　怎样得到五度圈上的分数？</h3>
         <p><strong>先给短句分轻重。</strong>我们稍微看重主音、属音和第六级。1、5、6 每次出现算 1.2 份，2、3、4、7 各算 1 份。五个音取平均，例如 1–2–3–2–1 就是 1.08 份。它会比普通句子多占一点分量，吹法本身的代价不变。</p>
-        <p><strong>再照顾容易卡住的地方。</strong>每类短句里，全部句子的平均代价占七成，最难那一成的平均代价占三成。按短句的分量凑足一成，最后一句只取所需的部分。合起来乘 10，方便读数，所以分数可以超过 100。</p>
+        <p><strong>再照顾容易卡住的地方。</strong>每类短句里，全部句子的平均代价占七成，最难那一成的平均代价占三成。按短句的分量凑足一成，最后一句只取所需的部分。合起来乘 10，得到这一类音型的原始分。</p>
+        <p><strong>每类原始分先平方，再除以 90。</strong>我们假设，动作已经很密集时，再增加同样的负担会更吃力。原始分从 30 到 60，换算后从 10 到 40。从 60 到 90，换算后则从 40 到 90。</p>
+        <p>为什么用 90？移到相邻孔、同时换一次气向并切换按键，代价是 2 + 6 + 1 = 9 点。按上面的倍率换算成 90 分，作为平方前后保持不变的基准。难度可以超过 90 分。</p>
         <p><strong>最后合并三类音型。</strong>标准琴的 F 大调，单向二度 {straight} 分，折返二度 {turns} 分，混合句 {mixed} 分。四份、两份、一份，共七份。</p>
         <div className="tuning-formula">F 大调 ≈（{straight} × 4 + {turns} × 2 + {mixed}）÷ 7 ≈ {score(fMajor.score)} 分</div>
         <p>同样算完十二个调，取平均，就是圆心的分数。下方 48 个格子单看这个音位和前后邻音好不好接。固定中间一格，前后各接一个相差半音或全音的音，求每步平均代价。颜色越绿越顺，越红越费力，格子不重复计入总分。</p>
-        <p>分数是根据动作估算的，分档也只是为了方便选琴。速度、长句换气和个人习惯都会影响手感。</p>
+        <p>平方计分是一项建模假设，还需实奏数据验证。速度、长句换气和个人习惯都会影响手感。</p>
       </section>
     </article>
   </main>
