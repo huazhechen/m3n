@@ -7,9 +7,9 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURALS = [0, 2, 4, 5, 7, 9, 11]
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
-export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'folded'
+export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'periodic'
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
-  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'MAX', folded: '折返',
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'MAX', periodic: '四孔循环',
 }
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
@@ -32,21 +32,27 @@ export function harmonicaFourHoleLayout(blocks: readonly HarmonicaFourHoleBlock[
   }))
 }
 
+// Open blow/draw in each hole, in semitones from C4. Every slide raises by one.
+export const PERIODIC_OFFSETS = [0, 2, 6, 4, 8, 6, 10, 12] as const
+
+export function periodicHarmonicaLayout(offsets: readonly number[]): HarmonicaAction[] {
+  if (offsets.length !== 8) throw new RangeError('A four-hole cycle requires eight open pitches')
+  return Array.from({ length: 48 }, (_, i) => ({
+    hole: 1 + Math.floor(i / 4),
+    breath: i % 4 < 2 ? 'blow' : 'draw',
+    pressed: i % 2 === 1,
+    midi: 60 + offsets[Math.floor(i / 2) % 8]! + i % 2 + 12 * Math.floor(i / 16),
+  }))
+}
+
 /** Physical note positions for each twelve-hole chromatic layout. */
 export function harmonicaLayout(tuning: TuningInput = 'standard'): HarmonicaAction[] {
   const mode = tuningMode(tuning)
+  if (mode === 'periodic') return periodicHarmonicaLayout(PERIODIC_OFFSETS)
   if (mode === 'standard') return harmonicaFourHoleLayout([STANDARD_BLOCK, STANDARD_BLOCK, STANDARD_BLOCK])
   if (mode === 'c6') return harmonicaFourHoleLayout([C6_BLOCK, C6_BLOCK, C6_BLOCK])
   if (mode === 'max') return harmonicaFourHoleLayout([MAX_BLOCK, MAX_BLOCK, MAX_BLOCK])
   return Array.from({ length: 12 }, (_, index) => {
-    if (mode === 'folded') {
-      // Ascend on the blow row, return on the draw row. Hole 12 has a separate open blow.
-      return (['blow', 'draw'] as const).flatMap(breath => [false, true].map(pressed => ({
-        hole: index + 1, breath, pressed,
-        midi: breath === 'draw' ? 98 - 2 * index - Number(pressed)
-          : index === 11 && !pressed ? 85 : 60 + 2 * index + Number(pressed),
-      })))
-    }
     if (mode === 'full-blow-draw') {
       const offsets = {
         'blow-pressed': [5, 8, 11, 1, 3],

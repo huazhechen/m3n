@@ -30,9 +30,9 @@ describe('harmonica tuning benchmark', () => {
     expect(backward).toMatchObject({ total: forward.total, flexibility: forward.flexibility, adjustedCost: forward.adjustedCost })
   })
 
-  it('gives each tuning the same playable phrases in all three families and twelve keys', () => {
+  it('gives each tuning the same playable phrases in all four families and twelve keys', () => {
     const [low, high] = HARMONICA_BENCHMARK_RANGE
-    const tunings = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'folded'] as const
+    const tunings = ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'periodic'] as const
     const playable = tunings.map(tuning => new Set(harmonicaLayout(tuning).map(action => action.midi)))
     for (let key = 0; key < 12; key++) for (const family of HARMONICA_PATTERN_FAMILIES) {
       const phrases = harmonicaBenchmarkPhrases(key)[family]
@@ -54,9 +54,9 @@ describe('harmonica tuning benchmark', () => {
   it('scores every chromatic window equally regardless of tonic or degree bonuses', () => {
     const layout = harmonicaLayout()
     for (const full of [false, true]) {
-      const range = full ? [60, 98] as const : HARMONICA_BENCHMARK_RANGE
+      const range = full ? [60, 97] as const : HARMONICA_BENCHMARK_RANGE
       const windows = harmonicaBenchmarkPhrases(0, range).chromatic
-      expect(windows).toHaveLength(full ? 35 : 27)
+      expect(windows).toHaveLength(full ? 34 : 27)
       const costs = windows.map((pitches, i) => {
         expect(pitches).toEqual([0, 1, 2, 3, 4].map(d => range[0] + i + d))
         return measureHarmonicaPhrase(pitches.map(p => layout.filter(a => a.midi === p))).cost
@@ -73,11 +73,11 @@ describe('harmonica tuning benchmark', () => {
   })
 
   it('includes every step contour up to reversal and only three-note diatonic thirds', () => {
-    const { steps, thirds } = harmonicaBenchmarkPhrases(0, [60, 72])
-    expect(steps).toContainEqual([60, 62, 64, 62, 60])
-    expect(steps).toContainEqual([60, 62, 60, 62, 60])
+    const { steps, turns, thirds } = harmonicaBenchmarkPhrases(0, [60, 72])
+    expect(turns).toContainEqual([60, 62, 64, 62, 60])
+    expect(turns).toContainEqual([60, 62, 60, 62, 60])
     const contours = new Set<string>()
-    for (const phrase of steps) {
+    for (const phrase of [...steps, ...turns]) {
       expect(phrase).toHaveLength(5)
       const directions = phrase.slice(1).map((pitch, i) => Math.sign(pitch - phrase[i]!))
       contours.add(directions.join())
@@ -90,27 +90,29 @@ describe('harmonica tuning benchmark', () => {
   it('weights degrees relative to the tonic, preserving reversal and transposition', () => {
     const phrase = [60, 67, 69]
     expect(phraseImportance(phrase, 0)).toBeCloseTo(1.2)
-    expect(phraseImportance([62, 64, 65, 71, 61], 0)).toBe(1)
+    expect(phraseImportance([62, 64, 65, 71], 0)).toBe(1)
+    expect(phraseImportance([61, 63, 66, 68, 70], 0)).toBe(.5)
+    expect(phraseImportance([60, 62, 63], 0)).toBeCloseTo(.9)
     expect(phraseImportance(phrase, 0, 0)).toBe(1)
     expect(phraseImportance([79, 77, 70], 10)).toBeCloseTo(1.2)
   })
 
-  it('balances straight and turning patterns and integrates the weighted upper tenth', () => {
+  it('integrates the weighted upper tenth separately for straight and turning patterns', () => {
     const layout = harmonicaLayout()
-    const metric = evaluateHarmonicaLayout(layout).keys[0]!.families[1]!
-    const paths = harmonicaBenchmarkPhrases(0).steps.map(p => ({
-      straight: new Set(p).size === 5, weight: phraseImportance(p, 0),
-      cost: measureHarmonicaPhrase(p.map(midi => layout.filter(action => action.midi === midi))).cost,
-    }))
-    // For C major all weights are multiples of 1/50. Expand each group independently.
-    const expand = (straight: boolean) => paths.filter(p => p.straight === straight)
-      .flatMap(p => Array<number>(Math.round(p.weight * 50)).fill(p.cost))
-    const straight = expand(true), turns = expand(false)
-    const avg = (a: number[]) => a.reduce((sum, v) => sum + v, 0) / a.length
-    expect(metric.averageCost).toBeCloseTo((avg(straight) + avg(turns)) / 2)
-    const threshold = Math.min(...paths.map(({ cost }) => cost + 5 * (
-      avg(straight.map(c => Math.max(0, c - cost))) + avg(turns.map(c => Math.max(0, c - cost))))))
-    expect(metric.tailCost).toBeCloseTo(threshold)
+    const { families } = evaluateHarmonicaLayout(layout).keys[0]!
+    for (const family of ['steps', 'turns'] as const) {
+      const metric = families.find(f => f.family === family)!
+      const paths = harmonicaBenchmarkPhrases(0)[family]
+      const expanded = paths.flatMap(p => {
+        expect(new Set(p).size === 5).toBe(family === 'steps')
+        const { cost } = measureHarmonicaPhrase(p.map(midi => layout.filter(action => action.midi === midi)))
+        return Array<number>(Math.round(phraseImportance(p, 0) * 25)).fill(cost)
+      })
+      const avg = (a: number[]) => a.reduce((sum, v) => sum + v, 0) / a.length
+      expect(metric.averageCost).toBeCloseTo(avg(expanded))
+      const tail = Math.min(...[...new Set(expanded)].map(c => c + 10 * avg(expanded.map(v => Math.max(0, v - c)))))
+      expect(metric.tailCost).toBeCloseTo(tail)
+    }
   })
 
   it('shares the extended final hole across all solo variants', () => {
@@ -127,15 +129,21 @@ describe('harmonica tuning benchmark', () => {
       const max = evaluateHarmonicaLayout(harmonicaLayout('max'), full)
       expect(evaluateC6Swaps([2, 6, 10], full).keys).toEqual(max.keys)
       const tonalCount = max.keys.flatMap(key => key.families.slice(1)).reduce((n, f) => n + f.phrases, 0)
-      expect(tonalCount + max.keys[0]!.families[0]!.phrases).toBe(full ? 2726 : 2102)
+      expect(tonalCount + max.keys[0]!.families[0]!.phrases).toBe(full ? 2648 : 2102)
     }
   })
 
-  it('covers the same 39 consecutive pitches with opposing rows on the folded layout', () => {
-    const layout = harmonicaLayout('folded')
-    expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 39 }, (_, i) => 60 + i)))
-    expect(layout.filter(a => a.breath === 'draw').map(a => a.midi)).toEqual(Array.from({ length: 24 }, (_, i) => 98 - i))
-    expect(layout.filter(a => a.breath === 'blow').map(a => a.midi)).toEqual([...Array.from({ length: 22 }, (_, i) => 60 + i), 85, 83])
+  it('covers C4 through Db7 with a strict four-hole cycle and semitone slides', () => {
+    const layout = harmonicaLayout('periodic')
+    expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 38 }, (_, i) => 60 + i)))
+    for (const action of layout.filter(a => !a.pressed)) {
+      expect(layout).toContainEqual({ ...action, pressed: true, midi: action.midi + 1 })
+    }
+    const assessment = evaluateHarmonicaLayout(layout, true)
+    expect(assessment.score).toBeCloseTo(40.453146991332, 8)
+    for (const action of layout.filter(a => a.hole <= 8)) {
+      expect(layout).toContainEqual({ ...action, hole: action.hole + 4, midi: action.midi + 12 })
+    }
   })
 
   it('exchanges only the second hole in each C6 octave for MAX', () => {
@@ -154,10 +162,10 @@ describe('harmonica tuning benchmark', () => {
       expect(assessment.keys).toHaveLength(12)
       expect(assessment.score).toBeCloseTo(assessment.keys.reduce((sum, key) => sum + key.score, 0) / assessment.keys.length)
       for (const key of assessment.keys) {
-        expect(key.families.map(item => item.family)).toEqual(['chromatic', 'steps', 'thirds'])
-        const [half, second, third] = key.families
+        expect(key.families.map(item => item.family)).toEqual(['chromatic', 'thirds', 'turns', 'steps'])
+        const [half, third, turns, steps] = key.families
         for (const metric of ['score', 'flexibility'] as const) {
-          expect(key[metric]).toBeCloseTo((half[metric] + 16 * second[metric] + 2 * third[metric]) / 19)
+          expect(key[metric]).toBeCloseTo((half[metric] + 5 * third[metric] + 10 * turns[metric] + 16 * steps[metric]) / 32)
         }
         expect(key.families.every(family => family.tailCost >= family.averageCost && family.score <= 10 * family.burden)).toBe(true)
       }
@@ -165,7 +173,7 @@ describe('harmonica tuning benchmark', () => {
   })
 
   it('scores each physical fingering independently and uses the same edge contexts in the common range', () => {
-    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'folded'] as const) {
+    for (const tuning of ['standard', 'c6', 'diminished', 'full-blow-draw', 'max', 'periodic'] as const) {
       const colors = harmonicaPositionContinuity(harmonicaLayout(tuning))
       expect(colors).toHaveLength(48)
       expect(colors.every(value => Number.isFinite(value.cost) && value.contexts > 0)).toBe(true)

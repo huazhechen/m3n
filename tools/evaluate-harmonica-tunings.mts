@@ -1,15 +1,18 @@
 import { HARMONICA_TUNINGS } from '../src/lib/harmonica-diagram.ts'
-import { C6_BLOCK, harmonicaFourHoleLayout, harmonicaLayout, type HarmonicaAction, type HarmonicaFourHoleBlock } from '../src/lib/harmonica-scales.ts'
-import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, HARMONICA_BENCHMARK_RANGE } from '../src/lib/harmonica-tuning-evaluation.ts'
+import { C6_BLOCK, periodicHarmonicaLayout, harmonicaFourHoleLayout, harmonicaLayout, type HarmonicaAction, type HarmonicaFourHoleBlock } from '../src/lib/harmonica-scales.ts'
+import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, HARMONICA_BENCHMARK_RANGE, HARMONICA_DESIGN_RANGE } from '../src/lib/harmonica-tuning-evaluation.ts'
 
 function measure(layout: HarmonicaAction[]) {
   const { score, worstKey } = evaluateHarmonicaLayout(layout, true)
   return { score, worst: worstKey.score }
 }
 
-function coversFullRange(layout: HarmonicaAction[]) {
-  return layout.every(action => action.midi >= 60 && action.midi <= 98)
-    && new Set(layout.map(action => action.midi)).size === 39
+function coversDesignRange(layout: HarmonicaAction[]) {
+  const pitches = new Set(layout.map(action => action.midi))
+  for (let p = HARMONICA_DESIGN_RANGE[0]; p <= HARMONICA_DESIGN_RANGE[1]; p++) {
+    if (!pitches.has(p)) return false
+  }
+  return true
 }
 
 function searchPeriodic() {
@@ -29,7 +32,7 @@ function searchPeriodic() {
     const candidates = []
     for (const block of blocks) {
       const layout = harmonicaFourHoleLayout([block, block, block])
-      if (coversFullRange(layout)) candidates.push({ block, ...measure(layout) })
+      if (coversDesignRange(layout)) candidates.push({ block, ...measure(layout) })
     }
     candidates.sort((a, b) => a.score - b.score)
     return { evaluated: candidates.length, best: candidates.slice(0, 5) }
@@ -43,17 +46,32 @@ function searchPeriodic() {
   return { onePosition: rank(single.values()), ascending: rank(ascending()) }
 }
 
-// Search the two open notes at the turning point of the opposing chromatic rows.
-function searchFolded() {
-  const base = harmonicaLayout('folded')
-  const candidates = []
-  for (let blow = 60; blow <= 98; blow++) for (let draw = 60; draw <= 98; draw++) {
-    const layout = base.map(action => action.hole === 12 && !action.pressed
-      ? { ...action, midi: action.breath === 'blow' ? blow : draw } : action)
-    if (coversFullRange(layout)) candidates.push({ blow, draw, ...measure(layout) })
+// All 14 pitches from C4 through Db5 must occur in the first cycle.
+// The eight open reeds each supply a pair of adjacent pitches.
+function searchCycles() {
+  const offsets: number[] = []
+  let evaluated = 0
+  let best: { offsets: number[]; score: number; worst: number } | undefined
+  function visit(mask: number) {
+    if (offsets.length === 8) {
+      if (mask !== (1 << 14) - 1) return
+      const result = measure(periodicHarmonicaLayout(offsets))
+      evaluated++
+      if (!best || result.score < best.score) best = { offsets: [...offsets], ...result }
+      return
+    }
+    let missing = 0
+    for (let i = 0; i < 14; i++) if (!(mask & (1 << i))) missing++
+    if (missing > 2 * (8 - offsets.length)) return
+    // Simultaneously reversing all breaths preserves all path costs.
+    for (let pitch = offsets.length === 1 ? offsets[0]! : 0; pitch <= 12; pitch++) {
+      offsets.push(pitch)
+      visit(mask | (3 << pitch))
+      offsets.pop()
+    }
   }
-  candidates.sort((a, b) => a.score - b.score)
-  return { evaluated: candidates.length, best: candidates.slice(0, 5) }
+  visit(0)
+  return { evaluated, best }
 }
 
 // One change exchanges blow and draw in both slide states of one hole.
@@ -74,61 +92,23 @@ function searchBreathSwaps(fullRange: boolean) {
   return { evaluated: candidates.length, byCount }
 }
 
-// Independent of the block and hole constraints. Proposals that lose a pitch are rejected.
-function anneal(initial: HarmonicaAction[], seed: number) {
-  let state = seed
-  function random() {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 2 ** 32
-  }
-  let layout = initial
-  let current = measure(layout)
-  let best = { ...current, layout }
-  const steps = 12_000
-  for (let step = 0; step < steps; step++) {
-    const i = Math.floor(random() * 48)
-    const j = Math.floor(random() * 48)
-    const next = layout.slice()
-    if (random() < .5) {
-      next[i] = { ...layout[i]!, midi: 60 + Math.floor(random() * 39) }
-    } else {
-      next[i] = { ...layout[i]!, midi: layout[j]!.midi }
-      next[j] = { ...layout[j]!, midi: layout[i]!.midi }
-    }
-    if (next[i]!.midi === layout[i]!.midi || !coversFullRange(next)) continue
-    const proposal = measure(next)
-    const temperature = .35 * Math.exp(-5 * step / steps)
-    if (proposal.score < current.score || random() < Math.exp((current.score - proposal.score) / temperature)) {
-      layout = next
-      current = proposal
-      if (current.score < best.score) best = { ...current, layout }
-    }
-  }
-  return { seed, steps, ...best }
-}
-
 const search = process.argv.includes('--search')
 console.log(JSON.stringify({
+  designRange: HARMONICA_DESIGN_RANGE,
   comparisonRange: HARMONICA_BENCHMARK_RANGE,
   results: HARMONICA_TUNINGS.map(evaluateHarmonicaTuning),
-  fullRange: HARMONICA_TUNINGS.filter(tuning => coversFullRange(harmonicaLayout(tuning)))
+  fullRange: HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
     .map(tuning => ({ tuning, ...evaluateHarmonicaLayout(harmonicaLayout(tuning), true) })),
   degreeSensitivity: [0, 1, 2].map(strength => ({
     strength,
-    fullRangeMeans: HARMONICA_TUNINGS.filter(tuning => coversFullRange(harmonicaLayout(tuning)))
+    fullRangeMeans: HARMONICA_TUNINGS.filter(tuning => coversDesignRange(harmonicaLayout(tuning)))
       .map(tuning => ({ tuning, score: evaluateHarmonicaLayout(harmonicaLayout(tuning), true, strength).score })),
     standardKeys: evaluateHarmonicaLayout(harmonicaLayout(), false, strength).keys.map(key => key.score),
   })),
   prototype: [false, true].map(full => evaluateC6Swaps([3, 4, 7, 8, 11], full)),
-  ...(process.argv.includes('--anneal') ? {
-    unrestricted: [
-      anneal(harmonicaLayout('max'), 1),
-      anneal(harmonicaLayout('folded').map(a => a.hole === 12 && a.breath === 'blow' && !a.pressed
-        ? { ...a, midi: 82 } : a), 2),
-    ],
-  } : {}),
+  ...(process.argv.includes('--cycles') ? { strictCycles: searchCycles() } : {}),
   ...(search ? {
     breathSwaps: searchBreathSwaps(false), fullRangeSwaps: searchBreathSwaps(true),
-    periodic: searchPeriodic(), folded: searchFolded(),
+    standardEnding: searchPeriodic(),
   } : {}),
 }, null, 2))

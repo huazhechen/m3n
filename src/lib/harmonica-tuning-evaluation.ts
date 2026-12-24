@@ -1,10 +1,10 @@
 import { harmonicaLayout, isScaleTone, optimizeHarmonicaActions, type HarmonicaAction, type HarmonicaTuning } from './harmonica-scales.ts'
 
 export const HARMONICA_BENCHMARK_RANGE = [64, 94] as const
-export const HARMONICA_PATTERN_FAMILIES = ['chromatic', 'steps', 'thirds'] as const
+export const HARMONICA_PATTERN_FAMILIES = ['chromatic', 'thirds', 'turns', 'steps'] as const
 export type HarmonicaPatternFamily = typeof HARMONICA_PATTERN_FAMILIES[number]
 
-const weights = { chromatic: 1 / 19, steps: 16 / 19, thirds: 2 / 19 }
+const weights = { chromatic: 1 / 32, thirds: 5 / 32, turns: 10 / 32, steps: 16 / 32 }
 const BACKUP_TOLERANCE = 2
 const SCORE_SCALE = 10
 
@@ -47,10 +47,12 @@ export function measureHarmonicaPhrase(choices: readonly (readonly HarmonicaActi
 export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, number] = HARMONICA_BENCHMARK_RANGE): Record<HarmonicaPatternFamily, number[][]> {
   const [low, high] = range
   const scale = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(pitch => isScaleTone(pitch, key))
-  const steps: number[][] = []
+  const turns: number[][] = []
   function extend(path: number[], index: number) {
     if (path.length === 5) {
-      if (path[0]! < path[4]! || (path[0] === path[4] && path[1]! <= path[3]!)) steps.push(path)
+      if (path[0]! < path[4]! || (path[0] === path[4] && path[1]! <= path[3]!)) {
+        if (path.some((p, i) => i > 0 && p < path[i - 1]!)) turns.push(path)
+      }
       return
     }
     for (const next of [index - 1, index + 1]) {
@@ -60,7 +62,8 @@ export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, 
   scale.forEach((pitch, i) => extend([pitch], i))
   return {
     chromatic: Array.from({ length: high - low - 3 }, (_, i) => [0, 1, 2, 3, 4].map(offset => low + i + offset)),
-    steps,
+    steps: scale.slice(0, -4).map((_, i) => scale.slice(i, i + 5)),
+    turns,
     thirds: scale.slice(0, -4).map((_, start) => [0, 2, 4].map(offset => scale[start + offset]!)),
   }
 }
@@ -68,7 +71,7 @@ export function harmonicaBenchmarkPhrases(key: number, range: readonly [number, 
 export function phraseImportance(pitches: readonly number[], key: number, strength = 1) {
   return mean(pitches.map(pitch => {
     const interval = (pitch - key + 12) % 12
-    const bonus = interval === 0 ? .3 : interval === 7 ? .2 : interval === 9 ? .1 : 0
+    const bonus = !isScaleTone(pitch, key) ? -.5 : [0, 7, 9].includes(interval) ? .2 : 0
     return 1 + strength * bonus
   }))
 }
@@ -78,16 +81,16 @@ type Metric = Pick<ReturnType<typeof measureHarmonicaPhrase>, 'cost' | 'adjusted
 
 function buildBenchmark(range: readonly [number, number], strength = 1) {
   return Array.from({ length: 12 }, (_, key) => {
-    const { chromatic, steps, thirds } = harmonicaBenchmarkPhrases(key, range)
-    const group = (paths: number[][], share = 1) => {
+    const { chromatic, steps, turns, thirds } = harmonicaBenchmarkPhrases(key, range)
+    const group = (paths: number[][]) => {
       const raw = paths.map(pitches => phraseImportance(pitches, key, strength))
       const sum = raw.reduce((a, b) => a + b, 0)
-      return paths.map((pitches, i) => ({ pitches, id: pitches.join(','), mass: share * raw[i]! / sum }))
+      return paths.map((pitches, i) => ({ pitches, id: pitches.join(','), mass: raw[i]! / sum }))
     }
-    const straight = (p: number[]) => p.every((pitch, i) => !i || pitch > p[i - 1]!)
     return {
       chromatic: chromatic.map(pitches => ({ pitches, id: pitches.join(','), mass: 1 / chromatic.length })),
-      steps: [...group(steps.filter(straight), .5), ...group(steps.filter(p => !straight(p)), .5)],
+      steps: group(steps),
+      turns: group(turns),
       thirds: group(thirds),
     }
   })
@@ -121,9 +124,9 @@ function summarizeFamily(phrases: Sample[], measure: (sample: Sample) => Metric)
   }
 }
 
-const FULL_RANGE = [60, 98] as const
+export const HARMONICA_DESIGN_RANGE = [60, 97] as const
 const BENCHMARK = buildBenchmark(HARMONICA_BENCHMARK_RANGE)
-const FULL_BENCHMARK = buildBenchmark(FULL_RANGE)
+const FULL_BENCHMARK = buildBenchmark(HARMONICA_DESIGN_RANGE)
 
 export function evaluateC6Swaps(holes: readonly number[], fullRange = false) {
   const layout = harmonicaLayout('c6').map((action): HarmonicaAction => holes.includes(action.hole)
@@ -174,7 +177,7 @@ export function harmonicaChordWindows(layout: readonly HarmonicaAction[]) {
 
 export function evaluateHarmonicaLayout(layout: readonly HarmonicaAction[], fullRange = false, strength = 1) {
   const phrases = strength === 1 ? (fullRange ? FULL_BENCHMARK : BENCHMARK)
-    : buildBenchmark(fullRange ? FULL_RANGE : HARMONICA_BENCHMARK_RANGE, strength)
+    : buildBenchmark(fullRange ? HARMONICA_DESIGN_RANGE : HARMONICA_BENCHMARK_RANGE, strength)
   const choices = actionsByPitch(layout)
   const available = [...choices.keys()]
   // Absolute paths shared by multiple keys have the same action costs.

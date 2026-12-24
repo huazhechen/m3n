@@ -13,7 +13,7 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
   return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width="618" height="720" viewBox="0 0 618 720"
     role="img" aria-labelledby="title description" fontFamily="Arial, 'Noto Sans CJK SC', sans-serif" fill="#173d36">
     <title id="title">{name} · 十二大调评分与全音位衔接难度</title>
-    <desc id="description">自然音阶二度、三度、半音阶按 16∶2∶1 加权，同一调音的十二调共用半音阶分数，十二大调综合分越低越省力。全音位图按绝对音名标注，颜色表示相邻半音及全音的平均衔接代价。</desc>
+    <desc id="description">连续半音、连续三度、折返二度、单向二度按 1∶5∶10∶16 加权，同一调音的十二调共用半音阶分数，十二大调综合分越低越省力。全音位图按绝对音名标注，颜色表示相邻半音及全音的平均衔接代价。</desc>
     <rect x="0" y="0" width="618" height="720" rx="12" fill="#f7f9f5" />
     <g transform="translate(129 4)" textAnchor="middle">
       {CIRCLE_OF_FIFTHS.map(([tonic], index) => {
