@@ -88,7 +88,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       await expect(page.locator('#summary h2')).toHaveText('第三章　终极答案')
       await expect(page.locator('#summary h3')).toHaveText([/综合首选 C6/, /两个选择/])
       await expect(page.locator('#summary p')).toHaveText([
-        /标准调音.*C6/, /14 组增至 16 组.*C6 是最佳调音方案/, /C6S.*4 组/, /ATON.*一组也不剩/,
+        /标准调音.*C6/, /14 组增至 16 组.*C6 是最佳调音方案/, /C6S.*4 组/, /Cm7.*9 组.*B6/,
       ])
       const overview = page.getByRole('table', { name: '评估维度与权重总览' })
       await expect(overview.locator('tbody th')).toHaveText(['旋律音型', '动作负担', '替代指法', '音级重要性', '难句影响', '调性分布'])

@@ -9,7 +9,7 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 
 export type HarmonicaTuning = 'standard' | 'c6' | 'diminished' | 'full-blow-draw' | 'max' | 'periodic'
 export const HARMONICA_TUNING_NAMES: Record<HarmonicaTuning, string> = {
-  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'C6S', periodic: 'ATON',
+  standard: '标准', c6: 'C6', diminished: '减音阶', 'full-blow-draw': '全吹吸', max: 'C6S', periodic: 'Cm7',
 }
 export type HarmonicaFourHoleBlock = { blow: readonly number[]; draw: readonly number[] }
 export const C6_BLOCK: HarmonicaFourHoleBlock = { blow: [0, 4, 7, 9], draw: [2, 5, 9, 11] }
@@ -33,7 +33,7 @@ export function harmonicaFourHoleLayout(blocks: readonly HarmonicaFourHoleBlock[
 }
 
 // Open blow/draw in each hole, in semitones from C4. Every slide raises by one.
-export const PERIODIC_OFFSETS = [0, 2, 6, 4, 8, 6, 10, 12] as const
+export const PERIODIC_OFFSETS = [0, 2, 3, 4, 7, 6, 10, 8] as const
 
 export function periodicHarmonicaLayout(offsets: readonly number[]): HarmonicaAction[] {
   if (offsets.length !== 8) throw new RangeError('A four-hole cycle requires eight open pitches')

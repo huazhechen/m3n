@@ -55,7 +55,7 @@ export function HarmonicaTuningsPage() {
     <article className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
-        <p>我设计了一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现，结果印证了龙登杰提出的“五调不适”。综合旋律、和声与上手成本，我认为 <strong>C6 是最佳调音方案</strong>。如果只追求旋律表现，我还提出了两种新方案。<strong>C6S</strong> 在保留完整音域的同时解决了“五调不适”，<strong>ATON</strong> 则让十二个大调都好吹。</p>
+        <p>我设计了一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现，结果印证了龙登杰提出的“五调不适”。综合旋律、和声与上手成本，我认为 <strong>C6 是最佳调音方案</strong>。如果更看重旋律表现，我还提出了两种新方案。<strong>C6S</strong> 在保留完整音域的同时解决了“五调不适”，<strong>Cm7</strong> 则让十二个大调都好吹。</p>
       </header>
 
       <h2 id="common-tunings">第一章　常见调音分析</h2>
@@ -104,15 +104,13 @@ export function HarmonicaTuningsPage() {
       </section>
 
       <section id="periodic">
-        <h3>ATON：四孔循环下的旋律演奏极限，十二调都好吹</h3>
-        <p>如果只保留四孔循环和按键升半音这两条规则，旋律演奏的理论上限在哪里？</p>
-        <p>我用这套评分方法比较了 496,440 种覆盖 C4–D♭7 的四孔排列。十二调平均难度最低的方案仅为 {score(periodic.score)} 分。我取 Atonality 的前四个字母，将它命名为 <strong>ATON</strong>。</p>
-        <p><strong>先看第一组四孔。</strong>松开按键，从左往右读，吹、吸两行各有一次跨越六个半音的跳进，其余相邻两孔都相隔一个全音。</p>
-        <div className="tuning-formula">吹　C4 → G♭4 → A♭4 → B♭4　（6、2、2 个半音）<br />吸　D4 → E4 → G♭4 → C5　（2、2、6 个半音）</div>
-        <p>把两行合起来看，每孔的吹吸音恰好相隔一个全音。第 1、4 孔吸音较高，第 2、3 孔吹音较高。整组向右移四孔，所有音升高一个八度。</p>
-        <p><strong>两行在 G♭ 和 C 处接上了。</strong>第 2 孔吹和第 3 孔吸都是 G♭，第 4 孔吸和下一组第 1 孔吹都是 C。按键后又多了 G 和 D♭ 两个替代音。遇到这些音，就能顺着前后音选择连吹或连吸。</p>
-        <Tradeoffs advantage="十二个大调全部好吹，最容易和最难的调只差 2.7 分。"
-          drawback="设计只考虑单音旋律，放弃了对和声的兼顾，改造和学习成本都很高。" />
+        <h3>Cm7：十二个大调都好吹，每组四孔齐吹就是小七和弦</h3>
+        <p>这次我给自己定了三条规则。每四孔升一个八度，按键一律升半音。把按键音也算上，右孔最低音不能低于左孔最高音。</p>
+        <p>从 C4 起排，保留半音齐全的方案，把整体互换吹吸的排列算作一种，共有 908 种。按各自完整音域评分，下面这组的十二调平均难度最低，为 {score(periodic.score)} 分。</p>
+        <div className="tuning-formula">吹　C4 → E♭4 → G4 → B♭4<br />吸　D4 → E4 → G♭4 → A♭4</div>
+        <p>松键时，吸气音依次相隔一个全音。同时吹响前三孔是 Cm，后三孔是 E♭ 大三和弦，四孔一起吹正好组成 C 小七和弦，因此我把这套调音命名为 <strong>Cm7</strong>。</p>
+        <Tradeoffs advantage="十二个大调全部好吹。松键时有 9 组相邻三度双音，算上按键，连续三孔能吹出 4 种大小三和弦。"
+          drawback="音域缩至 C4–B6，比标准调音少了最高的三个半音。改琴和重新学习指法的成本都很高。" />
         <KeyRatings result={periodic} />
         <TuningDiagram result={periodic} />
       </section>
@@ -125,7 +123,7 @@ export function HarmonicaTuningsPage() {
 
         <h3>只追求旋律表现，还有两个选择</h3>
         <p><strong>想保留完整音域，选 C6S。</strong>它解决了 C6 仍有的“五调不适”。代价是松键三连孔失去了 C、Dm、Am 和弦，松键相邻三度双音从 16 组减至 4 组。</p>
-        <p><strong>想让十二个大调都好吹，选 ATON。</strong>松键相邻三度双音一组也不剩，最高音从 D7 降至 D♭7，改琴和重新学习指法的成本也很高。</p>
+        <p><strong>想让十二个大调都好吹，选 Cm7。</strong>松键相邻三度双音增加到 9 组，代价是最高音降至 B6，整套指法也要重新学。</p>
       </section>
 
       <section id="model">

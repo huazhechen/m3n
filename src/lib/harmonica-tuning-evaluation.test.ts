@@ -49,7 +49,7 @@ describe('harmonica tuning benchmark', () => {
     ['c6', 60, 98, [225, 2241, 7512]],
     ['max', 60, 98, [225, 2241, 7512]],
     ['diminished', 60, 96, [211, 2115, 7064]],
-    ['periodic', 60, 97, [218, 2178, 7288]],
+    ['periodic', 60, 95, [204, 2052, 6840]],
     ['full-blow-draw', 64, 94, [169, 1737, 5720]],
   ] as const)('uses the complete playable range for %s', (tuning, low, high, expected) => {
     const result = evaluateHarmonicaTuning(tuning)
@@ -171,14 +171,19 @@ describe('harmonica tuning benchmark', () => {
     expect(evaluateC6Swaps([2, 6, 10]).keys).toEqual(evaluateHarmonicaTuning('max').keys)
   })
 
-  it('covers C4 through Db7 with a strict four-hole cycle and semitone slides', () => {
+  it('covers C4 through B6 on Cm7 with a strict four-hole cycle and semitone slides', () => {
     const layout = harmonicaLayout('periodic')
-    expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 38 }, (_, i) => 60 + i)))
+    expect(new Set(layout.map(action => action.midi))).toEqual(new Set(Array.from({ length: 36 }, (_, i) => 60 + i)))
+    expect(layout.filter(a => !a.pressed && a.hole <= 4).map(a => a.midi)).toEqual([60, 62, 63, 64, 67, 66, 70, 68])
+    for (let hole = 1; hole < 12; hole++) {
+      const pitches = (h: number) => layout.filter(a => a.hole === h).map(a => a.midi)
+      expect(Math.max(...pitches(hole))).toBeLessThanOrEqual(Math.min(...pitches(hole + 1)))
+    }
     for (const action of layout.filter(a => !a.pressed)) {
       expect(layout).toContainEqual({ ...action, pressed: true, midi: action.midi + 1 })
     }
     const assessment = evaluateHarmonicaLayout(layout)
-    expect(assessment.score).toBeCloseTo(14.119783958133, 8)
+    expect(assessment.score).toBeCloseTo(17.881577382514, 8)
     for (const action of layout.filter(a => a.hole <= 8)) {
       expect(layout).toContainEqual({ ...action, hole: action.hole + 4, midi: action.midi + 12 })
     }
@@ -188,7 +193,7 @@ describe('harmonica tuning benchmark', () => {
     ['standard', 8, 6],
     ['c6', 10, 6],
     ['max', 4, 0],
-    ['periodic', 0, 0],
+    ['periodic', 6, 3],
   ] as const)('counts adjacent slide-out thirds for %s across both breaths', (tuning, minor, major) => {
     const intervals = harmonicaChordWindows(harmonicaLayout(tuning))
       .filter(window => !window.pressed && window.pitches.length === 2)
