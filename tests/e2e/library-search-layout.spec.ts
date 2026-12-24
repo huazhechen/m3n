@@ -191,6 +191,8 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
         const text = await (await item.getType('text/plain')).text()
         const body = new DOMParser().parseFromString(html, 'text/html')
         document.body.dataset.copied = JSON.stringify({
+          allTables: body.querySelectorAll('table').length,
+          paragraphs: [...body.querySelectorAll('p')].map(p => p.textContent),
           images: body.querySelectorAll('img[src^="data:image/png"]').length,
           tables: [...body.querySelectorAll('table[border="1"]')]
             .filter(t => t.querySelector<HTMLElement>('thead th')?.style.backgroundColor).length,
@@ -203,6 +205,9 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
       },
     } })
   })
+  const mode = page.getByRole('checkbox', { name: /知乎兼容模式/ })
+  await expect(mode).toBeChecked()
+  await mode.uncheck()
   await button.tap()
   await expect(page.locator('.tuning-copy [role="status"]')).toContainText('已复制正文')
   const plain = await page.evaluate(() => document.body.dataset.plain)
@@ -216,6 +221,20 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
   expect(copied.text).toMatch(/^我用一套旋律难度评分方法/)
   expect(copied.text).toContain('参考资料')
   expect(copied.text).toContain('音型　原始分　换算分　权重')
+  await mode.check()
+  await page.getByRole('button', { name: '复制图文' }).tap()
+  await expect(page.locator('.tuning-copy [role="status"]')).toContainText('表格已转为分段文字')
+  const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
+  expect(mobile).toMatchObject({ images: 6, allTables: 0, controls: 0 })
+  const rows = await page.locator('#model tbody tr').evaluateAll(items =>
+    items.map(row => Array.from(row.querySelectorAll('th, td'), cell => cell.textContent!)))
+  for (const cells of rows) {
+    expect(mobile.paragraphs.some((p: string) => p.startsWith(`【${cells[0]}】`) && cells.every(c => p.includes(c)))).toBe(true)
+    for (const cell of cells) expect(mobile.text).toContain(cell)
+  }
+  expect(mobile.text).toContain('【优势】')
+  expect(mobile.text).toMatch(/【单向二度】原始分 [\d.]+，换算分 [\d.]+，权重 4。/)
+  await expect(page.locator('#model table')).toHaveCount(5)
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { value: {
       writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')),
@@ -224,9 +243,9 @@ test('copy tuning body includes diagrams and tables but excludes title and contr
   })
   await button.tap()
   const manual = page.getByRole('textbox', { name: '文章正文' })
-  await expect(manual).toHaveValue(copied.text)
+  await expect(manual).toHaveValue(mobile.text)
   await page.getByRole('button', { name: '收起正文框' }).tap()
   await expect(manual).toHaveCount(0)
   await page.getByRole('button', { name: '手动复制' }).tap()
-  await expect(manual).toHaveValue(copied.text)
+  await expect(manual).toHaveValue(mobile.text)
 })

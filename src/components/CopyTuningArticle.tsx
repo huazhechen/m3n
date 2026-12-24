@@ -22,9 +22,32 @@ function styleForPaste(body: HTMLElement) {
   }
 }
 
-function prepareBody(article: HTMLElement, withImages: boolean) {
+// Some mobile editors discard the entire table on paste. Keep each row
+// self-contained even when the destination only accepts plain text.
+function expandTables(body: HTMLElement) {
+  for (const table of body.querySelectorAll('table')) {
+    const headings = Array.from(table.tHead!.rows[0]!.cells, cell => cell.textContent)
+    const paragraphs = Array.from(table.tBodies[0]!.rows, row => {
+      const paragraph = document.createElement('p')
+      const label = document.createElement('strong')
+      label.textContent = `【${row.cells[0]!.textContent}】`
+      paragraph.append(label)
+      for (let i = 1; i < row.cells.length; i++) {
+        if (i > 1) paragraph.append('，')
+        if (headings.length > 2 && headings[i] !== '取样规则与示例') paragraph.append(headings[i] + ' ')
+        paragraph.append(...row.cells[i]!.childNodes)
+      }
+      if (!paragraph.textContent?.endsWith('。')) paragraph.append('。')
+      return paragraph
+    })
+    table.replaceWith(...paragraphs)
+  }
+}
+
+function prepareBody(article: HTMLElement, withImages: boolean, zhihu: boolean) {
   const body = article.cloneNode(true) as HTMLElement
   body.querySelector('h1')?.remove()
+  if (zhihu) expandTables(body)
   for (const list of body.querySelectorAll('dl')) {
     const paragraph = document.createElement('p')
     const tradeoffs = list.classList.contains('tuning-tradeoffs')
@@ -34,10 +57,10 @@ function prepareBody(article: HTMLElement, withImages: boolean) {
     const colors = tradeoffs ? ['#165653', '#984321'] : ['#176244', '#85580c', '#9c3428']
     for (const [index, term] of list.querySelectorAll('dt').entries()) {
       const label = document.createElement('strong')
-      label.textContent = term.textContent
+      label.textContent = zhihu ? `【${term.textContent}】` : term.textContent
       if (withImages) label.style.color = colors[index]!
       if (paragraph.childNodes.length) paragraph.append(document.createElement('br'))
-      paragraph.append(label, '　' + term.nextElementSibling!.textContent)
+      paragraph.append(label, zhihu ? '' : '　', term.nextElementSibling!.textContent ?? '')
     }
     list.replaceWith(paragraph)
   }
@@ -101,6 +124,7 @@ function copyPlainText(text: string) {
 }
 
 export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement | null> }) {
+  const [zhihu, setZhihu] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [manual, setManual] = useState('')
@@ -112,7 +136,7 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
 
   async function copy(withImages: boolean) {
     if (!article.current || busy) return
-    const { body, text } = prepareBody(article.current, withImages)
+    const { body, text } = prepareBody(article.current, withImages, zhihu)
     setBusy(true)
     setManual('')
     setMessage('')
@@ -123,7 +147,7 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
           'text/html': richBody(body),
           'text/plain': new Blob([text], { type: 'text/plain' }),
         })])
-        setMessage('已复制图文，粘贴后请核对配图和表格。')
+        setMessage(zhihu ? '已复制图文，表格已转为分段文字。' : '已复制图文，粘贴后请核对配图和表格。')
         return
       }
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
@@ -144,8 +168,16 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
       if (manual) {
         setManual('')
         setMessage('')
-      } else if (article.current) showManual(prepareBody(article.current, false).text)
+      } else if (article.current) showManual(prepareBody(article.current, false, zhihu).text)
     }}>{manual ? '收起正文框' : '手动复制'}</button>
+    <label>
+      <input type="checkbox" checked={zhihu} disabled={busy} onChange={event => {
+        setZhihu(event.target.checked)
+        setMessage('')
+        setManual('')
+      }} />
+      知乎兼容模式（表格转为分段文字）
+    </label>
     <span role="status">{manual ? message : busy ? '正在复制…' : message || '正文仅含文字，所有方式均不含标题。'}</span>
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
   </div>

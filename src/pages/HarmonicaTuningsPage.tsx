@@ -190,7 +190,7 @@ export function HarmonicaTuningsPage() {
         <p><strong>分数换算。</strong>将上述结果乘 10 得到原始分，再将原始分平方后除以 90。相邻孔移位、首次换向和切换按键合计 9 点，对应原始分 90，换算后仍为 90 分。平方换算放大高难度区间的差异，分数可以超过 90。</p>
 
         <h3>5　调性评分与图表解读</h3>
-        <p>三类音型分别完成换算，再按 4∶2∶1 加权平均。下表列出标准调音 F 大调的计算结果。</p>
+        <p>三类音型分别完成换算，再按 4∶2∶1 加权平均。以标准调音的 F 大调为例，三项得分如下。</p>
         <table className="tuning-method" aria-label="标准调音 F 大调分项得分">
           <thead><tr><th scope="col">音型</th><th scope="col">原始分</th><th scope="col">换算分</th><th scope="col">权重</th></tr></thead>
           <tbody>{fMajor.families.map(family => <tr key={family.family}>
