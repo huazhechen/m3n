@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { harmonicaDifficultyBand } from './harmonica-diagram'
 import { harmonicaLayout, pitchLabel, type HarmonicaAction } from './harmonica-scales'
 import { evaluateC6Swaps, evaluateHarmonicaLayout, evaluateHarmonicaTuning, harmonicaBenchmarkPhrases, harmonicaPositionContinuity, HARMONICA_BENCHMARK_RANGE, HARMONICA_PATTERN_FAMILIES, measureHarmonicaPhrase, phraseImportance } from './harmonica-tuning-evaluation'
 
@@ -7,6 +8,10 @@ const end: HarmonicaAction = { ...start, midi: 67 }
 const middle: HarmonicaAction = { ...start, hole: 1, midi: 65 }
 
 describe('harmonica tuning benchmark', () => {
+  it('classifies raw scores before rounding at 48 and 72', () => {
+    expect([0, 47.99, 48, 71.99, 72, 104].map(harmonicaDifficultyBand)).toEqual([0, 0, 1, 1, 2, 2])
+  })
+
   it('credits distinct playable near-optimal backups with diminishing returns', () => {
     const alternatives = [middle, { ...middle, hole: 3 }, { ...middle, hole: 2, breath: 'draw' } as const]
     const measure = (count: number) => measureHarmonicaPhrase([[start], alternatives.slice(0, count), [end]])

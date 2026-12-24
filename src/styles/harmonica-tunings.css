@@ -40,7 +40,12 @@
 .tunings-article thead { background: #eef5f0; }
 .tunings-article .tuning-summary td:last-child { white-space: normal; min-width: 7em; }
 .tunings-article strong { color: var(--tuning-accent); }
-.tuning-patterns { margin-top: 1.25rem; }
+.tuning-ratings { margin: 1rem 0; }
+.tuning-ratings div { display: flex; gap: .8rem; margin: .35rem 0; }
+.tuning-ratings dt { flex: none; font-weight: 700; color: #176244; }
+.tuning-ratings div:nth-child(2) dt { color: #85580c; }
+.tuning-ratings div:last-child dt { color: #9c3428; }
+.tuning-ratings dd { margin: 0; }
 .tuning-diagram { width: min(100%, 618px); margin: .8rem auto 1rem; }
 .tuning-diagram img { display: block; width: 100%; height: auto; }
 

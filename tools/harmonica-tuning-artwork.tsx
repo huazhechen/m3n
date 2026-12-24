@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { HarmonicaFingeringBoard } from '../src/components/HarmonicaFingeringDiagram.tsx'
 import { point, sector } from '../src/lib/circle-of-fifths-geometry.ts'
 import { CIRCLE_OF_FIFTHS, keyPitchClass } from '../src/lib/transpose-key.ts'
-import { difficultyColor } from '../src/lib/harmonica-diagram.ts'
+import { difficultyColor, HARMONICA_DIFFICULTY, harmonicaDifficultyBand } from '../src/lib/harmonica-diagram.ts'
 import { HARMONICA_KEYS, HARMONICA_TUNING_NAMES, harmonicaLayout, type HarmonicaTuning } from '../src/lib/harmonica-scales.ts'
 import { evaluateHarmonicaTuning, harmonicaPositionContinuity } from '../src/lib/harmonica-tuning-evaluation.ts'
 
@@ -13,8 +13,16 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
   return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width="618" height="720" viewBox="0 0 618 720"
     role="img" aria-labelledby="title description" fontFamily="Arial, 'Noto Sans CJK SC', sans-serif" fill="#173d36">
     <title id="title">{name} · 十二大调评分与全音位衔接难度</title>
-    <desc id="description">单向二度、折返二度、二度混合三度均用五音短句，按 4∶2∶1 加权，十二大调综合分越低越省力。全音位图按绝对音名标注，颜色表示相邻半音及全音的平均衔接代价。</desc>
+    <desc id="description">单向二度、折返二度、二度混合三度均用五音短句，按 4∶2∶1 加权，十二大调按好吹、能吹、难吹三档着色。全音位图按绝对音名标注，颜色表示相邻半音及全音的平均衔接代价。</desc>
     <rect x="0" y="0" width="618" height="720" rx="12" fill="#f7f9f5" />
+    {HARMONICA_DIFFICULTY.map(({ label, color, start }, i) => {
+      const next = HARMONICA_DIFFICULTY[i + 1]
+      return <g key={label} transform={`translate(18 ${142 + 36 * i})`}>
+        <circle cx="6" cy="-5" r="6" fill={color} />
+        <text x="20" fontSize="14" fontWeight="600">{label}</text>
+        <text x="54" fontSize="13">{next ? (i === 0 ? `< ${next.start}` : `${start}–<${next.start}`) : `≥ ${start}`}</text>
+      </g>
+    })}
     <g transform="translate(129 4)" textAnchor="middle">
       {CIRCLE_OF_FIFTHS.map(([tonic], index) => {
         const key = keyPitchClass(tonic)
@@ -22,7 +30,7 @@ export function renderHarmonicaTuningSvg(tuning: HarmonicaTuning) {
         const angle = index * 30
         const [x, y] = point(135, angle)
         return <g key={key} data-key={key}>
-          <path d={sector(98, 172, angle)} fill={difficultyColor(score)} stroke="#f7f9f5" strokeWidth="3" />
+          <path d={sector(98, 172, angle)} fill={HARMONICA_DIFFICULTY[harmonicaDifficultyBand(score)].color} stroke="#f7f9f5" strokeWidth="3" />
           <g transform={`translate(${x} ${y})`}>
             <text y="-3" fontSize="20" fontWeight="700">{HARMONICA_KEYS[key]}</text>
             <text y="17" fontSize="16">{score.toFixed(1)}</text>

@@ -75,9 +75,16 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
       await expect(diagrams).toHaveCount(6)
       const reviews = page.locator('.tunings-article section').filter({ has: page.locator('figure') })
       for (const review of await reviews.all()) {
-        await expect(review.locator('dt')).toHaveText(['优势', '劣势'])
+        await expect(review.locator('.tuning-tradeoffs dt')).toHaveText(['优势', '劣势'])
+        await expect(review.locator('.tuning-ratings dt')).toHaveText(['好吹', '能吹', '难吹'])
       }
-      await expect(page.locator('#diminished dd').last()).toContainText('没有特别好吹的调')
+      await expect(page.locator('#diminished .tuning-tradeoffs dd').last()).toContainText('没有特别好吹的调')
+      await expect(page.locator('#comparison .tuning-ratings dd').last()).toHaveText('D、E、G、A、B')
+      await expect(page.locator('#diminished .tuning-ratings dd').nth(1)).toHaveText('无')
+      await expect(page.locator('.tuning-summary tbody td:nth-child(3)')).toHaveText([
+        '4／3／5', '5／2／5', '4／0／8', '7／5／0', '7／5／0', '12／0／0',
+      ])
+      await expect(page.locator('#periodic .tuning-ratings dd').first()).toHaveText('全部十二个大调')
       await expect(page.locator('.tunings-article').locator('select, button, a, input')).toHaveCount(0)
       for (const diagram of await diagrams.all()) {
         const url = await diagram.evaluate((image: HTMLImageElement) => image.src)
