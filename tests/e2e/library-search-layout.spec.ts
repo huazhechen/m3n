@@ -49,7 +49,7 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     }
     await header.getByRole('button', { name: '更多', exact: true }).click()
     const dropdown = header.locator('.tools-dropdown')
-    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '调音', '节拍器', '视奏练耳', '制谱'])
+    expect(await dropdown.getByRole('link').allTextContents()).toEqual(['音阶', '节拍器', '视奏练耳', '制谱'])
     await expect(dropdown.getByRole('link', { name: '音阶', exact: true })).toBeVisible()
     await expect(dropdown.getByRole('link', { name: '节拍器', exact: true })).toBeVisible()
     const bounds = (await dropdown.boundingBox())!
@@ -59,18 +59,21 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
     await page.keyboard.press('Escape')
     await expect(dropdown).toHaveCount(0)
   }
-  for (const [label, path] of [['音阶', '/tools/scales'], ['调音', '/tunes'], ['节拍器', '/tools/metronome']]) {
+  for (const [label, path] of [['音阶', '/tools/scales'], ['节拍器', '/tools/metronome']]) {
     await header.getByRole('button', { name: '更多', exact: true }).click()
     const navigate = () => header.getByRole('link', { name: label, exact: true }).click()
-    if (path === '/tools/scales' || path === '/tunes') await checkPendingPage(page,
-      { module: path === '/tunes' ? 'HarmonicaTuningsPage' : 'HarmonicaScalesPage', path, ready: '.tools-page', header: 'tool' }, navigate)
+    if (path === '/tools/scales') await checkPendingPage(page,
+      { module: 'HarmonicaScalesPage', path, ready: '.tools-page', header: 'tool' }, navigate)
     else {
       await navigate()
       await expect(page).toHaveURL(path)
       await waitForMount(page, '.tools-page')
     }
     await expect(page.locator('.tools-page')).toBeVisible()
-    if (path === '/tunes') {
+    if (path === '/tools/scales') {
+      await checkPendingPage(page,
+        { module: 'HarmonicaTuningsPage', path: '/tunes', ready: '.tunings-article', header: 'tool' },
+        () => page.getByRole('link', { name: '查看调音比较与评分方法' }).click())
       await expect(page.locator('.tools-page > :last-child')).toHaveClass("tunings-article")
       await expect(page.locator('.tools-page [download], .tools-page textarea')).toHaveCount(0)
       await expect(page.locator('#model table')).toHaveCount(5)
@@ -119,6 +122,8 @@ test('touch library keeps sticky search aligned', async ({ page }) => {
         expect(counts).toEqual([12, 48, true])
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.goBack()
+      await expect(page).toHaveURL('/tools/scales')
     }
     await page.goBack()
     await expect(header).toBeVisible()
@@ -183,7 +188,7 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('Zhihu copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
+test('tuning page shows six high-resolution PNGs without publishing controls', async ({ page }) => {
   await page.goto('/tunes')
   const gallery = page.getByRole('complementary', { name: '高清评分图' })
   const pngs = gallery.locator('img')
@@ -195,71 +200,5 @@ test('Zhihu copy embeds six score images with captions and preserves table value
     await expect(img).toHaveJSProperty('naturalHeight', 2352)
   }
   await expect(pngs.last()).toHaveAttribute('alt', 'Cm7调音高清评分图')
-  const toolbar = page.locator('.tuning-copy')
-  await expect(toolbar.locator('button, input')).toHaveCount(1)
-  const button = toolbar.getByRole('button', { name: '一键复制为知乎内容' })
-  await expect(button).toBeVisible()
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-      async writeText(text: string) {
-        document.body.dataset.plain = text
-      },
-      async write([item]: ClipboardItem[]) {
-        const html = await (await item.getType('text/html')).text()
-        const text = await (await item.getType('text/plain')).text()
-        const body = new DOMParser().parseFromString(html, 'text/html')
-        document.body.dataset.copied = JSON.stringify({
-          allTables: body.querySelectorAll('table').length,
-          paragraphs: [...body.querySelectorAll('p')].map(p => p.textContent),
-          images: body.querySelectorAll('img').length,
-          captions: [...body.querySelectorAll('p > img[src^="data:image/png;base64,"]')]
-            .map(img => img.parentElement?.nextElementSibling?.textContent),
-          headings: body.querySelectorAll('h2, h3').length,
-          labels: [...body.querySelectorAll('p > strong')].map(el => el.textContent),
-          controls: body.querySelectorAll('h1, button, nav').length,
-          text,
-        })
-      },
-    } })
-  })
-  await button.tap()
-  await expect(toolbar.getByRole('status')).toContainText('已复制正文')
-  const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
-  expect(mobile).toMatchObject({ images: 6, allTables: 0, controls: 0 })
-  expect(mobile.captions).toEqual(await page.locator('article figcaption').allTextContents())
-  expect(mobile.headings).toBe(await page.locator('article h2, article h3').count())
-  expect(mobile.labels).toEqual(expect.arrayContaining(['【优势】', '【劣势】']))
-  expect(mobile.text).toMatch(/^我设计了一套旋律难度评分方法/)
-  expect(mobile.text).toContain('参考资料')
-  const tables = await page.locator('#model table').evaluateAll(items =>
-    items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))
-  await expect(toolbar.locator('img, [download]')).toHaveCount(0)
-  expect(mobile.text).toContain('图 6　Cm7调音')
-  expect(mobile.text).toContain('C6S')
-  expect(mobile.text).not.toContain('长按下方图片')
-  await expect(toolbar.locator('select')).toHaveCount(0)
-  for (const rows of tables) {
-    for (const cells of rows.slice(1)) {
-      const line = mobile.paragraphs.find((p: string) =>
-        p.startsWith(`【${cells[0]}】`) && cells.every(c => p.includes(c)))
-      expect(line).toBeTruthy()
-      expect(mobile.text).toContain(line)
-    }
-  }
-  expect(mobile.text).toMatch(/【单向二度】原始分 [\d.]+，换算分 [\d.]+，权重 4。/)
-  expect(mobile.text).toContain('【优势】')
-  await expect(page.locator('#model table')).toHaveCount(5)
-  await page.evaluate(() => {
-    document.execCommand = () => false
-    navigator.clipboard.write = async () => { throw new DOMException('Denied', 'NotAllowedError') }
-  })
-  await button.tap()
-  await expect(toolbar.getByRole('status')).toContainText('仅复制了纯文本')
-  expect(await page.evaluate(() => document.body.dataset.plain)).toBe(mobile.text)
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined })
-    document.execCommand = () => false
-  })
-  await button.tap()
-  await expect(page.getByRole('textbox', { name: '文章正文' })).toHaveValue(mobile.text)
+  await expect(page.getByRole('button', { name: /复制/ })).toHaveCount(0)
 })

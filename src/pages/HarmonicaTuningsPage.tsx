@@ -1,5 +1,3 @@
-import { useRef } from 'react'
-import { CopyTuningArticle } from '../components/CopyTuningArticle'
 import tuningImages from 'virtual:m3n-harmonica-tuning-svg'
 import { TopNav } from '../components/TopNav'
 import { HARMONICA_TUNINGS, HARMONICA_DIFFICULTY, harmonicaDifficultyBand } from '../lib/harmonica-diagram'
@@ -53,10 +51,8 @@ function KeyRatings({ result }: { result: typeof standard }) {
 }
 
 export function HarmonicaTuningsPage() {
-  const article = useRef<HTMLElement>(null)
   return <main className="tools-page">
     <TopNav />
-    <CopyTuningArticle article={article} />
     <aside className="tuning-pngs" aria-label="高清评分图">
       <p>长按下方图片，保存高清 PNG</p>
       {HARMONICA_TUNINGS.map((tuning, index) => {
@@ -68,7 +64,7 @@ export function HarmonicaTuningsPage() {
         </figure>
       })}
     </aside>
-    <article ref={article} className="tunings-article">
+    <article className="tunings-article">
       <header className="tunings-intro">
         <h1>从“五调不适”到十二调都好吹——半音阶口琴调音的终极答案</h1>
         <p>我设计了一套旋律难度评分方法，比较了四种常见调音在各自完整音域内的表现，结果印证了龙登杰提出的“五调不适”。综合旋律、和声与上手成本，我认为 <strong>C6 是最佳调音方案</strong>。如果更看重旋律表现，我还提出了两种新方案。<strong>C6S</strong> 在保留完整音域的同时解决了“五调不适”，<strong>Cm7</strong> 则让十二个大调都好吹。</p>
