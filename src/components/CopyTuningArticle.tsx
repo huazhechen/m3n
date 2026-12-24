@@ -26,128 +26,73 @@ function expandTable(table: HTMLTableElement) {
   table.replaceWith(...paragraphs)
 }
 
-function prepareBody(article: HTMLElement, diagrams: Promise<ScoreImage[]>) {
+type Part = '主帖' | '一楼附录'
+
+function prepareText(article: HTMLElement, part: Part) {
   const body = article.cloneNode(true) as HTMLElement
-  body.querySelector('h1')?.remove()
+  for (const block of Array.from(body.children)) {
+    if (block.matches('#model, #references') !== (part === '一楼附录')) block.remove()
+  }
   for (const table of body.querySelectorAll('table')) expandTable(table)
   for (const list of body.querySelectorAll('dl')) {
     list.replaceWith(...Array.from(list.querySelectorAll('dt'), term =>
       labeledParagraph(term.textContent ?? '', term.nextElementSibling?.textContent ?? '')))
   }
-
-  // Use standalone paragraphs instead of relying on the page's grid, colors or line breaks.
-  for (const block of body.querySelectorAll('.tuning-formula, figcaption')) {
-    const p = document.createElement('p')
-    p.append(...block.childNodes)
-    block.replaceWith(p)
-  }
-  for (const el of body.querySelectorAll('header, section, figure')) el.replaceWith(...el.childNodes)
-  const pictures = Array.from(body.querySelectorAll('img'))
-  for (const img of pictures) {
-    img.removeAttribute('loading')
-    img.style.cssText = 'max-width:100%;height:auto'
-    const paragraph = document.createElement('p')
-    img.replaceWith(paragraph)
-    paragraph.append(img)
-  }
-
-  const blocks = Array.from(body.children, block => {
-    block.removeAttribute('id')
-    const copy = block.cloneNode(true) as Element
-    for (const br of copy.querySelectorAll('br')) br.replaceWith('\n')
-    const text = copy.textContent?.trim()
+  for (const br of body.querySelectorAll('br')) br.replaceWith('\r\n')
+  const blocks = Array.from(body.querySelectorAll<HTMLElement>('h2, h3, p, figcaption, .tuning-formula'), block => {
+    const text = block.dataset.tieba ?? block.textContent?.trim()
     return block.tagName === 'H2' ? `【${text}】` : text
   })
-  return {
-    html: diagrams.then(images => {
-      pictures.forEach((img, index) => {
-        img.src = images[index]?.inline || img.src
-      })
-      return body.innerHTML
-    }),
-    text: blocks.filter(Boolean).join('\n\n'),
-  }
+  if (part === '主帖') blocks.push('评分方法和参考资料见一楼。')
+  return blocks.filter(Boolean).join('\r\n\r\n')
 }
-
-type ScoreImage = { inline: string; download: string }
 
 async function scoreImages(article: HTMLElement) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return []
   const diagrams = Array.from(article.querySelectorAll<HTMLImageElement>('figure img'))
-  const images: ScoreImage[] = []
+  const images: string[] = []
   for (const diagram of diagrams) {
     try {
       const img = new Image()
       img.src = diagram.src
       await img.decode()
-      // Keep the clipboard compact on phones, with a separate high-resolution copy for saving.
-      const render = (scale: number) => {
-        canvas.width = img.naturalWidth * scale
-        canvas.height = img.naturalHeight * scale
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        return canvas.toDataURL('image/png')
-      }
-      images.push({ inline: render(1), download: render(2) })
+      canvas.width = img.naturalWidth * 2
+      canvas.height = img.naturalHeight * 2
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      images.push(canvas.toDataURL('image/png'))
     } catch {
-      // Preserve the original figure number when a single diagram fails.
-      images.push({ inline: '', download: '' })
+      images.push('')
     }
   }
   return images
 }
 
-// Older mobile browsers can still supply rich HTML via the synchronous copy event.
-function legacyCopy(html: string, text: string) {
-  let rich = false
-  function onCopy(event: ClipboardEvent) {
-    if (!event.clipboardData) return
-    event.clipboardData.setData('text/plain', text)
-    event.clipboardData.setData('text/html', html)
-    event.preventDefault()
-    rich = true
+// Rich paste can flatten paragraph boundaries in the Tieba editor.
+async function writeClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Older browsers may still allow copying a selected text field.
+    }
   }
   const field = document.createElement('textarea')
   field.value = text
   field.readOnly = true
   field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'
   document.body.append(field)
-  document.addEventListener('copy', onCopy)
   try {
     field.focus()
     field.select()
     field.setSelectionRange(0, text.length)
-    if (document.execCommand('copy')) return rich ? 'rich' : 'plain'
+    return document.execCommand('copy')
   } catch {
-    return undefined
+    return false
   } finally {
-    document.removeEventListener('copy', onCopy)
     field.remove()
-  }
-}
-
-async function writeClipboard(html: Promise<string>, text: string) {
-  const blob = (markup: string) => new Blob([markup], { type: 'text/html' })
-  if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({
-        // Start the write in the original tap handler, before decoding the six images.
-        'text/html': html.then(blob),
-        'text/plain': new Blob([text], { type: 'text/plain' }),
-      })])
-      return 'rich'
-    } catch {
-      // Try the synchronous copy event before falling back to text alone.
-    }
-  }
-  const copied = legacyCopy(await html, text)
-  if (copied) return copied
-  try {
-    await navigator.clipboard.writeText(text)
-    return 'plain'
-  } catch {
-    return undefined
   }
 }
 
@@ -155,25 +100,22 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [manual, setManual] = useState('')
-  const [images, setImages] = useState<ScoreImage[]>([])
+  const [images, setImages] = useState<string[]>([])
 
-  async function copy() {
+  async function copy(part: Part) {
     if (!article.current || busy) return
-    const diagrams = images.length ? Promise.resolve(images) : scoreImages(article.current)
-    const { html, text } = prepareBody(article.current, diagrams)
-    if (!images.length) void diagrams.then(setImages)
+    const text = prepareText(article.current, part)
     setBusy(true)
     setManual('')
     setMessage('')
     try {
-      const result = await writeClipboard(html, text)
-      if (result === 'rich') {
-        setMessage('已复制正文和评分图，请粘贴到贴吧发帖框，核对六张图是否齐全。')
-      } else if (result === 'plain') {
-        setMessage('仅复制了纯文本，请按图注补充评分图。')
+      const copied = writeClipboard(text)
+      if (part === '主帖' && !images.length) void scoreImages(article.current).then(setImages)
+      if (await copied) {
+        setMessage(`已复制${part}（${text.length} 字符，含换行）`)
       } else {
         setManual(text)
-        setMessage('请长按下方文字，全选后复制。')
+        setMessage(`请长按下方文字，全选后复制${part}。`)
       }
     } finally {
       setBusy(false)
@@ -181,12 +123,13 @@ export function CopyTuningArticle({ article }: { article: RefObject<HTMLElement 
   }
 
   return <div className="tuning-copy">
-    <button type="button" onClick={copy} disabled={busy}>一键复制为百度贴吧</button>
+    <button type="button" onClick={() => copy('主帖')} disabled={busy}>复制贴吧主帖</button>
+    <button type="button" onClick={() => copy('一楼附录')} disabled={busy}>复制一楼附录</button>
     <span role="status">{busy ? '正在复制…' : message}</span>
     {manual && <textarea readOnly aria-label="文章正文" value={manual} onFocus={e => e.currentTarget.select()} />}
     {images.length > 0 && <div className="tuning-copy-images">
-      <p>若粘贴后缺图，请长按保存下方高清图，再到贴吧按图号添加。</p>
-      {images.map(({ download: src }, i) => <div key={i}>
+      <p>主帖只复制文字。长按保存高清评分图，在贴吧按图号添加。</p>
+      {images.map((src, i) => <div key={i}>
         {src && <img src={src} alt={`评分图 ${i + 1}`} />}
         图 {i + 1}{!src && ' 未生成'}
       </div>)}

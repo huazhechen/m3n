@@ -177,77 +177,56 @@ async function checkPendingPage(page: Page, destination: {
   await page.unroute(pattern)
 }
 
-test('Tieba copy embeds six score images with captions and preserves table values as labeled paragraphs', async ({ page }) => {
+test('Tieba copies two plain text posts with line breaks under the 2000 character limit', async ({ page }) => {
   await page.goto('/tunes')
   const toolbar = page.locator('.tuning-copy')
-  await expect(toolbar.locator('button, input')).toHaveCount(1)
-  const button = toolbar.getByRole('button', { name: '一键复制为百度贴吧' })
-  await expect(button).toBeVisible()
+  await expect(toolbar.getByRole('button')).toHaveCount(2)
+  const main = toolbar.getByRole('button', { name: '复制贴吧主帖' })
+  const reply = toolbar.getByRole('button', { name: '复制一楼附录' })
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-      async writeText(text: string) {
-        document.body.dataset.plain = text
-      },
-      async write([item]: ClipboardItem[]) {
-        const html = await (await item.getType('text/html')).text()
-        const text = await (await item.getType('text/plain')).text()
-        const body = new DOMParser().parseFromString(html, 'text/html')
-        document.body.dataset.copied = JSON.stringify({
-          allTables: body.querySelectorAll('table').length,
-          paragraphs: [...body.querySelectorAll('p')].map(p => p.textContent),
-          images: body.querySelectorAll('img').length,
-          captions: [...body.querySelectorAll('p > img[src^="data:image/png;base64,"]')]
-            .map(img => img.parentElement?.nextElementSibling?.textContent),
-          headings: body.querySelectorAll('h2, h3').length,
-          labels: [...body.querySelectorAll('p > strong')].map(el => el.textContent),
-          controls: body.querySelectorAll('h1, button, nav').length,
-          text,
-        })
-      },
+      writeText: async (text: string) => { document.body.dataset.plain = text },
     } })
   })
-  await button.tap()
-  await expect(toolbar.getByRole('status')).toContainText('已复制正文')
-  const mobile = await page.evaluate(() => JSON.parse(document.body.dataset.copied!))
-  expect(mobile).toMatchObject({ images: 6, allTables: 0, controls: 0 })
-  expect(mobile.captions).toEqual(await page.locator('article figcaption').allTextContents())
-  expect(mobile.headings).toBe(await page.locator('article h2, article h3').count())
-  expect(mobile.labels).toEqual(expect.arrayContaining(['【优势】', '【劣势】']))
-  expect(mobile.text).toMatch(/^我用一套旋律难度评分方法/)
-  expect(mobile.text).toContain('【第一章　常见调音分析】')
-  expect(mobile.text).toContain('参考资料')
-  expect(mobile.text).toContain('图 5　C6S调音')
-  const tables = await page.locator('#model table').evaluateAll(items =>
-    items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))
+  const read = () => page.evaluate(() => document.body.dataset.plain!)
+  await main.tap()
+  await expect(toolbar.getByRole('status')).toContainText('已复制主帖')
+  const post = await read()
+  expect(post.length).toBeLessThan(2000)
+  expect(post).toMatch(/^我用一套旋律难度评分方法/)
+  expect(post).toContain('\r\n\r\n【第一章　常见调音分析】\r\n\r\n')
+  expect(post).toContain('C6S　解决“五调不适”的首选\r\n保留')
+  expect(post).not.toContain('【附录')
+  expect(post.match(/【优势】/g)).toHaveLength(6)
+  for (const caption of await page.locator('article figcaption').allTextContents()) {
+    expect(post).toContain(caption)
+  }
   const pngs = toolbar.locator('img[src^="data:image/png"]')
   await expect(pngs).toHaveCount(6)
-  for (const [index, image] of (await pngs.all()).entries()) {
-    await expect(image).toHaveJSProperty('naturalWidth', 1236)
-    expect(mobile.text).toContain(`图 ${index + 1}　`)
-  }
-  await expect(toolbar.locator('select')).toHaveCount(0)
+  for (const image of await pngs.all()) await expect(image).toHaveJSProperty('naturalWidth', 1236)
+
+  await reply.tap()
+  await expect(toolbar.getByRole('status')).toContainText('已复制一楼附录')
+  const appendix = await read()
+  expect(appendix.length).toBeLessThan(2000)
+  expect(appendix).toMatch(/^【附录　旋律难度评分方法】\r\n\r\n/)
+  expect(appendix).not.toContain('【优势】')
+  expect(appendix).toContain('参考资料')
+  const tables = await page.locator('#model table').evaluateAll(items =>
+    items.map(table => [...table.querySelectorAll('tr')].map(row => [...row.cells].map(cell => cell.textContent!))))
+  expect(tables).toHaveLength(5)
   for (const rows of tables) {
     for (const cells of rows.slice(1)) {
-      const line = mobile.paragraphs.find((p: string) =>
-        p.startsWith(`【${cells[0]}】`) && cells.every(c => p.includes(c)))
-      expect(line).toBeTruthy()
-      expect(mobile.text).toContain(line)
+      expect(appendix.split('\r\n').some(line =>
+        line.startsWith(`【${cells[0]}】`) && cells.every(c => line.includes(c)))).toBeTruthy()
     }
   }
-  expect(mobile.text).toMatch(/【单向二度】原始分 [\d.]+，换算分 [\d.]+，权重 4。/)
-  expect(mobile.text).toContain('【优势】')
-  await expect(page.locator('#model table')).toHaveCount(5)
-  await page.evaluate(() => {
-    document.execCommand = () => false
-    navigator.clipboard.write = async () => { throw new DOMException('Denied', 'NotAllowedError') }
-  })
-  await button.tap()
-  await expect(toolbar.getByRole('status')).toContainText('仅复制了纯文本')
-  expect(await page.evaluate(() => document.body.dataset.plain)).toBe(mobile.text)
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined })
     document.execCommand = () => false
   })
-  await button.tap()
-  await expect(page.getByRole('textbox', { name: '文章正文' })).toHaveValue(mobile.text)
+  await reply.tap()
+  await expect(toolbar.getByRole('textbox')).toHaveValue(appendix.replaceAll('\r\n', '\n'))
+  await main.tap()
+  await expect(toolbar.getByRole('textbox')).toHaveValue(post.replaceAll('\r\n', '\n'))
 })
