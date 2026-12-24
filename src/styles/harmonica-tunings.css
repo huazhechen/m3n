@@ -25,11 +25,16 @@
 .tunings-article th,
 .tunings-article td { border-bottom: 1px solid var(--tuning-rule); padding: .55rem .6rem; text-align: left; }
 .tunings-article thead { background: #eef5f0; }
+.tunings-article .tuning-summary td:last-child { white-space: normal; min-width: 7em; }
+.tunings-article strong { color: var(--tuning-accent); }
 .tuning-patterns { margin-top: 1.25rem; }
 .tuning-diagram { width: min(100%, 618px); margin: .8rem auto 1rem; }
 .tuning-diagram img { display: block; width: 100%; height: auto; }
 
 @media (max-width: 420px) {
+  .tunings-article .tuning-summary { font-size: .83rem; }
+  .tunings-article .tuning-summary :is(th, td) { padding-inline: .23rem; }
+  .tunings-article .tuning-summary td:last-child { min-width: 0; }
   .tunings-article th,
   .tunings-article td { padding-inline: .475rem; }
 }
