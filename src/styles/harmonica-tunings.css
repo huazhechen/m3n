@@ -35,6 +35,27 @@
 .tuning-tradeoffs dt:last-of-type { color: #984321; }
 .tuning-tradeoffs dd { margin: 0; }
 .tuning-formula { margin: .8rem 0; padding: .65rem 1rem; background: #eef5f0; border-inline-start: 3px solid #639281; font-weight: 650; }
+.tuning-method {
+  width: 100%;
+  border-collapse: collapse;
+  margin: .9rem 0;
+  font-size: .94rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.tuning-method :is(th, td) {
+  border-bottom: 1px solid var(--tuning-rule);
+  padding: .55rem clamp(.3rem, 1.25vw, .85rem);
+  text-align: left;
+  vertical-align: top;
+}
+.tuning-method thead { background: #e9f3ee; color: var(--tuning-accent); }
+.tuning-method th { white-space: nowrap; }
+.tuning-method tbody tr:nth-child(even) { background: #f7faf8; }
+@media (max-width: 420px) {
+  .tuning-method { font-size: .85rem; }
+  .tuning-method tbody th { white-space: normal; min-width: 4em; }
+}
 .tunings-article strong { color: var(--tuning-accent); }
 .tuning-ratings { margin: 1rem 0; }
 .tuning-ratings div { display: flex; gap: .8rem; margin: .35rem 0; }
@@ -53,7 +74,7 @@
 @media print {
   .tunings-article { border: 0; width: 100%; padding: 0; color: black; }
   .tunings-article h2, .tunings-article h3 { break-after: avoid; }
-  .tuning-diagram, .tuning-formula { break-inside: avoid; }
+  .tuning-diagram, .tuning-formula, .tuning-method { break-inside: avoid; }
   .tuning-diagram { width: 66%; }
   .tunings-article table { font-size: 9pt; white-space: normal; }
 }
