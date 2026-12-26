@@ -72,16 +72,17 @@ function candidates(key: string): HarmonyChord[] {
   } else {
     chords.push({ ...chords[3]!, intervals: [0, 3, 7] }) // borrowed minor iv
     chords.push({ ...chords[3]!, intervals: [0, 3, 7, 10] }) // borrowed minor iv7
-    // Common major-key mixture and applied dominant harmony. Keep these as
-    // explicit functional candidates so chromatic roots enter the same graph.
-    const tonic = root
-    chords.push(
-      { root: (tonic + 10) % 12, intervals: [0, 4, 7], node: 'bVII' },
-      { root: (tonic + 8) % 12, intervals: [0, 4, 7], node: 'bVI' },
-      { root: (tonic + 3) % 12, intervals: [0, 4, 7], node: 'bIII' },
-      { root: (tonic + 2) % 12, intervals: [0, 4, 7], node: 'II' },
-      { root: (tonic + 2) % 12, intervals: [0, 4, 7, 10], node: 'II7' },
-    )
+    if (!mode) {
+      // Common major-key mixture and applied dominant harmony. Keep these as
+      // explicit functional candidates so chromatic roots enter the same graph.
+      chords.push(
+        { root: (root + 10) % 12, intervals: [0, 4, 7], node: 'bVII' },
+        { root: (root + 8) % 12, intervals: [0, 4, 7], node: 'bVI' },
+        { root: (root + 3) % 12, intervals: [0, 4, 7], node: 'bIII' },
+        { root: (root + 2) % 12, intervals: [0, 4, 7], node: 'II' },
+        { root: (root + 2) % 12, intervals: [0, 4, 7, 10], node: 'II7' },
+      )
+    }
   }
   return chords
 }
