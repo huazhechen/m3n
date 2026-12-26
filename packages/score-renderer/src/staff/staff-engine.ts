@@ -67,11 +67,11 @@ class StaffNoteOutput {
   readonly ink: Ink[] = []
   readonly nodes: XmlNode[] = []
   constructor(readonly numeric: boolean) {}
-  glyph(name: StaffGlyph, x: number, y: number, size: number, cls?: string) {
+  glyph(name: StaffGlyph, x: number, y: number, size: number, cls?: string, degree?: number) {
     if (this.numeric) appendStaffGlyphInk(this.ink, name, size, x, y)
     else {
       const node = staffGlyph(name, x, y, size)
-      this.nodes.push(cls ? element('g', { class: cls }, [node]) : node)
+      this.nodes.push(cls ? element('g', { class: cls, ...(degree ? { 'data-m3n-degree': String(degree) } : {}) }, [node]) : node)
     }
   }
   line(x1: number, y1: number, x2: number, y2: number, width: number, cls: string, note: StaffNoteAnchor) {
@@ -101,7 +101,9 @@ function drawNote(note: StaffNoteAnchor, staveY: number, numericOnly = false, ou
       drawing.line(left, staveY + y, right, staveY + y, unit * 2 * ledgerGeometry.halfStroke, 'ledger-line', note)
     }
   }
-  for (const head of p.heads) drawing.glyph(p.head, note.x + head.x, staveY + head.y + (p.rest && p.dur === 1 ? -(staffMusicSize() / 4) : 0), size, p.rest ? 'rest-symbol' : 'notehead')
+  for (const [index, head] of p.heads.entries()) drawing.glyph(p.head, note.x + head.x,
+    staveY + head.y + (p.rest && p.dur === 1 ? -(staffMusicSize() / 4) : 0), size,
+    p.rest ? 'rest-symbol' : 'notehead', p.item.pitches[index]?.degree)
   if (!p.rest && p.dur > 1) {
     const root = p.direction === 1 ? Math.max(...note.ys) - unit * .1 : Math.min(...note.ys) + unit * .1
     drawing.line(note.stemX, root, note.stemX, note.stemEnd, unit * .1, 'stem', note)

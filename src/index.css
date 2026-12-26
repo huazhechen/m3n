@@ -802,6 +802,16 @@ textarea::selection {
   font-synthesis: weight style;
 }
 
+/* Optional movable-do colors on staff noteheads. Accidental signs and all
+   other engraving remain monochrome so pitch spelling stays explicit. */
+.score-paper[data-degree-colors="true"] [data-m3n-degree="1"] text { fill: #2878b5; }
+.score-paper[data-degree-colors="true"] [data-m3n-degree="2"] text { fill: #25a6a0; }
+.score-paper[data-degree-colors="true"] [data-m3n-degree="3"] text { fill: #8862a8; }
+.score-paper[data-degree-colors="true"] [data-m3n-degree="4"] text { fill: #32965b; }
+.score-paper[data-degree-colors="true"] [data-m3n-degree="5"] text { fill: #e68725; }
+.score-paper[data-degree-colors="true"] [data-m3n-degree="6"] text { fill: #d1aa24; }
+.score-paper[data-degree-colors="true"] [data-m3n-degree="7"] text { fill: #d94a45; }
+
 /* The screen frame is 108% of the SVG width: 4% on each side. */
 .score-renderer > .score-paper[data-render-mode="continuous"] {
   box-sizing: border-box;

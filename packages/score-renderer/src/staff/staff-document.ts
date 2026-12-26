@@ -7,7 +7,7 @@ import {
 import { staffDisplayScore } from './display-score.js'
 import { mergeStaffTiedNotes } from './staff-tied-notes.js'
 
-export type StaffPitch = { key: string; accidental: string; explicit: boolean }
+export type StaffPitch = { key: string; accidental: string; explicit: boolean; degree?: number }
 export type StaffEvent = {
   id: string; event: ScoreEvent; pitches: StaffPitch[]; lyrics: ScoreEventLyric[]
   children?: StaffEvent[]; onset: number; beats: number
@@ -112,7 +112,8 @@ export function projectStaffDocument(input: ScoreDocument, transpose = 0, includ
           if (explicit) accidentals.set(identity, accidentalNames[value.accid] ?? '')
           const accidental = accidentals.get(identity) ?? accidentalNames[value.accidGes ?? ''] ?? ''
           const transposed = transposePitch(value.pname, accidental, oct, event.key)
-          return { key: `${transposed.letter}${transposed.accidental === 'n' ? '' : transposed.accidental}/${transposed.octave}`, accidental: transposed.accidental, explicit }
+          const degree = Number(/^([1-7])/.exec(token)?.[1] ?? 0)
+          return { key: `${transposed.letter}${transposed.accidental === 'n' ? '' : transposed.accidental}/${transposed.octave}`, accidental: transposed.accidental, explicit, degree }
         }
         const items = (measure?.events ?? []).map(event => {
           if (event.key !== activeKey) accidentals.clear()

@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { projectStaffDocument, staffKey } from './staff-document.js'
 
 describe('direct staff display projection', () => {
+  it('retains the source movable-do degrees in major and minor keys', () => {
+    const major = projectStaffDocument(analyzeM3N('{key=C}{4/4}\nN: 1 2 3 4 5 6 7 1e |||').score)
+    const minor = projectStaffDocument(analyzeM3N('{key=Am}{4/4}\nN: 1 2 3 4 5 6 7 1e |||').score)
+    expect(major.measures[0]!.melody.map(event => event.pitches[0]!.degree)).toEqual([1, 2, 3, 4, 5, 6, 7, 1])
+    expect(minor.measures[0]!.melody.map(event => event.pitches[0]!.degree)).toEqual([1, 2, 3, 4, 5, 6, 7, 1])
+  })
   it('preserves every source and playback ID, child lyric and absolute pitch without mutation', () => {
     const score = analyzeM3N('{title="春天 & <歌>"}{key=D}{4/4}\nN: [123:2] 4 5 | [135:h]^ 0^ |||\nL: 春夏秋冬天\nB: 1d 2d 3d 4d | 5d^ 0^ |||').score
     const before = structuredClone(score), document = projectStaffDocument(score)

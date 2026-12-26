@@ -49,6 +49,7 @@ type ScoreControlsProps = {
   notationMode: NotationMode
   onNotationModeChange: (mode: NotationMode) => void
   measureNumbers: boolean
+  degreeColors: boolean
   tone: PlaybackTone
   toneLoading: boolean
   toneError: string
@@ -65,6 +66,7 @@ type ScoreControlsProps = {
   onTransposeChange: (transpose: number) => void
   onMetronomeChange: (enabled: boolean) => void
   onMeasureNumbersChange: (enabled: boolean) => void
+  onDegreeColorsChange: (enabled: boolean) => void
 }
 
 export function ScoreControls(props: ScoreControlsProps) {
@@ -185,6 +187,7 @@ export function ScoreControls(props: ScoreControlsProps) {
       paged={props.paged} onPagedChange={props.onPagedChange}
       compactLayout={props.compactLayout} onCompactLayoutChange={props.onCompactLayoutChange}
       measureNumbers={props.measureNumbers} onMeasureNumbersChange={props.onMeasureNumbersChange}
+      degreeColors={props.degreeColors} onDegreeColorsChange={props.onDegreeColorsChange}
       paginationEnabled={!props.editorMode}
     />, props.readingMenuTarget)}
 

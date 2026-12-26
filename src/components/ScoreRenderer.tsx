@@ -5,7 +5,7 @@ import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { scoreDisplayDocument } from '../lib/score-display-document'
 import { measureClickTarget } from '../lib/score-measure-click'
-import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_DISPLAY_MAXIMUM, NOTATION_MODES, type NotationMode, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
+import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_DISPLAY_MAXIMUM, NOTATION_MODES, type NotationMode, readRendererSetting, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { attachScoreSettingsKeyboard } from '../lib/score-settings-keyboard'
 import { ScoreControlIcon } from './ScoreControlIcon'
 import { ScoreControls } from './ScoreControls'
@@ -92,6 +92,7 @@ export function ScoreRenderer({
     paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
+  const [degreeColors, setDegreeColors] = useState(() => readRendererSetting('m3n:staff-degree-colors', 0, 0, 1) === 1)
 
   const changeCompactLayout = useCallback((enabled: boolean) => {
     setCompactLayout(enabled)
@@ -111,6 +112,10 @@ export function ScoreRenderer({
     setMeasureNumbers(enabled)
     writeRendererSetting('m3n:measure-numbers', enabled ? 1 : 0)
   }, [setMeasureNumbers])
+  const changeDegreeColors = useCallback((enabled: boolean) => {
+    setDegreeColors(enabled)
+    writeRendererSetting('m3n:staff-degree-colors', enabled ? 1 : 0)
+  }, [])
   const settingsShortcuts = hasAudioControls && !compact && !playbackOnly && !cornerPlayback
     && suppliedNotationMode === undefined && (fitPagedToViewport || editorMode)
   useLayoutEffect(() => {
@@ -173,6 +178,8 @@ export function ScoreRenderer({
         onNotationModeChange={changeNotationMode}
         measureNumbers={measureNumbers}
         onMeasureNumbersChange={changeMeasureNumbers}
+        degreeColors={degreeColors}
+        onDegreeColorsChange={changeDegreeColors}
         onWidthChange={changeLayoutWidth}
         onResetWidth={resetWidth}
         originalKey={scoreDocument.key}
@@ -207,6 +214,7 @@ export function ScoreRenderer({
         data-render-mode={renderMode}
         data-compact-layout={compactLayout}
         data-measure-numbers={measureNumbers}
+        data-degree-colors={degreeColors && notationMode === 'staff' ? 'true' : undefined}
         data-show-lyrics={showLyrics}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}
         data-notation-mode={notationMode}
