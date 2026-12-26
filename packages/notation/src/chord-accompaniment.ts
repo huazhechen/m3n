@@ -195,7 +195,11 @@ function accompanimentForChord(chord: HarmonyChord, measure: HarmonyMeasure) {
   const strike = (offset: number, duration: number, key: number, velocity: number, channel = 3) => {
     const beat = start + offset * step
     if (beat >= end - 1e-7) return
-    notes.push({ start: beat, end: Math.min(end, beat + duration * step), pitch: key, channel, velocity })
+    // Accompaniment previously used velocities around 36–54 while the melody
+    // defaults to 96. Bring both bass and chord voices into a clearly audible
+    // range while keeping headroom for dense chords and the melody.
+    const accompanimentVelocity = Math.min(96, Math.round(velocity * 1.5))
+    notes.push({ start: beat, end: Math.min(end, beat + duration * step), pitch: key, channel, velocity: accompanimentVelocity })
   }
   const length = (end - start) / step
   const third = pitch(chord.intervals[1]!)

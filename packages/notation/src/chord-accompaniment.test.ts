@@ -11,6 +11,7 @@ describe('chord accompaniment', () => {
     expect(notes.every(note => note.pitch >= 36 && note.pitch <= 65)).toBe(true)
     expect(notes.every(note => note.channel === 2 || note.channel === 3)).toBe(true)
     expect(notes.some(note => note.start === 0 && note.channel === 2)).toBe(true)
+    expect(notes.filter(note => note.channel === 2 || note.channel === 3).every(note => note.velocity >= 54)).toBe(true)
   })
 
   it('honors explicit chord symbols and N.C.', () => {
