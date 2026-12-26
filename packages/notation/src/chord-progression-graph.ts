@@ -1,20 +1,22 @@
 /** Hand-weighted functional transitions used as a style-neutral pop prior. */
 export type HarmonyNode = 'I' | 'ii' | 'iii' | 'IV' | 'V' | 'V7' | 'vi' | 'vii°'
-  | 'i' | 'ii°' | 'III' | 'iv' | 'v' | 'VI' | 'VII' | 'bVII'
+  | 'II' | 'II7' | 'bIII' | 'bVI' | 'i' | 'ii°' | 'III' | 'iv' | 'v' | 'VI' | 'VII' | 'bVII'
 
 type Edge = readonly [from: HarmonyNode, to: HarmonyNode, weight: number]
 
-// Relative preference weights, not probabilities. The graph includes the
-// recurrent links in the Canon progression I–V–vi–iii–IV–I–IV–V as individual
-// edges, alongside cadence, circle-of-fifths and common pop transitions.
+// Relative preference weights, not probabilities. Their ordering is informed
+// by the CC0 McGill Billboard annotations and tempered with tonal function.
+// The corpus reflects historical US chart harmony, so it is a prior rather
+// than a target distribution for any particular language, era or song.
 const majorEdges: Edge[] = [
-  ['I', 'I', .04], ['I', 'ii', .16], ['I', 'iii', .3], ['I', 'IV', .42], ['I', 'iv', .2], ['I', 'V', .52], ['I', 'vi', .56],
+  ['I', 'I', .04], ['I', 'ii', .16], ['I', 'iii', .14], ['I', 'IV', .48], ['I', 'iv', .2], ['I', 'V', .34], ['I', 'vi', .44], ['I', 'bVII', .24], ['I', 'bIII', .12], ['I', 'II', .12], ['I', 'II7', .18], ['I', 'bVI', .12],
   ['ii', 'V', .82], ['ii', 'vii°', .38], ['ii', 'IV', .18],
   ['iii', 'vi', .48], ['iii', 'IV', .44], ['iii', 'iv', .3], ['iii', 'ii', .18],
-  ['IV', 'I', .62], ['IV', 'ii', .22], ['IV', 'V', .72], ['IV', 'vi', .34],
+  ['IV', 'I', .78], ['IV', 'ii', .22], ['IV', 'V', .72], ['IV', 'vi', .34], ['IV', 'bVII', .18], ['IV', 'bIII', .12],
   ['iv', 'I', .48], ['iv', 'ii', .16], ['iv', 'V', .42], ['iv', 'vi', .22],
-  ['V', 'I', .92], ['V', 'vi', .56], ['V', 'IV', .18], ['V7', 'I', 1.12], ['V7', 'vi', .62],
-  ['vi', 'IV', .68], ['vi', 'iv', .4], ['vi', 'ii', .38], ['vi', 'V', .34], ['vi', 'iii', .58],
+  ['V', 'I', .92], ['V', 'vi', .56], ['V', 'IV', .18], ['V7', 'I', 1.12], ['V7', 'vi', .62], ['V7', 'IV', .18],
+  ['vi', 'IV', .62], ['vi', 'iv', .4], ['vi', 'ii', .38], ['vi', 'V', .34], ['vi', 'iii', .48], ['vi', 'II', .18],
+  ['bVII', 'I', .52], ['bVII', 'IV', .42], ['bVII', 'bVI', .28], ['bVI', 'IV', .32], ['bIII', 'IV', .28], ['bIII', 'V', .24], ['II', 'V', .62], ['II7', 'V', .82],
   ['vii°', 'I', .58], ['vii°', 'iii', .28],
 ]
 
@@ -25,7 +27,7 @@ const minorEdges: Edge[] = [
   ['iv', 'i', .42], ['iv', 'V', .72], ['iv', 'V7', .82], ['iv', 'VII', .26],
   ['v', 'i', .46], ['v', 'VI', .28],
   ['V', 'i', .92], ['V', 'VI', .38], ['V7', 'i', 1.12], ['V7', 'VI', .42],
-  ['VI', 'III', .72], ['VI', 'iv', .52], ['VI', 'VII', .42], ['VI', 'bVII', .38],
+  ['VI', 'III', .52], ['VI', 'iv', .52], ['VI', 'VII', .58], ['VI', 'bVII', .38],
   ['VII', 'i', .66], ['VII', 'III', .54], ['VII', 'VI', .46], ['bVII', 'i', .52], ['bVII', 'III', .52],
 ]
 

@@ -7,7 +7,7 @@ import type { ScoreDocument, ScoreEvent, ScoreMeasure } from './notation/score-d
 import type { PerformanceNote } from './performance.js'
 import { harmonyNode, harmonyTransitionWeight, type HarmonyNode } from './chord-progression-graph.js'
 
-type HarmonyChord = { root: number; intervals: number[]; degree?: number; bass?: number; none?: boolean }
+type HarmonyChord = { root: number; intervals: number[]; degree?: number; node?: HarmonyNode; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
 type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string }
 
@@ -41,15 +41,17 @@ function explicitChord(raw: string, key: string): HarmonyChord | undefined {
   const match = /^([A-G](?:#{1,2}|b{1,2})?)(.*?)(?:\/([A-G][#b]?))?$/.exec(symbol)
   if (!match) return undefined
   const root = namedPitch(match[1]!)
-  return { root, intervals: chordQuality(match[2]!), bass: match[3] ? namedPitch(match[3]) : undefined,
-    degree: candidates(key).find(chord => chord.root === root)?.degree }
+  const intervals = chordQuality(match[2]!)
+  const mapped = candidates(key).find(chord => chord.root === root && chord.intervals.join('.') === intervals.join('.'))
+  return { root, intervals, bass: match[3] ? namedPitch(match[3]) : undefined,
+    degree: mapped?.degree, node: mapped?.node }
 }
 
 function candidates(key: string): HarmonyChord[] {
   const { tonic, mode } = parseKey(key)
   const root = namedPitch(tonic)
   const scale = keyModeIntervals(mode)
-  const chords = scale.map((degree, index) => {
+  const chords: HarmonyChord[] = scale.map((degree, index) => {
     const third = (scale[(index + 2) % 7]! + ((index + 2 >= 7) ? 12 : 0)) - degree
     const fifth = (scale[(index + 4) % 7]! + ((index + 4 >= 7) ? 12 : 0)) - degree
     return { root: (root + degree) % 12, intervals: [0, third, fifth], degree: index + 1 }
@@ -70,6 +72,16 @@ function candidates(key: string): HarmonyChord[] {
   } else {
     chords.push({ ...chords[3]!, intervals: [0, 3, 7] }) // borrowed minor iv
     chords.push({ ...chords[3]!, intervals: [0, 3, 7, 10] }) // borrowed minor iv7
+    // Common major-key mixture and applied dominant harmony. Keep these as
+    // explicit functional candidates so chromatic roots enter the same graph.
+    const tonic = root
+    chords.push(
+      { root: (tonic + 10) % 12, intervals: [0, 4, 7], node: 'bVII' },
+      { root: (tonic + 8) % 12, intervals: [0, 4, 7], node: 'bVI' },
+      { root: (tonic + 3) % 12, intervals: [0, 4, 7], node: 'bIII' },
+      { root: (tonic + 2) % 12, intervals: [0, 4, 7], node: 'II' },
+      { root: (tonic + 2) % 12, intervals: [0, 4, 7, 10], node: 'II7' },
+    )
   }
   return chords
 }
@@ -144,7 +156,7 @@ function infer(measures: HarmonyMeasure[]) {
     const next: Path[] = []
     for (const chord of options) {
       const emission = localScore(chord, measure)
-      const node = harmonyNode(chord.degree, chord.intervals, parseKey(measure.key).mode)
+      const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, parseKey(measure.key).mode)
       if (!paths.length) { next.push({ score: emission, chord, node }); continue }
       for (const previous of paths) {
         const transition = harmonyTransitionWeight(previous.node, node, parseKey(measure.key).mode)
