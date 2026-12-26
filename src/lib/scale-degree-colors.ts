@@ -2,7 +2,7 @@ export const SCALE_DEGREE_COLORS = {
   1: '#172554',
   2: '#C2410C',
   3: '#1D4ED8',
-  4: '#B91C1C',
+  4: '#9F1239',
   5: '#0F766E',
   6: '#A16207',
   7: '#7E22CE',
