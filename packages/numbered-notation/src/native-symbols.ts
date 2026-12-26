@@ -61,7 +61,8 @@ export class NativeSymbols {
   }
 
   pitch(pitch: NativePitch, x: number, y: number, size = nativeStyle.music, beams = 0): string {
-    let svg = this.text(pitch.degree, x, y, size, SCORE_NUMBER_FONT, { 'text-anchor': 'middle' })
+    const degree = /^([1-7])/.exec(pitch.degree)?.[1]
+    let svg = this.text(pitch.degree, x, y, size, SCORE_NUMBER_FONT, { 'text-anchor': 'middle', 'data-m3n-degree': degree })
     if (pitch.accidental) {
       const halfBody = this.measurer.measureText('0', { fontSize: size, fontFamily: SCORE_NUMBER_FONT }).w / 2
       const symbols = nativeAccidentalGeometry(pitch.accidental, size, halfBody, this.measurer)

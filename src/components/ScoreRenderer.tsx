@@ -214,7 +214,7 @@ export function ScoreRenderer({
         data-render-mode={renderMode}
         data-compact-layout={compactLayout}
         data-measure-numbers={measureNumbers}
-        data-degree-colors={degreeColors && notationMode === 'staff' ? 'true' : undefined}
+        data-degree-colors={degreeColors ? 'true' : undefined}
         data-show-lyrics={showLyrics}
         data-notation={notationMode === 'staff' ? 'staff' : 'numbered'}
         data-notation-mode={notationMode}
