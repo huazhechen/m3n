@@ -4,6 +4,7 @@ import type { ScoreDisplaySettings } from '../lib/render-score'
 import { useScorePlayback } from '../hooks/useScorePlayback'
 import { useScoreLayout } from '../hooks/useScoreLayout'
 import { scoreDisplayDocument } from '../lib/score-display-document'
+import { scaleDegreeColorVariables } from '../lib/scale-degree-colors'
 import { measureClickTarget } from '../lib/score-measure-click'
 import { COMPACT_LAYOUT_KEY, CONTINUOUS_READER_DISPLAY_MAXIMUM, NOTATION_MODES, type NotationMode, readRendererSetting, writeNotationMode, writeRenderMode, writeRendererSetting } from '../lib/renderer-settings'
 import { attachScoreSettingsKeyboard } from '../lib/score-settings-keyboard'
@@ -210,7 +211,10 @@ export function ScoreRenderer({
         data-render-phase={renderPhase ?? undefined}
         data-reading-fit={fitWidth}
         data-reader-layout={fitPagedToViewport && !compact && !previewWidth || undefined}
-        style={fitPagedToViewport ? { '--reader-continuous-display-maximum': `${CONTINUOUS_READER_DISPLAY_MAXIMUM}px` } as CSSProperties : undefined}
+        style={{
+          ...(fitPagedToViewport ? { '--reader-continuous-display-maximum': `${CONTINUOUS_READER_DISPLAY_MAXIMUM}px` } : {}),
+          ...(degreeColors ? scaleDegreeColorVariables() : {}),
+        } as CSSProperties}
         data-render-mode={renderMode}
         data-compact-layout={compactLayout}
         data-measure-numbers={measureNumbers}
