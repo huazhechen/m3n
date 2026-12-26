@@ -8,13 +8,13 @@ type Edge = readonly [from: HarmonyNode, to: HarmonyNode, weight: number]
 // recurrent links in the Canon progression I–V–vi–iii–IV–I–IV–V as individual
 // edges, alongside cadence, circle-of-fifths and common pop transitions.
 const majorEdges: Edge[] = [
-  ['I', 'I', .04], ['I', 'ii', .16], ['I', 'iii', .12], ['I', 'IV', .42], ['I', 'iv', .2], ['I', 'V', .52], ['I', 'vi', .56],
+  ['I', 'I', .04], ['I', 'ii', .16], ['I', 'iii', .3], ['I', 'IV', .42], ['I', 'iv', .2], ['I', 'V', .52], ['I', 'vi', .56],
   ['ii', 'V', .82], ['ii', 'vii°', .38], ['ii', 'IV', .18],
-  ['iii', 'vi', .48], ['iii', 'IV', .44], ['iii', 'ii', .18],
+  ['iii', 'vi', .48], ['iii', 'IV', .44], ['iii', 'iv', .3], ['iii', 'ii', .18],
   ['IV', 'I', .62], ['IV', 'ii', .22], ['IV', 'V', .72], ['IV', 'vi', .34],
   ['iv', 'I', .48], ['iv', 'ii', .16], ['iv', 'V', .42], ['iv', 'vi', .22],
   ['V', 'I', .92], ['V', 'vi', .56], ['V', 'IV', .18], ['V7', 'I', 1.12], ['V7', 'vi', .62],
-  ['vi', 'IV', .68], ['vi', 'ii', .58], ['vi', 'V', .34], ['vi', 'iii', .34],
+  ['vi', 'IV', .68], ['vi', 'iv', .4], ['vi', 'ii', .58], ['vi', 'V', .34], ['vi', 'iii', .34],
   ['vii°', 'I', .58], ['vii°', 'iii', .28],
 ]
 

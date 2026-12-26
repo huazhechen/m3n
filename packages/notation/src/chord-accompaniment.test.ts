@@ -42,6 +42,34 @@ describe('chord accompaniment', () => {
       expect(bass).toEqual([tonic, (tonic + 9) % 12, (tonic + 5) % 12, (tonic + 7) % 12])
     })
 
+  it('keeps the graph decoder on the Canon progression from bar-level evidence', () => {
+    const notes = accompaniment('{key=C}{4/4}\n1 3 5 1 | 5 7 2 5 | 6 1 3 6 | 3 5 7 3 | 4 6 1 4 | 1 3 5 1 | 4 6 1 4 | 5 7 2 5 |||')
+    expect(notes.filter(note => note.channel === 2).map(note => note.pitch % 12))
+      .toEqual([0, 7, 9, 4, 5, 0, 5, 7])
+  })
+
+  it('follows a melody-supported IV–V–vi progression without a fixed phrase template', () => {
+    const notes = accompaniment('{key=C}{4/4}\n4 6 1 4 | 5 7 2 5 | 6 1 3 6 |||')
+    expect(notes.filter(note => note.channel === 2).map(note => note.pitch % 12)).toEqual([5, 7, 9])
+  })
+
+  it('includes a melody-supported dominant seventh in the selected voicing', () => {
+    const notes = accompaniment('{key=C}{4/4}\n5 7 2 4 | 5 7 2 5 |||')
+    expect(notes.some(note => note.start === 1 && note.channel === 3 && note.pitch % 12 === 5)).toBe(true)
+  })
+
+  it('uses an eighth-note arpeggio for sparse 4/4 and thins it under a busy melody', () => {
+    const sparse = accompaniment('{key=C}{4/4}\n1 3 5 1 |||')
+    const busy = accompaniment('{key=C}{4/4}\n((1 2 3 4 5 6 7 1 2 3 4 5 6 7 1 2)) |||')
+    const fast = accompaniment('{key=C}{4/4}{180qpm}\n1 3 5 1 |||')
+    expect([...new Set(sparse.filter(note => note.channel === 3).map(note => note.start))])
+      .toEqual([0, .5, 1, 1.5, 2, 2.5, 3, 3.5])
+    expect([...new Set(busy.filter(note => note.channel === 3).map(note => note.start))])
+      .toEqual([0, 1, 2, 3])
+    expect([...new Set(fast.filter(note => note.channel === 3).map(note => note.start))])
+      .toEqual([0, 1, 2, 3])
+  })
+
   it('recognizes a common minor i–VI–III–VII progression', () => {
     const notes = accompaniment('{key=Am}{4/4}\nN: 6 1 3 6 | 4 6 1 4 | 3 5 7 3 | 5 7 2 5 |||')
     expect(notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)).toEqual([9, 5, 0, 7])

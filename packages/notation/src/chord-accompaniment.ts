@@ -9,7 +9,7 @@ import { harmonyNode, harmonyTransitionWeight, type HarmonyNode } from './chord-
 
 type HarmonyChord = { root: number; intervals: number[]; degree?: number; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
-type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; source?: string; section?: string }
+type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string }
 
 const natural: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const accidental: Record<string, number> = { '': 0, n: 0, s: 1, ss: 2, x: 2, f: -1, ff: -2 }
@@ -54,14 +54,22 @@ function candidates(key: string): HarmonyChord[] {
     const fifth = (scale[(index + 4) % 7]! + ((index + 4 >= 7) ? 12 : 0)) - degree
     return { root: (root + degree) % 12, intervals: [0, third, fifth], degree: index + 1 }
   })
+  const seventhChords = scale.map((degree, index) => {
+    const third = (scale[(index + 2) % 7]! + ((index + 2 >= 7) ? 12 : 0)) - degree
+    const fifth = (scale[(index + 4) % 7]! + ((index + 4 >= 7) ? 12 : 0)) - degree
+    const seventh = (scale[(index + 6) % 7]! + ((index + 6 >= 7) ? 12 : 0)) - degree
+    return { root: (root + degree) % 12, intervals: [0, third, fifth, seventh], degree: index + 1 }
+  })
   const dominant = chords[4]!
-  chords.push({ ...dominant, intervals: [0, 4, 7] })
   chords.push({ ...dominant, intervals: [0, 4, 7, 10] })
+  chords.push(...seventhChords)
   if (mode === 'm') {
     chords.push({ ...chords[6]!, intervals: [0, 4, 7] }) // borrowed major bVII
     chords.push({ ...chords[3]!, intervals: [0, 4, 7] }) // borrowed major IV
+    chords.push({ ...chords[3]!, intervals: [0, 4, 7, 11] }) // borrowed major IVmaj7
   } else {
     chords.push({ ...chords[3]!, intervals: [0, 3, 7] }) // borrowed minor iv
+    chords.push({ ...chords[3]!, intervals: [0, 3, 7, 10] }) // borrowed minor iv7
   }
   return chords
 }
@@ -83,18 +91,24 @@ function resolvedPitch(event: ScoreEvent, resolved: Map<ScoreEvent, string[]>, s
 function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   if (chord.none) return 0
   let sum = 0, weight = 0
-  for (const tone of measure.tones) {
+  const orderedTones = [...measure.tones].sort((a, b) => a.start - b.start)
+  for (const [index, tone] of orderedTones.entries()) {
     const interval = (tone.pitchClass - chord.root + 12) % 12
     const down = tone.start === measure.start
     const middle = measure.start + (measure.end - measure.start) / 2
-    const accent = down ? 1.25 : tone.start <= middle && tone.start + tone.duration > middle ? 1.12 : 1
+    const accent = down ? 1.5 : tone.start <= middle && tone.start + tone.duration > middle ? 1.18 : .9
     const duration = tone.duration * accent
-    // Sevenths and ninths can be supplied by the melody over a plain triad.
     const fit = interval === 0 ? 1.05 : chord.intervals.includes(interval) ? 1
       : interval === 11 && chord.intervals[1] === 4 ? .66
       : interval === 2 || interval === 10 ? .58
       : interval === 5 || interval === 9 ? .2 : -.65
+    const previous = orderedTones[index - 1]
+    const next = orderedTones[index + 1]
+    const previousStep = previous ? Math.min((tone.pitchClass - previous.pitchClass + 12) % 12, (previous.pitchClass - tone.pitchClass + 12) % 12) : 0
+    const nextStep = next ? Math.min((next.pitchClass - tone.pitchClass + 12) % 12, (tone.pitchClass - next.pitchClass + 12) % 12) : 0
+    const passing = !chord.intervals.includes(interval) && previousStep > 0 && previousStep <= 2 && nextStep > 0 && nextStep <= 2
     sum += duration * fit
+    if (passing) sum += duration * .34
     weight += duration
   }
   let bass = 0, bassWeight = 0
@@ -175,20 +189,30 @@ function accompanimentForChord(chord: HarmonyChord, measure: HarmonyMeasure) {
   const fifth = pitch(chord.intervals[2]!)
   const upper = pitch(chord.intervals[3] ?? 0)
   strike(0, length * .92, bass, 54, 2)
-  strike(0, Math.min(length, 2.85), third, 50)
   if (chord.bass !== undefined && chord.bass !== chord.root && (chord.intervals.length > 3 || length < 2)) {
     strike(0, length, pitch(0), 41)
   }
   if (length < 2) {
+    strike(0, length, third, 50)
     strike(0, length, fifth, 42)
     if (chord.intervals.length > 3) strike(0, length, upper, 40)
+  } else if (count === 4 && unit === 4 && length >= 3.5) {
+    const density = measure.tones.length / length
+    const thin = density > 1.7 || measure.tempo >= 160
+    const eighths = thin ? [0, 1, 2, 3, 4, 5, 6, 7].filter(slot => slot % 2 === 0) : [0, 1, 2, 3, 4, 5, 6, 7]
+    const pattern = [third, fifth, upper, fifth, third, fifth, upper, fifth]
+    for (const slot of eighths) {
+      strike(slot / 2, .44, pattern[slot]!, slot === 0 ? 44 : 38)
+    }
   } else if (count % 3 === 0 && length >= 3) {
+    strike(0, Math.min(length, 2.85), third, 50)
     for (let beat = 0; beat < length; beat += 3) {
       if (beat) strike(beat, 2.85, third, 46)
       strike(beat + 1, 1.85, fifth, 43)
       strike(beat + 2, .92, upper, 40)
     }
   } else {
+    strike(0, Math.min(length, 2.85), third, 50)
     strike(.5, 1.4, fifth, 42)
     strike(1, 1.85, upper, 46)
     for (let beat = 2; beat < length; beat += 2) {
@@ -258,7 +282,7 @@ export function compileChordAccompaniment(document: ScoreDocument, semantics?: S
         eventStart += event.beats
       }
       const end = start + duration
-      const meter = { count: meterCount, unit: meterUnit, source: first?.playbackId?.replace(/-rend\d+$/, ''), section: melody?.sectionName }
+      const meter = { count: meterCount, unit: meterUnit, tempo: first?.tempo ?? document.tempo, source: first?.playbackId?.replace(/-rend\d+$/, ''), section: melody?.sectionName }
       if (!duration) continue
       const pickup = start === partStart && duration < meterCount * 4 / meterUnit
       if (!markers.length || markers[0]!.beat > start) {
