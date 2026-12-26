@@ -4,8 +4,8 @@ import { SCALE_DEGREE_COLORS, whiteContrastRatio } from './scale-degree-colors'
 describe('staff and numbered scale-degree colors', () => {
   it('keeps a distinct functional color assigned to every movable-do degree', () => {
     expect(SCALE_DEGREE_COLORS).toEqual({
-      1: '#111827', 2: '#388E3C', 3: '#806000', 4: '#0F766E',
-      5: '#DC2626', 6: '#2563EB', 7: '#7C3AED',
+      1: '#111827', 2: '#388E3C', 3: '#C2410C', 4: '#2563EB',
+      5: '#DC2626', 6: '#A16207', 7: '#7C3AED',
     })
     expect(new Set(Object.values(SCALE_DEGREE_COLORS)).size).toBe(7)
   })
