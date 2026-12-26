@@ -13,8 +13,8 @@ describe('chord accompaniment', () => {
     expect(notes.some(note => note.start === 0 && note.channel === 2)).toBe(true)
     const bass = notes.filter(note => note.channel === 2)
     const arpeggio = notes.filter(note => note.channel === 3)
-    expect(bass.every(note => note.velocity <= 84)).toBe(true)
-    expect(arpeggio.every(note => note.velocity >= 72 && note.velocity <= 92)).toBe(true)
+    expect(bass.every(note => note.velocity <= 66)).toBe(true)
+    expect(arpeggio.every(note => note.velocity >= 55 && note.velocity <= 80)).toBe(true)
   })
 
   it('honors explicit chord symbols and N.C.', () => {
@@ -79,6 +79,11 @@ describe('chord accompaniment', () => {
     expect(notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)).toEqual([9, 5, 0, 7])
   })
 
+  it('detects relative-minor harmony from raised-leading-tone evidence in a major key signature', () => {
+    const notes = accompaniment('{key=Eb}{3/4}\nN: 6 1 3 | 3 5# 7e 2e | 6 1 3 |||')
+    expect(notes.filter(note => note.channel === 2).map(note => note.pitch % 12)).toEqual([0, 7, 0])
+  })
+
   it('allows the borrowed minor subdominant in a major key', () => {
     const notes = accompaniment('{key=C}{4/4}\nN: 4 6f 1 4 |||')
     expect(notes.some(note => note.start === 0 && note.channel === 2 && note.pitch % 12 === 5)).toBe(true)
@@ -93,8 +98,8 @@ describe('chord accompaniment', () => {
 
   it('skips pickup and silent bars and groups compound time in threes', () => {
     const notes = accompaniment('{6/8}\nN: (5) | 1 3 5 | {rest=2} | 1 3 5 |||')
-    expect(notes.filter(n => n.channel === 2).map(n => n.start)).toEqual([.5, 9.5])
-    expect(notes.filter(n => n.channel === 3 && n.start < 9).map(n => n.start)).toEqual([.5, 1, 1.5, 2, 2.5, 3])
+    expect(notes.filter(n => n.channel === 2).map(n => n.start)).toEqual([.5, 1.25, 9.5, 10.25])
+    expect([...new Set(notes.filter(n => n.channel === 3 && n.start < 9).map(n => n.start))]).toEqual([.75, 1.5])
     expect(notes.every(n => n.start >= 9.5 || n.end <= 3.5)).toBe(true)
   })
 

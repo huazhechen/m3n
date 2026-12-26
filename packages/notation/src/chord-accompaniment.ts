@@ -9,7 +9,7 @@ import { harmonyNode, harmonyTransitionWeight, type HarmonyNode } from './chord-
 
 type HarmonyChord = { root: number; intervals: number[]; degree?: number; node?: HarmonyNode; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
-type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string }
+type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string; harmonyMode?: string }
 
 const natural: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const accidental: Record<string, number> = { '': 0, n: 0, s: 1, ss: 2, x: 2, f: -1, ff: -2 }
@@ -47,9 +47,14 @@ function explicitChord(raw: string, key: string): HarmonyChord | undefined {
     degree: mapped?.degree, node: mapped?.node }
 }
 
-function candidates(key: string): HarmonyChord[] {
-  const { tonic, mode } = parseKey(key)
-  const root = namedPitch(tonic)
+function candidates(key: string, harmonyMode?: string): HarmonyChord[] {
+  const { tonic, mode: keyMode } = parseKey(key)
+  const mode = harmonyMode ?? keyMode
+  const keyRoot = namedPitch(tonic)
+  // A major key signature often accompanies music centered on its relative
+  // minor. In that case the inferred tonic is a minor third below the written
+  // key, while the score's pitch spelling and note resolution stay unchanged.
+  const root = mode === 'm' && keyMode !== 'm' ? (keyRoot + 9) % 12 : keyRoot
   const scale = keyModeIntervals(mode)
   const chords: HarmonyChord[] = scale.map((degree, index) => {
     const third = (scale[(index + 2) % 7]! + ((index + 2 >= 7) ? 12 : 0)) - degree
@@ -85,6 +90,42 @@ function candidates(key: string): HarmonyChord[] {
     }
   }
   return chords
+}
+
+const majorProfile = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+const minorProfile = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+
+function keyProfileScore(measures: HarmonyMeasure[], root: number, profile: number[]) {
+  const observed = Array(12).fill(0) as number[]
+  for (const measure of measures) for (const tone of measure.tones) {
+    const accent = tone.start === measure.start ? 1.35 : tone.start < measure.start + (measure.end - measure.start) / 2 ? 1.08 : .92
+    observed[tone.pitchClass] = (observed[tone.pitchClass] ?? 0) + tone.duration * accent
+  }
+  const expected = Array(12).fill(0) as number[]
+  profile.forEach((value, degree) => { expected[(root + degree) % 12] = value })
+  const meanObserved = observed.reduce((sum, value) => sum + value, 0) / 12
+  const meanExpected = expected.reduce((sum, value) => sum + value, 0) / 12
+  const covariance = observed.reduce((sum, value, index) => sum + (value - meanObserved) * (expected[index]! - meanExpected), 0)
+  const observedSpread = Math.sqrt(observed.reduce((sum, value) => sum + (value - meanObserved) ** 2, 0))
+  const expectedSpread = Math.sqrt(expected.reduce((sum, value) => sum + (value - meanExpected) ** 2, 0))
+  return observedSpread && expectedSpread ? covariance / (observedSpread * expectedSpread) : 0
+}
+
+function inferredMode(measures: HarmonyMeasure[]) {
+  const { tonic, mode } = parseKey(measures[0]!.key)
+  if (mode || measures.some(measure => measure.chord?.none)) return mode
+  const majorRoot = namedPitch(tonic)
+  const minorRoot = (majorRoot + 9) % 12
+  const majorScore = keyProfileScore(measures, majorRoot, majorProfile)
+  const minorScore = keyProfileScore(measures, minorRoot, minorProfile)
+  const leadingPitch = (minorRoot + 11) % 12
+  let totalDuration = 0, leadingDuration = 0
+  for (const measure of measures) for (const tone of measure.tones) {
+    totalDuration += tone.duration
+    if (tone.pitchClass === leadingPitch) leadingDuration += tone.duration
+  }
+  const raisedLeadingEvidence = totalDuration > 0 && leadingDuration / totalDuration >= .012
+  return minorScore > majorScore + .02 && raisedLeadingEvidence ? 'm' : ''
 }
 
 function measureLength(measure: ScoreMeasure | undefined, count: number, unit: number) {
@@ -137,6 +178,15 @@ function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
 type Path = { score: number; chord: HarmonyChord; node?: HarmonyNode; previous?: Path }
 
 function infer(measures: HarmonyMeasure[]) {
+  for (let start = 0; start < measures.length;) {
+    let end = start + 1
+    while (end < measures.length && measures[end]!.key === measures[start]!.key
+      && measures[end]!.section === measures[start]!.section
+      && !measures[end]!.chord?.none) end++
+    const mode = inferredMode(measures.slice(start, end))
+    for (let index = start; index < end; index++) measures[index]!.harmonyMode = mode
+    start = end
+  }
   let paths: Path[] = []
   const result: HarmonyChord[] = []
   const finish = () => {
@@ -153,14 +203,15 @@ function infer(measures: HarmonyMeasure[]) {
   for (const measure of measures) {
     const reset = measure.key !== priorKey || measure.section !== priorSection || measure.chord?.none
     if (reset && paths.length) { finish(); paths = [] }
-    const options = measure.chord ? [measure.chord] : candidates(measure.key)
+    const mode = measure.harmonyMode ?? parseKey(measure.key).mode
+    const options = measure.chord ? [measure.chord] : candidates(measure.key, mode)
     const next: Path[] = []
     for (const chord of options) {
       const emission = localScore(chord, measure)
-      const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, parseKey(measure.key).mode)
+      const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, mode)
       if (!paths.length) { next.push({ score: emission, chord, node }); continue }
       for (const previous of paths) {
-        const transition = harmonyTransitionWeight(previous.node, node, parseKey(measure.key).mode)
+        const transition = harmonyTransitionWeight(previous.node, node, mode)
         next.push({ score: previous.score + emission + transition, chord, node, previous })
       }
     }
@@ -199,15 +250,17 @@ function accompanimentForChord(chord: HarmonyChord, measure: HarmonyMeasure) {
     // harmonic color. The melody defaults to velocity 96, so cap the upper
     // voices slightly below it while lifting their quiet repeated notes.
     const accompanimentVelocity = channel === 2
-      ? Math.min(84, Math.round(velocity * 1.5))
-      : Math.min(92, Math.round(velocity * 2))
+      ? Math.min(66, Math.round(velocity * 1.25))
+      : Math.min(80, Math.round(velocity * 1.6))
     notes.push({ start: beat, end: Math.min(end, beat + duration * step), pitch: key, channel, velocity: accompanimentVelocity })
   }
   const length = (end - start) / step
   const third = pitch(chord.intervals[1]!)
   const fifth = pitch(chord.intervals[2]!)
   const upper = pitch(chord.intervals[3] ?? 0)
-  strike(0, length * .92, bass, 54, 2)
+  const tripleMeter = count === 3 && unit === 4 && length >= 2.5
+  const compoundMeter = count % 3 === 0 && length >= 3 && !tripleMeter
+  if (!tripleMeter && !compoundMeter) strike(0, length * .92, bass, 48, 2)
   if (chord.bass !== undefined && chord.bass !== chord.root && (chord.intervals.length > 3 || length < 2)) {
     strike(0, length, pitch(0), 41)
   }
@@ -223,12 +276,25 @@ function accompanimentForChord(chord: HarmonyChord, measure: HarmonyMeasure) {
     for (const slot of eighths) {
       strike(slot / 2, .44, pattern[slot]!, slot === 0 ? 44 : 38)
     }
-  } else if (count % 3 === 0 && length >= 3) {
-    strike(0, Math.min(length, 2.85), third, 50)
-    for (let beat = 0; beat < length; beat += 3) {
-      if (beat) strike(beat, 2.85, third, 46)
-      strike(beat + 1, 1.85, fifth, 43)
-      strike(beat + 2, .92, upper, 40)
+  } else if (tripleMeter) {
+    // A restrained waltz pulse: short bass on beat one and two compact chord
+    // strokes on beats two and three. Sustained bass plus sustained third made
+    // triple meter sound heavy and obscured the harmony changes.
+    const root = pitch(0)
+    strike(0, .82, bass, 48, 2)
+    for (const beat of [1, 2]) {
+      strike(beat, .72, root, 42)
+      strike(beat, .72, third, 44)
+      strike(beat, .72, fifth, 40)
+      if (chord.intervals.length > 3) strike(beat, .72, upper, 38)
+    }
+  } else if (compoundMeter) {
+    // Compound meters have two dotted-beat groups, each with a bass and a
+    // lighter chord response. Do not treat all six eighths as three quarters.
+    for (const beat of [0, 1.5]) {
+      strike(beat, 1.32, bass, 48, 2)
+      strike(beat + .5, .42, third, 42)
+      strike(beat + .5, .42, fifth, 38)
     }
   } else {
     strike(0, Math.min(length, 2.85), third, 50)
