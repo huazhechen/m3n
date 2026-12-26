@@ -43,8 +43,13 @@ describe('chord accompaniment', () => {
     })
 
   it('recognizes a common minor i–VI–III–VII progression', () => {
-    const notes = accompaniment('{key=Am}{4/4}\nN: 1 3 5 1 | 6 1 3 6 | 3 5 7 3 | 7 2 4 7 |||')
+    const notes = accompaniment('{key=Am}{4/4}\nN: 6 1 3 6 | 4 6 1 4 | 3 5 7 3 | 5 7 2 5 |||')
     expect(notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)).toEqual([9, 5, 0, 7])
+  })
+
+  it('allows the borrowed minor subdominant in a major key', () => {
+    const notes = accompaniment('{key=C}{4/4}\nN: 4 6f 1 4 |||')
+    expect(notes.some(note => note.start === 0 && note.channel === 2 && note.pitch % 12 === 5)).toBe(true)
   })
 
   it('respects a slash bass, seventh and minor tonic', () => {

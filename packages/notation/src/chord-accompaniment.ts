@@ -5,6 +5,7 @@ import { unfoldScorePerformance } from './notation/performance-order.js'
 import type { ScoreSemantics } from './notation/score-semantics.js'
 import type { ScoreDocument, ScoreEvent, ScoreMeasure } from './notation/score-document.js'
 import type { PerformanceNote } from './performance.js'
+import { harmonyNode, harmonyTransitionWeight, type HarmonyNode } from './chord-progression-graph.js'
 
 type HarmonyChord = { root: number; intervals: number[]; degree?: number; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
@@ -59,6 +60,8 @@ function candidates(key: string): HarmonyChord[] {
   if (mode === 'm') {
     chords.push({ ...chords[6]!, intervals: [0, 4, 7] }) // borrowed major bVII
     chords.push({ ...chords[3]!, intervals: [0, 4, 7] }) // borrowed major IV
+  } else {
+    chords.push({ ...chords[3]!, intervals: [0, 3, 7] }) // borrowed minor iv
   }
   return chords
 }
@@ -104,87 +107,41 @@ function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   return (weight ? 4 * sum / weight : 0) + (bassWeight ? 1.8 * bass / bassWeight : 0)
 }
 
-// Function-aware first-order weights. Phrase templates below carry the stronger
-// long-range prior, while melody and bass remain the evidence for each bar.
-const progressions = new Set([14, 15, 16, 25, 36, 41, 45, 51, 53, 56, 62, 64])
-function transitionScore(previous: HarmonyChord, current: HarmonyChord) {
-  if (!previous.degree || !current.degree) return 0
-  if (previous.degree === current.degree) return -.08
-  return progressions.has(10 * previous.degree + current.degree) ? .42 : -.1
-}
-
-// Common four-bar popular-song progressions. Each pattern is a prior whose
-// strength is scaled by how well its four chords fit the melody and bass.
-const phrases = [
-  { degrees: [1, 6, 4, 5], weight: 2.1 },
-  { degrees: [1, 5, 6, 4], weight: 2.15 },
-  { degrees: [6, 4, 1, 5], weight: 2.4 },
-  { degrees: [1, 4, 5, 1], weight: 1.6 },
-  { degrees: [1, 4, 6, 5], weight: 1.25 },
-  { degrees: [1, 6, 2, 5], weight: 1.45 },
-  { degrees: [6, 5, 4, 1], weight: 1.3 },
-  { degrees: [4, 5, 3, 6], weight: 1.35 },
-  { degrees: [3, 6, 2, 5], weight: 1.25 },
-  { degrees: [2, 5, 1, 6], weight: 1.4 },
-  { degrees: [1, 5, 4, 5], weight: 1.4 },
-]
-const minorPhrases = [
-  { degrees: [1, 6, 3, 7], weight: 2.5 },
-  { degrees: [1, 7, 6, 7], weight: 1.6 },
-  { degrees: [6, 7, 1, 1], weight: 1.5 },
-  { degrees: [1, 4, 5, 1], weight: 1.8 },
-  { degrees: [1, 6, 4, 5], weight: 1.6 },
-  { degrees: [2, 5, 1, 1], weight: 1.7 },
-]
-
-type Path = { score: number; chord: HarmonyChord; previous?: Path; history: HarmonyChord[] }
+type Path = { score: number; chord: HarmonyChord; node?: HarmonyNode; previous?: Path }
 
 function infer(measures: HarmonyMeasure[]) {
   let paths: Path[] = []
   const result: HarmonyChord[] = []
   const finish = () => {
-    let path = paths.reduce<Path | undefined>((best, item) => !best || item.score > best.score ? item : best, undefined)
+    let path = paths.reduce<Path | undefined>((best, item) => {
+      const close = item.chord.degree === 1 ? .36 : item.chord.degree === 5 ? .12 : 0
+      const bestClose = best?.chord.degree === 1 ? .36 : best?.chord.degree === 5 ? .12 : 0
+      return !best || item.score + close > best.score + bestClose ? item : best
+    }, undefined)
     const segment: HarmonyChord[] = []
     while (path) { segment.push(path.chord); path = path.previous }
     result.push(...segment.reverse())
   }
   let priorKey: string | undefined, priorSection: string | undefined
-  for (const [index, measure] of measures.entries()) {
+  for (const measure of measures) {
     const reset = measure.key !== priorKey || measure.section !== priorSection || measure.chord?.none
     if (reset && paths.length) { finish(); paths = [] }
     const options = measure.chord ? [measure.chord] : candidates(measure.key)
     const next: Path[] = []
     for (const chord of options) {
       const emission = localScore(chord, measure)
-      const priors = paths
-      if (!priors.length) {
-        next.push({ score: emission, chord, history: chord.none ? [] : [chord] })
-        continue
-      }
-      for (const previous of priors) {
-        const history = previous.history
-        const transition = history.length ? transitionScore(history.at(-1)!, chord) : 0
-        const window = [...history.slice(-3), chord]
-        let phrase = 0
-        if (window.length === 4 && window.every(item => item.degree !== undefined)
-          && measures.slice(index - 3, index + 1).every(item => item.key === measure.key && !item.chord)) {
-          const degrees = window.map(item => item.degree)
-          for (const pattern of (parseKey(measure.key).mode === 'm' ? minorPhrases : phrases)) {
-            if (pattern.degrees.every((degree, slot) => degree === degrees[slot])) {
-              const support = window.reduce((sum, item, slot) => sum + fitPhraseChord(item, measures[index - 3 + slot]!), 0) / 4
-              if (support > -1) phrase = Math.max(phrase, pattern.weight * Math.max(.2, Math.min(1.4, support / 2.8)))
-            }
-          }
-        }
-        const nextHistory = chord.none ? [] : [...history, chord].slice(-3)
-        next.push({ score: previous.score + emission + transition + phrase, chord, previous, history: nextHistory })
+      const node = harmonyNode(chord.degree, chord.intervals, parseKey(measure.key).mode)
+      if (!paths.length) { next.push({ score: emission, chord, node }); continue }
+      for (const previous of paths) {
+        const transition = harmonyTransitionWeight(previous.node, node, parseKey(measure.key).mode)
+        next.push({ score: previous.score + emission + transition, chord, node, previous })
       }
     }
-    // Exact states are identified by the last three functional labels. This
-    // retains enough context for phrase priors without unbounded path growth.
+    // Viterbi state is the current functional chord. The graph supplies
+    // weighted directed transitions without imposing a phrase length.
     const states = new Map<string, Path>()
     for (const path of next) {
-      const key = path.history.map(item => `${item.degree ?? item.root}:${item.intervals.join('.')}`).join('|')
+      const key = `${path.node ?? path.chord.root}:${path.chord.intervals.join('.')}`
       const current = states.get(key)
       if (!current || path.score > current.score) states.set(key, path)
     }
@@ -194,10 +151,6 @@ function infer(measures: HarmonyMeasure[]) {
   }
   if (paths.length) finish()
   return result
-}
-
-function fitPhraseChord(chord: HarmonyChord, measure: HarmonyMeasure) {
-  return localScore(chord, measure)
 }
 
 // Pattern positions and gate lengths are in meter units. Keep the third

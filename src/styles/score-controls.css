@@ -146,7 +146,7 @@ body:has(> .floating-controls[data-immersive]) main { padding-bottom: var(--ui-t
   border-radius: 10px;
 }
 .playback-options {
-  grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
   padding-top: 8px; border-top: 1px solid #e2e7df;
 }
 .playback-options .control-button {
