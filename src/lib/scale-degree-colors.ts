@@ -5,7 +5,7 @@ export const SCALE_DEGREE_COLORS = {
   4: '#0F766E',
   5: '#DC2626',
   6: '#2563EB',
-  7: '#581C87',
+  7: '#7C3AED',
 } as const
 
 export function scaleDegreeColorVariables() {
