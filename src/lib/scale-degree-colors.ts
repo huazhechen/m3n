@@ -1,11 +1,11 @@
 export const SCALE_DEGREE_COLORS = {
   1: '#111827',
-  2: '#0A7D0A',
-  3: '#6E6E09',
-  4: '#0A7676',
-  5: '#D51111',
-  6: '#5353F1',
-  7: '#BC0FBC',
+  2: '#388E3C',
+  3: '#A16207',
+  4: '#155E75',
+  5: '#DC2626',
+  6: '#2563EB',
+  7: '#6B21A8',
 } as const
 
 export function scaleDegreeColorVariables() {
