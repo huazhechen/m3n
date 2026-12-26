@@ -8,7 +8,7 @@ import type { PerformanceNote } from './performance.js'
 
 type HarmonyChord = { root: number; intervals: number[]; degree?: number; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
-type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; source?: string }
+type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; source?: string; section?: string }
 
 const natural: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const accidental: Record<string, number> = { '': 0, n: 0, s: 1, ss: 2, x: 2, f: -1, ff: -2 }
@@ -53,8 +53,14 @@ function candidates(key: string): HarmonyChord[] {
     const fifth = (scale[(index + 4) % 7]! + ((index + 4 >= 7) ? 12 : 0)) - degree
     return { root: (root + degree) % 12, intervals: [0, third, fifth], degree: index + 1 }
   })
-  if (mode === 'm') chords.push({ ...chords[4]!, intervals: [0, 4, 7] })
-  return chords.filter(chord => chord.intervals[2] === 7)
+  const dominant = chords[4]!
+  chords.push({ ...dominant, intervals: [0, 4, 7] })
+  chords.push({ ...dominant, intervals: [0, 4, 7, 10] })
+  if (mode === 'm') {
+    chords.push({ ...chords[6]!, intervals: [0, 4, 7] }) // borrowed major bVII
+    chords.push({ ...chords[3]!, intervals: [0, 4, 7] }) // borrowed major IV
+  }
+  return chords
 }
 
 function measureLength(measure: ScoreMeasure | undefined, count: number, unit: number) {
@@ -88,77 +94,110 @@ function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
     sum += duration * fit
     weight += duration
   }
-  return weight ? 4 * sum / weight : 0
+  let bass = 0, bassWeight = 0
+  for (const tone of measure.bassTones) {
+    const interval = (tone.pitchClass - chord.root + 12) % 12
+    const value = interval === 0 ? 2 : interval === 7 ? 1 : chord.intervals.includes(interval) ? .25 : -1.5
+    bass += value * tone.duration
+    bassWeight += tone.duration
+  }
+  return (weight ? 4 * sum / weight : 0) + (bassWeight ? 1.8 * bass / bassWeight : 0)
 }
 
-// Modest priors: even a cadence must not outweigh a bar of contrary notes.
+// Function-aware first-order weights. Phrase templates below carry the stronger
+// long-range prior, while melody and bass remain the evidence for each bar.
 const progressions = new Set([14, 15, 16, 25, 36, 41, 45, 51, 53, 56, 62, 64])
 function transitionScore(previous: HarmonyChord, current: HarmonyChord) {
   if (!previous.degree || !current.degree) return 0
-  if (previous.degree === current.degree) return -.12
-  return progressions.has(10 * previous.degree + current.degree) ? .36 : 0
+  if (previous.degree === current.degree) return -.08
+  return progressions.has(10 * previous.degree + current.degree) ? .42 : -.1
 }
 
-// Major-key four-bar idioms compete with unconstrained single-bar moves.
-// Only give a phrase credit when every bar has some melodic support.
+// Common four-bar popular-song progressions. Each pattern is a prior whose
+// strength is scaled by how well its four chords fit the melody and bass.
 const phrases = [
-  [1, 6, 4, 5], [1, 6, 2, 5], [1, 5, 6, 4], [6, 4, 1, 5],
-  [4, 5, 3, 6], [3, 6, 2, 5], [3, 6, 4, 5], [4, 5, 1, 1],
-  [1, 4, 5, 1], [1, 5, 6, 3], [4, 1, 4, 5], [2, 5, 1, 6],
+  { degrees: [1, 6, 4, 5], weight: 2.1 },
+  { degrees: [1, 5, 6, 4], weight: 2.15 },
+  { degrees: [6, 4, 1, 5], weight: 2.4 },
+  { degrees: [1, 4, 5, 1], weight: 1.6 },
+  { degrees: [1, 4, 6, 5], weight: 1.25 },
+  { degrees: [1, 6, 2, 5], weight: 1.45 },
+  { degrees: [6, 5, 4, 1], weight: 1.3 },
+  { degrees: [4, 5, 3, 6], weight: 1.35 },
+  { degrees: [3, 6, 2, 5], weight: 1.25 },
+  { degrees: [2, 5, 1, 6], weight: 1.4 },
+  { degrees: [1, 5, 4, 5], weight: 1.4 },
+]
+const minorPhrases = [
+  { degrees: [1, 6, 3, 7], weight: 2.5 },
+  { degrees: [1, 7, 6, 7], weight: 1.6 },
+  { degrees: [6, 7, 1, 1], weight: 1.5 },
+  { degrees: [1, 4, 5, 1], weight: 1.8 },
+  { degrees: [1, 6, 4, 5], weight: 1.6 },
+  { degrees: [2, 5, 1, 1], weight: 1.7 },
 ]
 
-type Path = { score: number; chord: HarmonyChord; previous?: Path }
+type Path = { score: number; chord: HarmonyChord; previous?: Path; history: HarmonyChord[] }
 
 function infer(measures: HarmonyMeasure[]) {
-  const choices = measures.map(measure => measure.chord ? [measure.chord] : candidates(measure.key))
-  const fit = choices.map((row, i) => row.map(chord => localScore(chord, measures[i]!)))
-  const paths: Path[][] = []
-  const phrasePositions = new Map<string, number>()
-  let bar = 0, consecutive = 0
-  for (const [i, measure] of measures.entries()) {
-    const extend = (index: number, choice: number, previous?: Path): Path => {
-      const chord = choices[index]![choice]!
-      const transition = previous && measures[index - 1]!.key === measure.key ? transitionScore(previous.chord, chord) : 0
-      const boundary = !index || measures[index - 1]?.chord?.none || index === measures.length - 1
-      const bonus = chord.degree === 1 && boundary ? .85 : 0
-      return { chord, previous, score: (previous?.score ?? 0) + transition + fit[index]![choice]! + bonus }
-    }
-    const row = choices[i]!.map((_, choice) => {
-      if (!i) return extend(i, choice)
-      return paths[i - 1]!.map(path => extend(i, choice, path)).reduce((a, b) => a.score >= b.score ? a : b)
-    })
-    paths.push(row)
-    if (measure.chord || parseKey(measure.key).mode) {
-      bar = consecutive = 0
-      continue
-    }
-    if (measures[i - 1]?.key !== measure.key) bar = consecutive = 0
-    // Restore the original phrase position after a repeat or navigation jump.
-    const position = measure.source ? phrasePositions.get(measure.source) : undefined
-    if (position !== undefined && position !== bar) {
-      bar = position
-      consecutive = 0
-    }
-    if (measure.source) phrasePositions.set(measure.source, bar)
-    bar = (bar + 1) % 4
-    consecutive++
-    if (bar || consecutive < 4) continue
-    for (const phrase of phrases) {
-      // Major candidates are in degree order I through vi.
-      if (phrase.some((degree, j) => fit[i - 3 + j]![degree - 1]! < 1.65)) continue
-      const last = phrase[3]! - 1
-      for (const prefix of paths[i - 4] ?? [undefined]) {
-        let path = extend(i - 3, phrase[0]! - 1, prefix)
-        for (let j = 1; j < 4; j++) path = extend(i - 3 + j, phrase[j]! - 1, path)
-        path.score += 2
-        if (path.score > row[last]!.score) row[last] = path
+  let paths: Path[] = []
+  const result: HarmonyChord[] = []
+  const finish = () => {
+    let path = paths.reduce<Path | undefined>((best, item) => !best || item.score > best.score ? item : best, undefined)
+    const segment: HarmonyChord[] = []
+    while (path) { segment.push(path.chord); path = path.previous }
+    result.push(...segment.reverse())
+  }
+  let priorKey: string | undefined, priorSection: string | undefined
+  for (const [index, measure] of measures.entries()) {
+    const reset = measure.key !== priorKey || measure.section !== priorSection || measure.chord?.none
+    if (reset && paths.length) { finish(); paths = [] }
+    const options = measure.chord ? [measure.chord] : candidates(measure.key)
+    const next: Path[] = []
+    for (const chord of options) {
+      const emission = localScore(chord, measure)
+      const priors = paths
+      if (!priors.length) {
+        next.push({ score: emission, chord, history: chord.none ? [] : [chord] })
+        continue
+      }
+      for (const previous of priors) {
+        const history = previous.history
+        const transition = history.length ? transitionScore(history.at(-1)!, chord) : 0
+        const window = [...history.slice(-3), chord]
+        let phrase = 0
+        if (window.length === 4 && window.every(item => item.degree !== undefined)
+          && measures.slice(index - 3, index + 1).every(item => item.key === measure.key && !item.chord)) {
+          const degrees = window.map(item => item.degree)
+          for (const pattern of (parseKey(measure.key).mode === 'm' ? minorPhrases : phrases)) {
+            if (pattern.degrees.every((degree, slot) => degree === degrees[slot])) {
+              const support = window.reduce((sum, item, slot) => sum + fitPhraseChord(item, measures[index - 3 + slot]!), 0) / 4
+              if (support > -1) phrase = Math.max(phrase, pattern.weight * Math.max(.2, Math.min(1.4, support / 2.8)))
+            }
+          }
+        }
+        const nextHistory = chord.none ? [] : [...history, chord].slice(-3)
+        next.push({ score: previous.score + emission + transition + phrase, chord, previous, history: nextHistory })
       }
     }
+    // Exact states are identified by the last three functional labels. This
+    // retains enough context for phrase priors without unbounded path growth.
+    const states = new Map<string, Path>()
+    for (const path of next) {
+      const key = path.history.map(item => `${item.degree ?? item.root}:${item.intervals.join('.')}`).join('|')
+      const current = states.get(key)
+      if (!current || path.score > current.score) states.set(key, path)
+    }
+    paths = [...states.values()]
+    priorKey = measure.key
+    priorSection = measure.section
   }
-  const result: HarmonyChord[] = []
-  let path: Path | undefined = paths.at(-1)?.reduce((a, b) => a.score >= b.score ? a : b)
-  while (path) { result.push(path.chord); path = path.previous }
-  return result.reverse()
+  if (paths.length) finish()
+  return result
+}
+
+function fitPhraseChord(chord: HarmonyChord, measure: HarmonyMeasure) {
+  return localScore(chord, measure)
 }
 
 // Pattern positions and gate lengths are in meter units. Keep the third
@@ -222,6 +261,7 @@ export function compileChordAccompaniment(document: ScoreDocument, semantics?: S
     const measures: HarmonyMeasure[] = []
     const count = Math.max(part.melody.length, part.bass.length)
     const resolved = resolveScorePitches(part.melody, unfoldedSemantics)
+    const resolvedBass = resolveScorePitches(part.bass, unfoldedSemantics)
     let cursor = partStart
     for (let index = 0; index < count; index++) {
       const melody = part.melody[index], bass = part.bass[index]
@@ -233,8 +273,21 @@ export function compileChordAccompaniment(document: ScoreDocument, semantics?: S
       const duration = Math.max(measureLength(melody, meterCount, meterUnit), measureLength(bass, meterCount, meterUnit))
       const key = first?.key ?? melody?.multiRestState?.key ?? unfolded.key
       const tones: MelodyTone[] = []
+      const bassTones: MelodyTone[] = []
       let eventStart = start
       const markers: Array<{ beat: number; chord: HarmonyChord }> = []
+      let bassStart = start
+      for (const event of bass?.events ?? []) {
+        if (event.kind !== 'rest' && !event.unpitched) {
+          const slot = event.kind === 'tuplet' ? event.pitches.length : 1
+          for (let i = 0; i < event.pitches.length; i++) {
+            if (event.pitches[i] === '0') continue
+            const pitch = resolvedPitch(event, resolvedBass, i)
+            if (pitch !== undefined) bassTones.push({ pitchClass: pitch % 12, start: bassStart, duration: event.beats / Math.max(1, slot) })
+          }
+        }
+        bassStart += event.beats
+      }
       for (const event of melody?.events ?? []) {
         if (event.chord !== undefined) {
           const chord = explicitChord(event.chord, key)
@@ -252,18 +305,18 @@ export function compileChordAccompaniment(document: ScoreDocument, semantics?: S
         eventStart += event.beats
       }
       const end = start + duration
-      const meter = { count: meterCount, unit: meterUnit, source: first?.playbackId?.replace(/-rend\d+$/, '') }
+      const meter = { count: meterCount, unit: meterUnit, source: first?.playbackId?.replace(/-rend\d+$/, ''), section: melody?.sectionName }
       if (!duration) continue
       const pickup = start === partStart && duration < meterCount * 4 / meterUnit
       if (!markers.length || markers[0]!.beat > start) {
         const until = markers[0]?.beat ?? end
         const melodyTones = tones.filter(tone => tone.start < until)
         const silent = pickup || !melodyTones.length
-        measures.push({ start, end: until, key, tones: melodyTones, ...meter,
+        measures.push({ start, end: until, key, tones: melodyTones, bassTones, ...meter,
           chord: silent ? { root: 0, intervals: [], none: true } : undefined })
       }
       for (const [i, marker] of markers.entries()) {
-        measures.push({ start: marker.beat, end: markers[i + 1]?.beat ?? end, key, tones: [], ...meter, chord: marker.chord })
+        measures.push({ start: marker.beat, end: markers[i + 1]?.beat ?? end, key, tones: [], bassTones, ...meter, chord: marker.chord })
       }
       cursor += duration
     }

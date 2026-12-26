@@ -33,6 +33,20 @@ describe('chord accompaniment', () => {
     expect(notes.find(n => n.channel === 2)!.end).toBeGreaterThan(3)
   })
 
+  it.each(['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'])(
+    'recognizes a melody-supported I–vi–IV–V sequence in %s major', key => {
+      const roots: Record<string, number> = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 }
+      const notes = accompaniment(`{key=${key}}{4/4}\nN: 1 3 5 1 | 6 1 3 6 | 4 6 1 4 | 5 7 2 5 |||`)
+      const bass = notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)
+      const tonic = roots[key]!
+      expect(bass).toEqual([tonic, (tonic + 9) % 12, (tonic + 5) % 12, (tonic + 7) % 12])
+    })
+
+  it('recognizes a common minor i–VI–III–VII progression', () => {
+    const notes = accompaniment('{key=Am}{4/4}\nN: 1 3 5 1 | 6 1 3 6 | 3 5 7 3 | 7 2 4 7 |||')
+    expect(notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)).toEqual([9, 5, 0, 7])
+  })
+
   it('respects a slash bass, seventh and minor tonic', () => {
     const notes = accompaniment('{key=Am}{4/4}\nN: 6 1 3 6 | 6 1 3 6 |||\nC: E7/G# | i |')
     expect(notes.filter(n => n.channel === 2).map(n => n.pitch % 12)).toEqual([8, 9])
