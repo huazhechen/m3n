@@ -804,13 +804,13 @@ textarea::selection {
 
 /* Optional movable-do colors on staff noteheads. Accidental signs and all
    other engraving remain monochrome so pitch spelling stays explicit. */
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="1"], [data-m3n-degree="1"] text) { fill: #2878b5; }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="2"], [data-m3n-degree="2"] text) { fill: #25a6a0; }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="3"], [data-m3n-degree="3"] text) { fill: #8862a8; }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="4"], [data-m3n-degree="4"] text) { fill: #32965b; }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="5"], [data-m3n-degree="5"] text) { fill: #e68725; }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="6"], [data-m3n-degree="6"] text) { fill: #d1aa24; }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="7"], [data-m3n-degree="7"] text) { fill: #d94a45; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="1"], [data-m3n-degree="1"] text) { fill: #1f5aa6; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="2"], [data-m3n-degree="2"] text) { fill: #159a9a; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="3"], [data-m3n-degree="3"] text) { fill: #e07a1f; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="4"], [data-m3n-degree="4"] text) { fill: #2f9b55; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="5"], [data-m3n-degree="5"] text) { fill: #d63b3b; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="6"], [data-m3n-degree="6"] text) { fill: #c49a18; }
+.score-paper[data-degree-colors="true"] :is([data-m3n-degree="7"], [data-m3n-degree="7"] text) { fill: #7a45b5; }
 
 /* The screen frame is 108% of the SVG width: 4% on each side. */
 .score-renderer > .score-paper[data-render-mode="continuous"] {
