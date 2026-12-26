@@ -4,15 +4,15 @@ import type { PlaybackTone } from '@m3n/score-renderer/tones'
 
 type PlayerListener = Parameters<typeof SpessaPlayer.create>[1]
 type SessionListener = PlayerListener & { onInitializing: (loading: boolean) => void }
-export type PlaybackConfiguration = { tone: PlaybackTone; bpm: number; transpose: number; metronome: boolean; dynamics: boolean }
+export type PlaybackConfiguration = { tone: PlaybackTone; bpm: number; transpose: number; metronome: boolean; dynamics: boolean; chordAccompaniment: boolean }
 export type PlaybackSessionDependencies = {
   context: () => AudioContext
-  score: (document: ScoreDocument, semantics?: ScoreSemantics) => Promise<PlaybackScore>
+  score: (document: ScoreDocument, semantics?: ScoreSemantics, chordAccompaniment?: boolean) => Promise<PlaybackScore>
   player: typeof SpessaPlayer.create
 }
 const dependencies: PlaybackSessionDependencies = {
   context: () => new AudioContext(),
-  score: async (document, semantics) => (await import('@m3n/score-renderer/playback')).PlaybackScore.create(document, semantics),
+  score: async (document, semantics, chordAccompaniment) => (await import('@m3n/score-renderer/playback')).PlaybackScore.create(document, semantics, chordAccompaniment),
   player: async (...args) => (await import('@m3n/score-renderer/player')).SpessaPlayer.create(...args),
 }
 
@@ -65,7 +65,7 @@ export class ScorePlaybackSession {
     this.initialization = (async () => {
       try {
         if (!this.score) {
-          const score = await this.deps.score(this.document, this.semantics)
+          const score = await this.deps.score(this.document, this.semantics, this.configuration().chordAccompaniment)
           if (this.disposed) { score.destroy(); this.check() }
           this.score = score
         }

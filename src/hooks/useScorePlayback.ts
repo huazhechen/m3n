@@ -13,7 +13,7 @@ import { addMeasureHighlight, drawStartupBeat } from '../lib/score-measure-highl
 import { measureSeekProgress } from '../lib/score-measure-click'
 import { useReadingMemory } from './useReadingMemory'
 import { writeMemory } from '../lib/reading-memory'
-import { METRONOME_ENABLED_KEY, DYNAMICS_ENABLED_KEY, clampPlaybackBpm, PLAYBACK_TRANSPOSE_MIN, PLAYBACK_TRANSPOSE_MAX, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
+import { METRONOME_ENABLED_KEY, DYNAMICS_ENABLED_KEY, CHORD_ACCOMPANIMENT_ENABLED_KEY, clampPlaybackBpm, PLAYBACK_TRANSPOSE_MIN, PLAYBACK_TRANSPOSE_MAX, readRendererSetting, writeRendererSetting } from '../lib/renderer-settings'
 
 type ScorePlaybackOptions = {
   enabled?: boolean
@@ -77,8 +77,10 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     !compact && readRendererSetting(METRONOME_ENABLED_KEY, 0, 0, 1) === 1
   ))
   const [dynamicsEnabled, setDynamicsEnabled] = useState(() => readRendererSetting(DYNAMICS_ENABLED_KEY, 1, 0, 1) === 1)
-  const configurationRef = useRef<PlaybackConfiguration>({ tone: playbackTone, bpm: playbackBpm, transpose: playbackTranspose, metronome: metronomeEnabled, dynamics: dynamicsEnabled })
-  configurationRef.current = { tone: playbackTone, bpm: playbackBpm, transpose: playbackTranspose, metronome: metronomeEnabled, dynamics: dynamicsEnabled }
+  const [chordAccompanimentEnabled, setChordAccompanimentEnabled] = useState(() => readRendererSetting(CHORD_ACCOMPANIMENT_ENABLED_KEY, 0, 0, 1) === 1)
+  const configurationRef = useRef<PlaybackConfiguration>({ tone: playbackTone, bpm: playbackBpm, transpose: playbackTranspose, metronome: metronomeEnabled, dynamics: dynamicsEnabled, chordAccompaniment: chordAccompanimentEnabled })
+  configurationRef.current = { tone: playbackTone, bpm: playbackBpm, transpose: playbackTranspose, metronome: metronomeEnabled, dynamics: dynamicsEnabled, chordAccompaniment: chordAccompanimentEnabled }
+  const pendingResumeProgressRef = useRef<number | null>(null)
   const callbacksRef = useRef({ onEnded: () => {}, onTime: (_seconds: number, _duration: number) => {}, onStartupBeat: (_beat: 1 | 2 | 3 | null, _seconds: number) => {} })
   const [isPlaying, setIsPlaying] = useState(false)
   const [isPlayerLoading, setIsPlayerLoading] = useState(false)
@@ -105,9 +107,9 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       onStartupBeat: (beat, seconds) => callbacksRef.current.onStartupBeat(beat, seconds),
     })
     sessionRef.current = session
-    playbackProgressRef.current = 0
+    playbackProgressRef.current = pendingResumeProgressRef.current ?? 0
     measureSeekTimeRef.current = null
-    progressSource.set(0)
+    progressSource.set(playbackProgressRef.current)
     setIsPlayRequest(false)
     finishToneLoad()
     setIsPlaying(false)
@@ -123,7 +125,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       highlightedElementsRef.current = new Set()
       highlightedMeasuresRef.current = new Set()
     }
-  }, [scoreDocument, semantics])
+  }, [scoreDocument, semantics, chordAccompanimentEnabled])
 
   const cursor = useMemo(createPlaybackCursor, [])
   const clearPlaybackHighlight = () => {
@@ -277,6 +279,10 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
       if (tone !== 'synth') await loadSampledTone(tone)
       if (!isCurrent()) return
       const player = await getPlayer()
+      if (pendingResumeProgressRef.current !== null) {
+        player.seek(pendingResumeProgressRef.current)
+        pendingResumeProgressRef.current = null
+      }
       while (isCurrent()) {
         tone = toneRef.current
         await player.setTone(tone)
@@ -380,6 +386,14 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     sessionRef.current?.player?.setMetronomeEnabled(enabled)
   }
 
+  const changeChordAccompanimentEnabled = (enabled: boolean) => {
+    if (isPlaying || isPlayerLoading || isPlayRequest) return
+    pendingResumeProgressRef.current = playbackProgressRef.current
+    configurationRef.current.chordAccompaniment = enabled
+    setChordAccompanimentEnabled(enabled)
+    writeRendererSetting(CHORD_ACCOMPANIMENT_ENABLED_KEY, enabled ? 1 : 0)
+  }
+
   useEffect(() => {
     window.addEventListener('pointerup', commitSeek)
     window.addEventListener('pointercancel', commitSeek)
@@ -429,7 +443,7 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
     configurationRef.current.bpm = bpm
     sessionRef.current?.player?.setTempo(bpm)
   }
-  return { showResumeFollow, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  return { showResumeFollow, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, chordAccompanimentEnabled, changeChordAccompanimentEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, progressSource, get playbackProgress() { return playbackProgressRef.current }, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm }
 }

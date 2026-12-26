@@ -6,7 +6,7 @@ function setup() {
   const context = { state: 'running', resume: vi.fn(async () => {}), close: vi.fn(async () => { context.state = 'closed' }) }
   const score = { destroy: vi.fn(), midi: vi.fn(() => new ArrayBuffer(1)), resumeTimeAt: vi.fn((value: number) => value) }
   const player = { destroy: vi.fn(), setTempo: vi.fn(), setTranspose: vi.fn(), setMetronomeEnabled: vi.fn(), setDynamicsEnabled: vi.fn() }
-  const configuration: PlaybackConfiguration = { tone: 'synth', bpm: 100, transpose: 0, metronome: false, dynamics: true }
+  const configuration: PlaybackConfiguration = { tone: 'synth', bpm: 100, transpose: 0, metronome: false, dynamics: true, chordAccompaniment: false }
   const listener = { onInitializing: vi.fn(), onEnded: vi.fn(), onTime: vi.fn() }
   const deps = { context: vi.fn(() => context), score: vi.fn(async () => score), player: vi.fn(async () => player) }
   const session = new ScorePlaybackSession(parseM3NDocument('{4/4}\nN: 1 2 3 4 |||'), undefined, () => configuration, listener, deps as unknown as PlaybackSessionDependencies)

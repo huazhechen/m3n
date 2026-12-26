@@ -41,6 +41,8 @@ type ScoreControlsProps = {
   transpose: number
   metronomeEnabled: boolean
   dynamicsEnabled: boolean
+  chordAccompanimentEnabled: boolean
+  onChordAccompanimentChange: (enabled: boolean) => void
   onDynamicsChange: (enabled: boolean) => void
   paged: boolean
   compactLayout?: boolean
@@ -139,9 +141,12 @@ export function ScoreControls(props: ScoreControlsProps) {
           <PlaybackProgressControl source={props.progressSource} progress={props.progress} isPlaying={props.isPlaying}
             onSeekStart={props.onSeekStart} onSeek={props.onSeek} onSeekCommit={props.onSeekCommit} />
         </div>
-      {props.playbackOnly ? (<button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
+      {props.playbackOnly ? <>
+        <button type="button" role="switch" aria-label="节拍器" aria-checked={props.metronomeEnabled} title="节拍器" className="control-button metronome-toggle" disabled={props.isLoading} onClick={() => props.onMetronomeChange(!props.metronomeEnabled)}>
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
-        </button>) : (<button type="button" className="control-button settings-toggle" aria-label={settingsLabel} aria-haspopup="dialog" aria-expanded={settings.open} aria-controls={settings.id} {...settings.triggerProps} title={settingsLabel}>
+        </button>
+        <button type="button" role="switch" aria-label="和弦伴奏" aria-checked={props.chordAccompanimentEnabled} title="自动生成和弦伴奏，使用当前音色" className="control-button" disabled={props.isPlaying || props.isLoading} onClick={() => props.onChordAccompanimentChange(!props.chordAccompanimentEnabled)}><span aria-hidden="true">♬</span><span>和弦</span></button>
+      </> : (<button type="button" className="control-button settings-toggle" aria-label={settingsLabel} aria-haspopup="dialog" aria-expanded={settings.open} aria-controls={settings.id} {...settings.triggerProps} title={settingsLabel}>
         <ScoreControlIcon name="settings" />
       </button>)}
     </div>
@@ -158,6 +163,7 @@ export function ScoreControls(props: ScoreControlsProps) {
           <ScoreControlIcon name="metronome" /><span>节拍器</span>
         </button>
       <button type="button" role="switch" aria-label="力度" aria-checked={props.dynamicsEnabled} title="按乐谱力度标记播放" className="control-button" onClick={() => props.onDynamicsChange(!props.dynamicsEnabled)}><ScoreControlIcon name="dynamics" /><span>力度</span></button>
+      <button type="button" role="switch" aria-label="和弦伴奏" aria-checked={props.chordAccompanimentEnabled} title="自动生成和弦伴奏，使用当前音色" className="control-button" disabled={props.isPlaying || props.isLoading} onClick={() => props.onChordAccompanimentChange(!props.chordAccompanimentEnabled)}><span aria-hidden="true">♬</span><span>和弦</span></button>
       <button type="button" aria-label={`选择音色，当前${selectedTone.label}`} aria-haspopup="dialog" aria-busy={props.toneLoading || undefined} title="选择音色" className="control-button tone-selector" onClick={() => {
         toneDialogRef.current?.showModal()
         toneDialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()

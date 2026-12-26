@@ -1,5 +1,5 @@
 import { overlappingNoteEnds } from './performance-overlap.js'
-import { compileScorePerformance, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
+import { compileChordAccompaniment, compileScorePerformance, type ScoreSemantics, type ScoreDocument } from '@m3n/notation'
 import { MIDI_PPQ, performanceTick, writePerformanceMidi } from './midi-writer.js'
 
 export type TimedScoreElement = { xmlId: string; rendition: number; tupletSlot?: number; orderIndex?: number }
@@ -15,8 +15,11 @@ export class NativePlaybackScore {
   private readonly duration: number
   private destroyed = false
 
-  private constructor(document: ScoreDocument, semantics?: ScoreSemantics) {
-    this.performance = compileScorePerformance(document, semantics)
+  private constructor(document: ScoreDocument, semantics?: ScoreSemantics, chordAccompaniment = false) {
+    const compiled = compileScorePerformance(document, semantics)
+    this.performance = chordAccompaniment
+      ? { ...compiled, notes: [...compiled.notes, ...compileChordAccompaniment(document, semantics)] }
+      : compiled
     const points: Array<{ tick: number; milliseconds: number; micros: number }> = []
     let tick = 0, milliseconds = 0, micros = 500_000
     for (const tempo of this.performance.tempos) {
@@ -51,7 +54,7 @@ export class NativePlaybackScore {
     }
   }
 
-  static async create(document: ScoreDocument, semantics?: ScoreSemantics) { return new NativePlaybackScore(document, semantics) }
+  static async create(document: ScoreDocument, semantics?: ScoreSemantics, chordAccompaniment = false) { return new NativePlaybackScore(document, semantics, chordAccompaniment) }
 
   midi() {
     this.check()

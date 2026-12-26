@@ -82,7 +82,7 @@ export function ScoreRenderer({
   const [immersiveReveal, setImmersiveReveal] = useState(0)
   const paperRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
-  const { showResumeFollow, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
+  const { showResumeFollow, resumeFollow, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, chordAccompanimentEnabled, changeChordAccompanimentEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, playbackProgress, progressSource, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,
     togglePlayback, beginSeek, previewSeek, commitSeek, changePlaybackBpm, changePlaybackTranspose, changeMetronomeEnabled, resetBpm } = useScorePlayback({
     enabled: playbackEnabled, paperRef, scoreDocument, semantics, scoreId, compact, playbackOnly, isSourceUpdating, fitPagedToViewport, sourceMap, onActiveXmlId, setMessage,
@@ -188,6 +188,8 @@ export function ScoreRenderer({
         transpose={playbackTranspose}
         metronomeEnabled={metronomeEnabled}
         dynamicsEnabled={dynamicsEnabled}
+        chordAccompanimentEnabled={chordAccompanimentEnabled}
+        onChordAccompanimentChange={changeChordAccompanimentEnabled}
         onDynamicsChange={changeDynamicsEnabled}
         tone={playbackTone}
         toneLoading={toneLoading}
