@@ -76,6 +76,7 @@ export function ScoreRenderer({
     assertScoreSemantics(scoreDocument, suppliedSemantics)
     return suppliedSemantics ?? prepareScoreSemantics(scoreDocument)
   }, [scoreDocument, suppliedSemantics])
+  const [degreeColors, setDegreeColors] = useState(() => readRendererSetting('m3n:staff-degree-colors', 0, 0, 1) === 1)
   const [showLyrics, setShowLyrics] = useState(true)
   const displayDocument = useMemo(() => scoreDisplayDocument(scoreDocument, showLyrics), [scoreDocument, showLyrics])
   const displaySemantics = useMemo(() => displayDocument === scoreDocument ? semantics : prepareScoreSemantics(displayDocument), [displayDocument, scoreDocument, semantics])
@@ -90,10 +91,9 @@ export function ScoreRenderer({
   const { accessibleText, zoomed, resetZoom, notationMode, setNotationMode, renderMode, setRenderMode, measureNumbers, setMeasureNumbers,
     compactLayout, setCompactLayout,
     fitWidth, renderWidth, isRendering, renderPhase, hasAudioControls, setSelectedXmlId, changeLayoutWidth, resetWidth } = useScoreLayout({
-    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
+    paperRef, scoreDocument: displayDocument, semantics: displaySemantics, showLyrics, degreeColors, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode, fitPagedToViewport, immersive,
     playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage,
   })
-  const [degreeColors, setDegreeColors] = useState(() => readRendererSetting('m3n:staff-degree-colors', 0, 0, 1) === 1)
 
   const changeCompactLayout = useCallback((enabled: boolean) => {
     setCompactLayout(enabled)

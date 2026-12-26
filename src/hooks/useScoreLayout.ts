@@ -13,6 +13,7 @@ type ScoreLayoutOptions = {
   scoreDocument: ScoreDocument
   semantics?: ScoreSemantics
   showLyrics: boolean
+  degreeColors: boolean
   scoreId?: string
   compact: boolean
   playbackOnly: boolean
@@ -33,7 +34,7 @@ type ScoreLayoutOptions = {
 }
 
 /** Own one displayed score and discard stale async render results. */
-export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode = false, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
+export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics, degreeColors, scoreId, compact, playbackOnly, notationMode: suppliedNotationMode, previewWidth, autoSearchWidth, editorMode = false, fitPagedToViewport, immersive, playbackTranspose, invalidMeasureIds, activeXmlId, onNoteClick, onLayoutWidthChange, onDisplaySettingsChange, restoreAfterLayoutRef, setMessage }: ScoreLayoutOptions) {
   const zoomRef = useRef<ReturnType<typeof attachScoreZoom> | null>(null)
   const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
@@ -102,8 +103,8 @@ export function useScoreLayout({ paperRef, scoreDocument, semantics, showLyrics,
     setFitWidth(compact && !playbackOnly)
   }, [scoreId, compact, playbackOnly])
   useEffect(() => {
-    onDisplaySettingsChange?.({ width: renderWidth, paged: renderMode === 'paged', compactLayout, notationMode, measureNumbers, showLyrics, transpose: playbackTranspose })
-  }, [renderWidth, renderMode, compactLayout, notationMode, measureNumbers, showLyrics, playbackTranspose, onDisplaySettingsChange])
+    onDisplaySettingsChange?.({ width: renderWidth, paged: renderMode === 'paged', compactLayout, notationMode, measureNumbers, showLyrics, degreeColors, transpose: playbackTranspose })
+  }, [renderWidth, renderMode, compactLayout, notationMode, measureNumbers, showLyrics, degreeColors, playbackTranspose, onDisplaySettingsChange])
   useEffect(() => { setSelectedXmlId(null) }, [scoreDocument])
   useEffect(() => {
     const paper = paperRef.current

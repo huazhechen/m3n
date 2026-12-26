@@ -1,11 +1,12 @@
 import { capturePngTextRegions, assertPngTextPixels } from './png-text'
 import { readFile } from 'node:fs/promises'
 import { test, expect } from './fixtures'
+import { openScoreSettings } from './score-settings'
 import { waitForEditor } from './editor-state'
 
 // Keep the native raster export late in the serial browser queue, so its
 // canvas allocations do not overlap initial module transforms and font proofs.
-test('mobile PNG keeps text pixels and shared fonts in a continuous score', async ({ page }, info) => {
+test('mobile PNG keeps colored notes, text pixels and shared fonts in a continuous score', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 390, height: 844 })
   const requests: string[] = []
@@ -28,7 +29,11 @@ test('mobile PNG keeps text pixels and shared fonts in a continuous score', asyn
     }
   })
   await page.evaluate(() => document.fonts.ready)
-  const expectedText = await capturePngTextRegions(page, ['中文验证', '春', '1'])
+  await openScoreSettings(page)
+  await page.getByRole('switch', { name: '音级颜色' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.score-paper')).toHaveAttribute('data-degree-colors', 'true')
+  const expectedText = await capturePngTextRegions(page, ['中文验证', '春', '2'])
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
   const download = await downloading

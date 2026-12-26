@@ -7,12 +7,12 @@ export async function capturePngTextRegions(page: Page, labels: string[]) {
     return {
       width: root.viewBox.baseVal.width,
       regions: labels.map(label => {
-        const text = [...root.querySelectorAll('text')].find(node => node.textContent?.includes(label))
+        const text = [...root.querySelectorAll('text')].find(node => node.textContent === label)
         if (!text) throw new Error('Missing screen text: ' + label)
         const box = text.getBBox(), matrix = inverse.multiply(text.getCTM()!)
         const corners = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]]
           .map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix))
-        return { label, x: Math.min(...corners.map(p => p.x)), y: Math.min(...corners.map(p => p.y)),
+        return { label, fill: getComputedStyle(text).fill, x: Math.min(...corners.map(p => p.x)), y: Math.min(...corners.map(p => p.y)),
           width: Math.max(...corners.map(p => p.x)) - Math.min(...corners.map(p => p.x)),
           height: Math.max(...corners.map(p => p.y)) - Math.min(...corners.map(p => p.y)) }
       }),
@@ -32,11 +32,14 @@ export async function assertPngTextPixels(page: Page, bytes: Buffer, expected: A
     return expected.regions.map(region => {
       const pixels = context.getImageData(Math.floor((region.x + margin) * scale), Math.floor((region.y + margin) * scale),
         Math.max(1, Math.ceil(region.width * scale)), Math.max(1, Math.ceil(region.height * scale))).data
+      context.fillStyle = region.fill
+      context.fillRect(0, 0, 1, 1)
+      const [red, green, blue] = context.getImageData(0, 0, 1, 1).data
       let ink = 0
       for (let index = 0; index < pixels.length; index += 4)
-        if (pixels[index] < 160 && pixels[index + 1] < 160 && pixels[index + 2] < 160 && pixels[index + 3] > 0) ink++
+        if (pixels[index] === red && pixels[index + 1] === green && pixels[index + 2] === blue && pixels[index + 3] === 255) ink++
       return { label: region.label, ink }
     })
   }, { base64: bytes.toString('base64'), expected })
-  for (const { label, ink } of counts) expect(ink, label + ' must be visible in downloaded PNG').toBeGreaterThan(20)
+  for (const { label, ink } of counts) expect(ink, label + ' must match the screen color in downloaded PNG').toBeGreaterThan(20)
 }

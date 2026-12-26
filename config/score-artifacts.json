@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "7ad41a130194b453b3aa2e880e2b9ac7003a4bda1aae1ce6f9da0b8d961a2fb0",
+  "rendererSha256": "1371deb9e65eae704900958b5e34e27f880e7d78182b1a26e9977956a9efc41f",
   "fontManifestSha256": "7bb435a129a6d15b10e489c3b732f2b3fb1d1b8cefecb4d5c9446f752f40a4d4",
   "entries": {
     "src/examples/huan_le_song.m3n": {

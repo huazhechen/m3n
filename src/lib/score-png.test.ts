@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
+import { SCALE_DEGREE_COLORS } from './scale-degree-colors'
 import { downloadScorePng } from './score-png'
 import { parseM3NDocument } from '@m3n/notation'
 const mocks = vi.hoisted(() => ({ render: vi.fn(), frame: vi.fn(), canvas: vi.fn(), download: vi.fn() }))
@@ -22,6 +23,21 @@ it('downloads one continuous PNG directly with the displayed settings', async ()
   expect(mocks.render).toHaveBeenCalledExactlyOnceWith(doc, settings, signal)
   expect(mocks.frame).toHaveBeenCalledExactlyOnceWith(pages, .06, 'https://example.com/')
   expect(mocks.download).toHaveBeenCalledExactlyOnceWith(blob, '图片.png')
+})
+
+it.each([true, false])('exports numbered digits and staff noteheads with degree colors set to %s', async degreeColors => {
+  const framed = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  Object.defineProperty(framed, 'viewBox', { value: { baseVal: { width: 672 } } })
+  framed.innerHTML = '<text data-m3n-degree="1" fill="#000">1</text><g data-m3n-degree="5"><text fill="#000">♪</text></g><text fill="#000">0</text>'
+  mocks.render.mockResolvedValue([{}])
+  mocks.frame.mockReturnValue(framed)
+  mocks.canvas.mockResolvedValue({ toBlob: (callback: (blob: Blob) => void) => callback(new Blob()) })
+  await downloadScorePng(score(), '图片', '', { ...settings, degreeColors }, new AbortController().signal)
+  expect([...framed.querySelectorAll('text')].map(node => node.getAttribute('fill'))).toEqual([
+    degreeColors ? SCALE_DEGREE_COLORS[1] : '#000',
+    degreeColors ? SCALE_DEGREE_COLORS[5] : '#000',
+    '#000',
+  ])
 })
 
 it('never downloads an image after navigation cancels the task', async () => {

@@ -93,7 +93,7 @@ async function selectStaffScoreLayout(scoreDocument: ScoreDocument, settings: Wi
 }
 
 /** Screen and PNG downloads share the selected notation and settings. */
-export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap' | 'compactLayout'> & { width: number; showLyrics?: boolean }
+export type ScoreDisplaySettings = Pick<ScoreRenderInput, 'width' | 'paged' | 'notationMode' | 'measureNumbers' | 'transpose' | 'tempoScale' | 'coreGap' | 'compactLayout'> & { width: number; showLyrics?: boolean; degreeColors?: boolean }
 
 function prepareNotationResources(staff: boolean) {
   return staff
