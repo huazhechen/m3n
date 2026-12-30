@@ -150,7 +150,7 @@
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {"source":"11b81fc3f178f7645d7fce70d8330ec6bea4b2166503afa5f4205a849e416906","key":"a1f6ef7b90fcb976ca79e156dbc761bb988dfc57bf04c5b1e38e78308cb4aace","widths":{"movable":[610,610],"fixed":[610,610],"staff":[630,630]}},
     "src/scores/zhui_meng_ren_01.m3n": {"source":"acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500","key":"5144effede93e417485de57e01515eb7098a9ad182c0d1f0e9b4399bbd9c0127","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3","key":"b9a9ab387bb7e8864093d4ed23f9f1ebefd72351190c8dc0079e68bc65c2a973","widths":{"movable":[550,550],"fixed":[630,630],"staff":[610,610]}},
-    "src/works/ou-ran.m3n": {"source":"24d5763ca436516e1c3a693dbce9a29d5b81f382874e7d2ef5f2f44fc1e6b975","key":"72ce29bc613004156005b9341c96785a07f8de9a7a03b99ef6b8dddee02da5bf","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
+    "src/works/ou-ran.m3n": {"source":"1e20571b6c426b4a5539bb7f925cf7f01c80239a28d2859921b7cb70ac853cbd","key":"5bb9e4f1eb58ba06ca03822b95f5fe6bc01e167389ad76412ae31665456163d2","widths":{"movable":[580,580],"fixed":[600,600],"staff":[630,630]}},
     "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"5202b84587a6eac1e67de6071b0cbadeea89c404dd2a83afb8e6f671d4055514","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}}
   }
 }
