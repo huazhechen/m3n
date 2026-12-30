@@ -1,5 +1,5 @@
 {
-  "fingerprint": "dea5961f17d022c980f8191a0eb1d433ac073e299757a01354c19717cb4bfbf0",
+  "fingerprint": "46710928bac7f67d8353e8a26710aa9ad22cc2d93a88a3fb8c768c8e865c59cf",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"3548ff2ac96b71290ad5a6f5f7753e258f6e25f6204ceb179fad19c63c91d9ca","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"11836ace6b496fe1ed621afb85a5ea65a1c26142957d4daa88ce93a371aba437","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
@@ -149,6 +149,7 @@
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {"source":"11b81fc3f178f7645d7fce70d8330ec6bea4b2166503afa5f4205a849e416906","key":"f56616e1aa1e22107d59e323e5bd9229b257a6b1633952c34e5dd7bffd36864b","widths":{"movable":[610,610],"fixed":[610,610],"staff":[630,630]}},
     "src/scores/zhui_meng_ren_01.m3n": {"source":"acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500","key":"1274cd10a8ed6270c871ce6d0c060dcf4b71594d3b4d0bc76a21115015e02570","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3","key":"4edb5ba073b932d84717289bc9e2102d4dab4ab43c9c64e210dd630e87cdaad5","widths":{"movable":[550,550],"fixed":[630,630],"staff":[610,610]}},
+    "src/works/chopin-waltz-am.m3n": {"source":"835c01f12cfca22f6be935b34f859e541aaa137a63764a38f3d8d1efa2fe2115","key":"72a9531b4cd9bd3f55838523f309e13f4afa102751b01d9f560c0bc6f04a815a","widths":{"movable":[580,580],"fixed":[580,580],"staff":[620,620]}},
     "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"52a526875c0cb0775a1b2673a79d56d0b2fc72500d2f67e53e83aeb7a1880684","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}}
   }
 }
