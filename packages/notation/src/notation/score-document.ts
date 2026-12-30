@@ -113,6 +113,8 @@ export type ScoreDocument = {
   meterUnit: number
   tempo: number
   hasExplicitTempo: boolean
+  /** Any numeric qpm directive occurs in the source, including later changes. */
+  hasTempoDirective?: boolean
   lyrics: ScoreLyricBlock[]
   parts: Map<string, ScorePart>
   intervals: ScoreInterval[]

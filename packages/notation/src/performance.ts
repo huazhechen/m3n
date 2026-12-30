@@ -8,6 +8,7 @@ import { m3nPitch } from './m3n-direct.js'
 import type { ScoreDocument, ScoreEvent } from './notation/score-document.js'
 import { preparePerformanceDynamics, performanceVelocity } from './performance-dynamics.js'
 import { scoreEventSuccessors } from './notation/ending-connections.js'
+import { tempoForExpression } from './notation/tempo.js'
 
 /** Positions and durations are quarter-note beats, independent of audio devices. */
 export type PerformanceNote = { start: number; end: number; pitch: number; channel: number; velocity: number }
@@ -53,6 +54,8 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
     for (const [event, targets] of scoreEventSuccessors(part[staff]))
       tieTargets.set(writtenIds.get(event)!, new Set(targets.map(target => writtenIds.get(target)!)))
   }
+  const hasTempoDirective = document.hasTempoDirective ?? document.hasExplicitTempo
+  let expressionTempo = document.tempo
   const result: ScorePerformance = {
     notes: [], elements: [], tempos: [{ beat: 0, qpm: document.tempo }],
     meters: [{ beat: 0, count: document.meterCount, unit: document.meterUnit }], beats: 0,
@@ -62,11 +65,15 @@ export function compileScorePerformance(document: ScoreDocument, semantics?: Sco
     if (!Number.isInteger(count) || count <= 0 || !Number.isInteger(Math.log2(unit))) throw new Error('播放拍号无效。')
     return { count, unit }
   }
-  const applySettings = (settings: Pick<ScoreEvent, 'tempo' | 'meterCount' | 'meterUnit'>, beat: number) => {
-    const tempo = settings.tempo ?? document.tempo
+  const applySettings = (settings: Pick<ScoreEvent, 'tempo' | 'meterCount' | 'meterUnit' | 'expression'>, beat: number) => {
+    if (!hasTempoDirective && settings.expression) expressionTempo = tempoForExpression(settings.expression) ?? expressionTempo
+    const tempo = hasTempoDirective ? settings.tempo ?? document.tempo : expressionTempo
     if (!Number.isFinite(tempo) || tempo <= 0) throw new Error('播放速度必须为正数。')
     const meter = meterFor(settings)
-    if (result.tempos.at(-1)!.qpm !== tempo) result.tempos.push({ beat, qpm: tempo })
+    if (result.tempos.at(-1)!.qpm !== tempo) {
+      if (beat === 0 && result.tempos.length === 1) result.tempos[0] = { beat, qpm: tempo }
+      else result.tempos.push({ beat, qpm: tempo })
+    }
     if (result.meters.at(-1)!.count !== meter.count || result.meters.at(-1)!.unit !== meter.unit) result.meters.push({ beat, ...meter })
   }
   type Ornament = { kind: 'tr' | 'prall'; start: number; upper: number; velocityAt: (beat: number) => number }

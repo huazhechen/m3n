@@ -35,6 +35,7 @@ export function documentSettings(tree: M3NSyntaxTree) {
   let meterUnit = 4
   let tempo = 120
   let hasExplicitTempo = false
+  const hasTempoDirective = tree.tokens.some(token => token.kind === 'attribute' && /^\d+qpm$/.test(token.content ?? ''))
   for (const token of tree.tokens) {
     if (token.kind === 'note' || token.kind === 'group' || token.kind === 'bar') break
     if (token.kind !== 'attribute') continue
@@ -56,5 +57,5 @@ export function documentSettings(tree: M3NSyntaxTree) {
       hasExplicitTempo = true
     }
   }
-  return { ...metadata, ...(order ? {order} : {}), ...(orderKeys ? {orderKeys} : {}), ...(orderKeyOctaves ? {orderKeyOctaves} : {}), equalMeasures, key, initialKeyPasses, meterCount, meterUnit, tempo, hasExplicitTempo }
+  return { ...metadata, ...(order ? {order} : {}), ...(orderKeys ? {orderKeys} : {}), ...(orderKeyOctaves ? {orderKeyOctaves} : {}), equalMeasures, key, initialKeyPasses, meterCount, meterUnit, tempo, hasExplicitTempo, hasTempoDirective }
 }
