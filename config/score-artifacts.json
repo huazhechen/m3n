@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "f94d48ff984f5684e7fca8a6ec7ac5b1b3b622ecbb3bab3b5bdf424f63fea5ae",
+  "rendererSha256": "8390e1f40556eda211122f85782ea21d131043d191188e9094b03720ee819184",
   "fontManifestSha256": "bccb2c3bf4e65dd1f90adefb26ae8a9f253fab993233b2e912ec8f84953b5636",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -454,7 +454,7 @@
     "src/scores/chopin_waltz_am_01.m3n": {
       "sourceSha256": "2c7a13fbf92c0650b41228cee280fa78b83405af178d4bc6d4205b54559b5740"
     },
-    "src/works/ou-ran.m3n": {
+    "src/scores/ou_ran_01.m3n": {
       "sourceSha256": "c2c3dd7478b83b4392be8b932671b95dc1dcfe6356aa8019a6f062f0807d8f2c"
     }
   }

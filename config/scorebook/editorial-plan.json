@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 147,
+  "sourceCount": 148,
   "sections": [
     {
       "id": "basics",
@@ -608,6 +608,14 @@
       "section": "classic",
       "group": "香港影视金曲",
       "reason": "较规整的节奏与短篇幅"
+    },
+    {
+      "id": "ou_ran",
+      "file": "ou_ran_01.m3n",
+      "title": "偶然",
+      "section": "classic",
+      "group": "香港影视金曲",
+      "reason": "临时升号、跨小节延音与分遍结尾"
     },
     {
       "id": "guang_yin_de_gu_shi",
