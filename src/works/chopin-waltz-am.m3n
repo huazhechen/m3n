@@ -1,7 +1,7 @@
 {title="a小调圆舞曲"}
 {composer="肖邦"}
-{key=Am} {3/4} {120qpm}
-N: {expression="Allegretto"}{lg}3 | (6 7){/} 1e 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
+{key=Am} {3/4}
+N: {expression="Allegretto"}{lg}3 | (6 7){/} 1e 1e | {lg}(2e 3e) 4=e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
 ---
 N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 7) | 1e{/} 0 3 |
 ---
@@ -13,7 +13,7 @@ N: ||: {lg}(3e 4#e 5#e 6e 7e 1ee) | (7e{ac(7e 1ee)} 6e 3e 7e){/} 6e | {lg}(6e{ac
 ---
 N: {lg}([3 5# 7:2]) (([3e 5#e 7e 3ee 5#ee:4])) {8va}(7e. (1ee)){/lg} | {lg}(7e{ac(7e 1ee)} 6e 3e 7e){/} 6e | {lg}(6e{ac(6e 7e)} 5#e 3e 4=e) 3e | 6e^{/lg}{/8va} 0 :||
 ---
-N: ||: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
+N: ||: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4=e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
 ---
 N: {lg}(1e 2=e) 3e{/} 3e | {lg}(4e 5e) 6e^{/} | {lg}(2#e 3e) 4#e{/} 4e | {lg}(5#e 6e) 7e^{/} |
 ---
@@ -21,7 +21,7 @@ N: {lg}(7e 1#ee 2ee 4#ee 3ee 2ee) | (1#ee 7e 1ee 5#e 6e 4#e){/} | {lg}(3e{ac(3e 
 ---
 N: {lg}(7e 1#ee 2ee 4#ee 3ee 2ee) | (1#ee 7e 1ee 5#e 6e 4#e){/} | {lg}(3e{ac(3e 4e)} 2e 5#e 4#e 3e 5e) | 6{/} 0 3 :||
 ---
-N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
+N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4=e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
 ---
 N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 7) | 1e{/} 0 3 |
 ---
