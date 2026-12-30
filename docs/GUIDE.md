@@ -1370,7 +1370,7 @@ N: {expression="Largo"}1 2 3 4 | {90qpm}{expression="Allegro"}5 6 7 1e |||
 
 `expression` 的内容不能为空。与速度标记处于同一位置时，两种谱式将表情文字和速度组合显示；没有速度变化时，表情文字独立显示。`text` 与 `expression` 可同时写在同一位置，分别保留。渲染器只根据关键字区分，不根据语言、词义或段标题猜测。表情／速度文字使用 `{expression="…"}`。
 
-速度表情文字也用于播放速度提示。整首谱没有数字速度指令时，系统按常见意大利术语采用近似 BPM：Grave 40、Largo／Lento 50、Larghetto 60、Adagio 66、Adagietto 72、Andante 76、Andantino 84、Moderato 100、Allegretto 112、Allegro moderato 116、Allegro 126、Vivace 144、Presto 176、Prestissimo 200。组合词优先按更具体的术语判断。未识别的表情文字沿用当前默认速度。谱源含任意数字速度指令时，播放完全采用显式速度设置。文字不改变音符时值。
+速度表情文字也用于播放速度提示。整首谱没有数字速度指令时，系统按常见意大利术语采用近似 BPM：Grave 40、Largo／Lento 50、Larghetto 60、Adagio 66、Adagietto 72、Andante 76、Andantino 84、Moderato 100、Allegretto 112、Allegro moderato 116、Allegro 126、Vivace 144、Presto 176、Prestissimo 200。组合词优先按更具体的术语判断。未识别的表情文字沿用当前默认速度。谱源含任意数字速度指令时，播放完全采用显式速度设置。曲库卡片、播放栏初始速度和“还原速度”均以实际起奏速度为准。推算出的速度不会印在谱面上，也不改变音符时值。
 
 #### 10.2 换行与段名显示
 

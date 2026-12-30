@@ -1,3 +1,4 @@
+import { openingPlaybackQpm } from './notation/tempo.js'
 import { analyzeM3N } from './notation/analysis.js' 
 import { scoreDiagnosticSeverity, type ScoreDiagnosticSeverity } from './score-diagnostics.js'
 
@@ -36,7 +37,7 @@ export function scoreMetadataFromSource(slug: string, source: string): PresetSco
     origin: score.origin || undefined,
     keySignature: score.key,
     timeSignature: `${score.meterCount}/${score.meterUnit}`,
-    tempo: score.tempo,
+    tempo: openingPlaybackQpm(score, analysis.semantics),
     hasLyrics,
     hasBass,
     searchText: normalizeSearchText([

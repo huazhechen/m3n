@@ -1,6 +1,6 @@
 import { createPlaybackCursor } from '../lib/score-cursor'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import type { ScoreSemantics, ScoreDocument, ScoreSourceRange } from '@m3n/notation'
+import { openingPlaybackQpm, type ScoreSemantics, type ScoreDocument, type ScoreSourceRange } from '@m3n/notation'
 import type { SpessaPlayer } from '@m3n/score-renderer'
 import { scorePlaybackCoordinator, type PlaybackLease } from '@m3n/score-renderer/view'
 import { cancelToneLoad, loadSampledTone, subscribeToneLoadProgress, type ToneLoadProgress, type PlaybackTone } from '@m3n/score-renderer/tones'
@@ -71,7 +71,9 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   const readerId = fitPagedToViewport ? scoreId : undefined
   const { memory, restore, resumeId } = useReadingMemory(readerId, paperRef)
   const [bpmOverride, setBpmOverride] = useState(memory.bpm)
-  const playbackBpm = bpmOverride ?? clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
+  const defaultBpm = useMemo(() => clampPlaybackBpm(openingPlaybackQpm(scoreDocument, semantics) * scoreDocument.meterUnit / 4),
+    [scoreDocument, semantics])
+  const playbackBpm = bpmOverride ?? defaultBpm
   const [playbackTranspose, setPlaybackTranspose] = useState(memory.transpose)
   const [metronomeEnabled, setMetronomeEnabled] = useState(() => (
     !compact && readRendererSetting(METRONOME_ENABLED_KEY, 0, 0, 1) === 1
@@ -439,9 +441,8 @@ export function useScorePlayback({ enabled = true, paperRef, scoreDocument, sema
   }
   const resetBpm = () => {
     setBpmOverride(null)
-    const bpm = clampPlaybackBpm(scoreDocument.tempo * scoreDocument.meterUnit / 4)
-    configurationRef.current.bpm = bpm
-    sessionRef.current?.player?.setTempo(bpm)
+    configurationRef.current.bpm = defaultBpm
+    sessionRef.current?.player?.setTempo(defaultBpm)
   }
   return { showResumeFollow, resumeFollow, pausePlayback, playbackBpm, playbackTranspose, metronomeEnabled, dynamicsEnabled, chordAccompanimentEnabled, changeChordAccompanimentEnabled, changeDynamicsEnabled, playbackTone, toneLoading, toneProgress, toneDownloadStarted,
     toneError, isPlayRequest, isPlaying, isPlayerLoading, progressSource, get playbackProgress() { return playbackProgressRef.current }, restoreAfterLayoutRef, seekToMeasure, cancelTone, changeTone, retryTone,

@@ -1,3 +1,7 @@
+import { orderedMeasureVisits, playbackMeasureIndexes } from './repeats.js'
+import type { ScoreDocument } from './score-document.js'
+import type { ScoreSemantics } from './score-semantics.js'
+
 /** Use conventional beat units for engraving; playback tempo remains quarter-based. */
 export function displayedTempo(qpm: number, count: number, unit: number) {
   if (count >= 6 && count % 3 === 0 && unit >= 8) {
@@ -8,7 +12,6 @@ export function displayedTempo(qpm: number, count: number, unit: number) {
   const bpm = Math.round(qpm * unit / 4 * 100) / 100
   return { unit, dots: 0, bpm }
 }
-
 
 /** Approximate playback tempos for common Italian expression markings. */
 export function tempoForExpression(expression: string): number | undefined {
@@ -32,4 +35,23 @@ export function tempoForExpression(expression: string): number | undefined {
   if (has(/\blargo\b|\blento\b/)) return 50
   if (has(/\bgrave\b|\blarghissimo\b/)) return 40
   return undefined
+}
+
+/** Read the first performed tempo without compiling notes or changing the printed score. */
+export function openingPlaybackQpm(score: ScoreDocument, semantics?: ScoreSemantics) {
+  for (const { melody } of score.parts.values()) {
+    const route = score.order
+      ? orderedMeasureVisits(melody, score.order, semantics).map(visit => visit.index)
+      : playbackMeasureIndexes(melody, semantics)
+    for (const index of route) {
+      const measure = melody[index]!
+      if (measure.interlude) continue
+      const first = measure.events[0]
+      if (!first && !measure.multiRest) continue
+      if (score.hasTempoDirective ?? score.hasExplicitTempo)
+        return first?.tempo ?? measure.multiRestState?.tempo ?? score.tempo
+      return tempoForExpression(first?.expression ?? '') ?? score.tempo
+    }
+  }
+  return score.tempo
 }

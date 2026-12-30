@@ -228,3 +228,14 @@ it.each(['document', 'pause', 'cancel', 'disable'] as const)('discards both late
     await act(async () => root.render(createElement('div')))
   }
 })
+
+it('starts and resets at the inferred tempo while allowing manual changes', async () => {
+  const score = parseM3NDocument('{3/4}\nN: {expression="Allegretto"}1 2 3 |')
+  await act(async () => root.render(createElement(Harness, { score })))
+  expect(state.playbackBpm).toBe(112)
+  act(() => state.changePlaybackBpm(90))
+  expect(state.playbackBpm).toBe(90)
+  act(() => state.resetBpm())
+  expect(state.playbackBpm).toBe(112)
+  expect(score.tempo).toBe(120)
+})
