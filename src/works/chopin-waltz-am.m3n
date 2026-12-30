@@ -21,7 +21,7 @@ N: {lg}(7e 1#ee 2ee 4#ee 3ee 2ee) | (1#ee 7e 1ee 5#e 6e 4#e){/} | {lg}(3e{ac(3e 
 ---
 N: {lg}(7e 1#ee 2ee 4#ee 3ee 2ee) | (1#ee 7e 1ee 5#e 6e 4#e){/} | {lg}(3e{ac(3e 4e)} 2e 5#e 4#e 3e 5e) | 6{/} 0 3 :||
 ---
-N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4=e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
+N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 4e){/} | {lg}(3e{ac(3e 4e)} 2#e) 3e^{/} |
 ---
 N: {lg}(6 7) 1e{/} 1e | {lg}(2e 3e) 4e^{/} | {lg}(7 1e 2e 6e 5e 7) | 1e{/} 0 3 |
 ---
