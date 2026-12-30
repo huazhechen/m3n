@@ -101,7 +101,7 @@ async function checkEditorReadingControls(page: Page) {
   await header.getByRole('button', { name: '阅读设置', exact: true }).click()
   const reading = page.getByRole('dialog', { name: '阅读设置', exact: true })
   expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))))
-    .toEqual(['屏幕常亮', '小节号', '歌词'])
+    .toEqual(['屏幕常亮', '音级颜色', '小节号', '歌词'])
   await expect(page.getByRole('button', { name: '还原原谱' })).toHaveCount(0)
   await reading.getByRole('switch', { name: '歌词', exact: true }).click()
   await expect(paper).toHaveAttribute('data-show-lyrics', 'false')

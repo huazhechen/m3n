@@ -70,7 +70,7 @@ test('reader groups controls without overlap and changes speed without redrawing
   await expect(reading.getByRole('spinbutton', { name: '乐谱宽度', exact: true })).toHaveCount(0)
   await expect(reading.getByRole('group', { name: '谱式', exact: true }).getByRole('radio')).toHaveCount(3)
   await expect(reading.getByRole('radio', { name: '首调', exact: true })).toBeChecked()
-  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '小字号', '屏幕常亮', '小节号'])
+  expect(await reading.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(['分页', '小字号', '屏幕常亮', '音级颜色', '小节号'])
   await expect(reading.locator('hr, a')).toHaveCount(0)
   {
     const toggle = reading.getByRole('switch', { name: '小节号', exact: true })
@@ -125,7 +125,8 @@ test('reader groups controls without overlap and changes speed without redrawing
   expect(Math.abs(panel.width - bar.width)).toBeLessThanOrEqual(1)
   expect(Math.abs(panel.x - bar.x)).toBeLessThanOrEqual(1)
   const options = await playback.locator('.playback-options > button').all()
-  expect(options).toHaveLength(4)
+  expect(options).toHaveLength(5)
+  await expect(playback.getByRole('switch', { name: '和弦伴奏', exact: true })).toBeVisible()
   const boxes = await Promise.all(options.map(option => option.boundingBox()))
   expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1)
   await expect(playback.getByRole('switch', { name: '力度', exact: true })).toHaveText('力度')
