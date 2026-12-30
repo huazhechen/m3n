@@ -1,5 +1,5 @@
 {
-  "fingerprint": "5708f7a00efc8cc34bac3dc2d77a70a1a6337270e26c003224ba8f78fba2f072",
+  "fingerprint": "02584977aea3b9a74dfe50b1a478ad9aa2d13818a38fb022de6c494c473516f8",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"b60e4b9b350197ea90ca5884014d6af58691bd09ca37411b7d259328acdd4c14","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"d0512083d04e0b325cb75bc362f77a305463a5f5b6a25557b0221b25f6a7c9c4","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
@@ -29,6 +29,7 @@
     "src/scores/che_zhan_01.m3n": {"source":"7787334209db2b741e0ae01f714fb824f247d0307bcd4d775eda87b66dcc6168","key":"f3ed1c400e34d9a43aac507644d2fa904995930f67e7ea53cc3daaa2149d70d9","widths":{"movable":[590,720],"fixed":[570,720],"staff":[580,720]}},
     "src/scores/chen_si_01.m3n": {"source":"931236766feee090e1b8583d4986b58a87466a720eba51b459f140a85247ac05","key":"fb6ce19b4ab39c373bae534879bef905e617cac9fb2f9a5d88f38f76fd62ffb0","widths":{"movable":[640,650],"fixed":[640,670],"staff":[640,710]}},
     "src/scores/chong_er_fei_01.m3n": {"source":"74c6837bfe14091f36c97409b61ddddcd8be367159d2ae7b069112ec657f3844","key":"b9b67faab73da730a686d44b61509e36e9d974d1978636d197127e8f6593341a","widths":{"movable":[550,550],"fixed":[560,560],"staff":[540,540]}},
+    "src/scores/chopin_waltz_am_01.m3n": {"source":"2c7a13fbf92c0650b41228cee280fa78b83405af178d4bc6d4205b54559b5740","key":"f91b87ad67c1d4e58dd6885ce849ab4053e4bfd233815ee2e878bd3e595fdff9","widths":{"movable":[600,600],"fixed":[600,600],"staff":[630,630]}},
     "src/scores/circus_rag_01.m3n": {"source":"9b2acad850ceaf37335395dae8d8b57ca4e4ed80aa62b39e931d0e88a42c676a","key":"84e46d51c82ae3e593039396e270c4c6c9ca027fd44f8c13923dbb2f4cae9b2e","widths":{"movable":[540,540],"fixed":[540,540],"staff":[550,550]}},
     "src/scores/da_yu_01.m3n": {"source":"c6a4452fb8ece0820c6d8cb24cb8d924f66e9aac056b619ff3903a5e1253b42a","key":"c38b7bdbad6039d20724320fe07005455b5425b6dc56ecf0df6b71c7b8c5f711","widths":{"movable":[550,550],"fixed":[580,580],"staff":[580,580]}},
     "src/scores/dan_huang_guan_bo_er_ka_01.m3n": {"source":"d8b0ff2539afb35629503f806177df0764d8e8bdc538210340a6e65668d98b7f","key":"ceacf777c6a0509f3fe0a93b4a348381ad0325f44f185bd2a0bf6d7e83c251be","widths":{"movable":[590,590],"fixed":[620,620],"staff":[620,620]}},
@@ -149,7 +150,6 @@
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {"source":"11b81fc3f178f7645d7fce70d8330ec6bea4b2166503afa5f4205a849e416906","key":"a1f6ef7b90fcb976ca79e156dbc761bb988dfc57bf04c5b1e38e78308cb4aace","widths":{"movable":[610,610],"fixed":[610,610],"staff":[630,630]}},
     "src/scores/zhui_meng_ren_01.m3n": {"source":"acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500","key":"5144effede93e417485de57e01515eb7098a9ad182c0d1f0e9b4399bbd9c0127","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3","key":"b9a9ab387bb7e8864093d4ed23f9f1ebefd72351190c8dc0079e68bc65c2a973","widths":{"movable":[550,550],"fixed":[630,630],"staff":[610,610]}},
-    "src/works/chopin-waltz-am.m3n": {"source":"2c7a13fbf92c0650b41228cee280fa78b83405af178d4bc6d4205b54559b5740","key":"f91b87ad67c1d4e58dd6885ce849ab4053e4bfd233815ee2e878bd3e595fdff9","widths":{"movable":[600,600],"fixed":[600,600],"staff":[630,630]}},
     "src/works/snail-mushroom-waves.m3n": {"source":"2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4","key":"5202b84587a6eac1e67de6071b0cbadeea89c404dd2a83afb8e6f671d4055514","widths":{"movable":[640,650],"fixed":[640,690],"staff":[640,700]}}
   }
 }

@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 146,
+  "sourceCount": 147,
   "sections": [
     {
       "id": "basics",
@@ -472,6 +472,14 @@
       "section": "instrumental-large",
       "group": "舞曲与动画主题",
       "reason": "三拍子、倚音与圆舞曲乐句"
+    },
+    {
+      "id": "chopin_waltz_am",
+      "file": "chopin_waltz_am_01.m3n",
+      "title": "a小调圆舞曲",
+      "section": "instrumental-large",
+      "group": "浪漫派舞曲与快速音型",
+      "reason": "弱起、双倚音、三连音与五连音衔接及高八度旋律"
     },
     {
       "id": "canon",
