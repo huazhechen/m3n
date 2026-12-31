@@ -10,14 +10,17 @@ import { harmonyNode, harmonyTransitionWeight, type HarmonyNode } from './chord-
 
 type HarmonyChord = { root: number; intervals: number[]; degree?: number; node?: HarmonyNode; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
+// Internal switches for controlled comparisons in the offline audit.
+type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm'
 type HarmonyMeasure = {
   start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
   chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
   harmonyMode?: string
   pentatonic?: number
+  embellishments?: boolean
   cycleHint?: { root: number; weight: number }
   context?: {
-    base: number; cadence: boolean; splitStrength: number; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number>
+    base: number; cadence: boolean; ending?: number; rhythmCost: number; splitStrength: number; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number>
   }
 }
 
@@ -150,12 +153,23 @@ function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
       : interval === 2 || interval === 10 ? .58
       : interval === 5 || interval === 9 ? .2 : -.65
     const previous = orderedTones[index - 1]
-    const next = orderedTones[index + 1]
-    const previousStep = previous ? Math.min((tone.pitchClass - previous.pitchClass + 12) % 12, (previous.pitchClass - tone.pitchClass + 12) % 12) : 0
-    const nextStep = next ? Math.min((next.pitchClass - tone.pitchClass + 12) % 12, (tone.pitchClass - next.pitchClass + 12) % 12) : 0
-    const passing = !chord.intervals.includes(interval) && previousStep > 0 && previousStep <= 2 && nextStep > 0 && nextStep <= 2
-    sum += duration * fit
-    if (passing) sum += duration * .34
+    const step = (other: MelodyTone | undefined) => other && [1, 2, 10, 11].includes((other.pitchClass - tone.pitchClass + 12) % 12)
+    const passing = !chord.intervals.includes(interval) && step(previous) && step(target)
+    let value = fit + (passing ? .34 : 0)
+    if (measure.embellishments && !chord.intervals.includes(interval) && !resolution && tone.duration <= .5) {
+      const member = (note: MelodyTone) => chord.intervals.includes((note.pitchClass - chord.root + 12) % 12)
+      const joined = previous && Math.abs(previous.start + previous.duration - tone.start) < 1e-7
+      const resolves = target && Math.abs(tone.start + tone.duration - target.start) < 1e-7 && member(target)
+      // Passing/neighbor notes need both anchors. An accented appoggiatura
+      // needs a real resolution to a longer chord tone, without a rest.
+      value = fit
+      if (resolves && step(target)) {
+        if (joined && member(previous) && step(previous)) value = Math.max(value, .85)
+        else if (joined && step(previous) && target.duration >= tone.duration) value = Math.max(value, .45)
+        else if (down && target.duration > tone.duration) value = Math.max(value, .65)
+      }
+    }
+    sum += duration * value
     weight += duration
   }
   let bass = 0, bassWeight = 0
@@ -190,7 +204,22 @@ function canSplit(m: HarmonyMeasure) {
     && ['', 'm'].includes(parseKey(m.key).mode)
 }
 
-function harmonicRhythm(measures: HarmonyMeasure[]) {
+// A change in the melody alone is weak evidence. Look for two groups
+// that each spell part of a triad but cannot share a diatonic triad.
+function splitEvidence(beats: number[][], base: number) {
+  const scale = keyModeIntervals('')
+  const fits = (start: number) => {
+    const notes = beats[start]!.flatMap((duration, pc) =>
+      duration + beats[start + 1]![pc]! >= .5 ? [pc] : [])
+    if (notes.length < 2) return []
+    return scale.filter((_, degree) => notes.every(pc =>
+      [0, 2, 4].some(offset => scale[(degree + offset) % 7] === pc)))
+  }
+  const left = fits(base), right = fits(base + 2)
+  return left.length && right.length && !left.some(root => right.includes(root)) ? 1 : 0
+}
+
+function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<HarmonyRule>) {
   const result: HarmonyMeasure[] = []
   for (let i = 0; i < measures.length;) {
     const first = measures[i]!
@@ -225,7 +254,7 @@ function harmonicRhythm(measures: HarmonyMeasure[]) {
     const closingTonic = (j: number, m: HarmonyMeasure) => j === end - 1
       && m.tones.every(t => t.pitchClass === (base + (m.harmonyMode === 'm' ? 9 : 0)) % 12)
     if (!split) {
-      const hints = cycleEvidence(beats)
+      const hints = disabled.has('cycles') ? [] : cycleEvidence(beats)
       for (let j = i; j < end; j++) {
         const m = measures[j]!
         const hint = hints[j - i]
@@ -238,10 +267,21 @@ function harmonicRhythm(measures: HarmonyMeasure[]) {
       i = end
       continue
     }
-    const evidence = cycleEvidence(beats, 2)
+    const evidence = disabled.has('cycles') ? [] : cycleEvidence(beats, 2)
+    const splits = Array.from({ length: end - i }, (_, k) => splitEvidence(beats, 4 * k))
     for (let j = i; j < end; j++) {
       const m = measures[j]!
       const full = arpeggioPitches(m.tones)
+      const last = m.tones.at(-1)
+      const gap = last ? m.end - last.start - last.duration : 0
+      const sustained = last && last.duration >= 2 && m.tones.length > 1
+      const boundary = j === end - 1 || gap >= .75 || sustained
+      const ending = !disabled.has('cadences') && boundary ? last?.pitchClass : undefined
+      const neighbors = splits.slice(Math.max(0, j - i - 2), j - i + 3)
+      const frequency = neighbors.reduce<number>((sum, value) => sum + value, 0) / neighbors.length
+      const held = m.tones.some(t => t.start < m.start + 2 && t.start + t.duration > m.start + 2)
+      const rhythmCost = disabled.has('rhythm') ? 0 : held ? .5
+        : -splits[j - i]! * (.6 + .5 * frequency + (boundary ? .3 : 0))
       // A complete broken triad in root position can be an exception even
       // when the surrounding bars change harmony every two beats.
       const root = m.tones[0]?.pitchClass
@@ -262,7 +302,8 @@ function harmonicRhythm(measures: HarmonyMeasure[]) {
         const cadence = offset === 2 && (j === end - 1 ||
           m.tones.every(t => t.start + t.duration <= m.end - 1))
         result.push({ ...m, start, end: stop, tones, cycleHint, bassTones: sliceTones(m.bassTones, start, stop),
-          context: { base, cadence, splitStrength: bonus?.splitStrength ?? 0, arpeggio, second: offset === 2, parent: m } })
+          context: { base, cadence, ending: offset ? ending : undefined, rhythmCost,
+            splitStrength: bonus?.splitStrength ?? 0, arpeggio, second: offset === 2, parent: m } })
       }
     }
     i = end
@@ -292,7 +333,7 @@ function pentatonicStrength(phrase: HarmonyMeasure[]) {
 // minor ninth. Distinguish it from a written chord tone (e.g. major 7th)
 // and from a short passing tone or a suspension resolving by step.
 function tensionCost(chord: HarmonyChord, measure: HarmonyMeasure) {
-  let cost = 0
+  let cost = 0, conflict = false
   for (const [i, tone] of measure.tones.entries()) {
     if (tone.duration < .5) continue
     const interval = (tone.pitchClass - chord.root + 12) % 12
@@ -303,16 +344,20 @@ function tensionCost(chord: HarmonyChord, measure: HarmonyMeasure) {
     const resolves = next && Math.abs(next.start - tone.start - tone.duration) < 1e-7
       && [1, 2].includes((tone.pitchClass - next.pitchClass + 12) % 12)
       && chord.intervals.includes((next.pitchClass - chord.root + 12) % 12)
+    if (!resolves && tone.duration >= .75) conflict = true
     const strength = tone.duration >= .75 ? 1 : tone.start === measure.start ? .35 : .1
     cost += strength * (resolves && tone.duration <= 1 ? .1 : 1)
   }
-  return Math.min(3, 1.6 * cost)
+  return { tension: Math.min(3, 1.6 * cost), conflict }
 }
 
 function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   if (measure.chord) return 0
-  const local = localScore(chord, measure) + (measure.cycleHint?.root === chord.root ? measure.cycleHint.weight : 0)
-  const tension = tensionCost(chord, measure)
+  const { tension, conflict } = tensionCost(chord, measure)
+  // A repeated pattern cannot excuse a sustained unresolved dissonance.
+  const suppress = measure.embellishments && conflict
+  const bonus = measure.cycleHint?.root === chord.root && !suppress ? measure.cycleHint.weight : 0
+  const local = localScore(chord, measure) + bonus
   const context = measure.context
   if (!context) {
     if (!measure.pentatonic || measure.bassTones.length) return local - tension
@@ -323,7 +368,14 @@ function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   const degree = keyModeIntervals('').indexOf(root)
   let prior = chord.degree === 1 ? .55 : chord.degree === 4 || chord.degree === 5 ? .4 : 0
   if (!measure.bassTones.length) prior *= 1 + (measure.pentatonic ?? 0)
-  if (context.cadence && chord.degree === 1) prior += .4
+  if (context.ending !== undefined) {
+    const tonic = (context.base + (measure.harmonyMode === 'm' ? 9 : 0)) % 12
+    const final = (context.ending + 12 - tonic) % 12
+    // Tonic closure, open dominant, or deceptive arrival on VI.
+    if (chord.degree === 1 && [0, 3, 4, 7].includes(final)) prior += final === 0 ? .8 : .3
+    if (chord.degree === 5 && [2, 7, 11].includes(final)) prior += .5
+    if (chord.degree === 6 && chord.root === context.ending) prior += .35
+  } else if (context.cadence && chord.degree === 1) prior += .4
   const { intervals } = chord
   // Ab in C can be the third of borrowed iv or the leading tone of vi.
   // F and Ab together favor iv; E and G# favor the applied dominant.
@@ -350,7 +402,8 @@ function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
     && intervals.every(n => pitches.has((chord.root + n) % 12))
   // In minor, a natural v also spells the upper voices of IIImaj7.
   const ambiguous = measure.harmonyMode === 'm' && chord.degree === 5 && minor
-  const hasSeventh = seventh && measure.tones.some(t => t.pitchClass === (chord.root + intervals[3]!) % 12)
+  const hasSeventh = seventh && measure.tones.some(t => (!measure.embellishments || t.duration >= .5)
+    && t.pitchClass === (chord.root + intervals[3]!) % 12)
   const cost = (seventh ? hasSeventh ? .8 : 1.6 : 0) + (chromatic ? evidence && degree >= 0 ? .25 : 1.4 : 0)
     + (intervals[1] === 5 ? 1.3 : 0)
   const upperTriad = measure.harmonyMode === 'm' && chord.degree === 3 && seventh
@@ -373,10 +426,11 @@ function stepScore(previous: Path, chord: HarmonyChord, node: HarmonyNode | unde
       && previous.chord.intervals.length === chord.intervals.length ? 0 : -Infinity
   }
   if (!measure.tones.length || !context.parent.tones.some(t => t.start < measure.start)) return -Infinity
-  return .35 * weight - (2.4 - 1.4 * context.splitStrength)
+  const cost = Math.max(.65, 2.4 - 1.4 * context.splitStrength + context.rhythmCost)
+  return .35 * weight - cost
 }
 
-export function inferHarmony(measures: HarmonyMeasure[]) {
+export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<HarmonyRule> = new Set()) {
   for (let start = 0; start < measures.length;) {
     if (measures[start]!.chord?.none) { start++; continue }
     let end = start + 1
@@ -387,12 +441,13 @@ export function inferHarmony(measures: HarmonyMeasure[]) {
     const mode = inferredMode(phrase)
     const pentatonic = mode ? 0 : pentatonicStrength(phrase)
     for (const measure of phrase) {
+      measure.embellishments = !disabled.has('ornaments')
       measure.harmonyMode = mode
       measure.pentatonic = pentatonic
     }
     start = end
   }
-  measures = harmonicRhythm(measures)
+  measures = harmonicRhythm(measures, disabled)
   let paths: Path[] = []
   const result: HarmonyChord[] = []
   const finish = () => {

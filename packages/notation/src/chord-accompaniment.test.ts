@@ -115,6 +115,18 @@ describe('chord accompaniment', () => {
     expect(roots('G', 7)).toEqual(reference)
   })
 
+  it('allows a quicker predominant–dominant change before a sustained closing tonic', () => {
+    const notes = accompaniment('{key=C}{4/4}\n1 3 5 1 | 4 6 5 7 | 1^^ |||')
+    expect(notes.filter(n => n.channel === 2).map(n => [n.start, n.pitch % 12]))
+      .toEqual([[0, 0], [4, 5], [6, 7], [8, 0]])
+  })
+
+  it('keeps a simple triad under short neighboring and passing notes', () => {
+    const notes = accompaniment('{key=C}{4/4}\n1 (3 4) 3 (2 1) | 1^^ |||')
+    expect(notes.filter(n => n.channel === 2).map(n => n.pitch % 12)).toEqual([0, 0])
+    expect(notes.every(n => [0, 4, 7].includes(n.pitch % 12))).toBe(true)
+  })
+
   it('waits for a 4–3 suspension to resolve before sounding the dominant third', () => {
     const notes = accompaniment('{key=C}{4/4}\n5 2 1 7 | 1^^ |||')
     expect(notes.some(n => n.start === 0 && n.channel === 2 && n.pitch % 12 === 7)).toBe(true)

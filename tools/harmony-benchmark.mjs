@@ -2,12 +2,18 @@
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { inferHarmony } from '../packages/notation/src/chord-accompaniment.ts'
-import { review } from './harmony-review.mjs'
+import { substitution } from './harmony-substitution.mjs'
+import { referenceChord, review } from './harmony-review.mjs'
+
+const disabled = new Set((process.env.HARMONY_DISABLE ?? '').split(',').filter(Boolean))
+for (const rule of disabled) {
+  if (!['rhythm', 'ornaments', 'cadences', 'cycles'].includes(rule)) throw Error('Unknown rule ' + rule)
+}
 
 function counters() {
   return { songs: 0, scored: 0, frames: 0, root: 0, exact: 0, simpler: 0, substitute: 0,
     sameOther: 0, unknown: 0, chosenRisk: 0, referenceRisk: 0, bothRisk: 0, commonTones: 0, nonChord: 0,
-    sustained: 0, clashes: 0, changes: 0, sevenths: 0 }
+    credit: 0, rated: 0, eligibleChanges: 0, actualChanges: 0, matchedChanges: 0, sustained: 0, clashes: 0, changes: 0, sevenths: 0 }
 }
 function audit(seq, counts) {
   if (seq.length % 2) throw Error('Expected complete bars')
@@ -19,8 +25,23 @@ function audit(seq, counts) {
     }
     bars.push({ start: j * 2, end: j * 2 + 4, key: 'C', count: 4, unit: 4, tempo: 95, tones, bassTones: [] })
   }
-  const chords = inferHarmony(bars).flatMap(({ measure, chord }) =>
+  const chords = inferHarmony(bars, disabled).flatMap(({ measure, chord }) =>
     Array((measure.end - measure.start) / 2).fill(chord))
+  const references = seq.map(([, root, quality]) => referenceChord(root, quality))
+  // Use the neighbors outside each run of identical harmonies. Never bridge
+  // an unknown label or the end of a segment to find a convenient cadence.
+  function neighbors(path) {
+    const out = []
+    for (let i = 0; i < path.length;) {
+      let end = i + 1
+      while (end < path.length && path[i] && path[end]?.root === path[i].root
+        && path[end].intervals.join() === path[i].intervals.join()) end++
+      const context = { before: path[i - 1], after: path[end], final: end === path.length }
+      while (i < end) out[i++] = context
+    }
+    return out
+  }
+  const original = neighbors(references), proposed = neighbors(chords)
   for (const [i, [beats, root, quality]] of seq.entries()) {
     if (root < 0) continue
     const chord = chords[i]
@@ -29,6 +50,21 @@ function audit(seq, counts) {
     if (chord.root === root) counts.root++
     if (intervals.length > 3) counts.sevenths++
     if (i && chord.root !== chords[i - 1].root) counts.changes++
+    if (i && seq[i - 1][1] >= 0) {
+      const actual = root !== seq[i - 1][1]
+      const predicted = chord.root !== chords[i - 1].root
+      counts.eligibleChanges += Number(actual)
+      counts.actualChanges += Number(predicted)
+      counts.matchedChanges += Number(actual && predicted)
+    }
+    // The beat histogram cannot establish a within-beat resolution.
+    const melody = beats.flatMap((duration, slot) => duration > .01
+      ? [{ pc: slot % 12, duration, accent: slot < 12 }] : [])
+    const score = substitution(references[i], chord, melody, original[i], proposed[i])
+    if (score) {
+      counts.credit += score.credit
+      counts.rated++
+    }
     const notes = beats.flatMap((duration, slot) => duration >= .75 ? [slot % 12] : [])
     const agreed = j => seq[j]?.[1] === chords[j]?.root ? chords[j]?.root : undefined
     const { category, clashes } = review(notes, chord, root, quality, agreed(i - 1), agreed(i + 1))

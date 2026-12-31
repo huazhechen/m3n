@@ -44,3 +44,8 @@ export function review(notes, chord, root, quality, before, after) {
       || (pair === '0,9' && [2, 5].includes(after) && ![4, 7].includes(before)))
   return { ...result, category: substitute ? 'substitute' : 'commonTones' }
 }
+
+export function referenceChord(root, quality) {
+  const degrees = types.get(quality)
+  return root >= 0 && degrees ? { root, intervals: degrees.split(',').map(Number) } : undefined
+}
