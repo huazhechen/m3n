@@ -154,7 +154,7 @@
     "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3","key":"b9a9ab387bb7e8864093d4ed23f9f1ebefd72351190c8dc0079e68bc65c2a973","widths":{"movable":[550,550],"fixed":[630,630],"staff":[610,610]}},
     "src/works/cong-kai-shi-dao-xian-zai.m3n": {"source":"9e9b986c5d7419e0295f3793f7193c806e13604350ffec988191fd22b74f6b92","key":"d2f3cbb1f5d0c65e75de7e4bb1cb87f21ab35c8c5560eba90c3918baa783860b","widths":{"movable":[540,680],"fixed":[590,720],"staff":[620,720]}},
     "src/works/my-love.m3n": {"source":"a51c485521a5ee7e3d33b166992097123dfb718face1585024ac3bfb2826f2ab","key":"603d8383b180cbe18046dc080c03999cf4336039895157245070840e08683ecf","widths":{"movable":[550,720],"fixed":[640,660],"staff":[630,720]}},
-    "src/works/wo-bu-nan-guo.m3n": {"source":"86b2569879a5ab92457fe0733cafdb6817e91418287eaca6cade2b06010b535e","key":"93496180ad6a5f8a9d58dd42cecd2adcc6484b95c1ae489a6fd1d3834e551762","widths":{"movable":[640,690],"fixed":[580,710],"staff":[560,720]}},
+    "src/works/wo-bu-nan-guo.m3n": {"source":"eeec82255e743960e8815de6d5fd539e31cf79a021f95c7f66b54033fa25ffbf","key":"c7ac7a4a1d7f4e4ad566b846be385b0f8af745c07acbe8d1871b7281e674c648","widths":{"movable":[630,630],"fixed":[640,700],"staff":[640,700]}},
     "src/works/zhi-shi-tai-ai-ni.m3n": {"source":"77b5c4b8842fa598e3c4e3319320a5bd2eb347543126517a44960b3687ba887e","key":"77aac07e157bececa99f4aa66f78ded78f36f99308b800e822e95b750ebb46e4","widths":{"movable":[630,630],"fixed":[640,660],"staff":[550,720]}}
   }
 }
