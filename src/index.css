@@ -804,13 +804,13 @@ textarea::selection {
 
 /* Optional movable-do colors on staff noteheads. Accidental signs and all
    other engraving remain monochrome so pitch spelling stays explicit. */
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="1"], [data-m3n-degree="1"] text) { fill: var(--score-degree-1); }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="2"], [data-m3n-degree="2"] text) { fill: var(--score-degree-2); }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="3"], [data-m3n-degree="3"] text) { fill: var(--score-degree-3); }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="4"], [data-m3n-degree="4"] text) { fill: var(--score-degree-4); }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="5"], [data-m3n-degree="5"] text) { fill: var(--score-degree-5); }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="6"], [data-m3n-degree="6"] text) { fill: var(--score-degree-6); }
-.score-paper[data-degree-colors="true"] :is([data-m3n-degree="7"], [data-m3n-degree="7"] text) { fill: var(--score-degree-7); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="1"], [data-m3n-degree="1"] text) { fill: var(--score-degree-1); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="2"], [data-m3n-degree="2"] text) { fill: var(--score-degree-2); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="3"], [data-m3n-degree="3"] text) { fill: var(--score-degree-3); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="4"], [data-m3n-degree="4"] text) { fill: var(--score-degree-4); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="5"], [data-m3n-degree="5"] text) { fill: var(--score-degree-5); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="6"], [data-m3n-degree="6"] text) { fill: var(--score-degree-6); }
+:is(.score-paper, .sight-reading-score)[data-degree-colors="true"] :is([data-m3n-degree="7"], [data-m3n-degree="7"] text) { fill: var(--score-degree-7); }
 
 /* The screen frame is 108% of the SVG width: 4% on each side. */
 .score-renderer > .score-paper[data-render-mode="continuous"] {

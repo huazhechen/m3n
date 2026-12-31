@@ -1,11 +1,13 @@
+import { scaleDegreeColorVariables } from '../lib/scale-degree-colors'
 import type { NoteDetail } from '../lib/sight-reading-history'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { PerformanceNote } from '@m3n/notation'
 import { CONTINUOUS_READER_DISPLAY_MAXIMUM } from '../lib/renderer-settings'
 import { engraveSightReading, mountSightReadingSheet, mountSightReadingStream, reviewSightReadingNote, SIGHT_READING_STREAM_SIZE, type SightReadingSheet } from '../lib/sight-reading-sheet'
 import type { SightReadingProgress, SightReadingRound } from '../lib/sight-reading'
 
-export function SightReadingStaff({ round, next, reviewNoteIndex, progress, timed, onReady, onNotes, onDiscard }: {
+export function SightReadingStaff({ degreeColors, round, next, reviewNoteIndex, progress, timed, onReady, onNotes, onDiscard }: {
+  degreeColors: boolean
   round: SightReadingRound
   next?: () => SightReadingRound
   reviewNoteIndex?: number
@@ -79,7 +81,8 @@ export function SightReadingStaff({ round, next, reviewNoteIndex, progress, time
   }, [groups, reviewNoteIndex])
 
   return <div ref={viewport} className="sight-reading-paper-viewport"><div className="sight-reading-paper" style={{ maxWidth: CONTINUOUS_READER_DISPLAY_MAXIMUM }}>
-    <div ref={paper} className="sight-reading-score" role="img" aria-label={round.selection ? '乐曲练习谱' : next ? '无限练习谱' : '八小节练习谱'} />
+    <div ref={paper} className="sight-reading-score" data-degree-colors={degreeColors || undefined}
+      style={degreeColors ? scaleDegreeColorVariables() as CSSProperties : undefined} role="img" aria-label={round.selection ? '乐曲练习谱' : next ? '无限练习谱' : '八小节练习谱'} />
     {failed
       ? <div className={rendered ? 'sight-reading-paper-status sight-reading-stream-error' : 'sight-reading-paper-status'}>
         <span role="alert">{rendered ? '后续谱面加载失败。' : '谱面加载失败。'}<br />{failed}</span>

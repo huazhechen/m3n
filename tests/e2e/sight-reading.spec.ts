@@ -37,7 +37,7 @@ test('uses the selected range with the unified keyboard and shows results on one
   const start = page.getByRole('button', { name: '开始练习' })
   await expectSettingsLayout(page, start)
   const fields = page.locator('.sight-reading-field')
-  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '音域', '节奏', '无限模式', '按键显示', '麦克风', '按键发声'])
+  expect(await fields.locator(':scope > span:first-child').allTextContents()).toEqual(['调式', '音域', '节奏', '无限模式', '按键显示', '麦克风', '按键发声', '音级颜色'])
   const range = page.getByRole('combobox', { name: '音域', exact: true })
   await expect(range).toHaveValue('4')
   expect(await range.locator('option').allTextContents()).toEqual(['C4–C5', 'C4–D5', 'C4–F5', 'C4–A5', 'C4–C6'])
@@ -399,6 +399,9 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await page.getByLabel('节奏').selectOption('2')
   const microphone = page.getByRole('switch', { name: '麦克风' })
   const continuous = page.getByRole('switch', { name: '无限模式' })
+  const colors = page.getByRole('switch', { name: '音级颜色' })
+  await expect(colors).toHaveAttribute('aria-checked', 'false')
+  await colors.click()
   await microphone.click()
   await expect(continuous).toHaveAttribute('aria-checked', 'false')
   await continuous.click()
@@ -407,6 +410,7 @@ test('restores the complete sight-reading configuration and keeps microphone and
   await expect(page.getByLabel('按键显示')).toHaveValue('fixed-solfege')
   await expect(page.getByLabel('音域')).toHaveValue('7')
   await expect(tempo).toHaveValue('90')
+  await expect(colors).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('switch', { name: '按键发声' })).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByRole('switch', { name: '口琴布局' })).toHaveCount(0)
   await expect(page.getByLabel('节奏')).toHaveValue('2')
@@ -989,7 +993,7 @@ async function expectSettingsLayout(page: Page, start: Locator) {
       width: value.width, height: value.height,
     }
   }))
-  expect(columns).toHaveLength(7)
+  expect(columns).toHaveLength(8)
   for (const field of columns) {
     if (compactLandscape) {
       expect(field.valueLeft).toBeGreaterThan(field.titleRight)

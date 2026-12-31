@@ -275,6 +275,7 @@ function ReadingSettings({ preferences, onChange, onStart, onHistory, selection,
       <ReadingToggle label="麦克风" checked={microphone} onChange={microphone => onChange({ microphone })} />
       <ReadingToggle label="按键发声" checked={soundEnabled} onChange={soundEnabled => onChange({ soundEnabled })} />
       </>}
+      <ReadingToggle label="音级颜色" checked={preferences.degreeColors} onChange={degreeColors => onChange({ degreeColors })} />
       </>}
     </div>
     {problem && <p role="alert">{problem}</p>}
@@ -663,7 +664,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       </div>
       <div className="sight-reading-session-actions"><small>{special ? (loop ? `循环演奏 · 第 ${round.number} 轮` : rhythm ? `失误 ${errors}` : `已完成 ${index} 音`) : saveStatus || `本次 ${recorder.practiced} 音 · 已完成 ${recorder.savedRows} 行`}</small></div>
     </div>
-    <SightReadingStaff round={round.music} next={round.more} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={timed}
+    <SightReadingStaff degreeColors={!rhythm && preferences.degreeColors} round={round.music} next={round.more} reviewNoteIndex={reviewed ? reviewed.note - 1 : undefined} timed={timed}
       progress={progress} onReady={prepareRound} onNotes={appendNotes} onDiscard={discardNotes} />
     {result ? <ReadingResult repeat={Boolean(selection)} result={result} formatAnswer={rhythm ? answer => answer.midi === 0 ? '休止误拍' : '漏拍' : formatAnswer} onConfirm={() => { recorder.flush(); onNext() }} reviewIndex={reviewIndex} onReview={setReviewIndex} /> : (
       <div className="sight-reading-input" data-timed={timed && !special || undefined}>

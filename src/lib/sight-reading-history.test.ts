@@ -8,7 +8,7 @@ import { parsePracticeBackup } from './sight-reading-history-storage'
 import type { SightReadingPreferences } from './sight-reading-preferences'
 
 const preferences: SightReadingPreferences = {
-  settings: DEFAULT_SIGHT_READING_SETTINGS, labelMode: 'degree', soundEnabled: false, microphone: false, continuous: true,
+  settings: DEFAULT_SIGHT_READING_SETTINGS, labelMode: 'degree', degreeColors: false, soundEnabled: false, microphone: false, continuous: true,
 }
 const a = { degree: 1, midi: 60, name: 'C', octave: 4, movableOctave: 0 }
 const b = { degree: 2, midi: 62, name: 'D', octave: 4, movableOctave: 0 }
@@ -116,6 +116,7 @@ describe('sight-reading practice history', () => {
       { ...base, settings: { ...base.settings, tempo: 60 } },
       { ...base, labelMode: 'movable-solfege' },
       { ...base, soundEnabled: true },
+      { ...base, degreeColors: true },
       { ...base, microphone: true },
       { ...base, continuous: false },
     ]
@@ -123,10 +124,10 @@ describe('sight-reading practice history', () => {
     history.rows = [base, ...changes].map((p, index) => ({ ...row(index), preferences: p }))
     const configuration = practiceConfigurationKey(base)
     const filter = { ...EMPTY_FILTER, configuration }
-    expect(historyTotals(history, EMPTY_FILTER).all!.notes).toBe(9)
-    expect(historyTotals(history, filter).all!.notes).toBe(6)
-    expect(historyCurve(history, filter, true)).toHaveLength(6)
-    expect(historyCurve(history, filter, true).at(-1)!.to).toBe(6)
+    expect(historyTotals(history, EMPTY_FILTER).all!.notes).toBe(10)
+    expect(historyTotals(history, filter).all!.notes).toBe(7)
+    expect(historyCurve(history, filter, true)).toHaveLength(7)
+    expect(historyCurve(history, filter, true).at(-1)!.to).toBe(7)
     expect(practiceConfigurationKey({ ...base, settings: { ...base.settings, rhythms: ['dotted', 'eighth'] } })).toBe(configuration)
     for (const p of changes.slice(0, 3)) expect(practiceConfigurationKey(p)).not.toBe(configuration)
     for (const p of changes.slice(3)) expect(practiceConfigurationKey(p)).toBe(configuration)
