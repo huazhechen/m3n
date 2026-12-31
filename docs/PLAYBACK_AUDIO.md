@@ -6,9 +6,21 @@
 
 ### 和弦选择与演奏
 
-没有标记时，每小节根据旋律时值、重拍和已有低音给调内三和弦与常见七和弦评分，再用动态规划沿有向加权和弦图比较转移。旋律经过音的邻接级进会降低其对和弦的排斥。大调候选还包括 bVII、bVI、bIII 借用和弦及 V 的属和弦 II/II7。转移先验参考了 McGill Billboard 2.0 CC0 和弦标注的级数相邻统计，并结合调性功能做平滑；该语料主要反映历史美国榜单，不能代表当代中文流行歌，也不等于曲库逐曲真值。算法不限制固定小节数或特定进行。它仍是轻量级和弦路径推断，不能据此宣称达到 AccoMontage2 的数据驱动准确度。单旋律往往有多种合理配法，如需指定原曲的级数、转位或小节内换和弦的位置，可以写入 `C:`。标记 `N.C.` 会停止自动伴奏。未标记的开头弱起及整小节休止留空。
+显式 `C:` 决定和弦、换和弦时间与斜杠低音，`N.C.` 停止伴奏。未标记的开头弱起和整小节休止留空。自动推断结合音长、重拍、经过音、低音与和弦转移，用动态规划选择整段路径。转调、分段和静音会切断路径。单旋律可有多种配法，需复现原编配时应标注和弦。
 
-语料来源为 [McGill Billboard 2.0](https://ddmal.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29/)，官方页面将数据标为 CC0。参考论文为 Burgoyne、Wild、Fujinaga，*An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis*，ISMIR 2011。项目只保留代码中的通用相对先验，不随产品分发语料文件或曲目注释。
+未标和弦的完整四四拍大、小调小节可在第三拍换和弦。模型以关系大调为基准，读取当前半小节及前后各四个半小节的十二音时值、当前半小节首拍的十二音时值和拍位。两个隐藏层分别有 64 和 32 个单元，输出七个调内根音的相对分数。窗口不会跨越调号、段落、显式和弦或休止小节。浏览器直接用内置权重计算，无需 Python 或在线服务。其他拍号、调式和不完整小节沿用原有的按小节推断。
+
+候选和弦包括三和弦、七和弦、借用和弦及副属和弦。完整分解和弦和低音提供额外依据。模型只为根音提供先验，和弦性质由旋律、级数和前后和声共同决定。第三拍换和弦有额外代价，任一半没有旋律时保持一个和弦。两半相同时合并演奏，避免重复触发低音。
+
+根音模型使用 [POP909](https://github.com/music-x-lab/POP909-Dataset/tree/d83e6edba6872a704f5d3b8b32f5cb540088dae6) 仓库内的 `POP909.zip`，许可见 [Music X Lab MIT](../public/licenses/pop909/LICENSE)。取 MELODY 轨和 beat_midi 拍点，以 key_audio 和 chord_audio 提供调号和半小节中点的和弦标注。只取相邻两个小节起点之间有四拍、旋律覆盖至少四分之一拍且根音在调内的样本。按曲目编号划分，尾数为 0 的曲目用于选择训练轮次，另排除与人工对照重合的编号 710。共 94,425 个训练样本、10,481 个验证样本。验证仅评价模型单独预测半小节根音的能力，不能直接用于衡量播放器和原编配逐拍吻合的程度。
+
+复训环境使用 Python 3.14、NumPy 2.6.0、pretty_midi 0.2.11.post0。解压上述数据后运行以下命令，日常构建无需下载数据或复训。
+
+```sh
+OPENBLAS_NUM_THREADS=1 python tools/train-harmony.py /path/to/POP909 packages/notation/src/harmony-weights.ts
+```
+
+和弦图的转移权重还参考了历史美国榜单的级数相邻统计，并结合调性功能和常见流行音乐进行调整。语料来源为 [McGill Billboard 2.0](https://ddmal.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29/)，官方页面将数据标为 CC0。参考论文为 Burgoyne、Wild、Fujinaga，*An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis*，ISMIR 2011。项目只保留代码中的通用相对先验，不随产品分发语料文件或曲目注释。
 
 换和弦时，低音与三音支撑和弦色彩，再分解弹奏其余和弦音。四四拍旋律较疏时使用每拍两下的八分音符琶音，旋律密集或速度达到160拍／分钟时自动减到四分音符脉冲。三拍子采用三拍分解，六八拍等采用三个八分音符为一组的分解。斜杠和弦使用指定低音。
 

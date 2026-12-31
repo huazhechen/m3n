@@ -103,6 +103,27 @@ describe('chord accompaniment', () => {
     expect(notes.every(n => n.start >= 9.5 || n.end <= 3.5)).toBe(true)
   })
 
+  it.each([['C', 0], ['Eb', 3], ['F#', 6]] as const)(
+    'changes harmony at beat three for two clear arpeggios in %s', (key, tonic) => {
+      const notes = accompaniment(`{key=${key}}{4/4}\nN: (2 4 6 4) (5 7 2 7) | 1^^ |||`)
+      expect(notes.filter(n => n.channel === 2).map(n => [n.start, (n.pitch - tonic) % 12]))
+        .toEqual([[0, 2], [2, 7], [4, 0]])
+      expect(notes.filter(n => n.start < 2).every(n => n.end <= 2)).toBe(true)
+      expect(notes.filter(n => n.channel === 3 && n.start < 4).map(n => n.start)).toEqual([0, 1, 2, 3])
+    })
+
+  it('keeps one bass attack across an empty half and skips a silent measure', () => {
+    const notes = accompaniment('{key=C}{4/4}\nN: 1^ 0 0 | 0^^ | 0 0 5^ |||')
+    expect(notes.filter(n => n.channel === 2).map(n => n.start)).toEqual([0, 8])
+    expect(notes.every(n => n.end <= 4 || n.start >= 8)).toBe(true)
+  })
+
+  it('keeps written harmony over conflicting half-bar evidence', () => {
+    const notes = accompaniment('{key=C}{4/4}\nN: (2 4 6 4) (5 7 2 7) | 1^^ |||\nC: F/A | N.C. |||')
+    expect(notes.filter(n => n.channel === 2).map(n => [n.start, n.pitch % 12])).toEqual([[0, 9]])
+    expect(notes.every(n => n.end <= 4)).toBe(true)
+  })
+
   it('returns no accompaniment for an empty score', () => {
     expect(accompaniment('{key=C}{4/4}\nN: |||')).toEqual([])
   })

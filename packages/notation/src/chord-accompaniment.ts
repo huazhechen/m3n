@@ -1,3 +1,4 @@
+import { rootLogits } from './harmony-context.js'
 import { m3nChord } from './m3n-harmony.js'
 import { parseKey, keyModeIntervals } from './notation/m3n-primitives.js'
 import { resolveScorePitches } from './notation/score-rules.js'
@@ -9,7 +10,12 @@ import { harmonyNode, harmonyTransitionWeight, type HarmonyNode } from './chord-
 
 type HarmonyChord = { root: number; intervals: number[]; degree?: number; node?: HarmonyNode; bass?: number; none?: boolean }
 type MelodyTone = { pitchClass: number; start: number; duration: number }
-type HarmonyMeasure = { start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]; chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string; harmonyMode?: string }
+type HarmonyMeasure = {
+  start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
+  chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
+  harmonyMode?: string
+  context?: { base: number; logits: number[]; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number> }
+}
 
 const natural: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const accidental: Record<string, number> = { '': 0, n: 0, s: 1, ss: 2, x: 2, f: -1, ff: -2 }
@@ -177,8 +183,113 @@ function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
 
 type Path = { score: number; chord: HarmonyChord; node?: HarmonyNode; previous?: Path }
 
+function sliceTones(tones: MelodyTone[], start: number, end: number) {
+  const result: MelodyTone[] = []
+  for (const tone of tones) {
+    const from = Math.max(start, tone.start)
+    const duration = Math.min(end, tone.start + tone.duration) - from
+    if (duration > 1e-7) result.push({ pitchClass: tone.pitchClass, start: from, duration })
+  }
+  return result
+}
+
+function arpeggioPitches(tones: MelodyTone[]) {
+  if (tones.length < 4 || tones.some(t => t.duration < .5)) return
+  return new Set(tones.map(t => t.pitchClass))
+}
+
+function canSplit(m: HarmonyMeasure) {
+  return !m.chord && m.count === 4 && m.unit === 4 && Math.abs(m.end - m.start - 4) < 1e-7
+    && ['', 'm'].includes(parseKey(m.key).mode)
+}
+
+function harmonicRhythm(measures: HarmonyMeasure[]) {
+  const result: HarmonyMeasure[] = []
+  for (let i = 0; i < measures.length;) {
+    const first = measures[i]!
+    if (!canSplit(first)) {
+      result.push(first)
+      i++
+      continue
+    }
+    let end = i + 1
+    while (end < measures.length && canSplit(measures[end]!) && measures[end]!.key === first.key
+        && measures[end]!.section === first.section) end++
+    const { tonic, mode } = parseKey(first.key)
+    const base = (namedPitch(tonic) + (mode === 'm' ? 3 : 0)) % 12
+    const beats = Array.from({ length: (end - i) * 4 }, () => Array<number>(12).fill(0))
+    for (let j = i; j < end; j++) {
+      const m = measures[j]!
+      for (let k = 0; k < 4; k++) {
+        const beat = beats[(j - i) * 4 + k]!
+        for (const t of sliceTones(m.tones, m.start + k, m.start + k + 1)) {
+          const pc = (t.pitchClass + 12 - base) % 12
+          beat[pc] = beat[pc]! + t.duration
+        }
+      }
+    }
+    for (let j = i; j < end; j++) {
+      const m = measures[j]!
+      const full = arpeggioPitches(m.tones)
+      const halves = [sliceTones(m.tones, m.start, m.start + 2), sliceTones(m.tones, m.start + 2, m.end)]
+      const splitArpeggios = halves.map(arpeggioPitches)
+      for (const offset of [0, 2]) {
+        const start = m.start + offset, stop = start + 2
+        const tones = halves[offset / 2]!
+        const arpeggio = splitArpeggios.every(Boolean) ? splitArpeggios[offset / 2] : full
+        const logits = rootLogits(beats, (j - i) * 4 + offset)
+        result.push({ ...m, start, end: stop, tones, bassTones: sliceTones(m.bassTones, start, stop),
+          context: { base, logits, arpeggio, second: offset === 2, parent: m } })
+      }
+    }
+    i = end
+  }
+  return result
+}
+
+function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
+  const local = localScore(chord, measure)
+  const context = measure.context
+  if (!context) return local
+  const degree = keyModeIntervals('').indexOf((chord.root - context.base + 12) % 12)
+  const prior = measure.tones.length ? context.logits[degree] ?? -3 : 0
+  const { intervals } = chord
+  const seventh = intervals.length > 3
+  const minor = intervals[1] === 3
+  const diatonicMinor = [1, 2, 5, 6].includes(degree)
+  const chromatic = minor !== diatonicMinor
+  const third = (chord.root + intervals[1]!) % 12
+  const evidence = measure.tones.some(t => t.pitchClass === third)
+  // A complete arpeggio is stronger evidence than the statistical prior.
+  const pitches = context.arpeggio
+  const spelled = pitches?.size === intervals.length
+    && intervals.every(n => pitches.has((chord.root + n) % 12))
+  // In minor, a natural v also spells the upper voices of IIImaj7.
+  const ambiguous = measure.harmonyMode === 'm' && chord.degree === 5 && minor
+  // In POP909 the diatonic ii and iii are more often minor sevenths
+  // than plain triads. Elsewhere require evidence for the extra tone.
+  const seventhCost = minor && (degree === 1 || degree === 2 || degree === 6) ? -.05 : .24
+  const chromaticCost = evidence ? -.6 : 1.2
+  const cost = (seventh ? seventhCost : 0) + (chromatic ? chromaticCost : 0)
+  return prior + (measure.bassTones.length ? 1 : .36) * local - cost + (spelled && !ambiguous ? 4 : 0)
+}
+
+function stepScore(previous: Path, chord: HarmonyChord, node: HarmonyNode | undefined, mode: string, measure: HarmonyMeasure) {
+  const weight = harmonyTransitionWeight(previous.node, node, mode)
+  if (!measure.context) return weight
+  const same = previous.chord.root === chord.root
+  if (measure.context.second) {
+    if (same) return previous.chord.intervals.every((n, i) => chord.intervals[i] === n)
+      && previous.chord.intervals.length === chord.intervals.length ? 0 : -Infinity
+    if (!measure.tones.length || !measure.context.parent.tones.some(t => t.start < measure.start)) return -Infinity
+    return .5 * weight - 1.3
+  }
+  return weight
+}
+
 function infer(measures: HarmonyMeasure[]) {
   for (let start = 0; start < measures.length;) {
+    if (measures[start]!.chord?.none) { start++; continue }
     let end = start + 1
     while (end < measures.length && measures[end]!.key === measures[start]!.key
       && measures[end]!.section === measures[start]!.section
@@ -187,6 +298,7 @@ function infer(measures: HarmonyMeasure[]) {
     for (let index = start; index < end; index++) measures[index]!.harmonyMode = mode
     start = end
   }
+  measures = harmonicRhythm(measures)
   let paths: Path[] = []
   const result: HarmonyChord[] = []
   const finish = () => {
@@ -206,29 +318,39 @@ function infer(measures: HarmonyMeasure[]) {
     const mode = measure.harmonyMode ?? parseKey(measure.key).mode
     const options = measure.chord ? [measure.chord] : candidates(measure.key, mode)
     const next: Path[] = []
-    for (const chord of options) {
-      const emission = localScore(chord, measure)
-      const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, mode)
-      if (!paths.length) { next.push({ score: emission, chord, node }); continue }
-      for (const previous of paths) {
-        const transition = harmonyTransitionWeight(previous.node, node, mode)
-        next.push({ score: previous.score + emission + transition, chord, node, previous })
+    if (measure.context && !mode && !measure.chord) {
+      // Applied dominants of vi and ii, and borrowed minor v.
+      for (const [offset, third, node] of [[4, 4, 'III'], [9, 4, 'VI'], [7, 3, 'v']] as const) {
+        const root = (measure.context.base + offset) % 12
+        options.push({ root, intervals: [0, third, 7], node }, { root, intervals: [0, third, 7, 10], node })
       }
     }
-    // Viterbi state is the current functional chord. The graph supplies
-    // weighted directed transitions without imposing a phrase length.
-    const states = new Map<string, Path>()
-    for (const path of next) {
-      const key = `${path.node ?? path.chord.root}:${path.chord.intervals.join('.')}`
-      const current = states.get(key)
-      if (!current || path.score > current.score) states.set(key, path)
+    for (const chord of options) {
+      const emission = contextScore(chord, measure)
+      const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, mode)
+      // Keep only the best predecessor per candidate. No later transition
+      // depends on anything earlier than this chord.
+      let best: Path | undefined
+      let bestScore = -Infinity
+      for (const previous of paths) {
+        const score = previous.score + stepScore(previous, chord, node, mode, measure)
+        if (score > bestScore) { bestScore = score; best = previous }
+      }
+      if (best || !paths.length) next.push({ score: emission + (best ? bestScore : 0), chord, node, previous: best })
     }
-    paths = [...states.values()]
-    priorKey = measure.key
+    paths = next
+    priorKey = measure.chord?.none ? undefined : measure.key
     priorSection = measure.section
   }
   if (paths.length) finish()
-  return result
+  const spans: { measure: HarmonyMeasure; chord: HarmonyChord }[] = []
+  measures.forEach((measure, i) => {
+    const chord = result[i]!
+    const last = spans.at(-1)
+    if (measure.context?.second && last?.chord.root === chord.root) last.measure = measure.context.parent
+    else spans.push({ measure, chord })
+  })
+  return spans
 }
 
 // Pattern positions and gate lengths are in meter units. Keep the third
@@ -268,12 +390,12 @@ function accompanimentForChord(chord: HarmonyChord, measure: HarmonyMeasure) {
     strike(0, length, third, 50)
     strike(0, length, fifth, 42)
     if (chord.intervals.length > 3) strike(0, length, upper, 40)
-  } else if (count === 4 && unit === 4 && length >= 3.5) {
-    const density = measure.tones.length / length
+  } else if (count === 4 && unit === 4 && (length >= 3.5 || measure.context)) {
+    const bar = measure.context?.parent ?? measure
+    const density = bar.tones.length / (bar.end - bar.start)
     const thin = density > 1.7 || measure.tempo >= 160
-    const eighths = thin ? [0, 1, 2, 3, 4, 5, 6, 7].filter(slot => slot % 2 === 0) : [0, 1, 2, 3, 4, 5, 6, 7]
     const pattern = [third, fifth, upper, fifth, third, fifth, upper, fifth]
-    for (const slot of eighths) {
+    for (let slot = 0; slot < Math.min(length * 2, 8); slot += thin ? 2 : 1) {
       strike(slot / 2, .44, pattern[slot]!, slot === 0 ? 44 : 38)
     }
   } else if (tripleMeter) {
@@ -382,9 +504,8 @@ export function compileChordAccompaniment(document: ScoreDocument, semantics?: S
       }
       cursor += duration
     }
-    const chords = infer(measures)
-    for (const [index, measure] of measures.entries()) {
-      notes.push(...accompanimentForChord(chords[index]!, measure))
+    for (const { chord, measure } of infer(measures)) {
+      notes.push(...accompanimentForChord(chord, measure))
     }
     partStart = cursor
   }

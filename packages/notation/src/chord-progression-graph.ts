@@ -9,9 +9,10 @@ type Edge = readonly [from: HarmonyNode, to: HarmonyNode, weight: number]
 // The corpus reflects historical US chart harmony, so it is a prior rather
 // than a target distribution for any particular language, era or song.
 const majorEdges: Edge[] = [
+  ['V', 'iii', .48], ['IV', 'iii', .50], ['iii', 'vi', .74], ['III', 'vi', .88], ['VI', 'ii', .82], ['v', 'I', .50],
   ['I', 'I', .04], ['I', 'ii', .16], ['I', 'iii', .14], ['I', 'IV', .48], ['I', 'iv', .2], ['I', 'V', .34], ['I', 'vi', .44], ['I', 'bVII', .24], ['I', 'bIII', .12], ['I', 'II', .12], ['I', 'II7', .18], ['I', 'bVI', .12],
   ['ii', 'V', .82], ['ii', 'vii°', .38], ['ii', 'IV', .18],
-  ['iii', 'vi', .48], ['iii', 'IV', .44], ['iii', 'iv', .3], ['iii', 'ii', .18],
+  ['iii', 'IV', .44], ['iii', 'iv', .3], ['iii', 'ii', .18],
   ['IV', 'I', .78], ['IV', 'ii', .22], ['IV', 'V', .72], ['IV', 'vi', .34], ['IV', 'bVII', .18], ['IV', 'bIII', .12],
   ['iv', 'I', .48], ['iv', 'ii', .16], ['iv', 'V', .42], ['iv', 'vi', .22],
   ['V', 'I', .92], ['V', 'vi', .56], ['V', 'IV', .18], ['V7', 'I', 1.12], ['V7', 'vi', .62], ['V7', 'IV', .18],
