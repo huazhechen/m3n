@@ -2,7 +2,7 @@
   "version": 1,
   "staffGeneration": "deferred",
   "rendererSha256": "8390e1f40556eda211122f85782ea21d131043d191188e9094b03720ee819184",
-  "fontManifestSha256": "bccb2c3bf4e65dd1f90adefb26ae8a9f253fab993233b2e912ec8f84953b5636",
+  "fontManifestSha256": "9bbd0a4ec23399b1bffe2fe36ee57a4fa43fa39d9a202df4e68055217f1e0b7a",
   "entries": {
     "src/examples/huan_le_song.m3n": {
       "sourceSha256": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f"
@@ -456,6 +456,9 @@
     },
     "src/scores/ou_ran_01.m3n": {
       "sourceSha256": "c2c3dd7478b83b4392be8b932671b95dc1dcfe6356aa8019a6f062f0807d8f2c"
+    },
+    "src/works/hong-chen-ke-zhan.m3n": {
+      "sourceSha256": "6cc28a7ad1f0c205612bccb6e675c544b5baa6bcfa904189af96b89febd5c848"
     }
   }
 }
