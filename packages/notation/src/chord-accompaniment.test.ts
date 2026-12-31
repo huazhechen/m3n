@@ -302,3 +302,20 @@ it('hears a predominant preparing V–I through repeated melody notes', () => {
   expect(inferHarmony(bars, new Set(['functions'])).map(s => s.chord.id)).toEqual([1, 6, 5, 1])
   expect(inferHarmony(bars).map(s => s.chord.id)).toEqual([1, 4, 5, 1])
 })
+
+it('uses both turns to resolve an ambiguous bar and keeps phase after a ii exception', () => {
+  const turn = [[5, 9, 0, 9], [7, 11, 2, 7], [4, 7, 11, 7], [9, 0, 4, 0]]
+  const pattern = [...turn, ...turn]
+  pattern[1] = [2, 5, 9, 5]
+  pattern[4] = [0, 4, 0, 4]
+  const bars = pattern.map((notes, i) => ({
+    start: 4 * i, end: 4 * i + 4, key: 'C', unit: 4, count: 4, tempo: 80, bassTones: [],
+    tones: notes.map((pitchClass, j) => ({ pitchClass, start: 4 * i + j, duration: 1 })),
+  }))
+  const roots = (input: typeof bars, joint: boolean) =>
+    inferHarmony(input, new Set(joint ? [] : ['joint'] as const)).map(span => span.chord.root)
+  expect(roots(bars, false)[4]).toBe(0)
+  expect(roots(bars, true)).toEqual([5, 2, 4, 9, 5, 7, 4, 9])
+  const divided = bars.map((bar, i) => ({ ...bar, section: i < 4 ? 'A' : 'B' }))
+  expect(roots(divided, true)).toEqual(roots(divided, false))
+})

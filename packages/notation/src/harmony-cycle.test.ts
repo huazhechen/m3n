@@ -44,3 +44,15 @@ it('uses an entire rotated progression to resolve a shared third and fifth', () 
   expect(cycleEvidence(slices).map(h => h?.root)).toEqual(Array(3).fill([7, 4, 9, 5]).flat())
   expect(cycleEvidence(slices, 1, false)[3]?.root).toBe(9)
 })
+
+it('offers complete rotated plans only after eight bars of harmonic motion', () => {
+  const plans: import('./harmony-cycle.js').CyclePlan[] = []
+  const collect = (notes: number[]) => cycleEvidence(notes.map(note =>
+    Array.from({ length: 12 }, (_, pc) => Number(pc === note))), 1, true, plans)
+  const turns = Array(2).fill([7, 11, 4, 11, 9, 0, 5, 9]).flat()
+  collect(turns.slice(2))
+  collect(Array(8).fill([7, 11]).flat())
+  expect(plans).toHaveLength(0)
+  collect(turns)
+  expect(plans).toContainEqual(expect.objectContaining({ start: 0, end: 8, roots: [7, 4, 9, 5] }))
+})

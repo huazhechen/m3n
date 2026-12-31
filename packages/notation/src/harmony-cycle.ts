@@ -1,6 +1,9 @@
 const roots = [0, 2, 4, 5, 7, 9]
 const triads = roots.map(root => [root, (root + ([2, 4, 9].includes(root) ? 3 : 4)) % 12, (root + 7) % 12] as const)
 
+// Frame indices are relative to a continuous run of complete bars.
+export type CyclePlan = { start: number; end: number; roots: number[]; strength: number }
+
 type Hint = { root: number; weight: number; period: number; splitStrength: number }
 
 // Relative-major degrees. Compare every rotation, since an excerpt can
@@ -10,7 +13,8 @@ const progressions = [
   [6, 2, 5, 1], [1, 6, 4, 5], [4, 5, 3, 6, 2, 5, 1, 1],
 ]
 
-function progression(rows: number[][], stride: number, winners: number[]) {
+function progression(rows: number[][], stride: number, winners: number[],
+  start: number, length: number, plans?: CyclePlan[]) {
   let best = 0, second = 0, selected: number[] | undefined
   for (const degrees of progressions) {
     const width = rows.length / degrees.length
@@ -23,6 +27,12 @@ function progression(rows: number[][], stride: number, winners: number[]) {
         support += row[degree]!
         return degree
       })
+      // An eligible plan competes with free harmony across complete
+      // turns. It need not win the independent vote at every phase.
+      const mean = support / rows.length
+      if (plans && mean >= .65 && loss <= .14 * rows.length) {
+        plans.push({ start, end: start + length, roots: trial.map(d => roots[d]!), strength: mean })
+      }
       // Spend at most a tenth of the available melodic evidence to
       // explain ambiguous phases by a single coherent progression.
       const strength = (support - 10 * loss) / rows.length
@@ -35,7 +45,7 @@ function progression(rows: number[][], stride: number, winners: number[]) {
 
 // Two slices per frame: two beats in 4/4, a strong eighth plus
 // the other two in 6/8, or the two halves of an unsplit bar.
-export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgressions = true) {
+export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgressions = true, plans?: CyclePlan[]) {
   const votes = Array.from({ length: slices.length / 2 }, (_, i) => {
     const first = slices[2 * i]!, second = slices[2 * i + 1]!
     const mass = first.map((value, pc) => 1.7 * value + second[pc]!)
@@ -78,7 +88,7 @@ export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgress
         // Exclude a single bar disguised as a longer cycle, including a pedal.
         if (pattern.every((root, i) => root === pattern[i % stride])) continue
         const { selected, confidence } = useProgressions
-          ? progression(rows, stride, pattern) : { selected: undefined, confidence: 0 }
+          ? progression(rows, stride, pattern, start, length, turns === minimum ? plans : undefined) : { selected: undefined, confidence: 0 }
         if (selected && confidence > 0) {
           for (const [i, degree] of selected.entries()) {
             // Keep strong exceptions and never invent a missing pitch.

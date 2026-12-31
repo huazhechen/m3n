@@ -1,5 +1,5 @@
 import { tonalChords } from './harmony-vocabulary.js'
-import { cycleEvidence } from './harmony-cycle.js'
+import { cycleEvidence, type CyclePlan } from './harmony-cycle.js'
 import { m3nChord } from './m3n-harmony.js'
 import { parseKey, keyModeIntervals } from './notation/m3n-primitives.js'
 import { resolveScorePitches } from './notation/score-rules.js'
@@ -17,7 +17,7 @@ type HarmonyChord = {
 }
 type MelodyTone = { pitch?: number; pitchClass: number; start: number; duration: number }
 // Internal switches for controlled comparisons in the offline audit.
-type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm' | 'functions' | 'progressions'
+type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm' | 'functions' | 'progressions' | 'joint'
 type HarmonyMeasure = {
   start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
   chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
@@ -26,6 +26,7 @@ type HarmonyMeasure = {
   pentatonic?: number
   embellishments?: boolean
   sequence?: { root: number; weight: number }
+  allowPlan?: boolean
   cycleHint?: { root: number; weight: number }
   context?: {
     base: number; cadence: boolean; ending?: number; rhythmCost: number; splitStrength: number; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number>
@@ -379,7 +380,7 @@ function sequenceHints(beats: number[][]) {
   return hints
 }
 
-function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<HarmonyRule>) {
+function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<HarmonyRule>, starts: Map<number, CyclePlan[]>) {
   const result: HarmonyMeasure[] = []
   for (let i = 0; i < measures.length;) {
     const first = measures[i]!
@@ -416,22 +417,32 @@ function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<Harmon
     const altered = (tones: MelodyTone[]) => tones.some(t => !scale.includes((t.pitchClass + 12 - base) % 12))
     const closingTonic = (j: number, m: HarmonyMeasure) => j === end - 1
       && m.tones.every(t => t.pitchClass === (base + (m.harmonyMode === 'm' ? 9 : 0)) % 12)
+    const plans: CyclePlan[] = []
+    const evidence = disabled.has('cycles') ? [] : cycleEvidence(beats, split ? 2 : 1,
+      !disabled.has('progressions'), disabled.has('joint') ? undefined : plans)
+    for (const plan of plans) {
+      plan.start += result.length
+      plan.end += result.length
+      plan.roots = plan.roots.map(root => (root + base) % 12)
+      const group = starts.get(plan.start) ?? []
+      group.push(plan)
+      starts.set(plan.start, group)
+    }
     if (!split) {
-      const hints = disabled.has('cycles') ? [] : cycleEvidence(beats, 1, !disabled.has('progressions'))
       for (let j = i; j < end; j++) {
         const m = measures[j]!
-        const hint = hints[j - i]
+        const hint = evidence[j - i]
         const primary = hint && [0, 5, 7].includes(hint.root)
         const strength = primary ? 1 : 1 - (m.pentatonic ?? 0)
-        const cycleHint = hint && !altered(m.tones) && !m.bassTones.length && !closingTonic(j, m)
+        const allowPlan = !altered(m.tones) && !m.bassTones.length && !closingTonic(j, m)
+        const cycleHint = hint && allowPlan
           ? { root: (base + hint.root) % 12, weight: Math.min(.15, hint.weight) * strength } : undefined
-        result.push({ ...m, cycleHint })
+        result.push({ ...m, cycleHint, allowPlan })
       }
       i = end
       continue
     }
     const sequence = disabled.has('cycles') ? [] : sequenceHints(beats)
-    const evidence = disabled.has('cycles') ? [] : cycleEvidence(beats, 2, !disabled.has('progressions'))
     const splits = Array.from({ length: end - i }, (_, k) => splitEvidence(beats, 4 * k))
     for (let j = i; j < end; j++) {
       const m = measures[j]!
@@ -467,13 +478,14 @@ function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<Harmon
         const chain = sequence[index]
         const hint = chain && !clearTriad && !m.bassTones.length && !altered(tones)
           ? { root: (chain.root + base) % 12, weight: .5 * chain.weight * (1 - (m.pentatonic ?? 0)) } : undefined
-        const cycleHint = bonus && !clearTriad && !altered(tones) && !m.bassTones.length && !closingTonic(j, m)
+        const allowPlan = !altered(tones) && !m.bassTones.length && !closingTonic(j, m)
+        const cycleHint = bonus && !clearTriad && allowPlan
           ? { root: (bonus.root + base) % 12, weight: bonus.weight } : undefined
         // Avoid spelling a seventh by combining two different harmonies.
         const arpeggio = (cycleHint && cycleHint.weight > 1) || splitArpeggios.every(Boolean) ? halfArpeggio : full
         const cadence = offset === 2 && (j === end - 1 ||
           m.tones.every(t => t.start + t.duration <= m.end - 1))
-        result.push({ ...m, start, end: stop, tones, sequence: hint, cycleHint, bassTones: sliceTones(m.bassTones, start, stop),
+        result.push({ ...m, start, end: stop, tones, sequence: hint, cycleHint, allowPlan, bassTones: sliceTones(m.bassTones, start, stop),
           context: { base, cadence, ending: offset ? ending : undefined, rhythmCost,
             splitStrength: bonus?.splitStrength ?? 0, arpeggio, second: offset === 2, parent: m } })
       }
@@ -556,9 +568,9 @@ function seventhCost(chord: HarmonyChord, measure: HarmonyMeasure) {
   return 1.6
 }
 
-function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
+function contextScore(chord: HarmonyChord, measure: HarmonyMeasure, dissonance: ReturnType<typeof tensionCost>) {
   if (measure.chord) return 0
-  const { tension, conflict } = tensionCost(chord, measure)
+  const { tension, conflict } = dissonance
   // A repeated pattern cannot excuse a sustained unresolved dissonance.
   const suppress = measure.embellishments && conflict
   const bonus = measure.cycleHint?.root === chord.root && !suppress ? measure.cycleHint.weight : 0
@@ -709,7 +721,9 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
     }
     start = end
   }
-  measures = harmonicRhythm(measures, disabled)
+  const starts = new Map<number, CyclePlan[]>()
+  measures = harmonicRhythm(measures, disabled, starts)
+  let active: { plan: CyclePlan; paths: Path[] }[] = []
   let wholeOptions: HarmonyChord[] = []
   let paths: Path[] = []
   const result: HarmonyChord[] = []
@@ -729,6 +743,13 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
     if (reset && paths.length) { finish(); paths = [] }
     const mode = measure.harmonyMode ?? parseKey(measure.key).mode
     const next: Path[] = []
+    const continuing: typeof active = []
+    const branches = active.concat((starts.get(index) ?? []).map(plan => ({ plan, paths })))
+    const tracks = branches.map(({ plan, paths: prior }) => {
+      const output: Path[] = []
+      if (index + 1 < plan.end) continuing.push({ plan, paths: output })
+      return { plan, prior, output, root: plan.roots[(index - plan.start) % plan.roots.length]! }
+    })
     const base = relativeMajorPitch(measure.key)
     const options = measure.chord ? [measure.chord]
       : mode && mode !== 'm' ? fallbackChords(measure.key)
@@ -748,28 +769,48 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
         if (!paths.length || !first || !prior || first.start - prior.end >= .05 * 4 / measure.unit) continue
         if (!prior.chord && (!tail || first.start - tail.start - tail.duration >= .05 * 4 / measure.unit)) continue
       }
-      const emission = contextScore(chord, measure)
+      const cost = tensionCost(chord, measure)
+      const emission = contextScore(chord, measure, cost)
       const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, mode)
       // Preserve the previous distinct function in the DP state. Two
       // paths ending on V can have very different cadence potential.
-      const best = new Map<number, Path>()
       const to = phraseWeight ? functionDegree(chord) : 0
-      if (!paths.length) next.push({ score: emission, chord, node, from: 0 })
-      let prior: HarmonyChord | undefined, transition = 0
-      for (const previous of paths) {
-        if (!allowedTransition(previous.chord, chord, !!measure.context?.second)) continue
-        if (prior !== previous.chord) {
-          prior = previous.chord
-          transition = stepScore(previous, chord, node, mode, measure)
+      const transitions = new Map<HarmonyChord, number>()
+      const free = new Map<number, Path>()
+      const advance = (input: Path[], best: Map<number, Path>, bonus: number) => {
+        if (!input.length && !paths.length) best.set(0, { score: emission + bonus, chord, node, from: 0 })
+        for (const previous of input) {
+          if (!allowedTransition(previous.chord, chord, !!measure.context?.second)) continue
+          let transition = transitions.get(previous.chord)
+          if (transition === undefined) {
+            transition = stepScore(previous, chord, node, mode, measure)
+            transitions.set(previous.chord, transition)
+          }
+          if (!Number.isFinite(transition)) continue
+          const middle = phraseWeight ? functionDegree(previous.chord) : 0
+          const from = to === middle ? previous.from : middle
+          const score = previous.score + transition + phraseBonus(previous.from, middle, to) * phraseWeight + emission + bonus
+          if (score > (best.get(from)?.score ?? -Infinity)) best.set(from, { score, chord, node, previous, from })
         }
-        if (!Number.isFinite(transition)) continue
-        const middle = phraseWeight ? functionDegree(previous.chord) : 0
-        const from = to === middle ? previous.from : middle
-        const score = previous.score + transition + phraseBonus(previous.from, middle, to) * phraseWeight + emission
-        if (score > (best.get(from)?.score ?? -Infinity)) best.set(from, { score, chord, node, previous, from })
       }
-      next.push(...best.values())
+      advance(paths, free, 0)
+      // A plan may start only from free paths and rejoin them only at
+      // its end. Deviations pay a cost but do not reset the phase.
+      // A plan must explain roughly two thirds of its frames to pay
+      // for exceptions. Unsupported matches count as exceptions too.
+      const supported = tracks.length > 0 && measure.allowPlan && measure.tones.some(t =>
+        chord.intervals.includes((t.pitchClass - chord.root + 12) % 12)) && cost.tension === 0
+      for (const { plan, prior, output, root } of tracks) {
+        const done = index + 1 === plan.end
+        const best = done ? free : new Map<number, Path>()
+        const match = root === chord.root && supported
+        const bonus = (match ? .3 : -.55) * plan.strength * (1 - .7 * (measure.pentatonic ?? 0))
+        advance(prior, best, bonus)
+        if (!done) output.push(...best.values())
+      }
+      next.push(...free.values())
     }
+    active = continuing
     paths = next
     priorKey = measure.chord?.none ? undefined : measure.key
     priorSection = measure.section
