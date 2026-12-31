@@ -94,6 +94,17 @@ describe('chord accompaniment', () => {
     expect(notes.find(n => n.channel === 2)!.pitch % 12).toBe(chord[0])
   })
 
+  it('keeps a descending minor leading tone over the tonic without losing the later dominant', () => {
+    const notes = accompaniment('{key=Am}{4/4}\n6 1 3 6 | 6 (5# 3) 6 1 | 2 4 6 2 | 3 5# 7 3 | 6 1 3 6 |||')
+    expect(notes.filter(n => n.channel === 2).map(n => n.pitch % 12)).toEqual([9, 9, 2, 4, 9])
+  })
+
+  it('supports primary triads in a transposed pentatonic compound-meter phrase', () => {
+    const notes = accompaniment('{key=F}{6/8}\n(1 2 3 5 6 5) | 5^. | (1 6 1 6 1 6) | 5^. | 2^. | 1^. |||')
+    const roots = notes.filter(n => n.channel === 2 && n.start % 3 === 0)
+    expect(roots.map(n => n.pitch % 12)).toEqual([5, 5, 10, 5, 0, 5])
+  })
+
   it('isolates context across a silent bar', () => {
     const after = (start: string) => accompaniment(`{key=C}{4/4}\nN: ${start} | 0^^ | 3 2 1 3 | 2^ 1^ |||`)
       .filter(n => n.start >= 8)

@@ -14,6 +14,7 @@ type HarmonyMeasure = {
   start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
   chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
   harmonyMode?: string
+  pentatonic?: number
   context?: ReturnType<typeof harmonyContext>[number] & {
     base: number; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number>
   }
@@ -250,10 +251,32 @@ function harmonicRhythm(measures: HarmonyMeasure[]) {
   return result
 }
 
+// In a mostly pentatonic phrase, the missing fourth and seventh make
+// primary chords hard to distinguish from their relative minors by fit alone.
+function pentatonicStrength(phrase: HarmonyMeasure[]) {
+  if (phrase.every(m => m.chord || canSplit(m))) return 0
+  const base = namedPitch(parseKey(phrase[0]!.key).tonic)
+  const scale = [0, 2, 4, 7, 9]
+  const heard = new Set<number>()
+  let total = 0, outside = 0
+  for (const measure of phrase) for (const tone of measure.tones) {
+    const pc = (tone.pitchClass - base + 12) % 12
+    total += tone.duration
+    if (scale.includes(pc)) heard.add(pc)
+    else outside += tone.duration
+  }
+  if (total < 16 || heard.size < 4) return 0
+  return Math.max(0, 1 - outside / total / .12)
+}
+
 function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   const local = localScore(chord, measure)
   const context = measure.context
-  if (!context) return local
+  if (!context) {
+    if (!measure.pentatonic || measure.chord || measure.bassTones.length) return local
+    const primary = chord.degree === 1 ? 1.6 : chord.degree === 4 || chord.degree === 5 ? 1.1 : 0
+    return local + measure.pentatonic * (primary - (chord.intervals.length > 3 ? .5 : 0))
+  }
   const root = (chord.root - context.base + 12) % 12
   const degree = keyModeIntervals('').indexOf(root)
   let prior = context.logits[root]!
@@ -262,9 +285,15 @@ function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   // F and Ab together favor iv; E and G# favor the applied dominant.
   const contains = (pc: number) => context.parent.tones.some(t => t.pitchClass === (context.base + pc) % 12)
   if (contains(8)) {
+    // A raised leading tone descending from the minor tonic can decorate
+    // the tonic itself. Only boost V when there is independent evidence.
+    const tonic = (context.base + 9) % 12
+    const descending = measure.harmonyMode === 'm' && context.parent.tones.some((t, i, tones) =>
+      t.pitchClass === (context.base + 8) % 12 && tones[i - 1]?.pitchClass === tonic
+      && tones[i + 1]?.pitchClass !== tonic)
     const applied = degree === 2 && intervals[1] === 4
     const borrowed = degree === 3 && intervals[1] === 3
-    if (applied || borrowed) prior += contains(borrowed ? 5 : 4) ? 2.9 : 1.8
+    if (!descending && (applied || borrowed)) prior += contains(borrowed ? 5 : 4) ? 2.9 : 1.8
   }
   if (measure.harmonyMode === 'm') {
     if (degree === 5) prior += .35
@@ -328,8 +357,13 @@ function infer(measures: HarmonyMeasure[]) {
     while (end < measures.length && measures[end]!.key === measures[start]!.key
       && measures[end]!.section === measures[start]!.section
       && !measures[end]!.chord?.none) end++
-    const mode = inferredMode(measures.slice(start, end))
-    for (let index = start; index < end; index++) measures[index]!.harmonyMode = mode
+    const phrase = measures.slice(start, end)
+    const mode = inferredMode(phrase)
+    const pentatonic = mode ? 0 : pentatonicStrength(phrase)
+    for (const measure of phrase) {
+      measure.harmonyMode = mode
+      measure.pentatonic = pentatonic
+    }
     start = end
   }
   measures = harmonicRhythm(measures)
