@@ -1,5 +1,5 @@
 {
-  "fingerprint": "cf1f5a81c51e9e2f53f6dc916117c69b789f189e1845b66d97a6898d03ae49c5",
+  "fingerprint": "ffc4de615c352ce6510ed9cb544a1323239c0ff98549b5ed24413b06640c6b3d",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"b60e4b9b350197ea90ca5884014d6af58691bd09ca37411b7d259328acdd4c14","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"d0512083d04e0b325cb75bc362f77a305463a5f5b6a25557b0221b25f6a7c9c4","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
@@ -152,8 +152,8 @@
     "src/scores/yue_liang_dai_biao_wo_de_xin_01.m3n": {"source":"bf8956d6f1b744be851a779edeaf0bb86b559521e0104c5b81484e7399311130","key":"c2922e8e13d4cd7145215f6546ca177e6d37903f22fe30e13055a236be0cad5e","widths":{"movable":[540,540],"fixed":[540,540],"staff":[590,590]}},
     "src/scores/zhi_ai_li_si_01.m3n": {"source":"14ef8f15a542c8c2b5328da40f75df97f653db981ec6966439e854d5cfa3f2c5","key":"0a343e88c6f64dca6e91dfed4f26a32190862cbe2be78dab1cef1016050b38eb","widths":{"movable":[610,610],"fixed":[610,610],"staff":[640,640]}},
     "src/scores/zhi_dao_shi_jie_de_jin_tou_01.m3n": {"source":"11b81fc3f178f7645d7fce70d8330ec6bea4b2166503afa5f4205a849e416906","key":"a1f6ef7b90fcb976ca79e156dbc761bb988dfc57bf04c5b1e38e78308cb4aace","widths":{"movable":[610,610],"fixed":[610,610],"staff":[630,630]}},
+    "src/scores/zhi_shi_tai_ai_ni_01.m3n": {"source":"c8b885c58ccb924c80884e5067bb90900efb688ae69291de08087f80444b6b34","key":"596c03a750c3c40c2dbe3cb13692e2dd229b3b47770c3c33660fe9e902232000","widths":{"movable":[620,620],"fixed":[640,660],"staff":[550,720]}},
     "src/scores/zhui_meng_ren_01.m3n": {"source":"acf063b8250dda6fe3976c73441868033857d7d09fd7cad40e1c21622640e500","key":"5144effede93e417485de57e01515eb7098a9ad182c0d1f0e9b4399bbd9c0127","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
-    "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3","key":"b9a9ab387bb7e8864093d4ed23f9f1ebefd72351190c8dc0079e68bc65c2a973","widths":{"movable":[550,550],"fixed":[630,630],"staff":[610,610]}},
-    "src/works/zhi-shi-tai-ai-ni.m3n": {"source":"77b5c4b8842fa598e3c4e3319320a5bd2eb347543126517a44960b3687ba887e","key":"77aac07e157bececa99f4aa66f78ded78f36f99308b800e822e95b750ebb46e4","widths":{"movable":[630,630],"fixed":[640,660],"staff":[550,720]}}
+    "src/scores/zui_chang_de_dian_ying_01.m3n": {"source":"4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3","key":"b9a9ab387bb7e8864093d4ed23f9f1ebefd72351190c8dc0079e68bc65c2a973","widths":{"movable":[550,550],"fixed":[630,630],"staff":[610,610]}}
   }
 }

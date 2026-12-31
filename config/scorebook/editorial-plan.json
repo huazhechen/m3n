@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 151,
+  "sourceCount": 152,
   "sections": [
     {
       "id": "basics",
@@ -1248,6 +1248,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "张信哲演唱版，弱起进入主歌，桥段后展开第三遍副歌，保留末遍旋律变化"
+    },
+    {
+      "id": "zhi_shi_tai_ai_ni",
+      "file": "zhi_shi_tai_ai_ni_01.m3n",
+      "title": "只是太爱你",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "张敬轩演唱版，第一房结束后回到曲首，第二房接末遍副歌，保留三连音和延音变化"
     }
   ],
   "edition": "第七十六版",
