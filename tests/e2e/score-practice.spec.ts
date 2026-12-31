@@ -34,7 +34,7 @@ test('practice a selected bar repeatedly and return to the reader', async ({ pag
   await expect(page.locator('[data-note-feedback="correct"] .sight-reading-answer-mark')).toHaveCSS('stroke', 'rgb(25, 113, 59)')
   await page.keyboard.press('1')
   await expect(page.locator('[data-note-feedback="incorrect"] .sight-reading-answer-mark')).toHaveCSS('stroke', 'rgb(175, 37, 42)')
-  await expect(page.locator('.sight-reading-current .notehead text')).toHaveCSS('fill', 'rgb(0, 157, 173)')
+  await expect(page.locator('.sight-reading-current .notehead text')).toHaveCSS('fill', 'rgb(0, 164, 181)')
   await page.keyboard.type('67')
   await expect(page.getByText('循环演奏 · 第 2 轮')).toBeVisible()
   await page.getByLabel('结束练习').click()
