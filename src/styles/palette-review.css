@@ -25,7 +25,7 @@
 .palette-label b { font-variant-numeric: tabular-nums; color: #637774; margin-right: 10px; }
 .palette-sample { height: clamp(36px, 5.2vh, 54px); display: grid; place-items: center; margin-block: 4px; font-size: 23px; font-weight: 600; }
 .palette-sample i { display: block; width: 15px; height: 11px; border-radius: 50%; background: currentColor; transform: rotate(-24deg); }
-.palette-values { grid-column: 1 / -1; padding-block: 6px; font: 13px/1.6 monospace; white-space: pre-wrap; }
+.palette-values { padding-block: 6px; font: 13px/1.6 monospace; white-space: pre-wrap; }
 .palette-review p { font-size: 13px; margin: 16px 0 0; color: #526461; }
 @media (max-width: 520px) {
   .palette-heading, .palette-row { grid-template-columns: 84px repeat(7, minmax(0, 1fr)); }
@@ -33,3 +33,27 @@
   .palette-label b { margin-right: 5px; }
   .palette-heading h2 { font-size: 13px; }
 }
+.palette-heading span:nth-child(4), .palette-heading span:nth-child(7) { font-weight: 800; font-size: 18px; color: #172f30; }
+.palette-details { text-align: center; padding-bottom: 10px; font-size: 13px; }
+.palette-details button, .palette-answers button { margin-top: 10px; padding: 10px 20px; background: #116961; color: white; border-radius: 6px; min-height: 44px; }
+.palette-quiz {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(360px, 92vw);
+  height: fit-content;
+  max-height: 95vh;
+  padding: 12px 24px 24px;
+  border: none;
+  border-radius: 12px;
+  background: white;
+  color: #172f30;
+  text-align: center;
+  font-size: 16px;
+  box-shadow: 0 0 0 150vmax #f5f6f0;
+}
+.palette-quiz::backdrop { background: #f5f6f0; }
+.palette-quiz header button { min-width: 44px; min-height: 44px; color: #116961; }
+.palette-target { width: 96px; height: clamp(44px, 16vh, 96px); margin: 18px auto; }
+.palette-answers { display: flex; gap: 12px; margin-block: 4px 14px; }
+.palette-answers button { flex: 1; font-size: 19px; }
