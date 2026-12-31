@@ -1046,15 +1046,15 @@ test('practice modes keep the settings panel, tabs and actions in place', async 
   }
 })
 
-test('color review keeps both shuffled rows at one pitch and reveals the matching degrees', async ({ page }) => {
+test('color review keeps paired palettes in sync at one pitch and reveals the matching degrees', async ({ page }) => {
   await page.goto('/tools/palettes')
   const rows = page.locator('.palette-staff')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(4)
   await expect(rows.first().locator('span').first()).toBeHidden()
   await page.getByRole('button', { name: '显示答案' }).click()
   const colors = ['', '', 'rgb(64, 157, 36)', 'rgb(239, 112, 0)', 'rgb(32, 85, 229)', 'rgb(224, 32, 32)', 'rgb(0, 157, 173)', 'rgb(234, 0, 189)']
   for (const i of [0, 1]) {
-    const row = rows.nth(i)
+    const row = rows.nth(i * 2)
     await expect(row.locator('g.system')).toHaveCount(1)
     const answers = (await row.locator('span').allTextContents()).map(Number)
     expect([...answers].sort()).toEqual(Array(4).fill(i ? [3, 5, 7] : [2, 4, 6]).flat().sort())
@@ -1063,6 +1063,13 @@ test('color review keeps both shuffled rows at one pitch and reveals the matchin
     })))
     expect(heads.map(h => h.fill)).toEqual(answers.map(d => colors[d]))
     expect(new Set(heads.map(h => h.y)).size).toBe(1)
+    const adjusted = rows.nth(i * 2 + 1)
+    await expect(adjusted.locator('span')).toHaveText(answers.map(String))
+    const previewColors = [...colors]
+    previewColors[3] = 'rgb(222, 104, 0)'
+    previewColors[6] = 'rgb(0, 164, 181)'
+    expect(await adjusted.locator('.notehead text').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).fill)))
+      .toEqual(answers.map(d => previewColors[d]))
   }
   await page.getByRole('button', { name: '重新打乱' }).click()
   await expect(rows.locator('span:visible')).toHaveCount(0)
