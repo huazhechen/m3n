@@ -1,5 +1,6 @@
 """Convert locally supplied POP909 or Sheet Sage annotations to benchmark JSONL."""
 import argparse
+from collections import Counter
 import gzip
 import itertools
 import json
@@ -17,7 +18,22 @@ def labels(path):
     return lambda t: spans[max(0, bisect.bisect_right(starts, t) - 1)][2]
 
 
-def examples(folder):
+def alignment(folder, times):
+    # A global transposition must be corroborated by two independent
+    # annotation tracks. Do not use the inferred chords to pick an offset.
+    audio, midi = (labels(folder / f"chord_{source}.txt") for source in ("audio", "midi"))
+    shifts = Counter()
+    for t in times:
+        a, b = audio(t).split(":")[0], midi(t).split(":")[0]
+        if a != "N" and b != "N":
+            shifts[(pitch(b) - pitch(a)) % 12] += 1
+    if not shifts:
+        return 0
+    offset, support = shifts.most_common(1)[0]
+    return offset if support >= 32 and support >= .7 * sum(shifts.values()) else 0
+
+
+def examples(folder, expanded=False):
     import numpy as np
     import pretty_midi
 
@@ -25,51 +41,63 @@ def examples(folder):
     downbeats = np.flatnonzero(beats[:, 2])
     if len(downbeats) < 2:
         return
-    valid = set(downbeats[:-1][np.diff(downbeats) == 4])
+    sizes = np.diff(downbeats)
+    meter = 6 if expanded and sum(sizes == 6) > sum(sizes == 4) else 4
+    valid = set(downbeats[:-1][sizes == meter])
     key = labels(folder / "key_audio.txt")
     chord = labels(folder / "chord_audio.txt")
     midi = pretty_midi.PrettyMIDI(str(folder / (folder.name + ".mid")))
     melody = next(t for t in midi.instruments if t.name.upper() == "MELODY")
     # Integrate the melody over each beat in the local relative major.
     times = beats[:, 0]
+    shift = alignment(folder, (times[:-1] + times[1:]) / 2) if expanded else 0
+    events = []
     chroma = np.zeros((len(times), 12))
     for note in melody.notes:
+        if expanded:
+            start, stop = np.interp([note.start, note.end], times, np.arange(len(times)))
+            events.append((float(start), float(stop), note.pitch % 12))
         a = max(0, bisect.bisect_right(times, note.start) - 1)
         for i in range(a, min(len(times)-1, bisect.bisect_left(times, note.end))):
             start, end = times[i:i+2]
             chroma[i, note.pitch % 12] += (min(note.end, end)-max(note.start, start))/(end-start)
 
+    events.sort(key=lambda note: note[0])
     last = None
     seq = []
     for i in sorted(valid):
-        tonic, mode = key(times[i+2]).split(":")
+        tonic, mode = key(times[i+meter//2]).split(":")
         base = (pitch(tonic) + (3 if mode.startswith("min") else 0)) % 12
-        silent = chroma[i:i+4].sum() < .15
-        if last != (i, base) or silent:
+        silent = chroma[i:i+meter].sum() < .15
+        if last != (i, base, mode if expanded else None) or silent:
             if seq:
                 yield seq
             seq = []
-        last = (i+4, base)
+        last = (i+meter, base, mode if expanded else None)
         if silent:
             continue
-        for j in [i, i+2]:
-            label = chord((times[j]+times[j+2])/2)
+        half = meter // 2
+        for j in [i, i+half]:
+            label = chord((times[j]+times[j+half])/2)
             name = label.split(":")[0]
             root = (pitch(name)-base) % 12 if name != "N" else -1
-            seq.append((np.roll(chroma[j:j+2], -base, axis=1), root, label))
+            frame = [np.roll(chroma[j:j+half], -base-shift, axis=1).flatten().round(4).tolist(),
+                     root, label.partition(':')[2]]
+            if expanded:
+                tones = [[round(a-j, 5), round(b-a, 5), (pc-base-shift) % 12]
+                         for a, b, pc in events if a < j+half and b > j]
+                frame.append(dict(tones=tones, minor=mode.startswith("min"), shift=shift))
+            seq.append(frame)
     if seq:
         yield seq
 
 
-def pop909(folder):
+def pop909(folder, expanded=False):
     for song in sorted(folder.glob('[0-9][0-9][0-9]')):
         index = int(song.name)
         split = ('review' if index == 710 else 'recheck' if index % 20 == 0 else
                  'validation' if index % 10 == 0 else 'development')
-        segments = []
-        for seq in examples(song):
-            segments.append([[x.flatten().round(4).tolist(), root, label.partition(':')[2]]
-                             for x, root, label in seq])
+        segments = list(examples(song, expanded))
         yield dict(source='POP909', song=song.name, split=split, segments=segments)
 
 
@@ -98,7 +126,8 @@ def hook_frames(a):
             continue
         if not seq:
             segments.append(seq)
-        for j in [i, i+2]:
+        half = meter // 2
+        for j in [i, i+half]:
             chord = next((c for c in a['harmony'] if c['onset'] <= j+1 < c['offset']), None)
             root, quality = -1, ''
             if chord and chord['root_pitch_class'] is not None:
@@ -155,9 +184,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', choices=['pop909', 'hooktheory', 'synthetic'])
     parser.add_argument('path', type=Path, nargs='?')
+    parser.add_argument('--expanded', action='store_true', help='POP909: use dominant meter, note timing, mode and checked alignment')
     args = parser.parse_args()
     if args.source != 'synthetic' and not args.path:
         parser.error('a local corpus path is required')
-    records = synthetic() if args.source == 'synthetic' else {'pop909': pop909, 'hooktheory': hooktheory}[args.source](args.path)
+    records = synthetic() if args.source == 'synthetic' else (pop909(args.path, args.expanded) if args.source == 'pop909' else hooktheory(args.path))
     for record in records:
         print(json.dumps(record, separators=(',', ':'), allow_nan=False))

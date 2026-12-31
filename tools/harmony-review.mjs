@@ -2,6 +2,9 @@
 const types = new Map([
   ['maj', '0,4,7'], ['min', '0,3,7'], ['dim', '0,3,6'], ['sus4', '0,5,7'],
   ['7', '0,4,7,10'], ['maj7', '0,4,7,11'], ['min7', '0,3,7,10'],
+  ['maj6', '0,4,7,9'], ['min6', '0,3,7,9'], ['min9', '0,3,7,10,2'],
+  ['maj9', '0,4,7,11,2'], ['9', '0,4,7,10,2'], ['min11', '0,3,7,10,2,5'],
+  ['aug', '0,4,8'], ['sus2', '0,2,7'], ['dim7', '0,3,6,9'],
   ['hdim7', '0,3,6,10'], ['sus4(b7)', '0,5,7,10'],
 ])
 
@@ -45,7 +48,25 @@ export function review(notes, chord, root, quality, before, after) {
   return { ...result, category: substitute ? 'substitute' : 'commonTones' }
 }
 
+function interval(text) {
+  const match = /^([b#]?)([1-9]|1[0-3])$/.exec(text)
+  if (!match) return
+  const alter = { b: -1, '#': 1, '': 0 }[match[1]]
+  return ([0, 2, 4, 5, 7, 9, 11][(Number(match[2]) - 1) % 7] + alter + 12) % 12
+}
+
 export function referenceChord(root, quality) {
-  const degrees = types.get(quality)
-  return root >= 0 && degrees ? { root, intervals: degrees.split(',').map(Number) } : undefined
+  if (!(root >= 0) || !quality) return
+  const parts = quality.split('/')
+  const match = /^([^()]+)(?:\(([^()]+)\))?$/.exec(parts[0])
+  if (!match || parts.length > 2 || !types.has(match[1])) return
+  const intervals = types.get(match[1]).split(',').map(Number)
+  if (match[2]) for (const extra of match[2].split(',')) {
+    const value = interval(extra)
+    if (value == null) return
+    if (!intervals.includes(value)) intervals.push(value)
+  }
+  if (parts.length === 1) return { root, intervals }
+  const bass = interval(parts[1])
+  if (bass != null) return { root, intervals, bass: (root + bass) % 12 }
 }

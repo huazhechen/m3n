@@ -4,8 +4,14 @@ const member = (chord, note) => chord.intervals.includes(pc(note - chord.root))
 const third = chord => chord.intervals[1]
 const same = (a, b) => a.root === b.root && a.intervals.join() === b.intervals.join()
 
-function role(chord) {
+function role(chord, minor) {
   const { root } = chord
+  if (minor) {
+    if (root === 9 && third(chord) === 3 || root === 0 && third(chord) === 4) return 'tonic'
+    if (root === 2 && third(chord) === 3 || root === 5 && third(chord) === 4 || root === 11 && chord.intervals[2] === 6) return 'predominant'
+    if (root === 4 && [3, 4].includes(third(chord))) return 'dominant'
+    return
+  }
   if (root === 0 && third(chord) === 4 || root === 9 && third(chord) === 3) return 'tonic'
   if (root === 5 && third(chord) === 4 || root === 2 && third(chord) === 3) return 'predominant'
   if (root === 7 && third(chord) === 4 || root === 11 && chord.intervals[2] === 6) return 'dominant'
@@ -13,20 +19,20 @@ function role(chord) {
 
 // Independent directional checks, including circle motion and plagal closure.
 // A missing neighbor supplies no evidence for either choice.
-function connection(a, b) {
+function connection(a, b, minor) {
   if (!a || !b) return
-  const from = role(a), to = role(b)
+  const from = role(a, minor), to = role(b, minor)
   if (pc(b.root - a.root) === 5) return 1
-  if (a.root === 5 && b.root === 0) return .95
+  if (a.root === (minor ? 2 : 5) && b.root === (minor ? 9 : 0)) return .95
   if (from === 'predominant' && to === 'dominant') return .92
   if (from === 'tonic' && to === 'predominant') return .85
-  if (from === 'dominant' && to === 'tonic') return b.root === 0 ? .95 : .72
+  if (from === 'dominant' && to === 'tonic') return b.root === (minor ? 9 : 0) ? .95 : .72
   if (from === 'dominant' && to === 'predominant') return .35
   if (a.root === b.root) return .6
   return .55
 }
 
-function evaluate(chord, notes, before, after) {
+function evaluate(chord, notes, before, after, minor) {
   let sum = 0, total = 0, risk = 0
   for (const n of notes) {
     const interval = pc(n.pc - chord.root)
@@ -41,8 +47,8 @@ function evaluate(chord, notes, before, after) {
     total += weight
     if (clash && !resolves && n.duration >= .75) risk += weight
   }
-  const incoming = connection(before, chord)
-  const outgoing = connection(chord, after)
+  const incoming = connection(before, chord, minor)
+  const outgoing = connection(chord, after, minor)
   const melody = total ? sum / total : undefined
   // Redistribute missing context; never give a free full score.
   const components = [[melody, .6], [incoming, .16], [outgoing, .24]].filter(([x]) => x != null)
@@ -61,24 +67,36 @@ export function substitution(reference, candidate, notes, original = {}, propose
   if (!reference || !candidate) return
   if (candidate.none) return { credit: 0, preferred: 'reference' }
   if (!notes.length) return
-  const a = evaluate(reference, notes, original.before, original.after)
-  const b = evaluate(candidate, notes, proposed.before, proposed.after)
-  if (same(reference, candidate)) return { credit: 1, reference: a, candidate: b, preferred: 'same' }
+  const minor = original.minor
+  const a = evaluate(reference, notes, original.before, original.after, minor)
+  const b = evaluate(candidate, notes, proposed.before, proposed.after, minor)
+  const bassChange = reference.bass != null && reference.bass !== (candidate.bass ?? candidate.root)
+  if (same(reference, candidate) && !bassChange) {
+    return { credit: 1 - b.risk, reference: a, candidate: b, preferred: b.risk ? 'review' : 'same' }
+  }
   const overlap = reference.intervals.filter(i => member(candidate, pc(reference.root + i))).length
     / Math.min(reference.intervals.length, candidate.intervals.length)
-  const sharedRole = role(reference) && role(reference) === role(candidate)
+  const sharedRole = role(reference, minor) && role(reference, minor) === role(candidate, minor)
   const sameCore = reference.root === candidate.root && third(reference) === third(candidate)
     && reference.intervals[2] === candidate.intervals[2]
   // Preserve the identity of a cadence and the resolution of an active seventh.
-  const closure = original.after == null && original.final && reference.root === 0 && candidate.root !== 0
-  const seventh = reference.intervals[3]
+  const closure = original.after == null && original.final && reference.root === (minor ? 9 : 0) && candidate.root !== reference.root
+  const seventh = reference.intervals.find(i => i === 10 || i === 11)
   const losesResolution = seventh != null && notes.some(n => pc(n.pc - reference.root) === seventh
     && n.next != null && [1, 2].includes(pc(n.pc - n.next)) && !member(candidate, n.pc))
   const functionFit = sameCore ? 1 : sharedRole && !closure ? .9 : .2
   const similarity = .6 * functionFit + .4 * overlap
-  const inOriginal = evaluate(candidate, notes, original.before, original.after)
+  const inOriginal = evaluate(candidate, notes, original.before, original.after, minor)
   const loss = Math.max(0, a.fit - Math.min(b.fit, inOriginal.fit))
-  const credit = similarity * b.fit * (1 - loss) * (1 - b.risk) * (losesResolution ? .6 : 1)
+  // Preserve half the evidence for melodic fit, one quarter for both
+  // connections and one quarter for the original harmonic intention.
+  // Keep the poorer context when a neighbor is also replaced.
+  const connections = [b.incoming, b.outgoing].filter(x => x != null)
+  const progression = connections.length ? connections.reduce((s, x) => s + x, 0) / connections.length : undefined
+  const fit = progression == null ? (2 * b.melody + similarity) / 3
+    : .5 * b.melody + .25 * progression + .25 * similarity
+  const credit = Math.max(0, fit - loss - (bassChange ? .1 : 0))
+    * (1 - b.risk) * (losesResolution ? .6 : 1) * (closure ? .6 : 1)
   const preferred = a.risk > 0 && b.risk > 0 ? 'review' : Math.abs(a.fit - b.fit) <= .04 ? 'either' : a.fit > b.fit ? 'reference' : 'candidate'
   return { credit, preferred, reference: a, candidate: b, overlap, functionFit, losesResolution }
 }

@@ -54,13 +54,14 @@ test('checks both connections and does not reward damaging a cadence', () => {
   assert.equal(substitution(ii, { none: true }, shared).credit, 0)
 })
 
-test('discounts omission of a seventh resolving by step and keeps exact agreement separate from risk', () => {
+test('penalizes lost resolutions and sustained clashes even under matching symbols', () => {
   const seventh = referenceChord(7, '7')
   const note = { pc: 5, duration: 1 }
   const resolved = substitution(seventh, V, [{ ...note, next: 4 }])
   assert.ok(resolved.losesResolution)
   const exact = substitution(V, V, [{ pc: 0, duration: 2 }])
-  assert.equal(exact.credit, 1)
+  assert.equal(exact.credit, 0)
+  assert.equal(exact.preferred, 'review')
   assert.equal(exact.candidate.risk, 1)
 })
 
@@ -72,5 +73,23 @@ test('grades the union of boundaries by time, retaining missed accompaniment and
   assert.deepEqual(listening({ ...plan, predicted: [[0, 1], [1, 3], [6, 9]] }), r)
   assert.throws(() => listening({ ...plan, grades: [] }), /Missing/)
   assert.deepEqual(summary([{ credit: 3, rated: 3 }, { credit: 0, rated: 1 }]),
-    { songs: 2, ratedSongs: 2, weighted: .75, mean: .5, worstDecile: 0 })
+    { songs: 2, ratedSongs: 2, atLeast80: 1, below80: 1, minimum: 0, weighted: .75, mean: .5, worstDecile: 0 })
+})
+
+test('reads extensions and charges for losing an inversion without inventing unsupported labels', () => {
+  const chord = referenceChord(0, 'maj(9)/3')
+  assert.deepEqual(chord, { root: 0, intervals: [0, 4, 7, 2], bass: 4 })
+  const notes = [{ pc: 0, duration: 1 }]
+  assert.ok(substitution(chord, tonic, notes, context).credit
+    < substitution(chord, { ...tonic, bass: 4 }, notes, context).credit)
+  assert.equal(referenceChord(0, 'maj/inv'), undefined)
+  assert.equal(referenceChord(2, 'min9(no5)'), undefined)
+  assert.equal(referenceChord(-1, 'maj'), undefined)
+})
+
+test('protects the minor tonic at the end of a phrase', () => {
+  const minor = referenceChord(9, 'min')
+  const notes = [{ pc: 4, duration: 1 }]
+  assert.ok(substitution(minor, tonic, notes, { minor: true, final: true }).credit
+    < substitution(minor, tonic, notes, { minor: true }).credit)
 })

@@ -10,7 +10,8 @@ export function summary(rows, numerator = 'credit', denominator = 'rated') {
   const scores = rows.filter(r => r[denominator] > 0)
     .map(r => r[numerator] / r[denominator]).sort((a, b) => a - b)
   return {
-    songs: rows.length, ratedSongs: scores.length, weighted: ratio(sum(numerator), sum(denominator)),
+    songs: rows.length, ratedSongs: scores.length, atLeast80: scores.filter(n => n >= .8).length,
+    below80: scores.filter(n => n < .8).length, minimum: scores[0] ?? null, weighted: ratio(sum(numerator), sum(denominator)),
     mean: average(scores), worstDecile: average(scores.slice(0, Math.ceil(scores.length / 10))),
   }
 }

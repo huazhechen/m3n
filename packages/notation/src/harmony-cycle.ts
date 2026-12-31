@@ -3,8 +3,8 @@ const triads = roots.map(root => [root, (root + ([2, 4, 9].includes(root) ? 3 : 
 
 type Hint = { root: number; weight: number; period: number; splitStrength: number }
 
-// Each frame contains two consecutive slices. In 4/4 they are beats;
-// in other meters they are the two halves of a bar.
+// Two slices per frame: two beats in 4/4, a strong eighth plus
+// the other two in 6/8, or the two halves of an unsplit bar.
 export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1) {
   const votes = Array.from({ length: slices.length / 2 }, (_, i) => {
     const first = slices[2 * i]!, second = slices[2 * i + 1]!
@@ -61,12 +61,21 @@ export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1) {
         }
         const clarity = Math.min(1, 5 * contrast / period)
         const weight = clarity * support * (.4 + (turns - 1) * motion * .6)
+        // Discount ambiguous phases, particularly in irregular cycles.
+        // Moving on every beat group across many turns is evidence in itself.
+        const confidenceByPhase = rows.map((row, i) => {
+          const winner = pattern[i]!
+          const rival = Math.max(...row.filter((_, k) => k !== winner))
+          const margin = row[winner]! - rival
+          return Math.min(1, motion * turns / 8 + 3 * margin)
+        })
         for (let j = start; j < start + length; j++) {
           if (ranks[j]! >= rank) continue
           ranks[j] = rank
           const index = pattern[(j - start) % period]!
           const localFit = votes[j]![index]!
-          result[j] = { root: roots[index]!, splitStrength, period: period / stride, weight: weight * Math.min(1, localFit * 3) }
+          const confidence = confidenceByPhase[(j - start) % period]!
+          result[j] = { root: roots[index]!, splitStrength, period: period / stride, weight: weight * Math.min(1, localFit * 3) * confidence }
         }
       }
     }

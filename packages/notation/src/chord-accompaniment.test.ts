@@ -160,10 +160,17 @@ describe('chord accompaniment', () => {
     expect(notes.filter(n => n.start === 4).map(n => n.pitch % 12)).toEqual([9, 0])
   })
 
+  it('places a compound-meter change on the fourth eighth without doubling bass attacks', () => {
+    const notes = accompaniment('{key=C}{6/8}\nN: (2 4 6 5 7 2) | 1^. |||')
+    expect(notes.filter(n => n.channel === 2).map(n => [n.start, n.pitch % 12]))
+      .toEqual([[0, 2], [1.5, 7], [3, 0], [4.5, 0]])
+    expect(notes.filter(n => n.start < 1.5).every(n => n.end <= 1.5)).toBe(true)
+  })
+
   it('skips pickup and silent bars and groups compound time in threes', () => {
     const notes = accompaniment('{6/8}\nN: (5) | 1 3 5 | {rest=2} | 1 3 5 |||')
-    expect(notes.filter(n => n.channel === 2).map(n => n.start)).toEqual([.5, 1.25, 9.5, 10.25])
-    expect([...new Set(notes.filter(n => n.channel === 3 && n.start < 9).map(n => n.start))]).toEqual([.75, 1.5])
+    expect(notes.filter(n => n.channel === 2).map(n => n.start)).toEqual([.5, 2, 9.5, 11])
+    expect([...new Set(notes.filter(n => n.channel === 3 && n.start < 9).map(n => n.start))]).toEqual([.75, 2.25])
     expect(notes.every(n => n.start >= 9.5 || n.end <= 3.5)).toBe(true)
   })
 
