@@ -319,3 +319,33 @@ it('uses both turns to resolve an ambiguous bar and keeps phase after a ii excep
   const divided = bars.map((bar, i) => ({ ...bar, section: i < 4 ? 'A' : 'B' }))
   expect(roots(divided, true)).toEqual(roots(divided, false))
 })
+
+function syntheticBars(pattern: number[][]) {
+  return pattern.map((notes, i) => ({
+    start: 4 * i, end: 4 * i + 4, key: 'C', unit: 4, count: 4, tempo: 80, bassTones: [],
+    tones: notes.map((pitchClass, j) => ({ pitchClass, start: 4 * i + j, duration: 1 })),
+  }))
+}
+
+it('recovers a three-bar cycle outside the preset library from two clear turns and a variant', () => {
+  const turn = [[9, 0, 4, 0], [5, 9, 0, 9], [7, 11, 2, 11]]
+  const bars = syntheticBars([...turn, [4, 4, 0, 0], turn[1]!, turn[2]!, ...turn])
+  expect(inferHarmony(bars, new Set(['discovery']))[3]!.chord.root).toBe(0)
+  expect(inferHarmony(bars).map(s => s.chord.root)).toEqual([9, 5, 7, 9, 5, 7, 9, 5, 7])
+})
+
+it('weights neighbouring notes in a near tie and stops at a section boundary', () => {
+  const bars = syntheticBars([[7, 0, 4, 2], [2, 2, 2, 4], [11, 2, 2, 9]])
+  expect(inferHarmony(bars).map(s => s.chord.root)).toEqual([0, 2, 7, 2])
+  expect(inferHarmony(bars, new Set(['pitchContext'])).map(s => s.chord.root)).toEqual([0, 2, 7])
+  const divided = bars.map((m, i) => ({ ...m, section: String(i) }))
+  expect(inferHarmony(divided).map(s => s.chord.root))
+    .toEqual(inferHarmony(divided, new Set(['pitchContext'])).map(s => s.chord.root))
+})
+
+it('changes the register of a clashing third without dropping any part of the written attack', () => {
+  const notes = accompaniment('{key=C}{4/4}\nN: 4d - - - |||\nC: C |||')
+  expect(attack(notes, 0)).toEqual(new Set([0, 4, 7]))
+  expect(notes.find(n => n.channel === 2)!.pitch).toBe(36)
+  expect(notes.filter(n => n.pitch % 12 === 4).every(n => n.pitch === 64)).toBe(true)
+})

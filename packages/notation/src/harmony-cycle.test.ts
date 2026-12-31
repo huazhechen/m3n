@@ -56,3 +56,16 @@ it('offers complete rotated plans only after eight bars of harmonic motion', () 
   collect(turns)
   expect(plans).toContainEqual(expect.objectContaining({ start: 0, end: 8, roots: [7, 4, 9, 5] }))
 })
+
+it('validates a new period against unseen turns and rejects a contradictory repeat', () => {
+  const collect = (notes: number[]) => {
+    const plans: import('./harmony-cycle.js').CyclePlan[] = []
+    cycleEvidence(notes.map(note => Array.from({ length: 12 }, (_, pc) => Number(pc === note))), 1, false, plans)
+    return plans.map(plan => plan.roots)
+  }
+  const turn = [9, 4, 5, 0, 7, 2]
+  expect(collect([...turn, ...turn, ...turn])).toContainEqual([9, 5, 7])
+  expect(collect([...turn, ...turn])).toEqual([])
+  expect(collect([...turn, ...turn, 1, 6, 1, 6, 1, 6])).not.toContainEqual([9, 5, 7])
+  expect(collect(Array(10).fill([9, 0]).flat())).toEqual([])
+})

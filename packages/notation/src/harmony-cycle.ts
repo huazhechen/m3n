@@ -43,9 +43,97 @@ function progression(rows: number[][], stride: number, winners: number[],
   return { selected, confidence: Math.min(1, best, 3 * (best - second)) }
 }
 
+// Pool complete turns, then close the chain back onto its most certain
+// phase. Weak phases can borrow support from both neighbours, including
+// across the seam. All indices here refer to the six diatonic roots.
+function discover(rows: number[][], stride: number, votes: number[][], start: number, length: number) {
+  const n = rows.length
+  let anchor = 0, confidence = 0, total = 0
+  const winners = rows.map((row, i) => {
+    const score = Math.max(...row)
+    const best = row.indexOf(score)
+    const margin = score - Math.max(...row.filter((_, j) => j !== best))
+    if (margin > confidence) { confidence = margin; anchor = i }
+    total += score
+    return best
+  })
+  if (total < .68 * n || confidence < .12) return
+  // Test generalisation within this passage: predict each turn from
+  // all the others. Long periods otherwise fit incidental melody notes.
+  let predicted = 0, shifted = 0
+  const turns = length / n
+  const supportByTurn = Array<number>(turns).fill(0)
+  for (let i = 0; i < n; i++) {
+    const totals = roots.map(() => 0)
+    for (let k = i; k < length; k += n) {
+      const vote = votes[start + k]!
+      for (let d = 0; d < totals.length; d++) totals[d]! += vote[d]!
+    }
+    for (let k = i; k < length; k += n) {
+      const vote = votes[start + k]!
+      let best = 0
+      for (let d = 1; d < totals.length; d++) {
+        if (totals[d]! - vote[d]! > totals[best]! - vote[best]!) best = d
+      }
+      supportByTurn[(k - i) / n]! += vote[best]!
+      predicted += vote[best]!
+      shifted += votes[start + (k + stride) % length]![best]!
+    }
+  }
+  if (Math.min(...supportByTurn) < .7 * n || predicted - shifted < .2 * length) return
+  const link = (i: number, a: number, b: number) => {
+    if (i % stride) return a === b ? .16 : 0
+    if (a === b) return .025
+    if ((roots[b]! - roots[a]! + 12) % 12 === 5) return .1
+    if ((a === 3 && b === 4) || (a === 4 && b === 5)) return .08
+    return 0
+  }
+  const first = winners[anchor]!
+  let scores = roots.map((_, j) => j === first ? 0 : -Infinity)
+  const back: number[][] = []
+  for (let k = 1; k < n; k++) {
+    const i = (anchor + k) % n
+    const previous: number[] = []
+    scores = rows[i]!.map((value, b) => {
+      let best = -Infinity, from = 0
+      for (let a = 0; a < scores.length; a++) {
+        const candidate = scores[a]! + link(i, a, b)
+        if (candidate > best) { best = candidate; from = a }
+      }
+      previous.push(from)
+      return best + value + (k === n - 1 ? link(anchor, b, first) : 0)
+    })
+    back.push(previous)
+  }
+  const path = Array<number>(n)
+  let last = scores.indexOf(Math.max(...scores))
+  for (let k = n - 1; k > 0; k--) {
+    path[(anchor + k) % n] = last
+    last = back[k - 1]![last]!
+  }
+  path[anchor] = first
+  if (path.every((d, i) => d === path[i % stride])) return
+  // Require the same phase to explain each turn. Comparing a one-bar
+  // shift avoids interpreting an interchangeable pedal as a progression.
+  let weakest = Infinity, contrast = 0
+  for (let offset = 0; offset < length; offset += n) {
+    let support = 0
+    for (let i = 0; i < n; i++) {
+      const row = votes[start + offset + i]!
+      support += row[path[i]!]!
+      contrast += row[path[i]!]! - row[path[(i + stride) % n]!]!
+    }
+    weakest = Math.min(weakest, support / n)
+  }
+  if (weakest < .65 || contrast < .12 * length) return
+  return { start, end: start + length, roots: path.map(d => roots[d]!),
+    strength: weakest * (predicted - shifted) / length * (turns - 1) / turns }
+}
+
 // Two slices per frame: two beats in 4/4, a strong eighth plus
 // the other two in 6/8, or the two halves of an unsplit bar.
-export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgressions = true, plans?: CyclePlan[]) {
+export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgressions = true, plans?: CyclePlan[], discoverCycles = true) {
+  const inferred = new Map<number, CyclePlan>()
   const votes = Array.from({ length: slices.length / 2 }, (_, i) => {
     const first = slices[2 * i]!, second = slices[2 * i + 1]!
     const mass = first.map((value, pc) => 1.7 * value + second[pc]!)
@@ -87,6 +175,11 @@ export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgress
         const pattern = rows.map(row => row.indexOf(Math.max(...row)))
         // Exclude a single bar disguised as a longer cycle, including a pedal.
         if (pattern.every((root, i) => root === pattern[i % stride])) continue
+        if (plans && discoverCycles && turns === minimum) {
+          const candidate = discover(rows, stride, votes, start, length)
+          const prior = inferred.get(start)
+          if (candidate && (!prior || candidate.strength > prior.strength)) inferred.set(start, candidate)
+        }
         const { selected, confidence } = useProgressions
           ? progression(rows, stride, pattern, start, length, turns === minimum ? plans : undefined) : { selected: undefined, confidence: 0 }
         if (selected && confidence > 0) {
@@ -130,6 +223,19 @@ export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgress
         }
       }
     }
+  }
+  if (plans && inferred.size) {
+    // Do not add a second copy of an already proposed template. Compare
+    // the whole window because periods can be multiples of each other.
+    for (const known of plans) {
+      const plan = inferred.get(known.start)
+      if (!plan || plan.end !== known.end) continue
+      let offset = 0
+      while (offset < plan.end - plan.start &&
+        known.roots[offset % known.roots.length] === plan.roots[offset % plan.roots.length]) offset++
+      if (offset === plan.end - plan.start) inferred.delete(plan.start)
+    }
+    for (const plan of inferred.values()) plans.push(plan)
   }
   return result
 }

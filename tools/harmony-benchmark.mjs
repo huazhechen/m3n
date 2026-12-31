@@ -8,7 +8,7 @@ import { referenceChord, review } from './harmony-review.mjs'
 
 const disabled = new Set((process.env.HARMONY_DISABLE ?? '').split(',').filter(Boolean))
 for (const rule of disabled) {
-  if (!['rhythm', 'ornaments', 'cadences', 'cycles', 'progressions', 'functions', 'joint'].includes(rule)) throw Error('Unknown rule ' + rule)
+  if (!['rhythm', 'ornaments', 'cadences', 'cycles', 'progressions', 'functions', 'joint', 'discovery', 'pitchContext'].includes(rule)) throw Error('Unknown rule ' + rule)
 }
 
 function counters() {

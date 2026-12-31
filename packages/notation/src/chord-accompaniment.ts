@@ -17,9 +17,10 @@ type HarmonyChord = {
 }
 type MelodyTone = { pitch?: number; pitchClass: number; start: number; duration: number }
 // Internal switches for controlled comparisons in the offline audit.
-type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm' | 'functions' | 'progressions' | 'joint'
+type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm' | 'functions' | 'progressions' | 'joint' | 'discovery' | 'pitchContext'
 type HarmonyMeasure = {
   start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
+  writtenMelody?: MelodyTone[]
   chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
   harmonyMode?: string
   harmonicMinor?: boolean
@@ -419,7 +420,7 @@ function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<Harmon
       && m.tones.every(t => t.pitchClass === (base + (m.harmonyMode === 'm' ? 9 : 0)) % 12)
     const plans: CyclePlan[] = []
     const evidence = disabled.has('cycles') ? [] : cycleEvidence(beats, split ? 2 : 1,
-      !disabled.has('progressions'), disabled.has('joint') ? undefined : plans)
+      !disabled.has('progressions'), disabled.has('joint') ? undefined : plans, !disabled.has('discovery'))
     for (const plan of plans) {
       plan.start += result.length
       plan.end += result.length
@@ -700,6 +701,34 @@ function stepScore(previous: Path, chord: HarmonyChord, node: HarmonyNode | unde
   return .8 * weight + (fifth ? .35 : shared ? .15 : 0) - cost
 }
 
+// Look outwards from a contiguous frame in each direction. Stop at
+// silence, even inside the adjacent frame. Never infer across a marker.
+function surroundingPitches(frames: HarmonyMeasure[], index: number) {
+  const focus = frames[index]!
+  if (!focus.allowPlan || focus.cycleHint?.weight || !focus.tones.length) return
+  const reach = Math.min(2 * 4 / focus.unit, focus.end - focus.start)
+  const weights = new Float64Array(12)
+  for (const direction of [-1, 1]) {
+    const other = frames[index + direction]
+    if (!other || other.allowPlan === undefined || other.chord || other.key !== focus.key || other.section !== focus.section ||
+      other.count !== focus.count || other.unit !== focus.unit) continue
+    const before = direction < 0
+    const edge = before ? focus.start : focus.end
+    const anchor = before ? focus.tones[0]! : focus.tones.at(-1)!
+    if (Math.abs(edge - anchor.start - (before ? 0 : anchor.duration)) > 1e-7) continue
+    let distance = 0
+    for (const t of before ? [...other.tones].reverse() : other.tones) {
+      const gap = before ? edge - t.start - t.duration : t.start - edge
+      if (gap > distance + 1e-7 || distance >= reach) break
+      const width = Math.min(t.duration, reach - distance)
+      const accent = Math.abs(t.start - other.start) < 1e-7 ? 1 : .7
+      weights[t.pitchClass]! += accent * width / reach * (1 - (distance + width / 2) / reach)
+      distance += width
+    }
+  }
+  return weights
+}
+
 export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<HarmonyRule> = new Set()) {
   for (let start = 0; start < measures.length;) {
     if (measures[start]!.chord?.none) { start++; continue }
@@ -761,7 +790,13 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
       options.push(...wholeOptions)
     }
     const phraseWeight = disabled.has('functions') ? 0 : 1 - (measure.pentatonic ?? 0)
-    for (const chord of options) {
+    const surrounding = disabled.has('pitchContext') ? undefined : surroundingPitches(measures, index)
+    const emissions = options.map(chord => {
+      const cost = tensionCost(chord, measure)
+      return { chord, cost, local: contextScore(chord, measure, cost) }
+    })
+    const peak = Math.max(...emissions.map(e => e.local))
+    for (const { chord, cost, local } of emissions) {
       if (chord.incoming && !(chord.whole && measure.context?.second)) {
         const prior = measures[index - 1]
         const tail = prior?.tones.at(-1)
@@ -769,8 +804,11 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
         if (!paths.length || !first || !prior || first.start - prior.end >= .05 * 4 / measure.unit) continue
         if (!prior.chord && (!tail || first.start - tail.start - tail.duration >= .05 * 4 / measure.unit)) continue
       }
-      const cost = tensionCost(chord, measure)
-      const emission = contextScore(chord, measure, cost)
+      // Break near ties only. Resolved and unresolved dissonances
+      // retain their local evaluation, with no contextual reward.
+      const emission = surrounding && local >= peak - .6 && !cost.tension
+        ? local + .25 * chord.intervals.reduce((sum, pc) => sum + surrounding[(chord.root + pc) % 12]!, 0)
+        : local
       const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, mode)
       // Preserve the previous distinct function in the DP state. Two
       // paths ending on V can have very different cadence potential.
@@ -988,7 +1026,9 @@ export function harmonyParts(document: ScoreDocument, semantics?: ScoreSemantics
           chord: silent ? { root: 0, intervals: [], none: true } : undefined })
       }
       for (const [i, marker] of markers.entries()) {
-        measures.push({ start: marker.beat, end: markers[i + 1]?.beat ?? end, key, tones: [], bassTones, ...meter, chord: marker.chord })
+        const stop = markers[i + 1]?.beat ?? end
+        measures.push({ start: marker.beat, end: stop, key, tones: [], bassTones, ...meter, chord: marker.chord,
+          writtenMelody: sliceTones(tones, marker.beat, stop) })
       }
       cursor += duration
     }
@@ -998,7 +1038,85 @@ export function harmonyParts(document: ScoreDocument, semantics?: ScoreSemantics
   return parts
 }
 
+// Optimise octaves only after rhythm and full attacks are fixed. Each
+// repeated pitch class keeps the same register throughout the span.
+type Voicing = { pitches: number[]; cost: number; previous?: Voicing; notes: PerformanceNote[] }
+
+function registerCost(pitch: number, notes: PerformanceNote[], tones: MelodyTone[]) {
+  let risk = 0
+  for (const tone of tones) {
+    if (tone.pitch === undefined) continue
+    const gap = Math.abs(pitch - tone.pitch)
+    const severity = gap === 1 ? 3 : gap === 13 ? 2 : gap === 11 ? 1 : 0
+    if (!severity) continue
+    for (const note of notes) {
+      const overlap = Math.min(note.end, tone.start + tone.duration) - Math.max(note.start, tone.start)
+      if (overlap > 0) risk += severity * overlap
+    }
+  }
+  return risk
+}
+
+function voiceMotion(a: number[], b: number[]) {
+  // Bidirectional nearest voices permit a seventh to enter or leave.
+  const movement = (from: number[], to: number[]) => from.reduce((cost, p) => {
+    const jump = Math.min(...to.map(q => Math.abs(p - q)))
+    return cost + jump + 2 * Math.max(0, jump - 5)
+  }, 0)
+  return movement(a, b) + movement(b, a)
+}
+
+function voiceAccompaniment(spans: ReturnType<typeof inferHarmony>) {
+  const result: PerformanceNote[] = []
+  let paths: Voicing[] = []
+  const finish = () => {
+    if (!paths.length) return
+    let best: Voicing | undefined = paths.reduce((a, b) => a.cost <= b.cost ? a : b)
+    while (best) {
+      for (const note of best.notes) {
+        if (note.channel === 3) note.pitch = best.pitches.find(p => p % 12 === note.pitch % 12)!
+      }
+      best = best.previous
+    }
+    paths = []
+  }
+  for (const [i, { chord, measure }] of spans.entries()) {
+    const notes = accompanimentForChord(chord, measure)
+    result.push(...notes)
+    const prior = spans[i - 1]?.measure
+    if (!notes.length || measure.key !== prior?.key || measure.section !== prior?.section ||
+      measure.start !== prior?.end) finish()
+    if (!notes.length) continue
+    const upper = notes.filter(n => n.channel === 3)
+    const bass = notes.find(n => n.channel === 2)!.pitch
+    const original = [...new Set(upper.map(n => n.pitch))]
+    let choices: number[][] = [[]]
+    for (const pitch of original) {
+      const other = pitch >= 60 ? pitch - 12 : pitch + 12
+      const options = [pitch]
+      if (other <= 65 && other > bass) {
+        const group = upper.filter(n => n.pitch === pitch)
+        const melody = measure.writtenMelody ?? measure.tones
+        const delta = registerCost(other, group, melody) - registerCost(pitch, group, melody)
+        if (delta < 0) options[0] = other
+        else if (delta === 0 && other >= bass + 5) options.push(other)
+      }
+      choices = choices.flatMap(prefix => options.map(p => [...prefix, p]))
+    }
+    paths = choices.map(pitches => {
+      let previous: Voicing | undefined, cost = Infinity
+      for (const path of paths) {
+        const value = path.cost + voiceMotion(path.pitches, pitches)
+        if (value < cost) { previous = path; cost = value }
+      }
+      const moved = pitches.filter((p, j) => p !== original[j]).length
+      return { notes, pitches, previous, cost: (previous ? cost : 0) + 2 * moved }
+    })
+  }
+  finish()
+  return result
+}
+
 export function compileChordAccompaniment(document: ScoreDocument, semantics?: ScoreSemantics): PerformanceNote[] {
-  return harmonyParts(document, semantics).flatMap(part => inferHarmony(part))
-    .flatMap(({ chord, measure }) => accompanimentForChord(chord, measure))
+  return harmonyParts(document, semantics).flatMap(part => voiceAccompaniment(inferHarmony(part)))
 }
