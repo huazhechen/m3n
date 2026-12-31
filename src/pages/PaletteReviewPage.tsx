@@ -1,113 +1,90 @@
 import { useEffect, useRef, useState } from 'react'
+import { parseM3NDocument } from '@m3n/notation'
 import { TopNav } from '../components/TopNav'
-import { whiteContrastRatio } from '../lib/scale-degree-colors'
+import { SCALE_DEGREE_COLORS } from '../lib/scale-degree-colors'
+import { prepareStaffView } from '../lib/staff-view'
 import '../styles/palette-review.css'
 
-const shared = ['#000000', '#409D24', '#EF7000', '#2055E5', '#E02020', '#009DAD']
-const palettes = [
-  { id: 'B', colors: [...shared, '#E952A6'], seventh: '原粉' },
-  { id: 'C', colors: [...shared, '#EA00BD'], seventh: '玫粉' },
-]
-const degrees = [4, 7, 5] as const
-type Palette = typeof palettes[number]
+type Degree = keyof typeof SCALE_DEGREE_COLORS
+const groups = [[2, 4, 6], [3, 5, 7]] as const
+const names = ['黑', '绿', '橙', '蓝', '红', '青', '玫粉']
 
-function colorName(palette: Palette, degree: number) {
-  return ['黑', '绿', '橙', '蓝', '红', '青', palette.seventh][degree - 1]
+function shuffleRows() {
+  return groups.map(group => {
+    const row: Degree[] = [...group, ...group, ...group, ...group]
+    for (let i = row.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const previous = row[i]!
+      row[i] = row[j]!
+      row[j] = previous
+    }
+    return row
+  })
 }
 
-function Sample({ mode, palette, degree }: { mode: string; palette: Palette; degree: number }) {
-  const color = palette.colors[degree - 1]
-  return <span className="palette-sample" title={color} style={{ color, backgroundColor: mode === '色块' ? color : undefined }}>
-    {mode === '符头' ? <i /> : mode === '数字' ? degree : null}
-  </span>
-}
-
-function drawDegree() {
-  return degrees[Math.floor(Math.random() * degrees.length)]!
-}
-
-function ColorQuiz({ palette, onClose }: { palette: Palette; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [degree, setDegree] = useState(drawDegree)
-  const [answer, setAnswer] = useState<number>()
-  const [total, setTotal] = useState(0)
-  const [correct, setCorrect] = useState(0)
+function StaffRow({ template, degrees, reveal }: { template: SVGSVGElement; degrees: Degree[]; reveal: boolean }) {
+  const host = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const node = dialog.current!
-    if (typeof node.showModal === 'function') node.showModal()
-    else node.setAttribute('open', '')
-  }, [])
-  const color = palette.colors[degree - 1]
-  return <dialog ref={dialog} className="palette-quiz" aria-label="单色抽认" onCancel={onClose}>
-    <header><strong>方案 {palette.id} · 单色抽认</strong><button type="button" onClick={onClose}>退出</button></header>
-    <div className="palette-target" style={{ backgroundColor: color }} />
-    <div role="status">{answer === undefined ? '这是哪个音级？'
-      : `${answer === degree ? '答对了' : '再记一下'} · ${colorName(palette, degree)}色是 ${degree}`}</div>
-    <div className="palette-answers">
-      {answer === undefined ? degrees.map(value => <button key={value} type="button" onClick={() => {
-        setAnswer(value)
-        setTotal(total + 1)
-        if (value === degree) setCorrect(correct + 1)
-      }}>{value}</button>) : <button type="button" onClick={() => {
-        setDegree(drawDegree())
-        setAnswer(undefined)
-      }}>下一题</button>}
-    </div>
-    <small>答对 {correct} / {total}</small>
-  </dialog>
+    const svg = template.cloneNode(true) as SVGSVGElement
+    const paper = host.current!
+    paper.replaceChildren(svg)
+    const bounds = svg.getBoundingClientRect()
+    svg.querySelectorAll<SVGGElement>('.notehead').forEach((head, index) => {
+      const degree = degrees[index]!
+      head.style.fill = SCALE_DEGREE_COLORS[degree]
+      const rect = head.getBoundingClientRect()
+      const label = document.createElement('span')
+      label.style.left = (rect.left + rect.width / 2 - bounds.left) / bounds.width * 100 + '%'
+      label.textContent = String(degree)
+      paper.append(label)
+    })
+  }, [template, degrees])
+  return <div ref={host} className="palette-staff" data-reveal={reveal} />
 }
 
 export function PaletteReviewPage() {
-  const [mode, setMode] = useState('色块')
-  const [expanded, setExpanded] = useState<string>()
-  const [quiz, setQuiz] = useState<Palette>()
+  const [rows, setRows] = useState(shuffleRows)
+  const [reveal, setReveal] = useState(false)
+  const [staff, setStaff] = useState<SVGSVGElement>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    // The pitch stays G4. Only the displayed notehead colors change.
+    const score = parseM3NDocument('{key=C}{4/4}\nN: 5 5 5 5 | 5 5 5 5 | 5 5 5 5 |||')
+    void prepareStaffView(score, { width: 460, pageMargin: 8, paged: false, fixedLineEnds: [3] },
+      { signal: controller.signal }).then(draw => {
+      if (controller.signal.aborted) return
+      const [svg] = draw(false)
+      if (!svg || svg.querySelectorAll('.notehead').length !== 12) throw new Error('谱面生成失败')
+      svg.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'))
+      setStaff(svg)
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [])
+
   return <main>
     <TopNav />
     <section className="palette-review">
-      <header>
-        <h1>音级配色对比</h1>
-        <div role="group" aria-label="预览方式">
-          {['色块', '符头', '数字'].map(value => <button key={value} type="button"
-            aria-pressed={mode === value} onClick={() => setMode(value)}>{value}</button>)}
-        </div>
-      </header>
-      <p>只换 7 的粉色。两组都将它放在蓝色和红色之间，点击方案可查看全部色值。</p>
-      <div className="palette-heading">
-        <h2>方案</h2>
-        {[1, 2, 3, 4, 5, 6, 7].map(n => <span key={n}>{n}</span>)}
+      <h1>音级辨色</h1>
+      <p>所有音都在 G4。只看符头颜色，按顺序读出对应的音级。</p>
+      {failed ? <p role="alert">谱面加载失败，请刷新重试。</p> : !staff ? <p role="status">正在绘制谱面…</p> :
+        rows.map((degrees, i) => <section key={i} className="palette-exercise">
+          <h2>第{['一', '二'][i]}行 <span>{groups[i]!.join(' · ')}</span></h2>
+          <StaffRow template={staff} degrees={degrees} reveal={reveal} />
+        </section>)}
+      <div className="palette-actions">
+        <button type="button" disabled={!staff} aria-pressed={reveal} onClick={() => setReveal(!reveal)}>{reveal ? '隐藏答案' : '显示答案'}</button>
+        <button type="button" disabled={!staff} onClick={() => { setReveal(false); setRows(shuffleRows()) }}>重新打乱</button>
       </div>
-      {palettes.map(palette => {
-        const { id, seventh, colors } = palette
-        return <div key={id}>
-          <button type="button" className="palette-row" aria-expanded={expanded === id}
-            onClick={() => setExpanded(expanded === id ? undefined : id)}>
-            <span className="palette-label"><b>{id}</b>7 {seventh}</span>
-            {colors.map((_, i) => <Sample key={i} mode={mode} palette={palette} degree={i + 1} />)}
-          </button>
-          {expanded === id && <div className="palette-values">{colors.join('  ')}</div>}
+      <details>
+        <summary>查看定稿配色</summary>
+        <div className="palette-strip">
+          {Object.values(SCALE_DEGREE_COLORS).map((color, index) => <span key={color} title={color}>
+            <i style={{ backgroundColor: color }} />{index + 1} {names[index]}
+          </span>)}
         </div>
-      })}
-      <div className="palette-pairs">
-        {palettes.map(palette => {
-          const { id, colors } = palette
-          return <section key={id} className="palette-pair">
-            <h2>{degrees.map(d => <span key={d}>{d} · {colorName(palette, d)}色</span>)}</h2>
-            <div className="palette-strip">
-              {degrees.map(d => <Sample key={d} palette={palette} degree={d} mode="色块" />)}
-            </div>
-            <div className="palette-caption">
-              {degrees.map(d => <span key={d}>{colors[d - 1]}<br />白底 {whiteContrastRatio(colors[d - 1]!).toFixed(1)}∶1</span>)}
-            </div>
-            <div className="palette-alternating">
-              {[4, 7, 5, 7, 4, 5, 7, 4].map((degree, i) =>
-                <Sample key={i} mode={mode === '数字' ? mode : '符头'} palette={palette} degree={degree} />)}
-            </div>
-            <button type="button" onClick={() => setQuiz(palette)}>{id} · 单色抽认</button>
-          </section>
-        })}
-      </div>
-      <p>抽认时随机显示蓝、粉、红中的一种，试试能否认出 4、7、5。预览不会改变谱面设置。</p>
-      {quiz && <ColorQuiz palette={quiz} onClose={() => setQuiz(undefined)} />}
+        <div className="palette-values">{Object.values(SCALE_DEGREE_COLORS).join('  ')}</div>
+      </details>
     </section>
   </main>
 }

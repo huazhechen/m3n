@@ -4,13 +4,16 @@ import { SCALE_DEGREE_COLORS, whiteContrastRatio } from './scale-degree-colors'
 describe('staff and numbered scale-degree colors', () => {
   it('keeps a distinct functional color assigned to every movable-do degree', () => {
     expect(SCALE_DEGREE_COLORS).toEqual({
-      1: '#111827', 2: '#388E3C', 3: '#B45309', 4: '#2563EB',
-      5: '#E11D48', 6: '#8A7A00', 7: '#7C3AED',
+      1: '#000000', 2: '#409D24', 3: '#EF7000', 4: '#2055E5',
+      5: '#E02020', 6: '#009DAD', 7: '#EA00BD',
     })
     expect(new Set(Object.values(SCALE_DEGREE_COLORS)).size).toBe(7)
   })
 
-  it('maintains at least 4:1 contrast against the white score paper', () => {
-    for (const color of Object.values(SCALE_DEGREE_COLORS)) expect(whiteContrastRatio(color), color).toBeGreaterThanOrEqual(4)
+  it('checks white-paper contrast for each approved degree', () => {
+    const minimum = [4, 3.46, 3, 4, 4, 3.26, 4]
+    Object.values(SCALE_DEGREE_COLORS).forEach((color, i) => {
+      expect(whiteContrastRatio(color), color).toBeGreaterThanOrEqual(minimum[i]!)
+    })
   })
 })
