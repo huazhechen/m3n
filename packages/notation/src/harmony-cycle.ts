@@ -3,9 +3,39 @@ const triads = roots.map(root => [root, (root + ([2, 4, 9].includes(root) ? 3 : 
 
 type Hint = { root: number; weight: number; period: number; splitStrength: number }
 
+// Relative-major degrees. Compare every rotation, since an excerpt can
+// begin halfway through a loop. A cadence can turn back into its opening.
+const progressions = [
+  [4, 5, 3, 6], [6, 4, 1, 5], [1, 5, 6, 3, 4, 1, 4, 5],
+  [6, 2, 5, 1], [1, 6, 4, 5], [4, 5, 3, 6, 2, 5, 1, 1],
+]
+
+function progression(rows: number[][], stride: number, winners: number[]) {
+  let best = 0, second = 0, selected: number[] | undefined
+  for (const degrees of progressions) {
+    const width = rows.length / degrees.length
+    if (width !== 1 && width !== stride) continue
+    for (let rotation = 0; rotation < degrees.length; rotation++) {
+      let loss = 0, support = 0
+      const trial = rows.map((row, i) => {
+        const degree = degrees[(rotation + Math.floor(i / width)) % degrees.length]! - 1
+        loss += row[winners[i]!]! - row[degree]!
+        support += row[degree]!
+        return degree
+      })
+      // Spend at most a tenth of the available melodic evidence to
+      // explain ambiguous phases by a single coherent progression.
+      const strength = (support - 10 * loss) / rows.length
+      if (strength > best) { second = best; best = strength; selected = trial }
+      else if (strength > second) second = strength
+    }
+  }
+  return { selected, confidence: Math.min(1, best, 3 * (best - second)) }
+}
+
 // Two slices per frame: two beats in 4/4, a strong eighth plus
 // the other two in 6/8, or the two halves of an unsplit bar.
-export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1) {
+export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1, useProgressions = true) {
   const votes = Array.from({ length: slices.length / 2 }, (_, i) => {
     const first = slices[2 * i]!, second = slices[2 * i + 1]!
     const mass = first.map((value, pc) => 1.7 * value + second[pc]!)
@@ -47,12 +77,21 @@ export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1) {
         const pattern = rows.map(row => row.indexOf(Math.max(...row)))
         // Exclude a single bar disguised as a longer cycle, including a pedal.
         if (pattern.every((root, i) => root === pattern[i % stride])) continue
+        const { selected, confidence } = useProgressions
+          ? progression(rows, stride, pattern) : { selected: undefined, confidence: 0 }
+        if (selected && confidence > 0) {
+          for (const [i, degree] of selected.entries()) {
+            // Keep strong exceptions and never invent a missing pitch.
+            const row = rows[i]!
+            if (row[degree]! > 0 && row[pattern[i]!]! - row[degree]! <= .25 * confidence) pattern[i] = degree
+          }
+        }
         const support = fit(rows)
         const motion = pattern.filter((root, i) => root !== pattern[(i + 1) % period]).length / period
         // Favor evidence spanning many turns and many bars. Cap the
         // length benefit at 32 bars to allow for different sections.
         const bars = period / stride
-        const rank = support - .5 / turns - .2 / bars + .004 * Math.min(32, length / stride) + .12 * motion
+        const rank = support - .5 / turns - .2 / bars + .004 * Math.min(32, length / stride) + .12 * motion + .1 * confidence
         // How much worse would the same chords fit one bar out of phase?
         // Reduce influence where consecutive bars are interchangeable.
         let contrast = 0
@@ -66,16 +105,18 @@ export function cycleEvidence(slices: number[][], stride: 1 | 2 = 1) {
         const confidenceByPhase = rows.map((row, i) => {
           const winner = pattern[i]!
           const rival = Math.max(...row.filter((_, k) => k !== winner))
-          const margin = row[winner]! - rival
-          return Math.min(1, motion * turns / 8 + 3 * margin)
+          const margin = Math.max(0, row[winner]! - rival)
+          return Math.min(1, motion * turns / 8 + 3 * margin + (selected?.[i] === winner ? confidence : 0))
         })
         for (let j = start; j < start + length; j++) {
           if (ranks[j]! >= rank) continue
           ranks[j] = rank
-          const index = pattern[(j - start) % period]!
+          const phase = (j - start) % period
+          const index = pattern[phase]!
           const localFit = votes[j]![index]!
-          const confidence = confidenceByPhase[(j - start) % period]!
-          result[j] = { root: roots[index]!, splitStrength, period: period / stride, weight: weight * Math.min(1, localFit * 3) * confidence }
+          const emphasis = selected?.[phase] === index ? confidence : 0
+          result[j] = { root: roots[index]!, splitStrength, period: period / stride,
+            weight: (weight + emphasis) * Math.min(1, localFit * 3) * confidenceByPhase[phase]! }
         }
       }
     }

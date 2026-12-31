@@ -36,3 +36,11 @@ it('requires complete turns covering at least eight bars', () => {
     expect(evidence(pattern, turns).map(h => h?.period)).toEqual(Array(turns * pattern.length).fill(pattern.length / 2))
   }
 })
+
+it('uses an entire rotated progression to resolve a shared third and fifth', () => {
+  const row = (pitch: number) => Array.from({ length: 12 }, (_, i) => Number(pitch === i))
+  // The last phase has A and C only. The surrounding G–Em–Am points to F.
+  const slices = Array(3).fill([7, 11, 4, 11, 9, 0, 9, 0]).flat().map(row)
+  expect(cycleEvidence(slices).map(h => h?.root)).toEqual(Array(3).fill([7, 4, 9, 5]).flat())
+  expect(cycleEvidence(slices, 1, false)[3]?.root).toBe(9)
+})

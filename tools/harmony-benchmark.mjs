@@ -2,19 +2,19 @@
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { inferHarmony } from '../packages/notation/src/chord-accompaniment.ts'
-import { harmonyCredit, mapReference, vocabularyId } from './harmony-distance.mjs'
+import { contextualCredit, harmonyCredit, mapReference, vocabularyId } from './harmony-distance.mjs'
 import { substitution } from './harmony-substitution.mjs'
 import { referenceChord, review } from './harmony-review.mjs'
 
 const disabled = new Set((process.env.HARMONY_DISABLE ?? '').split(',').filter(Boolean))
 for (const rule of disabled) {
-  if (!['rhythm', 'ornaments', 'cadences', 'cycles'].includes(rule)) throw Error('Unknown rule ' + rule)
+  if (!['rhythm', 'ornaments', 'cadences', 'cycles', 'progressions', 'functions'].includes(rule)) throw Error('Unknown rule ' + rule)
 }
 
 function counters() {
   return { songs: 0, scored: 0, frames: 0, root: 0, exact: 0, simpler: 0, substitute: 0,
     sameOther: 0, unknown: 0, chosenRisk: 0, referenceRisk: 0, bothRisk: 0, commonTones: 0, nonChord: 0,
-    credit: 0, rated: 0, mappedExact: 0, originalCredit: 0, originalRated: 0, unsupported: 0, empty: 0, sixBeat: 0, shifted: 0, eligibleChanges: 0, actualChanges: 0, matchedChanges: 0, sustained: 0, clashes: 0, changes: 0, sevenths: 0 }
+    credit: 0, staticCredit: 0, rated: 0, mappedExact: 0, originalCredit: 0, originalRated: 0, unsupported: 0, empty: 0, sixBeat: 0, shifted: 0, eligibleChanges: 0, actualChanges: 0, matchedChanges: 0, sustained: 0, clashes: 0, changes: 0, sevenths: 0 }
 }
 function audit(seq, counts) {
   if (seq.length % 2) throw Error('Expected complete bars')
@@ -99,8 +99,10 @@ function audit(seq, counts) {
     const mapped = mapReference(references[i])
     if (mapped) {
       const actual = vocabularyId(chord)
+      if (!actual) throw Error('Decoded chord outside the tonal vocabulary')
       counts.mappedExact += Number(mapped === actual)
-      counts.credit += harmonyCredit(mapped, actual, detail?.minor)
+      counts.staticCredit += harmonyCredit(mapped, actual, detail?.minor)
+      counts.credit += contextualCredit(references[i], chord, melody, original[i], proposed[i], score)
       counts.rated++
     }
     const notes = beats.flatMap((duration, slot) => duration >= .75 ? [slot % 12] : [])
@@ -128,7 +130,7 @@ for (const path of process.argv.slice(2)) {
     if (!totals.has(group)) totals.set(group, counters())
     const sum = totals.get(group)
     for (const k of Object.keys(stats)) sum[k] += stats[k]
-    console.log(JSON.stringify({ source, song, split, metric: 'harmony11', ...stats }))
+    console.log(JSON.stringify({ source, song, split, metric: 'harmony11-context', ...stats }))
   }
 }
 if (!seen.size) throw Error('Usage: node --import tsx tools/harmony-benchmark.mjs corpus.jsonl [...]')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { vocabulary } from '../packages/notation/src/harmony-vocabulary.ts'
-import { harmonyCredit, mapReference, vocabularyId } from './harmony-distance.mjs'
+import { chordDistance, contextualCredit, harmonyCredit, mapReference, vocabularyId } from './harmony-distance.mjs'
 import { referenceChord } from './harmony-review.mjs'
 
 test('all eleven symbols map to themselves and only the mapped identity earns full credit', () => {
@@ -37,4 +37,24 @@ test('recognizes close substitutes and mode-dependent function', () => {
   assert.ok(harmonyCredit(2, 4) > harmonyCredit(2, 1))
   assert.ok(harmonyCredit(5, 9) > harmonyCredit(5, 6))
   assert.ok(harmonyCredit(3, 7, true) > harmonyCredit(3, 7, false))
+})
+
+test('keeps borrowed minor thirds distinct even when the reference has to be projected', () => {
+  const F = referenceChord(5, 'maj'), Fm = referenceChord(5, 'min'), Am = referenceChord(9, 'min')
+  assert.equal(mapReference(F), mapReference(Fm))
+  assert.ok(chordDistance(F, Fm) > chordDistance(F, Am))
+  assert.equal(chordDistance(F, Fm), chordDistance(Fm, F))
+  assert.ok(chordDistance(F, Am) > chordDistance(referenceChord(5, 'maj7'), Am))
+  const notes = [{ pc: 9, duration: 1 }, { pc: 0, duration: 1 }]
+  assert.ok(contextualCredit(Fm, F, notes) < contextualCredit(F, Am, notes))
+})
+
+test('uses the surrounding cadence and actual melody for the same pair of chords', () => {
+  const F = referenceChord(5, 'maj'), Am = referenceChord(9, 'min')
+  const C = referenceChord(0, 'maj'), G = referenceChord(7, 'maj'), Dm = referenceChord(2, 'min')
+  const notes = [{ pc: 9, duration: 1 }]
+  const prepare = { before: C, after: G }
+  assert.ok(contextualCredit(F, Am, notes, prepare) < contextualCredit(F, Am, notes, { before: G, after: Dm }))
+  assert.ok(contextualCredit(F, Am, [{ pc: 5, duration: 1 }], prepare) < contextualCredit(F, Am, notes, prepare))
+  assert.equal(contextualCredit(referenceChord(2, 'min7'), Dm, notes), 1)
 })

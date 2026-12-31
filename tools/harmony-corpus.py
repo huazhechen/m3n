@@ -45,12 +45,12 @@ def examples(folder, expanded=False):
     meter = 6 if expanded and sum(sizes == 6) > sum(sizes == 4) else 4
     valid = set(downbeats[:-1][sizes == meter])
     key = labels(folder / "key_audio.txt")
-    chord = labels(folder / "chord_audio.txt")
+    chord = labels(folder / "chord_midi.txt")
     midi = pretty_midi.PrettyMIDI(str(folder / (folder.name + ".mid")))
     melody = next(t for t in midi.instruments if t.name.upper() == "MELODY")
     # Integrate the melody over each beat in the local relative major.
     times = beats[:, 0]
-    shift = alignment(folder, (times[:-1] + times[1:]) / 2) if expanded else 0
+    shift = alignment(folder, (times[:-1] + times[1:]) / 2)
     events = []
     chroma = np.zeros((len(times), 12))
     for note in melody.notes:
@@ -80,13 +80,13 @@ def examples(folder, expanded=False):
         for j in [i, i+half]:
             label = chord((times[j]+times[j+half])/2)
             name = label.split(":")[0]
-            root = (pitch(name)-base) % 12 if name != "N" else -1
+            root = (pitch(name)-base-shift) % 12 if name != "N" else -1
             frame = [np.roll(chroma[j:j+half], -base-shift, axis=1).flatten().round(4).tolist(),
                      root, label.partition(':')[2]]
             if expanded:
                 tones = [[round(a-j, 5), round(b-a, 5), (pc-base-shift) % 12]
                          for a, b, pc in events if a < j+half and b > j]
-                frame.append(dict(tones=tones, minor=mode.startswith("min"), shift=shift))
+                frame.append(dict(beat=int(j), tones=tones, minor=mode.startswith("min"), shift=shift))
             seq.append(frame)
     if seq:
         yield seq
@@ -98,7 +98,7 @@ def pop909(folder, expanded=False):
         split = ('review' if index == 710 else 'recheck' if index % 20 == 0 else
                  'validation' if index % 10 == 0 else 'development')
         segments = list(examples(song, expanded))
-        yield dict(source='POP909', song=song.name, split=split, segments=segments)
+        yield dict(source='POP909-piano', song=song.name, split=split, segments=segments)
 
 
 def hook_frames(a):

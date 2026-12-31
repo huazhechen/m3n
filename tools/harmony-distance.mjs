@@ -1,5 +1,6 @@
 // The reference projection depends only on the label, never on the decoded
 // path. Both sides use relative-major coordinates, including in minor.
+import { substitution } from './harmony-substitution.mjs'
 import { vocabulary } from '../packages/notation/src/harmony-vocabulary.ts'
 
 const pitches = c => c.intervals.map(i => (c.root + i) % 12)
@@ -47,4 +48,33 @@ export function harmonyCredit(referenceId, actualId, minor = false) {
   const common = pitches(a).filter(n => pitches(b).includes(n)).length
   const toneLoss = 1 - 2 * common / (a.intervals.length + b.intervals.length)
   return 1 - .25 * functionLoss - .25 * toneLoss - .15 * fifths(a, b) / 6
+}
+
+function changedThird(a, b) {
+  const left = a.intervals[1], right = b.intervals[1]
+  return a.root === b.root && ((left === 3 && right === 4) || (left === 4 && right === 3))
+}
+
+// Symmetric distance before considering a particular melody or direction.
+// A borrowed minor third cannot disappear in a six-triad projection.
+export function chordDistance(a, b, minor = false) {
+  if (changedThird(a, b)) return .6
+  const base = 1 - harmonyCredit(mapReference(a), mapReference(b), minor)
+  const [small, large] = a.intervals.length <= b.intervals.length ? [a, b] : [b, a]
+  const upper = large.intervals.length > 3 && pitches(small).every(pc => pitches(large).includes(pc))
+  return upper ? Math.min(base, .15) : base
+}
+
+// Preserve mapped precision separately. For a substitution, compare the
+// candidate in the real progression and in its own surrounding harmony.
+export function contextualCredit(reference, actual, notes, context = {}, proposed = context,
+  review = substitution(reference, actual, notes, context, proposed)) {
+  if (!reference || reference.none) return
+  const identity = 1 - chordDistance(reference, actual, context.minor)
+  if (identity === 1 || !review) return identity
+  const fit = Math.min(review.candidate.fit, review.inOriginal.fit)
+  const loss = Math.max(0, review.reference.fit - fit)
+  const value = (.5 * identity + .5 * fit - loss) * (1 - review.candidate.risk)
+  const closure = context.final && reference.root === (context.minor ? 9 : 0) && actual.root !== reference.root
+  return Math.max(0, Math.min(changedThird(reference, actual) ? .4 : 1, value)) * (closure || review.losesResolution ? .6 : 1)
 }

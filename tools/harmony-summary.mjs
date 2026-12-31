@@ -56,7 +56,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else {
     const sum = key => rows.reduce((n, row) => n + row[key], 0)
     if (new Set(rows.map(row => row.metric)).size > 1) throw Error('Mixed harmony metrics')
-    const mapped = rows[0]?.metric === 'harmony11' ? {
+    const mapped = rows[0]?.metric?.startsWith('harmony11') ? {
+      ...(rows[0].metric === 'harmony11-context' ? { staticCredit: ratio(sum('staticCredit'), sum('rated')) } : {}),
       mappedExact: ratio(sum('mappedExact'), sum('rated')),
       originalCredit: ratio(sum('originalCredit'), sum('originalRated')),
     } : {}

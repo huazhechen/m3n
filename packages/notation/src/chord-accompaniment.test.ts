@@ -292,3 +292,13 @@ describe('tonal vocabulary', () => {
       for (const n of bass) expect(attack(notes, n.start).size).toBeGreaterThanOrEqual(3)
     })
 })
+
+it('hears a predominant preparing V–I through repeated melody notes', () => {
+  const bars = [[0, 4, 7, 0], [9, 0, 9, 0], [7, 11, 2, 7], [0, 4, 7, 0]]
+    .map((notes, i) => ({
+      key: 'C', unit: 4, count: 4, tempo: 90, bassTones: [], start: 4 * i, end: 4 * i + 4,
+      tones: notes.map((pitchClass, j) => ({ pitchClass, start: 4 * i + j, duration: 1 })),
+    }))
+  expect(inferHarmony(bars, new Set(['functions'])).map(s => s.chord.id)).toEqual([1, 6, 5, 1])
+  expect(inferHarmony(bars).map(s => s.chord.id)).toEqual([1, 4, 5, 1])
+})

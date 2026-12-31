@@ -98,5 +98,5 @@ export function substitution(reference, candidate, notes, original = {}, propose
   const credit = Math.max(0, fit - loss - (bassChange ? .1 : 0))
     * (1 - b.risk) * (losesResolution ? .6 : 1) * (closure ? .6 : 1)
   const preferred = a.risk > 0 && b.risk > 0 ? 'review' : Math.abs(a.fit - b.fit) <= .04 ? 'either' : a.fit > b.fit ? 'reference' : 'candidate'
-  return { credit, preferred, reference: a, candidate: b, overlap, functionFit, losesResolution }
+  return { credit, preferred, reference: a, candidate: b, inOriginal, overlap, functionFit, losesResolution }
 }

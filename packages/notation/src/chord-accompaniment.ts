@@ -17,7 +17,7 @@ type HarmonyChord = {
 }
 type MelodyTone = { pitch?: number; pitchClass: number; start: number; duration: number }
 // Internal switches for controlled comparisons in the offline audit.
-type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm'
+type HarmonyRule = 'cycles' | 'cadences' | 'ornaments' | 'rhythm' | 'functions' | 'progressions'
 type HarmonyMeasure = {
   start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
   chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
@@ -43,6 +43,11 @@ function namedPitch(name: string) {
   return (natural[name[0]!.toLowerCase()]! + (name.includes('#') ? 1 : -1) * (name.length - 1) + 12) % 12
 }
 
+export function relativeMajorPitch(key: string) {
+  const { tonic, mode } = parseKey(key)
+  return (namedPitch(tonic) + (mode === 'm' ? 3 : 0)) % 12
+}
+
 function chordQuality(quality: string) {
   const lower = quality.toLowerCase()
   const intervals = lower.startsWith('dim') ? [0, 3, 6]
@@ -66,9 +71,8 @@ function explicitChord(raw: string, key: string): HarmonyChord | undefined {
   if (!match) return undefined
   const root = namedPitch(match[1]!)
   const intervals = chordQuality(match[2]!)
-  const parsed = parseKey(key)
-  const mode = parsed.mode
-  const base = (namedPitch(parsed.tonic) + (mode === 'm' ? 3 : 0)) % 12
+  const mode = parseKey(key).mode
+  const base = relativeMajorPitch(key)
   const table = mode && mode !== 'm' ? fallbackChords(key) : tonalChords(base, mode === 'm')
   const mapped = table.find(chord => chord.root === root && chord.intervals.join('.') === intervals.join('.'))
   return { root, intervals, bass: match[3] ? namedPitch(match[3]) : undefined,
@@ -281,7 +285,31 @@ function localScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   return (weight ? 4 * sum / weight : 0) + (bassWeight ? 1.8 * bass / bassWeight : 0)
 }
 
-type Path = { score: number; chord: HarmonyChord; node?: HarmonyNode; previous?: Path }
+// Relative to the major scale, even in the relative minor. Compress
+// sevenths/suspensions to their functional root; keep V/vi distinct.
+function functionDegree(chord: HarmonyChord) {
+  if (!chord.id) return 0
+  if (chord.id <= 6) return chord.id
+  if (chord.id <= 8) return 7 // applied dominant, not the diatonic leading-tone chord
+  return chord.id === 11 ? 1 : 5
+}
+
+// Three distinct harmonies distinguish an actual preparation and
+// resolution from an isolated pair. Rearticulating a chord is neutral.
+function phraseBonus(from: number, middle: number, to: number) {
+  if (!from || !middle || !to || middle === to) return 0
+  if ((from === 2 || from === 4) && middle === 5 && to === 1) return .65
+  if ((from === 2 || from === 4) && middle === 7 && to === 6) return .65
+  if (from === 4 && middle === 5 && (to === 3 || to === 6)) return .6
+  if (from === 5 && middle === 3 && to === 6) return .55
+  if (from === 6 && (middle === 2 || middle === 4) && to === 5) return .45
+  if (from === 6 && middle === 4 && to === 1) return .55
+  if (from === 4 && middle === 1 && to === 5) return .4
+  if (from === 1 && middle === 5 && to === 6) return .4
+  return 0
+}
+
+type Path = { from: number; score: number; chord: HarmonyChord; node?: HarmonyNode; previous?: Path }
 
 function sliceTones(tones: MelodyTone[], start: number, end: number) {
   const result: MelodyTone[] = []
@@ -355,8 +383,8 @@ function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<Harmon
   const result: HarmonyMeasure[] = []
   for (let i = 0; i < measures.length;) {
     const first = measures[i]!
-    const { tonic, mode } = parseKey(first.key)
-    const base = (namedPitch(tonic) + (mode === 'm' ? 3 : 0)) % 12
+    const { mode } = parseKey(first.key)
+    const base = relativeMajorPitch(first.key)
     const split = canSplit(first)
     const complete = (m: HarmonyMeasure) => !m.chord && m.count === first.count && m.unit === first.unit
       && m.key === first.key && m.section === first.section
@@ -389,7 +417,7 @@ function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<Harmon
     const closingTonic = (j: number, m: HarmonyMeasure) => j === end - 1
       && m.tones.every(t => t.pitchClass === (base + (m.harmonyMode === 'm' ? 9 : 0)) % 12)
     if (!split) {
-      const hints = disabled.has('cycles') ? [] : cycleEvidence(beats)
+      const hints = disabled.has('cycles') ? [] : cycleEvidence(beats, 1, !disabled.has('progressions'))
       for (let j = i; j < end; j++) {
         const m = measures[j]!
         const hint = hints[j - i]
@@ -403,7 +431,7 @@ function harmonicRhythm(measures: HarmonyMeasure[], disabled: ReadonlySet<Harmon
       continue
     }
     const sequence = disabled.has('cycles') ? [] : sequenceHints(beats)
-    const evidence = disabled.has('cycles') ? [] : cycleEvidence(beats, 2)
+    const evidence = disabled.has('cycles') ? [] : cycleEvidence(beats, 2, !disabled.has('progressions'))
     const splits = Array.from({ length: end - i }, (_, k) => splitEvidence(beats, 4 * k))
     for (let j = i; j < end; j++) {
       const m = measures[j]!
@@ -699,10 +727,9 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
   for (const [index, measure] of measures.entries()) {
     const reset = measure.key !== priorKey || measure.section !== priorSection || measure.chord?.none
     if (reset && paths.length) { finish(); paths = [] }
-    const key = parseKey(measure.key)
-    const mode = measure.harmonyMode ?? key.mode
+    const mode = measure.harmonyMode ?? parseKey(measure.key).mode
     const next: Path[] = []
-    const base = (namedPitch(key.tonic) + (key.mode === 'm' ? 3 : 0)) % 12
+    const base = relativeMajorPitch(measure.key)
     const options = measure.chord ? [measure.chord]
       : mode && mode !== 'm' ? fallbackChords(measure.key)
         : tonalOptions(measure, measures[index + 1], base, mode === 'm')
@@ -712,6 +739,7 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
       }
       options.push(...wholeOptions)
     }
+    const phraseWeight = disabled.has('functions') ? 0 : 1 - (measure.pentatonic ?? 0)
     for (const chord of options) {
       if (chord.incoming && !(chord.whole && measure.context?.second)) {
         const prior = measures[index - 1]
@@ -722,16 +750,25 @@ export function inferHarmony(measures: HarmonyMeasure[], disabled: ReadonlySet<H
       }
       const emission = contextScore(chord, measure)
       const node = chord.node ?? harmonyNode(chord.degree, chord.intervals, mode)
-      // Keep only the best predecessor per candidate. No later transition
-      // depends on anything earlier than this chord.
-      let best: Path | undefined
-      let bestScore = -Infinity
+      // Preserve the previous distinct function in the DP state. Two
+      // paths ending on V can have very different cadence potential.
+      const best = new Map<number, Path>()
+      const to = phraseWeight ? functionDegree(chord) : 0
+      if (!paths.length) next.push({ score: emission, chord, node, from: 0 })
+      let prior: HarmonyChord | undefined, transition = 0
       for (const previous of paths) {
         if (!allowedTransition(previous.chord, chord, !!measure.context?.second)) continue
-        const score = previous.score + stepScore(previous, chord, node, mode, measure)
-        if (score > bestScore) { bestScore = score; best = previous }
+        if (prior !== previous.chord) {
+          prior = previous.chord
+          transition = stepScore(previous, chord, node, mode, measure)
+        }
+        if (!Number.isFinite(transition)) continue
+        const middle = phraseWeight ? functionDegree(previous.chord) : 0
+        const from = to === middle ? previous.from : middle
+        const score = previous.score + transition + phraseBonus(previous.from, middle, to) * phraseWeight + emission
+        if (score > (best.get(from)?.score ?? -Infinity)) best.set(from, { score, chord, node, previous, from })
       }
-      if (best || !paths.length) next.push({ score: emission + (best ? bestScore : 0), chord, node, previous: best })
+      next.push(...best.values())
     }
     paths = next
     priorKey = measure.chord?.none ? undefined : measure.key
@@ -845,11 +882,11 @@ function accompanimentForChord(chord: HarmonyChord, measure: HarmonyMeasure) {
   return notes.sort((a, b) => a.start - b.start)
 }
 
-/** Infer a key-aware, phrase-contextual chord path and render a restrained low accompaniment. */
-export function compileChordAccompaniment(document: ScoreDocument, semantics?: ScoreSemantics): PerformanceNote[] {
+/** Use the same unfolded spans for playback and offline score audits. */
+export function harmonyParts(document: ScoreDocument, semantics?: ScoreSemantics) {
   const unfolded = unfoldScorePerformance(document, semantics)
   const unfoldedSemantics = semantics?.unfolded
-  const notes: PerformanceNote[] = []
+  const parts: HarmonyMeasure[][] = []
   let partStart = 0
   for (const part of unfolded.parts.values()) {
     const measures: HarmonyMeasure[] = []
@@ -914,10 +951,13 @@ export function compileChordAccompaniment(document: ScoreDocument, semantics?: S
       }
       cursor += duration
     }
-    for (const { chord, measure } of inferHarmony(measures)) {
-      notes.push(...accompanimentForChord(chord, measure))
-    }
+    parts.push(measures)
     partStart = cursor
   }
-  return notes
+  return parts
+}
+
+export function compileChordAccompaniment(document: ScoreDocument, semantics?: ScoreSemantics): PerformanceNote[] {
+  return harmonyParts(document, semantics).flatMap(part => inferHarmony(part))
+    .flatMap(({ chord, measure }) => accompanimentForChord(chord, measure))
 }
