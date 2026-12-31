@@ -33,9 +33,16 @@
   .palette-label b { margin-right: 5px; }
   .palette-heading h2 { font-size: 13px; }
 }
-.palette-heading span:nth-child(4), .palette-heading span:nth-child(7) { font-weight: 800; font-size: 18px; color: #172f30; }
-.palette-details { text-align: center; padding-bottom: 10px; font-size: 13px; }
-.palette-details button, .palette-answers button { margin-top: 10px; padding: 10px 20px; background: #116961; color: white; border-radius: 6px; min-height: 44px; }
+.palette-heading span:last-child { font-weight: 800; font-size: 18px; color: #172f30; }
+.palette-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px; margin-top: 24px; }
+.palette-pair { text-align: center; border-top: 1px solid #dfe5dd; padding-top: 16px; }
+.palette-pair h2, .palette-strip, .palette-caption { display: grid; grid-template-columns: 1fr 1fr; }
+.palette-pair h2 { font-size: 16px; margin: 0 0 6px; }
+.palette-strip .palette-sample { height: clamp(68px, 10vh, 105px); }
+.palette-caption { font-size: 13px; color: #526461; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.palette-alternating { display: grid; grid-template-columns: repeat(8, 1fr); margin-top: 6px; }
+.palette-alternating .palette-sample { height: 34px; }
+.palette-pair button, .palette-answers button { margin-top: 10px; padding: 10px 20px; background: #116961; color: white; border-radius: 6px; min-height: 44px; }
 .palette-quiz {
   position: fixed;
   inset: 0;
