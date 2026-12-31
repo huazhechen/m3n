@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 149,
+  "sourceCount": 151,
   "sections": [
     {
       "id": "basics",
@@ -1232,6 +1232,22 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "周杰伦演唱版，保留两段主歌的旋律差异，D.S. 返回副歌后跳至 Coda 演奏最后八小节"
+    },
+    {
+      "id": "wo_bu_nan_guo",
+      "file": "wo_bu_nan_guo_01.m3n",
+      "title": "我不难过",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "孙燕姿演唱版，三遍副歌共用旋律，桥段后按 D.S. 返回副歌，在 Fine 处结束"
+    },
+    {
+      "id": "cong_kai_shi_dao_xian_zai",
+      "file": "cong_kai_shi_dao_xian_zai_01.m3n",
+      "title": "从开始到现在",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "张信哲演唱版，弱起进入主歌，桥段后展开第三遍副歌，保留末遍旋律变化"
     }
   ],
   "edition": "第七十六版",

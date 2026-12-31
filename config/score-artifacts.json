@@ -1,7 +1,7 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "9a2092e73e5c294b897a7d386182943dc6804d3c4d91ae6e20f26b6a143aaee9",
+  "rendererSha256": "3b262bfe5075bc68c4b9211ba89a7f4647155a5e2acc45366f77c2829af5a237",
   "fontManifestSha256": "6cfc93aefc30bc746eebed7564231c9c504ac49e1a95eefa6bff49e1859b5728",
   "entries": {
     "src/examples/huan_le_song.m3n": {
@@ -457,17 +457,14 @@
     "src/scores/hong_chen_ke_zhan_01.m3n": {
       "sourceSha256": "9c7800d3117fa03efa17a89307b003d78c8ca592c66cd5759a7ff3b997e7efd0"
     },
-    "src/works/cong-kai-shi-dao-xian-zai.m3n": {
-      "sourceSha256": "9e9b986c5d7419e0295f3793f7193c806e13604350ffec988191fd22b74f6b92"
-    },
-    "src/works/my-love.m3n": {
-      "sourceSha256": "a51c485521a5ee7e3d33b166992097123dfb718face1585024ac3bfb2826f2ab"
-    },
-    "src/works/wo-bu-nan-guo.m3n": {
-      "sourceSha256": "eeec82255e743960e8815de6d5fd539e31cf79a021f95c7f66b54033fa25ffbf"
-    },
     "src/works/zhi-shi-tai-ai-ni.m3n": {
       "sourceSha256": "77b5c4b8842fa598e3c4e3319320a5bd2eb347543126517a44960b3687ba887e"
+    },
+    "src/scores/cong_kai_shi_dao_xian_zai_01.m3n": {
+      "sourceSha256": "9e9b986c5d7419e0295f3793f7193c806e13604350ffec988191fd22b74f6b92"
+    },
+    "src/scores/wo_bu_nan_guo_01.m3n": {
+      "sourceSha256": "eeec82255e743960e8815de6d5fd539e31cf79a021f95c7f66b54033fa25ffbf"
     }
   }
 }
