@@ -1,5 +1,5 @@
 {
-  "fingerprint": "e30afaab86a36c4f0d171d26f481f20edf66e2855e010e0e443a6963606bf2fa",
+  "fingerprint": "7d72e3ef2d05e57768993c8be87b5246c0744d807c39c195fe5b5feb294f7560",
   "files": {
     "src/examples/editor-starter.m3n": {"source":"e9761a4c346d5355e657f311c38473de31394f0fd6c0819027a0a38de25ddf49","key":"b60e4b9b350197ea90ca5884014d6af58691bd09ca37411b7d259328acdd4c14","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},
     "src/examples/huan_le_song.m3n": {"source":"63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f","key":"d0512083d04e0b325cb75bc362f77a305463a5f5b6a25557b0221b25f6a7c9c4","widths":{"movable":[540,540],"fixed":[540,540],"staff":[540,540]}},

@@ -84,9 +84,20 @@ describe('chord accompaniment', () => {
     expect(notes.filter(note => note.channel === 2).map(note => note.pitch % 12)).toEqual([0, 7, 0])
   })
 
-  it('allows the borrowed minor subdominant in a major key', () => {
-    const notes = accompaniment('{key=C}{4/4}\nN: 4 6f 1 4 |||')
-    expect(notes.some(note => note.start === 0 && note.channel === 2 && note.pitch % 12 === 5)).toBe(true)
+  it.each([
+    ['4 6b 1 4 | 1 3 5 1', [5, 8, 0]],
+    ['3 5# 7 3 | 6 1 3 6', [4, 8, 11]],
+    ['5 1 2 4 | 1 3 5 1', [7, 0, 2, 5]],
+  ] as const)('resolves borrowed, applied and suspended harmony for %s', (melody, chord) => {
+    const notes = accompaniment(`{key=C}{4/4}\nN: ${melody} |||`)
+    expect(new Set(notes.filter(n => n.start < 4).map(n => n.pitch % 12))).toEqual(new Set(chord))
+    expect(notes.find(n => n.channel === 2)!.pitch % 12).toBe(chord[0])
+  })
+
+  it('isolates context across a silent bar', () => {
+    const after = (start: string) => accompaniment(`{key=C}{4/4}\nN: ${start} | 0^^ | 3 2 1 3 | 2^ 1^ |||`)
+      .filter(n => n.start >= 8)
+    expect(after('4 6 1 6')).toEqual(after('6 1 3 5#'))
   })
 
   it('respects a slash bass, seventh and minor tonic', () => {

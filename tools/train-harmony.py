@@ -1,4 +1,4 @@
-"""Fit the optional 4/4 melody context prior from an unpacked POP909 directory."""
+"""Train the two 4/4 temporal models. See docs/PLAYBACK_AUDIO.md."""
 import argparse
 import bisect
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pretty_midi
 
-SCALE = [0, 2, 4, 5, 7, 9, 11]
+WIDTH = 48
 
 
 def pitch(name):
@@ -38,66 +38,149 @@ def examples(folder):
         for i in range(a, min(len(times)-1, bisect.bisect_left(times, note.end))):
             start, end = times[i:i+2]
             chroma[i, note.pitch % 12] += (min(note.end, end)-max(note.start, start))/(end-start)
-    for i in sorted(valid | {v+2 for v in valid}):
-        t = (times[i] + times[i+2]) / 2
-        tonic, mode = key(t).split(":")
-        base = pitch(tonic) + (3 if mode.startswith("min") else 0)
-        name = chord(t).split(":")[0]
-        if name == "N" or (pitch(name)-base) % 12 not in SCALE:
+
+    last = None
+    seq = []
+    for i in sorted(valid):
+        tonic, mode = key(times[i+2]).split(":")
+        base = (pitch(tonic) + (3 if mode.startswith("min") else 0)) % 12
+        silent = chroma[i:i+4].sum() < .15
+        if last != (i, base) or silent:
+            if seq:
+                yield seq
+            seq = []
+        last = (i+4, base)
+        if silent:
             continue
-        window = np.zeros((18, 12))
-        for j in range(18):
-            k = i+j-8
-            if 0 <= k < len(times) and key(times[k]) == key(t):
-                window[j] = np.roll(chroma[k], -base)
-        if window[8:10].sum() < .25:
-            continue
-        x = window.reshape(9, 2, 12).mean(axis=1).flatten()
-        yield np.r_[x, window[8], float(i not in valid)], SCALE.index((pitch(name)-base) % 12)
+        for j in [i, i+2]:
+            label = chord((times[j]+times[j+2])/2)
+            name = label.split(":")[0]
+            root = (pitch(name)-base) % 12 if name != "N" else -1
+            seq.append((np.roll(chroma[j:j+2], -base, axis=1), root, label))
+    if seq:
+        yield seq
 
 
-def train(data):
-    rng = np.random.default_rng(177)
-    def arrays(rows):
-        x, y = zip(*rows)
-        return np.asarray(x, np.float32), np.asarray(y)
-    x, y = arrays(data[0])
-    val, target = arrays(data[1])
-    print("Train / validation frames:", len(y), len(target))
-    def layer(a, b):
-        return [rng.normal(0, (2/a)**.5, (a, b)).astype('f'), np.zeros(b, 'f')]
-    params = layer(121, 64) + layer(64, 32) + layer(32, 7)
-    w, b, v, c, u, d = params
-    mean, var = [[np.zeros_like(p) for p in params] for _ in range(2)]
-    def forward(batch):
-        h = np.maximum(0, batch @ w + b)
-        z = np.maximum(0, h @ v + c)
-        return h, z, z @ u + d
+def dataset(sequences):
+    inputs, labels, segments = [], [], []
+    for segment, seq in enumerate(sequences):
+        for i, (chroma, root, chord) in enumerate(seq):
+            inputs.append([*chroma.flatten(), i % 2])
+            labels.append([
+                root,
+                int(seq[i-1][1] != root) if i else -1,
+                int(chord.split(":")[-1].startswith("min")),
+                int("7" in chord or "9" in chord or "11" in chord),
+                int("sus" in chord),
+            ])
+            segments.append(segment)
+    return np.array(inputs, 'f'), np.array(labels), np.array(segments)
+
+
+def forward(x, segments, params, steps, rng=None):
+    cache = []
+    for i, step in enumerate(steps):
+        weights, bias = params[2*i:2*i+2]
+        # Never convolve across a section, key change or shuffled block.
+        valid = (segments[:-step] == segments[step:])[:, None]
+        window = np.zeros((len(x), 3, x.shape[1]), 'f')
+        window[step:, 0] = x[:-step] * valid
+        window[:, 1] = x
+        window[:-step, 2] = x[step:] * valid
+        window = window.reshape(len(x), -1)
+        z = window @ weights + bias
+        if i:
+            z += x
+        mask = z > 0
+        if rng:
+            mask &= rng.random(z.shape, dtype='f') > .12
+        x = z * mask
+        if rng:
+            x /= .88
+        cache.append((window, valid, mask))
+    return x @ params[-2] + params[-1], x, cache
+
+
+def gradients(x, y, segments, params, steps, rng):
+    # Simulate different score quantization grids while preserving beat parity.
+    grid = rng.choice([2, 4, 8, 16, 1000], size=(len(x)//64, 1)).repeat(64, axis=0)
+    x[:] = np.round(x*grid) / grid
+    logits, hidden, cache = forward(x, segments, params, steps, rng)
+    grad = np.zeros_like(logits)
+    # Auxiliary objectives share the temporal features with the root classifier.
+    heads = [(0, 12, 1), (12, 14, .45), (14, 16, .35), (16, 18, .25), (18, 20, .25)]
+    for j, (start, end, scale) in enumerate(heads):
+        values = logits[:, start:end]
+        probs = np.exp(values - values.max(1, keepdims=True))
+        probs /= probs.sum(1, keepdims=True)
+        probs[np.arange(len(y)), y[:, j]] -= 1
+        probs[y[:, j] < 0] = 0
+        grad[:, start:end] = probs * scale / len(y)
+    grads = [None] * len(params)
+    grads[-2:] = [hidden.T @ grad, grad.sum(0)]
+    grad = grad @ params[-2].T
+    for i in reversed(range(len(steps))):
+        window, valid, mask = cache[i]
+        grad *= mask
+        grad /= .88
+        grads[2*i:2*i+2] = [window.T @ grad, grad.sum(0)]
+        if i:
+            step = steps[i]
+            parts = (grad @ params[2*i].T).reshape(len(x), 3, -1)
+            grad += parts[:, 1]
+            grad[:-step] += parts[step:, 0] * valid
+            grad[step:] += parts[:-step, 2] * valid
+    return grads
+
+
+def pack(steps, params):
+    layers = []
+    for weights, bias in zip(params[::2], params[1::2]):
+        matrix = np.rint(weights.T * 1000).astype(int)
+        peaks = np.maximum(abs(matrix).max(1), 1)
+        quantized = np.rint(matrix * 127 / peaks[:, None]).astype(int)
+        rows = np.column_stack((np.rint(bias*1000).astype(int), peaks, quantized))
+        layers.append(rows.tolist())
+    return dict(steps=steps, layers=layers)
+
+
+def train(data, validation, steps, use_average):
+    rng = np.random.default_rng(2026)
+    x, y, segments = data
+    val, labels, ids = validation
+    params = []
+    for i in range(len(steps) + 1):
+        a = WIDTH if i == len(steps) else 3 * (WIDTH if i else 25)
+        b = 20 if i == len(steps) else WIDTH
+        params.extend([rng.normal(0, (2/a)**.5, (a, b)).astype('f'), np.zeros(b, 'f')])
+    mean, variance = [[np.zeros_like(p) for p in params] for _ in range(2)]
+    average = [p.copy() for p in params]
     best = 0
-    for epoch in range(20):
-        order = rng.permutation(len(y))
-        for i in range(0, len(order), 256):
-            idx = order[i:i+256]
-            batch = x[idx].copy()
-            batch *= rng.random(batch.shape) > .04
-            h, z, logits = forward(batch)
-            probs = np.exp(logits-logits.max(1, keepdims=True))
-            g = probs / probs.sum(1, keepdims=True)
-            g[np.arange(len(idx)), y[idx]] -= 1
-            g /= len(idx)
-            gz = (g @ u.T)*(z > 0)
-            gh = (gz @ v.T)*(h > 0)
-            grads = [batch.T @ gh, gh.sum(0), h.T @ gz, gz.sum(0), z.T @ g, g.sum(0)]
-            for p, grad, m, s in zip(params, grads, mean, var):
-                m[:] = .9*m + .1*grad
-                s[:] = .999*s + .001*grad**2
-                p -= .002*m/(np.sqrt(s)+1e-7)
-        accuracy = np.mean(forward(val)[2].argmax(1) == target)
-        print(epoch+1, accuracy, flush=True)
+    epochs = 48 if use_average else 42
+    for epoch in range(epochs):
+        order = np.roll(np.arange(len(x)), rng.integers(64))[:len(x)//64*64].reshape(-1, 64)
+        rng.shuffle(order)
+        lr = .001 if epoch < (38 if use_average else 31) else .0003
+        for j in range(0, len(order), 8):
+            idx = order[j:j+8].flatten()
+            block = segments[idx] + np.repeat(np.arange(len(idx)//64)*len(segments), 64)
+            grads = gradients(x[idx], y[idx], block, params, steps, rng)
+            for p, g, m, v in zip(params, grads, mean, variance):
+                m[:] = .9*m + .1*g
+                v[:] = .999*v + .001*g**2
+                p -= lr*m / (np.sqrt(v) + 1e-7)
+            if use_average:
+                for a, p in zip(average, params):
+                    a += .008*(p-a)
+        evaluated = average if use_average else params
+        scores = forward(val, ids, evaluated, steps)[0]
+        keep = labels[:, 0] >= 0
+        accuracy = np.mean(scores[keep, :12].argmax(1) == labels[keep, 0])
         if accuracy > best:
             best = accuracy
-            weights = [np.rint(p.T*1000).astype(int).tolist() for p in params]
-    return weights
+            model = pack(steps, evaluated)
+    print(steps, best, flush=True)
+    return model
 
 
 if __name__ == "__main__":
@@ -105,11 +188,17 @@ if __name__ == "__main__":
     parser.add_argument("dataset", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    data = [[], []]
+    training, validation = [], []
     for folder in sorted(args.dataset.glob("[0-9][0-9][0-9]")):
-        if folder.name == "710":  # Also present in the external listening comparison.
+        index = int(folder.name)
+        if index == 710 or index % 20 == 0:
             continue
-        data[int(folder.name) % 10 == 0].extend(examples(folder))
-    weights = train(data)
-    args.output.write_text("// Generated by tools/train-harmony.py from POP909. Values scaled by 1000.\n"
-                           + "export const layers = " + json.dumps(weights, separators=(',', ':')).replace('],[', '],\n[') + " as [number[][],number[],number[][],number[],number[][],number[]]\n")
+        (validation if index % 10 == 0 else training).extend(examples(folder))
+    data, val = dataset(training), dataset(validation)
+    print("Training / validation frames", len(data[0]), len(val[0]), flush=True)
+    models = [train(data, val, [1, 1, 2, 4, 1, 8, 1], True),
+              train(data, val, [1, 1, 2, 4, 8, 1], False)]
+    args.output.write_text(
+        "// Generated by tools/train-harmony.py using POP909. See docs/PLAYBACK_AUDIO.md.\n"
+        "export const models: { steps: number[]; layers: number[][][] }[] = "
+        + json.dumps(models, separators=(',', ':')).replace('],[', '],\n[') + '\n')

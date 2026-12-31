@@ -1,4 +1,4 @@
-import { rootLogits } from './harmony-context.js'
+import { harmonyContext } from './harmony-context.js'
 import { m3nChord } from './m3n-harmony.js'
 import { parseKey, keyModeIntervals } from './notation/m3n-primitives.js'
 import { resolveScorePitches } from './notation/score-rules.js'
@@ -14,7 +14,9 @@ type HarmonyMeasure = {
   start: number; end: number; key: string; tones: MelodyTone[]; bassTones: MelodyTone[]
   chord?: HarmonyChord; unit: number; count: number; tempo: number; source?: string; section?: string
   harmonyMode?: string
-  context?: { base: number; logits: number[]; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number> }
+  context?: ReturnType<typeof harmonyContext>[number] & {
+    base: number; second: boolean; parent: HarmonyMeasure; arpeggio?: Set<number>
+  }
 }
 
 const natural: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
@@ -228,6 +230,7 @@ function harmonicRhythm(measures: HarmonyMeasure[]) {
         }
       }
     }
+    const frames = harmonyContext(beats)
     for (let j = i; j < end; j++) {
       const m = measures[j]!
       const full = arpeggioPitches(m.tones)
@@ -237,9 +240,9 @@ function harmonicRhythm(measures: HarmonyMeasure[]) {
         const start = m.start + offset, stop = start + 2
         const tones = halves[offset / 2]!
         const arpeggio = splitArpeggios.every(Boolean) ? splitArpeggios[offset / 2] : full
-        const logits = rootLogits(beats, (j - i) * 4 + offset)
+        const frame = frames[(j - i) * 2 + offset / 2]!
         result.push({ ...m, start, end: stop, tones, bassTones: sliceTones(m.bassTones, start, stop),
-          context: { base, logits, arpeggio, second: offset === 2, parent: m } })
+          context: { base, ...frame, arpeggio, second: offset === 2, parent: m } })
       }
     }
     i = end
@@ -251,9 +254,23 @@ function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
   const local = localScore(chord, measure)
   const context = measure.context
   if (!context) return local
-  const degree = keyModeIntervals('').indexOf((chord.root - context.base + 12) % 12)
-  const prior = measure.tones.length ? context.logits[degree] ?? -3 : 0
+  const root = (chord.root - context.base + 12) % 12
+  const degree = keyModeIntervals('').indexOf(root)
+  let prior = context.logits[root]!
   const { intervals } = chord
+  // Ab in C can be the third of borrowed iv or the leading tone of vi.
+  // F and Ab together favor iv; E and G# favor the applied dominant.
+  const contains = (pc: number) => context.parent.tones.some(t => t.pitchClass === (context.base + pc) % 12)
+  if (contains(8)) {
+    const applied = degree === 2 && intervals[1] === 4
+    const borrowed = degree === 3 && intervals[1] === 3
+    if (applied || borrowed) prior += contains(borrowed ? 5 : 4) ? 2.9 : 1.8
+  }
+  if (measure.harmonyMode === 'm') {
+    if (degree === 5) prior += .35
+    prior *= .72
+    if (degree === 2 && intervals[1] === 4) prior += .85
+  }
   const seventh = intervals.length > 3
   const minor = intervals[1] === 3
   const diatonicMinor = [1, 2, 5, 6].includes(degree)
@@ -266,25 +283,42 @@ function contextScore(chord: HarmonyChord, measure: HarmonyMeasure) {
     && intervals.every(n => pitches.has((chord.root + n) % 12))
   // In minor, a natural v also spells the upper voices of IIImaj7.
   const ambiguous = measure.harmonyMode === 'm' && chord.degree === 5 && minor
-  // In POP909 the diatonic ii and iii are more often minor sevenths
-  // than plain triads. Elsewhere require evidence for the extra tone.
-  const seventhCost = minor && (degree === 1 || degree === 2 || degree === 6) ? -.05 : .24
-  const chromaticCost = evidence ? -.6 : 1.2
+  // Allow ii7 and the half-diminished leading chord with weaker seventh evidence.
+  const commonSeventh = minor && (degree === 1 || degree === 6)
+  const seventhCost = (commonSeventh ? -.15 : .04) - .13 * context.seventh
+  const chromaticCost = evidence ? -1.4 : .95
   const cost = (seventh ? seventhCost : 0) + (chromatic ? chromaticCost : 0)
-  return prior + (measure.bassTones.length ? 1 : .36) * local - cost + (spelled && !ambiguous ? 4 : 0)
+  const upperTriad = measure.harmonyMode === 'm' && chord.degree === 3 && seventh
+    && pitches?.size === 3 && intervals.slice(1).every(n => pitches.has((chord.root + n) % 12))
+  const suspension = intervals[1] === 5
+  const suspensionScore = suspension ? .4 * (context.suspended + 2) + (seventh && contains(5) ? .25 : 0) : 0
+  const color = (minor ? .10 : -.10) * context.minor + suspensionScore
+  const support = (spelled && !ambiguous) || upperTriad ? 6 : 0
+  return prior + color + (measure.bassTones.length ? 1 : .25) * local - cost + support
 }
 
 function stepScore(previous: Path, chord: HarmonyChord, node: HarmonyNode | undefined, mode: string, measure: HarmonyMeasure) {
   const weight = harmonyTransitionWeight(previous.node, node, mode)
   if (!measure.context) return weight
   const same = previous.chord.root === chord.root
+  const fifth = (chord.root - previous.chord.root + 12) % 12 === 5
+  const base = measure.context.base
+  const from = (previous.chord.root - base + 12) % 12
+  const to = (chord.root - base + 12) % 12
+  const circle = fifth || (from === 5 && to === 11)
+  // In minor, VI can move directly to iv rather than continuing via ii°.
+  const predominant = from === 5 && to === 2
+  const minorResolution = circle ? 2.4 : predominant ? 1.7 : 0
+  const resolution = mode === 'm' ? minorResolution : circle ? .1 : 0
   if (measure.context.second) {
     if (same) return previous.chord.intervals.every((n, i) => chord.intervals[i] === n)
       && previous.chord.intervals.length === chord.intervals.length ? 0 : -Infinity
     if (!measure.tones.length || !measure.context.parent.tones.some(t => t.start < measure.start)) return -Infinity
-    return .5 * weight - 1.3
+    // Do not invent a second harmony just to prepare a resolution across the barline.
+    const splitCost = mode === 'm' ? 1.65 : .35
+    return .35 * weight + .55 * measure.context.change - splitCost + resolution * .1
   }
-  return weight
+  return .52 * weight + (same ? 0 : .18 * measure.context.change) + resolution
 }
 
 function infer(measures: HarmonyMeasure[]) {
@@ -318,7 +352,13 @@ function infer(measures: HarmonyMeasure[]) {
     const mode = measure.harmonyMode ?? parseKey(measure.key).mode
     const options = measure.chord ? [measure.chord] : candidates(measure.key, mode)
     const next: Path[] = []
+    if (measure.context && mode === 'm') {
+      options.push({ root: (measure.context.base + 4) % 12, intervals: [0, 4, 7], degree: 5 })
+    }
     if (measure.context && !mode && !measure.chord) {
+      const dominant = (measure.context.base + 7) % 12
+      options.push({ root: dominant, intervals: [0, 5, 7], node: 'V' },
+        { root: dominant, intervals: [0, 5, 7, 10], node: 'V7' })
       // Applied dominants of vi and ii, and borrowed minor v.
       for (const [offset, third, node] of [[4, 4, 'III'], [9, 4, 'VI'], [7, 3, 'v']] as const) {
         const root = (measure.context.base + offset) % 12
