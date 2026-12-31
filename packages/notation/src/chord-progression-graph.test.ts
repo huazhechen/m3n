@@ -16,6 +16,8 @@ describe('functional harmony graph', () => {
     expect(harmonyNode(5, [0, 4, 7], '')).toBe('V')
     expect(harmonyNode(5, [0, 4, 7, 10], '')).toBe('V7')
     expect(harmonyNode(7, [0, 3, 6], '')).toBe('vii°')
+    expect(harmonyNode(5, [0, 3, 7, 10], 'm')).toBe('v')
+    expect(harmonyNode(5, [0, 4, 7, 10], 'm')).toBe('V7')
     expect(harmonyNode(6, [0, 4, 7], 'm')).toBe('VI')
   })
 })

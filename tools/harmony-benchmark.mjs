@@ -2,6 +2,7 @@
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { inferHarmony } from '../packages/notation/src/chord-accompaniment.ts'
+import { harmonyCredit, mapReference, vocabularyId } from './harmony-distance.mjs'
 import { substitution } from './harmony-substitution.mjs'
 import { referenceChord, review } from './harmony-review.mjs'
 
@@ -13,7 +14,7 @@ for (const rule of disabled) {
 function counters() {
   return { songs: 0, scored: 0, frames: 0, root: 0, exact: 0, simpler: 0, substitute: 0,
     sameOther: 0, unknown: 0, chosenRisk: 0, referenceRisk: 0, bothRisk: 0, commonTones: 0, nonChord: 0,
-    credit: 0, rated: 0, unsupported: 0, empty: 0, sixBeat: 0, shifted: 0, eligibleChanges: 0, actualChanges: 0, matchedChanges: 0, sustained: 0, clashes: 0, changes: 0, sevenths: 0 }
+    credit: 0, rated: 0, mappedExact: 0, originalCredit: 0, originalRated: 0, unsupported: 0, empty: 0, sixBeat: 0, shifted: 0, eligibleChanges: 0, actualChanges: 0, matchedChanges: 0, sustained: 0, clashes: 0, changes: 0, sevenths: 0 }
 }
 function audit(seq, counts) {
   if (seq.length % 2) throw Error('Expected complete bars')
@@ -92,7 +93,14 @@ function audit(seq, counts) {
     else if (!melody.length) counts.empty++
     const score = substitution(references[i], chord, melody, original[i], proposed[i])
     if (score) {
-      counts.credit += score.credit
+      counts.originalCredit += score.credit
+      counts.originalRated++
+    }
+    const mapped = mapReference(references[i])
+    if (mapped) {
+      const actual = vocabularyId(chord)
+      counts.mappedExact += Number(mapped === actual)
+      counts.credit += harmonyCredit(mapped, actual, detail?.minor)
       counts.rated++
     }
     const notes = beats.flatMap((duration, slot) => duration >= .75 ? [slot % 12] : [])
@@ -115,12 +123,12 @@ for (const path of process.argv.slice(2)) {
     const stats = counters()
     stats.songs++
     for (const seq of segments) audit(seq, stats)
-    stats.scored = Number(stats.frames > 0)
+    stats.scored = Number(stats.rated > 0)
     const group = source + '/' + split
     if (!totals.has(group)) totals.set(group, counters())
     const sum = totals.get(group)
     for (const k of Object.keys(stats)) sum[k] += stats[k]
-    console.log(JSON.stringify({ source, song, split, ...stats }))
+    console.log(JSON.stringify({ source, song, split, metric: 'harmony11', ...stats }))
   }
 }
 if (!seen.size) throw Error('Usage: node --import tsx tools/harmony-benchmark.mjs corpus.jsonl [...]')

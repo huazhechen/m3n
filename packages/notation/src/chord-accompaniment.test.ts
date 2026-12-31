@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { compileChordAccompaniment } from './chord-accompaniment.js'
+import { tonalChords } from './harmony-vocabulary.js'
+import { compileChordAccompaniment, inferHarmony, tonalOptions } from './chord-accompaniment.js'
 import { parseM3NDocument } from './m3n-direct.js'
 
 const accompaniment = (source: string) => compileChordAccompaniment(parseM3NDocument(source))
+
+function attack(notes: ReturnType<typeof accompaniment>, start: number) {
+  return new Set(notes.filter(n => n.start === start).map(n => n.pitch % 12))
+}
 
 describe('chord accompaniment', () => {
   it('produces a restrained low pulse and chordal response for a synthetic melody', () => {
@@ -32,7 +37,7 @@ describe('chord accompaniment', () => {
   it('keeps thirds on the downbeat and follows clear major and minor triads', () => {
     const notes = accompaniment('{key=C}{4/4}\nN: 1 3 5 3 | 6 1 3 6 | 4 6 1 4 | 5 7 2 5 |||')
     expect([0, 4, 8, 12].map(start => notes.filter(n => n.start === start).map(n => n.pitch % 12)))
-      .toEqual([[0, 4], [9, 0], [5, 9], [7, 11]])
+      .toEqual([[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2]])
     expect(notes.some(n => n.start === .5)).toBe(true)
     expect(notes.find(n => n.channel === 2)!.end).toBeGreaterThan(3)
   })
@@ -74,9 +79,9 @@ describe('chord accompaniment', () => {
       .toEqual([0, 1, 2, 3])
   })
 
-  it('recognizes a common minor i–VI–III–VII progression', () => {
+  it('recognizes a natural minor i–VI–v–VII progression', () => {
     const notes = accompaniment('{key=Am}{4/4}\nN: 6 1 3 6 | 4 6 1 4 | 3 5 7 3 | 5 7 2 5 |||')
-    expect(notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)).toEqual([9, 5, 0, 7])
+    expect(notes.filter(note => note.channel === 2).slice(0, 4).map(note => note.pitch % 12)).toEqual([9, 5, 4, 7])
   })
 
   it('detects relative-minor harmony from raised-leading-tone evidence in a major key signature', () => {
@@ -85,13 +90,21 @@ describe('chord accompaniment', () => {
   })
 
   it.each([
-    ['4 6b 1 4 | 1 3 5 1', [5, 8, 0]],
     ['3 5# 7 3 | 6 1 3 6', [4, 8, 11]],
-    ['5 1 2 4 | 1 3 5 1', [7, 0, 2, 5]],
-  ] as const)('resolves borrowed, applied and suspended harmony for %s', (melody, chord) => {
+    ['3 5# 7 2 | 6 1 3 6', [4, 8, 11, 2]],
+    ['5 7 2 4 | 1 3 5 1', [7, 11, 2, 5]],
+  ] as const)('sounds the complete dominant at its onset for %s', (melody, chord) => {
     const notes = accompaniment(`{key=C}{4/4}\nN: ${melody} |||`)
-    expect(new Set(notes.filter(n => n.start < 4).map(n => n.pitch % 12))).toEqual(new Set(chord))
+    expect(attack(notes, 0)).toEqual(new Set(chord))
     expect(notes.find(n => n.channel === 2)!.pitch % 12).toBe(chord[0])
+  })
+
+  it('restricts automatic mixture but leaves a written minor subdominant intact', () => {
+    const source = '{key=C}{4/4}\nN: 4 6b 1 4 | 1 3 5 1 |||'
+    const auto = accompaniment(source)
+    expect(auto.some(n => n.pitch % 12 === 8)).toBe(false)
+    expect(attack(auto, 0).size).toBeGreaterThanOrEqual(3)
+    expect(attack(accompaniment(source + '\nC: Fm | C |||'), 0)).toEqual(new Set([5, 8, 0]))
   })
 
   it('keeps a descending minor leading tone over the tonic without losing the later dominant', () => {
@@ -127,11 +140,19 @@ describe('chord accompaniment', () => {
     expect(notes.every(n => [0, 4, 7].includes(n.pitch % 12))).toBe(true)
   })
 
-  it('waits for a 4–3 suspension to resolve before sounding the dominant third', () => {
+  it.each([
+    ['5 1 7 2', [7, 0, 2], [7, 11, 2]],
+    ['1 4 3 5', [0, 5, 7], [0, 4, 7]],
+  ] as const)('reattacks the full chord when a suspension resolves on the same bass for %s', (bar, sus, triad) => {
+    const notes = accompaniment(`{key=C}{4/4}\n${bar} | 1^^ |||`)
+    expect(attack(notes, 0)).toEqual(new Set(sus))
+    expect(attack(notes, 2)).toEqual(new Set(triad))
+    expect(notes.filter(n => n.start < 2).every(n => n.end <= 2)).toBe(true)
+  })
+
+  it('never defers the third of an ordinary dominant to the melody resolution', () => {
     const notes = accompaniment('{key=C}{4/4}\n5 2 1 7 | 1^^ |||')
-    expect(notes.some(n => n.start === 0 && n.channel === 2 && n.pitch % 12 === 7)).toBe(true)
-    expect(notes.some(n => n.start < 3 && n.end > 2 && n.pitch % 12 === 11)).toBe(false)
-    expect(notes.some(n => n.start === 3 && n.pitch % 12 === 11)).toBe(true)
+    expect(attack(notes, 0)).toEqual(new Set([7, 11, 2]))
   })
 
   it('follows a single broken-triad exception and returns to the pedal', () => {
@@ -157,7 +178,7 @@ describe('chord accompaniment', () => {
     const notes = accompaniment('{key=Am}{4/4}\nN: 6 1 3 6 | 6 1 3 6 |||\nC: E7/G# | i |')
     expect(notes.filter(n => n.channel === 2).map(n => n.pitch % 12)).toEqual([8, 9])
     expect(new Set(notes.filter(n => n.start < 4).map(n => n.pitch % 12))).toEqual(new Set([4, 8, 11, 2]))
-    expect(notes.filter(n => n.start === 4).map(n => n.pitch % 12)).toEqual([9, 0])
+    expect(notes.filter(n => n.start === 4).map(n => n.pitch % 12)).toEqual([9, 0, 4])
   })
 
   it('places a compound-meter change on the fourth eighth without doubling bass attacks', () => {
@@ -170,7 +191,7 @@ describe('chord accompaniment', () => {
   it('skips pickup and silent bars and groups compound time in threes', () => {
     const notes = accompaniment('{6/8}\nN: (5) | 1 3 5 | {rest=2} | 1 3 5 |||')
     expect(notes.filter(n => n.channel === 2).map(n => n.start)).toEqual([.5, 2, 9.5, 11])
-    expect([...new Set(notes.filter(n => n.channel === 3 && n.start < 9).map(n => n.start))]).toEqual([.75, 2.25])
+    expect([...new Set(notes.filter(n => n.channel === 3 && n.start < 9).map(n => n.start))]).toEqual([.5, .75, 2, 2.25])
     expect(notes.every(n => n.start >= 9.5 || n.end <= 3.5)).toBe(true)
   })
 
@@ -180,7 +201,7 @@ describe('chord accompaniment', () => {
       expect(notes.filter(n => n.channel === 2).map(n => [n.start, (n.pitch - tonic) % 12]))
         .toEqual([[0, 2], [2, 7], [4, 0]])
       expect(notes.filter(n => n.start < 2).every(n => n.end <= 2)).toBe(true)
-      expect(notes.filter(n => n.channel === 3 && n.start < 4).map(n => n.start)).toEqual([0, 1, 2, 3])
+      expect(notes.filter(n => n.channel === 3 && n.start < 4).map(n => n.start)).toEqual([0, 0, 1, 2, 2, 3])
     })
 
   it('keeps one bass attack across an empty half and skips a silent measure', () => {
@@ -198,4 +219,76 @@ describe('chord accompaniment', () => {
   it('returns no accompaniment for an empty score', () => {
     expect(accompaniment('{key=C}{4/4}\nN: |||')).toEqual([])
   })
+})
+
+describe('tonal vocabulary', () => {
+  it('transposes the same eleven sonorities with distinct major and minor degrees', () => {
+    for (let base = 0; base < 12; base++) {
+      const major = tonalChords(base, false), minor = tonalChords(base, true)
+      expect(major.map(c => c.degree)).toEqual([1, 2, 3, 4, 5, 6, 3, 3, 5, 5, 1])
+      expect(minor.map(c => c.degree)).toEqual([3, 4, 5, 6, 7, 1, 5, 5, 7, 7, 3])
+      for (const table of [major, minor]) {
+        expect(table.map(c => [(c.root - base + 12) % 12, c.intervals.join()])).toEqual([
+          [0, '0,4,7'], [2, '0,3,7'], [4, '0,3,7'], [5, '0,4,7'], [7, '0,4,7'], [9, '0,3,7'],
+          [4, '0,4,7'], [4, '0,4,7,10'], [7, '0,4,7,10'], [7, '0,5,7'], [0, '0,5,7'],
+        ])
+      }
+    }
+  })
+
+  it('requires independent evidence for each special chord before path scoring', () => {
+    const options = (pcs: number[], minor = false) => tonalOptions({
+      key: minor ? 'Am' : 'C', unit: 4, count: 4, tempo: 80, bassTones: [], start: 0, end: 4,
+      tones: pcs.map((pitchClass, i) => ({ pitchClass, start: i * 4 / pcs.length, duration: 4 / pcs.length })),
+    }, undefined, 0, minor).map(c => c.id)
+    expect(options([5])).toEqual([1, 2, 3, 4, 5, 6])
+    expect(options([2, 2, 2, 2], true)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(options([9, 8, 7, 4], true)).not.toContain(7)
+    expect(options([4, 8, 11, 4], true)).toContain(7)
+    expect(options([4, 8, 11, 4], true)).not.toContain(8)
+    expect(options([4, 8, 11, 2], true)).toContain(8)
+    expect(options([7, 11, 2, 5], true)).not.toContain(9)
+    expect(options([7, 11, 2, 5])).toContain(9)
+    expect(options([0, 5, 7, 0])).toContain(11)
+    expect(options([7, 0, 2, 7])).toContain(10)
+  })
+
+  it('retains written extensions and slash bass outside the automatic vocabulary', () => {
+    const notes = accompaniment('{key=C}{4/4}\nN: 1 1 1 1 |||\nC: Dbmaj9/G |||')
+    expect(attack(notes, 0)).toEqual(new Set([7, 1, 5, 8, 0, 3]))
+    expect(notes.find(n => n.channel === 2)!.pitch % 12).toBe(7)
+  })
+
+  const decode = (key: string, bars: number[][], boundary = false) => inferHarmony(bars.map((pcs, i) => ({
+    key, section: boundary ? String(i) : '', unit: 4, count: 4, tempo: 90, bassTones: [],
+    start: i * 4, end: i * 4 + 4,
+    tones: pcs.map((pitchClass, n) => ({ pitchClass, start: i * 4 + n * 4 / pcs.length, duration: 4 / pcs.length })),
+  }))).map(s => s.chord.id)
+
+  it('requires actual tonicization in major and allows a minor cadence without the raised note', () => {
+    const bars = [[4, 11, 4, 11], [9, 0, 4, 9]]
+    expect(decode('C', bars)).toEqual([3, 6])
+    expect(decode('Am', bars)).toEqual([7, 6])
+    expect(decode('Am', bars, true)).toEqual([3, 6])
+    expect(decode('Am', [[9, 8, 7, 7, 4, 4, 9, 9], bars[1]!]).every(id => id !== 7 && id !== 8)).toBe(true)
+  })
+
+  it('only permits VII7 in minor with a real resolution to III', () => {
+    const seventh = [7, 11, 2, 5]
+    expect(decode('Am', [seventh, [0, 4, 7, 0]])).toEqual([9, 1])
+    expect(decode('Am', [seventh, [9, 0, 4, 9]])).not.toContain(9)
+    expect(decode('Am', [seventh, [0, 4, 7, 0]], true)).not.toContain(9)
+  })
+
+  it('keeps short passing fourths out of the suspension vocabulary', () => {
+    expect(decode('C', [[0, 4, 5, 4, 7, 7, 4, 0]]).every(id => id! <= 6)).toBe(true)
+  })
+
+  it.each(['{3/4}\n1 3 5', '{6/8}\n(1 3 5 1 3 5)', '{4/4}\n1# 2# 4# 6#'])(
+    'sounds at least three distinct voices at every bass attack in %s', source => {
+      const notes = accompaniment(source + ' |||')
+      const bass = notes.filter(n => n.channel === 2)
+      expect(bass.length).toBeGreaterThan(0)
+      for (const n of bass) expect(attack(notes, n.start).size).toBeGreaterThanOrEqual(3)
+    })
 })

@@ -47,7 +47,7 @@ export function harmonyNode(degree: number | undefined, intervals: number[], mod
     if (degree === 2) return third === 3 ? 'ii°' : 'ii'
     if (degree === 3) return third === 4 ? 'III' : 'iii'
     if (degree === 4) return third === 4 ? 'IV' : 'iv'
-    if (degree === 5) return seventh === 10 ? 'V7' : third === 4 ? 'V' : 'v'
+    if (degree === 5) return third === 4 && seventh === 10 ? 'V7' : third === 4 ? 'V' : 'v'
     if (degree === 6) return 'VI'
     if (degree === 7) return third === 4 ? 'VII' : 'vii°'
     return undefined

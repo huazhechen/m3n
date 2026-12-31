@@ -55,7 +55,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log({ ABC: summary(times, 'main', 'duration'), ABCD: summary(times, 'usable', 'duration') })
   } else {
     const sum = key => rows.reduce((n, row) => n + row[key], 0)
-    console.log({ ...summary(rows), coverage: ratio(sum('rated'), sum('frames')),
+    if (new Set(rows.map(row => row.metric)).size > 1) throw Error('Mixed harmony metrics')
+    const mapped = rows[0]?.metric === 'harmony11' ? {
+      mappedExact: ratio(sum('mappedExact'), sum('rated')),
+      originalCredit: ratio(sum('originalCredit'), sum('originalRated')),
+    } : {}
+    console.log({ ...summary(rows), ...mapped, coverage: ratio(sum('rated'), sum('frames')),
       root: ratio(sum('root'), sum('frames')), exact: ratio(sum('exact'), sum('frames')),
       clashRate: ratio(sum('clashes'), sum('sustained')),
       changePrecision: ratio(sum('matchedChanges'), sum('actualChanges')),
