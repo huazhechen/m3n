@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest'
+import { cycleEvidence } from './harmony-cycle.js'
+
+function evidence(pattern: number[], times: number, variation = -1) {
+  const frames = Array.from({ length: times }, () => pattern).flat()
+  const beats = frames.flatMap((root, i) => i === variation ? [1, 6] : [root, (root + (root === 2 ? 3 : 4)) % 12])
+    .map(note => Array.from({ length: 12 }, (_, pc) => Number(pc === note)))
+  return cycleEvidence(beats, 2)
+}
+
+it('finds a short cycle after eight bars and strengthens it across repeats', () => {
+  const period = [0, 5, 2, 7]
+  const four = evidence(period, 4)
+  expect(four.map(h => h?.root)).toEqual(Array(4).fill(period).flat())
+  expect(four.every(h => h?.period === 2)).toBe(true)
+  expect(evidence(period, 8)[0]!.weight).toBeGreaterThan(four[0]!.weight)
+})
+
+it('allows a local exception without moving the next chord out of phase', () => {
+  const hints = evidence([0, 5, 2, 7], 8, 12)
+  expect(hints[12]?.weight).toBe(0)
+  expect(hints[13]?.root).toBe(5)
+  expect(hints[16]?.root).toBe(0)
+})
+
+it('does not invent repeats from a single measure or force motion over a pedal', () => {
+  expect(evidence([0, 5], 1).every(h => !h)).toBe(true)
+  expect(evidence([0, 0], 16).filter(Boolean)).toHaveLength(0)
+  expect(evidence([0, 5], 16).filter(Boolean)).toHaveLength(0)
+})
+
+it('requires complete turns covering at least eight bars', () => {
+  for (const pattern of [[0, 5, 2, 7], [0, 5, 2, 7, 5, 0], [0, 5, 2, 7, 5, 0, 7, 2]]) {
+    const turns = Math.ceil(16 / pattern.length)
+    expect(evidence(pattern, turns - 1).filter(Boolean)).toHaveLength(0)
+    expect(evidence(pattern, turns).map(h => h?.period)).toEqual(Array(turns * pattern.length).fill(pattern.length / 2))
+  }
+})

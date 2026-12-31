@@ -105,6 +105,36 @@ describe('chord accompaniment', () => {
     expect(roots.map(n => n.pitch % 12)).toEqual([5, 5, 10, 5, 0, 5])
   })
 
+  it('transposes inferred roots and preserves their change times across major keys', () => {
+    const roots = (key: string, offset: number) =>
+      accompaniment(`{key=${key}}{4/4}\n1 (2 3) 5 6 | 3^ 2 1 | 4 3 1 6 | 2 4 5 7 | 1^^ |||`)
+        .filter(n => n.channel === 2).map(n => [n.start, (n.pitch + 12 - offset) % 12])
+    const reference = roots('C', 0)
+    expect(reference.length).toBeGreaterThanOrEqual(5)
+    expect(roots('Eb', 3)).toEqual(reference)
+    expect(roots('G', 7)).toEqual(reference)
+  })
+
+  it('waits for a 4–3 suspension to resolve before sounding the dominant third', () => {
+    const notes = accompaniment('{key=C}{4/4}\n5 2 1 7 | 1^^ |||')
+    expect(notes.some(n => n.start === 0 && n.channel === 2 && n.pitch % 12 === 7)).toBe(true)
+    expect(notes.some(n => n.start < 3 && n.end > 2 && n.pitch % 12 === 11)).toBe(false)
+    expect(notes.some(n => n.start === 3 && n.pitch % 12 === 11)).toBe(true)
+  })
+
+  it('follows a single broken-triad exception and returns to the pedal', () => {
+    const bars = Array.from({ length: 12 }, (_, i) => i === 7 ? '2 4 6 4' : '1 3 5 3')
+    const notes = accompaniment(`{key=C}{4/4}\nN: ${bars.join(' | ')} |||`)
+    expect(notes.filter(n => n.channel === 2).map(n => n.pitch % 12))
+      .toEqual(bars.map((_, i) => i === 7 ? 2 : 0))
+  })
+
+  it('preserves explicit harmony inside a recurring phrase', () => {
+    const part = '1 3 5 1 | 4 6 1 4 | 2 4 6 2 | 5 7 2 5 |'
+    const notes = accompaniment(`{key=C}{4/4}\nN: ${part.repeat(3)}\n---\nN: 1 3 5 1 |\nC: Db |\n---\nN: ${part.repeat(3)}`)
+    expect(notes.find(n => n.start === 48 && n.channel === 2)!.pitch % 12).toBe(1)
+  })
+
   it('isolates context across a silent bar', () => {
     const after = (start: string) => accompaniment(`{key=C}{4/4}\nN: ${start} | 0^^ | 3 2 1 3 | 2^ 1^ |||`)
       .filter(n => n.start >= 8)
