@@ -49,6 +49,15 @@ describe('repeat planning', () => {
     ))).toEqual(['n1', 'n2', 'n3', 'n1', 'n2', 'n4', 'n1', 'n2'])
   })
 
+  it('stops at a completed Fine group with no house for the return pass', () => {
+    expect(buildPlaybackSequence(nodes(
+      { kind: 'section', repeatStart: true },
+      { kind: 'ending', n: '1', repeatCount: 2, navigation: ['fine'] },
+      { kind: 'ending', n: '2' },
+      { kind: 'section', navigation: ['dc'] },
+    ))).toEqual(['n1', 'n2', 'n1', 'n3', 'n4', 'n1'])
+  })
+
   it('reports playback order and node passes from one plan', () => {
     const plan = planPlayback(nodes(
       { kind: 'section', repeatStart: true },

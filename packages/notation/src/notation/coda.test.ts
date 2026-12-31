@@ -8,6 +8,34 @@ import { measurePlaybackPasses, playbackMeasureIndexes } from './repeats.js'
 const repeat = '{key=C}{2/4}\nN: ||: 1 2 | 3 4 {tocoda} |\nL1: Spring is here now\nL2: Fall is here now\n---\nN: 5 6 :||\nL: Go back\n---\nN: {coda}7 1e |||\nL: The end'
 const pitches = (source: string) => compileScorePerformance(parseM3NDocument(source)).notes.map(note => note.pitch)
 
+describe('Navigation returns through local houses', () => {
+  it.each(['ds', 'dc'])('selects local houses and a shared Fine ending after a bridge with %s', jump => {
+    const source = `{1/4}
+N: ||: ${jump === 'ds' ? '{segno}' : ''}1 |
+---V1,V2
+N: 2 |
+---V3
+N: 3 | 4 |
+L: 春风
+---
+N: 5 |
+L1: 甲
+L2: 乙
+L3: 丙
+---V1
+N: 6 :||
+---V2,V3
+N: 7 {fine} ||
+---
+N: 1e {${jump}} |||`
+    expect(validateM3NDiagnostics(source)).toEqual([])
+    const bars = parseM3NDocument(source).parts.get('score')!.melody.filter(bar => bar.events.length)
+    expect(playbackMeasureIndexes(bars)).toEqual([0,1,4,5, 0,1,4,6, 7, 0,2,3,4,6])
+    expect([...measurePlaybackPasses(bars).get(bars[6]!)!]).toEqual([2,3])
+    expect(pitches(formatM3N(source))).toEqual([60,62,67,69, 60,62,67,71, 72, 60,64,65,67,71])
+  })
+})
+
 describe('To Coda navigation', () => {
   it('ignores To Coda the first time and jumps after the second visit, with actual lyric passes', () => {
     expect(validateM3NDiagnostics(repeat)).toEqual([])

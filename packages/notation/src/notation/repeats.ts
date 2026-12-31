@@ -316,65 +316,54 @@ function appendNavigationReturn(nodes: readonly PlaybackNode[], initial: string[
   const destination = jump.navigation?.includes('ds')
     ? nodes.findIndex((node) => node.navigation?.includes('segno'))
     : nodes.findIndex((node) => node.kind === 'section')
-  const fine = nodes.findIndex((node) => node.navigation?.includes('fine'))
   if (destination < 0) return initial
   const played = initial.lastIndexOf(jump.id)
   if (played < 0) return initial
 
-  const jumpPasses = jump.n === undefined ? [] : [...parsePassRange(jump.n)]
-  // A shared ending closes its ordinary repeats before taking D.S.
-  const jumpPass = jump.n === undefined ? undefined : jump.repeatCount
-    ? Math.max(...jumpPasses.filter(pass => pass <= jump.repeatCount!))
-    : Math.min(...jumpPasses)
-  const firstEnding = jumpPass === undefined ? -1 : nodes.findIndex((node, index) => index >= destination && node.kind === 'ending')
-  const sectionEnd = Math.min(fine >= 0 ? fine + 1 : nodes.length, firstEnding >= 0 ? firstEnding : nodes.length)
-  const sections = nodes.slice(destination, sectionEnd)
-    .filter((node) => node.kind === 'section')
-    .map((node) => node.id)
-  const endingNodes = nodes.filter((node) => node.kind === 'ending')
-  if (jumpPass === undefined || !Number.isFinite(jumpPass)) {
-    // Ignore repeats in the revisited passage, then resume ordinary repeats
-    // after the D.S./D.C. bar when continuing into previously unplayed music.
-    const revisited = nodes.slice(destination, Math.min(sectionEnd, jumpIndex + 1))
-      .filter(node => node.kind === 'section').map(node => node.id)
-    const tail = nodes.slice(Math.max(destination, jumpIndex + 1), sectionEnd)
-    return [...initial.slice(0, played + 1), ...revisited, ...expandInitialPasses(tail)]
+  const sequence = initial.slice(0, played + 1)
+  const visits = new Map<string, number>()
+  for (const id of sequence) visits.set(id, (visits.get(id) ?? 0) + 1)
+
+  // Each group advances independently. Count actual selections, including
+  // shared houses, without counting measures within a house more than once.
+  const groups = new Map<number, { end: number; pass: number; fine: boolean }>()
+  let returnEnd = jumpIndex
+  for (let index = destination; index <= jumpIndex; index++) {
+    if (nodes[index]!.kind !== 'ending') continue
+    const start = index
+    while (nodes[index + 1]?.kind === 'ending') index++
+    const houses = nodes.slice(start, index + 1)
+    const pass = 1 + houses.reduce((count, house) => count + (visits.get(house.id) ?? 0), 0)
+    groups.set(start, { end: index, pass, fine: houses.some(house => house.navigation?.includes('fine')) })
+    returnEnd = Math.max(returnEnd, index)
   }
 
-  // A D.S. may appear in more than one alternate ending. Continue through
-  // the next numbered house after each return, allowing a later DS to trigger
-  // another pass, and stop when the return reaches Fine.
-  const returnPart: string[] = []
-  const appendTail = (after: number) => {
-    // The jump's ending group can be followed by an ordinary coda even when
-    // there is no further numbered house for the navigation return.
-    let index = after + 1
-    while (nodes[index]?.kind === 'ending') index += 1
-    for (; index < nodes.length; index += 1) {
-      const tail = nodes[index]!
-      if (tail.kind !== 'section') break
-      returnPart.push(tail.id)
-      if (tail.navigation?.includes('fine')) break
+  // Ignore ordinary repeat signs during the return. Select each house
+  // locally, then rejoin the common music after its siblings.
+  let index = destination
+  while (index <= returnEnd) {
+    const group = groups.get(index)
+    let selected = index
+    if (group) {
+      const house = chooseEnding(nodes, index, group.end, group.pass)
+      group.pass++
+      index = group.end + 1
+      if (house === undefined) {
+        // A completed group with Fine but no further house ends the
+        // return at its boundary, without replaying an earlier ending.
+        if (group.fine) return sequence
+        continue
+      }
+      selected = house
+    } else {
+      index++
     }
+    const node = nodes[selected]!
+    sequence.push(node.id)
+    if (node.navigation?.includes('fine')) return sequence
+    if (group && node.navigation?.some(mark => mark === 'ds' || mark === 'dc')) index = destination
   }
-  let nextPass = jumpPass + 1
-  for (let iteration = 0; iteration < endingNodes.length + 1; iteration += 1) {
-    const house = endingNodes.find((node) => parsePassRange(node.n ?? '').has(nextPass))
-    returnPart.push(...sections)
-    if (house === undefined) {
-      if (fine < 0 || fine >= sectionEnd) appendTail(jumpIndex)
-      break
-    }
-    returnPart.push(house.id)
-    if (house.navigation?.includes('fine')) break
-    if (!house.navigation?.some((value) => value === 'ds' || value === 'dc')) {
-      // After the final return ending, continue into the ordinary tail once.
-      appendTail(nodes.indexOf(house))
-      break
-    }
-    nextPass += 1
-  }
-  return [...initial.slice(0, played + 1), ...returnPart]
+  return [...sequence, ...expandInitialPasses(nodes.slice(returnEnd + 1))]
 }
 
 /** Follow Coda navigation as control flow so returns can reach repeat ends
