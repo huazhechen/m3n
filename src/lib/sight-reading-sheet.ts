@@ -114,7 +114,26 @@ function showTiming(note: SVGGElement, timing: Timing) {
   lights.set(note, light)
 }
 
-function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>, timed: boolean) {
+// Keep feedback outside the glyph so the written degree stays visible.
+function showAnswerMark(note: SVGGElement, feedback: string | undefined) {
+  note.querySelector('.sight-reading-answer-mark')?.remove()
+  if (feedback !== 'correct' && feedback !== 'incorrect') return
+  const head = note.querySelector<SVGGElement>('.notehead')
+  const glyph = head?.querySelector<SVGGElement>('[data-m3n-glyph]')
+  const parent = note.getCTM()
+  const matrix = glyph?.getCTM()
+  if (!head || !glyph || !parent || !matrix) return
+  const relative = parent.inverse().multiply(matrix)
+  const width = glyph.getBBox().width * relative.a
+  const mark = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  mark.setAttribute('class', 'sight-reading-answer-mark')
+  mark.setAttribute('aria-hidden', 'true')
+  mark.setAttribute('transform', `translate(${relative.e + width / 2} ${relative.f + width * 1.15}) scale(${width / 10})`)
+  mark.setAttribute('d', feedback === 'correct' ? 'M-3 0l2 2 4-5' : 'M-2.5-2.5l5 5m0-5l-5 5')
+  note.append(mark)
+}
+
+function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadingProgress, missed: Set<number>, timed: boolean, colored: boolean) {
   for (const [localIndex, group] of groups.entries()) {
     const index = offset + localIndex
     const current = index === progress.index
@@ -126,6 +145,7 @@ function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadi
       else if (wrong) showTiming(group[0]!, '漏拍')
     }
     const feedback = wrong ? 'incorrect' : correct ? 'correct' : current ? 'current' : undefined
+    if (colored && group[0]!.dataset.noteFeedback !== feedback) showAnswerMark(group[0]!, feedback)
     group[0]!.classList.toggle('sight-reading-current', current)
     for (const note of group) {
       if (feedback) note.dataset.noteFeedback = feedback
@@ -142,6 +162,7 @@ function updateFeedback(groups: NoteGroups, offset: number, progress: SightReadi
 
 export function mountSightReadingSheet(host: HTMLElement, rendering: Rendering, timed: boolean): SightReadingSheet {
   const { svg, groups, durations } = rendering
+  const colored = host.dataset.degreeColors === 'true'
   host.replaceChildren(svg)
   const follow = rendering.music.selection ? followScoreRows(svg) : undefined
   let previousIndex = 0
@@ -151,7 +172,7 @@ export function mountSightReadingSheet(host: HTMLElement, rendering: Rendering, 
     update(progress) {
       follow?.(groups[progress.index]?.[0])
       const start = Math.max(0, previousIndex - 1)
-      updateFeedback(groups.slice(start, progress.index + 2), start, progress, new Set(progress.missed), timed)
+      updateFeedback(groups.slice(start, progress.index + 2), start, progress, new Set(progress.missed), timed, colored)
       previousIndex = progress.index
     },
     show: (index, fraction) => cursor?.show(index, fraction),
@@ -280,6 +301,7 @@ const scrollMilliseconds = 1800
 export function mountSightReadingStream(host: HTMLElement, first: Rendering, timed: boolean, next: () => SightReadingRound,
   onNotes: (notes: readonly PerformanceNote[], answers: SightReadingRound['answers'], details: NoteDetail[], ends: number[]) => void,
   onDiscard: (index: number) => void, onError: (message?: string) => void) {
+  const colored = host.dataset.degreeColors === 'true'
   const track = document.createElement('div')
   track.className = 'sight-reading-track'
   track.style.setProperty('--sight-reading-row-height', `${rowHeightPercent}%`)
@@ -300,7 +322,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
       const row = queue.shift()!
       track.append(row.svg)
       rows.push(row)
-      updateFeedback(row.groups, row.start, progress, new Set(progress.missed), timed)
+      updateFeedback(row.groups, row.start, progress, new Set(progress.missed), timed, colored)
       onNotes(row.notes, row.answers, row.details, [row.answers.length])
     }
     if (!active || loading || failed || rows.length > visibleRows) return
@@ -358,7 +380,7 @@ export function mountSightReadingStream(host: HTMLElement, first: Rendering, tim
     update(nextProgress: SightReadingProgress) {
       progress = nextProgress
       const missed = new Set(progress.missed)
-      for (const row of rows) updateFeedback(row.groups, row.start, progress, missed, timed)
+      for (const row of rows) updateFeedback(row.groups, row.start, progress, missed, timed, colored)
       scroll()
     },
     show(index: number, fraction: number) {

@@ -148,8 +148,16 @@
 .sight-reading-score [data-note-feedback="current"] { --practice-note-color: #135fbf; }
 .sight-reading-score [data-note-feedback="correct"] { --practice-note-color: #19713b; }
 .sight-reading-score [data-note-feedback="incorrect"] { --practice-note-color: #af252a; }
-.sight-reading-score:not([data-degree-colors]) [data-note-feedback="current"] .notehead [data-m3n-glyph],
-.sight-reading-score :is([data-note-feedback="correct"], [data-note-feedback="incorrect"]) .notehead :is([data-m3n-glyph], [data-m3n-glyph] text) { fill: var(--practice-note-color); }
+.sight-reading-score:not([data-degree-colors]) [data-note-feedback] .notehead [data-m3n-glyph] { fill: var(--practice-note-color); }
+.sight-reading-answer-mark {
+  fill: none;
+  stroke: var(--practice-note-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px white);
+  pointer-events: none;
+}
 .sight-reading-current .notehead [data-m3n-glyph] {
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--practice-note-color) 45%, transparent));
 }
@@ -256,6 +264,12 @@
   .sight-reading .sight-reading-names button[data-feedback="correct"]::before { background: #19713b; }
   .sight-reading .sight-reading-names button[data-feedback="incorrect"],
   .sight-reading .sight-reading-names button[data-feedback="incorrect"]::before { background: #af252a; }
+}
+
+.sight-reading .sight-reading-names[data-degree-colors] button::before { background: white; }
+.sight-reading .sight-reading-names[data-degree-colors] button[data-feedback]::before { inset: 4px; }
+@supports not (clip-path: polygon(0 0, 100% 0, 0 100%)) {
+  .sight-reading .sight-reading-names[data-degree-colors] button { background: white; }
 }
 
 @media (pointer: coarse), (max-height: 420px) {

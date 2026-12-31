@@ -1,7 +1,7 @@
 import { type EarStep, earLevels, earCadence, earFeedback, earKeys, earQuestion, meters, readPracticeOptions } from '../lib/ear-exercise'
 import { scoreScale, scoreAnswer, practiceMeasures, scoreExercise, rhythmTempo, type PracticeScore } from '../lib/score-practice'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { PracticeKeyboard } from '../components/PracticeKeyboard'
+import { PracticeKeyboard, type PracticeKey } from '../components/PracticeKeyboard'
 import { SightReadingHistory } from '../components/SightReadingHistory'
 import { SightReadingRecorder, type NoteDetail, type PracticeInput } from '../lib/sight-reading-history'
 import { historyStores } from '../lib/sight-reading-history-storage'
@@ -364,7 +364,9 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
   const fixed = isFixedSightReadingLabel(labelMode)
   const keys = useMemo(() => {
     const labels = sightReadingSequentialLabels(labelMode)
-    const natural = labels.map((label, i) => ({ label, position: selection ? scoreScale[i]! : i, pitchClass: scoreScale[i]!, accidental: false, alias: '' }))
+    const tonic = fixed ? 'CDEFGAB'.indexOf(settings.key[0]!) : 0
+    const colorDegree = (index: number) => (index - tonic + 7) % 7 + 1
+    const natural: PracticeKey[] = labels.map((label, i) => ({ label, degree: colorDegree(i), position: selection ? scoreScale[i]! : i, pitchClass: scoreScale[i]!, accidental: false, alias: '' }))
     if (!selection || rhythm) return natural
     const used = new Set<number>()
     const root = fixed ? 0 : keyPitchClass(selection.key)
@@ -375,14 +377,17 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
       if (!base) continue
       const sign = fixed ? answer.name.slice(1) : answer.accidental
       const degree = fixed ? 'CDEFGAB'.indexOf(answer.name[0]!) : answer.degree - 1
-      if (sign) base.alias = labels[degree]! + sign
+      if (sign) {
+        base.alias = labels[degree]! + sign
+        base.aliasDegree = answer.degree
+      }
     }
     const extras = natural.flatMap(({ label, position }, i) =>
       used.has(position + 1) && scoreScale[i + 1] === position + 2
-        ? [{ label: label + '♯', alias: labels[i + 1]! + '♭', position: position + 1, pitchClass: position + 1, accidental: true }]
+        ? [{ label: label + '♯', degree: colorDegree(i), aliasDegree: colorDegree(i + 1), alias: labels[i + 1]! + '♭', position: position + 1, pitchClass: position + 1, accidental: true }]
         : [])
     return [...natural, ...extras]
-  }, [labelMode, selection, rhythm, fixed, round.music])
+  }, [labelMode, selection, rhythm, fixed, round.music, settings.key])
   const [ready, setReady] = useState(false)
   const [startedAt, setStartedAt] = useState<number>()
   const [counting, setCounting] = useState(false)
@@ -696,7 +701,7 @@ function ReadingRound({ round, settings: defaults, tapTempo, preferences, labelM
           {!microphone && audioStatus && <p className="sight-reading-audio-status" role="status">
             {audioStatus === 'loading' ? '正在准备按键声音…' : '按键声音暂不可用，可点击按键重试。'}
           </p>}
-          <PracticeKeyboard keys={keys} label="顺序按键" disabled={locked || index >= available}
+          <PracticeKeyboard degreeColors={preferences.degreeColors} keys={keys} label="顺序按键" disabled={locked || index >= available}
             feedback={buttonFeedback} onAnswer={submitName} />
           <p className="sight-reading-shortcuts">{selection ? (fixed ? '字母键 A–G · Shift 升半音' : '数字键 1–7 · Shift 升半音')
             : fixed ? '字母键 A–G' : '数字键 1–8'}</p>
