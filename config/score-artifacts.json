@@ -1,8 +1,8 @@
 {
   "version": 1,
   "staffGeneration": "deferred",
-  "rendererSha256": "8390e1f40556eda211122f85782ea21d131043d191188e9094b03720ee819184",
-  "fontManifestSha256": "9bbd0a4ec23399b1bffe2fe36ee57a4fa43fa39d9a202df4e68055217f1e0b7a",
+  "rendererSha256": "1e43b2c3036331fb5173dccd7125cbc279498acbf17a564b7230bec386f77f19",
+  "fontManifestSha256": "210aa98704f91025d18c600e4198d29d7f7f22ea84e888162b04f319d899c260",
   "entries": {
     "src/examples/huan_le_song.m3n": {
       "sourceSha256": "63defd04456bd9a29b944b1b23cf76ddcda89f22b1c595e01a267aeda2b9867f"
@@ -313,9 +313,6 @@
     "src/scores/zui_chang_de_dian_ying_01.m3n": {
       "sourceSha256": "4ae50c27bbfecbc241c5a3b153861abc6b92bb9342374d0d884a6e554219eca3"
     },
-    "src/works/snail-mushroom-waves.m3n": {
-      "sourceSha256": "2e8fe08742375b8e0c90ea4ed504b86890ea4e4f837984e4e7fa17690305e1b4"
-    },
     "src/scores/si_le_dou_yao_ai_01.m3n": {
       "sourceSha256": "981ca276d498dd8730162697ce598c98f68d6ec742ee06f11504c793c84d9c4d"
     },
@@ -457,7 +454,7 @@
     "src/scores/ou_ran_01.m3n": {
       "sourceSha256": "c2c3dd7478b83b4392be8b932671b95dc1dcfe6356aa8019a6f062f0807d8f2c"
     },
-    "src/works/hong-chen-ke-zhan.m3n": {
+    "src/scores/hong_chen_ke_zhan_01.m3n": {
       "sourceSha256": "1415684ae96afd83d5050f5ad39097ce1b41bb781c6783bb9320bb8405377c47"
     }
   }

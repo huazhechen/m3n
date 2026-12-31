@@ -1,6 +1,6 @@
 {
   "title": "Max的半音阶口琴乐谱集",
-  "sourceCount": 148,
+  "sourceCount": 149,
   "sections": [
     {
       "id": "basics",
@@ -1224,6 +1224,14 @@
       "section": "pop",
       "group": "切分与延音",
       "reason": "阿木演唱版，副歌含三连音，第二遍接桥段，以跨小节延音从2/4拍回到4/4拍"
+    },
+    {
+      "id": "hong_chen_ke_zhan",
+      "file": "hong_chen_ke_zhan_01.m3n",
+      "title": "红尘客栈",
+      "section": "pop",
+      "group": "切分与延音",
+      "reason": "周杰伦演唱版，保留两段主歌的旋律差异，D.S. 返回副歌后跳至 Coda 演奏最后八小节"
     }
   ],
   "edition": "第七十六版",
