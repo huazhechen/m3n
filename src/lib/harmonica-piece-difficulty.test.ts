@@ -94,33 +94,25 @@ describe('harmonica piece difficulty', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 1dd 2 3 4e |||')
     const value = evaluateHarmonicaPiece(score)[0]!
     expect(value.outOfRange).toBeGreaterThan(0)
-    expect(pieceRecommendationColor(value, 0, Infinity)).toBe('#dedede')
+    expect(pieceRecommendationColor(value, Infinity)).toBe('#dedede')
   })
-  it('favors nearby and downward shifts among equally playable keys', () => {
-    const value = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 4 |||'))[0]!
-    const hue = (shift: number) => Number(pieceRecommendationColor(value, shift, value.score).match(/hsl\(([^ ]+)/)![1])
-    expect(hue(-1)).toBeLessThan(hue(0))
-    expect(hue(-2)).toBeGreaterThan(90)
-    for (const sign of [-1, 1]) {
-      for (let i = 1; i < 4; i++) {
-        const previous = hue(sign * (i - 1)) - hue(sign * i)
-        expect(hue(sign * i) - hue(sign * (i + 1))).toBeCloseTo(2 * previous)
-      }
-      expect(hue(sign * 4)).toBeLessThan(60)
-      expect(hue(sign * 5)).toBe(0)
+  it('colors equally easy keys green across all transpositions', () => {
+    const values = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 - - - |||'))
+    expect(values).toHaveLength(12)
+    for (const value of values) {
+      expect(value!.score).toBe(0)
+      expect(pieceRecommendationColor(value!, 0)).toBe('hsl(120 65% 78%)')
     }
-    expect(hue(6)).toBe(0)
-    expect(hue(1)).toBeLessThan(hue(-1))
   })
-  it('keeps a difficult original key out of green and favors easier nearby keys', () => {
+  it('scales hue by relative difficulty with a minimum span of one point', () => {
     const value = evaluateHarmonicaPiece(parseM3NDocument('{key=C} {4/4}\nN: 1 2 3 4 |||'))[0]!
-    const hue = (score: number, shift: number, easiest: number) =>
-      parseFloat(pieceRecommendationColor({ ...value, score }, shift, easiest).slice(4))
-    expect(hue(8, 0, 6)).toBeLessThan(60)
-    expect(hue(6, 2, 6)).toBeGreaterThan(hue(7, 0, 6))
-    expect(hue(16, 0, 12)).toBeCloseTo(hue(8, 0, 6))
-    expect(hue(0, 0, 0)).toBe(120)
-    expect(hue(.01, 0, 0)).toBeGreaterThan(110)
+    const hue = (score: number, easiest: number) =>
+      parseFloat(pieceRecommendationColor({ ...value, score }, easiest).slice(4))
+    expect(hue(6, 6)).toBe(120)
+    expect(hue(7.5, 6)).toBe(60)
+    expect(hue(9, 6)).toBe(0)
+    expect(hue(16, 12)).toBeCloseTo(hue(8, 6))
+    expect(hue(.5, 0)).toBe(60)
   })
   it('returns unavailable for scores without pitched melody', () => {
     const score = parseM3NDocument('{key=C} {4/4}\nN: 0 0 0 0 |||')

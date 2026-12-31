@@ -36,7 +36,7 @@ export function KeySelectionDialog({ dialogRef, originalKey, selectedKey, disabl
       const shift = nearestKeyTranspose(originalKey, target)
       const direction = shift === 0 ? '原调' : `相对原调${shift > 0 ? '升高' : '降低'}${Math.abs(shift)}半音`
       if (result.outOfRange) return { color: '#dedede', description: `整曲无法放入口琴音域，${direction}` }
-      return { color: pieceRecommendationColor(result, shift, easiest), description: `全曲难度${result.score.toFixed(1)}，${direction}，${octaveAdvice(result.octaveOffset)}` }
+      return { color: pieceRecommendationColor(result, easiest), description: `全曲难度${result.score.toFixed(1)}，${direction}，${octaveAdvice(result.octaveOffset)}` }
     } : undefined} originalKey={originalKey} selectedKey={selectedKey} disabled={disabled} onSelect={target => {
       onSelect(target)
       dialogRef.current?.close()
